@@ -194,3 +194,13 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Evidence: `luajit tests/run.lua` -> "278 passed, 0 failed"
 - Next: BLOCKED on the user: `/reload`, a run (bench, gate), optionally `/ggd lane props` for the train pick
 
+## 2026-11-28 19:55 | DECISION | C2 the duck barrier becomes a laser gate
+- Did: user: "looks way better maybe you find anything else for ducking more like a laser gate or effect?". High barrier
+  now the Zul'Gurub force field 190680 (1.0 to 3.0 m between the two gateposts), with the iron gate 189492 as the
+  fallback when the force field is not drawn within 5 s (`files` list per part, `PROP_LOAD_SECONDS`). Probe candidates
+  added: the force field, arcane lightning 165586/165587/165588, goblin weather machine lightning 166248, Zul'Gurub
+  lightning 190694 (spell effects: may report no box)
+- Result: offline green
+- Evidence: `luajit tests/run.lua` -> "278 passed, 0 failed"
+- Next: BLOCKED on the user: `/reload`, a run (laser gate), `/ggd lane props` for the beams
+

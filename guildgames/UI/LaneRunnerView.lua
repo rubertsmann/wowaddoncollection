@@ -27,6 +27,7 @@ local CHASER_DEPTH = -2.4             -- meters: between the camera and the runn
 local CHASER = { npc = 448, disp = 0 }   -- Hogger
 local OBSTACLE_FRAMES = 24
 local PROP_SCENES = 36                -- model pieces drawn at once (a train is several cars, a high barrier three parts)
+local PROP_LOAD_SECONDS = 5           -- a model not drawn by then is passed over for the part's next file
 local COIN_FRAMES = 40
 local COIN_METERS = 0.7
 local FAR_FADE = 12                   -- meters before VISIBLE_DEPTH over which objects fade in
@@ -40,15 +41,16 @@ local KEYS = { A = "left", LEFT = "left", D = "right", RIGHT = "right", W = "jum
 local SKY = { 0.40, 0.58, 0.84 }
 -- game models for the obstacles (world doodads by model file id), each fitted into its hitbox: `long` names the side the
 -- model's longer side lies on, `turn` turns it further, `x`/`up` move it from the lane's middle (meters). A train is a
--- row of cars, as many as fit its length.
+-- row of cars, as many as fit its length. `files` instead of `file`: the first one the client draws within
+-- PROP_LOAD_SECONDS, else the next.
 local PROPS = {
     train = { { file = 197751, fit = { height = LaneRunner.ROOF_HEIGHT, maxWidth = 2.4 }, long = "along" } },   -- Deeprun Tram car
     ramp = { { file = 198670, fit = { length = LaneRunner.RAMP_LENGTH, height = LaneRunner.ROOF_HEIGHT, maxWidth = 2.4 },
         long = "along" } },                                                                              -- wooden stairs
     low = { { file = 198012, fit = { width = 2.2, height = LaneRunner.LOW_TOP }, long = "across" } },     -- inn bench
-    high = {   -- a raised iron gate between two gateposts: duck under it
-        { file = 189492, fit = { width = 2.0, height = LaneRunner.HIGH_TOP - LaneRunner.HIGH_BOTTOM }, long = "across",
-            up = LaneRunner.HIGH_BOTTOM },
+    high = {   -- a force field (else an iron gate) from 1 to 3 m between two gateposts: duck under it
+        { files = { 190680, 189492 }, fit = { width = 2.0, height = LaneRunner.HIGH_TOP - LaneRunner.HIGH_BOTTOM },
+            long = "across", up = LaneRunner.HIGH_BOTTOM },
         { file = 189491, fit = { height = LaneRunner.HIGH_TOP + 0.2 }, x = -1.1 },
         { file = 189491, fit = { height = LaneRunner.HIGH_TOP + 0.2 }, x = 1.1 },
     },
@@ -324,11 +326,30 @@ local function drawBarrier(slot, distance, obstacle, near)
     end
 end
 
+local loadStarted = {}   -- model file id -> clock of its first request
+
+-- The file a part is drawn from: its `file`, or the first of its `files` the client drew (one still loading within
+-- PROP_LOAD_SECONDS holds the later ones back). nil while none is drawn.
+---@param part table
+---@return integer|nil
+local function partFile(part)
+    local loader = widgets.propLoader
+    if part.file then return loader.Ready(part.file) and part.file or nil end
+    local now = addon.Api.Clock()
+    for _, file in ipairs(part.files) do
+        if loader.Ready(file) then return file end
+        loadStarted[file] = loadStarted[file] or now
+        if now - loadStarted[file] < PROP_LOAD_SECONDS then return nil end
+    end
+    return nil
+end
+
 -- The yaw that lays a part's longer side as `part.long` says (with `part.turn` added).
 ---@param part table
+---@param file integer
 ---@return number
-local function partYaw(part)
-    local box = addon.ModelView.propBoxes[part.file]
+local function partYaw(part, file)
+    local box = addon.ModelView.propBoxes[file]
     local yaw = part.turn or 0
     if not box or not part.long then return yaw end
     local longerAlongX = box[4] - box[1] >= box[5] - box[2]
@@ -376,13 +397,18 @@ end
 local function drawProps(obstacle, distance)
     local loader, parts = widgets.propLoader, PROPS[obstacle.kind]
     if not loader or not parts or LaneRunnerView.state.flat then return false end
-    for _, part in ipairs(parts) do if not loader.Ready(part.file) then return false end end
+    local files = {}
+    for index, part in ipairs(parts) do
+        files[index] = partFile(part)
+        if not files[index] then return false end
+    end
     local laneX, cameraX = LaneRunner.LaneX(obstacle.lane), LaneRunnerView.state.cameraX
     for partIndex, part in ipairs(parts) do
-        local yaw = partYaw(part) + (obstacle.moving and math.pi or 0)
+        local file = files[partIndex]
+        local yaw = partYaw(part, file) + (obstacle.moving and math.pi or 0)
         local count, step = 1, obstacle.length
         if obstacle.kind == "train" then
-            local along = addon.ModelView.PropSize(part.file, part.fit, yaw) or obstacle.length
+            local along = addon.ModelView.PropSize(file, part.fit, yaw) or obstacle.length
             count = math.max(1, math.floor(obstacle.length / math.max(along, 1) + 0.5))
             step = obstacle.length / count
         end
@@ -394,13 +420,13 @@ local function drawProps(obstacle, distance)
                 if scene then
                     local forward, right, up = LaneRunner.CameraPoint(distance, depth, laneX + (part.x or 0), part.up or 0, cameraX)
                     scene.Begin()
-                    scene.Put(part.file, forward, right, up, part.fit, yaw)
+                    scene.Put(file, forward, right, up, part.fit, yaw)
                     scene.Finish()
                     local trace = LaneRunnerView.trace
                     if trace then
-                        local fitScale, along, across, high = addon.ModelView.FitProp(addon.ModelView.propBoxes[part.file], part.fit, yaw)
+                        local fitScale, along, across, high = addon.ModelView.FitProp(addon.ModelView.propBoxes[file], part.fit, yaw)
                         trace[#trace + 1] = ("%s %s file %d level %d near %.1f | fwd %.2f right %.2f up %.2f | scale %.4f size %.2f x %.2f x %.2f yaw %.2f | fov %.3f lateral %d shift %.3f %.3f")
-                            :format(obstacle.kind, scene.key, part.file, scene.frame:GetFrameLevel(), nearEnd, forward, right, up,
+                            :format(obstacle.kind, scene.key, file, scene.frame:GetFrameLevel(), nearEnd, forward, right, up,
                                 fitScale, along, across, high, yaw, scene.fieldOfView, scene.lateral, scene.shift[1], scene.shift[2])
                     end
                 end
@@ -877,7 +903,7 @@ end
 function LaneRunnerView.PreloadProps()
     if not widgets.propLoader then return end
     for _, parts in pairs(PROPS) do
-        for _, part in ipairs(parts) do widgets.propLoader.Ready(part.file) end
+        for _, part in ipairs(parts) do partFile(part) end
     end
 end
 

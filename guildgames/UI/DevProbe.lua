@@ -497,8 +497,10 @@ local PROP_CANDIDATES = {
     { 189492, "iron gate segment (high)" }, { 189491, "gatepost (high)" }, { 189480, "Duskwood gate" },
     { 197113, "centaur arch" }, { 189915, "Elwynn log" }, { 190657, "Westfall wagon (train?)" },
     { 189375, "gypsy wagon (train?)" }, { 197707, "gnome rocket cart" },
+    { 190680, "Zul'Gurub force field (high)" }, { 165586, "arcane lightning" }, { 165587, "arcane lightning 01" },
+    { 165588, "arcane lightning 02" }, { 166248, "weather machine lightning" }, { 190694, "Zul'Gurub lightning" },
 }
-local PROP_CELL_WIDTH, PROP_CELL_HEIGHT, PROP_COLUMNS = 160, 130, 4
+local PROP_CELL_WIDTH, PROP_CELL_HEIGHT, PROP_COLUMNS = 150, 120, 5
 local PROP_FOCAL = 120
 local propProbeRunning = false
 
