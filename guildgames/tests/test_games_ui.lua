@@ -86,7 +86,7 @@ local function setup(harness, options)
         TimeAgo = function() return "1m" end,
     } }
     addon.AzeCaughtPanel = { Build = function() end, Refresh = function() end }   -- not loaded here (tests/test_load.lua builds it)
-    for _, path in ipairs({ "UI/Helpers.lua", "UI/Animate.lua", "UI/GamesTab.lua", "UI/SlotMachine.lua", "UI/ModelView.lua", "UI/SurvivorArena.lua", "UI/RunnerView.lua" }) do assert(loadfile(path))("GuildGames", addon) end
+    for _, path in ipairs({ "UI/Helpers.lua", "UI/Animate.lua", "UI/GamesTab.lua", "UI/SlotMachine.lua", "UI/ModelView.lua", "UI/SurvivorArena.lua", "UI/RunnerView.lua", "UI/LaneRunnerView.lua" }) do assert(loadfile(path))("GuildGames", addon) end
     world.restore = function() for key, value in pairs(saved) do _G[key] = value end end
     return addon, world
 end
@@ -608,11 +608,8 @@ return {
     ["games ui: the runner makes no protected keyboard call in combat and hands the keys to the game when a fight starts"] = function(harness)
         withSetup(harness, nil, function(addon, world)
             local RunnerView = addon.RunnerView
-            local combatFrame
-            for _, frame in ipairs(world.frames) do
-                if frame.scripts.OnEvent then combatFrame = frame end
-            end
-            harness.truthy(combatFrame, "the runner listens to combat events")
+            local combatFrame = RunnerView.combatFrame
+            harness.truthy(combatFrame and combatFrame.scripts.OnEvent, "the runner listens to combat events")
             RunnerView.Build(newWidget(world, "Frame"))
             local area = RunnerView.widgets.area
             harness.truthy(area, "the play area was built")
@@ -649,6 +646,51 @@ return {
             end)
             _G.InCombatLockdown = savedLockdown
             RunnerView.state.run = nil
+            if not ok then error(problem, 0) end
+        end)
+    end,
+    ["games ui: Survivor Dash makes no protected keyboard call in combat; a run still gets its keys (RF1)"] = function(harness)
+        withSetup(harness, nil, function(addon, world)
+            local View, LaneRunner = addon.LaneRunnerView, addon.LaneRunner
+            local combatFrame = View.combatFrame
+            harness.truthy(combatFrame and combatFrame.scripts.OnEvent, "Survivor Dash listens to combat events")
+            View.Build(newWidget(world, "Frame"))
+            local area = View.widgets.area
+            harness.truthy(area, "the play area was built")
+            local calls, locked = {}, false
+            area.EnableKeyboard = function(_, enabled)
+                if locked then error("blocked: EnableKeyboard in combat") end
+                calls[#calls + 1] = "keyboard " .. tostring(enabled)
+            end
+            area.SetPropagateKeyboardInput = function(_, passOn)
+                if locked then error("blocked: SetPropagateKeyboardInput in combat") end
+                calls[#calls + 1] = "propagate " .. tostring(passOn)
+            end
+            local savedLockdown = _G.InCombatLockdown
+            _G.InCombatLockdown = function() return locked end
+            local ok, problem = pcall(function()
+                View.state.run = LaneRunner.New(1)
+                area.scripts.OnKeyDown(area, "D")
+                harness.equal(calls[#calls], "propagate false", "out of combat a lane key is kept from the game")
+                harness.equal(View.state.run.queue[1], "right")
+                area.scripts.OnKeyDown(area, "B")
+                harness.equal(calls[#calls], "propagate true", "other keys pass through")
+                combatFrame.scripts.OnEvent(combatFrame, "PLAYER_REGEN_DISABLED")
+                harness.equal(calls[#calls], "propagate true", "a fight hands the keys back to the game")
+                locked = true
+                local before = #calls
+                area.scripts.OnKeyDown(area, "W")
+                harness.equal(View.state.run.queue[2], "jump", "the run still sees the jump key in combat")
+                View.Update(0.05)
+                View.Start()   -- gives up: the run ends in combat without a protected call
+                harness.equal(View.state.run, nil)
+                harness.equal(#calls, before, "no protected call in combat")
+                locked = false
+                combatFrame.scripts.OnEvent(combatFrame, "PLAYER_REGEN_ENABLED")
+                harness.equal(calls[#calls], "keyboard false", "after the fight the area stops listening")
+            end)
+            _G.InCombatLockdown = savedLockdown
+            View.state.run = nil
             if not ok then error(problem, 0) end
         end)
     end,

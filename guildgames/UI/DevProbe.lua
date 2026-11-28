@@ -218,6 +218,273 @@ function DevProbe.AnimationProbe()
     end)
 end
 
+-- /ggd lane: answers whether this client can draw a lane runner seen from behind. Shows a 520 x 300 window for ~14 s:
+--   left half   a pseudo-3D track of horizontal strips (hills, a curve, three lanes), corners pulled in with
+--               SetVertexOffset when the client has it; scrolls toward the camera
+--   right half  a ModelScene with the player and the active companion as actors at three depths, walking toward the camera
+-- Prints "lane L1: ..." lines: L1 the API inventory, L2 the strip track, L3 the scene and its 3D-to-2D projection,
+-- L4 what a sprite capture needs (frozen animation frames, Screenshot), L5 frame rates. Screenshot the window once.
+local laneProbeRunning = false
+
+-- every lane line also goes into the saved debug lines (readable from the SavedVariables file after a /reload)
+---@param questionID string
+---@param text string
+local function laneReport(questionID, text)
+    report(questionID, text)
+    addon.Log.Information("devProbe.lane", questionID .. ": " .. text)
+end
+
+local LANE_NAMES = {
+    texture = { "SetVertexOffset", "SetTexCoord", "SetRotation", "SetGradient" },
+    frame = { "SetClipsChildren", "EnableKeyboard", "SetPropagateKeyboardInput" },
+    scene = { "CreateActor", "SetCameraPosition", "SetCameraOrientationByYawPitchRoll", "SetCameraOrientationByAxisVectors",
+        "SetCameraFieldOfView", "SetCameraNearClip", "SetCameraFarClip", "Project3DPointTo2D", "SetLightDirection",
+        "SetLightAmbientColor", "SetFogColor", "SetFogNear", "SetViewInsets" },
+    actor = { "SetModelByCreatureDisplayID", "SetModelByUnit", "SetModelByFileID", "SetModelByPath", "SetPosition", "SetScale",
+        "SetYaw", "SetPitch", "SetRoll", "SetAnimation", "SetAnimationBlendOperation", "SetAlpha", "GetActiveBoundingBox",
+        "SetDesaturation", "SetSpellVisualKit" },
+    model = { "FreezeAnimation", "SetPaused", "SetAnimation", "SetKeepModelOnHide", "SetCamDistanceScale", "SetViewTranslation" },
+}
+
+---@param object table|nil
+---@param names string[]
+---@return string
+local function presentNames(object, names)
+    local have, missing = {}, {}
+    for _, name in ipairs(names) do
+        local list = (object and type(object[name]) == "function") and have or missing
+        list[#list + 1] = name
+    end
+    return ("%d/%d, missing: %s"):format(#have, #names, #missing > 0 and table.concat(missing, " ") or "none")
+end
+
+local TRACK_WIDTH, TRACK_HEIGHT = 260, 300
+local STRIPS = 48
+local CAMERA_HEIGHT, FOCAL, NEAR_DEPTH, FAR_DEPTH = 1.6, 150, 1.2, 60
+local ROAD_HALF_WIDTH = 2.4
+
+---@param depth number world distance along the track
+---@return number height
+local function hillAt(depth) return math.sin(depth * 0.09) * 1.1 + math.sin(depth * 0.031) * 0.8 end
+
+---@param area table
+---@return table track { strips, Draw(distance) }
+local function buildTrack(area)
+    local track = { strips = {} }
+    local sky = area:CreateTexture(nil, "BACKGROUND"); sky:SetAllPoints(); sky:SetColorTexture(0.35, 0.55, 0.85, 1)
+    for index = 1, STRIPS do
+        local strip = {}
+        strip.grass = area:CreateTexture(nil, "BORDER", nil, index % 8)
+        strip.road = area:CreateTexture(nil, "ARTWORK", nil, index % 8)
+        strip.lanes = { area:CreateTexture(nil, "OVERLAY"), area:CreateTexture(nil, "OVERLAY") }
+        track.strips[index] = strip
+    end
+    local vertexOffsets = track.strips[1].road.SetVertexOffset ~= nil
+    track.vertexOffsets = vertexOffsets
+
+    -- near to far; a strip is only drawn above everything nearer (a crest hides what lies behind it)
+    function track.Draw(distance)
+        local baseHill = hillAt(distance)
+        local horizon = TRACK_HEIGHT * 0.72
+        local lowestFree = 0
+        local previous
+        for index = 1, STRIPS + 1 do
+            local depth = NEAR_DEPTH * (FAR_DEPTH / NEAR_DEPTH) ^ ((index - 1) / STRIPS)
+            local scale = FOCAL / depth
+            local point = {
+                y = horizon - (CAMERA_HEIGHT - (hillAt(distance + depth) - baseHill)) * scale,
+                x = TRACK_WIDTH / 2 + 0.004 * depth * depth * scale * math.sin(distance * 0.02),
+                half = ROAD_HALF_WIDTH * scale, depth = depth,
+            }
+            if previous then
+                local strip = track.strips[index - 1]
+                local bottom, top = math.max(previous.y, lowestFree), point.y
+                if top > bottom + 0.01 then
+                    local band = math.floor((distance + previous.depth) / 3) % 2
+                    local shade = band == 0 and 1 or 0.86
+                    strip.grass:ClearAllPoints()
+                    strip.grass:SetPoint("BOTTOMLEFT", area, "BOTTOMLEFT", 0, bottom)
+                    strip.grass:SetSize(TRACK_WIDTH, top - bottom)
+                    strip.grass:SetColorTexture(0.25 * shade, 0.55 * shade, 0.22 * shade, 1)
+                    strip.road:ClearAllPoints()
+                    strip.road:SetPoint("BOTTOMLEFT", area, "BOTTOMLEFT", previous.x - previous.half, bottom)
+                    strip.road:SetSize(previous.half * 2, top - bottom)
+                    strip.road:SetColorTexture(0.42 * shade, 0.36 * shade, 0.30 * shade, 1)
+                    if vertexOffsets then
+                        local leftShift = (point.x - point.half) - (previous.x - previous.half)
+                        local rightShift = (point.x + point.half) - (previous.x + previous.half)
+                        pcall(strip.road.SetVertexOffset, strip.road, 1, leftShift, 0)
+                        pcall(strip.road.SetVertexOffset, strip.road, 3, rightShift, 0)
+                    end
+                    for side, lane in ipairs(strip.lanes) do
+                        lane:ClearAllPoints()
+                        lane:SetPoint("BOTTOM", area, "BOTTOMLEFT", previous.x + (side * 2 - 3) * previous.half / 3, bottom)
+                        lane:SetSize(math.max(1, previous.half * 0.04), top - bottom)
+                        lane:SetColorTexture(1, 1, 1, band == 0 and 0.8 or 0)
+                        lane:Show()
+                    end
+                    strip.grass:Show(); strip.road:Show()
+                    lowestFree = top
+                else
+                    strip.grass:Hide(); strip.road:Hide(); strip.lanes[1]:Hide(); strip.lanes[2]:Hide()
+                end
+            end
+            previous = point
+        end
+    end
+    return track
+end
+
+---@param area table
+---@return table|nil scene, string report
+local function buildScene(area)
+    local ok, scene = pcall(CreateFrame, "ModelScene", nil, area)
+    if not ok or not scene then return nil, "no ModelScene: " .. tostring(scene) end
+    scene:SetPoint("TOPLEFT", area, "TOPLEFT", TRACK_WIDTH, 0); scene:SetPoint("BOTTOMRIGHT")
+    local background = scene:CreateTexture(nil, "BACKGROUND"); background:SetAllPoints(); background:SetColorTexture(0.12, 0.12, 0.16, 1)
+    local notes = {}
+    local function call(target, method, ...)
+        if not (target and target[method]) then notes[#notes + 1] = method .. "=missing" return false end
+        local called, result = pcall(target[method], target, ...)
+        if not called then notes[#notes + 1] = method .. "=" .. tostring(result) end
+        return called, result
+    end
+    call(scene, "SetCameraFieldOfView", 0.9)
+    call(scene, "SetCameraNearClip", 0.1); call(scene, "SetCameraFarClip", 200)
+    call(scene, "SetCameraPosition", -4, 0, 2.2)
+    call(scene, "SetCameraOrientationByYawPitchRoll", 0, 0.3, 0)
+    call(scene, "SetLightDirection", 0.5, 0.5, -0.7)
+    scene.actors = {}
+    local companion = addon.AzeCaught.Active()
+    for index, lane in ipairs({ -1.2, 0, 1.2 }) do
+        local created, actor = call(scene, "CreateActor")
+        if created and actor then
+            local loaded
+            if index == 2 and companion and (tonumber(companion.disp) or 0) > 0 then
+                loaded = call(actor, "SetModelByCreatureDisplayID", companion.disp)
+            end
+            if not loaded then loaded = call(actor, "SetModelByUnit", "player") end
+            call(actor, "SetYaw", math.pi)
+            call(actor, "SetAnimation", 4)
+            actor.lane, actor.start = lane, 3 + index * 4
+            scene.actors[#scene.actors + 1] = actor
+        end
+    end
+    return scene, ("%d actors, companion %s; %s"):format(#scene.actors,
+        companion and ("display " .. tostring(companion.disp)) or "none",
+        #notes > 0 and table.concat(notes, ", ") or "every call ok")
+end
+
+function DevProbe.LaneProbe()
+    if laneProbeRunning then addon.Print("lane probe: already running") return end
+    laneProbeRunning = true
+    local window = CreateFrame("Frame", nil, UIParent)
+    window:SetSize(TRACK_WIDTH * 2, TRACK_HEIGHT); window:SetPoint("CENTER"); window:SetFrameStrata("DIALOG")
+    if window.SetClipsChildren then window:SetClipsChildren(true) end
+    local probeModel = CreateFrame("PlayerModel", nil, window)
+
+    laneReport("L1", "texture " .. presentNames(window:CreateTexture(), LANE_NAMES.texture))
+    laneReport("L1", "frame " .. presentNames(window, LANE_NAMES.frame) .. "; Screenshot " .. tostring(type(Screenshot) == "function"))
+    laneReport("L1", "model " .. presentNames(probeModel, LANE_NAMES.model))
+
+    local idleRate = GetFramerate()
+    local track = buildTrack(window)
+    local scene, sceneReport = buildScene(window)
+    if scene then
+        local actorProbe = scene.actors[1]
+        laneReport("L1", "scene " .. presentNames(scene, LANE_NAMES.scene))
+        laneReport("L1", "actor " .. presentNames(actorProbe, LANE_NAMES.actor))
+    end
+    laneReport("L2", ("%d strips, corner offsets %s; screenshot the left half (hills, curve, crest hiding the track)")
+        :format(STRIPS, track.vertexOffsets and "on" or "not available"))
+    laneReport("L3", sceneReport)
+
+    -- actors cannot load a creature without its display id (always 0 here): the companion is a Companion Dash model
+    -- frame over the scene, placed where the scene projects a 3D point, sized by its depth
+    local companion = addon.AzeCaught.Active()
+    local overlays = {}
+    if scene and companion then
+        for index, setup in ipairs({ { lane = 0, depth = 2.2, size = 110 }, { lane = 1.2, walking = true, size = 150 } }) do
+            local view = addon.ModelView.New(window, { width = setup.size, height = setup.size, facing = setup.walking and 0 or math.pi, pad = 1.4, idle = "run" })
+            local model = view.frame
+            model:SetFrameLevel(scene:GetFrameLevel() + 5)
+            local box = model:CreateTexture(nil, "BACKGROUND"); box:SetAllPoints(); box:SetColorTexture(1, 0, 0, 0.25)
+            view.Show(companion)
+            view.Play("run", { restart = true })
+            overlays[index] = { view = view, model = model, setup = setup }
+        end
+    end
+    local sceneScale = scene and scene:GetEffectiveScale() or 1
+    ---@param overlay table
+    ---@param depth number
+    local function placeOverlay(overlay, depth)
+        local okProjected, screenX, screenY = pcall(scene.Project3DPointTo2D, scene, depth, overlay.setup.lane, 0)
+        if not okProjected or not screenX then overlay.model:Hide() return end
+        local size = overlay.setup.size * 2.2 / depth
+        overlay.model:SetSize(size * 1.4, size * 1.4)
+        overlay.model:ClearAllPoints()
+        overlay.model:SetPoint("BOTTOM", scene, "BOTTOMLEFT", screenX / sceneScale, screenY / sceneScale - size * 0.2)
+        overlay.model:Show()
+    end
+    if overlays[1] then placeOverlay(overlays[1], overlays[1].setup.depth) end
+    C_Timer.After(2, function()
+        if not companion then laneReport("L6", "no active companion: select one and run the probe again") return end
+        for index, overlay in ipairs(overlays) do
+            local model = overlay.model
+            local left, bottom, width, height = model:GetRect()
+            laneReport("L6", ("frame %d: shown %s visible %s rendered %s level %d (scene %d) rect %s %s %s %s; parent rect %s"):format(index,
+                tostring(model:IsShown()), tostring(model:IsVisible()), tostring(overlay.view.IsRendered()),
+                model:GetFrameLevel(), scene:GetFrameLevel(), rounded(left), rounded(bottom), rounded(width), rounded(height),
+                table.concat({ rounded((select(1, window:GetRect()))), rounded((select(2, window:GetRect()))) }, " ")))
+        end
+        laneReport("L6", ("companion npc %s as model frames: runner seen from behind in the middle lane, a second one walks toward the camera in the right lane and grows; scene scale %.2f; screenshot it")
+            :format(tostring(companion.npc), sceneScale))
+    end)
+
+    probeModel:SetSize(80, 80); probeModel:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 4, 4)
+    local unitSet = pcall(probeModel.SetUnit, probeModel, "player")
+    if probeModel.FreezeAnimation then
+        local called, errorMessage = pcall(probeModel.FreezeAnimation, probeModel, 4, 0, 200)
+        laneReport("L4", "FreezeAnimation(run, 0, 200) " .. (called and "ok" or tostring(errorMessage)) .. " (bottom-left model should stand still mid-stride)")
+    else
+        laneReport("L4", "no FreezeAnimation; SetUnit " .. tostring(unitSet))
+    end
+
+    local distance, frames, slowest = 0, 0, 0
+    local started = GetTime()
+    window:SetScript("OnUpdate", function(_, elapsed)
+        frames = frames + 1
+        slowest = math.max(slowest, elapsed)
+        distance = distance + elapsed * 14
+        local before = debugprofilestop()
+        track.Draw(distance)
+        if scene then
+            for _, actor in ipairs(scene.actors) do
+                local depth = 14 - ((distance * 0.4 + actor.start) % 14)
+                pcall(actor.SetPosition, actor, depth, actor.lane, 0)
+            end
+            if overlays[2] then placeOverlay(overlays[2], 1.6 + 12 - ((distance * 0.4) % 12)) end
+        end
+        window.drawMs = (window.drawMs or 0) + (debugprofilestop() - before)
+    end)
+
+    C_Timer.After(6, function()
+        if scene and scene.Project3DPointTo2D then
+            local projected = { pcall(scene.Project3DPointTo2D, scene, 6, 0, 0) }
+            laneReport("L3", "Project3DPointTo2D(6, 0, 0) -> " .. tostring(projected[2]) .. ", " .. tostring(projected[3])
+                .. (projected[1] and "" or " (error)"))
+        end
+        laneReport("L5", ("fps idle %.0f, running %.0f, slowest frame %.0f ms, draw %.2f ms per frame")
+            :format(idleRate, GetFramerate(), slowest * 1000, (window.drawMs or 0) / math.max(1, frames)))
+    end)
+    C_Timer.After(14, function()
+        window:SetScript("OnUpdate", nil); window:Hide()
+        for _, overlay in ipairs(overlays) do overlay.view.Show(nil); overlay.model:Hide() end
+        laneProbeRunning = false
+        addon.Print(("lane probe: done after %.0f s. Send the lane lines above (or /reload: they are saved) and one screenshot."):format(GetTime() - started))
+    end)
+end
+
 if addon.IS_DEVELOPMENT_BUILD then
     -- /ggd anim             run the probe P1-P8
     -- /ggd anim speed 0.25  slow motion for every animation and tween (1 = normal)
@@ -229,6 +496,10 @@ if addon.IS_DEVELOPMENT_BUILD then
             return
         end
         addon.Log.Protected("devProbe.anim", "the animation probe failed", DevProbe.AnimationProbe)
+    end
+    -- /ggd lane             the lane runner probe L1-L5 (strip track, ModelScene actors, frame rate)
+    addon.SlashCommands.lane = function()
+        addon.Log.Protected("devProbe.lane", "the lane probe failed", DevProbe.LaneProbe)
     end
     -- /ggd game sim <n>     n fake leaderboard players (memory only: never stored, never sent); 0 removes them
     addon.SlashCommands.game = function(arguments)

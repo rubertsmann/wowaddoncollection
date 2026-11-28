@@ -1,0 +1,758 @@
+local addonName, addon = ...
+
+-- Survivor Dash, the lane runner's panel (rules and numbers: Core/Minigames/LaneRunner.lua).
+--   play area: a strip track in perspective (near to far; a crest hides what lies behind it), trains, ramps, barriers
+--     and coins drawn from textures by depth, the companion's model seen from behind; a chaser after a stumble
+--   input: A/D or Left/Right switch lanes, W/Up/Space jump, S/Down roll, while a run is open (other keys pass through);
+--     mouse: left/right third switch lanes, the middle jumps (top half) or rolls (bottom half)
+--   below: the bet target, the stake, Start / Give up, the best distance and today's gold, the last result
+-- Without an active companion the panel is locked. A run pauses while the panel is hidden (no OnUpdate).
+---@class LaneRunnerViewModule
+local LaneRunnerView = {}
+addon.LaneRunnerView = LaneRunnerView
+
+local Text, Format = addon.Text, addon.Locale.Format
+local LaneRunner = addon.LaneRunner
+
+local AREA_WIDTH, AREA_HEIGHT = 290, 210
+local STRIPS = 40
+local IDLE_SPEED = 6                  -- meters per second the track scrolls while no run is open
+local MODEL_SIZE = 78                 -- the runner's drawing space in pixels (the model has empty margins)
+local MODEL_PAD = 1.8
+local CHASER_SIZE = 92
+local CHASER_DEPTH = -2.4             -- meters: between the camera and the runner
+local CHASER = { npc = 448, disp = 0 }   -- Hogger
+local OBSTACLE_FRAMES = 24
+local COIN_FRAMES = 40
+local COIN_METERS = 0.7
+local FAR_FADE = 12                   -- meters before VISIBLE_DEPTH over which objects fade in
+local BEHIND_FACING = math.pi
+local DISC_TEXTURE = "Interface\\AddOns\\" .. addonName .. "\\UI\\Textures\\Disc"
+local COIN_ICON = "Interface\\Icons\\INV_Misc_Coin_01"
+local RUNNER_ICON = "Interface\\Icons\\Ability_Hunter_Pet_Wolf"
+local CHASER_ICON = "Interface\\Icons\\Ability_Hunter_Pet_Boar"
+local KEYS = { A = "left", LEFT = "left", D = "right", RIGHT = "right", W = "jump", UP = "jump", SPACE = "jump",
+    S = "roll", DOWN = "roll" }
+-- train looks (body, roof, front), one per row
+local TRAIN_COLORS = {
+    { { 0.55, 0.16, 0.12 }, { 0.70, 0.30, 0.22 }, { 0.42, 0.10, 0.08 } },
+    { { 0.16, 0.30, 0.55 }, { 0.30, 0.46, 0.70 }, { 0.10, 0.20, 0.42 } },
+    { { 0.20, 0.42, 0.22 }, { 0.36, 0.58, 0.34 }, { 0.12, 0.30, 0.14 } },
+    { { 0.40, 0.36, 0.30 }, { 0.58, 0.54, 0.46 }, { 0.28, 0.24, 0.20 } },
+}
+
+---@class LaneRunnerViewState
+---@field run LaneRunnerRun|nil
+---@field scroll number distance shown while idle
+---@field cameraX number
+---@field targetIndex integer 0: free run
+---@field lastResult LaneRunnerResult|nil
+LaneRunnerView.state = { run = nil, scroll = 0, cameraX = 0, targetIndex = 0, lastResult = nil }
+
+---@type table widgets (nil fields until Build ran)
+local widgets = {}
+LaneRunnerView.widgets = widgets
+
+local money = addon.Model.MoneyText
+
+------------------------------------------------------------------ drawing helpers
+
+local function project(distance, depth, x, height)
+    local screenX, screenY, scale = LaneRunner.Project(distance, depth, x, height, LaneRunnerView.state.cameraX)
+    if not screenX then return nil end
+    return { x = AREA_WIDTH / 2 + screenX, y = screenY, scale = scale }
+end
+
+-- Draws `texture` as the quad with these corners (upper left, lower left, upper right, lower right): the texture is
+-- set to the corners' bounding box and each vertex is moved onto its corner. Clients without vertex offsets get the box.
+---@return boolean drawn
+local function quad(texture, upperLeft, lowerLeft, upperRight, lowerRight)
+    if not (upperLeft and lowerLeft and upperRight and lowerRight) then texture:Hide() return false end
+    local left = math.min(upperLeft.x, lowerLeft.x, upperRight.x, lowerRight.x)
+    local right = math.max(upperLeft.x, lowerLeft.x, upperRight.x, lowerRight.x)
+    local bottom = math.min(upperLeft.y, lowerLeft.y, upperRight.y, lowerRight.y)
+    local top = math.max(upperLeft.y, lowerLeft.y, upperRight.y, lowerRight.y)
+    if right - left < 0.5 or top - bottom < 0.5 then texture:Hide() return false end
+    texture:ClearAllPoints()
+    texture:SetPoint("BOTTOMLEFT", widgets.area, "BOTTOMLEFT", left, bottom)
+    texture:SetSize(right - left, top - bottom)
+    if texture.SetVertexOffset then
+        pcall(texture.SetVertexOffset, texture, 1, upperLeft.x - left, upperLeft.y - top)
+        pcall(texture.SetVertexOffset, texture, 2, lowerLeft.x - left, lowerLeft.y - bottom)
+        pcall(texture.SetVertexOffset, texture, 3, upperRight.x - right, upperRight.y - top)
+        pcall(texture.SetVertexOffset, texture, 4, lowerRight.x - right, lowerRight.y - bottom)
+    end
+    texture:Show()
+    return true
+end
+
+---@param texture table
+---@param color number[]
+---@param shade? number
+local function paint(texture, color, shade)
+    shade = shade or 1
+    texture:SetColorTexture(color[1] * shade, color[2] * shade, color[3] * shade, 1)
+end
+
+-- far = low: an object's frame level by its depth; the runner is above every object
+---@param depth number
+---@return integer
+local function levelFor(depth)
+    local base = addon.UIHelpers.FrameLevel(widgets.objects)
+    return base + addon.Utility.Clamp(math.floor(LaneRunner.VISIBLE_DEPTH + 10 - depth), 1, 80)
+end
+
+---@param depth number
+---@return number alpha
+local function fadeFor(depth)
+    return addon.Utility.Clamp((LaneRunner.VISIBLE_DEPTH - depth) / FAR_FADE, 0, 1)
+end
+
+------------------------------------------------------------------ track
+
+---@param area table
+local function buildTrack(area)
+    local sky = area:CreateTexture(nil, "BACKGROUND", nil, 0)
+    sky:SetAllPoints(); sky:SetColorTexture(0.40, 0.58, 0.84, 1)
+    local glow = area:CreateTexture(nil, "BACKGROUND", nil, 1)
+    glow:SetPoint("BOTTOMLEFT", 0, 60); glow:SetPoint("BOTTOMRIGHT", 0, 60); glow:SetHeight(70)
+    glow:SetColorTexture(0.92, 0.80, 0.58, 0.45)
+    widgets.strips = {}
+    for index = 1, STRIPS do
+        local strip = {
+            ground = area:CreateTexture(nil, "BORDER", nil, index % 8),
+            road = area:CreateTexture(nil, "ARTWORK", nil, index % 8),
+            lines = { area:CreateTexture(nil, "OVERLAY"), area:CreateTexture(nil, "OVERLAY") },
+        }
+        widgets.strips[index] = strip
+    end
+end
+
+local ROAD_HALF_WIDTH = 1.5 * LaneRunner.LANE_SPACING + 0.5
+
+-- near to far; a strip is only drawn above everything nearer (a crest hides what lies behind it)
+---@param distance number
+local function drawTrack(distance)
+    local nearest = -LaneRunner.CAMERA_BACK + LaneRunner.NEAR + 0.2
+    local span = LaneRunner.VISIBLE_DEPTH - nearest
+    local lowestFree, previous = 0, nil
+    for index = 0, STRIPS do
+        local depth = nearest + span * (index / STRIPS) ^ 1.8
+        local left = project(distance, depth, -ROAD_HALF_WIDTH, 0)
+        local right = project(distance, depth, ROAD_HALF_WIDTH, 0)
+        local point = { depth = depth, left = left, right = right, y = left.y }
+        if previous then
+            local strip = widgets.strips[index]
+            local bottom, top = math.max(previous.y, lowestFree), point.y
+            if top > bottom + 0.01 then
+                local band = math.floor((distance + previous.depth) / 3) % 2
+                local shade = band == 0 and 1 or 0.88
+                strip.ground:ClearAllPoints()
+                strip.ground:SetPoint("BOTTOMLEFT", widgets.area, "BOTTOMLEFT", 0, bottom)
+                strip.ground:SetSize(AREA_WIDTH, top - bottom)
+                strip.ground:SetColorTexture(0.30 * shade, 0.50 * shade, 0.24 * shade, 1)
+                strip.ground:Show()
+                paint(strip.road, { 0.46, 0.40, 0.34 }, shade)
+                quad(strip.road, { x = point.left.x, y = top }, { x = previous.left.x, y = bottom },
+                    { x = point.right.x, y = top }, { x = previous.right.x, y = bottom })
+                for side, line in ipairs(strip.lines) do
+                    local laneEdge = (side * 2 - 3) * LaneRunner.LANE_SPACING / 2
+                    local nearLine = project(distance, previous.depth, laneEdge, 0)
+                    local farLine = project(distance, depth, laneEdge, 0)
+                    local width = math.max(1, nearLine.scale * 0.08)
+                    line:SetColorTexture(0.92, 0.90, 0.82, band == 0 and 0.85 or 0.35)
+                    quad(line, { x = farLine.x - width / 2, y = top }, { x = nearLine.x - width / 2, y = bottom },
+                        { x = farLine.x + width / 2, y = top }, { x = nearLine.x + width / 2, y = bottom })
+                end
+                lowestFree = top
+            else
+                strip.ground:Hide(); strip.road:Hide(); strip.lines[1]:Hide(); strip.lines[2]:Hide()
+            end
+        end
+        previous = point
+    end
+    widgets.crestY = lowestFree
+end
+
+------------------------------------------------------------------ objects
+
+---@param parent table
+---@return table slot
+local function buildObjectSlot(parent)
+    local frame = CreateFrame("Frame", nil, parent)
+    frame:SetAllPoints(parent)
+    local slot = { frame = frame, faces = {} }
+    for index = 1, 4 do slot.faces[index] = frame:CreateTexture(nil, "ARTWORK", nil, index) end
+    frame:Hide()
+    return slot
+end
+
+---@param slot table
+local function hideSlot(slot)
+    slot.id = nil
+    slot.frame:Hide()
+    for _, face in ipairs(slot.faces) do face:Hide() end
+end
+
+-- the near and far end of an object on screen (depths ahead of the runner), nil when nothing of it is visible
+---@param distance number
+---@param obstacle LaneRunnerObstacle
+---@return number|nil near
+---@return number|nil far
+local function visibleSpan(distance, obstacle)
+    local nearest = -LaneRunner.CAMERA_BACK + LaneRunner.NEAR + 0.1
+    local near = math.max(obstacle.z - distance, nearest)
+    local far = math.min(obstacle.z + obstacle.length - distance, LaneRunner.VISIBLE_DEPTH + 30)
+    if far <= near or near > LaneRunner.VISIBLE_DEPTH then return nil, nil end
+    return near, far
+end
+
+---@param slot table
+---@param distance number
+---@param obstacle LaneRunnerObstacle
+---@param near number
+---@param far number
+local function drawTrain(slot, distance, obstacle, near, far)
+    local colors = TRAIN_COLORS[obstacle.style or 1] or TRAIN_COLORS[1]
+    local laneX = LaneRunner.LaneX(obstacle.lane)
+    local left, right, roof = laneX - LaneRunner.TRAIN_HALF_WIDTH, laneX + LaneRunner.TRAIN_HALF_WIDTH, LaneRunner.ROOF_HEIGHT
+    local front, top, side, window = slot.faces[1], slot.faces[2], slot.faces[3], slot.faces[4]
+    -- the side that faces the camera
+    local sideX = laneX > LaneRunnerView.state.cameraX + LaneRunner.TRAIN_HALF_WIDTH and left
+        or laneX < LaneRunnerView.state.cameraX - LaneRunner.TRAIN_HALF_WIDTH and right or nil
+    paint(side, colors[1], 0.8)
+    if sideX then
+        -- near and far edge are vertical; the far edge lies nearer the middle of the screen
+        local nearBottom, nearTop = project(distance, near, sideX, 0), project(distance, near, sideX, roof)
+        local farBottom, farTop = project(distance, far, sideX, 0), project(distance, far, sideX, roof)
+        if sideX == left then
+            quad(side, farTop, farBottom, nearTop, nearBottom)
+        else
+            quad(side, nearTop, nearBottom, farTop, farBottom)
+        end
+    else
+        side:Hide()
+    end
+    paint(top, colors[2])
+    quad(top, project(distance, far, left, roof), project(distance, near, left, roof),
+        project(distance, far, right, roof), project(distance, near, right, roof))
+    local frontVisible = obstacle.z - distance >= near - 0.01
+    if frontVisible then
+        paint(front, colors[3])
+        quad(front, project(distance, near, left, roof), project(distance, near, left, 0),
+            project(distance, near, right, roof), project(distance, near, right, 0))
+        window:SetColorTexture(0.85, 0.92, 1, obstacle.moving and 1 or 0.75)
+        if obstacle.moving then window:SetColorTexture(1, 0.92, 0.45, 1) end   -- an oncoming train has its lights on
+        quad(window, project(distance, near, left + 0.3, roof - 0.5), project(distance, near, left + 0.3, roof - 1.3),
+            project(distance, near, right - 0.3, roof - 0.5), project(distance, near, right - 0.3, roof - 1.3))
+    else
+        front:Hide(); window:Hide()
+    end
+end
+
+---@param slot table
+---@param distance number
+---@param obstacle LaneRunnerObstacle
+---@param near number
+---@param far number
+local function drawRamp(slot, distance, obstacle, near, far)
+    local laneX = LaneRunner.LaneX(obstacle.lane)
+    local left, right = laneX - LaneRunner.TRAIN_HALF_WIDTH, laneX + LaneRunner.TRAIN_HALF_WIDTH
+    local function heightAt(depth)
+        return LaneRunner.ROOF_HEIGHT * addon.Utility.Clamp((distance + depth - obstacle.z) / obstacle.length, 0, 1)
+    end
+    paint(slot.faces[1], { 0.58, 0.42, 0.24 })
+    quad(slot.faces[1], project(distance, far, left, heightAt(far)), project(distance, near, left, heightAt(near)),
+        project(distance, far, right, heightAt(far)), project(distance, near, right, heightAt(near)))
+    -- two rails up the ramp
+    for index, railX in ipairs({ left + 0.25, right - 0.25 }) do
+        local rail = slot.faces[index + 1]
+        rail:SetColorTexture(0.30, 0.22, 0.12, 1)
+        quad(rail, project(distance, far, railX - 0.08, heightAt(far) + 0.02), project(distance, near, railX - 0.08, heightAt(near) + 0.02),
+            project(distance, far, railX + 0.08, heightAt(far) + 0.02), project(distance, near, railX + 0.08, heightAt(near) + 0.02))
+    end
+    slot.faces[4]:Hide()
+end
+
+---@param slot table
+---@param distance number
+---@param obstacle LaneRunnerObstacle
+---@param near number
+local function drawBarrier(slot, distance, obstacle, near)
+    local laneX = LaneRunner.LaneX(obstacle.lane)
+    local left, right = laneX - LaneRunner.BARRIER_HALF_WIDTH, laneX + LaneRunner.BARRIER_HALF_WIDTH
+    local bottom, top = 0, LaneRunner.LOW_TOP
+    if obstacle.kind == "high" then bottom, top = LaneRunner.HIGH_BOTTOM, LaneRunner.HIGH_BOTTOM + 0.7 end
+    local board, stripe, postLeft, postRight = slot.faces[1], slot.faces[2], slot.faces[3], slot.faces[4]
+    board:SetColorTexture(0.85, 0.82, 0.76, 1)
+    quad(board, project(distance, near, left, top), project(distance, near, left, bottom),
+        project(distance, near, right, top), project(distance, near, right, bottom))
+    stripe:SetColorTexture(0.78, 0.16, 0.10, 1)
+    local middle = (bottom + top) / 2
+    quad(stripe, project(distance, near, left, middle + 0.12), project(distance, near, left, middle - 0.12),
+        project(distance, near, right, middle + 0.12), project(distance, near, right, middle - 0.12))
+    local postTop = obstacle.kind == "high" and LaneRunner.HIGH_TOP or top
+    for index, post in ipairs({ postLeft, postRight }) do
+        local postX = index == 1 and left or right - 0.15
+        post:SetColorTexture(0.30, 0.28, 0.26, 1)
+        quad(post, project(distance, near, postX, postTop), project(distance, near, postX, 0),
+            project(distance, near, postX + 0.15, postTop), project(distance, near, postX + 0.15, 0))
+    end
+end
+
+---@param run table|nil
+---@param distance number
+local function drawObstacles(run, distance)
+    local used = {}
+    local free = {}
+    for _, slot in ipairs(widgets.obstacleSlots) do
+        if slot.id then used[slot.id] = slot else free[#free + 1] = slot end
+    end
+    local alive = {}
+    for _, obstacle in ipairs(run and run.course.obstacles or {}) do
+        local near, far = visibleSpan(distance, obstacle)
+        if near then
+            local slot = used[obstacle.id]
+            if not slot then
+                slot = table.remove(free)
+                if slot then slot.id = obstacle.id; used[obstacle.id] = slot end
+            end
+            if slot then
+                alive[obstacle.id] = true
+                slot.frame:Show()
+                slot.frame:SetFrameLevel(levelFor(near))
+                slot.frame:SetAlpha(fadeFor(near))
+                if obstacle.kind == "train" then
+                    drawTrain(slot, distance, obstacle, near, far)
+                elseif obstacle.kind == "ramp" then
+                    drawRamp(slot, distance, obstacle, near, far)
+                else
+                    drawBarrier(slot, distance, obstacle, near)
+                end
+            end
+        end
+    end
+    for id, slot in pairs(used) do if not alive[id] then hideSlot(slot) end end
+end
+
+---@param run table|nil
+---@param distance number
+local function drawCoins(run, distance)
+    local index = 0
+    local pays = run and LaneRunner.CoinsPay(run)
+    local spin = math.abs(math.cos(((run and run.time) or 0) * 5))
+    for _, coin in ipairs(run and run.course.coins or {}) do
+        local depth = coin.z - distance
+        if not coin.taken and depth > -LaneRunner.CAMERA_BACK + 1 and depth < LaneRunner.VISIBLE_DEPTH and index < COIN_FRAMES then
+            local point = project(distance, depth, LaneRunner.LaneX(coin.lane), coin.y)
+            if point then
+                index = index + 1
+                local slot = widgets.coinSlots[index]
+                local size = math.max(3, point.scale * COIN_METERS)
+                slot.frame:SetFrameLevel(levelFor(depth))
+                slot.texture:ClearAllPoints()
+                slot.texture:SetPoint("CENTER", widgets.area, "BOTTOMLEFT", point.x, point.y)
+                slot.texture:SetSize(size * (0.3 + 0.7 * spin), size)
+                slot.texture:SetDesaturated(not pays)
+                slot.texture:SetAlpha((pays and 1 or 0.55) * fadeFor(depth))
+                slot.frame:Show()
+            end
+        end
+    end
+    for rest = index + 1, COIN_FRAMES do widgets.coinSlots[rest].frame:Hide() end
+end
+
+------------------------------------------------------------------ runner and chaser
+
+-- Places a (padded) model frame so the creature stands on `point` in a `height` tall space.
+---@param model table
+---@param point table
+---@param height number
+local function placeModel(model, point, height)
+    model:ClearAllPoints()
+    model:SetPoint("CENTER", widgets.area, "BOTTOMLEFT", point.x, point.y - 4 + height / 2)
+end
+
+---@param run table|nil
+---@param distance number
+local function drawRunner(run, distance)
+    local x, y = run and run.x or 0, run and run.y or 0
+    local rolling = run and run.rolling > 0
+    local height = rolling and MODEL_SIZE * 0.62 or MODEL_SIZE
+    local feet = project(distance, 0, x, y)
+    widgets.runner:SetHeight(height * MODEL_PAD)
+    placeModel(widgets.runner, feet, height)
+    local ground = project(distance, 0, x, run and LaneRunner.SurfaceAt(run, x, distance) or 0)
+    widgets.runnerShadow:ClearAllPoints()
+    widgets.runnerShadow:SetPoint("CENTER", widgets.area, "BOTTOMLEFT", ground.x, ground.y)
+    widgets.runnerShadow:SetSize(ground.scale * 1.4, ground.scale * 0.4)
+    widgets.runnerShadow:SetAlpha(0.35 * math.max(0.3, 1 - (feet.y - ground.y) / 80))
+    local chasing = run and run.stumbleLeft > 0 and not run.finished
+    widgets.chaser:SetShown(chasing and true or false)
+    if chasing then
+        local side = x > 0 and -0.9 or 0.9
+        local chaserPoint = project(distance, CHASER_DEPTH, x + side, 0)
+        if chaserPoint then placeModel(widgets.chaser, chaserPoint, CHASER_SIZE) end
+    end
+end
+
+------------------------------------------------------------------ text
+
+---@return string
+local function statsText()
+    local state = LaneRunner.State()
+    local paid = LaneRunner.PaidToday(addon.Utility.Now())
+    return Format(Text["Best: {meters} m   Gold today: {gold} of {cap}"],
+        { meters = state.b, gold = money(paid), cap = money(LaneRunner.DAILY_CAP_COPPER) })
+end
+
+---@param index integer
+---@return string
+local function targetLabel(index)
+    local target = LaneRunner.TARGETS[index]
+    if not target then return Text["Free run (no bet)"] end
+    return Format(Text["Bet: reach {meters} m ({pct}%)"], { meters = target.meters, pct = target.pct })
+end
+
+---@param run table
+local function drawHud(run)
+    widgets.distanceText:SetText(Format(Text["{meters} m"], { meters = LaneRunner.Meters(run) }))
+    local goldLine = "+" .. money(run.gold)
+    if run.stripped > 0 then goldLine = goldLine .. "  |cff999999" .. Format(Text["{count} over the limit"], { count = run.stripped }) .. "|r" end
+    widgets.goldText:SetText(goldLine)
+    local target = LaneRunner.RunTarget(run)
+    if target then
+        local color = run.reached and "|cff33ff99" or "|cffffd200"
+        widgets.targetText:SetText(color .. Format(Text["Target {meters} m"], { meters = target.meters }) .. (run.reached and " \226\156\147" or "") .. "|r")
+    else
+        widgets.targetText:SetText("")
+    end
+    widgets.warningText:SetShown(run.stumbleLeft > 0)
+end
+
+local function paintControls()
+    local state = LaneRunnerView.state
+    local running = state.run ~= nil
+    widgets.targetButton:SetText(targetLabel(state.targetIndex))
+    widgets.targetButton:SetEnabled(not running)
+    local betting = LaneRunner.TARGETS[state.targetIndex] ~= nil
+    for _, part in ipairs({ widgets.stake.goldBox, widgets.stake.silverBox, widgets.stake.copperBox }) do part:SetShown(betting) end
+    widgets.stake.SetEnabled(betting and not running)
+    if betting then widgets.stake.UpdateWarning() else widgets.stake.warningButton:Hide() end
+    widgets.stake.label:SetShown(betting)
+    for _, box in ipairs({ widgets.stake.goldBox, widgets.stake.silverBox, widgets.stake.copperBox }) do box.icon:SetShown(betting) end
+    widgets.startButton:SetText(running and Text["Give up"] or (state.lastResult and Text["Run again"] or Text["Start"]))
+end
+
+-- The panel's state: locked without a companion, else the stats and the start hint.
+function LaneRunnerView.Refresh()
+    if not widgets.area then return end
+    local state = LaneRunnerView.state
+    local companion = addon.AzeCaught.Active()
+    local locked = companion == nil
+    widgets.lockText:SetShown(locked)
+    widgets.startButton:SetEnabled(not locked)
+    widgets.statsText:SetText(statsText())
+    paintControls()
+    if not LaneRunnerView.state.run then
+        widgets.hintText:SetShown(not locked)
+        if widgets.runnerView.dead and not state.lastResult then widgets.runnerView.Revive() end
+        local loaded = widgets.runnerView.Show(companion)
+        widgets.runner:SetShown(loaded); widgets.runnerShadow:SetShown(loaded)
+        if loaded and not widgets.runnerView.dead then widgets.runnerView.Play("run") end
+    end
+end
+
+------------------------------------------------------------------ a run
+
+local function setKeyboard(enabled) addon.UIHelpers.SetKeyboard(widgets.area, enabled) end
+local function propagate(handled) addon.UIHelpers.PropagateKeys(widgets.area, handled) end
+
+---@param reason string|nil
+---@return string|nil
+local function endText(reason)
+    if reason == "crash" then return Text["Crashed head-on."] end
+    if reason == "caught" then return Text["Caught after a second stumble."] end
+    if reason == "quit" then return Text["You gave up."] end
+    return nil
+end
+
+---@param result LaneRunnerResult
+---@param run LaneRunnerRun
+local function showResult(result, run)
+    local lines = { Format(Text["{meters} m: +{gold}"], { meters = result.meters, gold = money(result.gold) }) }
+    if result.best and result.meters > 0 then lines[#lines + 1] = "|cffffd200" .. Text["New best!"] .. "|r" end
+    local target = LaneRunner.RunTarget(run)
+    if target then
+        if result.reached then
+            lines[#lines + 1] = "|cff33ff99" .. Format(Text["Target reached: +{gold}"], { gold = money(result.paid) }) .. "|r"
+        else
+            lines[#lines + 1] = "|cffff5555" .. Format(Text["Target missed: -{gold}"], { gold = money(run.stake) }) .. "|r"
+        end
+    end
+    if result.capped then lines[#lines + 1] = "|cff999999" .. Text["Today's gold limit is reached; runs still count for the board."] .. "|r" end
+    local reasonText = endText(run.endReason)
+    if reasonText then lines[#lines + 1] = "|cff999999" .. reasonText .. "|r" end
+    widgets.resultText:SetText(table.concat(lines, "\n"))
+    addon.Animate.FadeIn(widgets.resultText, 0.3)
+end
+
+---@param run LaneRunnerRun
+local function finish(run)
+    local state = LaneRunnerView.state
+    state.run, state.scroll = nil, run.distance
+    setKeyboard(false)
+    local result = LaneRunner.Finish(run, addon.Utility.Me(), addon.Utility.Now())
+    state.lastResult = result
+    if run.endReason == "quit" then widgets.runnerView.Idle("quit") else widgets.runnerView.Play("hurt", { restart = true }) end
+    widgets.chaser:Hide()
+    if run.endReason ~= "quit" then addon.Animate.Flash("lanesCrash", widgets.crashFlash, 0.35, 0.35) end
+    addon.Api.PlaySoundNamed((result.gold > 0 or result.net > 0) and { "LOOT_WINDOW_COIN_SOUND" } or { "IG_MAINMENU_OPTION_CHECKBOX_OFF" })
+    showResult(result, run)
+    addon.Log.Debug("games.lanes", "a run ended", { meters = result.meters, gold = result.gold, net = result.net,
+        reason = run.endReason, coins = run.coins })
+    addon.GamesTab.SetBusy(false)
+    addon.Events.Fire("GAMES_CHANGED"); addon.Events.Fire("CAUGHT_CHANGED")
+    LaneRunnerView.Refresh()
+end
+
+-- Starts a run (Start button, or a click into the idle play area); during a run the same button gives up. Refused
+-- without a companion.
+---@return LaneRunnerRun|nil
+function LaneRunnerView.Start()
+    local state = LaneRunnerView.state
+    if not widgets.area then return nil end
+    if state.run then
+        state.run.finished, state.run.endReason = true, "quit"
+        finish(state.run)
+        return nil
+    end
+    local companion = addon.AzeCaught.Active()
+    if not companion then return nil end
+    local betting = LaneRunner.TARGETS[state.targetIndex] ~= nil
+    local stake = betting and widgets.stake.Read() or 0
+    local run, refusal = LaneRunner.Begin(addon.Utility.Me(), stake, betting and state.targetIndex or 0, addon.Utility.Now())
+    if not run then
+        widgets.resultText:SetText("|cffff5555" .. (addon.GamesTab.RefusalText(refusal) or tostring(refusal)) .. "|r")
+        widgets.resultText:SetAlpha(1); widgets.resultText:Show()
+        return nil
+    end
+    if betting then addon.UIHelpers.Settings().lastDashStakeCopper = stake end
+    state.run, state.cameraX = run, 0
+    widgets.resultText:SetText(""); widgets.hintText:Hide()
+    for _, slot in ipairs(widgets.obstacleSlots) do hideSlot(slot) end
+    setKeyboard(true)
+    widgets.runnerView.Revive()
+    widgets.runnerView.Show(companion)
+    widgets.runnerView.Play("run", { restart = true })
+    widgets.chaserView.Show(CHASER)
+    widgets.chaserView.Play("run", { restart = true })
+    addon.GamesTab.SetBusy(true)
+    paintControls()
+    addon.Api.PlaySoundNamed({ "IG_MAINMENU_OPTION_CHECKBOX_ON" })
+    addon.Log.Debug("games.lanes", "a run started", { stake = stake, target = state.targetIndex })
+    return run
+end
+
+---@param event table
+local function handleEvent(event)
+    local runnerView = widgets.runnerView
+    if event.kind == "jump" then
+        runnerView.Play("jump", { restart = true })
+    elseif event.kind == "land" then
+        runnerView.Play("run", { restart = true })
+    elseif event.kind == "roll" then
+        runnerView.Play("dodge", { restart = true, back = LaneRunner.ROLL_SECONDS })
+    elseif event.kind == "fall" then
+        runnerView.Play("jump", { restart = true })
+    elseif event.kind == "stumble" then
+        runnerView.Play("hurt", { restart = true, back = 0.4 })
+        addon.Animate.Flash("lanesCrash", widgets.crashFlash, 0.15, 0.2)
+        addon.Animate.FloatText("lanes", widgets.floatText, widgets.runner, 0, 30, Text["Stumble!"], { 1, 0.5, 0.3 })
+        addon.Api.PlaySoundNamed({ "IG_MAINMENU_OPTION_CHECKBOX_OFF" })
+    elseif event.kind == "coin" then
+        if event.pays then addon.Api.PlaySoundNamed({ "LOOT_WINDOW_COIN_SOUND" }) end
+    elseif event.kind == "milestone" then
+        addon.Animate.FloatText("lanes", widgets.floatText, widgets.runner, 0, 40, Format(Text["{meters} m"], { meters = event.meters }),
+            { 1, 0.85, 0.3 })
+    elseif event.kind == "target" then
+        addon.Animate.FloatText("lanes", widgets.floatText, widgets.runner, 0, 40, Text["Target reached!"], { 0.3, 1, 0.5 })
+        addon.Api.PlaySoundNamed({ "LOOT_WINDOW_COIN_SOUND" })
+    elseif event.kind == "crash" or event.kind == "caught" then
+        runnerView.Die()
+    end
+end
+
+---@param distance number
+---@param run table|nil
+local function drawScene(distance, run)
+    drawTrack(distance)
+    drawObstacles(run, distance)
+    drawCoins(run, distance)
+    drawRunner(run, distance)
+end
+
+-- One frame: simulate an open run (or scroll the idle track) and draw.
+---@param elapsedSeconds number
+function LaneRunnerView.Update(elapsedSeconds)
+    local state = LaneRunnerView.state
+    local run = state.run
+    if run then
+        LaneRunner.Step(run, elapsedSeconds)
+        for _, event in ipairs(LaneRunner.TakeEvents(run)) do handleEvent(event) end
+        local follow = math.min(1, math.min(elapsedSeconds, LaneRunner.MAXIMUM_FRAME) * 6)
+        state.cameraX = state.cameraX + (run.x * 0.5 - state.cameraX) * follow
+        drawScene(run.distance, run)
+        drawHud(run)
+        if run.finished then finish(run) end
+    else
+        state.scroll = state.scroll + IDLE_SPEED * math.min(elapsedSeconds, LaneRunner.MAXIMUM_FRAME)
+        drawScene(state.scroll, nil)
+    end
+end
+
+------------------------------------------------------------------ input
+
+---@param area table
+local function pressAt(area)
+    local run = LaneRunnerView.state.run
+    if not run then LaneRunnerView.Start() return end
+    local cursorX, cursorY = GetCursorPosition()
+    local scale = area:GetEffectiveScale() or 1
+    local x = cursorX / scale - (area:GetLeft() or 0)
+    local y = cursorY / scale - (area:GetBottom() or 0)
+    if x < AREA_WIDTH / 3 then
+        LaneRunner.Press(run, "left")
+    elseif x > AREA_WIDTH * 2 / 3 then
+        LaneRunner.Press(run, "right")
+    else
+        LaneRunner.Press(run, y > AREA_HEIGHT / 2 and "jump" or "roll")
+    end
+end
+
+---@param area table
+local function bindInput(area)
+    area:EnableMouse(true)
+    area:SetScript("OnMouseDown", function(self) pressAt(self) end)
+    pcall(area.SetScript, area, "OnKeyDown", function(_, key)
+        local run = LaneRunnerView.state.run
+        local action = KEYS[key]
+        if not run or not action then propagate(false) return end
+        LaneRunner.Press(run, action)
+        propagate(true)
+    end)
+end
+
+------------------------------------------------------------------ build
+
+---@param panel table
+local function buildControls(panel)
+    local Widgets = addon.UI.Widgets
+    local state = LaneRunnerView.state
+    widgets.targetButton = Widgets.CreateButton(panel, "", 200, 22, function()
+        if state.run then return end
+        state.targetIndex = (state.targetIndex + 1) % (#LaneRunner.TARGETS + 1)
+        addon.UIHelpers.Settings().dashTarget = state.targetIndex
+        addon.Api.PlaySoundNamed({ "IG_MAINMENU_OPTION_CHECKBOX_ON" })
+        paintControls()
+    end)
+    widgets.targetButton:SetPoint("TOP", panel, "TOP", 0, -AREA_HEIGHT - 8)
+    widgets.stake = addon.GamesTab.CreateStakeRow(panel, 36, -AREA_HEIGHT - 36, function() LaneRunnerView.Start() end, function()
+        local target = LaneRunner.TARGETS[state.targetIndex] or LaneRunner.TARGETS[1]
+        return "dash", target.pct, target.pct
+    end)
+    widgets.stake.Write(addon.UIHelpers.Settings().lastDashStakeCopper or 1000)
+    widgets.startButton = Widgets.CreateButton(panel, Text["Start"], 180, 26, function() LaneRunnerView.Start() end)
+    widgets.startButton:SetPoint("TOP", panel, "TOP", 0, -AREA_HEIGHT - 62)
+    if Widgets.MakePrimary then Widgets.MakePrimary(widgets.startButton) end
+    widgets.statsText = Widgets.CreateFontString(panel, "GameFontHighlightSmall", "CENTER")
+    widgets.statsText:SetPoint("TOP", panel, "TOP", 0, -AREA_HEIGHT - 94); widgets.statsText:SetWidth(AREA_WIDTH)
+    widgets.resultText = Widgets.CreateFontString(panel, "GameFontNormal", "CENTER")
+    widgets.resultText:SetPoint("TOP", panel, "TOP", 0, -AREA_HEIGHT - 110); widgets.resultText:SetWidth(AREA_WIDTH)
+    local savedTarget = tonumber(addon.UIHelpers.Settings().dashTarget) or 0
+    state.targetIndex = LaneRunner.TARGETS[savedTarget] and savedTarget or 0
+end
+
+---@param area table
+local function buildActors(area)
+    local objects = CreateFrame("Frame", nil, area)
+    objects:SetAllPoints(); objects:SetFrameLevel(addon.UIHelpers.FrameLevel(area) + 1)
+    widgets.objects = objects
+    widgets.obstacleSlots, widgets.coinSlots = {}, {}
+    for index = 1, OBSTACLE_FRAMES do widgets.obstacleSlots[index] = buildObjectSlot(objects) end
+    for index = 1, COIN_FRAMES do
+        local frame = CreateFrame("Frame", nil, objects)
+        frame:SetAllPoints(objects)
+        local texture = frame:CreateTexture(nil, "ARTWORK")
+        addon.UIHelpers.SetTextureOr(texture, COIN_ICON, { 1, 0.82, 0.2 })
+        texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        frame:Hide()
+        widgets.coinSlots[index] = { frame = frame, texture = texture }
+    end
+    -- the runner above every object, its shadow below it
+    local top = addon.UIHelpers.FrameLevel(objects) + 90
+    local shadowFrame = CreateFrame("Frame", nil, objects)
+    shadowFrame:SetAllPoints(objects); shadowFrame:SetFrameLevel(top - 1)
+    widgets.runnerShadow = shadowFrame:CreateTexture(nil, "ARTWORK")
+    addon.UIHelpers.SetTextureOr(widgets.runnerShadow, DISC_TEXTURE, { 0, 0, 0 })
+    widgets.runnerShadow:SetVertexColor(0, 0, 0)
+    widgets.runnerView = addon.ModelView.New(objects, { width = MODEL_SIZE, height = MODEL_SIZE, facing = BEHIND_FACING, pad = MODEL_PAD,
+        idle = "run", area = "lanes", quietPoses = true, fallback = { icon = RUNNER_ICON, size = 36, y = 6 } })
+    widgets.runner = widgets.runnerView.frame
+    widgets.runner:SetFrameLevel(top)
+    widgets.chaserView = addon.ModelView.New(objects, { width = CHASER_SIZE, height = CHASER_SIZE, facing = BEHIND_FACING, pad = MODEL_PAD,
+        idle = "run", fallback = { icon = CHASER_ICON, size = 40, y = 6 } })
+    widgets.chaser = widgets.chaserView.frame
+    widgets.chaser:SetFrameLevel(top + 2); widgets.chaser:Hide()
+    return top
+end
+
+---@param panel table the Games tab's Survivor Dash panel (300 wide)
+function LaneRunnerView.Build(panel)
+    local Widgets = addon.UI.Widgets
+    widgets.panel = panel
+    local area = CreateFrame("Frame", nil, panel)
+    area:SetSize(AREA_WIDTH, AREA_HEIGHT); area:SetPoint("TOP", panel, "TOP", 0, -2)
+    if area.SetClipsChildren then pcall(area.SetClipsChildren, area, true) end
+    widgets.area = area
+    buildTrack(area)
+    local top = buildActors(area)
+
+    -- overlay: distance, gold, target, hint, lock, crash flash, floating text
+    local overlay = CreateFrame("Frame", nil, area)
+    overlay:SetAllPoints(); overlay:SetFrameLevel(top + 5)
+    widgets.crashFlash = overlay:CreateTexture(nil, "OVERLAY")
+    widgets.crashFlash:SetAllPoints(); widgets.crashFlash:SetColorTexture(0.9, 0.15, 0.05, 1)
+    widgets.crashFlash:SetAlpha(0); widgets.crashFlash:Hide()
+    widgets.distanceText = Widgets.CreateFontString(overlay, "GameFontNormalLarge", "RIGHT")
+    widgets.distanceText:SetPoint("TOPRIGHT", area, "TOPRIGHT", -6, -6); widgets.distanceText:SetText("")
+    widgets.goldText = Widgets.CreateFontString(overlay, "GameFontHighlightSmall", "LEFT")
+    widgets.goldText:SetPoint("TOPLEFT", area, "TOPLEFT", 6, -8); widgets.goldText:SetText("")
+    widgets.targetText = Widgets.CreateFontString(overlay, "GameFontNormalSmall", "CENTER")
+    widgets.targetText:SetPoint("TOP", area, "TOP", 0, -26); widgets.targetText:SetText("")
+    widgets.warningText = Widgets.CreateFontString(overlay, "GameFontNormalSmall", "CENTER")
+    widgets.warningText:SetPoint("TOP", area, "TOP", 0, -42)
+    widgets.warningText:SetText("|cffff7733" .. Text["Hogger is after you: one more stumble and he catches you!"] .. "|r")
+    widgets.warningText:SetWidth(AREA_WIDTH - 20); widgets.warningText:Hide()
+    widgets.hintText = Widgets.CreateFontString(overlay, "GameFontHighlightSmall", "CENTER")
+    widgets.hintText:SetPoint("TOP", area, "TOP", 0, -10); widgets.hintText:SetWidth(AREA_WIDTH - 20)
+    widgets.hintText:SetText(Text["A/D switch lanes, W jumps, S rolls (the arrow keys and clicks work too). Run up ramps onto the trains."])
+    widgets.lockText = Widgets.CreateFontString(overlay, "GameFontNormal", "CENTER")
+    widgets.lockText:SetPoint("CENTER", area, "CENTER", 0, 20); widgets.lockText:SetWidth(AREA_WIDTH - 30)
+    widgets.lockText:SetText(Text["Catch a companion in AZEcaught first: it is the runner."])
+    widgets.floatText = Widgets.CreateFontString(overlay, "GameFontNormalHuge", "CENTER"); widgets.floatText:Hide()
+    bindInput(area)
+    buildControls(panel)
+
+    panel:SetScript("OnUpdate", function(_, elapsedSeconds) LaneRunnerView.Update(elapsedSeconds) end)
+    panel:HookScript("OnShow", function() LaneRunnerView.Refresh() end)
+    drawScene(0, nil)
+    LaneRunnerView.Refresh()
+end
+
+addon.Events.On("CAUGHT_CHANGED", function() if not LaneRunnerView.state.run then LaneRunnerView.Refresh() end end)
+
+------------------------------------------------------------------ combat
+
+LaneRunnerView.combatFrame = addon.UIHelpers.HandKeysToGameInCombat("games.lanes.combat", function() return widgets.area end,
+    function() return LaneRunnerView.state.run ~= nil end)

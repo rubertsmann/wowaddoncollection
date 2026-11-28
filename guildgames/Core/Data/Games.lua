@@ -40,6 +40,9 @@ local addonName, addon = ...
 ---  1.0 peers drop it). Not a GameSection: not in Games.ORDER, sanitized by AzeCaught.SanitizeSection.
 ---@field arena? table companion arena (protocol 1.2), sanitized by Arena.SanitizeSection.
 ---@field runner? table runner game { b, n, weeks, recent } (protocol 1.4), sanitized by Runner.SanitizeSection.
+---@field lanes? table Survivor Dash distances { b, n, weeks, recent } (protocol 1.10), sanitized by
+---  LaneRunner.SanitizeSection.
+---@field dash? GameSection Survivor Dash staked runs (protocol 1.10, percent payouts like `tower`)
 
 ---@class FlipResult
 ---@field outcome "H"|"T"
@@ -129,7 +132,7 @@ end
 -- game "legacySurvivor" (it still counts in the money pool) but gets no new plays and no leaderboard. Peers before 1.9
 -- drop the unknown "tower" field instead of rejecting the record.
 
----@alias GameKey "coin"|"slots"|"survivor"|"legacySurvivor"
+---@alias GameKey "coin"|"slots"|"survivor"|"legacySurvivor"|"dash"
 
 ---@class GameKind
 ---@field field? string the record field of the section (nil: the coin flip, whose section is the record itself)
@@ -148,11 +151,12 @@ Games.KINDS = {
     slots = { field = "slots", maximumWinFactor = Games.SLOTS_MAXIMUM_MULTIPLIER - 1 },
     survivor = { field = "tower", maximumWinFactor = 1, minimumWinNet = 1 },
     legacySurvivor = { field = "survivor", maximumWinFactor = Games.SURVIVOR_MAXIMUM_FACTOR - 1 },
+    dash = { field = "dash", maximumWinFactor = 1, minimumWinNet = 1 },
 }
----@type GameKey[] display order of the games (each with its leaderboard)
+---@type GameKey[] display order of the casino games (each with its leaderboard; Survivor Dash has a distance board)
 Games.ORDER = { "coin", "slots", "survivor" }
 ---@type GameKey[] every game stored in its own record field
-Games.STORED = { "slots", "survivor", "legacySurvivor" }
+Games.STORED = { "slots", "survivor", "legacySurvivor", "dash" }
 
 -- The section of `gameRecord` that holds `gameKey`'s results (nil when that game was never played).
 ---@param gameRecord GameRecord|nil
@@ -298,6 +302,15 @@ function Games.Sanitize(gameRecord)
             clean.runner = section
         else
             addon.AzeCaught.Journal("WARNING", "sanitize", "a runner section was invalid and dropped", { owner = gameRecord.name })
+        end
+    end
+    -- Survivor Dash distances: dropped alone too
+    if gameRecord.lanes ~= nil then
+        local section = addon.LaneRunner.SanitizeSection(gameRecord.lanes, horizon)
+        if section then
+            clean.lanes = section
+        else
+            addon.AzeCaught.Journal("WARNING", "sanitize", "a Survivor Dash section was invalid and dropped", { owner = gameRecord.name })
         end
     end
     return clean
@@ -490,12 +503,12 @@ function Games.RecordPlay(myName, gameKey, stake, net, now, usedItem)
     return true, nil, addon.Wallet.BookCasino(myName, net, now, gameKey)
 end
 
-local NON_PLAY_SECTIONS = { caught = true, arena = true, runner = true }
+local NON_PLAY_SECTIONS = { caught = true, arena = true, runner = true, lanes = true }
 
--- Replaces one non-play section of my record ("caught", "arena" or "runner") and commits a new rev. Returns true when
--- stored.
+-- Replaces one non-play section of my record ("caught", "arena", "runner" or "lanes") and commits a new rev. Returns
+-- true when stored.
 ---@param myName string
----@param key "caught"|"arena"|"runner"
+---@param key "caught"|"arena"|"runner"|"lanes"
 ---@param section table
 ---@param now integer
 ---@return boolean

@@ -28,15 +28,17 @@ local GAME_ICONS = { coin = "Interface\\Icons\\INV_Misc_Coin_01",
     slots = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
     survivor = "Interface\\Icons\\Spell_Holy_DivineIntervention",
     caught = "Interface\\Icons\\Ability_Hunter_BeastTaming",
-    runner = "Interface\\Icons\\Ability_Rogue_Sprint" }
+    runner = "Interface\\Icons\\Ability_Rogue_Sprint",
+    lanes = "Interface\\Icons\\Spell_Nature_Swiftness" }
 GamesTab.GAME_ICONS = GAME_ICONS
 -- the game switch: AZEcaught first (its own panel with its own guild view; not a casino game, so not in Games.ORDER),
--- then the casino games (Games.ORDER, each with a casino leaderboard), then the runner (free play, distance board)
+-- then the casino games (Games.ORDER, each with a casino leaderboard), then the two runners (distance boards)
 ---@return string[]
 local function switchOrder()
     local order = { "caught" }
     for _, gameKey in ipairs(addon.Games.ORDER) do order[#order + 1] = gameKey end
     order[#order + 1] = "runner"
+    order[#order + 1] = "lanes"
     return order
 end
 GamesTab.SwitchOrder = switchOrder
@@ -300,7 +302,7 @@ GamesTab.RefusalText = refusalText
 ---@return boolean
 function GamesTab.IsBusy()
     return GamesTab.state.flipping or addon.SlotMachine.state.spinning or addon.SurvivorArena.state.run ~= nil
-        or addon.RunnerView.state.run ~= nil or false
+        or addon.RunnerView.state.run ~= nil or addon.LaneRunnerView.state.run ~= nil or false
 end
 
 -- The Flip button: decide and store the flip, announce it, then animate the reveal. Nothing happens while a coin flies.
@@ -345,6 +347,9 @@ end
 ---@field goldBox table
 ---@field silverBox table
 ---@field copperBox table
+---@field label table the "Stake" text
+---@field warningButton table
+---@field UpdateWarning fun(): StakeWarning|nil
 ---@field Read fun(): integer|nil copper, nil when a box is out of range
 ---@field Write fun(copper: integer)
 ---@field SetEnabled fun(enabled: boolean)
@@ -411,6 +416,7 @@ function GamesTab.CreateStakeRow(parent, x, y, onEnter, warningSource)
     local row = {}
     local label = addon.UI.Widgets.CreateFontString(parent, "GameFontNormalSmall")
     label:SetPoint("TOPLEFT", x, y - 2); label:SetText(Text["Stake"])
+    row.label = label
     row.goldBox = moneyBox(parent, label, 10, 62, 6, COIN_ICON.gold, row, onEnter)
     row.silverBox = moneyBox(parent, row.goldBox.icon, 10, 28, 2, COIN_ICON.silver, row, onEnter)
     row.copperBox = moneyBox(parent, row.silverBox.icon, 10, 28, 2, COIN_ICON.copper, row, onEnter)
@@ -560,16 +566,17 @@ function GamesTab.Refresh()
         addon.AzeCaughtPanel.Refresh()
         return
     end
-    if widgets.netHeader then widgets.netHeader:SetText(gameKey == "runner" and Text["Best"] or Text["Net"]) end
-    if gameKey == "runner" then
-        -- the runner: best distances, recent runs, last week's longest run
+    local distanceBoard = gameKey == "runner" or gameKey == "lanes"
+    if widgets.netHeader then widgets.netHeader:SetText(distanceBoard and Text["Best"] or Text["Net"]) end
+    if distanceBoard then
+        -- the runners: best distances, recent runs, last week's longest run
         local Runner = addon.Runner
-        local rows = Runner.BoardRows(records, GamesTab.state.scope, addon.Games.PeriodKey(now), myName)
+        local rows = Runner.BoardRows(records, GamesTab.state.scope, addon.Games.PeriodKey(now), myName, gameKey)
         widgets.leaderboardList:SetData(rows)
         widgets.emptyText:SetText(Text["No runs yet"]); widgets.emptyText:SetShown(#rows == 0)
         widgets.feedTitle:SetText(Text["Recent runs"]); widgets.playsHeader:SetText(Text["Runs"])
-        widgets.feedList:SetData(Runner.FeedRows(records, myName, 15))
-        local top = Runner.BoardRows(records, "week", addon.Games.PreviousPeriodKey(now), nil)[1]
+        widgets.feedList:SetData(Runner.FeedRows(records, myName, 15, gameKey))
+        local top = Runner.BoardRows(records, "week", addon.Games.PreviousPeriodKey(now), nil, gameKey)[1]
         widgets.winnerText:SetText(top and Format(Text["Last week's longest run: {name} ({meters} m)"],
             { name = displayName(top.nameRaw, top.name), meters = top.meters }) or "")
         return
@@ -702,7 +709,7 @@ local function fillFeedRow(row, entry)
     row.name:SetText(displayName(entry.nameRaw, entry.name))
     if entry.meters then
         row.net:SetText(Format(Text["{meters} m"], { meters = entry.meters })
-            .. (entry.gold > 0 and (" |cff33ff99+" .. entry.gold .. "g|r") or "") .. (entry.item and ITEM_MARK or ""))
+            .. ((entry.copper or 0) > 0 and (" +" .. money(entry.copper)) or "") .. (entry.item and ITEM_MARK or ""))
     else
         row.net:SetText(signedGold(entry.net) .. (entry.item and ITEM_MARK or ""))
     end
@@ -773,13 +780,14 @@ function GamesTab.Build(stage, sidebar, header)
     local state = GamesTab.state
     sidebar, header = sidebar or stage, header or stage
     state.scope = (settings().gamesScope == "all") and "all" or "week"
-    state.game = (addon.Games.KINDS[settings().gameKey or ""] or settings().gameKey == "caught" or settings().gameKey == "runner") and settings().gameKey or "coin"
+    state.game = (addon.Games.KINDS[settings().gameKey or ""] or settings().gameKey == "caught" or settings().gameKey == "runner"
+        or settings().gameKey == "lanes") and settings().gameKey or "coin"
 
     -- game switch (header) and one panel per game (stage)
     widgets.gameButtons, widgets.panels = {}, {}
     -- the switch shows one icon per game; the name is its tooltip
     local gameLabels = { coin = Text["Coin flip"], slots = Text["Slots"], survivor = Text["Survivor"], caught = Text["AZEcaught"],
-        runner = Text["Companion Dash"] }
+        runner = Text["Companion Dash"], lanes = Text["Survivor Dash"] }
     local previousButton
     for _, gameKey in ipairs(switchOrder()) do
         local key = gameKey
@@ -807,6 +815,7 @@ function GamesTab.Build(stage, sidebar, header)
     addon.Log.Protected("games.survivor", "building the survivor arena failed", addon.SurvivorArena.Build, widgets.panels.survivor)
     addon.Log.Protected("caught.ui", "building the AZEcaught panel failed", addon.AzeCaughtPanel.Build, widgets.panels.caught)
     addon.Log.Protected("games.runner", "building the runner failed", addon.RunnerView.Build, widgets.panels.runner)
+    addon.Log.Protected("games.lanes", "building Survivor Dash failed", addon.LaneRunnerView.Build, widgets.panels.lanes)
     -- the money pool, right of the game switch
     widgets.balanceText = Widgets.CreateFontString(header, "GameFontHighlightSmall", "LEFT")
     widgets.balanceText:SetPoint("LEFT", previousButton, "RIGHT", 8, 0)

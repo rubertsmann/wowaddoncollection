@@ -83,7 +83,7 @@ return {
                 harness.equal(addon.IS_DEVELOPMENT_BUILD, development)
                 harness.equal(addon.PREFIX, development and "GGamesDev" or "GGames")
                 harness.equal(addon.SAVED_VARIABLES_NAME, development and "GuildGamesDevDB" or "GuildGamesDB")
-                harness.equal(addon.PROTOCOL_MAJOR, 1); harness.equal(addon.PROTOCOL_MINOR, 9); harness.equal(addon.Store.SCHEMA, 3)
+                harness.equal(addon.PROTOCOL_MAJOR, 1); harness.equal(addon.PROTOCOL_MINOR, 10); harness.equal(addon.Store.SCHEMA, 3)
                 -- the key binding's globals carry this build's names (live + dev installed together)
                 local binding = addon.Catcher.BindingNames(development)
                 harness.equal(binding.name, development and "AZECAUGHT_THROW_DEV" or "AZECAUGHT_THROW")
@@ -152,6 +152,34 @@ return {
                 harness.truthy(addon.Games.Get("A-R").runner, "the runner section was stored")
                 harness.equal(addon.GamesTab.IsBusy(), false)
                 harness.truthy(pcall(addon.GamesTab.Refresh), "the runner board refreshes")
+                -- Survivor Dash: a free run without input crashes and is booked; a staked run given up loses the stake
+                addon.GamesTab.SelectGame("lanes")
+                harness.equal(addon.GamesTab.state.game, "lanes")
+                local View = addon.LaneRunnerView
+                harness.truthy(View.widgets.startButton, "Survivor Dash was not built (see Log: games.lanes)")
+                local okLanes, lanesError = pcall(function()
+                    View.state.targetIndex = 0
+                    assert(View.Start(), "no free run")
+                    assert(addon.GamesTab.IsBusy(), "the switch is locked during a run")
+                    for _ = 1, 2000 do
+                        View.Update(0.05)
+                        if not View.state.run then break end
+                    end
+                    assert(View.state.run == nil, "a run without input ends")
+                    View.state.targetIndex = 1
+                    View.widgets.stake.Read = function() return 100 end   -- the stub boxes hold no text
+                    local run = assert(View.Start(), "no staked run")
+                    assert(addon.db.ui.dashPending and addon.db.ui.dashPending.c == 100, "the stake is pending")
+                    View.Update(0.05)
+                    View.Start()   -- give up
+                    assert(View.state.run == nil and run.finished, "given up")
+                end)
+                harness.truthy(okLanes, "the Survivor Dash run failed: " .. tostring(lanesError))
+                harness.truthy(addon.Games.Get("A-R").lanes, "the Survivor Dash section was stored")
+                harness.equal(addon.Games.Get("A-R").dash.total.losses, 1, "the given-up stake is lost")
+                harness.equal(addon.db.ui.dashPending, nil)
+                harness.equal(addon.GamesTab.IsBusy(), false)
+                harness.truthy(pcall(addon.GamesTab.Refresh), "the Survivor Dash board refreshes")
                 if selectedForDash then addon.AzeCaught.State().active = nil; addon.AzeCaught.State().collection[299] = nil end
                 harness.truthy(pcall(addon.UI.Refresh), "refreshing failed")
                 harness.truthy(addon.UI.parts.sidebar and addon.UI.parts.stage, "the overlay window has a stage and a sidebar")

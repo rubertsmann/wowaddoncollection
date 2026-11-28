@@ -1,13 +1,13 @@
 # GuildGames
 
-A coin flip, a slot machine, a survivor game, the runner Companion Dash and AZEcaught (catch and raise a companion) for your guild, each with its own guild leaderboard (this week and all time), the
+A coin flip, a slot machine, a survivor game, the runners Companion Dash and Survivor Dash and AZEcaught (catch and raise a companion) for your guild, each with its own guild leaderboard (this week and all time), the
 latest plays and last week's winner. **For fun only:** the addon never reads, checks or moves real gold. Stakes are
 bookkeeping.
 
 WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved here with TalentShare 0.7.0.
 
 ## Use
-- `/gg` opens the window. The buttons at the top left choose the game: AZEcaught (your companion) first, then the coin flip, slots, survivor and Companion Dash. They are locked while a game animates.
+- `/gg` opens the window. The buttons at the top left choose the game: AZEcaught (your companion) first, then the coin flip, slots, survivor, Companion Dash and Survivor Dash. They are locked while a game animates.
 - **Minimal view:** `/gg` and the minimap button open, by default, a small view with only your AZEcaught companion and
   no text. The round pet sits in the middle, with four round care buttons around its lower half: feed, water, pet and
   sleep. The ring around each button fills clockwise with that need (half a ring = 50%) and is green, yellow or red by
@@ -44,6 +44,16 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   monsters (Space / Up and Down work too). The speed keeps rising; one hit ends the run. No stake: every full 100 m
   pays 1g into your money pool, at most 50g a day. The guild board shows the best distances (this week and all time)
   and the recent runs. Needs an active companion.
+- **Survivor Dash:** your companion runs away from the camera on a three-lane track. A/D (or Left/Right) switch lanes,
+  W (Up, Space) jumps over low barriers, S (Down) rolls under high ones (in the air: falls fast, then rolls); clicks in
+  the left or right third switch lanes, the middle jumps (top half) or rolls (bottom half). Standing trains block a
+  lane: switch lanes, or run up the ramp in front of one onto its roof (jump from roof to roof). From 500 m trains also
+  come towards you. A head-on hit ends the run; hitting a train from the side is a stumble: you bounce back and slow
+  down, and Hogger chases you for 8 s: a second stumble in that time ends the run. Coins pay 10s each into your money
+  pool, at most 50g a day (its own limit); coins above it are grey and pay nothing. Optional bet: pick a target
+  (500 m 110%, 1000 m 125%, 2000 m 150%) and a stake; reaching it pays when the run ends, falling short, giving up or a
+  /reload loses the stake (wins count against the daily win limit). Everybody runs the same course on a server day.
+  The guild board shows the best distances and the recent runs. Needs an active companion.
 - **AZEcaught:** catch NPCs and raise one as a companion.
   - Every hostile NPC you fight lands in your **collection**. When one is below 35% health, a rope icon shows on its
     nameplate. Throw the rope (click the icon, bind "AZEcaught: throw rope" in the key bindings, or `/gg catch` in a

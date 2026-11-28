@@ -524,16 +524,18 @@ end
 ---@field mine boolean
 ---@field item boolean the all-time best used an item
 
--- Best distances of every player with a runner section, in `scope` ("week": this week's best, "all": all-time best).
+-- Best distances of every player with a distance section (`field`: "runner", the default, or "lanes" for Survivor
+-- Dash), in `scope` ("week": this week's best, "all": all-time best).
 ---@param records table<string, GameRecord>
 ---@param scope "week"|"all"
 ---@param periodKey string
 ---@param myName string|nil
+---@param field? "runner"|"lanes"
 ---@return RunnerBoardRow[]
-function Runner.BoardRows(records, scope, periodKey, myName)
+function Runner.BoardRows(records, scope, periodKey, myName, field)
     local rows = {}
     for playerName, gameRecord in pairs(records or {}) do
-        local section = type(gameRecord) == "table" and gameRecord.runner
+        local section = type(gameRecord) == "table" and gameRecord[field or "runner"]
         if type(section) == "table" then
             local meters = scope == "week" and (type(section.weeks) == "table" and section.weeks[periodKey]) or section.b
             if type(meters) == "number" and meters > 0 then
@@ -550,18 +552,22 @@ function Runner.BoardRows(records, scope, periodKey, myName)
     return rows
 end
 
--- The newest runs of every player, merged, newest first (at most `limit`, default 15).
+-- The newest runs of every player, merged, newest first (at most `limit`, default 15). `field` as in BoardRows; `copper`
+-- is the gold paid (a runner entry stores whole gold, a Survivor Dash entry copper).
 ---@param records table<string, GameRecord>
 ---@param myName string|nil
 ---@param limit? integer
----@return { name: string, nameRaw: string, meters: integer, gold: integer, t: integer, mine: boolean, item: boolean }[]
-function Runner.FeedRows(records, myName, limit)
+---@param field? "runner"|"lanes"
+---@return { name: string, nameRaw: string, meters: integer, gold: integer, copper: integer, t: integer, mine: boolean, item: boolean }[]
+function Runner.FeedRows(records, myName, limit, field)
     local rows = {}
+    field = field or "runner"
+    local copperPerUnit = field == "runner" and addon.Games.COPPER_PER_GOLD or 1
     for playerName, gameRecord in pairs(records or {}) do
-        local section = type(gameRecord) == "table" and gameRecord.runner
+        local section = type(gameRecord) == "table" and gameRecord[field]
         for _, entry in ipairs(type(section) == "table" and type(section.recent) == "table" and section.recent or {}) do
             rows[#rows + 1] = { name = addon.Utility.Escape(playerName), nameRaw = playerName, meters = entry.d, gold = entry.g,
-                t = entry.t, mine = playerName == myName, item = entry.it == 1 }
+                copper = (tonumber(entry.g) or 0) * copperPerUnit, t = entry.t, mine = playerName == myName, item = entry.it == 1 }
         end
     end
     table.sort(rows, function(left, right)

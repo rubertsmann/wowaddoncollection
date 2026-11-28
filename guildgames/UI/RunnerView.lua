@@ -228,22 +228,12 @@ end
 
 ------------------------------------------------------------------ a run
 
--- EnableKeyboard and SetPropagateKeyboardInput are protected in combat: the client blocks them and blames the addon.
--- Combat start hands every key to the game (see the events below); in combat the area only listens.
----@return boolean
-local function inCombat() return (InCombatLockdown and InCombatLockdown()) and true or false end
-
+-- Combat start hands every key to the game (UIHelpers.HandKeysToGameInCombat); in combat the area only listens.
 ---@param enabled boolean
-local function setKeyboard(enabled)
-    if inCombat() or not widgets.area.EnableKeyboard then return end
-    pcall(widgets.area.EnableKeyboard, widgets.area, enabled)
-end
+local function setKeyboard(enabled) addon.UIHelpers.SetKeyboard(widgets.area, enabled) end
 
 ---@param handled boolean
-local function propagate(handled)
-    if inCombat() or not widgets.area.SetPropagateKeyboardInput then return end
-    pcall(widgets.area.SetPropagateKeyboardInput, widgets.area, not handled)
-end
+local function propagate(handled) addon.UIHelpers.PropagateKeys(widgets.area, handled) end
 
 ---@param result RunnerResult
 ---@param crashedName string|nil
@@ -480,20 +470,5 @@ addon.Events.On("ITEMS_CHANGED", function() if widgets.area then paintItems() en
 
 ------------------------------------------------------------------ combat
 
--- PLAYER_REGEN_DISABLED runs just before the lockdown, so protected calls still work: keys go to the game for the whole
--- fight (a run still sees them). After the fight the area stops listening if no run is open.
-local combatFrame = CreateFrame("Frame")
-for _, gameEvent in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
-    pcall(combatFrame.RegisterEvent, combatFrame, gameEvent)
-end
-combatFrame:SetScript("OnEvent", function(_, gameEvent)
-    addon.Log.Protected("games.runner.combat", "a runner combat event failed (" .. tostring(gameEvent) .. ")", function()
-        local area = widgets.area
-        if not area then return end
-        if gameEvent == "PLAYER_REGEN_DISABLED" then
-            if area.SetPropagateKeyboardInput then pcall(area.SetPropagateKeyboardInput, area, true) end
-        elseif not RunnerView.state.run then
-            setKeyboard(false)
-        end
-    end)
-end)
+RunnerView.combatFrame = addon.UIHelpers.HandKeysToGameInCombat("games.runner.combat", function() return widgets.area end,
+    function() return RunnerView.state.run ~= nil end)

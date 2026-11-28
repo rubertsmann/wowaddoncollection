@@ -12,7 +12,7 @@ addon.Events = Events
 do
     local missingModules = {}
     for _, moduleName in ipairs({ "Utility", "Log", "Trace", "Locale", "Codec", "Guard", "Store", "Api", "Games", "CoinFlip", "Slots",
-        "Survivor", "Wallet", "AzeCaught", "Model", "Sync", "Communication", "Catcher" }) do
+        "Survivor", "Runner", "LaneRunner", "Wallet", "AzeCaught", "Model", "Sync", "Communication", "Catcher" }) do
         if not addon[moduleName] then missingModules[#missingModules + 1] = moduleName end
     end
     if #missingModules > 0 then
@@ -69,6 +69,10 @@ function onGameEvent.PLAYER_LOGIN()
     -- a survivor run left open by a /reload, logout or crash is lost (its stake was booked as pending at the start)
     if addon.Survivor.ResolvePending(addon.Utility.Now()) then
         addon.Log.Information("games.survivor", "an unfinished survivor run was booked as lost")
+        addon.Events.Fire("GAMES_CHANGED")
+    end
+    if addon.LaneRunner.ResolvePending(addon.Utility.Now()) then
+        addon.Log.Information("games.lanes", "an unfinished staked Survivor Dash run was booked as lost")
         addon.Events.Fire("GAMES_CHANGED")
     end
     addon.Log.Protected("caught.start", "starting AZEcaught failed", addon.Catcher.Start)
