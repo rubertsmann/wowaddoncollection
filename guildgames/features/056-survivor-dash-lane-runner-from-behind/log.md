@@ -204,3 +204,14 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Evidence: `luajit tests/run.lua` -> "278 passed, 0 failed"
 - Next: BLOCKED on the user: `/reload`, a run (laser gate), `/ggd lane props` for the beams
 
+
+## 2026-11-28 19:38 | BUILD | C2 models follow the bend
+- Did: in game the stairs (one long ramp model) turned against the curve: every model was put unturned while the lane
+  bends in camera space. `LaneRunner.CameraHeading(distance, depth)` (Core/Minigames/LaneRunner.lua) gives the lane's
+  slope (right per meter ahead, the derivative of CameraPoint); `ModelView.ScenePut` takes it as `heading` and adds
+  YAW_SIGN * atan(lateral * (heading + shift x)) to the yaw; LaneRunnerView passes it for every piece (train cars too)
+- Result: offline green; tests: heading equals the numeric slope of CameraPoint, a put on a bend turns +x along the lane
+  and keeps the bottom middle on the point
+- Evidence: `luajit tests/run.lua` -> "279 passed, 0 failed"
+- Next: BLOCKED on the user: `/reload`, a run with a ramp on a bend; if it now turns twice as far the wrong way,
+  YAW_SIGN is the sign to flip

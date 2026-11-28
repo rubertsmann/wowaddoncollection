@@ -779,7 +779,8 @@ function ModelView.SceneFinish(scene)
 end
 
 -- Puts a drawn `fileID` fitted into `fit` with the bottom middle of its box at a camera-space point (meters ahead, right,
--- up), turned by `yaw`. False when the model is not drawn yet or the scene has no actor left.
+-- up), turned by `yaw` and then along `heading` (meters to the right per meter ahead, so a model laid along a bending
+-- lane follows it). False when the model is not drawn yet or the scene has no actor left.
 ---@param scene PropScene
 ---@param fileID integer
 ---@param forward number
@@ -788,17 +789,20 @@ end
 ---@param fit PropFit
 ---@param yaw? number
 ---@param alpha? number
+---@param heading? number
 ---@return boolean
-function ModelView.ScenePut(scene, fileID, forward, right, up, fit, yaw, alpha)
+function ModelView.ScenePut(scene, fileID, forward, right, up, fit, yaw, alpha, heading)
     if not ModelView.SceneReady(scene, fileID) then return false end
     local list = actorsOf(scene, fileID)
     local index = (scene.used[fileID] or 0) + 1
     local actor = list[index] or newActor(scene, fileID)
     if not actor then return false end
     scene.used[fileID] = index
-    yaw = yaw or 0
     local box = ModelView.propBoxes[fileID]
     local scale = ModelView.FitProp(box, fit, yaw)
+    -- the lane's direction in scene space (y follows `right` through the lateral sign and the shift)
+    local turn = math.atan(scene.lateral * ((heading or 0) + scene.shift[1]))
+    yaw = (yaw or 0) + ModelView.YAW_SIGN * turn
     -- the box's bottom middle, turned with the model, lands on the point
     local middleX, middleY = (box[1] + box[4]) / 2, (box[2] + box[5]) / 2
     local cosine, sine = math.cos(yaw), math.sin(yaw) * ModelView.YAW_SIGN
@@ -843,8 +847,8 @@ function ModelView.NewScene(parent, options)
     function scene.Begin() return ModelView.SceneBegin(scene) end
     function scene.Finish() return ModelView.SceneFinish(scene) end
     function scene.Ready(fileID) return ModelView.SceneReady(scene, fileID) end
-    function scene.Put(fileID, forward, right, up, fit, yaw, alpha)
-        return ModelView.ScenePut(scene, fileID, forward, right, up, fit, yaw, alpha)
+    function scene.Put(fileID, forward, right, up, fit, yaw, alpha, heading)
+        return ModelView.ScenePut(scene, fileID, forward, right, up, fit, yaw, alpha, heading)
     end
     function scene.Calibrate() return ModelView.CalibrateScene(scene) end
     return scene

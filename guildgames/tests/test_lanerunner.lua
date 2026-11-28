@@ -468,6 +468,21 @@ return {
         local forward = LaneRunner.CameraPoint(0, -LaneRunner.CAMERA_BACK - 3, 0, 0)
         harness.truthy(forward < 0, "a point behind the camera still has a position")
     end,
+    ["lanes: the camera-space heading is the slope of the lane through CameraPoint"] = function(harness)
+        local LaneRunner = fresh(harness).LaneRunner
+        local bent = 0
+        for distance = 0, 6000, 37 do
+            for _, depth in ipairs({ 2, 15, 40 }) do
+                local forward1, right1 = LaneRunner.CameraPoint(distance, depth - 0.01, 1, 0)
+                local forward2, right2 = LaneRunner.CameraPoint(distance, depth + 0.01, 1, 0)
+                local slope = (right2 - right1) / (forward2 - forward1)
+                local heading = LaneRunner.CameraHeading(distance, depth)
+                harness.truthy(math.abs(heading - slope) < 1e-6, ("heading %f slope %f"):format(heading, slope))
+                if math.abs(heading) > 1e-3 then bent = bent + 1 end
+            end
+        end
+        harness.truthy(bent > 0, "the course bends somewhere")
+    end,
     ["lanes: the projection: nearer is larger, lanes are symmetric, behind the camera is not drawn"] = function(harness)
         local LaneRunner = fresh(harness).LaneRunner
         for _, distance in ipairs({ 0, 137.5, 2000 }) do

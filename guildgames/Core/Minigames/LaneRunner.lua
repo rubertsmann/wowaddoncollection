@@ -747,6 +747,15 @@ function LaneRunner.CameraPoint(distance, depth, x, height, cameraX)
     return forward, x - (cameraX or 0) + bend, up
 end
 
+-- Which way the track runs at `depth` in the camera's own space: meters to the right per meter ahead (the slope of
+-- CameraPoint's `right` along the lane). A model laid along the lane turns by it to follow the curve.
+---@param distance number
+---@param depth number
+---@return number
+function LaneRunner.CameraHeading(distance, depth)
+    return 2 * curveAt(distance) * (depth + LaneRunner.CAMERA_BACK)
+end
+
 ------------------------------------------------------------------ local stats and the daily gold
 
 ---@class LaneRunnerState
