@@ -132,3 +132,18 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Evidence: `luajit tests/run.lua` -> "278 passed, 0 failed"
 - Next: BLOCKED on the user: `/reload`, `/ggd lane props` (screenshot, which models look right, the carts check), then a
   run (models in place, sizes, depth order); adjust PROPS / the flag from the answers
+
+## 2026-11-28 18:20 | DEVIATION | C2 one shared scene does not sort its models
+- Did: user report (in game): "props is really hard in sorting the layers zfighting constantly ... the switch when moving
+  behind is not happening same as the layering when multiple models are next to each other and the orientation of the
+  models is also broken"; flat textures fine. Journal: scene calibrated (field of view 2.51, +y left), boxes drawn,
+  excavation barrier 197348 is a 2.6 x 12.3 x 29.6 wall (squeezed to 1 m: wrong pick). Changed `UI/LaneRunnerView.lua`:
+  a loader scene (loads, never shows) plus a pool of 36 scenes, one per model piece (tram car, stairs, fence, plank,
+  pole), each ordered by its near end through the frame level like the textures and coins; no actor fades any more
+  (the fog fades distant pieces); coins on a roof sort above their train; low barrier now 190659 Westfall fence.
+  `/ggd lane props` cells stand still (yaw 0, the game camera's view) and turn a quarter per click
+- Result: offline green; sorting and orientation need the user's eyes again
+- Evidence: `luajit tests/run.lua` -> "278 passed, 0 failed"
+- Next: BLOCKED on the user: `/reload`, a run with models (sorting), `/ggd lane props` with a screenshot (Print Screen,
+  read from the game's Screenshots folder); per wrong model: which yaw in the probe looks right
+

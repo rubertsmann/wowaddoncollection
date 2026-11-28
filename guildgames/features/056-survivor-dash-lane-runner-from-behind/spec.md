@@ -90,16 +90,17 @@ Files:
   (`Model.StakeWarning`) treats `dash` like `survivor` (percent payouts, `Survivor.WinNet`).
 - Props (C1 deviation): the first build draws trains, ramps, barriers and coins as textures (boxes and trapezoids by
   depth, the coin icon) so the game is playable without C2; C2 replaces them with game models later.
-- Props (C2): trains, ramps and barriers are game models (world doodads by model file id) in ONE ModelScene below every
-  texture object, made by `ModelView.NewScene` (new in `UI/ModelView.lua`: `FitProp`, `CalibrateScene`, `SceneReady`,
+- Props (C2): trains, ramps and barriers are game models (world doodads by model file id), each piece (tram car, stairs,
+  fence, plank, pole) in a ModelScene of its own ordered by depth through its frame level, like the textures and coins
+  (one shared scene did not sort its models in game); scenes made by `ModelView.NewScene` (new in `UI/ModelView.lua`: `FitProp`, `CalibrateScene`, `SceneReady`,
   `ScenePut`, `PropSize`). Its camera sits at the origin looking ahead; the field of view is corrected with
   `Project3DPointTo2D` until one meter at 10 m is `FOCAL`/10 pixels, and straight ahead is shifted onto
   (`AREA_WIDTH`/2, `HORIZON_Y`), so `LaneRunner.CameraPoint` (new, pure; `Project` now uses it) places a model exactly
   where the strip track draws that point, hills and curve included. Each model is fitted into the obstacle's hitbox by
   its bounding box; a train is a row of tram cars. Until a model is drawn (or on a client without it) the obstacle is
-  drawn from textures. Coins stay icons, above the scene; a coin behind a train model in its lane is hidden.
+  drawn from textures. Coins stay icons, sorted with the pieces; a coin on a roof lies above its train.
   Picks (listfile, original-game doodads): train 197751 `subwaycar.m2` (Deeprun Tram), ramp 198670 `woodenstairs01.m2`,
-  low barrier 197348 `excavationbarrier01.m2`, high barrier 197337 `excavationbarrierplank.m2` on two 197344
+  low barrier 190659 `westfallfence.m2` (197348 is a 30-unit wall), high barrier 197337 `excavationbarrierplank.m2` on two 197344
   `excavationbarrierpole.m2`. `/ggd lane props` shows them and other candidates; `/ggd lane flat` toggles textures.
 
 ## Tasks

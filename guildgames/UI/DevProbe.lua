@@ -486,10 +486,11 @@ function DevProbe.LaneProbe()
 end
 
 -- /ggd lane props: shows candidate game models for Survivor Dash's obstacles, each in its own little prop scene (the
--- same ModelView scene the game uses), fitted into a 2.4 m box and turning slowly, with its name, file id and drawn
--- size. The last cell checks the actor placement: two mine carts, a small and a large one, must stand at the same
--- distance left and right of the white line (else the client scales positions with the actor). Prints "lane L7" lines
--- per model after 6 s; a click closes the window, else it closes after 60 s.
+-- same ModelView scene the game uses), fitted into a 2.4 m box, seen as the game camera sees it (looking along +x, yaw 0),
+-- with its name, file id, drawn size and yaw. A click on a cell turns its model a quarter. The last cell checks the
+-- actor placement: two mine carts, a small and a large one, must stand at the same distance left and right of the white
+-- line (else the client scales positions with the actor). Prints "lane L7" lines per model after 6 s; the close button
+-- (or 120 s) ends it.
 local PROP_CANDIDATES = {
     { 197751, "subway car (train)" }, { 197752, "subway ramp" }, { 198670, "wooden stairs (ramp)" },
     { 197348, "excavation barrier (low)" }, { 197337, "barrier plank (high)" }, { 197344, "barrier pole (high)" },
@@ -515,6 +516,9 @@ function DevProbe.LanePropsProbe()
         local cell = CreateFrame("Frame", nil, window)
         cell:SetSize(PROP_CELL_WIDTH, PROP_CELL_HEIGHT)
         cell:SetPoint("TOPLEFT", window, "TOPLEFT", column * PROP_CELL_WIDTH, -row * PROP_CELL_HEIGHT)
+        cell.yaw = 0
+        cell:EnableMouse(true)
+        cell:SetScript("OnMouseDown", function() cell.yaw = (cell.yaw + math.pi / 2) % (2 * math.pi) end)
         local ground = cell:CreateTexture(nil, "BORDER"); ground:SetPoint("BOTTOMLEFT"); ground:SetPoint("BOTTOMRIGHT")
         ground:SetHeight(40); ground:SetColorTexture(0.30, 0.40, 0.22, 1)
         local edge = cell:CreateTexture(nil, "ARTWORK"); edge:SetPoint("TOPLEFT"); edge:SetPoint("BOTTOMLEFT"); edge:SetWidth(1)
@@ -541,15 +545,16 @@ function DevProbe.LanePropsProbe()
     if not cells[1].scene then laneReport("L7", "no ModelScene with CreateActor on this client: props stay textures") end
 
     propProbeRunning = true
-    local started, yaw = GetTime(), 0
+    local started = GetTime()
     local function close()
         window:SetScript("OnUpdate", nil); window:Hide()
         propProbeRunning = false
         addon.Print("lane props: closed. Send the lane L7 lines and a screenshot, and say which models look right.")
     end
-    window:SetScript("OnMouseDown", close)
-    window:SetScript("OnUpdate", function(_, elapsed)
-        yaw = yaw + elapsed * 0.5
+    local closeButton = CreateFrame("Button", nil, window, "UIPanelCloseButton")
+    closeButton:SetPoint("TOPRIGHT", window, "TOPRIGHT", 2, 2); closeButton:SetFrameLevel(window:GetFrameLevel() + 20)
+    closeButton:SetScript("OnClick", close)
+    window:SetScript("OnUpdate", function()
         for _, cell in ipairs(cells) do
             local scene = cell.scene
             if scene then
@@ -558,15 +563,16 @@ function DevProbe.LanePropsProbe()
                     scene.Put(189827, 8, -1.6, -1.2, { height = 0.6 }, 0)
                     scene.Put(189827, 8, 1.6, -1.2, { height = 1.4 }, 0)
                 elseif cell.file then
-                    local drawn = scene.Put(cell.file, 8, 0, -1.2, { length = 2.4, width = 2.4, height = 2.4 }, yaw)
+                    local drawn = scene.Put(cell.file, 8, 0, -1.2, { length = 2.4, width = 2.4, height = 2.4 }, cell.yaw)
                     local box = ModelView.propBoxes[cell.file]
-                    cell.label:SetText(("%s\n%d %s"):format(cell.name, cell.file, drawn and box
-                        and ("%.1f x %.1f x %.1f"):format(box[4] - box[1], box[5] - box[2], box[6] - box[3]) or "|cffff7733not drawn|r"))
+                    cell.label:SetText(("%s\n%d %s yaw %d"):format(cell.name, cell.file, drawn and box
+                        and ("%.1f x %.1f x %.1f"):format(box[4] - box[1], box[5] - box[2], box[6] - box[3]) or "|cffff7733not drawn|r",
+                        math.floor(math.deg(cell.yaw) + 0.5)))
                 end
                 scene.Finish()
             end
         end
-        if GetTime() - started > 60 then close() end
+        if GetTime() - started > 120 then close() end
     end)
     C_Timer.After(6, function()
         local scene = cells[1].scene
