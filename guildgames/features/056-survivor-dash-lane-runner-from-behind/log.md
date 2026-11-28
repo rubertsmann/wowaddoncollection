@@ -215,3 +215,11 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Evidence: `luajit tests/run.lua` -> "279 passed, 0 failed"
 - Next: BLOCKED on the user: `/reload`, a run with a ramp on a bend; if it now turns twice as far the wrong way,
   YAW_SIGN is the sign to flip
+
+## 2026-11-28 19:41 | DEVIATION | C2 the bend turning taken out again
+- Did: reverted the 19:38 build (`LaneRunner.CameraHeading`, the `heading` argument of `ModelView.ScenePut` and their
+  two tests); models are put unturned again, as in a9e51a5. The ramp on a bend is still open
+- Result: offline green
+- Evidence: `luajit tests/run.lua` -> "278 passed, 0 failed"
+- Next: BLOCKED on the user: `/reload`, a run (laser gate, bench); model swaps and reviews via the
+  `guildgames-prop-models` skill

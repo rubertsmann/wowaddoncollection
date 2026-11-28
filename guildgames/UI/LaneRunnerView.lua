@@ -420,7 +420,7 @@ local function drawProps(obstacle, distance)
                 if scene then
                     local forward, right, up = LaneRunner.CameraPoint(distance, depth, laneX + (part.x or 0), part.up or 0, cameraX)
                     scene.Begin()
-                    scene.Put(file, forward, right, up, part.fit, yaw, nil, LaneRunner.CameraHeading(distance, depth))
+                    scene.Put(file, forward, right, up, part.fit, yaw)
                     scene.Finish()
                     local trace = LaneRunnerView.trace
                     if trace then

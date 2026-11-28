@@ -439,16 +439,6 @@ return {
             harness.truthy(math.abs(bottomX - 20) < 1e-9, "ahead")
             harness.equal(actor.alpha, 1)
 
-            -- on a bend the model turns along the lane: its +x runs where `right` grows by the heading per meter ahead
-            scene.Begin()
-            harness.truthy(scene.Put(77, 20, 1, -2, fit, 0, nil, 0.3), "drawn on a bend")
-            local dirX, dirY = math.cos(actor.yaw), math.sin(actor.yaw) * ModelView.YAW_SIGN
-            harness.truthy(math.abs(dirY / dirX - scene.lateral * 0.3) < 1e-9, "turned with the lane: " .. actor.yaw)
-            local turnedX = 7 * dirX
-            local turnedY = 7 * dirY
-            harness.truthy(math.abs(actor.x + turnedX * actor.scale - 20) < 1e-9, "the turned bottom middle stays ahead")
-            harness.truthy(math.abs(actor.y + turnedY * actor.scale - scene.lateral * 1) < 1e-9, "and across")
-
             scene.Begin()
             scene.Finish()
             harness.equal(actor.alpha, 0, "an actor no Put used is invisible")
