@@ -100,8 +100,8 @@ Files:
   its bounding box; a train is a row of tram cars. Until a model is drawn (or on a client without it) the obstacle is
   drawn from textures. Coins stay icons, sorted with the pieces; a coin on a roof lies above its train.
   Picks (listfile, original-game doodads): train 197751 `subwaycar.m2` (Deeprun Tram), ramp 198670 `woodenstairs01.m2`,
-  low barrier 190659 `westfallfence.m2` (197348 is a 30-unit wall), high barrier 197337 `excavationbarrierplank.m2` on two 197344
-  `excavationbarrierpole.m2`. `/ggd lane props` shows them and other candidates; `/ggd lane flat` toggles textures.
+  low barrier 198012 `innbench.m2` (the fence showed half, 197348 is a 30-unit wall), high barrier a raised
+  iron gate 189492 `gatesegment01.m2` between two 189491 `gatepost.m2` (a gate to duck under). `/ggd lane props` shows them and other candidates; `/ggd lane flat` toggles textures.
 
 ## Tasks
 - [x] C1 (S): read the actual code: `Core/Minigames/Runner.lua`, `UI/RunnerView.lua`, `UI/ModelView.lua`, `Core/Minigames/Survivor.lua`

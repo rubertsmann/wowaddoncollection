@@ -45,11 +45,12 @@ local PROPS = {
     train = { { file = 197751, fit = { height = LaneRunner.ROOF_HEIGHT, maxWidth = 2.4 }, long = "along" } },   -- Deeprun Tram car
     ramp = { { file = 198670, fit = { length = LaneRunner.RAMP_LENGTH, height = LaneRunner.ROOF_HEIGHT, maxWidth = 2.4 },
         long = "along" } },                                                                              -- wooden stairs
-    low = { { file = 190659, fit = { width = 2.2, height = LaneRunner.LOW_TOP }, long = "across" } },     -- Westfall fence
-    high = {
-        { file = 197337, fit = { width = 2.2, height = 0.7 }, long = "across", up = LaneRunner.HIGH_BOTTOM },   -- a plank
-        { file = 197344, fit = { height = LaneRunner.HIGH_TOP }, x = -1.05 },                                  -- on two poles
-        { file = 197344, fit = { height = LaneRunner.HIGH_TOP }, x = 1.05 },
+    low = { { file = 198012, fit = { width = 2.2, height = LaneRunner.LOW_TOP }, long = "across" } },     -- inn bench
+    high = {   -- a raised iron gate between two gateposts: duck under it
+        { file = 189492, fit = { width = 2.0, height = LaneRunner.HIGH_TOP - LaneRunner.HIGH_BOTTOM }, long = "across",
+            up = LaneRunner.HIGH_BOTTOM },
+        { file = 189491, fit = { height = LaneRunner.HIGH_TOP + 0.2 }, x = -1.1 },
+        { file = 189491, fit = { height = LaneRunner.HIGH_TOP + 0.2 }, x = 1.1 },
     },
 }
 -- train looks (body, roof, front), one per row

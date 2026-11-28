@@ -184,3 +184,13 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Evidence: `luajit tests/run.lua` -> "278 passed, 0 failed"
 - Next: BLOCKED on the user: rerun the scenes (fence centred?) and pick the train and ramp models (`/ggd lane props`)
 
+## 2026-11-28 19:40 | DECISION | C2 a bench to jump, a raised gate to duck under
+- Did: user, after a run with models: "looks better and works better", but "the ducking one ... needs to be a gate or
+  something" and "the fence is only half rendered use a bench or something like that". Low barrier now the inn bench
+  198012; high barrier a Duskwood iron gate segment 189492 hanging from 1.0 to 3.0 m between two gateposts 189491.
+  `/ggd lane props` candidates now: benches (inn, Ironforge, Duskwood), gate segment, gatepost, Duskwood gate, centaur
+  arch, Elwynn log, Westfall wagon and gypsy wagon (train candidates), gnome rocket cart
+- Result: offline green
+- Evidence: `luajit tests/run.lua` -> "278 passed, 0 failed"
+- Next: BLOCKED on the user: `/reload`, a run (bench, gate), optionally `/ggd lane props` for the train pick
+

@@ -493,9 +493,10 @@ end
 -- (or 120 s) ends it.
 local PROP_CANDIDATES = {
     { 197751, "subway car (train)" }, { 197752, "subway ramp" }, { 198670, "wooden stairs (ramp)" },
-    { 197348, "excavation barrier (low)" }, { 197337, "barrier plank (high)" }, { 197344, "barrier pole (high)" },
-    { 189827, "Elwynn mine cart" }, { 197453, "giant mine cart" }, { 190659, "Westfall fence" },
-    { 189795, "Elwynn wood fence" }, { 197707, "gnome rocket cart" },
+    { 198012, "inn bench (low)" }, { 197274, "Ironforge bench" }, { 198011, "Duskwood bench" },
+    { 189492, "iron gate segment (high)" }, { 189491, "gatepost (high)" }, { 189480, "Duskwood gate" },
+    { 197113, "centaur arch" }, { 189915, "Elwynn log" }, { 190657, "Westfall wagon (train?)" },
+    { 189375, "gypsy wagon (train?)" }, { 197707, "gnome rocket cart" },
 }
 local PROP_CELL_WIDTH, PROP_CELL_HEIGHT, PROP_COLUMNS = 160, 130, 4
 local PROP_FOCAL = 120
