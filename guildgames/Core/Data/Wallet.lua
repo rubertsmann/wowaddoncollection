@@ -22,7 +22,7 @@ addon.Wallet = Wallet
 Wallet.STARTING_GRANT = 20 * 10000            -- 20g, in copper
 Wallet.MAXIMUM_AMOUNT = 2000000000 * 10000    -- same bound as Games.MAXIMUM_TOTAL
 Wallet.MAXIMUM_LEDGER = 60                     -- newest ledger entries kept
-Wallet.CASINO_GAMES = { "coin", "slots", "survivor", "legacySurvivor" }
+Wallet.CASINO_GAMES = { "coin", "slots", "survivor", "legacySurvivor", "dash" }
 Wallet.DAILY_WIN_CAP = 500 * 10000             -- 500g net per server day from the house games
 Wallet.SECONDS_PER_DAY = 86400
 
@@ -66,14 +66,21 @@ function Wallet.CasinoNet(myName)
     return total, byGame
 end
 
--- The survivor stake booked as pending (a run in progress, or one left open by a /reload), 0 when none.
+-- The stakes booked as pending (a Survivor or Survivor Dash run in progress, or one left open by a /reload), 0 when
+-- none.
 ---@param myName string|nil
 ---@return integer
 function Wallet.PendingStake(myName)
     local database = addon.Store.db
-    local pending = database and database.ui and database.ui.survivorPending
-    if type(pending) ~= "table" or pending.name ~= myName then return 0 end
-    return addon.Utility.SafeInteger(pending.c, 1, addon.Games.MAXIMUM_STAKE) or 0
+    local ui = database and database.ui
+    local total = 0
+    for _, key in ipairs({ "survivorPending", "dashPending" }) do
+        local pending = type(ui) == "table" and ui[key]
+        if type(pending) == "table" and pending.name == myName then
+            total = total + (addon.Utility.SafeInteger(pending.c, 1, addon.Games.MAXIMUM_STAKE) or 0)
+        end
+    end
+    return total
 end
 
 ---@class WalletBreakdown

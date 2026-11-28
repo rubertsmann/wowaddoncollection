@@ -127,3 +127,50 @@ end
 ---@param frame table
 ---@return integer
 function UIHelpers.FrameLevel(frame) return tonumber(frame:GetFrameLevel()) or 1 end
+
+------------------------------------------------------------------ keyboard capture of a game area
+
+-- EnableKeyboard and SetPropagateKeyboardInput are protected in combat: the client blocks them and blames the addon.
+---@return boolean
+function UIHelpers.InCombat() return (InCombatLockdown and InCombatLockdown()) and true or false end
+
+-- Lets `frame` receive key presses (or stops it); does nothing in combat.
+---@param frame table
+---@param enabled boolean
+function UIHelpers.SetKeyboard(frame, enabled)
+    if UIHelpers.InCombat() or not frame.EnableKeyboard then return end
+    pcall(frame.EnableKeyboard, frame, enabled)
+end
+
+-- Keeps a key press for `frame` (handled) or hands it on to the game; does nothing in combat.
+---@param frame table
+---@param handled boolean
+function UIHelpers.PropagateKeys(frame, handled)
+    if UIHelpers.InCombat() or not frame.SetPropagateKeyboardInput then return end
+    pcall(frame.SetPropagateKeyboardInput, frame, not handled)
+end
+
+-- PLAYER_REGEN_DISABLED runs just before the lockdown, so protected calls still work: every key goes to the game for
+-- the whole fight (an open run still sees them). After the fight the frame stops listening unless `isRunOpen()`.
+---@param logArea string
+---@param getFrame fun(): table|nil
+---@param isRunOpen fun(): boolean
+---@return table combatFrame the frame that listens to the combat events
+function UIHelpers.HandKeysToGameInCombat(logArea, getFrame, isRunOpen)
+    local combatFrame = CreateFrame("Frame")
+    for _, gameEvent in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+        pcall(combatFrame.RegisterEvent, combatFrame, gameEvent)
+    end
+    combatFrame:SetScript("OnEvent", function(_, gameEvent)
+        addon.Log.Protected(logArea, "a combat event of a game area failed (" .. tostring(gameEvent) .. ")", function()
+            local frame = getFrame()
+            if not frame then return end
+            if gameEvent == "PLAYER_REGEN_DISABLED" then
+                if frame.SetPropagateKeyboardInput then pcall(frame.SetPropagateKeyboardInput, frame, true) end
+            elseif not isRunOpen() then
+                UIHelpers.SetKeyboard(frame, false)
+            end
+        end)
+    end)
+    return combatFrame
+end

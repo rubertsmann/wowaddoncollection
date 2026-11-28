@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased (protocol 1.10, schema 3)
+- New game: Survivor Dash (feature 056), a three-lane runner seen from behind with your companion: switch lanes, jump, roll, run up ramps onto train roofs, dodge oncoming trains; one course per server day for the whole guild. Coins pay 10s each into the money pool, up to its own 50g a day; an optional bet on 500/1000/2000 m pays 110/125/150% (pending while the run is open, lost on a /reload; wins count against the daily win limit). New optional record sections `lanes` (distances, own guild board) and `dash` (the staked runs); peers on 1.9 drop both and keep the record.
+
 ## 0.16.1 (2026-11-28, protocol 1.9, schema 3, LibGuildSync MINOR 6)
 - Every 3D creature model (the companion view and the pet view, the collection and guild previews, the arena replay, the team dialog, Companion Dash, the Survivor tower) is now drawn by one shared model view (`UI/ModelView.lua`, feature 057). They keep their sizes, cameras, poses, emotes, turning and zooming. Small differences: a model that finishes loading late keeps its current pose and facing (an arena fighter no longer drops its ready stance or stands up while dead), an arena move a creature has no animation for plays its closest fallback, and the window scale refresh now also re-frames the AZEcaught views. `UI/CompanionModel.lua` and the AZEcaught panel's own model code are gone.
 

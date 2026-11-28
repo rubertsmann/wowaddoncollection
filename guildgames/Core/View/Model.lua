@@ -134,7 +134,7 @@ end
 ---@field lines TooltipLine[]
 
 -- What a stake would mean before it is played: free play, more than the pool, or a win the daily limit would cut.
--- gameKey "coin"|"slots"|"survivor"; pct: the Survivor target's payout percent (smallest and largest the same, endless:
+-- gameKey "coin"|"slots"|"survivor"|"dash"; pct: the Survivor (or Survivor Dash) target's payout percent (smallest and largest the same, endless:
 -- pass the first and the top percent). nil when there is nothing to say or the stake is not a valid amount.
 ---@param gameKey string
 ---@param stake integer|nil copper
@@ -159,7 +159,7 @@ function Model.StakeWarning(gameKey, stake, myName, now, smallestPct, largestPct
         local lowest = math.huge
         for _, symbol in ipairs(addon.Slots.SYMBOLS) do lowest = math.min(lowest, symbol.pays) end
         smallest, largest = stake * (lowest - 1), stake * (addon.Slots.MAXIMUM_MULTIPLIER - 1)
-    elseif gameKey == "survivor" then
+    elseif gameKey == "survivor" or gameKey == "dash" then
         smallest = addon.Survivor.WinNet(stake, smallestPct or 105)
         largest = addon.Survivor.WinNet(stake, largestPct or smallestPct or 105)
     else
@@ -497,7 +497,11 @@ end
 function Model.CommonRefusalText(refusal, myName)
     local Text, Format = addon.Text, addon.Locale.Format
     if refusal == "readonly" then return Text["Saved data is read-only in this session."] end
-    if refusal == "run" then return Text["Finish your Survivor run first."] end
+    if refusal == "run" then
+        local pending = addon.Store.db.ui and addon.Store.db.ui.dashPending
+        if type(pending) == "table" and pending.name == myName then return Text["Finish your Survivor Dash run first."] end
+        return Text["Finish your Survivor run first."]
+    end
     if refusal == "funds" then
         return Format(Text["Not enough money in the pool ({gold})."], { gold = Model.MoneyText(addon.Wallet.Balance(myName)) })
     end

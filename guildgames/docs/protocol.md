@@ -1,6 +1,6 @@
 # GuildGames wire protocol and stored data
 
-Protocol **1.5**, schema **2** (1.5 since the item marks; 1.4 since the runner section; 1.3 since arena counter offers; 1.2 since the companion arena, 0.3.0; 1.1 since 0.2.0; 0.1.0 was protocol 1.0, schema 1). Source of truth in code: `Core/Base/Init.lua` (versions, prefix), `Core/Net/Sync.lua`
+Protocol **1.10**, schema **3** (1.10 since the Survivor Dash sections; 1.9 since the survivor `tower` section; 1.6 to 1.8 arena changes (see `Core/Base/Init.lua`); 1.5 since the item marks; 1.4 since the runner section; 1.3 since arena counter offers; 1.2 since the companion arena, 0.3.0; 1.1 since 0.2.0; 0.1.0 was protocol 1.0, schema 1). Source of truth in code: `Core/Base/Init.lua` (versions, prefix), `Core/Net/Sync.lua`
 (messages), `Core/Data/Games.lua` (record, validation), `Core/Data/Store.lua` (schema). The transport, chunk header, compatibility
 rules, guild gate and record-pull engine are LibGuildSync-1.0's (`Libs/LibGuildSync`, documented in the libguildsync repo).
 Tests: `tests/test_games_sync.lua`, `tests/test_games.lua`, `tests/test_store_and_locale.lua`.
@@ -72,6 +72,15 @@ protocol, so ProfessionShare and GuildGames never read each other's messages.
   `recent = { {d = meters, g = gold paid 0..50, t} }` (<= 10, newest first). A bad section is dropped alone (the record
   stays); 1.3 peers drop the unknown key (allow-list copy). Written by `Games.SetSection("runner")` after every finished run.
   Local only: `runner.day` and `runner.paid` (the 50g daily cap, server day = time / 86400).
+- **Survivor Dash sections (optional, protocol 1.10, feature 056):**
+  - `lanes = { b, n, weeks, recent }`: same shape and limits as the runner section, except `recent[i].g` is the copper
+    paid (0..500 000, the 50g daily cap) and there are no item marks. A bad section is dropped alone. Written by
+    `Games.SetSection("lanes")` after every finished run. Local only: `lanes.day` and `lanes.paid` (copper).
+  - `dash = { total, weeks, recent }`: the staked runs, same shape and limits as `tower` (`n = -c` or `1 <= n <= c`; a
+    reached target pays 110/125/150%). The stake is kept as `ui.dashPending = { name, c, t, ti }` (`ti` the target
+    index; local only) while a run is open and booked as lost at the next login if the run never ended. Stake 0 is
+    free play. The course comes from the server day alone (`LaneRunner.DailySeed`), so it is not sent.
+  - Peers on 1.9 or older drop both unknown fields (allow-list copy) and keep the record.
 - **Item marks (protocol 1.5, feature 036), all optional and additive:**
   - Arena fighter `f.bf`: the ids of the arena buffs (War Paint, Bark Skin, Swift Tonic) used for this fighter.
     - The list holds known `arenaBuff` items only, no repeats, at most 3; anything else is dropped from the list and the fighter stays.
@@ -79,10 +88,11 @@ protocol, so ProfessionShare and GuildGames never read each other's messages.
   - Runner section `bi = 1`: the best run used an item.
   - Runner recent entries and survivor play entries `it = 1`: the run used an item (Dash Shield, Head Start, Survivor Bomb).
   - Any other value of `bi` or `it` counts as unmarked. Peers on 1.4 or older drop these fields (allow-list copy).
-- **Money pool (local only, never sent):** `balance = 20g + casino net (coin + slots + survivor + old survivor) - pending
-  survivor stake + ledger.earned - ledger.spent` (runner payouts are ledger earnings, kind `runner`). Every casino play
-  START (flip, spin, survivor run) is refused with `funds` when the stake is above the balance; settling a run never is.
-  The coin flip and the slots are refused with `run` while a survivor stake is pending.
+- **Money pool (local only, never sent):** `balance = 20g + casino net (coin + slots + survivor + old survivor + dash) -
+  pending survivor and dash stakes + ledger.earned - ledger.spent` (runner payouts are ledger earnings, kind `runner`;
+  Survivor Dash coins kind `lanes`). Every casino play START (flip, spin, survivor run, staked dash run) is refused with
+  `funds` when the stake is above the balance; settling a run never is. The coin flip, the slots and a staked dash run
+  are refused with `run` while a survivor or dash stake is pending.
 - **Daily win limit (protocol 1.9, local only, never sent):** the house games (coin, slots, survivor) raise the balance by
   at most 500g net per server day (UTC); `caught.casinoDay = { d = day, n = paid net copper }`. The record keeps every
   play's real result; the part of a win above the limit left is a ledger entry of kind `cap` (spent), so the balance

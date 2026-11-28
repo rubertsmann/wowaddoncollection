@@ -30,6 +30,7 @@ Core\Minigames\CoinFlip.lua
 Core\Minigames\Slots.lua
 Core\Minigames\Survivor.lua
 Core\Minigames\Runner.lua
+Core\Minigames\LaneRunner.lua
 Core\Data\Wallet.lua
 Core\Minigames\AzeCaught.lua
 Core\Minigames\Items.lua
@@ -48,6 +49,7 @@ UI\GamesTab.lua
 UI\SlotMachine.lua
 UI\SurvivorArena.lua
 UI\RunnerView.lua
+UI\LaneRunnerView.lua
 UI\ShopView.lua
 UI\CatchItems.lua
 UI\AzeCaughtPanel.lua
