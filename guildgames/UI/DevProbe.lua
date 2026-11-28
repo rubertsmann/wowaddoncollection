@@ -590,6 +590,116 @@ function DevProbe.LanePropsProbe()
     end)
 end
 
+-- /ggd lane scenes: hand-made Survivor Dash scenes drawn frozen by the game's own view (LaneRunnerView.ShowScene), each
+-- 3 s with the game models and 3 s from textures, a screenshot of each (Screenshot()), and every drawn model piece and
+-- coin journaled ("lane L8" lines: frame level, camera-space point, fitted size) to compare placement, size and order.
+-- The scenes: obstacles in front of, next to and behind the runner, side by side and staggered, on the ground, on a roof,
+-- jumping, rolling. Opens the Games tab on Survivor Dash; runs about 95 s; `/ggd lane scenes` again stops it.
+local SCENE_SECONDS, SHOT_AT, SCENE_DISTANCE = 3, 2.2, 200
+local LANE_SCENES = {
+    { "S1 one train ahead (mid, 8 m)", { { "train", 0, 8 } } },
+    { "S2 three trains side by side (10 m)", { { "train", -1, 10 }, { "train", 0, 10 }, { "train", 1, 10 } }, lane = -1 },
+    { "S3 trains staggered: left 4 m, mid 12 m, right 20 m", { { "train", -1, 4 }, { "train", 0, 12 }, { "train", 1, 20 } }, lane = 1 },
+    { "S4 runner next to a train (left lane, -6..10 m)", { { "train", -1, -6 } } },
+    { "S5 runner on a roof (mid), next train at 16 m", { { "train", 0, -8, 20 }, { "train", 0, 16 } }, y = 3.2 },
+    { "S6 jumping over a low barrier (1 m)", { { "low", 0, 1 } }, y = 1.4 },
+    { "S7 rolling under a high barrier (1 m)", { { "high", 0, 1 } }, rolling = 0.3 },
+    { "S8 ramp at 3 m into a train at 12 m (mid)", { { "ramp", 0, 3 }, { "train", 0, 12 } }, lane = -1 },
+    { "S9 barrier at 6 m in front of a train at 14 m (right)", { { "low", 1, 6 }, { "train", 1, 14 } } },
+    { "S10 oncoming train (mid, 20 m)", { { "train", 0, 20, 16, true } }, lane = 1 },
+    { "S11 coins before, on and behind a train (mid)", { { "train", 0, 8 } }, lane = -1,
+        coins = { { 0, 4, 1 }, { 0, 12, 3.8 }, { 0, 16, 3.8 }, { 0, 30, 1 }, { -1, 10, 1 } } },
+    { "S12 far rows: low 30 m, high 45 m, train 50 m", { { "low", -1, 30 }, { "high", 0, 45 }, { "train", 1, 50 } } },
+    { "S13 a train passed the runner (right, -12..2 m)", { { "train", 1, -12, 14 } } },
+    { "S14 high, low, train side by side (6 m)", { { "high", -1, 6 }, { "low", 0, 6 }, { "train", 1, 6 } } },
+}
+local sceneTicker
+
+-- A run on a hand-made course at SCENE_DISTANCE: obstacles { kind, lane, depth[, length[, moving]] }, coins
+-- { lane, depth, y }, the runner in `lane` at height `y` (rolling when `rolling`).
+---@param spec table
+---@return table run
+local function sceneRun(spec)
+    local LaneRunner = addon.LaneRunner
+    local run = LaneRunner.New(1)
+    local course = run.course
+    course.obstacles, course.coins, course.rows, course.nextZ = {}, {}, {}, 1e9
+    run.distance = SCENE_DISTANCE
+    for index, entry in ipairs(spec[2]) do
+        local kind = entry[1]
+        local length = entry[4] or (kind == "low" or kind == "high") and LaneRunner.BARRIER_DEPTH
+            or kind == "ramp" and LaneRunner.RAMP_LENGTH or 16
+        local z = SCENE_DISTANCE + entry[3]
+        course.obstacles[index] = { id = index, kind = kind, lane = entry[2], z = z, previousZ = z, length = length,
+            moving = entry[5] or nil, style = index % 4 + 1 }
+    end
+    for index, entry in ipairs(spec.coins or {}) do
+        course.coins[index] = { id = 100 + index, lane = entry[1], z = SCENE_DISTANCE + entry[2], y = entry[3] }
+    end
+    run.lane, run.fromLane = spec.lane or 0, spec.lane or 0
+    run.x, run.y = LaneRunner.LaneX(run.lane), spec.y or 0
+    run.grounded = (spec.y or 0) == 0
+    run.rolling = spec.rolling or 0
+    return run
+end
+
+function DevProbe.LaneScenes()
+    local View = addon.LaneRunnerView
+    if sceneTicker then
+        sceneTicker.stop()
+        addon.Print("lane scenes: stopped")
+        return
+    end
+    if View.state.run then addon.Print("lane scenes: finish the run first") return end
+    addon.UI.ShowFull()
+    addon.GamesTab.SelectGame("lanes")
+    View.PreloadProps()
+    local wasFlat = View.state.flat
+    local steps = {}
+    -- the first pass draws every scene once, so all models are loaded before the screenshots
+    for index, spec in ipairs(LANE_SCENES) do steps[#steps + 1] = { spec = spec, flat = false, seconds = 0.4, warm = true, index = index } end
+    for index, spec in ipairs(LANE_SCENES) do
+        steps[#steps + 1] = { spec = spec, flat = false, seconds = SCENE_SECONDS, index = index }
+        steps[#steps + 1] = { spec = spec, flat = true, seconds = SCENE_SECONDS, index = index }
+    end
+    local stepIndex, stepStarted, shot = 0, 0, false
+    local ticker = CreateFrame("Frame")
+    local function stop()
+        ticker:SetScript("OnUpdate", nil)
+        View.state.flat = wasFlat
+        View.ShowScene(nil)
+        sceneTicker = nil
+        addon.Print("lane scenes: done. The screenshots are in the game's Screenshots folder; /reload saves the L8 lines.")
+    end
+    sceneTicker = { stop = stop }
+    local function begin(step)
+        View.state.flat = step.flat
+        local label = step.spec[1] .. (step.flat and "  [flat]" or "  [models]")
+        if step.warm then
+            View.ShowScene(sceneRun(step.spec), label)
+        else
+            laneReport("L8", ("%s at %s"):format(label, date("%H:%M:%S")))
+            View.ShowScene(sceneRun(step.spec), label, function(line) laneReport("L8", "  " .. line) end)
+        end
+    end
+    ticker:SetScript("OnUpdate", function()
+        local now = GetTime()
+        local step = steps[stepIndex]
+        if step and not step.warm and not shot and now - stepStarted >= SHOT_AT then
+            shot = true
+            if type(Screenshot) == "function" then pcall(Screenshot) end
+        end
+        if stepIndex == 0 or now - stepStarted >= step.seconds then
+            stepIndex = stepIndex + 1
+            if not steps[stepIndex] then stop() return end
+            stepStarted, shot = now, false
+            begin(steps[stepIndex])
+        end
+    end)
+    addon.Print(("lane scenes: %d scenes, models then flat, %d s each with a screenshot; /ggd lane scenes stops")
+        :format(#LANE_SCENES, SCENE_SECONDS))
+end
+
 if addon.IS_DEVELOPMENT_BUILD then
     -- /ggd anim             run the probe P1-P8
     -- /ggd anim speed 0.25  slow motion for every animation and tween (1 = normal)
@@ -605,10 +715,13 @@ if addon.IS_DEVELOPMENT_BUILD then
     -- /ggd lane             the lane runner probe L1-L5 (strip track, ModelScene actors, frame rate)
     -- /ggd lane props       candidate game models for Survivor Dash's obstacles (L7)
     -- /ggd lane flat        Survivor Dash draws its obstacles from textures (again), to compare
+    -- /ggd lane scenes      hand-made Survivor Dash scenes, models and flat, a screenshot each (L8); again: stop
     addon.SlashCommands.lane = function(arguments)
         local word = tostring(arguments or ""):match("^%s*(%S*)")
         if word == "props" then
             addon.Log.Protected("devProbe.lane", "the lane props probe failed", DevProbe.LanePropsProbe)
+        elseif word == "scenes" then
+            addon.Log.Protected("devProbe.lane", "the lane scenes failed", DevProbe.LaneScenes)
         elseif word == "flat" then
             local state = addon.LaneRunnerView.state
             state.flat = not state.flat

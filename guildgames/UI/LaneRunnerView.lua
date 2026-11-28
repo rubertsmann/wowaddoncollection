@@ -67,7 +67,10 @@ local TRAIN_COLORS = {
 ---@field targetIndex integer 0: free run
 ---@field lastResult LaneRunnerResult|nil
 ---@field flat boolean draw the obstacles from textures even when their models are drawn (dev: `/ggd lane flat`)
-LaneRunnerView.state = { run = nil, scroll = 0, cameraX = 0, targetIndex = 0, lastResult = nil, flat = false }
+---@field scene table|nil a dev scene (`/ggd lane scenes`): a hand-made run drawn frozen instead of the track
+LaneRunnerView.state = { run = nil, scroll = 0, cameraX = 0, targetIndex = 0, lastResult = nil, flat = false, scene = nil }
+-- dev: while a table, every drawn model piece and coin adds a line (`/ggd lane scenes` journals them)
+LaneRunnerView.trace = nil
 
 ---@type table widgets (nil fields until Build ran)
 local widgets = {}
@@ -392,6 +395,13 @@ local function drawProps(obstacle, distance)
                     scene.Begin()
                     scene.Put(part.file, forward, right, up, part.fit, yaw)
                     scene.Finish()
+                    local trace = LaneRunnerView.trace
+                    if trace then
+                        local fitScale, along, across, high = addon.ModelView.FitProp(addon.ModelView.propBoxes[part.file], part.fit, yaw)
+                        trace[#trace + 1] = ("%s %s file %d level %d near %.1f | fwd %.2f right %.2f up %.2f | scale %.4f size %.2f x %.2f x %.2f yaw %.2f | fov %.3f lateral %d shift %.3f %.3f")
+                            :format(obstacle.kind, scene.key, part.file, scene.frame:GetFrameLevel(), nearEnd, forward, right, up,
+                                fitScale, along, across, high, yaw, scene.fieldOfView, scene.lateral, scene.shift[1], scene.shift[2])
+                    end
                 end
             end
         end
@@ -471,6 +481,10 @@ local function drawCoins(run, distance)
                 local slot = widgets.coinSlots[index]
                 local size = math.max(3, point.scale * COIN_METERS)
                 slot.frame:SetFrameLevel(coinLevel(run, coin, depth))
+                if LaneRunnerView.trace then
+                    LaneRunnerView.trace[#LaneRunnerView.trace + 1] = ("coin lane %d depth %.1f y %.1f level %d")
+                        :format(coin.lane, depth, coin.y, slot.frame:GetFrameLevel())
+                end
                 slot.texture:ClearAllPoints()
                 slot.texture:SetPoint("CENTER", widgets.area, "BOTTOMLEFT", point.x, point.y)
                 slot.texture:SetSize(size * (0.3 + 0.7 * spin), size)
@@ -717,6 +731,11 @@ end
 ---@param elapsedSeconds number
 function LaneRunnerView.Update(elapsedSeconds)
     local state = LaneRunnerView.state
+    if state.scene then
+        state.cameraX = state.scene.x * 0.5
+        drawScene(state.scene.distance, state.scene)
+        return
+    end
     local run = state.run
     if run then
         LaneRunner.Step(run, elapsedSeconds)
@@ -853,6 +872,35 @@ local function buildActors(area)
     return top
 end
 
+-- Starts loading every obstacle model (dev scenes want them drawn before their screenshots).
+function LaneRunnerView.PreloadProps()
+    if not widgets.propLoader then return end
+    for _, parts in pairs(PROPS) do
+        for _, part in ipairs(parts) do widgets.propLoader.Ready(part.file) end
+    end
+end
+
+-- Dev scenes: draws the hand-made `run` frozen (nil: back to the track) with `label` in the play area, and journals the
+-- first frame's model pieces and coins through `report`.
+---@param run table|nil
+---@param label? string
+---@param report? fun(line: string)
+function LaneRunnerView.ShowScene(run, label, report)
+    LaneRunnerView.state.scene = run
+    if widgets.sceneText then widgets.sceneText:SetText(label or ""); widgets.sceneText:SetShown(run ~= nil) end
+    if widgets.hintText then widgets.hintText:SetShown(run == nil and LaneRunnerView.state.run == nil) end
+    if not run or not widgets.area then return end
+    LaneRunnerView.trace = {}
+    LaneRunnerView.Update(0)
+    local lines = LaneRunnerView.trace
+    LaneRunnerView.trace = nil
+    if report then
+        report(("runner level %d, objects base level %d, area %.0f x %.0f, scale %.2f"):format(widgets.runner:GetFrameLevel(),
+            addon.UIHelpers.FrameLevel(widgets.objects), widgets.area:GetWidth(), widgets.area:GetHeight(), widgets.area:GetEffectiveScale()))
+        for _, line in ipairs(lines) do report(line) end
+    end
+end
+
 ---@param panel table the Games tab's Survivor Dash panel (300 wide)
 function LaneRunnerView.Build(panel)
     local Widgets = addon.UI.Widgets
@@ -887,6 +935,9 @@ function LaneRunnerView.Build(panel)
     widgets.lockText:SetPoint("CENTER", area, "CENTER", 0, 20); widgets.lockText:SetWidth(AREA_WIDTH - 30)
     widgets.lockText:SetText(Text["Catch a companion in AZEcaught first: it is the runner."])
     widgets.floatText = Widgets.CreateFontString(overlay, "GameFontNormalHuge", "CENTER"); widgets.floatText:Hide()
+    widgets.sceneText = Widgets.CreateFontString(overlay, "GameFontHighlightSmall", "LEFT")
+    widgets.sceneText:SetPoint("BOTTOMLEFT", area, "BOTTOMLEFT", 4, 4); widgets.sceneText:SetWidth(AREA_WIDTH - 8)
+    widgets.sceneText:Hide()
     bindInput(area)
     buildControls(panel)
 

@@ -178,6 +178,22 @@ return {
                 harness.truthy(addon.Games.Get("A-R").lanes, "the Survivor Dash section was stored")
                 harness.equal(addon.Games.Get("A-R").dash.total.losses, 1, "the given-up stake is lost")
                 harness.equal(addon.db.ui.dashPending, nil)
+                -- a dev scene (a frozen hand-made run) draws and journals without an error, then the track comes back
+                local okScene, sceneError = pcall(function()
+                    local sceneRun = addon.LaneRunner.New(1)
+                    sceneRun.distance = 200
+                    sceneRun.course.obstacles = { { id = 1, kind = "train", lane = 0, z = 210, previousZ = 210, length = 16 },
+                        { id = 2, kind = "high", lane = 1, z = 205, previousZ = 205, length = addon.LaneRunner.BARRIER_DEPTH } }
+                    sceneRun.course.coins = { { id = 3, lane = 0, z = 215, y = 3.8 } }
+                    View.PreloadProps()
+                    local lines = {}
+                    View.ShowScene(sceneRun, "scene", function(line) lines[#lines + 1] = line end)
+                    assert(#lines >= 1, "the scene journals at least the runner line")
+                    View.Update(0.05)
+                    View.ShowScene(nil)
+                    assert(View.state.scene == nil)
+                end)
+                harness.truthy(okScene, "the Survivor Dash dev scene failed: " .. tostring(sceneError))
                 harness.equal(addon.GamesTab.IsBusy(), false)
                 harness.truthy(pcall(addon.GamesTab.Refresh), "the Survivor Dash board refreshes")
                 if selectedForDash then addon.AzeCaught.State().active = nil; addon.AzeCaught.State().collection[299] = nil end

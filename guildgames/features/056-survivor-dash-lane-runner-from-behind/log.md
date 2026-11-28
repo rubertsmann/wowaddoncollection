@@ -147,3 +147,16 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Next: BLOCKED on the user: `/reload`, a run with models (sorting), `/ggd lane props` with a screenshot (Print Screen,
   read from the game's Screenshots folder); per wrong model: which yaw in the probe looks right
 
+## 2026-11-28 18:45 | TEST | C2 dev scenes to see the sorting and the sizes
+- Did: user report: "sorting still broken and the obstacles are scoped incorrectly"; asked for a test scene showing
+  in front / behind / next to and elevations one after another. Added `/ggd lane scenes` (`UI/DevProbe.lua`): 14
+  hand-made scenes (trains side by side and staggered, runner beside a train, on a roof, jumping, rolling, ramp into a
+  train, barrier before a train, oncoming train, coins before/on/behind a train, far rows, a passed train, mixed
+  barriers), each drawn frozen by the game's view (`LaneRunnerView.ShowScene`, `PreloadProps`) 3 s with models and 3 s
+  flat, a `Screenshot()` each, and every model piece and coin journaled as "lane L8" (frame level, camera-space point,
+  fitted size, field of view); `tests/test_load.lua` draws one scene through the whole TOC
+- Result: offline green
+- Evidence: `luajit tests/run.lua` -> "278 passed, 0 failed"
+- Next: BLOCKED on the user: `/reload`, `/ggd lane scenes` (about 95 s), `/reload` again (saves the L8 lines); then
+  read the screenshots in `_forever_/Screenshots` and the L8 lines in the dev SavedVariables
+
