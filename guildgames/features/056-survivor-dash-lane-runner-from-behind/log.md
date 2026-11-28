@@ -118,3 +118,17 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Evidence: `luajit tests/run.lua` -> "274 passed, 0 failed" (comment audit included)
 - Next: commit on `feature/survivor-dash`; BLOCKED on the user: restart the game, run the in-game checklist in
   verify.md; then C2 (prop models), C13 (second member), C14 (keep the probe?)
+
+## 2026-11-28 17:53 | BUILD | C2 game models for trains, ramps and barriers
+- Did: picked original-game doodads from the community listfile (wowdev/wow-listfile): Deeprun Tram car 197751, wooden
+  stairs 198670, excavation barrier 197348, barrier plank 197337 + pole 197344 (more candidates in the probe);
+  `UI/ModelView.lua` prop scene (`NewScene`, `FitProp`, `CalibrateScene`, `SceneReady`, `ScenePut`, `PropSize`);
+  `Core/Minigames/LaneRunner.lua` `CameraPoint` (`Project` uses it); `UI/LaneRunnerView.lua` draws obstacles from the
+  models (textures until drawn), hides coins behind train models, fog in the sky colour; `UI/DevProbe.lua`
+  `/ggd lane props` (L7: every candidate fitted and turning, a placement check) and `/ggd lane flat`; model lint now
+  also lists the actor methods; 4 new tests (FitProp, calibration and placement through a fake pinhole scene, no scene)
+- Result: offline green; unknown until in game: are doodads textured on actors, does SetScale move the position
+  (`ModelView.ACTOR_SCALES_POSITION`), which way the stairs rise
+- Evidence: `luajit tests/run.lua` -> "278 passed, 0 failed"
+- Next: BLOCKED on the user: `/reload`, `/ggd lane props` (screenshot, which models look right, the carts check), then a
+  run (models in place, sizes, depth order); adjust PROPS / the flag from the answers

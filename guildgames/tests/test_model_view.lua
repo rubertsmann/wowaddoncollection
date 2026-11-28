@@ -356,13 +356,110 @@ return {
         end)
     end,
 
+    ["model view: a prop is fitted by its smallest ratio, capped, and a quarter turn swaps its length and width"] = function(harness)
+        withSetup(harness, nil, function(addon)
+            local FitProp = addon.ModelView.FitProp
+            local box = { 0, -2, 0, 10, 2, 5 }   -- 10 long, 4 wide, 5 high
+            local scale, along, across, up = FitProp(box, { height = 3.2 })
+            harness.truthy(math.abs(scale - 0.64) < 1e-9 and math.abs(up - 3.2) < 1e-9, "fitted by height")
+            scale, along, across = FitProp(box, { height = 3.2, maxWidth = 2.4 })
+            harness.truthy(math.abs(scale - 0.6) < 1e-9 and math.abs(across - 2.4) < 1e-9, "capped by the width")
+            harness.truthy(math.abs(along - 6) < 1e-9)
+            scale, along, across = FitProp(box, { length = 2, width = 2 }, math.pi / 2)
+            harness.truthy(math.abs(scale - 0.2) < 1e-9 and math.abs(along - 0.8) < 1e-9 and math.abs(across - 2) < 1e-9,
+                "a quarter turn: the 10 m side lies across")
+        end)
+    end,
+
+    ["model view: a prop scene corrects its field of view and puts a drawn prop where the projection says"] = function(harness)
+        withSetup(harness, nil, function(addon, world)
+            local EFFECTIVE = 0.8
+            local savedCreate = _G.CreateFrame
+            local actors = {}
+            -- a ModelScene with a pinhole camera at the origin looking along +x (+y left, vertical field of view)
+            _G.CreateFrame = function(kind, ...)
+                if kind ~= "ModelScene" then return savedCreate(kind, ...) end
+                local scene = savedCreate(kind, ...)
+                scene.fieldOfView = 1
+                function scene:SetCameraFieldOfView(value) self.fieldOfView = value end
+                function scene:GetEffectiveScale() return EFFECTIVE end
+                function scene:Project3DPointTo2D(x, y, z)
+                    local focal = (self.height / 2) / math.tan(self.fieldOfView / 2)
+                    return (self.width / 2 - y * focal / x) * EFFECTIVE, (self.height / 2 + z * focal / x) * EFFECTIVE
+                end
+                function scene:CreateActor()
+                    local actor = { alpha = 1 }
+                    function actor:SetModelByFileID(fileID) self.file = fileID end
+                    function actor:GetActiveBoundingBox()
+                        if not world.drawn then return nil end
+                        return { x = 2, y = -1, z = 0.5 }, { x = 12, y = 1, z = 4.5 }   -- 10 long, 2 wide, 4 high, off centre
+                    end
+                    function actor:SetScale(value) self.scale = value end
+                    function actor:SetYaw(value) self.yaw = value end
+                    function actor:SetPosition(x, y, z) self.x, self.y, self.z = x, y, z end
+                    function actor:SetAlpha(value) self.alpha = value end
+                    function actor:SetShown(shown) self.shown = shown end
+                    actors[#actors + 1] = actor
+                    return actor
+                end
+                return scene
+            end
+            local ModelView = addon.ModelView
+            ModelView.propBoxes = {}
+            local scene = ModelView.NewScene({}, { width = 290, height = 210, focal = 110, center = { 145, 120 } })
+            _G.CreateFrame = savedCreate
+            harness.truthy(scene ~= nil, "a scene")
+            scene.Begin()
+            harness.truthy(scene.calibrated, "calibrated")
+            harness.equal(scene.lateral, -1, "+y is drawn to the left")
+            local function screen(x, y, z)
+                local screenX, screenY = scene.frame:Project3DPointTo2D(x, y, z)
+                return screenX / EFFECTIVE, screenY / EFFECTIVE
+            end
+            local nearX = screen(10, 0, 0)
+            local sideX = screen(10, -1, 0)
+            harness.truthy(math.abs((sideX - nearX) * 10 - 110) < 0.6, "one meter at 10 m is focal / 10 pixels")
+
+            local fit = { height = 3.2 }
+            harness.equal(scene.Put(77, 20, 1, -2, fit), false, "not drawn yet: the caller draws a stand-in")
+            harness.equal(#actors, 1, "the first call started loading one actor")
+            world.drawn = true
+            scene.Begin()
+            harness.truthy(scene.Put(77, 20, 1, -2, fit), "drawn")
+            local actor = actors[1]
+            harness.truthy(math.abs(actor.scale - 0.8) < 1e-9, "scaled to the height")
+            -- the box's bottom middle (7, 0, 0.5 at scale 1) is where the point projects with focal 110 around (145, 120)
+            local bottomX = actor.x + 7 * actor.scale
+            local bottomY = actor.y + 0 * actor.scale
+            local bottomZ = actor.z + 0.5 * actor.scale
+            local x, y = screen(bottomX, bottomY, bottomZ)
+            harness.truthy(math.abs(x - (145 + 1 * 110 / 20)) < 0.5, "across: " .. x)
+            harness.truthy(math.abs(y - (120 - 2 * 110 / 20)) < 0.5, "up: " .. y)
+            harness.truthy(math.abs(bottomX - 20) < 1e-9, "ahead")
+            harness.equal(actor.alpha, 1)
+
+            scene.Begin()
+            scene.Finish()
+            harness.equal(actor.alpha, 0, "an actor no Put used is invisible")
+            local along = ModelView.PropSize(77, fit)
+            harness.truthy(math.abs(along - 8) < 1e-9, "fitted length 10 * 0.8")
+        end)
+    end,
+
+    ["model view: no ModelScene on the client: no prop scene, the caller draws stand-ins"] = function(harness)
+        withSetup(harness, nil, function(addon)
+            harness.equal(addon.ModelView.NewScene({}, { width = 10, height = 10, focal = 10 }), nil)
+        end)
+    end,
+
     -- the split stays clean: model frame calls for shown models live in UI/ModelView.lua only. A method counts when it
     -- is called (`:M(`, `.M(`, `.M,` for pcall) or named as a string argument (`call(frame, "M")`).
     ["model view: no other file creates or drives a model frame (allowed: the hidden look capture, the dev probe)"] = function(harness)
         local METHODS = { "SetDisplayInfo", "SetCreature", "SetUnit", "SetModel", "ClearModel", "SetAnimation", "HasAnimation",
             "SetSequence", "FreezeAnimation", "SetFacing", "SetPosition", "SetModelScale", "SetCamera", "SetCamDistanceScale",
             "SetPortraitZoom", "MakeCurrentCameraCustom", "SetCameraPosition", "SetCameraTarget", "SetKeepModelOnHide",
-            "RefreshCamera", "GetCameraDistance", "GetModelFileID", "GetDisplayInfo" }
+            "RefreshCamera", "GetCameraDistance", "GetModelFileID", "GetDisplayInfo", "CreateActor", "SetModelByFileID",
+            "SetModelByPath", "SetModelByCreatureDisplayID", "GetActiveBoundingBox", "SetYaw", "SetCameraFieldOfView" }
         local FRAME_TYPES = { "PlayerModel", "DressUpModel", "Model", "CinematicModel", "TabardModel", "ModelScene", "OnModelLoaded" }
         -- whole files, or the functions of a file that hold the hidden models reading a unit's look (never shown)
         local LOOK_CAPTURE = { ClearModel = true, SetCreature = true, SetUnit = true, GetModelFileID = true, GetDisplayInfo = true,

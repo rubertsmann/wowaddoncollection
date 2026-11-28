@@ -22,7 +22,8 @@ on a server day; the best distances go to a guild board.
 ## How it works
 - Modules: `Core/Minigames/LaneRunner.lua` (pure: course generator, physics, collisions, coins, stake, stats, guild
   section, projection), `UI/LaneRunnerView.lua` (panel, strip track, objects as textures by depth, runner and chaser as
-  `UI/ModelView.lua` views, HUD, input), `UI/Helpers.lua` (`SetKeyboard`, `PropagateKeys`, `HandKeysToGameInCombat`,
+  `UI/ModelView.lua` views, trains/ramps/barriers as game models in a `ModelView.NewScene` prop scene, HUD, input),
+  `UI/Helpers.lua` (`SetKeyboard`, `PropagateKeys`, `HandKeysToGameInCombat`,
   shared with Companion Dash).
 - Course: rows (barriers, trains with ramps, an oncoming train) from a seed alone (`LaneRunner.DailySeed(now)`), at
   least one passable lane per row, gaps shrinking from 26 m to 14 m over 4 km. Hills and the curve are drawn only.
@@ -38,7 +39,9 @@ on a server day; the best distances go to a guild board.
 All UI text through `addon.Text` (enUS keys, deDE translations: "Überlebens-Sprint"). Only numbers are stored and sent.
 
 ## Limits and known issues
-- Trains, ramps, barriers and coins are flat textures (boxes and trapezoids); game models for them are task C2.
+- Trains (Deeprun Tram cars), ramps (wooden stairs) and barriers (excavation barriers) are game models; until a model
+  is drawn, or if it never loads, they are drawn as flat textures. Coins stay icons. Not yet checked in game (task C2).
+- Dev: `/ggd lane props` shows the candidate models, `/ggd lane flat` switches the obstacles to textures.
 - The pool tooltip still says "Survivor stake in play" for a pending Survivor Dash stake too.
 - The lane probe `/ggd lane` (dev build only) is still there (task C14).
 

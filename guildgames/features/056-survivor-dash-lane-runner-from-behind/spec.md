@@ -90,6 +90,17 @@ Files:
   (`Model.StakeWarning`) treats `dash` like `survivor` (percent payouts, `Survivor.WinNet`).
 - Props (C1 deviation): the first build draws trains, ramps, barriers and coins as textures (boxes and trapezoids by
   depth, the coin icon) so the game is playable without C2; C2 replaces them with game models later.
+- Props (C2): trains, ramps and barriers are game models (world doodads by model file id) in ONE ModelScene below every
+  texture object, made by `ModelView.NewScene` (new in `UI/ModelView.lua`: `FitProp`, `CalibrateScene`, `SceneReady`,
+  `ScenePut`, `PropSize`). Its camera sits at the origin looking ahead; the field of view is corrected with
+  `Project3DPointTo2D` until one meter at 10 m is `FOCAL`/10 pixels, and straight ahead is shifted onto
+  (`AREA_WIDTH`/2, `HORIZON_Y`), so `LaneRunner.CameraPoint` (new, pure; `Project` now uses it) places a model exactly
+  where the strip track draws that point, hills and curve included. Each model is fitted into the obstacle's hitbox by
+  its bounding box; a train is a row of tram cars. Until a model is drawn (or on a client without it) the obstacle is
+  drawn from textures. Coins stay icons, above the scene; a coin behind a train model in its lane is hidden.
+  Picks (listfile, original-game doodads): train 197751 `subwaycar.m2` (Deeprun Tram), ramp 198670 `woodenstairs01.m2`,
+  low barrier 197348 `excavationbarrier01.m2`, high barrier 197337 `excavationbarrierplank.m2` on two 197344
+  `excavationbarrierpole.m2`. `/ggd lane props` shows them and other candidates; `/ggd lane flat` toggles textures.
 
 ## Tasks
 - [x] C1 (S): read the actual code: `Core/Minigames/Runner.lua`, `UI/RunnerView.lua`, `UI/ModelView.lua`, `Core/Minigames/Survivor.lua`
@@ -97,6 +108,7 @@ Files:
   `docs/protocol.md`; correct this Design where it is wrong (DEVIATION entry). Verify: log entry lists the corrections.
 - [ ] C2 (S): prop models: find game model file ids for a train/tram car, a ramp-like prop, a barrier, a mine cart (listfile
   search); extend `/ggd lane` to show them as actors and as model frames; user checks textures. Verify: IN-GAME, log.
+  Built (actors in one scene, see Design); open: the user's in-game look (`/ggd lane props`, a run).
 - [x] C3 (M): `LaneRunner` core: lanes and lane switch, jump/roll/fast fall, surfaces (ground, ramp, roof), falling off,
   fixed tick, speed curve. Verify: `tests/test_lanerunner.lua` (switch timing, jump onto a roof, ramp follow, roof end fall).
 - [x] C4 (M): course generator: seeded chunks (trains with ramps, barrier rows, coin rows/arcs), daily seed, passability
@@ -150,6 +162,9 @@ Files:
 - 2026-11-28: Process: technical base confirmed -> plan -> new session builds from the actual implementation (user).
 - 2026-11-28: Rendering split from the probe: strip track; companion and creatures as Companion Dash model frames placed
   by projection and sized by depth; props as actors or model frames (C2); depth order by frame level; actors always behind.
+- 2026-11-28: Props are in-game models only, picked from the community listfile (user: "only ingame models", "check
+  online for fitting models"); probe first, then the game (user). Choice: one ModelScene (true depth among props, cheap)
+  rather than a model frame per prop; the runner and Hogger stay model frames above it.
 - 2026-11-28: Models through the shared model view (057, `UI/ModelView.lua`) instead of `CompanionModel`: Survivor
   Dash reuses its load, pose, fallback and journal logic; a missing piece (e.g. a file id load for props) is added to
   ModelView, not to the view file (user).

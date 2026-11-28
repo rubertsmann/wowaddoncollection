@@ -455,6 +455,19 @@ return {
         harness.equal(fine.lanes.paid, 1000)
     end,
 
+    ["lanes: a camera-space point projects with the focal length to the same screen point as Project"] = function(harness)
+        local LaneRunner = fresh(harness).LaneRunner
+        for _, case in ipairs({ { 0, 0, 0, 0, 0 }, { 137.5, 12, 2.5, 3.2, 0.8 }, { 2000, 45, -2.5, 1, -1.1 } }) do
+            local screenX, screenY, scale = LaneRunner.Project(case[1], case[2], case[3], case[4], case[5])
+            local forward, right, up = LaneRunner.CameraPoint(case[1], case[2], case[3], case[4], case[5])
+            harness.truthy(math.abs(forward - (case[2] + LaneRunner.CAMERA_BACK)) < 1e-9, "forward is the depth from the camera")
+            harness.truthy(math.abs(right * LaneRunner.FOCAL / forward - screenX) < 1e-9, "same x")
+            harness.truthy(math.abs(LaneRunner.HORIZON_Y + up * LaneRunner.FOCAL / forward - screenY) < 1e-9, "same y")
+            harness.truthy(math.abs(LaneRunner.FOCAL / forward - scale) < 1e-9, "same scale")
+        end
+        local forward = LaneRunner.CameraPoint(0, -LaneRunner.CAMERA_BACK - 3, 0, 0)
+        harness.truthy(forward < 0, "a point behind the camera still has a position")
+    end,
     ["lanes: the projection: nearer is larger, lanes are symmetric, behind the camera is not drawn"] = function(harness)
         local LaneRunner = fresh(harness).LaneRunner
         for _, distance in ipairs({ 0, 137.5, 2000 }) do

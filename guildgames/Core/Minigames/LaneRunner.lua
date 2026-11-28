@@ -722,13 +722,29 @@ local function curveAt(z) return math.sin(z * 0.006) * 0.012 end
 ---@return number|nil screenY
 ---@return number|nil scale
 function LaneRunner.Project(distance, depth, x, height, cameraX)
-    local cameraDepth = depth + LaneRunner.CAMERA_BACK
-    if cameraDepth < LaneRunner.NEAR then return nil, nil, nil end
-    local scale = LaneRunner.FOCAL / cameraDepth
+    local forward, right, up = LaneRunner.CameraPoint(distance, depth, x, height, cameraX)
+    if forward < LaneRunner.NEAR then return nil, nil, nil end
+    local scale = LaneRunner.FOCAL / forward
+    return right * scale, LaneRunner.HORIZON_Y + up * scale, scale
+end
+
+-- The same world point in the camera's own space, hills and curve included: meters ahead of the camera, to its right
+-- and above it. A 3D scene whose camera sits at the origin looking ahead with LaneRunner.FOCAL draws a point placed
+-- there exactly where Project puts it. Also for points behind the camera (forward below NEAR).
+---@param distance number
+---@param depth number
+---@param x number
+---@param height number
+---@param cameraX? number
+---@return number forward
+---@return number right
+---@return number up
+function LaneRunner.CameraPoint(distance, depth, x, height, cameraX)
+    local forward = depth + LaneRunner.CAMERA_BACK
+    local bend = curveAt(distance) * forward * forward
     local hill = hillAt(distance + depth) - hillAt(distance)
-    local bend = curveAt(distance) * cameraDepth * cameraDepth
-    local worldY = height + hill - LaneRunner.CAMERA_HEIGHT - LaneRunner.BEND * cameraDepth * cameraDepth
-    return (x - (cameraX or 0) + bend) * scale, LaneRunner.HORIZON_Y + worldY * scale, scale
+    local up = height + hill - LaneRunner.CAMERA_HEIGHT - LaneRunner.BEND * forward * forward
+    return forward, x - (cameraX or 0) + bend, up
 end
 
 ------------------------------------------------------------------ local stats and the daily gold

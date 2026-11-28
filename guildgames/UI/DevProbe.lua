@@ -485,6 +485,105 @@ function DevProbe.LaneProbe()
     end)
 end
 
+-- /ggd lane props: shows candidate game models for Survivor Dash's obstacles, each in its own little prop scene (the
+-- same ModelView scene the game uses), fitted into a 2.4 m box and turning slowly, with its name, file id and drawn
+-- size. The last cell checks the actor placement: two mine carts, a small and a large one, must stand at the same
+-- distance left and right of the white line (else the client scales positions with the actor). Prints "lane L7" lines
+-- per model after 6 s; a click closes the window, else it closes after 60 s.
+local PROP_CANDIDATES = {
+    { 197751, "subway car (train)" }, { 197752, "subway ramp" }, { 198670, "wooden stairs (ramp)" },
+    { 197348, "excavation barrier (low)" }, { 197337, "barrier plank (high)" }, { 197344, "barrier pole (high)" },
+    { 189827, "Elwynn mine cart" }, { 197453, "giant mine cart" }, { 190659, "Westfall fence" },
+    { 189795, "Elwynn wood fence" }, { 197707, "gnome rocket cart" },
+}
+local PROP_CELL_WIDTH, PROP_CELL_HEIGHT, PROP_COLUMNS = 160, 130, 4
+local PROP_FOCAL = 120
+local propProbeRunning = false
+
+function DevProbe.LanePropsProbe()
+    if propProbeRunning then addon.Print("lane props: already running") return end
+    local ModelView = addon.ModelView
+    local rows = math.ceil((#PROP_CANDIDATES + 1) / PROP_COLUMNS)
+    local window = CreateFrame("Frame", nil, UIParent)
+    window:SetSize(PROP_CELL_WIDTH * PROP_COLUMNS, PROP_CELL_HEIGHT * rows); window:SetPoint("CENTER")
+    window:SetFrameStrata("DIALOG"); window:EnableMouse(true)
+    if window.SetClipsChildren then window:SetClipsChildren(true) end
+    local background = window:CreateTexture(nil, "BACKGROUND"); background:SetAllPoints(); background:SetColorTexture(0.40, 0.58, 0.84, 1)
+    local cells = {}
+    local function newCell(index)
+        local column, row = (index - 1) % PROP_COLUMNS, math.floor((index - 1) / PROP_COLUMNS)
+        local cell = CreateFrame("Frame", nil, window)
+        cell:SetSize(PROP_CELL_WIDTH, PROP_CELL_HEIGHT)
+        cell:SetPoint("TOPLEFT", window, "TOPLEFT", column * PROP_CELL_WIDTH, -row * PROP_CELL_HEIGHT)
+        local ground = cell:CreateTexture(nil, "BORDER"); ground:SetPoint("BOTTOMLEFT"); ground:SetPoint("BOTTOMRIGHT")
+        ground:SetHeight(40); ground:SetColorTexture(0.30, 0.40, 0.22, 1)
+        local edge = cell:CreateTexture(nil, "ARTWORK"); edge:SetPoint("TOPLEFT"); edge:SetPoint("BOTTOMLEFT"); edge:SetWidth(1)
+        edge:SetColorTexture(0, 0, 0, 0.6)
+        cell.scene = ModelView.NewScene(cell, { width = PROP_CELL_WIDTH, height = PROP_CELL_HEIGHT, focal = PROP_FOCAL,
+            center = { PROP_CELL_WIDTH / 2, 70 } })
+        if cell.scene then cell.scene.frame:SetPoint("BOTTOMLEFT"); cell.scene.frame:SetFrameLevel(cell:GetFrameLevel() + 1) end
+        local label = cell:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        label:SetPoint("BOTTOM", cell, "BOTTOM", 0, 3); label:SetWidth(PROP_CELL_WIDTH - 6)
+        local overlay = CreateFrame("Frame", nil, cell); overlay:SetAllPoints(); overlay:SetFrameLevel(cell:GetFrameLevel() + 4)
+        label:SetParent(overlay)
+        cell.label = label
+        cells[index] = cell
+        return cell
+    end
+    for index, candidate in ipairs(PROP_CANDIDATES) do
+        local cell = newCell(index)
+        cell.file, cell.name = candidate[1], candidate[2]
+    end
+    local check = newCell(#PROP_CANDIDATES + 1)
+    local line = check:CreateTexture(nil, "ARTWORK"); line:SetPoint("BOTTOM", check, "BOTTOM", 0, 20)
+    line:SetSize(2, 90); line:SetColorTexture(1, 1, 1, 0.9)
+    check.label:SetText("placement check: carts at equal distance left and right of the line")
+    if not cells[1].scene then laneReport("L7", "no ModelScene with CreateActor on this client: props stay textures") end
+
+    propProbeRunning = true
+    local started, yaw = GetTime(), 0
+    local function close()
+        window:SetScript("OnUpdate", nil); window:Hide()
+        propProbeRunning = false
+        addon.Print("lane props: closed. Send the lane L7 lines and a screenshot, and say which models look right.")
+    end
+    window:SetScript("OnMouseDown", close)
+    window:SetScript("OnUpdate", function(_, elapsed)
+        yaw = yaw + elapsed * 0.5
+        for _, cell in ipairs(cells) do
+            local scene = cell.scene
+            if scene then
+                scene.Begin()
+                if cell == check then
+                    scene.Put(189827, 8, -1.6, -1.2, { height = 0.6 }, 0)
+                    scene.Put(189827, 8, 1.6, -1.2, { height = 1.4 }, 0)
+                elseif cell.file then
+                    local drawn = scene.Put(cell.file, 8, 0, -1.2, { length = 2.4, width = 2.4, height = 2.4 }, yaw)
+                    local box = ModelView.propBoxes[cell.file]
+                    cell.label:SetText(("%s\n%d %s"):format(cell.name, cell.file, drawn and box
+                        and ("%.1f x %.1f x %.1f"):format(box[4] - box[1], box[5] - box[2], box[6] - box[3]) or "|cffff7733not drawn|r"))
+                end
+                scene.Finish()
+            end
+        end
+        if GetTime() - started > 60 then close() end
+    end)
+    C_Timer.After(6, function()
+        local scene = cells[1].scene
+        if scene then
+            laneReport("L7", ("scene calibrated %s, field of view %.3f, +y drawn %s, shift %.3f %.3f"):format(tostring(scene.calibrated),
+                scene.fieldOfView, scene.lateral > 0 and "right" or "left", scene.shift[1], scene.shift[2]))
+        end
+        for _, cell in ipairs(cells) do
+            if cell.file then
+                local box = ModelView.propBoxes[cell.file]
+                laneReport("L7", ("%d %s: %s"):format(cell.file, cell.name, box and ("drawn, box %.2f %.2f %.2f .. %.2f %.2f %.2f")
+                    :format(box[1], box[2], box[3], box[4], box[5], box[6]) or "not drawn"))
+            end
+        end
+    end)
+end
+
 if addon.IS_DEVELOPMENT_BUILD then
     -- /ggd anim             run the probe P1-P8
     -- /ggd anim speed 0.25  slow motion for every animation and tween (1 = normal)
@@ -498,8 +597,19 @@ if addon.IS_DEVELOPMENT_BUILD then
         addon.Log.Protected("devProbe.anim", "the animation probe failed", DevProbe.AnimationProbe)
     end
     -- /ggd lane             the lane runner probe L1-L5 (strip track, ModelScene actors, frame rate)
-    addon.SlashCommands.lane = function()
-        addon.Log.Protected("devProbe.lane", "the lane probe failed", DevProbe.LaneProbe)
+    -- /ggd lane props       candidate game models for Survivor Dash's obstacles (L7)
+    -- /ggd lane flat        Survivor Dash draws its obstacles from textures (again), to compare
+    addon.SlashCommands.lane = function(arguments)
+        local word = tostring(arguments or ""):match("^%s*(%S*)")
+        if word == "props" then
+            addon.Log.Protected("devProbe.lane", "the lane props probe failed", DevProbe.LanePropsProbe)
+        elseif word == "flat" then
+            local state = addon.LaneRunnerView.state
+            state.flat = not state.flat
+            addon.Print("Survivor Dash obstacles: " .. (state.flat and "textures" or "game models"))
+        else
+            addon.Log.Protected("devProbe.lane", "the lane probe failed", DevProbe.LaneProbe)
+        end
     end
     -- /ggd game sim <n>     n fake leaderboard players (memory only: never stored, never sent); 0 removes them
     addon.SlashCommands.game = function(arguments)

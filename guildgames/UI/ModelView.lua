@@ -573,3 +573,277 @@ function ModelView.New(parent, options)
     function view.SetFallbackIcon(icon, mirror) return ModelView.SetFallbackIcon(view, icon, mirror) end
     return view
 end
+
+------------------------------------------------------------------ props: game objects in a 3D scene
+
+-- Game objects (world doodads, loaded by model file id) are actors of a ModelScene: ModelView.NewScene(parent, options)
+-- makes one. Its camera sits at the origin and looks along +x with `focal` pixels per meter at one meter (measured with
+-- the scene's own projection and corrected), so a caller places a prop in camera space: meters ahead, to the right and
+-- up. A prop is fitted into a box by its bounding box. Until the client has drawn a file, Ready says false and the
+-- caller draws its own stand-in. A frame of props: scene.Begin(), scene.Put(...) for each, scene.Finish().
+
+ModelView.SCENE_ACTORS = 64            -- actors one scene makes at most
+ModelView.ACTOR_SCALES_POSITION = false   -- true: this client multiplies an actor's position by its scale
+ModelView.propBoxes = {}               -- model file id -> its bounding box at scale 1 (minX, minY, minZ, maxX, maxY, maxZ)
+
+---@class PropFit
+---@field length? number meters along the camera's view (before the yaw)
+---@field width? number meters across
+---@field height? number meters up
+---@field maxWidth? number the width may not grow beyond this
+---@field maxLength? number
+
+-- The scale that fits a model with bounding box `box` (at scale 1) into `fit` (the smallest ratio of the sizes given,
+-- then capped by the maxima), and the fitted size along, across and up. A quarter turn of `yaw` swaps x and y.
+---@param box number[]
+---@param fit PropFit
+---@param yaw? number
+---@return number scale
+---@return number along
+---@return number across
+---@return number up
+function ModelView.FitProp(box, fit, yaw)
+    local sizeX, sizeY, sizeZ = box[4] - box[1], box[5] - box[2], box[6] - box[3]
+    local quarter = math.abs(math.sin(yaw or 0)) > 0.7
+    local along, across = quarter and sizeY or sizeX, quarter and sizeX or sizeY
+    local scale
+    for _, pair in ipairs({ { fit.length, along }, { fit.width, across }, { fit.height, sizeZ } }) do
+        if pair[1] and pair[2] > 0 then scale = math.min(scale or math.huge, pair[1] / pair[2]) end
+    end
+    scale = scale or 1
+    if fit.maxWidth and across > 0 then scale = math.min(scale, fit.maxWidth / across) end
+    if fit.maxLength and along > 0 then scale = math.min(scale, fit.maxLength / along) end
+    return scale, along * scale, across * scale, sizeZ * scale
+end
+
+-- An actor's bounding box once the client has drawn its model (six numbers or two vectors, by client), else nil.
+---@param actor table
+---@return number[]|nil
+local function readBox(actor)
+    local ok, a, b, c, d, e, f = call(actor, "GetActiveBoundingBox")
+    if not ok then return nil end
+    local box
+    if type(a) == "table" and type(b) == "table" then box = { a.x, a.y, a.z, b.x, b.y, b.z } else box = { a, b, c, d, e, f } end
+    for index = 1, 6 do
+        local value = box[index]
+        if type(value) ~= "number" or value ~= value or math.abs(value) > 1e5 then return nil end
+    end
+    if box[4] - box[1] < 0.01 or box[5] - box[2] < 0.01 or box[6] - box[3] < 0.01 then return nil end
+    return box
+end
+
+---@class PropSceneOptions
+---@field width number
+---@field height number
+---@field focal number pixels per meter at one meter ahead
+---@field center? number[] { x, y } in pixels from the bottom left where a point straight ahead is drawn (default the middle)
+---@field fog? number[] { red, green, blue, near, far } distant props fade into this colour (meters)
+---@field area? string journal area (`caught.model.<area>`)
+
+---@class PropScene
+---@field frame table the ModelScene
+---@field options PropSceneOptions
+---@field fieldOfView number
+---@field lateral number 1 when +y is drawn to the right, -1 when to the left
+---@field shift number[] camera-space correction (meters per meter ahead) so straight ahead lands on options.center
+---@field calibrated boolean
+---@field actors table<integer, table[]> file id -> actors
+---@field used table<integer, integer> file id -> actors used this frame
+---@field count integer
+
+---@param scene PropScene
+---@param fieldOfView number
+local function setFieldOfView(scene, fieldOfView)
+    scene.fieldOfView = fieldOfView
+    call(scene.frame, "SetCameraFieldOfView", fieldOfView)
+end
+
+-- Measures where the scene draws points 10 m ahead and corrects the field of view until one meter across is `focal`/10
+-- pixels there; notes the side +y is drawn on and the offset of straight ahead from options.center. False while the
+-- scene cannot tell (hidden, or no Project3DPointTo2D); props are then placed by the field of view alone.
+---@param scene PropScene
+---@return boolean
+function ModelView.CalibrateScene(scene)
+    if scene.calibrated then return true end
+    local frame, options = scene.frame, scene.options
+    if not frame.Project3DPointTo2D or not frame:IsVisible() then return false end
+    local effective = frame.GetEffectiveScale and frame:GetEffectiveScale() or 1
+    if type(effective) ~= "number" or effective <= 0 then return false end
+    local ahead = 10
+    for _ = 1, 4 do
+        local okMiddle, middleX, middleY = call(frame, "Project3DPointTo2D", ahead, 0, 0)
+        local okSide, sideX = call(frame, "Project3DPointTo2D", ahead, 1, 0)
+        if not (okMiddle and okSide and type(middleX) == "number" and type(middleY) == "number" and type(sideX) == "number") then
+            return false
+        end
+        local pixels = (sideX - middleX) / effective
+        if math.abs(pixels) < 1e-6 then return false end
+        scene.lateral = pixels > 0 and 1 or -1
+        local measured = math.abs(pixels) * ahead
+        local center = options.center or { options.width / 2, options.height / 2 }
+        scene.shift = { (center[1] - middleX / effective) / options.focal, (center[2] - middleY / effective) / options.focal }
+        scene.shift[1] = scene.shift[1] * options.focal / measured
+        scene.shift[2] = scene.shift[2] * options.focal / measured
+        if math.abs(measured - options.focal) / options.focal < 0.005 then break end
+        setFieldOfView(scene, 2 * math.atan(math.tan(scene.fieldOfView / 2) * measured / options.focal))
+    end
+    scene.calibrated = true
+    if options.area then
+        addon.AzeCaught.Journal("DEBUG", "model." .. options.area, "the prop scene was calibrated",
+            { fieldOfView = scene.fieldOfView, lateral = scene.lateral, shiftX = scene.shift[1], shiftY = scene.shift[2] })
+    end
+    return true
+end
+
+-- The actors of `fileID`.
+---@param scene PropScene
+---@param fileID integer
+---@return table[]
+local function actorsOf(scene, fileID)
+    local list = scene.actors[fileID]
+    if not list then list = {}; scene.actors[fileID] = list end
+    return list
+end
+
+-- A new actor loading `fileID`: shown, so the client draws it, but invisible until it is placed.
+---@param scene PropScene
+---@param fileID integer
+---@return table|nil actor
+local function newActor(scene, fileID)
+    if scene.count >= ModelView.SCENE_ACTORS then return nil end
+    local ok, actor = call(scene.frame, "CreateActor")
+    if not ok or not actor then return nil end
+    scene.count = scene.count + 1
+    local loaded, problem = call(actor, "SetModelByFileID", fileID)
+    call(actor, "SetAlpha", 0)
+    if actor.SetShown then call(actor, "SetShown", true) else call(actor, "Show") end
+    if not loaded and scene.options.area then
+        addon.AzeCaught.Journal("WARNING", "model." .. scene.options.area, "a prop model could not be loaded",
+            { file = fileID, error = tostring(problem) })
+    end
+    local list = actorsOf(scene, fileID)
+    list[#list + 1] = actor
+    return actor
+end
+
+-- True once the client has drawn `fileID` (its bounding box is known); the first call starts loading it.
+---@param scene PropScene
+---@param fileID integer
+---@return boolean
+function ModelView.SceneReady(scene, fileID)
+    if ModelView.propBoxes[fileID] then return true end
+    local list = actorsOf(scene, fileID)
+    local actor = list[1] or newActor(scene, fileID)
+    local box = actor and readBox(actor)
+    if not box then return false end
+    ModelView.propBoxes[fileID] = box
+    if scene.options.area then
+        addon.AzeCaught.Journal("DEBUG", "model." .. scene.options.area, "a prop model was drawn",
+            { file = fileID, x = box[4] - box[1], y = box[5] - box[2], z = box[6] - box[3] })
+    end
+    return true
+end
+
+-- The fitted size of a drawn `fileID`, nil until it is drawn.
+---@param fileID integer
+---@param fit PropFit
+---@param yaw? number
+---@return number|nil along
+---@return number|nil across
+---@return number|nil up
+function ModelView.PropSize(fileID, fit, yaw)
+    local box = ModelView.propBoxes[fileID]
+    if not box then return nil, nil, nil end
+    local _, along, across, up = ModelView.FitProp(box, fit, yaw)
+    return along, across, up
+end
+
+-- Starts a frame of props: every actor is free again.
+---@param scene PropScene
+function ModelView.SceneBegin(scene)
+    scene.used = {}
+    ModelView.CalibrateScene(scene)
+end
+
+-- Makes the actors no Put used since Begin invisible.
+---@param scene PropScene
+function ModelView.SceneFinish(scene)
+    for fileID, list in pairs(scene.actors) do
+        for index = (scene.used[fileID] or 0) + 1, #list do
+            local actor = list[index]
+            if actor.placed then actor.placed = false; call(actor, "SetAlpha", 0) end
+        end
+    end
+end
+
+-- Puts a drawn `fileID` fitted into `fit` with the bottom middle of its box at a camera-space point (meters ahead, right,
+-- up), turned by `yaw`. False when the model is not drawn yet or the scene has no actor left.
+---@param scene PropScene
+---@param fileID integer
+---@param forward number
+---@param right number
+---@param up number
+---@param fit PropFit
+---@param yaw? number
+---@param alpha? number
+---@return boolean
+function ModelView.ScenePut(scene, fileID, forward, right, up, fit, yaw, alpha)
+    if not ModelView.SceneReady(scene, fileID) then return false end
+    local list = actorsOf(scene, fileID)
+    local index = (scene.used[fileID] or 0) + 1
+    local actor = list[index] or newActor(scene, fileID)
+    if not actor then return false end
+    scene.used[fileID] = index
+    yaw = yaw or 0
+    local box = ModelView.propBoxes[fileID]
+    local scale = ModelView.FitProp(box, fit, yaw)
+    -- the box's bottom middle, turned with the model, lands on the point
+    local middleX, middleY = (box[1] + box[4]) / 2, (box[2] + box[5]) / 2
+    local cosine, sine = math.cos(yaw), math.sin(yaw)
+    local turnedX, turnedY = middleX * cosine - middleY * sine, middleX * sine + middleY * cosine
+    local shift = scene.shift
+    local x = forward - turnedX * scale
+    local y = scene.lateral * (right + shift[1] * forward) - turnedY * scale
+    local z = up + shift[2] * forward - box[3] * scale
+    if ModelView.ACTOR_SCALES_POSITION then x, y, z = x / scale, y / scale, z / scale end
+    call(actor, "SetScale", scale)
+    call(actor, "SetYaw", yaw)
+    call(actor, "SetPosition", x, y, z)
+    call(actor, "SetAlpha", alpha or 1)
+    actor.placed = true
+    return true
+end
+
+-- A ModelScene for props, or nil when the client has none (callers draw stand-ins then). Callers place `scene.frame`.
+---@param parent table
+---@param options PropSceneOptions
+---@return PropScene|nil
+function ModelView.NewScene(parent, options)
+    local ok, frame = pcall(CreateFrame, "ModelScene", nil, parent)
+    if not ok or not frame or not frame.CreateActor then return nil end
+    frame:SetSize(options.width, options.height)
+    local scene = { frame = frame, options = options, lateral = -1, shift = { 0, 0 }, calibrated = false, actors = {},
+        used = {}, count = 0 }
+    call(frame, "SetCameraNearClip", 0.1)
+    call(frame, "SetCameraFarClip", 400)
+    call(frame, "SetCameraPosition", 0, 0, 0)
+    call(frame, "SetCameraOrientationByYawPitchRoll", 0, 0, 0)
+    setFieldOfView(scene, 2 * math.atan(options.height / 2 / options.focal))
+    call(frame, "SetLightDirection", 0.4, -0.3, -0.85)
+    local fog = options.fog
+    if fog then
+        call(frame, "SetFogColor", fog[1], fog[2], fog[3])
+        call(frame, "SetFogNear", fog[4])
+        call(frame, "SetFogFar", fog[5])
+    end
+    if frame.HookScript then call(frame, "HookScript", "OnSizeChanged", function() scene.calibrated = false end) end
+
+    function scene.Begin() return ModelView.SceneBegin(scene) end
+    function scene.Finish() return ModelView.SceneFinish(scene) end
+    function scene.Ready(fileID) return ModelView.SceneReady(scene, fileID) end
+    function scene.Put(fileID, forward, right, up, fit, yaw, alpha)
+        return ModelView.ScenePut(scene, fileID, forward, right, up, fit, yaw, alpha)
+    end
+    function scene.Calibrate() return ModelView.CalibrateScene(scene) end
+    return scene
+end

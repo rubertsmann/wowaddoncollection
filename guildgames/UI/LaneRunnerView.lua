@@ -1,8 +1,10 @@
 local addonName, addon = ...
 
 -- Survivor Dash, the lane runner's panel (rules and numbers: Core/Minigames/LaneRunner.lua).
---   play area: a strip track in perspective (near to far; a crest hides what lies behind it), trains, ramps, barriers
---     and coins drawn from textures by depth, the companion's model seen from behind; a chaser after a stumble
+--   play area: a strip track in perspective (near to far; a crest hides what lies behind it), trains, ramps and
+--     barriers as game models in one 3D scene whose camera matches the projection (from textures until a model is
+--     drawn, or on a client without one), coins drawn from textures by depth, the companion's model seen from behind,
+--     a chaser after a stumble
 --   input: A/D or Left/Right switch lanes, W/Up/Space jump, S/Down roll, while a run is open (other keys pass through);
 --     mouse: left/right third switch lanes, the middle jumps (top half) or rolls (bottom half)
 --   below: the bet target, the stake, Start / Give up, the best distance and today's gold, the last result
@@ -33,6 +35,21 @@ local RUNNER_ICON = "Interface\\Icons\\Ability_Hunter_Pet_Wolf"
 local CHASER_ICON = "Interface\\Icons\\Ability_Hunter_Pet_Boar"
 local KEYS = { A = "left", LEFT = "left", D = "right", RIGHT = "right", W = "jump", UP = "jump", SPACE = "jump",
     S = "roll", DOWN = "roll" }
+local SKY = { 0.40, 0.58, 0.84 }
+-- game models for the obstacles (world doodads by model file id), each fitted into its hitbox: `long` names the side the
+-- model's longer side lies on, `turn` turns it further, `x`/`up` move it from the lane's middle (meters). A train is a
+-- row of cars, as many as fit its length.
+local PROPS = {
+    train = { { file = 197751, fit = { height = LaneRunner.ROOF_HEIGHT, maxWidth = 2.4 }, long = "along" } },   -- Deeprun Tram car
+    ramp = { { file = 198670, fit = { length = LaneRunner.RAMP_LENGTH, height = LaneRunner.ROOF_HEIGHT, maxWidth = 2.4 },
+        long = "along" } },                                                                              -- wooden stairs
+    low = { { file = 197348, fit = { width = 2.2, height = LaneRunner.LOW_TOP }, long = "across" } },     -- excavation barrier
+    high = {
+        { file = 197337, fit = { width = 2.2, height = 0.7 }, long = "across", up = LaneRunner.HIGH_BOTTOM },   -- a plank
+        { file = 197344, fit = { height = LaneRunner.HIGH_TOP }, x = -1.05 },                                  -- on two poles
+        { file = 197344, fit = { height = LaneRunner.HIGH_TOP }, x = 1.05 },
+    },
+}
 -- train looks (body, roof, front), one per row
 local TRAIN_COLORS = {
     { { 0.55, 0.16, 0.12 }, { 0.70, 0.30, 0.22 }, { 0.42, 0.10, 0.08 } },
@@ -47,7 +64,8 @@ local TRAIN_COLORS = {
 ---@field cameraX number
 ---@field targetIndex integer 0: free run
 ---@field lastResult LaneRunnerResult|nil
-LaneRunnerView.state = { run = nil, scroll = 0, cameraX = 0, targetIndex = 0, lastResult = nil }
+---@field flat boolean draw the obstacles from textures even when their models are drawn (dev: `/ggd lane flat`)
+LaneRunnerView.state = { run = nil, scroll = 0, cameraX = 0, targetIndex = 0, lastResult = nil, flat = false }
 
 ---@type table widgets (nil fields until Build ran)
 local widgets = {}
@@ -113,7 +131,7 @@ end
 ---@param area table
 local function buildTrack(area)
     local sky = area:CreateTexture(nil, "BACKGROUND", nil, 0)
-    sky:SetAllPoints(); sky:SetColorTexture(0.40, 0.58, 0.84, 1)
+    sky:SetAllPoints(); sky:SetColorTexture(SKY[1], SKY[2], SKY[3], 1)
     local glow = area:CreateTexture(nil, "BACKGROUND", nil, 1)
     glow:SetPoint("BOTTOMLEFT", 0, 60); glow:SetPoint("BOTTOMRIGHT", 0, 60); glow:SetHeight(70)
     glow:SetColorTexture(0.92, 0.80, 0.58, 0.45)
@@ -300,9 +318,50 @@ local function drawBarrier(slot, distance, obstacle, near)
     end
 end
 
+-- The yaw that lays a part's longer side as `part.long` says (with `part.turn` added).
+---@param part table
+---@return number
+local function partYaw(part)
+    local box = addon.ModelView.propBoxes[part.file]
+    local yaw = part.turn or 0
+    if not box or not part.long then return yaw end
+    local longerAlongX = box[4] - box[1] >= box[5] - box[2]
+    if longerAlongX ~= (part.long == "along") then yaw = yaw + math.pi / 2 end
+    return yaw
+end
+
+-- Draws `obstacle` from its game models; false (nothing drawn) while one of them is not drawn yet.
+---@param obstacle LaneRunnerObstacle
+---@param distance number
+---@return boolean
+local function drawProps(obstacle, distance)
+    local scene, parts = widgets.props, PROPS[obstacle.kind]
+    if not scene or not parts or LaneRunnerView.state.flat then return false end
+    for _, part in ipairs(parts) do if not scene.Ready(part.file) then return false end end
+    local laneX, cameraX = LaneRunner.LaneX(obstacle.lane), LaneRunnerView.state.cameraX
+    for _, part in ipairs(parts) do
+        local yaw = partYaw(part) + (obstacle.moving and math.pi or 0)
+        local count, step = 1, obstacle.length
+        if obstacle.kind == "train" then
+            local along = addon.ModelView.PropSize(part.file, part.fit, yaw) or obstacle.length
+            count = math.max(1, math.floor(obstacle.length / math.max(along, 1) + 0.5))
+            step = obstacle.length / count
+        end
+        for index = 1, count do
+            local depth = obstacle.z + step * (index - 0.5) - distance
+            if depth + step / 2 > -LaneRunner.CAMERA_BACK and depth - step / 2 < LaneRunner.VISIBLE_DEPTH then
+                local forward, right, up = LaneRunner.CameraPoint(distance, depth, laneX + (part.x or 0), part.up or 0, cameraX)
+                scene.Put(part.file, forward, right, up, part.fit, yaw, fadeFor(math.max(depth - step / 2, 0)))
+            end
+        end
+    end
+    return true
+end
+
 ---@param run table|nil
 ---@param distance number
 local function drawObstacles(run, distance)
+    if widgets.props then widgets.props.Begin() end
     local used = {}
     local free = {}
     for _, slot in ipairs(widgets.obstacleSlots) do
@@ -311,7 +370,10 @@ local function drawObstacles(run, distance)
     local alive = {}
     for _, obstacle in ipairs(run and run.course.obstacles or {}) do
         local near, far = visibleSpan(distance, obstacle)
-        if near then
+        if near and drawProps(obstacle, distance) then
+            local slot = used[obstacle.id]
+            if slot then hideSlot(slot); used[obstacle.id] = nil end
+        elseif near then
             local slot = used[obstacle.id]
             if not slot then
                 slot = table.remove(free)
@@ -333,6 +395,23 @@ local function drawObstacles(run, distance)
         end
     end
     for id, slot in pairs(used) do if not alive[id] then hideSlot(slot) end end
+    if widgets.props then widgets.props.Finish() end
+end
+
+-- A coin a train model stands in front of (same lane, below its roof): the scene lies below the coins, so it is hidden.
+---@param run table
+---@param coin table
+---@return boolean
+local function behindTrainModel(run, coin)
+    if not widgets.props or LaneRunnerView.state.flat or not addon.ModelView.propBoxes[PROPS.train[1].file] then return false end
+    if coin.y >= LaneRunner.ROOF_HEIGHT - 0.2 then return false end
+    for _, obstacle in ipairs(run.course.obstacles) do
+        if obstacle.kind == "train" and obstacle.lane == coin.lane and obstacle.z < coin.z
+            and obstacle.z - run.distance > -LaneRunner.CAMERA_BACK + LaneRunner.NEAR then
+            return true
+        end
+    end
+    return false
 end
 
 ---@param run table|nil
@@ -343,7 +422,8 @@ local function drawCoins(run, distance)
     local spin = math.abs(math.cos(((run and run.time) or 0) * 5))
     for _, coin in ipairs(run and run.course.coins or {}) do
         local depth = coin.z - distance
-        if not coin.taken and depth > -LaneRunner.CAMERA_BACK + 1 and depth < LaneRunner.VISIBLE_DEPTH and index < COIN_FRAMES then
+        if not coin.taken and depth > -LaneRunner.CAMERA_BACK + 1 and depth < LaneRunner.VISIBLE_DEPTH and index < COIN_FRAMES
+            and not behindTrainModel(run, coin) then
             local point = project(distance, depth, LaneRunner.LaneX(coin.lane), coin.y)
             if point then
                 index = index + 1
@@ -678,6 +758,15 @@ local function buildActors(area)
     local objects = CreateFrame("Frame", nil, area)
     objects:SetAllPoints(); objects:SetFrameLevel(addon.UIHelpers.FrameLevel(area) + 1)
     widgets.objects = objects
+    -- the obstacles' game models: one scene below every texture object (coins), its camera matching the projection
+    local fogNear = LaneRunner.VISIBLE_DEPTH - FAR_FADE + LaneRunner.CAMERA_BACK
+    widgets.props = addon.ModelView.NewScene(objects, { width = AREA_WIDTH, height = AREA_HEIGHT, focal = LaneRunner.FOCAL,
+        center = { AREA_WIDTH / 2, LaneRunner.HORIZON_Y }, area = "lanes",
+        fog = { SKY[1], SKY[2], SKY[3], fogNear, LaneRunner.VISIBLE_DEPTH + LaneRunner.CAMERA_BACK } })
+    if widgets.props then
+        widgets.props.frame:SetPoint("BOTTOMLEFT", area, "BOTTOMLEFT", 0, 0)
+        widgets.props.frame:SetFrameLevel(addon.UIHelpers.FrameLevel(objects))
+    end
     widgets.obstacleSlots, widgets.coinSlots = {}, {}
     for index = 1, OBSTACLE_FRAMES do widgets.obstacleSlots[index] = buildObjectSlot(objects) end
     for index = 1, COIN_FRAMES do
