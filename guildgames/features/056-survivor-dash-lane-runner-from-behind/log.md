@@ -160,3 +160,15 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Next: BLOCKED on the user: `/reload`, `/ggd lane scenes` (about 95 s), `/reload` again (saves the L8 lines); then
   read the screenshots in `_forever_/Screenshots` and the L8 lines in the dev SavedVariables
 
+## 2026-11-28 19:05 | VERIFY | C2 dev scenes read: the client scales an actor's position
+- Did: read the 28 screenshots of `/ggd lane scenes` (`_forever_/Screenshots/WoWScrnShot_112826_1808*` to `_1810*`,
+  cropped to the play area, models next to flat) and the L8 lines. Every model stands about 1/scale (about 5x) too near
+  and pulled into the middle: S1 a train at 8 m fills the lower screen, S2/S3 three lanes pile up in one, S4/S5/S9 the
+  models cover the runner. The journaled camera-space points are right (fwd 21 m, scale 0.184), so the client
+  multiplies `SetPosition` by the actor's scale. Order by frame level holds where the geometry is right (S11: the coin at
+  4 m, level 71, lies over the train). Fix: `ModelView.ACTOR_SCALES_POSITION = true` (position divided by the scale);
+  the test fake now scales positions like the client. S14 shots missed the play area (window moved)
+- Result: offline green
+- Evidence: `luajit tests/run.lua` -> "278 passed, 0 failed"
+- Next: BLOCKED on the user: `/reload`, `/ggd lane scenes` again (do not move the window), `/reload`; read the new shots
+

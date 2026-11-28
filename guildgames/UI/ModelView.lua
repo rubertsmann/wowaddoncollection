@@ -583,7 +583,7 @@ end
 -- caller draws its own stand-in. A frame of props: scene.Begin(), scene.Put(...) for each, scene.Finish().
 
 ModelView.SCENE_ACTORS = 64            -- actors one scene makes at most
-ModelView.ACTOR_SCALES_POSITION = false   -- true: this client multiplies an actor's position by its scale
+ModelView.ACTOR_SCALES_POSITION = true    -- the client multiplies an actor's position by its scale (seen in game)
 ModelView.propBoxes = {}               -- model file id -> its bounding box at scale 1 (minX, minY, minZ, maxX, maxY, maxZ)
 
 ---@class PropFit

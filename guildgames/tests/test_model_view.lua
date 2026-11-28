@@ -396,7 +396,8 @@ return {
                     end
                     function actor:SetScale(value) self.scale = value end
                     function actor:SetYaw(value) self.yaw = value end
-                    function actor:SetPosition(x, y, z) self.x, self.y, self.z = x, y, z end
+                    -- like the client: the position is multiplied by the actor's scale
+                    function actor:SetPosition(x, y, z) self.x, self.y, self.z = x * self.scale, y * self.scale, z * self.scale end
                     function actor:SetAlpha(value) self.alpha = value end
                     function actor:SetShown(shown) self.shown = shown end
                     actors[#actors + 1] = actor
