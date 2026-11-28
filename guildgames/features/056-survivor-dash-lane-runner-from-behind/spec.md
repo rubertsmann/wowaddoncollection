@@ -108,9 +108,10 @@ Files:
 - [x] C1 (S): read the actual code: `Core/Minigames/Runner.lua`, `UI/RunnerView.lua`, `UI/ModelView.lua`, `Core/Minigames/Survivor.lua`
   (Begin/Settle/ResolvePending), `Core/Data/Games.lua`, `Core/Data/Wallet.lua` (Earn, BookCasino), `UI/GamesTab.lua`,
   `docs/protocol.md`; correct this Design where it is wrong (DEVIATION entry). Verify: log entry lists the corrections.
-- [ ] C2 (S): prop models: find game model file ids for a train/tram car, a ramp-like prop, a barrier, a mine cart (listfile
+- [x] C2 (S): prop models: find game model file ids for a train/tram car, a ramp-like prop, a barrier, a mine cart (listfile
   search); extend `/ggd lane` to show them as actors and as model frames; user checks textures. Verify: IN-GAME, log.
-  Built (actors in one scene, see Design); open: the user's in-game look (`/ggd lane props`, a run).
+  Built (one scene per piece, see Design); the user accepted train, ramp, bench and gate in game; the force field look
+  is not confirmed yet.
 - [x] C3 (M): `LaneRunner` core: lanes and lane switch, jump/roll/fast fall, surfaces (ground, ramp, roof), falling off,
   fixed tick, speed curve. Verify: `tests/test_lanerunner.lua` (switch timing, jump onto a roof, ramp follow, roof end fall).
 - [x] C4 (M): course generator: seeded chunks (trains with ramps, barrier rows, coin rows/arcs), daily seed, passability

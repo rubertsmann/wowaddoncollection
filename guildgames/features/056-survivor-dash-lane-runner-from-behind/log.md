@@ -223,3 +223,11 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Evidence: `luajit tests/run.lua` -> "278 passed, 0 failed"
 - Next: BLOCKED on the user: `/reload`, a run (laser gate, bench); model swaps and reviews via the
   `guildgames-prop-models` skill
+
+## 2026-11-28 19:44 | VERIFY | C2 models accepted
+- Did: user: "the train and ramp models look fine" (Deeprun Tram car 197751, wooden stairs 198670); bench and gate
+  accepted earlier ("looks way better"). C2 ticked; verify.md C2 look IN-GAME; doc.md names the models
+- Result: C2 done; the force field look (laser gate) not confirmed separately
+- Evidence: user messages in this session
+- Next: merge feature/survivor-dash into master (user asked); open: C13 (a second guild member), C14 (probe), the
+  pool tooltip text
