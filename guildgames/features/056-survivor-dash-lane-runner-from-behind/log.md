@@ -172,3 +172,15 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Evidence: `luajit tests/run.lua` -> "278 passed, 0 failed"
 - Next: BLOCKED on the user: `/reload`, `/ggd lane scenes` again (do not move the window), `/reload`; read the new shots
 
+## 2026-11-28 19:25 | VERIFY | C2 second scene run: placement and order right, quarter turns off
+- Did: read `/ggd lane scenes` shots `WoWScrnShot_112826_181232` to `_181353` (models next to flat). Trains stand in
+  their lanes at the right distance and size (S1, S3, S4), the runner is in front of a train beside it (S4) and of a
+  barrier ahead (S7), the high barrier (plank on poles, no turn) matches the flat one. Off: the Westfall fence (box 4.3
+  long along x, turned a quarter) stands about 0.7 m too far left (S6, journaled right 0.43; hidden behind the runner in
+  S14), so the client turns the other way than the centring assumed: `ModelView.YAW_SIGN = -1`; the drawn journal now
+  carries the whole box. Looks: the Deeprun Tram car is an open frame with a claw on top (reads as a machine, not a
+  train car); the wooden stairs are a small pallet (2.7 x 3.6 x 2.5, capped by the width to about 3 m long, not 9)
+- Result: offline green; placement/order fixed except quarter-turned models (fix unverified)
+- Evidence: `luajit tests/run.lua` -> "278 passed, 0 failed"
+- Next: BLOCKED on the user: rerun the scenes (fence centred?) and pick the train and ramp models (`/ggd lane props`)
+

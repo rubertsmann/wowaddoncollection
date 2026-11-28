@@ -584,6 +584,7 @@ end
 
 ModelView.SCENE_ACTORS = 64            -- actors one scene makes at most
 ModelView.ACTOR_SCALES_POSITION = true    -- the client multiplies an actor's position by its scale (seen in game)
+ModelView.YAW_SIGN = -1                  -- a positive yaw turns a model from +x towards -y on this client (seen in game)
 ModelView.propBoxes = {}               -- model file id -> its bounding box at scale 1 (minX, minY, minZ, maxX, maxY, maxZ)
 
 ---@class PropFit
@@ -739,7 +740,8 @@ function ModelView.SceneReady(scene, fileID)
     ModelView.propBoxes[fileID] = box
     if scene.options.area then
         addon.AzeCaught.Journal("DEBUG", "model." .. scene.options.area, "a prop model was drawn",
-            { file = fileID, x = box[4] - box[1], y = box[5] - box[2], z = box[6] - box[3] })
+            { file = fileID, x = box[4] - box[1], y = box[5] - box[2], z = box[6] - box[3],
+              box = ("%.2f %.2f %.2f .. %.2f %.2f %.2f"):format(box[1], box[2], box[3], box[4], box[5], box[6]) })
     end
     return true
 end
@@ -799,7 +801,7 @@ function ModelView.ScenePut(scene, fileID, forward, right, up, fit, yaw, alpha)
     local scale = ModelView.FitProp(box, fit, yaw)
     -- the box's bottom middle, turned with the model, lands on the point
     local middleX, middleY = (box[1] + box[4]) / 2, (box[2] + box[5]) / 2
-    local cosine, sine = math.cos(yaw), math.sin(yaw)
+    local cosine, sine = math.cos(yaw), math.sin(yaw) * ModelView.YAW_SIGN
     local turnedX, turnedY = middleX * cosine - middleY * sine, middleX * sine + middleY * cosine
     local shift = scene.shift
     local x = forward - turnedX * scale
