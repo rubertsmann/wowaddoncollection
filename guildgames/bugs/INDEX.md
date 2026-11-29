@@ -9,3 +9,4 @@ One row per bug. Status: reported, confirmed, fixing, verifying, fixed, wontfix,
 | B004 | Companion model switches between male and female | S3 | verifying | 0.15.1 (dev) | 0.16.0 | [B004-companion-model-switches-between-male-and-female](B004-companion-model-switches-between-male-and-female/bug.md) |
 | B005 | Trap can catch the same NPC again after a minute | S3 | fixed | 0.17.0 (code review) | 0.18.0 | [B005-trap-can-catch-the-same-npc-again-after-a-minute](B005-trap-can-catch-the-same-npc-again-after-a-minute/bug.md) |
 | B006 | Units you cannot attack count as hostile | S2 | fixed | 0.17.0 (feature 058 check) | 0.18.0 | [B006-units-you-cannot-attack-count-as-hostile](B006-units-you-cannot-attack-count-as-hostile/bug.md) |
+| B007 | Settings page opens with empty values | S3 | fixed | 0.18.0 | 0.18.1 | [B007-settings-page-opens-with-empty-values](B007-settings-page-opens-with-empty-values/bug.md) |

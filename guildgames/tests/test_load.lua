@@ -393,6 +393,14 @@ return {
                     harness.truthy(pcall(addon.SlashCommands.caught, command), "/gg caught " .. command)
                 end
                 harness.equal(addon.AzeCaught.IconSettings().size, 26, "reset at the end")
+                -- the game shows the page without an OnShow when the frame was never hidden: its refresh hook fills it
+                local page = Options.widgets.frame
+                local savedSize, sizeText = Options.widgets.values.size, ""
+                Options.widgets.values.size = { SetText = function(_, value) sizeText = value end }
+                harness.truthy(type(rawget(page, "OnRefresh")) == "function", "the options page was built to the end and has an OnRefresh hook")
+                if rawget(page, "OnRefresh") then page:OnRefresh() end
+                harness.equal(sizeText, "26", "the refresh hook fills the values")
+                Options.widgets.values.size = savedSize
                 -- The client rules: nameplates are restricted regions. Measuring one ("GetCenter():
                 -- Can't measure restricted regions ... Lua Taint") and drawing a line to one ("Line:SetEndPoint(): Not
                 -- allowed to depend on NamePlate1") are refused; a plain frame with ONE anchor on it works (the rope icon).

@@ -96,7 +96,10 @@ local function percentSlider(parent, y, key, label, minimum, maximum, step)
         slider:SetMinMaxValues(minimum, maximum)
         slider:SetValueStep(step)
         if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
-        for _, part in ipairs({ "Low", "High", "Text" }) do if slider[part] then slider[part]:SetText("") end end
+        for _, part in ipairs({ "Low", "High", "Text" }) do
+            local region = slider[part]
+            if type(region) == "table" and type(region.SetText) == "function" then region:SetText("") end
+        end
         slider:SetScript("OnValueChanged", function(self, newValue, byUser)
             if widgets.refreshing then return end
             if byUser == false then return end
@@ -168,6 +171,8 @@ function Options.Build()
     if widgets.frame then return widgets.frame end
     local Widgets = addon.UI.Widgets
     local frame = CreateFrame("Frame")
+    -- a new frame starts shown: hidden here, so the options window's Show() is a real change and OnShow fills it
+    frame:Hide()
     frame.name = addon.TITLE .. " AZEcaught"
     widgets.frame, widgets.values = frame, {}
     local title = Widgets.CreateFontString(frame, "GameFontNormalLarge", "LEFT")
@@ -206,6 +211,9 @@ function Options.Build()
     widgets.preview = preview
     Options.BuildPetView(frame, -260)
     frame:SetScript("OnShow", function() Options.Refresh() end)
+    -- the refresh hooks the options window calls (Settings: OnRefresh, older interface options: refresh)
+    frame.OnRefresh = function() Options.Refresh() end
+    frame.refresh = frame.OnRefresh
     -- register in the game's options: the Settings API (current clients) or the older interface options
     local registered, problem = pcall(function()
         if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
