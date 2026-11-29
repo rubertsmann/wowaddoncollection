@@ -1,3 +1,14 @@
+# GuildGames 0.17.0
+
+New game: Survivor Dash. Run with your companion down three lanes, seen from behind: switch lanes, jump, roll under
+barriers, run up ramps onto train roofs and dodge oncoming trains. The obstacles are real game models (tram cars,
+stairs, benches and a gate). Everyone in the guild runs the same course each server day, and the guild board shows
+the best distances. Coins you collect pay 10 silver each into the money pool (up to 50 gold a day). You can also bet
+on reaching 500, 1000 or 2000 meters for 110, 125 or 150% of your stake; a bet that is still open is lost on a reload.
+
+No need for the whole guild to update at the same time: older versions keep working with this one, they just don't
+see Survivor Dash results.
+
 # GuildGames 0.16.1
 
 Under the hood: every 3D creature in GuildGames (your companion in the AZEcaught window and in the small pet view, the
