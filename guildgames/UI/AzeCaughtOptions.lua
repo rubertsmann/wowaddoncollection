@@ -2,7 +2,7 @@ local addonName, addon = ...
 
 -- AZEcaught options: the rope icon on nameplates can be turned off, moved and resized. The page is
 -- registered in the game's options (Options > AddOns > <title> AZEcaught); /gg caught icon does the same from chat.
--- Settings live in db.caught.icon (AzeCaught.IconSettings, clamped); every change is journaled and applied at once.
+-- Settings live in db.ui.caught.icon, shared by the account's characters (AzeCaught.IconSettings, clamped); every change is journaled and applied at once.
 ---@class AzeCaughtOptionsModule
 local Options = {}
 addon.AzeCaughtOptions = Options

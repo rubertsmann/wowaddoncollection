@@ -276,14 +276,14 @@ return {
         caught.items = { charmLuck = 1 }
         caught.equipped = "charmLure"
         caught.arenaBuffs = { warPaint = 3, swiftTonic = 5, meat = 1, barkSkin = 0, nope = 2 }
-        harness.truthy(addon.AzeCaught.SanitizePersisted(addon.Store.db) > 0)
+        harness.truthy(addon.AzeCaught.SanitizePersisted(addon.Store.Character(), ME) > 0)
         harness.equal(caught.equipped, nil, "a charm that is not owned is not equipped")
         harness.equal(caught.arenaBuffs.warPaint, 3); harness.equal(caught.arenaBuffs.swiftTonic, nil)
         harness.equal(caught.arenaBuffs.meat, nil); harness.equal(caught.arenaBuffs.barkSkin, nil)
         caught.equipped = "charmLuck"
         caught.arenaBuffs = "x"
-        addon.AzeCaught.SanitizePersisted(addon.Store.db)
+        addon.AzeCaught.SanitizePersisted(addon.Store.Character(), addon.Store.db.me)
         harness.equal(caught.equipped, "charmLuck"); harness.equal(type(caught.arenaBuffs), "table")
-        harness.equal(addon.AzeCaught.SanitizePersisted(addon.Store.db), 0, "clean data needs no repair")
+        harness.equal(addon.AzeCaught.SanitizePersisted(addon.Store.Character(), addon.Store.db.me), 0, "clean data needs no repair")
     end,
 }

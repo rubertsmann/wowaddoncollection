@@ -26,9 +26,9 @@ local function catch(addon, npc, serial, map, at)
 end
 
 local function reload(addon)
-    local saved = addon.Utility.DeepCopy(addon.Store.db)
-    addon.AzeCaught.SanitizePersisted(saved)
-    addon.Store.db.caught = saved.caught
+    local saved = addon.Utility.DeepCopy(addon.Store.Character())
+    addon.AzeCaught.SanitizePersisted(saved, ME)
+    addon.Store.Character().caught = saved.caught
     return saved.caught
 end
 

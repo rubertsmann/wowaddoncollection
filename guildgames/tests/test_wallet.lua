@@ -29,7 +29,7 @@ return {
         harness.equal(select(2, addon.Slots.Spin("Me-R", balance + 1, NOW, constant(0.1))), "funds")
         harness.equal(addon.Games.Get("Me-R"), nil)
         harness.equal(select(2, addon.Survivor.Begin("Me-R", balance + 1, 1, NOW, constant(0.1))), "funds")
-        harness.equal(addon.Store.db.ui.survivorPending, nil, "nothing pending after a refused start")
+        harness.equal(addon.Store.Character().survivorPending, nil, "nothing pending after a refused start")
         harness.truthy(addon.Games.Flip("Me-R", balance, "H", NOW, constant(0.1)), "all in")
         -- a negative balance from history refuses even 1c
         addon.Wallet.Ledger().spent = 10 ^ 9
@@ -66,5 +66,21 @@ return {
         addon.Store.db.readonly = true
         harness.equal(select(2, Wallet.Earn("Me-R", 1, "dev", NOW)), "readonly")
         harness.equal(select(2, Wallet.Spend("Me-R", 1, "dev", NOW)), "readonly")
+    end,
+
+    ["wallet: every character of the account has its own wallet; switching never moves gold"] = function(harness)
+        local addon = harness.addon({ now = NOW })
+        local Wallet = addon.Wallet
+        addon.Store.BindCharacter("Alt-R")
+        assert(addon.Games.Flip("Alt-R", 20 * 10000, "H", NOW, constant(0.1)))   -- the alt wins 20g at the coin
+        assert(Wallet.Spend("Alt-R", 30 * 10000, "shop", NOW, "trap"))            -- and spends 30g of its 40g
+        addon.Items.Inventory().trap = 1
+        harness.equal(Wallet.Balance("Alt-R"), 10 * 10000)
+        addon.Store.BindCharacter("Me-R")
+        harness.equal(Wallet.Balance("Me-R"), 20 * 10000, "the other character: its own 20g grant, nothing spent")
+        harness.equal(addon.Items.Count("trap"), 0, "and not the alt's items")
+        addon.Store.BindCharacter("Alt-R")
+        harness.equal(Wallet.Balance("Alt-R"), 10 * 10000, "back on the alt: unchanged")
+        harness.equal(addon.Items.Count("trap"), 1)
     end,
 }

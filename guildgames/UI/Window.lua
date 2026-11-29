@@ -720,7 +720,7 @@ function UI.RefreshMinimapBadge()
     local button = UI.minimapButton
     if not button or not button.badge then return end
     local count, worst = UI.CompanionAlerts()
-    local notify = addon.AzeCaught.State().notify
+    local notify = addon.AzeCaught.Settings().notify
     if count > 0 and notify then
         button.badgeText:SetText(tostring(count))
         button.badge:Show()
@@ -760,7 +760,7 @@ function UI.AddCompanionTooltip(tooltip)
         { water = addon.Model.Duration(profile.intervals.thirst or math.huge), food = addon.Model.Duration(profile.intervals.hunger or math.huge),
           pet = addon.Model.Duration(profile.intervals.affection or math.huge), sleep = addon.Model.Duration(AzeCaught.SLEEP_DURATION),
           awake = addon.Model.Duration(profile.intervals.energy or math.huge) }), 0.7, 0.7, 0.7, true)
-    if not AzeCaught.State().notify then tooltip:AddLine(Text["Reminders are off (/gg notify on)."], 0.7, 0.7, 0.7) end
+    if not AzeCaught.Settings().notify then tooltip:AddLine(Text["Reminders are off (/gg notify on)."], 0.7, 0.7, 0.7) end
 end
 
 addon.Events.On("CAUGHT_CHANGED", function() UI.RefreshMinimapBadge() end)

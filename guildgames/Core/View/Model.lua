@@ -498,7 +498,7 @@ function Model.CommonRefusalText(refusal, myName)
     local Text, Format = addon.Text, addon.Locale.Format
     if refusal == "readonly" then return Text["Saved data is read-only in this session."] end
     if refusal == "run" then
-        local pending = addon.Store.db.ui and addon.Store.db.ui.dashPending
+        local pending = addon.Store.Character().dashPending
         if type(pending) == "table" and pending.name == myName then return Text["Finish your Survivor Dash run first."] end
         return Text["Finish your Survivor run first."]
     end

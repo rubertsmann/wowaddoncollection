@@ -383,16 +383,16 @@ return {
             active = { npc = 4711, hunger = 0 / 0, thirst = 1, affection = 1, energy = 1, hearts = 1, fedStreak = 0, careStreak = 0 },
             peaks = { ["2026-W47"] = 5, bad = 3 }, activeSeconds = -4, paidWeek = "nope", journal = { "ok", 5 },
             ledger = { earned = -1, spent = 10, entries = { { t = 1, k = "food", a = -10, b = 5 }, "junk" } } } }
-        local loaded = addon.Store.Init(saved)
+        local loaded, _, whole = harness.load(addon, saved)
         local caught = loaded.caught
         harness.truthy(caught.collection[4711]); harness.equal(caught.collection[12], nil)
         harness.equal(caught.active, nil, "a companion with a NaN need is dropped")
         harness.equal(caught.peaks.bad, nil); harness.equal(caught.activeSeconds, 0); harness.equal(caught.paidWeek, nil)
         harness.equal(#caught.journal >= 1, true); harness.equal(caught.ledger.earned, 0); harness.equal(#caught.ledger.entries, 1)
-        harness.truthy(table.concat(loaded.debug, "\n"):find("invalid saved AZEcaught data was dropped", 1, true))
+        harness.truthy(table.concat(whole.debug, "\n"):find("invalid saved AZEcaught data was dropped", 1, true))
         -- a valid companion survives
         local addon2 = harness.addon({ now = NOW })
-        local good = addon2.Store.Init({ schema = 2, games = {}, caught = {
+        local good = harness.load(addon2, { schema = 2, games = {}, caught = {
             collection = { [4711] = { n = "Wolf", lvl = 10, cls = "normal", disp = 5, seen = 1, caught = 1 } },
             active = { npc = 4711, hunger = 50, thirst = 60, affection = 70, energy = 80, hearts = -3, fedStreak = 1, careStreak = 2,
                 since = 0, starve = 0, neglect = 0, snap = 0, asleep = 99999 } } })
@@ -402,8 +402,8 @@ return {
 
     ["azecaught: schema 1 data migrates to today's schema with an empty AZEcaught state"] = function(harness)
         local addon = harness.addon({ now = NOW })
-        local loaded, status = addon.Store.Init({ schema = 1, games = {} })
-        harness.equal(status, "migrated"); harness.equal(loaded.schema, addon.Store.SCHEMA); harness.equal(type(loaded.caught), "table")
+        local loaded, status, whole = harness.load(addon, { schema = 1, games = {} })
+        harness.equal(status, "migrated"); harness.equal(whole.schema, addon.Store.SCHEMA); harness.equal(type(loaded.caught), "table")
     end,
 
     ["azecaught: journal: own ring, filter, verbose echo, export line"] = function(harness)
@@ -411,10 +411,10 @@ return {
         local AzeCaught = addon.AzeCaught
         local printed = {}
         addon.Print = function(text) printed[#printed + 1] = text end
-        AzeCaught.State().verbose = true
+        AzeCaught.Settings().verbose = true
         AzeCaught.Journal("DEBUG", "test.area", "hello journal", { k = 1 })
         harness.truthy(printed[#printed]:find("[caught.test.area] hello journal :: k=1", 1, true))
-        AzeCaught.State().verbose = nil
+        AzeCaught.Settings().verbose = nil
         local lines = AzeCaught.JournalLines(2, "HELLO")
         harness.equal(#lines, 1)
         for index = 1, AzeCaught.JOURNAL_ENTRIES + 20 do AzeCaught.Journal("DEBUG", "fill", "line " .. index) end
@@ -511,9 +511,9 @@ return {
         local second = assert(AzeCaught.OnDeath(other, "Me-R", 201, NOW, constant(0.999)))
         harness.equal(second.caught, false, "the second roll uses the chance")
         -- persisted and re-validated
-        local loaded = harness.addon({ now = NOW }).Store.Init({ schema = 2, games = {}, caught = { firstCatchDone = true } })
+        local loaded = harness.load(harness.addon({ now = NOW }), { schema = 2, games = {}, caught = { firstCatchDone = true } })
         harness.equal(loaded.caught.firstCatchDone, true)
-        local junk = harness.addon({ now = NOW }).Store.Init({ schema = 2, games = {}, caught = { firstCatchDone = "yes" } })
+        local junk = harness.load(harness.addon({ now = NOW }), { schema = 2, games = {}, caught = { firstCatchDone = "yes" } })
         harness.equal(junk.caught.firstCatchDone, nil)
     end,
 
@@ -572,14 +572,14 @@ return {
         harness.equal(AzeCaught.ZoneOf(bear, "hunger"), "needy")
         -- the profile survives a reload
         local saved = addon.Utility.DeepCopy(addon.Store.db)
-        local reloaded = harness.addon({ now = NOW }).Store.Init(saved)
+        local reloaded = harness.load(harness.addon({ now = NOW }), saved)
         harness.equal(reloaded.caught.active.npc, 555)
         harness.equal(reloaded.caught.active.zones.hunger, "needy")
     end,
 
     ["azecaught: persisted stats are re-validated"] = function(harness)
         local addon = harness.addon({ now = NOW })
-        local loaded = addon.Store.Init({ schema = 2, games = {}, caught = { collection = {
+        local loaded = harness.load(addon, { schema = 2, games = {}, caught = { collection = {
             [7] = { n = "Wolf", lvl = 10, cls = "normal", disp = 0, seen = 1, caught = 0,
                 st = { type = 1, typeName = "Wildtier", family = ("x"):rep(300), hp = -5, power = 1, powerMax = 1e12, sex = 9 } } } } })
         local st = loaded.caught.collection[7].st
@@ -683,7 +683,7 @@ return {
         harness.equal(AzeCaught.History(entry).caught, 1, "catches ever")
         -- a reload keeps the counters, drops a bad one alone; old entries read as seen once
         entry.kills = -5
-        local loaded = harness.addon({ now = NOW }).Store.Init({ schema = 2, games = {}, caught = { collection = {
+        local loaded = harness.load(harness.addon({ now = NOW }), { schema = 2, games = {}, caught = { collection = {
             [4711] = entry, [5] = { n = "Old", lvl = 3, cls = "normal", disp = 0, seen = NOW, caught = 1 } } } })
         local kept = loaded.caught.collection[4711]
         harness.equal(kept.cnt, 2); harness.equal(kept.thr, 1); harness.equal(kept.got, 1); harness.equal(kept.kills, nil)
@@ -752,7 +752,7 @@ return {
         AzeCaught.forceNextCatch = true
         harness.equal(assert(AzeCaught.OnDeath(GUID, "Me-R", 101, NOW, constant(0))).caught, true)
         harness.equal(AzeCaught.CaughtCount(), 101)
-        local loaded = harness.addon({ now = NOW }).Store.Init({ schema = 2, games = {}, caught = { collection = AzeCaught.State().collection } })
+        local loaded = harness.load(harness.addon({ now = NOW }), { schema = 2, games = {}, caught = { collection = AzeCaught.State().collection } })
         local kept = 0
         for _, entry in pairs(loaded.caught.collection) do kept = kept + entry.caught end
         harness.equal(kept, 101, "a reload keeps every caught NPC")
@@ -872,9 +872,9 @@ return {
         harness.equal(AzeCaught.NeedsThrowHint(), true, "a refused throw does not count")
         AzeCaught.Throw({ guid = GUID, health = 0.2, name = "Wolf" }, 10, 100, NOW)
         harness.equal(AzeCaught.NeedsThrowHint(), false); harness.equal(AzeCaught.State().throwHintDone, true)
-        local loaded = harness.addon({ now = NOW }).Store.Init({ schema = 2, games = {}, caught = { throwHintDone = true } })
+        local loaded = harness.load(harness.addon({ now = NOW }), { schema = 2, games = {}, caught = { throwHintDone = true } })
         harness.equal(loaded.caught.throwHintDone, true)
-        local junk = harness.addon({ now = NOW }).Store.Init({ schema = 2, games = {}, caught = { throwHintDone = 1 } })
+        local junk = harness.load(harness.addon({ now = NOW }), { schema = 2, games = {}, caught = { throwHintDone = 1 } })
         harness.equal(junk.caught.throwHintDone, nil)
         AzeCaught.Reset(false)
         harness.equal(AzeCaught.State().throwHintDone, nil)
@@ -892,9 +892,10 @@ return {
         harness.equal(AzeCaught.SetIconSetting("nonsense", 1), false)
         harness.truthy(journalHas(addon, "an icon setting changed"))
         AzeCaught.ResetIconSettings(); harness.equal(AzeCaught.IconSettings().size, 26); harness.equal(AzeCaught.IconSettings().shown, true)
-        local loaded = harness.addon({ now = NOW }).Store.Init({ schema = 2, games = {}, caught = { icon = { shown = "x", x = 0 / 0, y = 999, size = 30 } } })
-        harness.equal(loaded.caught.icon.shown, true); harness.equal(loaded.caught.icon.x, 0)
-        harness.equal(loaded.caught.icon.y, AzeCaught.ICON_LIMITS.y[2]); harness.equal(loaded.caught.icon.size, 30)
+        local _, _, whole = harness.load(harness.addon({ now = NOW }), { schema = 2, games = {}, caught = { icon = { shown = "x", x = 0 / 0, y = 999, size = 30 } } })
+        local icon = whole.ui.caught.icon   -- the icon settings are the account's: they moved to ui.caught
+        harness.equal(icon.shown, true); harness.equal(icon.x, 0)
+        harness.equal(icon.y, AzeCaught.ICON_LIMITS.y[2]); harness.equal(icon.size, 30)
     end,
     ["azecaught: reset clears the game but keeps settings, journal and (without all) the wallet"] = function(harness)
         local addon = withCaught(harness)

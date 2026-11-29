@@ -759,9 +759,9 @@ end
 
 ---@return LaneRunnerState
 function LaneRunner.State()
-    local database = addon.Store.db
-    if type(database.lanes) ~= "table" then database.lanes = {} end
-    local state = database.lanes
+    local character = addon.Store.Character()
+    if type(character.lanes) ~= "table" then character.lanes = {} end
+    local state = character.lanes
     state.day, state.paid = state.day or 0, state.paid or 0
     state.b, state.n = state.b or 0, state.n or 0
     if type(state.weeks) ~= "table" then state.weeks = {} end
@@ -790,11 +790,8 @@ end
 ------------------------------------------------------------------ stake
 
 ---@return table db.ui
-local function settings()
-    local database = addon.Store.db
-    if type(database.ui) ~= "table" then database.ui = {} end
-    return database.ui
-end
+-- the bound character's state: the pending stake mark lives there
+local function settings() return addon.Store.Character() end
 
 -- The net of a staked run: a reached target nets Survivor.WinNet of its percent, anything else loses the stake. 0 in
 -- free play.
@@ -834,11 +831,11 @@ end
 ---@param now integer
 ---@return boolean
 function LaneRunner.ResolvePending(now)
-    local database = addon.Store.db
-    local pending = database and database.ui and database.ui.dashPending
+    local character = addon.Store.Character()
+    local pending = character.dashPending
     if pending == nil then return false end
-    database.ui.dashPending = nil
-    if type(pending) ~= "table" or database.readonly then return false end
+    character.dashPending = nil
+    if type(pending) ~= "table" or addon.Store.db.readonly then return false end
     local stake = addon.Utility.SafeInteger(pending.c, 1, addon.Games.MAXIMUM_STAKE)
     if not stake or not addon.Utility.IsSafeName(pending.name) then return false end
     local stored = addon.Games.RecordPlay(pending.name, "dash", stake, -stake, now)
@@ -950,17 +947,17 @@ function LaneRunner.SanitizeSection(section, horizon)
     return clean
 end
 
--- Re-validates db.lanes and the pending stake mark on load. Returns true when anything had to be repaired.
----@param savedVariables table
+-- Re-validates a character's lanes state and its pending stake mark when it is bound. Returns true when anything had
+-- to be repaired.
+---@param savedVariables table the character's state (Store.Character())
 ---@return boolean repaired
 function LaneRunner.SanitizePersisted(savedVariables)
     local repaired = false
-    local ui = savedVariables.ui
-    if type(ui) == "table" and ui.dashPending ~= nil then
-        local pending = ui.dashPending
+    if savedVariables.dashPending ~= nil then
+        local pending = savedVariables.dashPending
         local valid = type(pending) == "table" and addon.Utility.IsSafeName(pending.name)
             and addon.Utility.SafeInteger(pending.c, 1, addon.Games.MAXIMUM_STAKE) ~= nil
-        if not valid then ui.dashPending, repaired = nil, true end
+        if not valid then savedVariables.dashPending, repaired = nil, true end
     end
     local saved = savedVariables.lanes
     if saved == nil then return repaired end

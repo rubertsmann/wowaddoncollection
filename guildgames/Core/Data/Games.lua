@@ -565,11 +565,27 @@ function Games.Simulate(count, now, randomFunction)
     return count
 end
 
--- Every record to show: the db's plus the simulated ones (simulated never shadow a real player).
+-- The stored records to show and rank: all but those of this account's other characters that are not in the current
+-- guild roster (kept for their own balance while they play in another guild; unknown roster: not shown).
+---@return table<string, GameRecord>
+function Games.StoredRecords()
+    local Store = addon.Store
+    local rosterNames, myName = Store.rosterNames, Store.db.me
+    local records = {}
+    for playerName, gameRecord in pairs(database().games) do
+        if playerName == myName or not Store.IsOwnCharacter(playerName) or (rosterNames and rosterNames[playerName]) then
+            records[playerName] = gameRecord
+        end
+    end
+    return records
+end
+
+-- Every record to show: the stored ones (Games.StoredRecords) plus the simulated ones (simulated never shadow a real
+-- player).
 ---@return table<string, GameRecord>
 function Games.AllRecords()
     local records = {}
     for playerName, gameRecord in pairs(Games.simulated) do records[playerName] = gameRecord end
-    for playerName, gameRecord in pairs(database().games) do records[playerName] = gameRecord end
+    for playerName, gameRecord in pairs(Games.StoredRecords()) do records[playerName] = gameRecord end
     return records
 end

@@ -69,7 +69,7 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
     left), **Magic Trap** (500g: catches a normal enemy at once, at any health, without a fight), **Elite Magic Trap**
     (1000g: normal or elite) and **Rare Magic Trap** (1500g: normal, elite, rare or rare elite); none of these catches a
     world boss. The **Final Trap** (9999g, one owned at most) catches any enemy, world bosses too, also one that is not
-    fighting you, but never an NPC of your own faction. `/gg gift` gives one Final Trap, once per account.
+    fighting you, but never an NPC of your own faction. `/gg gift` gives one Final Trap, once per character.
     - **Charms** (300g each, owned once): one charm slot in the Inventory (Equip / Take off, free). **Lucky Charm**
       (catch rewards +10%), **Steady Hand** (the best moment starts at 13% health instead of 10%), **Second Chance** (when the
       rope slips off because the enemy died too late, you can throw once more at it), **Rare Lure** (elite and rare catches pay +25%).
@@ -127,6 +127,11 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
     the replay in the Arena view (`/gg arena`), or on their own an hour after the fight.
 - **Money pool:** one balance for all games: 20g to start, plus your casino results, catch rewards and weekly payouts,
   minus food, water and the shop. You cannot stake more than the balance. It is shown next to the game switch.
+- **Per character:** the money pool, items, companions, arena fights, the gift, the weekly payout and both Dash
+  games belong to the character that earned them; switching characters never moves gold or items. The rope icon,
+  reminder and verbose settings are shared by the account. After updating from 0.18 or older, the first character you
+  log in takes over the data saved so far; your other characters start fresh with 20g (an open arena fight or a
+  pending stake stays with the character that made it).
 - **Daily win limit:** the coin flip, slots and Survivor together can raise your pool by at most 500g a day (net:
   a loss that day makes room again; the day starts at 00:00 UTC). Hover the pool amount for the details (won today, what was not paid, what is left, when it starts again and why). A "!" next to the stake warns before you play: orange when a win would be cut or the limit is reached, red when the stake is more than your pool, grey for big wins that would be cut and for free play; hover it for the reason. You can keep
   playing at the limit, but a win pays nothing more that day; the leaderboards still show the real results. A stake of

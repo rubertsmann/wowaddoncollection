@@ -175,7 +175,7 @@ return {
         run.distance = 1000 * addon.Runner.PIXELS_PER_METER
         local result = addon.Runner.Finish(run, ME, NOW)
         harness.equal(result.gold, 0)
-        harness.equal(addon.Store.db.runner, nil)
+        harness.equal(addon.Store.Character().runner, nil)
     end,
 
     ["runner: section sanitize drops garbage and keeps the rest of the record"] = function(harness)

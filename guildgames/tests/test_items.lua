@@ -239,14 +239,14 @@ return {
         local caught = addon.AzeCaught.State()
         caught.items = { meat = 5, trap = -1, trapRare = "3", gone = 4, trapElite = 1e9, [7] = 1 }
         caught.boosts = { meat = NOW + 10, trap = NOW + 10, nope = 1, [3] = 4 }
-        harness.truthy(addon.AzeCaught.SanitizePersisted(addon.Store.db) > 0)
+        harness.truthy(addon.AzeCaught.SanitizePersisted(addon.Store.Character(), ME) > 0)
         harness.equal(caught.items.meat, 5); harness.equal(caught.items.trap, nil); harness.equal(caught.items.trapRare, nil)
         harness.equal(caught.items.gone, nil); harness.equal(caught.items.trapElite, addon.Items.MAXIMUM_STACK)
         harness.equal(caught.boosts.meat, NOW + 10); harness.equal(caught.boosts.trap, nil, "traps have no boost")
         caught.items, caught.boosts = "x", 5
-        addon.AzeCaught.SanitizePersisted(addon.Store.db)
+        addon.AzeCaught.SanitizePersisted(addon.Store.Character(), addon.Store.db.me)
         harness.equal(type(caught.items), "table"); harness.equal(type(caught.boosts), "table")
-        harness.equal(addon.AzeCaught.SanitizePersisted(addon.Store.db), 0, "clean data needs no repair")
+        harness.equal(addon.AzeCaught.SanitizePersisted(addon.Store.Character(), addon.Store.db.me), 0, "clean data needs no repair")
     end,
 
     ["items: Owned lists by group in catalog order; using what is not owned is refused"] = function(harness)

@@ -489,7 +489,7 @@ addon.Locale.Register("deDE", {
         ["This trap does not work on your own faction."] = "Diese Falle wirkt nicht bei deiner eigenen Fraktion.",
         ["A gift: you got a {item}. Find it in the Inventory and at your target."] =
             "Ein Geschenk: du hast eine {item} bekommen. Du findest sie im Inventar und an deinem Ziel.",
-        ["This gift was already claimed on this account."] = "Dieses Geschenk wurde auf diesem Account schon abgeholt.",
+        ["This gift was already claimed on this character."] = "Dieses Geschenk wurde mit diesem Charakter schon abgeholt.",
         ["You already have a {item}: use it first, the gift stays for later."] =
             "Du hast schon eine {item}: benutze sie zuerst, das Geschenk bleibt für später.",
         ["Every catch roll succeeds for {seconds} seconds."] = "Jeder Fangwurf gelingt {seconds} Sekunden lang.",

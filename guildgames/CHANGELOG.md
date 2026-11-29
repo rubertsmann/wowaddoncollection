@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.19.0 (2026-11-29, protocol 1.10, schema 4, LibGuildSync MINOR 6)
+- Every character now has its own GuildGames data (feature 060): money pool, items, companions, arena fights, the Final Trap gift, the weekly payout and both Dash games. Before, the shop, food and items were shared by the whole account while casino results counted per character, so gold seemed to vanish or appear when you switched characters (B008). The rope icon, reminder and verbose settings stay shared by the account. After the update, the first character you log in takes over the data saved so far; your other characters start fresh with 20g. An open arena fight or a pending stake stays with the character that made it. Saved data schema 4.
+- Fixed: open arena challenges, answers, bets and counter offers (and their paid wagers) could all be wiped by a /reload after switching characters (B009).
+- Your other characters' game records are no longer deleted when you play a character in another guild (they hold those characters' casino results), and they are not shown on that guild's boards. `/gg clean` keeps them too.
+
 ## 0.18.1 (2026-11-29, protocol 1.10, schema 3, LibGuildSync MINOR 6)
 - Fixed: the AZEcaught options page (rope icon and minimal view settings) no longer opens with empty labels and values until you click something (B007).
 

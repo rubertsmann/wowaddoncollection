@@ -57,6 +57,22 @@ function Harness.addon(options)
     return addon
 end
 
+-- Loads `savedVariables` the way a login does: Store.Init (ADDON_LOADED), then the character `name` is bound
+-- (PLAYER_LOGIN; default: the saved `me`, else "Me-R"). Returns the character's state (.caught, .runner, .lanes, the
+-- pending marks), the load status and the whole saved table.
+---@param addon table
+---@param savedVariables table|nil
+---@param name? string
+---@return table character
+---@return string status
+---@return table savedVariables
+function Harness.load(addon, savedVariables, name)
+    local me = name or (type(savedVariables) == "table" and savedVariables.me) or "Me-R"
+    local loaded, status = addon.Store.Init(savedVariables)
+    addon.Store.BindCharacter(me)
+    return addon.Store.Character(), status, loaded
+end
+
 ---@param actual any
 ---@param expected any
 ---@param message? string

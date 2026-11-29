@@ -364,7 +364,7 @@ return {
         local addon = fresh(harness)
         local LaneRunner = addon.LaneRunner
         local run = assert(LaneRunner.Begin(ME, 1000, 2, NOW))
-        harness.equal(addon.db.ui.dashPending.c, 1000); harness.equal(addon.db.ui.dashPending.ti, 2)
+        harness.equal(addon.Store.Character().dashPending.c, 1000); harness.equal(addon.Store.Character().dashPending.ti, 2)
         harness.equal(addon.Wallet.PendingStake(ME), 1000, "the pool counts the pending stake")
         harness.equal(addon.Games.RunRefusal(ME), "run", "the coin flip waits")
         harness.equal(select(2, addon.Games.Flip(ME, 100, "H", NOW, function() return 0.1 end)), "run")
@@ -374,7 +374,7 @@ return {
         local result = LaneRunner.Finish(run, ME, NOW + 60)
         harness.equal(result.net, addon.Survivor.WinNet(1000, LaneRunner.TARGETS[2].pct))
         harness.equal(result.paid, result.net)
-        harness.equal(addon.db.ui.dashPending, nil)
+        harness.equal(addon.Store.Character().dashPending, nil)
         harness.equal(addon.Games.Get(ME).dash.total.wins, 1)
         -- not reached: lost
         local short = assert(LaneRunner.Begin(ME, 500, 1, NOW + 100))
@@ -383,7 +383,7 @@ return {
         harness.equal(addon.Games.Get(ME).dash.total.losses, 1)
         -- free play: nothing pending or stored
         local free = assert(LaneRunner.Begin(ME, 0, 3, NOW + 200))
-        harness.equal(addon.db.ui.dashPending, nil); harness.equal(free.stake, 0)
+        harness.equal(addon.Store.Character().dashPending, nil); harness.equal(free.stake, 0)
         harness.equal(LaneRunner.Finish(free, ME, NOW + 210).net, 0)
         harness.equal(addon.Games.Get(ME).dash.total.losses, 1)
         -- refusals
@@ -402,9 +402,9 @@ return {
         harness.equal(addon.Games.Get(ME).dash.total.lost, 700)
         harness.equal(addon.Wallet.Balance(ME), before, "the pending stake was already off the balance")
         for _, garbage in ipairs({ "x", { name = ME, c = -5 }, { name = "bad|name", c = 10 }, { c = 10 } }) do
-            addon.db.ui.dashPending = garbage
+            addon.Store.Character().dashPending = garbage
             harness.equal(LaneRunner.ResolvePending(NOW + 40), false)
-            harness.equal(addon.db.ui.dashPending, nil)
+            harness.equal(addon.Store.Character().dashPending, nil)
         end
         harness.equal(addon.Games.Get(ME).dash.total.losses, 1)
     end,
@@ -447,9 +447,9 @@ return {
         record.lanes = nil
         harness.truthy(addon.Games.Sanitize(record))
         -- persisted
-        local saved = { lanes = { b = -4, n = "x", day = "y", paid = 1e15, weeks = 5, recent = 7 }, ui = { dashPending = { c = "no" } } }
+        local saved = { lanes = { b = -4, n = "x", day = "y", paid = 1e15, weeks = 5, recent = 7 }, dashPending = { c = "no" } }
         harness.equal(LaneRunner.SanitizePersisted(saved), true)
-        harness.equal(saved.lanes.b, 0); harness.equal(saved.lanes.paid, 0); harness.equal(saved.ui.dashPending, nil)
+        harness.equal(saved.lanes.b, 0); harness.equal(saved.lanes.paid, 0); harness.equal(saved.dashPending, nil)
         local fine = { lanes = { b = 5, n = 1, day = 3, paid = 1000, weeks = {}, recent = {} } }
         harness.equal(LaneRunner.SanitizePersisted(fine), false)
         harness.equal(fine.lanes.paid, 1000)

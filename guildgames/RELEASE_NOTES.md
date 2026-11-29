@@ -1,3 +1,23 @@
+# GuildGames 0.19.0
+
+Every character now has its own GuildGames: its own money pool, items, companions, arena fights, weekly payout,
+Companion Dash and Survivor Dash, and its own free Final Trap from /gg gift. Before, shop purchases, food and items were
+shared by all characters of an account while casino winnings belonged to one character, so gold could seem to vanish
+or appear when you switched characters. That can no longer happen. The rope icon, reminder and verbose settings stay
+the same on all your characters.
+
+When you update, the first character you log in keeps everything you had so far. Your other characters start fresh
+with 20 gold. An open arena fight or a running stake stays with the character that started it.
+
+Fixed: after switching characters, a /reload could wipe all open arena challenges, answers and bets, and the gold you
+had already paid for them.
+
+Your other characters' results are no longer deleted when you play a character in another guild, and they do not show
+up on that guild's boards.
+
+Updating is recommended; nothing changes in how GuildGames talks to other players, so you can still play with guild
+members on older versions.
+
 # GuildGames 0.18.1
 
 Fixed: the AZEcaught options page (Options > AddOns, the rope icon and minimal view settings) sometimes opened

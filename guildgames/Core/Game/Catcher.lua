@@ -918,7 +918,7 @@ local function remind(companion)
         local zone = companion.zones[need]
         local previous = Catcher.lastZones[need]
         local worse = (zone == "needy" and previous == "ok") or ((zone == "critical" or zone == "empty") and previous ~= "critical" and previous ~= "empty")
-        if worse and previous ~= nil and caught.notify then
+        if worse and previous ~= nil and AzeCaught.Settings().notify then
             addon.Print(Format(needText(need), { name = addon.Utility.ChatSafe(AzeCaught.ShownName(companion)) })
                 .. (zone ~= "needy" and (" |cffff4040" .. Text["(critical)"] .. "|r") or ""))
         end
@@ -1023,7 +1023,7 @@ function Catcher.ArenaTick(force)
 end
 
 function Catcher.RunPayout()
-    local amount, reason, rank = AzeCaught.WeeklyPayout(me(), addon.Store.db.games, now())
+    local amount, reason, rank = AzeCaught.WeeklyPayout(me(), addon.Games.StoredRecords(), now())
     if amount > 0 then
         addon.Print(Format(Text["Weekly AZEcaught payout: place {rank}, {gold} added to your pool."], { rank = rank, gold = money(amount) }))
         addon.Events.Fire("CAUGHT_CHANGED")
@@ -1167,8 +1167,8 @@ function commands.state()
     local caught = AzeCaught.State()
     local companion = caught.active
     printLine(("AZEcaught: active time %ds, found %d, notify %s, verbose %s, paidWeek %s, firstCatchDone %s"):format(
-        math.floor(caught.activeSeconds), addon.Utility.Count(caught.collection), tostring(caught.notify),
-        tostring(caught.verbose == true), tostring(caught.paidWeek), tostring(caught.firstCatchDone == true)))
+        math.floor(caught.activeSeconds), addon.Utility.Count(caught.collection), tostring(AzeCaught.Settings().notify),
+        tostring(AzeCaught.Settings().verbose == true), tostring(caught.paidWeek), tostring(caught.firstCatchDone == true)))
     if not companion then printLine("no companion") return end
     printLine(keyValues(AzeCaught.Describe(companion)))
     for _, need in ipairs(AzeCaught.NEEDS) do
@@ -1229,9 +1229,9 @@ end
 
 local function toggle(field, arguments)
     local word = (arguments or ""):match("^%s*(%S*)")
-    local caught = AzeCaught.State()
-    if word == "on" then caught[field] = true elseif word == "off" then caught[field] = field == "notify" and false or nil end
-    printLine(field .. " " .. ((caught[field] and "on") or "off"))
+    local settings = AzeCaught.Settings()
+    if word == "on" then settings[field] = true elseif word == "off" then settings[field] = field == "notify" and false or nil end
+    printLine(field .. " " .. ((settings[field] and "on") or "off"))
     addon.Events.Fire("CAUGHT_CHANGED")
 end
 function commands.verbose(arguments) toggle("verbose", arguments) end
@@ -1685,7 +1685,7 @@ function commands.arena(arguments)
 end
 addon.SlashCommands.arena = function(arguments) commands.arena(arguments) end
 
--- /gg gift: one Final Trap, once per account.
+-- /gg gift: one Final Trap, once per character.
 addon.SlashCommands.gift = function()
     local count, reason = addon.Items.ClaimGift("trapFinal")
     local name = addon.Items.Get("trapFinal").name
@@ -1694,7 +1694,7 @@ addon.SlashCommands.gift = function()
         Api.PlaySound(Api.SoundKitFor({ "UI_EPICLOOT_TOAST", "LOOTWINDOWCOINSOUND", "IG_QUEST_LIST_COMPLETE" }))
         addon.Events.Fire("ITEMS_CHANGED")
     elseif reason == "claimed" then
-        addon.Print(Text["This gift was already claimed on this account."])
+        addon.Print(Text["This gift was already claimed on this character."])
     elseif reason == "owned" then
         addon.Print(Format(Text["You already have a {item}: use it first, the gift stays for later."], { item = name }))
     elseif reason == "readonly" then

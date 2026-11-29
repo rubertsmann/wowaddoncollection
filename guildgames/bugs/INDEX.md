@@ -1,4 +1,4 @@
-# Bugs
+﻿# Bugs
 
 One row per bug. Status: reported, confirmed, fixing, verifying, fixed, wontfix, duplicate, cannot-reproduce. Severity: S1 data/money loss or broken addon, S2 wrong or silent behaviour, S3 cosmetic. Workflow: .claude/skills/bug-workflow/SKILL.md
 
@@ -10,3 +10,5 @@ One row per bug. Status: reported, confirmed, fixing, verifying, fixed, wontfix,
 | B005 | Trap can catch the same NPC again after a minute | S3 | fixed | 0.17.0 (code review) | 0.18.0 | [B005-trap-can-catch-the-same-npc-again-after-a-minute](B005-trap-can-catch-the-same-npc-again-after-a-minute/bug.md) |
 | B006 | Units you cannot attack count as hostile | S2 | fixed | 0.17.0 (feature 058 check) | 0.18.0 | [B006-units-you-cannot-attack-count-as-hostile](B006-units-you-cannot-attack-count-as-hostile/bug.md) |
 | B007 | Settings page opens with empty values | S3 | fixed | 0.18.0 | 0.18.1 | [B007-settings-page-opens-with-empty-values](B007-settings-page-opens-with-empty-values/bug.md) |
+| B008 | Final Trap gift seemed to cost 9999 gold | S1 | fixed | 0.18.0 | 0.19.0 | [B008-final-trap-gift-seemed-to-cost-9999-gold](B008-final-trap-gift-seemed-to-cost-9999-gold/bug.md) |
+| B009 | Open arena fights wiped after a character switch | S1 | verifying | 0.18.1 | 0.19.0 | [B009-open-arena-fights-wiped-after-a-character-switch](B009-open-arena-fights-wiped-after-a-character-switch/bug.md) |

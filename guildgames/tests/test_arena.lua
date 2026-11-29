@@ -306,13 +306,13 @@ return {
         A.Arena.Progress(active).xp = 120
         A.Arena.State().history = { { id = "A-R#1", opp = "B-R", me = "Npc100", them = "Wolf", won = true, wg = 5, t = NOW } }
         A.Arena.State().training = { stat = "def", uid = active.uid, done = 50 }
-        local loaded = harness.addon({ now = NOW }).Store.Init({ schema = 3, games = {}, me = "A-R", caught = A.AzeCaught.State() })
+        local loaded = harness.load(harness.addon({ now = NOW }), { schema = 3, games = {}, me = "A-R", caught = A.AzeCaught.State() })
         local arena = loaded.caught.arena
         local reloaded = loaded.caught.roster[active.uid]
         harness.equal(reloaded.ar.tr.atk, 3); harness.equal(reloaded.ar.xp, 120)
         harness.equal(#arena.history, 1); harness.equal(arena.training.stat, "def"); harness.equal(arena.training.uid, active.uid)
         harness.truthy(loaded.caught.active == reloaded, "the active companion is the roster entry")
-        local broken = harness.addon({ now = NOW }).Store.Init({ schema = 3, games = {}, me = "A-R",
+        local broken = harness.load(harness.addon({ now = NOW }), { schema = 3, games = {}, me = "A-R",
             caught = { collection = {}, roster = { u1 = { npc = 5 } }, arena = { training = { stat = "atk", uid = "u9", done = 1 },
                 ch = { bad = 1 }, history = "x" } } })
         local repaired = broken.caught.arena

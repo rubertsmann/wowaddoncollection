@@ -51,13 +51,13 @@ return {
     ["survivor: a run is booked as pending at the start and settled at the end (won pays its percent)"] = function(harness)
         local addon = fresh(harness)
         local run = assert(addon.Survivor.Begin("Me-R", 300, 2, NOW, seeded(3)))
-        local pending = addon.db.ui.survivorPending
+        local pending = addon.Store.Character().survivorPending
         harness.equal(pending.c, 300); harness.equal(pending.name, "Me-R")
         harness.equal(addon.Games.Get("Me-R"), nil, "nothing recorded yet")
         run.finished = "won"
         local net = addon.Survivor.Settle(run, NOW + 100)
         harness.equal(net, 30, "110% of 300c")
-        harness.equal(addon.db.ui.survivorPending, nil)
+        harness.equal(addon.Store.Character().survivorPending, nil)
         local mine = addon.Games.Get("Me-R")
         harness.equal(mine.tower.total.won, net); harness.equal(mine.tower.total.wins, 1)
         harness.equal(mine.tower.recent[1].n, net)
@@ -76,19 +76,19 @@ return {
         -- /reload: the run is gone, the pending mark stays in the saved data
         harness.equal(addon.Survivor.ResolvePending(NOW + 60), true)
         harness.equal(addon.Games.Get("Me-R").tower.total.lost, 700)
-        harness.equal(addon.db.ui.survivorPending, nil)
+        harness.equal(addon.Store.Character().survivorPending, nil)
         harness.equal(addon.Survivor.ResolvePending(NOW + 61), false, "only once")
         for _, garbage in ipairs({ "x", { c = -5, name = "Me-R" }, { c = 10, name = "bad name|cff" }, { c = 1.5, name = "Me-R" } }) do
-            addon.db.ui.survivorPending = garbage
+            addon.Store.Character().survivorPending = garbage
             harness.equal(addon.Survivor.ResolvePending(NOW + 70), false)
-            harness.equal(addon.db.ui.survivorPending, nil)
+            harness.equal(addon.Store.Character().survivorPending, nil)
         end
         harness.equal(addon.Games.Get("Me-R").tower.total.losses, 1)
         -- starting a new run settles a stale pending one first
-        addon.db.ui.survivorPending = { name = "Me-R", c = 20, t = NOW }
+        addon.Store.Character().survivorPending = { name = "Me-R", c = 20, t = NOW }
         assert(addon.Survivor.Begin("Me-R", 30, 1, NOW + 80, seeded(6)))
         harness.equal(addon.Games.Get("Me-R").tower.total.losses, 2)
-        harness.equal(addon.db.ui.survivorPending.c, 30)
+        harness.equal(addon.Store.Character().survivorPending.c, 30)
     end,
 
     ["survivor: refused stakes, targets and a readonly db start nothing"] = function(harness)
@@ -101,7 +101,7 @@ return {
         harness.equal(select(2, addon.Survivor.Begin("bad|name", 10, 1, NOW, seeded(1))), "name")
         addon.Store.db.readonly = true
         harness.equal(select(2, addon.Survivor.Begin("Me-R", 10, 1, NOW, seeded(1))), "readonly")
-        harness.equal(addon.db.ui.survivorPending, nil)
+        harness.equal(addon.Store.Character().survivorPending, nil)
     end,
 
     ["survivor: the simulation pauses for item picks, ends at the target or at 0 health, and never runs past it"] = function(harness)
@@ -219,22 +219,22 @@ return {
         end
         harness.equal(run.finished, nil, "endless does not stop at a time")
         harness.equal(#milestones, 2); harness.equal(milestones[1], 105); harness.equal(milestones[2], 110)
-        harness.equal(addon.db.ui.survivorPending.pct, 110)
+        harness.equal(addon.Store.Character().survivorPending.pct, 110)
         -- /reload now: 110% is paid
         harness.equal(Survivor.ResolvePending(NOW + 200), true)
         harness.equal(addon.Games.Get("Me-R").tower.recent[1].n, 10)
         harness.truthy(addon.Games.Sanitize(addon.Games.Get("Me-R")))
-        addon.db.ui.survivorPending = { name = "Me-R", c = 100, t = NOW, pct = 131 }
+        addon.Store.Character().survivorPending = { name = "Me-R", c = 100, t = NOW, pct = 131 }
         Survivor.ResolvePending(NOW + 201)
         harness.equal(addon.Games.Get("Me-R").tower.recent[1].n, -100, "a percent over the cap is not trusted")
         -- a mark written by the 2x..64x version: the same minute at today's percent, never 64x
-        addon.db.ui.survivorPending = { name = "Me-R", c = 100, t = NOW, factor = 64 }
+        addon.Store.Character().survivorPending = { name = "Me-R", c = 100, t = NOW, factor = 64 }
         Survivor.ResolvePending(NOW + 202)
         harness.equal(addon.Games.Get("Me-R").tower.recent[1].n, 30, "factor 64 (6:00) pays 130%")
-        addon.db.ui.survivorPending = { name = "Me-R", c = 100, t = NOW, factor = 4 }
+        addon.Store.Character().survivorPending = { name = "Me-R", c = 100, t = NOW, factor = 4 }
         Survivor.ResolvePending(NOW + 203)
         harness.equal(addon.Games.Get("Me-R").tower.recent[1].n, 10, "factor 4 (2:00) pays 110%")
-        addon.db.ui.survivorPending = { name = "Me-R", c = 100, t = NOW, factor = 65 }
+        addon.Store.Character().survivorPending = { name = "Me-R", c = 100, t = NOW, factor = 65 }
         Survivor.ResolvePending(NOW + 204)
         harness.equal(addon.Games.Get("Me-R").tower.recent[1].n, -100, "a factor over the old cap is not trusted")
         -- cash out: settle while the run is open

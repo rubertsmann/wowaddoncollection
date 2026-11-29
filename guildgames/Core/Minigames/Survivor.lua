@@ -781,8 +781,7 @@ local function step(run, stepSeconds)
         local pct = Survivor.EndlessPercent(run.time)
         if pct > (run.reachedPercent or 0) then
             run.reachedPercent = pct
-            local database = addon.Store.db
-            local pending = database and database.ui and database.ui.survivorPending
+            local pending = addon.Store.Character().survivorPending
             if run.stake > 0 and type(pending) == "table" and pending.name == run.name then pending.pct = pct end
             emit(run, { kind = "milestone", pct = pct })
         end
@@ -821,7 +820,8 @@ end
 ------------------------------------------------------------------ betting and storage
 
 ---@return table db.ui (free-form settings)
-local function settings() return addon.Store.db.ui end
+-- the bound character's state: the pending stake mark lives there
+local function settings() return addon.Store.Character() end
 
 -- A target by index (1 = shortest), or nil.
 ---@param index any
@@ -892,11 +892,11 @@ end
 ---@param now integer
 ---@return boolean
 function Survivor.ResolvePending(now)
-    local database = addon.Store.db
-    local pending = database and database.ui and database.ui.survivorPending
+    local character = addon.Store.Character()
+    local pending = character.survivorPending
     if pending == nil then return false end
-    database.ui.survivorPending = nil
-    if type(pending) ~= "table" or database.readonly then return false end
+    character.survivorPending = nil
+    if type(pending) ~= "table" or addon.Store.db.readonly then return false end
     local stake = addon.Utility.SafeInteger(pending.c, 1, addon.Games.MAXIMUM_STAKE)
     if not stake or not addon.Utility.IsSafeName(pending.name) then return false end
     local pct = addon.Utility.SafeInteger(pending.pct, 101, Survivor.ENDLESS_MAXIMUM_PERCENT)

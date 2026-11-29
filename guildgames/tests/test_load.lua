@@ -83,7 +83,7 @@ return {
                 harness.equal(addon.IS_DEVELOPMENT_BUILD, development)
                 harness.equal(addon.PREFIX, development and "GGamesDev" or "GGames")
                 harness.equal(addon.SAVED_VARIABLES_NAME, development and "GuildGamesDevDB" or "GuildGamesDB")
-                harness.equal(addon.PROTOCOL_MAJOR, 1); harness.equal(addon.PROTOCOL_MINOR, 10); harness.equal(addon.Store.SCHEMA, 3)
+                harness.equal(addon.PROTOCOL_MAJOR, 1); harness.equal(addon.PROTOCOL_MINOR, 10); harness.equal(addon.Store.SCHEMA, 4)
                 -- the key binding's globals carry this build's names (live + dev installed together)
                 local binding = addon.Catcher.BindingNames(development)
                 harness.equal(binding.name, development and "AZECAUGHT_THROW_DEV" or "AZECAUGHT_THROW")
@@ -169,7 +169,7 @@ return {
                     View.state.targetIndex = 1
                     View.widgets.stake.Read = function() return 100 end   -- the stub boxes hold no text
                     local run = assert(View.Start(), "no staked run")
-                    assert(addon.db.ui.dashPending and addon.db.ui.dashPending.c == 100, "the stake is pending")
+                    assert(addon.Store.Character().dashPending and addon.Store.Character().dashPending.c == 100, "the stake is pending")
                     View.Update(0.05)
                     View.Start()   -- give up
                     assert(View.state.run == nil and run.finished, "given up")
@@ -177,7 +177,7 @@ return {
                 harness.truthy(okLanes, "the Survivor Dash run failed: " .. tostring(lanesError))
                 harness.truthy(addon.Games.Get("A-R").lanes, "the Survivor Dash section was stored")
                 harness.equal(addon.Games.Get("A-R").dash.total.losses, 1, "the given-up stake is lost")
-                harness.equal(addon.db.ui.dashPending, nil)
+                harness.equal(addon.Store.Character().dashPending, nil)
                 -- a dev scene (a frozen hand-made run) draws and journals without an error, then the track comes back
                 local okScene, sceneError = pcall(function()
                     local sceneRun = addon.LaneRunner.New(1)

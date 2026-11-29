@@ -172,7 +172,7 @@ return {
         harness.equal(Arena.SanitizeTeam({ [1] = good, [2] = good, [4] = good }), nil)
         harness.equal(Arena.SanitizeTeam("x"), nil)
         -- my own one-against-one challenge with a paid stake and an unanswered counter: void, the stakes come back once
-        local loaded = addon.Store.Init({ schema = 3, games = {}, me = "A-R", caught = { collection = {}, arena = {
+        local loaded = harness.load(addon, { schema = 3, games = {}, me = "A-R", caught = { collection = {}, arena = {
             ch = { ["A-R#100"] = { to = "B-R", at = 100, wg = 30000, f = good } },
             co = { ["C-R#90"] = { wg = 5000, at = 95, f = good } },
             settled = {} } } })

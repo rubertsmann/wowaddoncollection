@@ -28,7 +28,7 @@ end
 return {
     ["store: data from a newer schema is left untouched and this session refuses to play"] = function(harness)
         local addon = harness.addon({ now = NOW })
-        local saved = { schema = 4, games = { ["X-R"] = { future = true } } }
+        local saved = { schema = 5, games = { ["X-R"] = { future = true } } }
         local kept, status = addon.Store.Init(saved)
         harness.equal(status, "newer"); harness.truthy(kept == saved); harness.truthy(saved.games["X-R"].future)
         harness.truthy(addon.db.readonly)

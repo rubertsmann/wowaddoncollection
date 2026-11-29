@@ -138,7 +138,7 @@ return {
         local spin = assert(addon.Slots.Spin("Me-R", 0, NOW, random))
         harness.equal(spin.free, true); harness.truthy(spin.multiplier > 0); harness.equal(spin.net, 0); harness.equal(spin.paid, 0)
         local run = assert(addon.Survivor.Begin("Me-R", 0, 1, NOW, constant(0.5)))
-        harness.equal(addon.db.ui.survivorPending, nil, "a free run marks nothing pending")
+        harness.equal(addon.Store.Character().survivorPending, nil, "a free run marks nothing pending")
         run.finished = "won"
         harness.equal(addon.Survivor.Settle(run, NOW + 70), 0)
         harness.equal(addon.Games.Get("Me-R"), nil, "nothing recorded")

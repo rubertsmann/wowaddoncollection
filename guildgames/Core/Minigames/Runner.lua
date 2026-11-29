@@ -360,9 +360,9 @@ end
 
 ---@return RunnerState
 function Runner.State()
-    local database = addon.Store.db
-    if type(database.runner) ~= "table" then database.runner = {} end
-    local state = database.runner
+    local character = addon.Store.Character()
+    if type(character.runner) ~= "table" then character.runner = {} end
+    local state = character.runner
     state.day, state.paid = state.day or 0, state.paid or 0
     state.b, state.n = state.b or 0, state.n or 0
     if type(state.weeks) ~= "table" then state.weeks = {} end
@@ -495,8 +495,8 @@ function Runner.SanitizeSection(section, horizon)
     return clean
 end
 
--- Re-validates db.runner on load. Returns true when it had to be repaired.
----@param savedVariables table
+-- Re-validates a character's runner state when it is bound. Returns true when it had to be repaired.
+---@param savedVariables table the character's state (Store.Character())
 ---@return boolean repaired
 function Runner.SanitizePersisted(savedVariables)
     local saved = savedVariables.runner

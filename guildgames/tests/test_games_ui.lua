@@ -208,7 +208,7 @@ return {
             widgets.targetDropdown.scripts.OnClick()
             widgets.stake.Write(400)
             local run = assert(Arena.Start())
-            harness.equal(addon.db.ui.survivorPending.c, 400, "the stake is pending while the run is open")
+            harness.equal(addon.Store.Character().survivorPending.c, 400, "the stake is pending while the run is open")
             harness.equal(widgets.startButton.kind, "giveup"); harness.equal(widgets.startButton.tooltip, "Give up")
             harness.equal(GamesTab.widgets.gameButtons.coin.enabled, false, "selector locked during the run")
             harness.equal(widgets.targetDropdown.enabled, false, "target locked during the run")
@@ -228,7 +228,7 @@ return {
             harness.equal(Arena.state.run, nil, "the run ended")
             harness.truthy(sawCards, "a level-up showed cards")
             harness.equal(#failures, 0, table.concat(failures, "; "))
-            harness.equal(addon.db.ui.survivorPending, nil)
+            harness.equal(addon.Store.Character().survivorPending, nil)
             local section = addon.Games.Get("Me-R").tower
             harness.equal(section.total.wins + section.total.losses, 1)
             harness.equal(widgets.startButton.kind, "start"); harness.equal(GamesTab.widgets.gameButtons.coin.enabled, true)

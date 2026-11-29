@@ -29,3 +29,4 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 056 | Survivor Dash (lane runner from behind) | verifying (built on branch feature/survivor-dash, in-game check next) | - | - | [056-survivor-dash-lane-runner-from-behind](056-survivor-dash-lane-runner-from-behind/spec.md) |
 | 057 | Shared model view | done | GuildGames 0.16.1 (protocol 1.9, schema 3) | fb087df | [057-shared-model-view](057-shared-model-view/spec.md) |
 | 058 | Final Trap | done | GuildGames 0.18.0 (protocol 1.10, schema 3) | 862c52d | [058-final-trap](058-final-trap/spec.md) |
+| 060 | Saved data per character | done | GuildGames 0.19.0 (protocol 1.10, schema 4) | (release commit) | [060-saved-data-per-character](060-saved-data-per-character/spec.md) |

@@ -145,27 +145,38 @@ AzeCaught.killed, AzeCaught.killedCount = {}, 0
 ---@field at? integer server time it was caught (missing on companions from before it was recorded)
 ---@field map? integer uiMapID where it was caught; the zone name is looked up when shown
 
--- db.caught, every table present.
+-- The bound character's AZEcaught state (Store.Character().caught), every table present.
 ---@return table
 function AzeCaught.State()
-    local database = addon.Store.db
-    if type(database.caught) ~= "table" then database.caught = {} end
-    local caught = database.caught
+    local character = addon.Store.Character()
+    if type(character.caught) ~= "table" then character.caught = {} end
+    local caught = character.caught
     if type(caught.collection) ~= "table" then caught.collection = {} end
     if type(caught.journal) ~= "table" then caught.journal = {} end
     if type(caught.peaks) ~= "table" then caught.peaks = {} end
     if type(caught.roster) ~= "table" then caught.roster = {} end
     if type(caught.activeSeconds) ~= "number" then caught.activeSeconds = 0 end
-    if caught.notify == nil then caught.notify = true end
     return caught
 end
 
+-- The AZEcaught settings shared by every character of the account (db.ui.caught): notify, verbose, icon. Before the
+-- store is loaded, a table for this session.
+---@return { notify: boolean, verbose: boolean|nil, icon: table|nil }
+function AzeCaught.Settings()
+    local database = addon.Store.db
+    if type(database) ~= "table" then
+        AzeCaught.earlySettings = AzeCaught.earlySettings or { notify = true }
+        return AzeCaught.earlySettings
+    end
+    if type(database.ui) ~= "table" then database.ui = {} end
+    if type(database.ui.caught) ~= "table" then database.ui.caught = {} end
+    local settings = database.ui.caught
+    if settings.notify == nil then settings.notify = true end
+    return settings
+end
+
 local journalLog = library.Log.New({
-    entries = function()
-        local database = addon.Store.db
-        if type(database) ~= "table" then return nil end
-        return AzeCaught.State().journal
-    end,
+    entries = function() return AzeCaught.State().journal end,
     title = function() return addon.TITLE .. " AZEcaught" end,
     isDevelopment = function() return addon.IS_DEVELOPMENT_BUILD end,
 })
@@ -185,8 +196,7 @@ function AzeCaught.Journal(level, area, message, details)
     local fullArea = "caught." .. area
     local body = journalLog[functionName](fullArea, message, details)
     if level == "WARNING" or level == "ERROR" then addon.Log[functionName](fullArea, message, details) end
-    local database = addon.Store.db
-    if type(database) == "table" and type(database.caught) == "table" and database.caught.verbose then
+    if AzeCaught.Settings().verbose then
         addon.Print("|cff88ccff[journal]|r " .. body)
     end
     return body
@@ -879,8 +889,8 @@ function AzeCaught.ProfileOf(companion)
     if type(companion) ~= "table" then return AzeCaught.Profile(nil) end
     local cached = profileCache[companion]
     if cached then return cached end
-    local database = addon.Store.db
-    local collection = type(database) == "table" and type(database.caught) == "table" and database.caught.collection
+    local caught = addon.Store.Character().caught
+    local collection = type(caught) == "table" and caught.collection
     local entry = type(collection) == "table" and collection[companion.npc] or { cls = companion.cls }
     local profile = AzeCaught.Profile(entry)
     profileCache[companion] = profile
@@ -1872,13 +1882,14 @@ local function sanitizeCompanion(companion, collection)
     return clean
 end
 
--- Re-validates db.caught on load (also the wallet and the arena in it). Returns the number of dropped items; the caller
--- logs them.
----@param savedVariables table
+-- Re-validates a character's AZEcaught state when it is bound (also the wallet and the arena in it). Returns the number
+-- of dropped items; the caller logs them.
+---@param holder table the character's state (holder.caught)
+---@param me string the character (owner of its arena entries)
 ---@return integer dropped
-function AzeCaught.SanitizePersisted(savedVariables)
-    local caught = savedVariables.caught
-    if type(caught) ~= "table" then savedVariables.caught = {} return 0 end
+function AzeCaught.SanitizePersisted(holder, me)
+    local caught = holder.caught
+    if type(caught) ~= "table" then holder.caught = {} return 0 end
     local Utility = addon.Utility
     local SafeInteger = Utility.SafeInteger
     local dropped = 0
@@ -1965,13 +1976,11 @@ function AzeCaught.SanitizePersisted(savedVariables)
         if type(caught.journal[index]) ~= "string" then table.remove(caught.journal, index) end
     end
     while #caught.journal > AzeCaught.JOURNAL_ENTRIES do table.remove(caught.journal, 1) end
-    caught.notify = caught.notify ~= false
+    caught.notify, caught.verbose, caught.icon = nil, nil, nil   -- account settings: AzeCaught.Settings
     caught.firstCatchDone = caught.firstCatchDone == true or nil
     caught.throwHintDone = caught.throwHintDone == true or nil
-    if caught.icon ~= nil then caught.icon = AzeCaught.CleanIconSettings(caught.icon) end
-    caught.verbose = caught.verbose == true or nil
     if addon.Wallet.SanitizePersisted(caught) then dropped = dropped + 1 end
-    if addon.Arena.SanitizePersisted(caught, savedVariables.me) then dropped = dropped + 1 end
+    if addon.Arena.SanitizePersisted(caught, me) then dropped = dropped + 1 end
     if addon.Items.SanitizePersisted(caught) then dropped = dropped + 1 end
     return dropped
 end
@@ -2074,12 +2083,12 @@ local function cleanIconSettings(raw)
 end
 AzeCaught.CleanIconSettings = cleanIconSettings
 
--- The rope icon settings (db.caught.icon), complete and in range.
+-- The rope icon settings (account-wide, AzeCaught.Settings().icon), complete and in range.
 ---@return { shown: boolean, atTarget: boolean, x: number, y: number, size: number }
 function AzeCaught.IconSettings()
-    local caught = AzeCaught.State()
-    caught.icon = cleanIconSettings(caught.icon)
-    return caught.icon
+    local settings = AzeCaught.Settings()
+    settings.icon = cleanIconSettings(settings.icon)
+    return settings.icon
 end
 
 -- Changes one icon setting ("shown", "atTarget", "x", "y", "size"); numbers are clamped. Returns false for an unknown key.
@@ -2100,7 +2109,7 @@ function AzeCaught.SetIconSetting(key, value)
 end
 
 function AzeCaught.ResetIconSettings()
-    AzeCaught.State().icon = cleanIconSettings(nil)
+    AzeCaught.Settings().icon = cleanIconSettings(nil)
     AzeCaught.Journal("INFORMATION", "icon.setting", "the icon settings were reset")
 end
 

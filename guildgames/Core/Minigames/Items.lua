@@ -323,7 +323,7 @@ end
 
 ------------------------------------------------------------------ gifts
 
--- Items a command gives once per account (SavedVariables are account-wide): id -> true.
+-- Items a command gives once per character (kept in the character's own state): id -> true.
 Items.GIFTS = { trapFinal = true }
 
 ---@return table<string, boolean>

@@ -7,7 +7,7 @@ local addonName, addon = ...
 --           + ledger.earned (catch rewards, weekly payouts, dev gifts) - ledger.spent (food, water, shop, daily limit)
 --
 -- The casino net is read from my game record (it is already stored there), so nothing is counted twice. The ledger lives
--- in db.caught.ledger (local only, never sent). Every movement is a ledger entry with the balance after it, and a journal
+-- in the character's db.caught.ledger (Store.Character().caught; local only, never sent). Every movement is a ledger entry with the balance after it, and a journal
 -- line (AzeCaught journal), so any balance can be explained line by line (/gg caught wallet).
 -- Still bookkeeping only: no real gold is read or moved.
 --
@@ -40,12 +40,11 @@ Wallet.SECONDS_PER_DAY = 86400
 
 ---@return Ledger
 function Wallet.Ledger()
-    local database = addon.Store.db
-    database.caught = type(database.caught) == "table" and database.caught or {}
-    local ledger = database.caught.ledger
+    local caught = addon.AzeCaught.State()
+    local ledger = caught.ledger
     if type(ledger) ~= "table" then
         ledger = { earned = 0, spent = 0, entries = {} }
-        database.caught.ledger = ledger
+        caught.ledger = ledger
     end
     return ledger
 end
@@ -71,11 +70,10 @@ end
 ---@param myName string|nil
 ---@return integer
 function Wallet.PendingStake(myName)
-    local database = addon.Store.db
-    local ui = database and database.ui
+    local character = addon.Store.Character()
     local total = 0
     for _, key in ipairs({ "survivorPending", "dashPending" }) do
-        local pending = type(ui) == "table" and ui[key]
+        local pending = character[key]
         if type(pending) == "table" and pending.name == myName then
             total = total + (addon.Utility.SafeInteger(pending.c, 1, addon.Games.MAXIMUM_STAKE) or 0)
         end
@@ -194,12 +192,11 @@ function Wallet.DayOf(now) return math.floor((tonumber(now) or 0) / Wallet.SECON
 ---@param now integer
 ---@return CasinoDay
 function Wallet.CasinoDay(now)
-    local database = addon.Store.db
-    database.caught = type(database.caught) == "table" and database.caught or {}
-    local day, state = Wallet.DayOf(now), database.caught.casinoDay
+    local caught = addon.AzeCaught.State()
+    local day, state = Wallet.DayOf(now), caught.casinoDay
     if type(state) ~= "table" or state.d ~= day then
         state = { d = day, n = 0 }
-        database.caught.casinoDay = state
+        caught.casinoDay = state
     end
     return state
 end

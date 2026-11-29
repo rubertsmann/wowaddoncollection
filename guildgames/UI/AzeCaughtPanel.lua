@@ -1436,7 +1436,7 @@ function Panel.RefreshGuild()
         for _, row in ipairs(rows) do if row.nameRaw == selectedName then Panel.state.guildRow = row end end
         widgets.guildList:SetData(rows)
         widgets.guildEmpty:SetShown(#rows == 0)
-        local winner = addon.Model.CompanionWinner(addon.Store.db.games, addon.Games.PreviousPeriodKey(now), me())
+        local winner = addon.Model.CompanionWinner(addon.Games.StoredRecords(), addon.Games.PreviousPeriodKey(now), me())
         widgets.guildWinner:SetText(winner and Format(Text["Last week's best: {name} (TLevel {level})"], { name = winner.name, level = winner.peak }) or "")
         Panel.RefreshGuildPreview()
     end

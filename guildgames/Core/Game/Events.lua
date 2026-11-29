@@ -63,8 +63,9 @@ function onGameEvent.ADDON_LOADED(loadedAddonName)
 end
 
 function onGameEvent.PLAYER_LOGIN()
+    -- first: everything below reads the character's own state (the minimap badge too)
+    addon.Store.BindCharacter(addon.Api.GetPlayerInformation().name)
     addon.Log.Protected("window.minimap", "building the minimap button failed", addon.UI.BuildMinimapButton)
-    addon.Store.db.me = addon.Api.GetPlayerInformation().name
     addon.Store.CanonicalizeStoredNames()
     -- a survivor run left open by a /reload, logout or crash is lost (its stake was booked as pending at the start)
     if addon.Survivor.ResolvePending(addon.Utility.Now()) then
@@ -89,7 +90,8 @@ function onGameEvent.PLAYER_LOGIN()
         local myName = addon.Api.GetPlayerInformation().name
         if myName and myName ~= addon.Store.db.me then
             addon.Trace.System("warn", "identity changed after login", tostring(addon.Store.db.me) .. " -> " .. myName)
-            addon.Store.db.me = myName
+            if addon.Store.db.me then addon.Store.RenameCharacter(addon.Store.db.me, myName) end
+            if addon.Store.db.me ~= myName then addon.Store.BindCharacter(myName) end
             addon.Communication.canonicalNameVersion = nil
             addon.Communication.CanonicalizeStoredNames()
         end

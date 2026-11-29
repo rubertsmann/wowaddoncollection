@@ -123,7 +123,7 @@ return {
 
     ["roster: one-companion data moves to the roster; the active keeps its state and the arena progress per NPC"] = function(harness)
         local addon = harness.addon({ now = NOW })
-        local loaded = addon.Store.Init({ schema = 2, games = {}, me = ME, caught = {
+        local loaded, _, whole = harness.load(addon, { schema = 2, games = {}, me = ME, caught = {
             collection = {
                 [4711] = { n = "Wolf", lvl = 5, cls = "normal", disp = 0, seen = NOW, caught = 2 },
                 [555] = { n = "Bear", lvl = 9, cls = "elite", disp = 0, seen = NOW, caught = 1 },
@@ -135,7 +135,7 @@ return {
             arena = { npcs = { [4711] = { xp = 120, w = 3, l = 1, tr = { atk = 2 } }, [555] = { xp = 60, w = 1, l = 0, tr = { def = 1 } } },
                 training = { stat = "spd", npc = 4711, done = 900 } },
         } })
-        harness.equal(loaded.schema, addon.Store.SCHEMA)
+        harness.equal(whole.schema, addon.Store.SCHEMA)
         local caught = loaded.caught
         harness.equal(addon.Utility.Count(caught.roster), 3, "two wolves and a bear")
         local active = caught.active
@@ -153,7 +153,7 @@ return {
         harness.equal(bear.ar.xp, 60); harness.equal(bear.ar.tr.def, 1)
         harness.equal(caught.arena.npcs, nil)
         -- loading the moved data again changes nothing
-        local again = harness.addon({ now = NOW }).Store.Init(addon.Utility.DeepCopy(loaded))
+        local again = harness.load(harness.addon({ now = NOW }), addon.Utility.DeepCopy(whole), ME)
         harness.equal(addon.Utility.Count(again.caught.roster), 3, "nothing duplicated")
         harness.equal(again.caught.active.uid, active.uid)
     end,
@@ -162,7 +162,7 @@ return {
         local addon = harness.addon({ now = NOW })
         local outdated = { name = "B-R", rev = 1, total = { won = 0, lost = 0, wins = 0, losses = 0 }, weeks = {}, recent = {},
             arena = { ch = { ["B-R#1"] = { to = ME, at = 1, wg = 0, f = { npc = 6500 } } } } }
-        local loaded = addon.Store.Init({ schema = 2, games = { ["B-R"] = outdated }, me = ME, caught = {
+        local loaded, _, whole = harness.load(addon, { schema = 2, games = { ["B-R"] = outdated }, me = ME, caught = {
             collection = {
                 [6500] = { n = "Saur", lvl = 55, cls = "elite", disp = 0, seen = NOW, caught = 1 },
                 [99] = { n = "Rat", lvl = 1, cls = "normal", disp = 0, seen = NOW, caught = 2 },
@@ -172,7 +172,7 @@ return {
             activeSeconds = 500,
             arena = { npcs = { [6500] = { xp = 40, w = 1, l = 0, tr = { atk = 10, def = 1 } } } },
         } })
-        harness.equal(loaded.games["B-R"].arena, nil, "the outdated arena section was dropped (and journaled)")
+        harness.equal(whole.games["B-R"].arena, nil, "the outdated arena section was dropped (and journaled)")
         local caught = loaded.caught
         harness.equal(addon.Utility.Count(caught.roster), 3, "the saur and two rats")
         harness.equal(caught.collection[6500].caught, 1); harness.equal(caught.collection[99].caught, 2)
@@ -207,7 +207,7 @@ return {
         harness.equal(AzeCaught.State().collection[6500].cnt, 3, "the history stays")
         harness.equal(addon.Utility.Count(AzeCaught.State().roster), 2)
         harness.equal(select(2, AzeCaught.Restore(code, NOW)), "used", "once per character")
-        local again = harness.addon({ now = NOW }).Store.Init({ schema = 3, games = {}, me = ME,
+        local again = harness.load(harness.addon({ now = NOW }), { schema = 3, games = {}, me = ME,
             caught = addon.Utility.DeepCopy(AzeCaught.State()) })
         harness.equal(again.caught.active.uid, saur.uid); harness.equal(again.caught.active.ar.tr.atk, 10)
         harness.equal(again.caught.collection[6500].caught, 1)
@@ -231,7 +231,7 @@ return {
             u3 = { npc = 4711, hearts = "x" },
             bogus = { npc = 4711, hearts = 0, fedStreak = 0, careStreak = 0, hunger = 50, thirst = 50, affection = 50, energy = 50 },
         }
-        local loaded = addon.Store.Init({ schema = 3, games = {}, me = ME, caught = {
+        local loaded = harness.load(addon, { schema = 3, games = {}, me = ME, caught = {
             collection = { [4711] = { n = "Wolf", lvl = 5, cls = "normal", disp = 0, seen = NOW, caught = 9 } },
             roster = roster, activeID = "u7", nextID = 3 } })
         local caught = loaded.caught
@@ -297,7 +297,7 @@ return {
         -- kept over a reload, garbage dropped
         local entry = AzeCaught.State().collection[1564]
         entry.sx[777] = 9; entry.sx.x = 2
-        AzeCaught.SanitizePersisted(addon.Store.db)
+        AzeCaught.SanitizePersisted(addon.Store.Character(), addon.Store.db.me)
         entry = AzeCaught.State().collection[1564]
         harness.equal(entry.sx[4461], 2); harness.equal(entry.sx[4462], 3)
         harness.equal(entry.sx[777], nil); harness.equal(entry.sx.x, nil)
@@ -350,11 +350,11 @@ return {
         -- the stored look survives a reload (the load sanitizer); one without a look still takes the NPC's
         local other = catch(addon, 555, 2).uid
         AzeCaught.State().collection[555].disp = 300
-        harness.equal(AzeCaught.SanitizePersisted(addon.Store.db), 0, "clean data needs no repair")
+        harness.equal(AzeCaught.SanitizePersisted(addon.Store.Character(), addon.Store.db.me), 0, "clean data needs no repair")
         harness.equal(AzeCaught.Companion(uid).disp, 7198, "kept over a reload")
         harness.equal(AzeCaught.Companion(other).disp, 300)
         AzeCaught.Companion(uid).disp = "garbage"
-        AzeCaught.SanitizePersisted(addon.Store.db)
+        AzeCaught.SanitizePersisted(addon.Store.Character(), addon.Store.db.me)
         harness.equal(AzeCaught.Companion(uid).disp, 0, "a broken look falls back to the NPC's (unknown here)")
         addon.Store.db.readonly = true
         harness.equal(AzeCaught.SetDisplay(uid, 7197), false, "read-only data stays untouched")
