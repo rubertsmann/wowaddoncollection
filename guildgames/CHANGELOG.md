@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.18.1 (2026-11-29, protocol 1.10, schema 3, LibGuildSync MINOR 6)
+- Fixed: the AZEcaught options page (rope icon and minimal view settings) no longer opens with empty labels and values until you click something (B007).
+
 ## 0.18.0 (2026-11-29, protocol 1.10, schema 3, LibGuildSync MINOR 6)
 - Fixed: a Magic Trap can no longer catch the same enemy a second time a minute after the first catch (B005). Only the catch items button reached the trap, and it already hid itself for that enemy, so this could not happen in play.
 - Every Magic Trap's text now says it never catches a world boss (before, only the Rare Magic Trap said so).

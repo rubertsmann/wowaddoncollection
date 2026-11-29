@@ -1,3 +1,9 @@
+# GuildGames 0.18.1
+
+Fixed: the AZEcaught options page (Options > AddOns, the rope icon and minimal view settings) sometimes opened
+with empty buttons and values until you clicked something. It now shows your settings straight away. Updating is
+optional; nothing changes in how GuildGames talks to other players.
+
 # GuildGames 0.18.0
 
 New item: the Final Trap (9999 gold, you can own one at a time). It catches any enemy at once, even a world boss, and
