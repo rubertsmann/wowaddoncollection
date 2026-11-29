@@ -151,10 +151,10 @@ end
 ---@param snapshot UnitSnapshot|nil
 ---@return string|nil
 function CatchItems.Refusal(item, snapshot)
-    if item.kind == "trap" and snapshot and not Items.TrapAllows(item, snapshot.classification) then
-        return Text["This trap is too weak for this enemy."]
-    end
-    return nil
+    if item.kind ~= "trap" or not snapshot then return nil end
+    local refusal = Items.TrapRefusal(item, { classification = snapshot.classification, faction = snapshot.faction,
+        myFaction = Api.PlayerFaction() })
+    return refusal and addon.Catcher.TrapRefusalText(refusal) or nil
 end
 
 -- Where the holder goes: right of the target's rope icon, else where that icon would be (the target frame or the

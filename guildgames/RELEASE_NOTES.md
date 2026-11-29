@@ -1,3 +1,14 @@
+# GuildGames 0.18.0
+
+New item: the Final Trap (9999 gold, you can own one at a time). It catches any enemy at once, even a world boss, and
+the enemy does not have to be fighting you. It never works on an NPC of your own faction, and like every trap it does
+not work in dungeons or raids. Every account can get one Final Trap for free, once: type /gg gift.
+
+Fixed: friendly NPCs could be targeted by the rope and the traps; only enemies can be caught now. A trap can no longer
+catch the same enemy a second time. The texts of all Magic Traps now say that they never catch a world boss.
+
+No need for the whole guild to update at the same time: nothing changes in what is sent to the guild.
+
 # GuildGames 0.17.0
 
 New game: Survivor Dash. Run with your companion down three lanes, seen from behind: switch lanes, jump, roll under

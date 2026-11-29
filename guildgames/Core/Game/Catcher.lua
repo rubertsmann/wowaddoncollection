@@ -326,6 +326,7 @@ end
 ---@return string
 local function trapRefusalText(reason)
     if reason == "tier" then return Text["This trap is too weak for this enemy."] end
+    if reason == "faction" then return Text["This trap does not work on your own faction."] end
     if reason == "none" then return Text["You have none of these left."] end
     if reason == "readonly" then return Text["Saved data is read-only in this session."] end
     if reason == "instance" then return Text["Catching does not work in dungeons and raids."] end
@@ -361,7 +362,7 @@ function Catcher.UseTrap(unit, itemID)
     local ok, result = addon.Items.Use(itemID, { myName = me(), now = now(), clock = Api.Clock(),
         target = { guid = snapshot.guid, health = snapshot.health, name = snapshot.name, level = snapshot.level,
             classification = snapshot.classification, display = display, tapDenied = snapshot.tapDenied, fighting = snapshot.fighting,
-            map = Api.PlayerMapID() } })
+            faction = snapshot.faction, myFaction = Api.PlayerFaction(), map = Api.PlayerMapID() } })
     if not ok then return refuse(result, { reason = result, unit = unit, item = itemID }) end
     local item = addon.Items.Get(itemID)
     local npcName = addon.Utility.ChatSafe(snapshot.name or "?")
@@ -1683,6 +1684,23 @@ function commands.arena(arguments)
     addon.AzeCaughtPanel.SelectView("arena")
 end
 addon.SlashCommands.arena = function(arguments) commands.arena(arguments) end
+
+-- /gg gift: one Final Trap, once per account.
+addon.SlashCommands.gift = function()
+    local count, reason = addon.Items.ClaimGift("trapFinal")
+    local name = addon.Items.Get("trapFinal").name
+    if count then
+        addon.Print("|cff66ff66" .. Format(Text["A gift: you got a {item}. Find it in the Inventory and at your target."], { item = name }) .. "|r")
+        Api.PlaySound(Api.SoundKitFor({ "UI_EPICLOOT_TOAST", "LOOTWINDOWCOINSOUND", "IG_QUEST_LIST_COMPLETE" }))
+        addon.Events.Fire("ITEMS_CHANGED")
+    elseif reason == "claimed" then
+        addon.Print(Text["This gift was already claimed on this account."])
+    elseif reason == "owned" then
+        addon.Print(Format(Text["You already have a {item}: use it first, the gift stays for later."], { item = name }))
+    elseif reason == "readonly" then
+        addon.Print(Text["Saved data is read-only in this session."])
+    end
+end
 
 -- /gg caught name <text>: the nickname of the active companion (once per companion)
 function commands.name(arguments)

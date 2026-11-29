@@ -7,3 +7,5 @@ One row per bug. Status: reported, confirmed, fixing, verifying, fixed, wontfix,
 | B001 | Magic trap used up without a message | S2 | reported | 0.15.x (seen while verifying 034) | - | [B001-magic-trap-used-up-without-a-message](B001-magic-trap-used-up-without-a-message/bug.md) |
 | B002 | Big creatures cut off at the right edge | S3 | reported | 0.15.x (seen while verifying 043) | - | [B002-big-creatures-cut-off-at-the-right-edge](B002-big-creatures-cut-off-at-the-right-edge/bug.md) |
 | B004 | Companion model switches between male and female | S3 | verifying | 0.15.1 (dev) | 0.16.0 | [B004-companion-model-switches-between-male-and-female](B004-companion-model-switches-between-male-and-female/bug.md) |
+| B005 | Trap can catch the same NPC again after a minute | S3 | verifying | 0.17.0 (code review) | 0.18.0 | [B005-trap-can-catch-the-same-npc-again-after-a-minute](B005-trap-can-catch-the-same-npc-again-after-a-minute/bug.md) |
+| B006 | Units you cannot attack count as hostile | S2 | verifying | 0.17.0 (feature 058 check) | 0.18.0 | [B006-units-you-cannot-attack-count-as-hostile](B006-units-you-cannot-attack-count-as-hostile/bug.md) |

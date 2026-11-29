@@ -28,3 +28,4 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 053 | Sleeping interrupts a running training | done | GuildGames 0.15.0 (protocol 1.9, schema 3) | - | [053-sleeping-interrupts-a-running-training](053-sleeping-interrupts-a-running-training/spec.md) |
 | 056 | Survivor Dash (lane runner from behind) | verifying (built on branch feature/survivor-dash, in-game check next) | - | - | [056-survivor-dash-lane-runner-from-behind](056-survivor-dash-lane-runner-from-behind/spec.md) |
 | 057 | Shared model view | done | GuildGames 0.16.1 (protocol 1.9, schema 3) | fb087df | [057-shared-model-view](057-shared-model-view/spec.md) |
+| 058 | Final Trap | verifying (offline green, town check done; icon, gift and friendly-NPC refusal in game open) | GuildGames 0.18.0 (protocol 1.10, schema 3) | - | [058-final-trap](058-final-trap/spec.md) |

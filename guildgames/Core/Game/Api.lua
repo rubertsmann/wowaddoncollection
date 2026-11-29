@@ -136,6 +136,7 @@ end
 ---@field dead boolean|nil nil when hidden
 ---@field tapDenied boolean|nil nil when the client does not say
 ---@field fighting boolean|nil the unit has me on its threat list; nil when the client does not say
+---@field faction string|nil "Alliance", "Horde", "Neutral" (UnitFactionGroup, English token); nil for most monsters
 
 ---@param func function|nil
 ---@param ... any
@@ -167,14 +168,21 @@ function Api.UnitSnapshot(unit)
         local health, healthMaximum = read(UnitHealth, unit), read(UnitHealthMax, unit)
         local level = read(UnitLevel, unit)
         if type(level) == "number" and level < 0 then level = Api.PlayerLevel() + 10 end
-        local canAttack = read(UnitCanAttack, "player", unit)
+        -- UnitCanAttack answers 1/nil here: nil after a successful call is "cannot attack"; only a secret is unknown
+        local canAttack
+        if UnitCanAttack then
+            local okAttack, answer = pcall(UnitCanAttack, "player", unit)
+            local isSecret = rawget(_G, "issecretvalue")
+            if okAttack and not (isSecret and isSecret(answer)) then canAttack = answer and true or false end
+        end
         local name = read(UnitName, unit)
         local classification = read(UnitClassification, unit)
-        return { guid = guid, npc = addon.AzeCaught.NpcIDFromGuid(guid), name = type(name) == "string" and name or nil,
+        local faction = read(UnitFactionGroup, unit)
+        return { faction = type(faction) == "string" and faction ~= "" and faction or nil, guid = guid, npc = addon.AzeCaught.NpcIDFromGuid(guid), name = type(name) == "string" and name or nil,
             level = type(level) == "number" and level or nil,
             classification = type(classification) == "string" and classification or "normal",
             health = (type(health) == "number" and type(healthMaximum) == "number" and healthMaximum > 0) and health / healthMaximum or nil,
-            hostile = canAttack ~= nil and (canAttack and true or false) or nil, dead = Api.IsDead(unit),
+            hostile = canAttack, dead = Api.IsDead(unit),
             tapDenied = Api.IsTapDenied(unit), fighting = Api.IsFightingMe(unit) }
     end)
     if not ok then
@@ -186,6 +194,13 @@ end
 
 -- The uiMapID the player stands in, or nil when the client does not say (no C_Map, a loading screen, a secret).
 ---@return integer|nil
+-- My faction as the client's English token ("Alliance", "Horde", "Neutral" for an unchosen Pandaren), nil when unknown.
+---@return string|nil
+function Api.PlayerFaction()
+    local faction = read(UnitFactionGroup, "player")
+    return type(faction) == "string" and faction ~= "" and faction or nil
+end
+
 function Api.PlayerMapID()
     local mapApi = C_Map
     local mapID = read(mapApi and mapApi.GetBestMapForUnit, "player")

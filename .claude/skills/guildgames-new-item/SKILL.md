@@ -14,7 +14,8 @@ checks every entry, so a finished item is one whose tests pass.
 - Group: an existing `Items.GROUPS` id [`catch`] or a new group (name EN + DE).
 - Kind: `booster` (timed, global) | `trap` (instant on the target) | a new kind (say what it does and on what).
 - Price in gold (see the economy table below).
-- Kind fields: booster `duration` seconds and `boost` (what it boosts); trap `tier` (`normal` | `elite` | `rare`).
+- Kind fields: booster `duration` seconds and `boost` (what it boosts); trap `tier` (`normal` | `elite` | `rare` | `worldboss`), optional `noFight`,
+  `otherFaction`.
 - Icon: an `Interface\Icons\...` path that exists in WoW Forever (ask the user to check in game when unsure).
 - One-line effect text (EN + DE); `{seconds}` is replaced by the duration.
 
@@ -51,6 +52,7 @@ feature: use the `feature-workflow` skill (spec, log, verify) around these steps
 | Food / water | 50s / 25s per use |
 | Delicious Meat | 50g: 20 s of sure catches (normal rewards still paid) |
 | Magic Trap / Elite / Rare | 500g / 1000g / 1500g: one catch without a fight (reward of a best-moment catch) |
+| Final Trap | 9999g, one owned: any rank incl. world bosses, no fight needed, never the own faction; `/gg gift` once per account |
 
 An item must not earn more on average than it costs (example: a booster that doubles rewards for 60 s costs more than
 the rewards a fast player catches in 60 s).

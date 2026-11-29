@@ -582,6 +582,27 @@ return {
                             harness.truthy(CatchItems.widgets.clock:IsShown(), "the boost clock")
                             harness.equal(CatchItems.widgets.clock.count:GetText(), "20")
                             harness.equal(CatchItems.widgets.bag:IsShown(), false, "no items left: only the clock")
+                            -- /gg gift: one Final Trap; on a world boss of my own faction it is greyed out, of the other caught
+                            local savedFaction = Api.PlayerFaction
+                            Api.PlayerFaction = function() return "Alliance" end
+                            harness.truthy(pcall(addon.SlashCommands.gift), "/gg gift")
+                            harness.equal(Items.Count("trapFinal"), 1, "the gift")
+                            harness.truthy(pcall(addon.SlashCommands.gift), "/gg gift again")
+                            harness.equal(Items.Count("trapFinal"), 1, "only once")
+                            foeTarget.guid, foeTarget.npc, foeTarget.classification = "Creature-0-1-2-3-4713-AB", 4713, "worldboss"
+                            foeTarget.faction, foeTarget.fighting = "Alliance", false
+                            harness.truthy(pcall(Catcher.RefreshIcons))
+                            harness.truthy(pcall(CatchItems.Toggle))
+                            harness.equal(CatchItems.widgets.itemButtons[1].itemID, "trapFinal")
+                            harness.truthy(CatchItems.widgets.itemButtons[1].refusal, "greyed out on my own faction")
+                            harness.equal(CatchItems.UseItem("trapFinal"), false, "and refused")
+                            foeTarget.faction = "Horde"
+                            harness.truthy(pcall(Catcher.RefreshIcons))
+                            harness.truthy(CatchItems.UseItem("trapFinal"), "a world boss of the other faction, not fighting me")
+                            harness.equal(Items.Count("trapFinal"), 0)
+                            Api.PlayerFaction = savedFaction
+                            foeTarget.faction, foeTarget.fighting, foeTarget.classification = nil, nil, "normal"
+                            foeTarget.guid, foeTarget.npc = "Creature-0-1-2-3-4712-AB", 4712
                             -- target frame mode: the weak target's icon is at the target frame, nameplate icons are hidden
                             local savedTargetFrame = rawget(_G, "TargetFrame")
                             rawset(_G, "TargetFrame", stub())
@@ -977,6 +998,31 @@ return {
         harness.equal(snapshot.health, nil, "a secret health is unknown, not a number")
         harness.equal(snapshot.dead, nil); harness.equal(snapshot.name, nil); harness.equal(snapshot.level, nil)
         harness.equal(snapshot.classification, "normal")
+        harness.equal(snapshot.hostile, nil, "a secret attackability is unknown")
+    end,
+
+    -- UnitCanAttack answers 1/nil on this client: nil is "cannot attack", not unknown
+    ["load: a unit I cannot attack is not hostile (UnitCanAttack returns nil)"] = function(harness)
+        local addon = harness.addon({ now = 1794873600 })
+        local answer
+        local saved = {}
+        local globals = { UnitExists = function() return true end, UnitGUID = function() return "Creature-0-1-2-3-4711-AB" end,
+            UnitCanAttack = function() return answer end, UnitFactionGroup = function() return "Horde", "Horde" end }
+        for key, value in pairs(globals) do saved[key] = _G[key]; _G[key] = value end
+        local results = {}
+        local ok, problem = pcall(function()
+            assert(loadfile("Core/Game/Api.lua"))("GuildGames", addon)
+            for index, value in ipairs({ false, 1, true }) do
+                answer = value or nil
+                results[index] = addon.Api.UnitSnapshot("target")
+            end
+        end)
+        for key in pairs(globals) do _G[key] = saved[key] end
+        harness.truthy(ok, tostring(problem))
+        harness.equal(results[1].hostile, false, "nil: cannot attack")
+        harness.equal(results[2].hostile, true, "1: can attack")
+        harness.equal(results[3].hostile, true)
+        harness.equal(results[1].faction, "Horde")
     end,
 
     -- the catch dump: every readable unit value; secrets, missing functions and errors are named

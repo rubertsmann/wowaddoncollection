@@ -28,9 +28,9 @@ Items.GROUPS = {
     { id = "games", name = Text["Games"] },
 }
 
--- trap tiers: a trap catches NPCs whose classification rank is at most its tier's rank; world bosses have no rank
-Items.TIER_RANK = { normal = 1, elite = 2, rare = 3 }
-Items.CLASS_RANK = { normal = 1, elite = 2, rare = 3, rareelite = 3 }
+-- trap tiers: a trap catches NPCs whose classification rank is at most its tier's rank
+Items.TIER_RANK = { normal = 1, elite = 2, rare = 3, worldboss = 4 }
+Items.CLASS_RANK = { normal = 1, elite = 2, rare = 3, rareelite = 3, worldboss = 4 }
 
 ---@class ItemDefinition
 ---@field id string stable, stored in SavedVariables
@@ -42,7 +42,9 @@ Items.CLASS_RANK = { normal = 1, elite = 2, rare = 3, rareelite = 3 }
 ---@field effect string display text of what it does ({seconds} is the duration)
 ---@field duration? integer booster: seconds the boost lasts
 ---@field boost? "catch"|"care" booster: what it boosts ("catch": every catch roll succeeds; "care": the needs don't drop)
----@field tier? "normal"|"elite"|"rare" trap: the highest classification it catches
+---@field tier? "normal"|"elite"|"rare"|"worldboss" trap: the highest classification it catches
+---@field noFight? boolean trap: the NPC need not be fighting me
+---@field otherFaction? boolean trap: never an NPC of my own faction
 ---@field stack? integer most a player can own (default MAXIMUM_STACK)
 ---@field charm? "reward"|"best"|"second"|"lure" charm: what the equipped charm changes
 ---@field value? number charm: its strength (reward/lure factor, best-moment health, extra throws)
@@ -59,13 +61,17 @@ Items.CATALOG = {
       effect = Text["Every catch roll succeeds for {seconds} seconds."] },
     { id = "trap", group = "catch", kind = "trap", tier = "normal", price = 500 * 10000,
       icon = "Interface\\Icons\\Ability_Ensnare", name = Text["Magic Trap"],
-      effect = Text["Catches a normal enemy at once, without a fight."] },
+      effect = Text["Catches a normal enemy at once, without a fight. Never a world boss."] },
     { id = "trapElite", group = "catch", kind = "trap", tier = "elite", price = 1000 * 10000,
       icon = "Interface\\Icons\\Spell_Frost_ChainsOfIce", name = Text["Elite Magic Trap"],
-      effect = Text["Catches a normal or elite enemy at once, without a fight."] },
+      effect = Text["Catches a normal or elite enemy at once, without a fight. Never a world boss."] },
     { id = "trapRare", group = "catch", kind = "trap", tier = "rare", price = 1500 * 10000,
       icon = "Interface\\Icons\\Spell_Shadow_ShadowWordDominate", name = Text["Rare Magic Trap"],
       effect = Text["Catches a normal, elite or rare enemy at once, without a fight. Never a world boss."] },
+    { id = "trapFinal", group = "catch", kind = "trap", tier = "worldboss", noFight = true, otherFaction = true, stack = 1,
+      price = 9999 * 10000,
+      icon = "Interface\\Icons\\Spell_Shadow_SoulGem", name = Text["Final Trap"],
+      effect = Text["Catches any enemy at once, even a world boss, also one that is not fighting you. Never one of your own faction."] },
     { id = "charmLuck", group = "charms", kind = "charm", charm = "reward", value = 1.10, stack = 1, price = 300 * 10000,
       icon = "Interface\\Icons\\INV_Misc_Rune_07", name = Text["Lucky Charm"],
       effect = Text["Equipped: catch rewards +10%."] },
@@ -304,6 +310,51 @@ function Items.TrapAllows(item, classification)
     return item.kind == "trap" and rank ~= nil and rank <= (Items.TIER_RANK[item.tier] or 0)
 end
 
+-- Why trap `item` cannot catch `target` for what the NPC is: "tier" (too weak) or "faction" (an `otherFaction` trap on an
+-- NPC of my own faction, or my faction unknown), else nil. An NPC without a faction or a neutral one is not mine.
+---@param item ItemDefinition
+---@param target ThrowTarget with faction (the NPC's) and myFaction (the client's English tokens, nil when unknown)
+---@return "tier"|"faction"|nil
+function Items.TrapRefusal(item, target)
+    if not Items.TrapAllows(item, target.classification) then return "tier" end
+    if item.otherFaction and (type(target.myFaction) ~= "string" or target.faction == target.myFaction) then return "faction" end
+    return nil
+end
+
+------------------------------------------------------------------ gifts
+
+-- Items a command gives once per account (SavedVariables are account-wide): id -> true.
+Items.GIFTS = { trapFinal = true }
+
+---@return table<string, boolean>
+function Items.Gifts()
+    local caught = addon.AzeCaught.State()
+    if type(caught.gifts) ~= "table" then caught.gifts = {} end
+    return caught.gifts
+end
+
+-- Gives the gift `id` once. Returns the new count, or nil and why: "unknown" (not a gift), "readonly", "claimed",
+-- "owned" (one is owned already: the gift is kept for later).
+---@param id string
+---@return integer|nil count
+---@return string|nil reason
+function Items.ClaimGift(id)
+    local function refuse(reason)
+        addon.AzeCaught.Journal("DEBUG", "item.gift", "a gift was refused", { item = tostring(id), reason = reason })
+        return nil, reason
+    end
+    local item = byID[id]
+    if not (item and Items.GIFTS[id]) then return refuse("unknown") end
+    if addon.Store.db.readonly then return refuse("readonly") end
+    if Items.Gifts()[id] then return refuse("claimed") end
+    if Items.Count(id) >= (item.stack or Items.MAXIMUM_STACK) then return refuse("owned") end
+    Items.Gifts()[id] = true
+    local inventory = Items.Inventory()
+    inventory[id] = Items.Count(id) + 1
+    addon.AzeCaught.Journal("INFORMATION", "item.gift", "a gift was claimed", { item = id, count = inventory[id] })
+    return inventory[id]
+end
+
 ---@class ItemUseContext
 ---@field myName string|nil
 ---@field now integer server time
@@ -380,7 +431,7 @@ end
 
 ------------------------------------------------------------------ saved data
 
--- Re-validates db.caught.items, boosts, equipped and arenaBuffs (SavedVariables are untrusted on load): unknown ids and bad counts
+-- Re-validates db.caught.items, boosts, equipped, arenaBuffs and gifts (SavedVariables are untrusted on load): unknown ids and bad counts
 -- are dropped, counts kept within 1..MAXIMUM_STACK. Returns true when something had to be repaired.
 ---@param caught table db.caught
 ---@return boolean repaired
@@ -421,6 +472,14 @@ function Items.SanitizePersisted(caught)
         end
         if type(caught.arenaBuffs) ~= "table" then repaired = true end
         caught.arenaBuffs = clean
+    end
+    if caught.gifts ~= nil then
+        local clean = {}
+        for id, claimed in pairs(type(caught.gifts) == "table" and caught.gifts or {}) do
+            if Items.GIFTS[id] and claimed == true then clean[id] = true else repaired = true end
+        end
+        if type(caught.gifts) ~= "table" then repaired = true end
+        caught.gifts = clean
     end
     return repaired
 end

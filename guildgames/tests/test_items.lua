@@ -18,7 +18,8 @@ local function constant(value) return function() return value end end
 local function target(options)
     options = options or {}
     return { guid = options.guid or GUID, health = options.health == nil and 1 or options.health, name = "Wolf", level = 10,
-        classification = options.cls or "normal", tapDenied = options.tapDenied, fighting = options.fighting }
+        classification = options.cls or "normal", tapDenied = options.tapDenied, fighting = options.fighting,
+        faction = options.faction, myFaction = options.myFaction == nil and "Alliance" or options.myFaction or nil }
 end
 
 local function slurp(path)
@@ -155,10 +156,82 @@ return {
         harness.truthy(result.companion, "the first catch became the companion")
         harness.equal(select(2, use("trap")), "rolled", "a trapped NPC cannot be trapped again")
         harness.equal(select(2, AzeCaught.Throw(target({ health = 0.2 }), 10, 105, NOW)), "rolled", "nor roped")
+        AzeCaught.ExpireThrows(100 + 61)   -- the rolled mark is forgotten, the NPC is still alive and fighting
+        inventory.trap = 1
+        harness.equal(select(2, Items.Use("trap", { myName = ME, now = NOW, clock = 161, target = target() })), "rolled",
+            "still not trapped again a minute later")
+        harness.equal(Items.Count("trap"), 1)
         harness.truthy(Items.TrapAllows(Items.Get("trapElite"), "elite")); harness.truthy(not Items.TrapAllows(Items.Get("trapElite"), "rare"))
         harness.truthy(Items.TrapAllows(Items.Get("trapRare"), "rareelite"))
         harness.truthy(Items.TrapAllows(Items.Get("trapRare"), "normal"))
         harness.truthy(not Items.TrapAllows(Items.Get("meat"), "normal"), "only traps trap")
+    end,
+
+    ["items: the Final Trap catches world bosses without a fight, never the own faction"] = function(harness)
+        local addon = fresh(harness)
+        local Items = addon.Items
+        local final = Items.Get("trapFinal")
+        harness.truthy(final and final.kind == "trap" and final.stack == 1 and final.price == 9999 * 10000, "the entry")
+        for _, cls in ipairs({ "normal", "elite", "rare", "rareelite", "worldboss", "trivial" }) do
+            harness.truthy(Items.TrapAllows(final, cls), "final catches " .. cls)
+        end
+        for _, id in ipairs({ "trap", "trapElite", "trapRare" }) do
+            harness.truthy(not Items.TrapAllows(Items.Get(id), "worldboss"), id .. " still refuses a world boss")
+        end
+        harness.equal(Items.TrapRefusal(final, target({ faction = "Alliance" })), "faction", "my own faction")
+        harness.equal(Items.TrapRefusal(final, target({ faction = "Horde" })), nil, "the other faction")
+        harness.equal(Items.TrapRefusal(final, target({ faction = "Neutral" })), nil, "neutral")
+        harness.equal(Items.TrapRefusal(final, target()), nil, "no faction (a monster)")
+        harness.equal(Items.TrapRefusal(final, target({ myFaction = false })), "faction", "my faction unreadable")
+        harness.equal(Items.TrapRefusal(Items.Get("trap"), target({ myFaction = false })), nil, "other traps ignore factions")
+        harness.equal(Items.TrapRefusal(Items.Get("trap"), target({ faction = "Alliance" })), nil)
+        harness.equal(Items.TrapRefusal(Items.Get("trapRare"), target({ cls = "worldboss" })), "tier")
+
+        local inventory = Items.Inventory()
+        inventory.trapFinal, inventory.trap = 1, 1
+        local function use(id, options, guid)
+            options = options or {}
+            options.guid = guid
+            return Items.Use(id, { myName = ME, now = NOW, clock = 100, target = target(options) })
+        end
+        harness.equal(select(2, use("trap", { fighting = false })), "nofight", "the Magic Trap still needs a fight")
+        harness.equal(select(2, use("trapFinal", { cls = "worldboss", faction = "Alliance" })), "faction")
+        harness.equal(select(2, use("trapFinal", { cls = "worldboss", tapDenied = true })), "tapped")
+        harness.equal(select(2, use("trapFinal", { cls = "worldboss", health = 0 })), "dead")
+        harness.equal(select(2, use("trapFinal", { faction = "Horde" }, "Player-1-0001")), "unknown", "never a player")
+        harness.equal(Items.Count("trapFinal"), 1, "every refusal kept it")
+        local ok, result = use("trapFinal", { cls = "worldboss", fighting = false, faction = "Horde" })
+        harness.truthy(ok and result.caught and result.trap == "trapFinal", "a world boss, not fighting, other faction")
+        harness.equal(Items.Count("trapFinal"), 0)
+        harness.equal(result.reward, addon.AzeCaught.Reward(addon.AzeCaught.Chance(addon.AzeCaught.BEST_HEALTH, "worldboss").chance))
+    end,
+
+    ["items: the gift gives one Final Trap once per account, not while one is owned, not read-only"] = function(harness)
+        local addon = fresh(harness)
+        local Items = addon.Items
+        Items.Inventory().trapFinal = 1
+        harness.equal(select(2, Items.ClaimGift("trapFinal")), "owned", "already owns one")
+        Items.Inventory().trapFinal = nil
+        addon.Store.db.readonly = true
+        harness.equal(select(2, Items.ClaimGift("trapFinal")), "readonly")
+        addon.Store.db.readonly = nil
+        harness.equal(Items.ClaimGift("trapFinal"), 1, "the refusals did not use the gift up")
+        harness.equal(Items.Count("trapFinal"), 1)
+        Items.Inventory().trapFinal = nil
+        harness.equal(select(2, Items.ClaimGift("trapFinal")), "claimed", "once")
+        harness.equal(Items.Count("trapFinal"), 0)
+        harness.equal(select(2, Items.ClaimGift("meat")), "unknown", "only listed gifts")
+        local caught = addon.AzeCaught.State()
+        caught.gifts = { trapFinal = true, meat = true, nope = true, [3] = true }
+        Items.SanitizePersisted(caught)
+        harness.equal(caught.gifts.trapFinal, true); harness.equal(caught.gifts.meat, nil); harness.equal(caught.gifts.nope, nil)
+        caught.gifts = { trapFinal = "yes" }
+        harness.truthy(Items.SanitizePersisted(caught), "repaired")
+        harness.equal(caught.gifts.trapFinal, nil)
+        caught.gifts = "x"
+        Items.SanitizePersisted(caught)
+        harness.equal(type(caught.gifts), "table")
+        harness.truthy(not Items.SanitizePersisted(caught), "clean gifts need no repair")
     end,
 
     ["items: saved items and boosts are sanitized (unknown ids, bad counts, capped stacks)"] = function(harness)

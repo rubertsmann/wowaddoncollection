@@ -67,7 +67,9 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   - **Shop** and **Inventory** tabs: buy items with the money pool, see and use what you own. Catch items:
     **Delicious Meat** (50g: every catch roll succeeds for 20 seconds, everywhere; a small clock shows the seconds
     left), **Magic Trap** (500g: catches a normal enemy at once, at any health, without a fight), **Elite Magic Trap**
-    (1000g: normal or elite) and **Rare Magic Trap** (1500g: normal, elite, rare or rare elite; never a world boss).
+    (1000g: normal or elite) and **Rare Magic Trap** (1500g: normal, elite, rare or rare elite); none of these catches a
+    world boss. The **Final Trap** (9999g, one owned at most) catches any enemy, world bosses too, also one that is not
+    fighting you, but never an NPC of your own faction. `/gg gift` gives one Final Trap, once per account.
     - **Charms** (300g each, owned once): one charm slot in the Inventory (Equip / Take off, free). **Lucky Charm**
       (catch rewards +10%), **Steady Hand** (the best moment starts at 13% health instead of 10%), **Second Chance** (when the
       rope slips off because the enemy died too late, you can throw once more at it), **Rare Lure** (elite and rare catches pay +25%).

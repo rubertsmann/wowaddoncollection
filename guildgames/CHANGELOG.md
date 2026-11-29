@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.0 (2026-11-29, protocol 1.10, schema 3, LibGuildSync MINOR 6)
+- Fixed: a Magic Trap can no longer catch the same enemy a second time a minute after the first catch (B005). Only the catch items button reached the trap, and it already hid itself for that enemy, so this could not happen in play.
+- Every Magic Trap's text now says it never catches a world boss (before, only the Rare Magic Trap said so).
+- New item: the Final Trap (feature 058), 9999g, one owned at most. It catches any enemy at once, world bosses too, also one that is not fighting you; never an NPC of your own faction, never in dungeons or raids. `/gg gift` gives one Final Trap, once per account (new optional saved field `caught.gifts`, schema unchanged).
+- Fixed: the "only hostile NPCs can be caught" check never applied (B006). The client answers `nil` for a unit you cannot attack and that was read as "unknown"; friendly NPCs are now refused for throws and traps, which matters for the Final Trap (no fight needed).
+
 ## 0.17.0 (2026-11-29, protocol 1.10, schema 3, LibGuildSync MINOR 6)
 - New game: Survivor Dash (feature 056), a three-lane runner seen from behind with your companion: switch lanes, jump, roll, run up ramps onto train roofs, dodge oncoming trains; one course per server day for the whole guild. Coins pay 10s each into the money pool, up to its own 50g a day; an optional bet on 500/1000/2000 m pays 110/125/150% (pending while the run is open, lost on a /reload; wins count against the daily win limit). New optional record sections `lanes` (distances, own guild board) and `dash` (the staked runs); peers on 1.9 drop both and keep the record.
 - Survivor Dash obstacles are original game models fitted into their hitboxes (Deeprun Tram cars as the train, wooden stairs as the ramp, an inn bench as the low barrier, a Zul'Gurub force field or else an iron gate between two gateposts as the high barrier), one ModelScene per piece sorted by depth; a model that is not drawn falls back to the flat textures. Dev: `/ggd lane props|scenes|flat` to review them.

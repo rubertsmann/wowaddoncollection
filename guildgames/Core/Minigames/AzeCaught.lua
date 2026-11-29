@@ -778,7 +778,8 @@ function AzeCaught.OnDeath(guid, myName, clockSeconds, now, randomFunction)
 end
 
 -- A Magic Trap on `target`: catches it at once, at any health, without a kill. Same limits as a throw (an NPC, not
--- rolled, not tagged by others, alive, fighting me) plus the trap's tier ("tier"; world bosses never). The NPC counts as
+-- rolled, not tagged by others, alive, fighting me unless the trap needs no fight) plus Items.TrapRefusal (the tier;
+-- the faction for a trap that never takes my own). The NPC counts as
 -- rolled afterwards. Pays the reward of a catch at the best moment. Returns the result, or nil and why.
 ---@param target ThrowTarget
 ---@param item ItemDefinition
@@ -795,11 +796,13 @@ function AzeCaught.TrapCatch(target, item, myName, clockSeconds, now)
         return nil, reason
     end
     if not npcID then return refuse("unknown") end
-    if AzeCaught.rolled[target.guid] then return refuse("rolled") end
+    -- an armed rope may be replaced by the trap; an NPC already rolled or thrown at (the rolled mark fades sooner) may not
+    if AzeCaught.Tried(target.guid) then return refuse("rolled") end
     if target.tapDenied == true then return refuse("tapped") end
     if type(target.health) == "number" and target.health <= 0 then return refuse("dead") end
-    if target.fighting == false then return refuse("nofight") end
-    if not addon.Items.TrapAllows(item, target.classification) then return refuse("tier") end
+    if target.fighting == false and not item.noFight then return refuse("nofight") end
+    local refusal = addon.Items.TrapRefusal(item, target)
+    if refusal then return refuse(refusal) end
     AzeCaught.NoteFound({ npc = npcID, name = target.name, level = target.level, classification = target.classification,
         display = target.display, guid = target.guid }, now)
     AzeCaught.throws[target.guid] = nil

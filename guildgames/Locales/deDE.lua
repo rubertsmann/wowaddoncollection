@@ -483,9 +483,20 @@ addon.Locale.Register("deDE", {
         ["Magic Trap"] = "Magische Falle",
         ["Elite Magic Trap"] = "Elite-Magiefalle",
         ["Rare Magic Trap"] = "Seltene Magiefalle",
+        ["Final Trap"] = "Finale Falle",
+        ["Catches any enemy at once, even a world boss, also one that is not fighting you. Never one of your own faction."] =
+            "Fängt jeden Gegner sofort, sogar einen Weltboss, auch einen, der nicht gegen dich kämpft. Nie einen deiner eigenen Fraktion.",
+        ["This trap does not work on your own faction."] = "Diese Falle wirkt nicht bei deiner eigenen Fraktion.",
+        ["A gift: you got a {item}. Find it in the Inventory and at your target."] =
+            "Ein Geschenk: du hast eine {item} bekommen. Du findest sie im Inventar und an deinem Ziel.",
+        ["This gift was already claimed on this account."] = "Dieses Geschenk wurde auf diesem Account schon abgeholt.",
+        ["You already have a {item}: use it first, the gift stays for later."] =
+            "Du hast schon eine {item}: benutze sie zuerst, das Geschenk bleibt für später.",
         ["Every catch roll succeeds for {seconds} seconds."] = "Jeder Fangwurf gelingt {seconds} Sekunden lang.",
-        ["Catches a normal enemy at once, without a fight."] = "Fängt einen normalen Gegner sofort, ohne Kampf.",
-        ["Catches a normal or elite enemy at once, without a fight."] = "Fängt einen normalen oder Elite-Gegner sofort, ohne Kampf.",
+        ["Catches a normal enemy at once, without a fight. Never a world boss."] =
+            "Fängt einen normalen Gegner sofort, ohne Kampf. Nie einen Weltboss.",
+        ["Catches a normal or elite enemy at once, without a fight. Never a world boss."] =
+            "Fängt einen normalen oder Elite-Gegner sofort, ohne Kampf. Nie einen Weltboss.",
         ["Catches a normal, elite or rare enemy at once, without a fight. Never a world boss."] =
             "Fängt einen normalen, Elite- oder seltenen Gegner sofort, ohne Kampf. Nie einen Weltboss.",
         ["Click: show your catch items."] = "Klick: deine Fanggegenstände zeigen.",
