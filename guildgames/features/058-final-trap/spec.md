@@ -1,6 +1,6 @@
 # 058 Final Trap: spec
 
-- Status: verifying
+- Status: done
 - Created: 2026-11-29
 - Target version: 0.18.0
 - Owner: claude

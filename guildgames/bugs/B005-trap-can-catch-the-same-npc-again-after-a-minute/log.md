@@ -26,3 +26,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <REPORT|TRIAGE|REPRO|HYPOTHESIS|ROOTCAUSE|FIX|T
 - Result: release commit follows
 - Evidence: CHANGELOG 0.18.0
 - Next: close (not reachable in play, no in-game check needed)
+
+## 2026-11-29 09:12 | CLOSED | shipped in 0.18.0
+- Did: status fixed; the in-game check is an accepted gap (never reachable in play)
+- Result: closed
+- Evidence: release commit 862c52d, `281 passed, 0 failed`
+- Next: none

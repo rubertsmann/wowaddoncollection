@@ -20,3 +20,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <REPORT|TRIAGE|REPRO|HYPOTHESIS|ROOTCAUSE|FIX|T
 - Result: friendly units are refused for throws and traps
 - Evidence: `luajit tests/run.lua` -> `281 passed, 0 failed`
 - Next: ships in 0.18.0; close after the user sees "Only hostile NPCs can be caught." on a friendly NPC
+
+## 2026-11-29 09:12 | CLOSED | friendly NPC refused in game
+- Did: user tried a trap on a friendly NPC in 0.18.0
+- Result: refused; status fixed
+- Evidence: user: "trap was tried on a friendly didnt work"
+- Next: none

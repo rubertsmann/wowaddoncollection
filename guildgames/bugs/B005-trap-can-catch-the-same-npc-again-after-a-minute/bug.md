@@ -1,6 +1,6 @@
 # B005 Trap can catch the same NPC again after a minute
 
-- Status: verifying
+- Status: fixed
 - Severity: S3
 - Reported: 2026-11-29
 - Found in: 0.17.0 (code review of the traps, not seen in play)
@@ -39,10 +39,10 @@
 | Check | How | Level | Evidence | Result | Date |
 |---|---|---|---|---|---|
 | regression test | `luajit tests/run.lua` | OFFLINE | `278 passed, 0 failed` | pass | 2026-11-29 |
-| reported symptom gone | not reachable in play (UI already hid the button) | NOT-VERIFIED | needs the user only if wanted | | |
+| reported symptom gone | not reachable in play (UI already hid the button) | NOT-VERIFIED | no in-game symptom existed | accepted | 2026-11-29 |
 
 ## Open questions
 - none
 
 ## Accepted gaps
-- none yet
+- in-game check: not needed, the symptom was never reachable in play (the user agreed with the fix: "sounds reasonable")

@@ -1,6 +1,6 @@
 # Final Trap
 
-Status: draft | Since version: 0.18.0 | Spec: [spec](spec.md) | Verification: [verify](verify.md)
+Status: done | Since version: 0.18.0 | Spec: [spec](spec.md) | Verification: [verify](verify.md)
 
 ## What it does
 A fourth Magic Trap for 9999g, owned once at most. It catches any enemy at once, world bosses too, and the enemy need not

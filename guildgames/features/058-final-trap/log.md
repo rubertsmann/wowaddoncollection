@@ -38,3 +38,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: the helper was only for the town check, and its verdicts ignored players, the dead and the hostile flag
 - Evidence: `luajit tests/run.lua` -> `281 passed, 0 failed`
 - Next: release 0.18.0; in game: the icon, `/gg gift` twice, a trap on a friendly NPC (verify.md checklist)
+
+## 2026-11-29 09:12 | DONE | in-game checks passed
+- Did: user checked the Shop icon, `/gg gift` twice and a trap on a friendly NPC
+- Result: all pass; verify.md has no open rows
+- Evidence: user: "it shows up in the shop gg gift doesnt happen twice trap was tried on a friendly didnt work"
+- Next: none

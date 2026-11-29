@@ -1,6 +1,6 @@
 # B006 Units you cannot attack count as hostile
 
-- Status: verifying
+- Status: fixed
 - Severity: S2
 - Reported: 2026-11-29
 - Found in: 0.17.0 (seen in the in-game check of feature 058)
@@ -40,7 +40,7 @@ never false and every `hostile == false` refusal (throw, trap, icons, catch item
 | Check | How | Level | Evidence | Result | Date |
 |---|---|---|---|---|---|
 | regression test | `luajit tests/run.lua` | OFFLINE | `281 passed, 0 failed` | pass | 2026-11-29 |
-| reported symptom gone | target a friendly NPC, use a trap: "Only hostile NPCs can be caught." | NOT-VERIFIED | needs the user | | |
+| reported symptom gone | target a friendly NPC, use a trap | IN-GAME | user, 2026-11-29: "it shows up in the shop gg gift doesnt happen twice trap was tried on a friendly didnt work" | pass | 2026-11-29 |
 
 ## Open questions
 - none
