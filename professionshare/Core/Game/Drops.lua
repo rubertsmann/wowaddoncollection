@@ -276,11 +276,12 @@ if CreateFrame then
     addon.Log.Protected("drops.hooks", "the tooltip hooks could not be installed", installTooltipHooks)
 end
 
--- opening the window counts as having seen the alerts
-addon.Events.On("WINDOW_OPENED", function()
+-- The player dismissed the drop alerts (the window's recipe drops menu): the list and the minimap letter go.
+function Drops.ClearAlerts()
     RecipeDrops.ClearAlerts()
     addon.UI.SetDropNotice(0)
-end)
+    addon.Events.Fire("DATA_CHANGED", "drops")
+end
 
 ---@param value boolean
 ---@return string

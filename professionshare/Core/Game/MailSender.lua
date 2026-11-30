@@ -1,8 +1,9 @@
 local addonName, addon = ...
 
 -- Fills the Send Mail form from the mail queue (Core/Data/MailQueue.lua) while a mailbox is open: recipient, subject,
--- body and the attachments of the queued mail the player clicked. It NEVER sends: the player presses Send. After a send
--- to the job's recipient the job keeps only what that mail did not carry; the next mail waits for the next click.
+-- body and the attachments of the queued mail the player clicked. It sends only on a second click of the player
+-- (MailSender.Send, from a button: the click is the hardware event the client wants). After a send to the job's
+-- recipient the job keeps only what that mail did not carry; the next mail waits for the next click.
 -- Facts it relies on (features/045-mail-order-items/evidence): a split clicked straight into the mail attaches the whole
 -- stack, so an exact amount is split into a free bag slot first and that new stack is attached; MAIL_SEND_INFO_UPDATE
 -- fires inside ClickSendMailItemButton; a soulbound item is refused and stays on the cursor. Anything on the cursor is
@@ -16,7 +17,7 @@ local BAG_IDS = { 0, 1, 2, 3, 4 }
 local SLOT_WAIT_SECONDS, POLL_SECONDS = 3, 0.1
 local FILL_DELAY_SECONDS = 0.3
 
----@alias MailSenderState "closed"|"idle"|"filling"|"ready"
+---@alias MailSenderState "closed"|"idle"|"filling"|"ready"|"sending"
 
 ---@type MailSenderState
 MailSender.state = "closed"
@@ -47,6 +48,14 @@ end
 
 local function changed()
     if addon.Events then addon.Events.Fire("DATA_CHANGED", "mail") end
+end
+
+-- The queue planned from the current orders (MailQueue:Sync); does not fire DATA_CHANGED, so a refresh may call it.
+---@return MailQueue|nil
+function MailSender.Planned()
+    local mailQueue = MailSender.Queue()
+    if mailQueue and addon.orders then mailQueue:Sync(addon.Store, addon.orders, addon.Utility.Me()) end
+    return mailQueue
 end
 
 ------------------------------------------------------------------ client helpers
@@ -88,6 +97,12 @@ local function slotStack(bagID, slot)
     if not ok or not itemID then return nil end
     return { bag = bagID, slot = slot, itemID = itemID, count = count or 1, locked = locked and true or false, bound = bound }
 end
+
+-- the stack in one bag slot (nil: empty or unreadable)
+---@param bagID integer
+---@param slot integer
+---@return BagStack|nil
+function MailSender.StackAt(bagID, slot) return slotStack(bagID, slot) end
 
 -- every stack in the bags and the empty slots
 ---@return BagStack[] stacks
@@ -342,11 +357,13 @@ MailSender.waitingForItems = false
 
 -- Fills the form for `jobID` (nil: the first job that has something in the bags to attach). A form holding another
 -- queued mail's items is emptied first (they go back to the bags, then the fill starts); a form with items the player
--- put in by hand is not touched. false and a reason when it cannot start now.
+-- put in by hand is not touched. `items` (from the compose window) replaces what the job lists: exactly those items
+-- are attached. false and a reason when it cannot start now.
 ---@param jobID string|nil
+---@param items? table<integer, integer> itemID -> count
 ---@return boolean started
 ---@return string|nil reason "closed"|"combat"|"empty"|"busy"|"notEmpty"|"nothingInBags"|"unknownJob"|"clearing"
-function MailSender.FillJob(jobID)
+function MailSender.FillJob(jobID, items)
     if not MailSender.MailboxOpen() then return false, "closed" end
     if inCombat() then return false, "combat" end
     if MailSender.state == "filling" then return false, "busy" end
@@ -356,7 +373,7 @@ function MailSender.FillJob(jobID)
         changed()
         return false, "empty"
     end
-    if jobID and not mailQueue:Get(jobID) then return false, "unknownJob" end
+    if jobID and (not mailQueue:Get(jobID) or mailQueue:Get(jobID).closed) then return false, "unknownJob" end
     if next(MailSender.AttachedCounts()) ~= nil then
         if not MailSender.current then return false, "notEmpty" end
         -- another queued mail is in the form: its items go back first; the bags settle, then this fill starts
@@ -364,14 +381,14 @@ function MailSender.FillJob(jobID)
         MailSender.ClearForm()
         MailSender.current, MailSender.state = nil, "idle"
         changed()
-        after(FILL_DELAY_SECONDS * 2, function() MailSender.FillJob(jobID) end)
+        after(FILL_DELAY_SECONDS * 2, function() MailSender.FillJob(jobID, items) end)
         return true, "clearing"
     end
     local stacks, emptySlots = MailSender.ReadBags()
     local job, plan
-    local candidates = jobID and { (mailQueue:Get(jobID)) } or mailQueue:List()
+    local candidates = jobID and { (mailQueue:Get(jobID)) } or mailQueue:Open()
     for _, candidate in ipairs(candidates) do
-        local candidatePlan = addon.MailQueue.Plan(candidate, stacks, #emptySlots, freeAttachmentCount())
+        local candidatePlan = addon.MailQueue.Plan(items and { items = items } or candidate, stacks, #emptySlots, freeAttachmentCount())
         if #candidatePlan.actions > 0 then job, plan = candidate, candidatePlan break end
     end
     if not job then
@@ -393,6 +410,73 @@ function MailSender.FillJob(jobID)
     MailSender.current = { jobID = job.id, plan = plan, recipient = recipient }
     changed()
     runActions(token, job, plan, emptySlots, MailSender.AttachedCounts())
+    return true
+end
+
+-- Sends the filled mail with SendMail(recipient, subject, body) from the form. Call it only from a click of the player.
+-- Not through the form's Send button: run from an addon, its handler calls SetSendMailMoney / SetSendMailCOD, which
+-- the client forbids to addons ("blocked from an action only available to the Blizzard UI"). Gold or COD typed into
+-- the form would be lost that way, so such a mail is left to the Blizzard Send button. false and a reason when
+-- nothing is sent.
+---@return boolean sent
+---@return string|nil reason "closed"|"combat"|"notReady"|"money"|"failed"
+function MailSender.Send()
+    if not MailSender.MailboxOpen() then return false, "closed" end
+    if inCombat() then return false, "combat" end
+    if MailSender.state ~= "ready" or not MailSender.current then return false, "notReady" end
+    local moneyFrame, getCopper = global("SendMailMoney"), global("MoneyInputFrame_GetCopper")
+    local copper = 0
+    if type(moneyFrame) == "table" and type(getCopper) == "function" then
+        local ok, value = pcall(getCopper, moneyFrame)
+        copper = ok and tonumber(value) or 0
+    end
+    if copper > 0 then return false, "money" end
+    local function textOf(name)
+        local box = global(name)
+        return type(box) == "table" and type(box.GetText) == "function" and box:GetText() or ""
+    end
+    local sendMail = global("SendMail")
+    if type(sendMail) ~= "function" then return false, "failed" end
+    -- "sending" before the call: the confirmation (MAIL_SEND_SUCCESS / MAIL_FAILED) may come while it runs
+    MailSender.state = "sending"
+    local ok = pcall(sendMail, textOf("SendMailNameEditBox"), textOf("SendMailSubjectEditBox"), textOf("SendMailBodyEditBox"))
+    if not ok then
+        if MailSender.state == "sending" then MailSender.state = "ready" end
+        return false, "failed"
+    end
+    changed()
+    return true
+end
+
+-- Fills only the recipient and the tagged subject of `jobID` (no items, no body): for a mail the player puts together
+-- by hand. A send to the job's recipient still counts what it carried for the job.
+---@param jobID string
+---@return boolean started
+---@return string|nil reason "closed"|"combat"|"busy"|"notEmpty"|"unknownJob"
+function MailSender.CreateEmpty(jobID)
+    if not MailSender.MailboxOpen() then return false, "closed" end
+    if inCombat() then return false, "combat" end
+    if MailSender.state == "filling" then return false, "busy" end
+    local mailQueue = MailSender.Queue()
+    local job = mailQueue and mailQueue:Get(jobID)
+    if not job or job.closed then return false, "unknownJob" end
+    if next(MailSender.AttachedCounts()) ~= nil then
+        if not MailSender.current then return false, "notEmpty" end
+        MailSender.ClearForm()
+    end
+    fillToken = fillToken + 1
+    local tab = global("MailFrameTab2")
+    if type(tab) == "table" and type(tab.Click) == "function" then pcall(tab.Click, tab)
+    else try("MailFrameTab_OnClick", nil, 2) end
+    local recipient = addon.Utility.WhisperTarget(job.recipient) or job.recipient
+    setText("SendMailNameEditBox", recipient)
+    setText("SendMailSubjectEditBox", subjectFor(job))
+    setText("SendMailBodyEditBox", "")
+    MailSender.current = { jobID = job.id, recipient = recipient, empty = true,
+        plan = { actions = {}, attached = {}, missing = job.items, deferred = {}, bound = {}, noFreeSlot = false } }
+    MailSender.state, MailSender.lastReport = "ready", nil
+    addon.Log.Information("mail.empty", "an empty mail was prepared for a queued job", { job = job.id })
+    changed()
     return true
 end
 
@@ -439,24 +523,59 @@ function MailSender.Done(jobID)
     end
     local remains
     if next(delivered) then remains = mailQueue:ApplySent(jobID, delivered)
-    else mailQueue:Remove(jobID) remains = false end
+    else mailQueue:Close(jobID, "finished") remains = false end
     addon.Log.Information("mail.done", "a queued mail was marked done", { job = jobID, remains = remains })
     recordMail(job, delivered, not remains, true)
     changed()
     return remains
 end
 
+-- the form was filled for `jobID`: its items go back to the bags
 ---@param jobID string
-function MailSender.Remove(jobID)
-    local mailQueue = MailSender.Queue()
-    if not mailQueue then return end
+local function releaseForm(jobID)
     if MailSender.current and MailSender.current.jobID == jobID then
         fillToken = fillToken + 1
         MailSender.ClearForm()
         MailSender.current, MailSender.state = nil, MailSender.MailboxOpen() and "idle" or "closed"
     end
-    mailQueue:Remove(jobID)
+end
+MailSender.Release = releaseForm
+
+-- Hides the job; planning does not add it again while its order lives.
+---@param jobID string
+function MailSender.Remove(jobID)
+    local mailQueue = MailSender.Queue()
+    if not mailQueue then return end
+    releaseForm(jobID)
+    mailQueue:Close(jobID, "removed")
     changed()
+end
+
+-- "Nothing more to send for it" although items remain (the crafter got them another way): the job closes as
+-- finished and the order records the mail as complete, marked by hand.
+---@param jobID string
+---@return boolean finished
+function MailSender.Finish(jobID)
+    local mailQueue = MailSender.Queue()
+    local job = mailQueue and mailQueue:Get(jobID)
+    if not job or job.closed then return false end
+    releaseForm(jobID)
+    mailQueue:Close(jobID, "finished")
+    addon.Log.Information("mail.finish", "a queued mail was finished by hand", { job = jobID })
+    recordMail(job, {}, true, true)
+    changed()
+    return true
+end
+
+-- Adds an offered job (MailQueue:Candidates) to the queue; true when it is open there afterwards.
+---@param job MailJob
+---@return boolean
+function MailSender.Adopt(job)
+    local mailQueue = MailSender.Queue()
+    if not mailQueue or type(job) ~= "table" then return false end
+    local existing = mailQueue:Get(job.id)
+    if existing then return not existing.closed end
+    return (mailQueue:Add(job))
 end
 
 ------------------------------------------------------------------ events
@@ -464,6 +583,7 @@ end
 -- the mailbox opened: nothing is filled until the player clicks a queued mail (UI/MailPanel.lua lists them)
 function MailSender.OnMailShow()
     MailSender.state, MailSender.current, sendSnapshot, MailSender.waitingForItems = "idle", nil, nil, false
+    MailSender.Planned()
     changed()
 end
 
@@ -483,6 +603,7 @@ end
 function MailSender.OnSendSuccess()
     local snapshot, current = sendSnapshot, MailSender.current
     sendSnapshot = nil
+    if MailSender.state == "sending" then MailSender.state = "idle" end
     local mailQueue = MailSender.Queue()
     if not (snapshot and current and mailQueue) then return end
     local job = mailQueue:Get(current.jobID)
@@ -492,7 +613,7 @@ function MailSender.OnSendSuccess()
         local delivered = addon.MailQueue.Delivered(job, snapshot.counts)
         local remains = mailQueue:ApplySent(job.id, snapshot.counts)
         addon.Log.Information("mail.sent", "a queued mail was sent", { job = job.id, remains = remains })
-        recordMail(job, delivered, not remains, false)
+        if next(delivered) then recordMail(job, delivered, not remains, false) end
     end
     changed()   -- the next mail waits for the player's click
 end

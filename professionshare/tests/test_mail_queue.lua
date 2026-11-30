@@ -115,7 +115,7 @@ return {
         harness.equal(#fewer.actions, 4, "attachment slots already in use count against the limit")
     end,
 
-    ["mail queue: a sent mail reduces the job; a fully sent job is removed"] = function(harness)
+    ["mail queue: a sent mail reduces the job; a fully sent job stays, closed as sent"] = function(harness)
         local addon, board, queue = setup(harness)
         local job = addon.MailQueue.JobForOrder(addon.Store, board:Create("Req-R", 100, 3), "mats", "A-R", "Me-R")
         queue:Add(job)
@@ -123,7 +123,8 @@ return {
         harness.equal(left, true)
         harness.equal(queue:Get(job.id).items[2840], nil); harness.equal(queue:Get(job.id).items[2589], 2)
         harness.equal(queue:ApplySent(job.id, { [2589] = 5 }), false)
-        harness.equal(queue:Get(job.id), nil)
+        harness.equal(queue:Get(job.id).closed, "sent")
+        harness.equal(queue:First(), nil, "a closed job is not waiting any more")
     end,
 
     ["mail queue: the job keeps working after its order is gone"] = function(harness)

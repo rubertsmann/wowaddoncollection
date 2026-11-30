@@ -56,7 +56,9 @@ local function describe(unseenOrder)
     elseif unseenOrder.kind == "mail" then
         local mail = unseenOrder.mail
         local template = mail.m == "item" and Text["{who} mailed you {name}"] or Text["{who} mailed you the reagents for {name}"]
-        if unseenOrder.pickedUp then template = Text["{who} picked up your mail for {name}"] end
+        if unseenOrder.pickedUp then
+            template = (mail.m == "mats" and mail.i == nil) and Text["{who} has all mats for {name}"] or Text["{who} picked up your mail for {name}"]
+        end
         return Format(template, { who = addon.Utility.ShortName(mail.b), name = plainRecipeName(order) })
     end
     return Format(Text["{who} finished your order {name}"],
@@ -423,9 +425,17 @@ local function buildOptionsPanel()
     refreshers[#refreshers + 1] = function() bagScanButton:SetEnabled(RecipeDrops.Get(interfaceSettings(), "share")) end
     nextTop = nextTop - 34
 
+    ------------------------------------------------ Mailbox
+    addSection(Text["Mailbox"], Text["Next to the open mailbox a panel lists the mails your orders need: reagents for your requests a crafter claimed, the crafted item for your claims."])
+    addCheck(Text["Mailbox panel starts collapsed"],
+        function() local settings = interfaceSettings(); return settings ~= nil and settings.mailPanelStartCollapsed == true end,
+        function(value) local settings = interfaceSettings(); if settings then settings.mailPanelStartCollapsed = value and true or nil end end,
+        Text["On: the panel opens as a title bar only; click its + to see the mails."])
+    nextTop = nextTop - 6
+
     ------------------------------------------------ Auctionator (only when it is loaded)
     if addon.AuctionatorBridge and addon.AuctionatorBridge.IsAvailable() then
-        addSection(Text["Auctionator"], Text["The Orders tab can put the reagents of ticked orders on an Auctionator shopping list."])
+        addSection(Text["Auctionator"], Text["The coin icon of an order row (Orders tab) puts the order's reagents on an Auctionator shopping list."])
         addCheck(Text["Search the buy list when I open the auction house"],
             function() local settings = interfaceSettings(); return not (settings and settings.buyListSearchOnOpen == false) end,
             function(value) local settings = interfaceSettings(); if settings then settings.buyListSearchOnOpen = (not value) and false or nil end end,

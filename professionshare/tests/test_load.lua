@@ -128,6 +128,19 @@ return {
                 harness.truthy(pcall(addon.OrderWindow.Open, buyOrderA.id, "chat"))
                 harness.equal(addon.Notify.ChatUnread(addon.orders:Get(buyOrderA.id), addon.Utility.Me(), addon.db.ui.chatSeen), 0,
                     "showing the chat marks it read")
+                -- the order window's action row: withdraw and claim again, whisper; the crafter list renders
+                harness.truthy(pcall(addon.OrderWindow.Open, buyOrderA.id, "overview"))
+                local okW, errW = pcall(addon.OrderWindow.RunAction, "withdraw")
+                harness.truthy(okW, "withdraw from the order window failed: " .. tostring(errW))
+                harness.equal(addon.orders:Get(buyOrderA.id).claims[addon.Utility.Me()].state, "withdrawn", "withdrawn from the window")
+                harness.truthy(pcall(addon.OrderWindow.RunAction, "claim"))
+                harness.equal(addon.orders:Get(buyOrderA.id).claims[addon.Utility.Me()].state, "claimed", "claimed again from the window")
+                local okWh, errWh = pcall(addon.OrderWindow.RunAction, "whisper")
+                harness.truthy(okWh, "whisper from the order window failed: " .. tostring(errWh))
+                -- the minimap toggle with news on the board must not fail (the stub frames always count as shown)
+                addon.UI.SetNotice(2, true, false)
+                harness.truthy(pcall(addon.UI.Toggle)); harness.truthy(pcall(addon.UI.Toggle))
+                addon.UI.SetNotice(0, false, false)
                 -- mails on the order: the history shows them, a mail to me is news until the order window shows it,
                 -- marking the item as mailed by hand makes the order "Mailed"
                 addon.orders:RecordMail(buyOrderA.id, { m = "mats", b = "B-R", r = addon.Utility.Me(), i = { 6, 3 } })
@@ -143,9 +156,7 @@ return {
                 local mailedRows = addon.Model.BuildOrderRows(addon.Store, addon.orders, "mailed", false, addon.Utility.Me(), addon.db.ui.chatSeen)
                 harness.equal(#mailedRows, 1, "the Mailed filter shows it")
                 harness.truthy(mailedRows[1].canDone, "a mailed order can still be finished")
-                -- the row's mail action queues a mail for the requester
-                local okMailOrder, errMailOrder = pcall(addon.UI.MailOrder, buyOrderA.id, "item", nil)
-                harness.truthy(okMailOrder, "the mail action failed: " .. tostring(errMailOrder))
+                harness.equal(addon.UI.MailOrder, nil, "the order rows have no mail action: the mailbox panel plans mails")
                 -- the Mail tab and the mailbox panel with one queued job (MailFrame is a stub that reports "shown")
                 local mailOrder = addon.orders:Create("A-R", 1, 2, "")
                 local mailJob = addon.MailQueue.JobForOrder(addon.Store, mailOrder, "mats", "B-R", "A-R")
@@ -445,7 +456,12 @@ return {
                             GetItemInfoInstant = savedInstant
                             harness.equal(gearResult.status, "notRecipe"); harness.equal(gearAnswered, nil)
                             addon.Events.Fire("WINDOW_OPENED")
-                            harness.equal(#addon.RecipeDrops.alerts, 0, "opening the window clears the alerts")
+                            harness.equal(#addon.RecipeDrops.alerts, 1, "opening the window keeps the alerts")
+                            addon.UI.Show(); addon.UI.Refresh()
+                            harness.truthy(addon.UI.DropsButtonShown(), "the window shows the recipe drops button")
+                            addon.Drops.ClearAlerts()
+                            harness.equal(#addon.RecipeDrops.alerts, 0, "Clear empties the alerts")
+                            harness.equal(addon.UI.DropsButtonShown(), false, "and hides the button")
                             -- the tooltip of my drop lists the answers
                             addon.RecipeDrops.AddAnswer("Bob", { item = 5001, s = "r", r = 80 }, addon.Utility.Now())
                             local tooltipLines = {}

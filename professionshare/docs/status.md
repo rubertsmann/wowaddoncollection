@@ -7,7 +7,10 @@ This page is the short overview, not a second copy.
 Most closed at the user's status review on 2026-11-28 from live use, not from the step-by-step checklists.
 014 moved to GuildGames with 015.
 
-**Planned:** 054 party/raid portrait key icon (still wanted? open question in its spec).
+**Planned:** 054 party/raid portrait key icon.
+
+**Verifying:** 055 click path gaps (built, offline suite green; in-game checklist in its verify.md); 061 mailbox order
+panel (built, offline suite green, emulator screenshot; in-game and two-member checks open, see its verify.md).
 
 **Bugs:** `bugs/INDEX.md` (B003: the cooldowns grid is sometimes confusing; what exactly is open).
 

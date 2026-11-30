@@ -136,7 +136,7 @@ return {
         harness.equal(#collection, 1); harness.equal(collection[1], second.id)
     end,
 
-    ["buy list: order rows say which mail actions are possible"] = function(harness)
+    ["buy list: order rows carry no mail actions (the mailbox panel plans mails)"] = function(harness)
         local addon, board = setup(harness)
         addon.Store.PutCatalog({ [400] = { name = "Product", produces = 9000, reagents = { { itemID = 2589, count = 1 } } } })
         local unclaimed = board:Create("Bob-R", 400, 1)
@@ -148,11 +148,8 @@ return {
         board:Claim(claimedByOther.id, "Crafter-R")
         local rows = {}
         for _, row in ipairs(addon.Model.BuildOrderRows(addon.Store, board, "all", false, "Me-R")) do rows[row.id] = row end
-        harness.equal(rows[unclaimed.id].canMailMats, false, "nobody claimed it")
-        harness.equal(rows[unclaimed.id].canMailItem, true)
-        harness.equal(rows[claimed.id].canMailMats, false, "only I claimed it: mats to myself make no sense")
-        harness.equal(rows[claimedByOther.id].canMailMats, true)
-        harness.equal(rows[claimedByOther.id].canMailItem, false, "my own order: no item to myself")
+        harness.equal(rows[unclaimed.id].canMailMats, nil, "the order rows have no mail actions")
+        harness.equal(rows[claimedByOther.id].canMailItem, nil)
     end,
 
     ["buy list: search term and import text match Auctionator's format"] = function(harness)

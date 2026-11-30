@@ -3,9 +3,13 @@ local addonName, addon = ...
 -- Mail queue: mails prepared from crafting orders, waiting for the next open mailbox. A job is either the order's
 -- reagents for a crafter ("mats") or the crafted item for the requester ("item"); it keeps its own copy of recipient,
 -- label and remaining amounts, so it outlives the order. Saved per character (db.mailQueue[characterName] = jobs).
+-- Jobs are planned from the orders by MailQueue:Sync (my requests with a claimer: mats; my claims: the item). A job
+-- that is done stays in the list, closed, until its order closes, so the mailbox panel shows what was already sent;
+-- a removed job stays hidden, so planning does not bring it back.
 -- Pure: Core/Game/MailSender.lua reads the bags and the mailbox and executes the plan made here.
 
 ---@alias MailMode "mats"|"item"
+---@alias MailJobClosed "sent"|"finished"|"confirmed"|"removed"
 
 ---@class MailJob
 ---@field id string orderID .. ":" .. mode
@@ -17,6 +21,9 @@ local addonName, addon = ...
 ---@field label string recipe name snapshot (raw, escape before display)
 ---@field items table<integer, integer> itemID -> amount still to send
 ---@field createdAt integer
+---@field closed? MailJobClosed
+---@field partial? boolean something of it was sent already
+---@field auto? boolean planned by MailQueue:Sync (not added by hand)
 
 ---@class BagStack
 ---@field bag integer
@@ -49,6 +56,8 @@ addon.MailQueue = MailQueue
 
 MailQueue.ATTACHMENT_LIMIT = 12
 local MAXIMUM_JOBS, MAXIMUM_ITEMS_PER_JOB, MAXIMUM_AMOUNT = 100, 40, 100000
+---@type table<string, boolean>
+local CLOSE_KINDS = { sent = true, finished = true, confirmed = true, removed = true }
 
 ---@param backingTable table db.mailQueue
 ---@param characterName string
@@ -96,11 +105,179 @@ function MailQueue.JobForOrder(store, order, mode, recipient, myName)
         items = items, createdAt = order.createdAt }
 end
 
+------------------------------------------------------------------ planning from the orders
+
+-- The crafter who confirmed that the order's reagents are complete (a reagent pickup without items, written by
+-- "Mats complete" in the order window), or nil.
+---@param order Order
+---@return string|nil
+function MailQueue.MatsConfirmedBy(order)
+    for _, pickup in ipairs(order.rcv or {}) do
+        if pickup.m == "mats" and pickup.i == nil then
+            local claim = order.claims and order.claims[pickup.b]
+            if claim then return pickup.b end
+        end
+    end
+end
+
+---@param order Order
+---@param mode MailMode
+---@param sender string
+---@return boolean
+local function mailedComplete(order, mode, sender)
+    for _, mail in ipairs(order.ml or {}) do
+        if mail.m == mode and mail.b == sender and mail.c then return true end
+    end
+    return false
+end
+
+---@param orderBoard OrderBoard
+---@param order Order
+---@return boolean
+local function isLive(orderBoard, order)
+    local status = orderBoard:Status(order)
+    return status == "open" or status == "claimed" or status == "mailed"
+end
+
+-- the claimers of `order` other than me, sorted
+---@param orderBoard OrderBoard
+---@param order Order
+---@param myName string
+---@return string[]
+function MailQueue.OtherClaimers(orderBoard, order, myName)
+    local others = {}
+    for _, crafter in ipairs(orderBoard:Claimers(order)) do
+        if crafter ~= myName then others[#others + 1] = crafter end
+    end
+    return others
+end
+
+-- Should I mail something for `order` without being asked? "mats" for my request that someone else claimed, "item"
+-- for an order I claimed (nil: nothing to plan). A mail already sent complete, or confirmed reagents, plan nothing.
+---@param store table
+---@param orderBoard OrderBoard
+---@param order Order
+---@param myName string
+---@return MailMode|nil mode
+---@return string|nil recipient
+function MailQueue.PlannedMail(store, orderBoard, order, myName)
+    if not isLive(orderBoard, order) then return nil end
+    local catalogEntry = store.GetRecipe(order.recipeID)
+    if not catalogEntry then return nil end
+    if order.requester == myName then
+        local others = MailQueue.OtherClaimers(orderBoard, order, myName)
+        if #others == 0 or #(catalogEntry.reagents or {}) == 0 then return nil end
+        if mailedComplete(order, "mats", myName) or MailQueue.MatsConfirmedBy(order) then return nil end
+        return "mats", others[1]
+    end
+    local myClaim = order.claims[myName]
+    if myClaim and myClaim.state == "claimed" and catalogEntry.produces and orderBoard:Status(order) ~= "mailed"
+        and not mailedComplete(order, "item", myName) then
+        return "item", order.requester
+    end
+    return nil
+end
+
+-- Brings the queue up to date with the orders: adds a job for every planned mail that has none, closes a reagent job
+-- once a crafter confirmed the reagents, drops jobs whose order was cancelled (or done, except an item still to mail),
+-- drops closed jobs whose order is gone, and drops an untouched planned reagent job whose crafter withdrew (planned again for
+-- the next crafter). Returns true when anything changed.
+---@param store table
+---@param orderBoard OrderBoard
+---@param myName string
+---@return boolean changed
+function MailQueue:Sync(store, orderBoard, myName)
+    if not (orderBoard and myName) then return false end
+    local changed = false
+    for index = #self.jobs, 1, -1 do
+        local job = self.jobs[index]
+        local order = orderBoard:Get(job.orderID)
+        local drop = false
+        if not order then
+            drop = job.closed ~= nil
+        elseif order.closed == "cancelled" then
+            drop = true
+        elseif order.closed == "done" then
+            drop = job.closed ~= nil or job.mode == "mats"
+        elseif not job.closed and job.mode == "mats" then
+            if MailQueue.MatsConfirmedBy(order) then
+                job.closed, changed = "confirmed", true
+            elseif job.auto and not job.partial then
+                local claim = order.claims[job.recipient]
+                drop = not (claim and claim.state == "claimed")
+            end
+        end
+        if drop then table.remove(self.jobs, index); changed = true end
+    end
+    for _, order in ipairs(orderBoard:List()) do
+        local mode, recipient = MailQueue.PlannedMail(store, orderBoard, order, myName)
+        if mode and not self:Get(order.id .. ":" .. mode) then
+            local job = MailQueue.JobForOrder(store, order, mode, recipient, myName)
+            if job then job.auto = true end
+            if job and self:Add(job) then changed = true end
+        end
+    end
+    return changed
+end
+
+-- Orders the panel offers on top of the planned jobs, as jobs that are not in the queue yet: live orders of others I
+-- could mail the crafted item for. Only those whose recipe I know, unless `showAll`.
+---@param store table
+---@param orderBoard OrderBoard
+---@param myName string
+---@param showAll boolean
 ---@return MailJob[]
-function MailQueue:List() return self.jobs end
+function MailQueue:Candidates(store, orderBoard, myName, showAll)
+    local candidates = {}
+    if not (orderBoard and myName) then return candidates end
+    local myRecord = store.GetCharacter and store.GetCharacter(myName)
+    for _, order in ipairs(orderBoard:List()) do
+        if order.requester ~= myName and isLive(orderBoard, order) and orderBoard:Status(order) ~= "mailed"
+            and not self:Get(order.id .. ":item") then
+            local knows = store.Knows and store.Knows(myRecord, order.recipeID)
+            if showAll or knows then
+                local job = MailQueue.JobForOrder(store, order, "item", order.requester, myName)
+                if job then candidates[#candidates + 1] = job end
+            end
+        end
+    end
+    return candidates
+end
+
+-- Switches an untouched reagent job to another crafter of the order (several claimers); false when it cannot.
+---@param jobID string
+---@param recipient string
+---@return boolean
+function MailQueue:SetRecipient(jobID, recipient)
+    local job = self:Get(jobID)
+    local recipientName = canonical(recipient)
+    if not job or job.closed or job.partial or not recipientName then return false end
+    job.recipient = recipientName
+    return true
+end
+
+-- every job the player sees: open ones and closed ones that are not removed
+---@return MailJob[]
+function MailQueue:List()
+    local visible = {}
+    for _, job in ipairs(self.jobs) do
+        if job.closed ~= "removed" then visible[#visible + 1] = job end
+    end
+    return visible
+end
+
+-- the jobs that still wait for a mail
+---@return MailJob[]
+function MailQueue:Open()
+    local open = {}
+    for _, job in ipairs(self.jobs) do
+        if not job.closed then open[#open + 1] = job end
+    end
+    return open
+end
 
 ---@return MailJob|nil
-function MailQueue:First() return self.jobs[1] end
+function MailQueue:First() return self:Open()[1] end
 
 ---@param jobID string
 ---@return MailJob|nil
@@ -127,6 +304,18 @@ function MailQueue:Remove(jobID)
     local _, index = self:Get(jobID)
     if not index then return false end
     table.remove(self.jobs, index)
+    return true
+end
+
+-- Closes a job without deleting it: "finished" (done by hand), "removed" (hidden; planning does not add it again),
+-- "confirmed" (the crafter has all mats), "sent" (nothing left to send).
+---@param jobID string
+---@param closeKind MailJobClosed
+---@return boolean closed
+function MailQueue:Close(jobID, closeKind)
+    local job = self:Get(jobID)
+    if not job or (job.closed and closeKind ~= "removed") then return false end
+    job.closed = closeKind
     return true
 end
 
@@ -299,7 +488,7 @@ function MailQueue.ApplyPickup(orderBoard, pickup, myName)
     return order, closed
 end
 
--- What a sent mail carried (by item) is taken off the job; returns false when the job is done (and removed).
+-- What a sent mail carried (by item) is taken off the job; returns false when the job is done (closed as "sent").
 ---@param jobID string
 ---@param sentCounts table<integer, integer>
 ---@return boolean jobRemains
@@ -308,13 +497,14 @@ function MailQueue:ApplySent(jobID, sentCounts)
     if not job then return false end
     for itemID, sent in pairs(sentCounts) do
         local remaining = job.items[itemID]
-        if remaining then
+        if remaining and sent > 0 then
             remaining = remaining - sent
             job.items[itemID] = remaining > 0 and remaining or nil
+            job.partial = true
         end
     end
     if next(job.items) == nil then
-        self:Remove(jobID)
+        job.closed = job.closed or "sent"
         return false
     end
     return true
@@ -413,10 +603,12 @@ local function sanitizeJob(job)
         if not Utility.SafeInteger(itemID, 1, 2147483647) or not Utility.SafeInteger(amount, 1, MAXIMUM_AMOUNT) then return nil end
         items[itemID] = amount
     end
-    if itemCount == 0 then return nil end
+    local closed = CLOSE_KINDS[job.closed] and job.closed or nil
+    if itemCount == 0 and not closed then return nil end
     return { id = job.id, orderID = job.orderID, mode = job.mode, recipient = job.recipient, recipeID = job.recipeID,
         qty = job.qty, label = label or ("#" .. job.recipeID), items = items,
-        createdAt = Utility.SafeInteger(job.createdAt, 0, 2147483647) and job.createdAt or 0 }
+        createdAt = Utility.SafeInteger(job.createdAt, 0, 2147483647) and job.createdAt or 0,
+        closed = closed, partial = job.partial == true or nil, auto = job.auto == true or nil }
 end
 
 -- Re-validates db.mailQueue on load (allow-list copy); returns the number of dropped entries.

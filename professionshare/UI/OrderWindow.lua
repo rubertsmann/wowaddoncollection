@@ -14,6 +14,8 @@ local createFontString, createButton = Widgets.CreateFontString, Widgets.CreateB
 
 local WINDOW_WIDTH, WINDOW_HEIGHT = 560, 450
 local LIST_WIDTH, LIST_HEIGHT = WINDOW_WIDTH - 28, 300
+local ACTION_ICON_SIZE = 22
+local MAXIMUM_CRAFTER_BUTTONS, CRAFTER_ROW_HEIGHT = 12, 16
 local QUESTION_MARK_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 ---@type table<OrderStatus, string>
 local STATUS_COLOR = { open = "ffd100", claimed = "33ff99", mailed = "66ccff", done = "888888", cancelled = "ff5555" }
@@ -84,6 +86,9 @@ end
 ---@param pickup OrderPickup
 ---@return string
 local function pickupHistoryText(pickup)
+    if pickup.m == "mats" and pickup.i == nil then
+        return Format(Text["{who} confirmed: all mats are here, no more needed"], { who = shortName(pickup.b) })
+    end
     local template = pickup.m == "item" and Text["{who} picked up the item from {from}'s mail"] or Text["{who} picked up the reagents from {from}'s mail"]
     local text = Format(template, { who = shortName(pickup.b), from = shortName(pickup.r) })
     local itemsText = addon.Model.MailItemsText(pickup.i, addon.Api.ItemName)
@@ -125,15 +130,31 @@ local function refreshOverview(order)
         or "|cff999999" .. Text["None known (a crafter's scan with the classic profession window records them)."] .. "|r")
     heading(Text["Who knows the recipe"])
     if #overview.crafters == 0 then line("|cff999999" .. Text["Nobody in the guild has shared it yet."] .. "|r") end
-    for index, crafter in ipairs(overview.crafters) do
-        if index > 12 then line(Format(Text["+{n} more"], { n = #overview.crafters - 12 })); break end
-        line(("%s  |cffaaaaaa%s %d/%d|r"):format(shortName(crafter.name), crafter.professionName or "", crafter.rank or 0, crafter.max or 0))
-    end
     frame.overviewText:SetText(table.concat(lines, "\n"))
-    frame.overviewChild:SetHeight(math.max(10, (tonumber(frame.overviewText:GetStringHeight()) or 0) + 10))
+    -- the crafters as buttons under the text: a click whispers them with the recipe (not myself)
+    local shownCrafters = 0
+    for index, crafterButton in ipairs(frame.crafterButtons) do
+        local crafter = overview.crafters[index]
+        crafterButton.crafterName = crafter and crafter.name or nil
+        if crafter then
+            shownCrafters = index
+            local isMe = crafter.name == me()
+            crafterButton.label:SetText(("%s  |cffaaaaaa%s %d/%d|r"):format(isMe and ("|cff888888" .. shortName(crafter.name) .. "|r")
+                or shortName(crafter.name), crafter.professionName or "", crafter.rank or 0, crafter.max or 0))
+            crafterButton:SetEnabled(not isMe)
+            crafterButton:Show()
+        else
+            crafterButton:Hide()
+        end
+    end
+    local hiddenCrafters = #overview.crafters - #frame.crafterButtons
+    frame.moreCraftersText:SetText(hiddenCrafters > 0 and Format(Text["+{n} more"], { n = hiddenCrafters }) or "")
+    local textHeight = tonumber(frame.overviewText:GetStringHeight()) or 0
+    frame.overviewChild:SetHeight(math.max(10, textHeight + shownCrafters * CRAFTER_ROW_HEIGHT + (hiddenCrafters > 0 and 16 or 0) + 10))
     local itemRecipient, matsRecipient = addon.Model.MarkMailTargets(addon.orders, order, me())
     frame.markItemButton:SetShown(itemRecipient ~= nil)
     frame.markMatsButton:SetShown(matsRecipient ~= nil)
+    frame.matsCompleteButton:SetShown(matsRecipient == nil and addon.Model.MatsCompleteTarget(addon.orders, order, me()) ~= nil)
 end
 
 ---@param order Order
@@ -164,10 +185,27 @@ local function hasUnseenMail(order)
     return false
 end
 
+-- The action row: the order row's actions with the same rules (Model.OrderRow), greyed out when not possible.
+---@param order Order
+local function refreshActions(order)
+    local orderRow = addon.Model.OrderRow(addon.Store, addon.orders, order, me(), addon.db and addon.db.ui and addon.db.ui.chatSeen)
+    local contactName = addon.Model.OrderContact(orderRow, me())
+    frame.contactName = contactName
+    local enabledByKey = { claim = orderRow.canClaim, withdraw = orderRow.canWithdraw, done = orderRow.canDone,
+        cancel = orderRow.canCancel, whisper = contactName ~= nil }
+    for _, actionButton in ipairs(frame.actionButtons) do
+        local enabled = enabledByKey[actionButton.actionKey] and true or false
+        actionButton:SetEnabled(enabled)
+        if actionButton.icon.SetDesaturated then actionButton.icon:SetDesaturated(not enabled) end
+        actionButton.icon:SetAlpha(enabled and 1 or 0.4)
+    end
+end
+
 function OrderWindow.Refresh()
     if not frame or not frame:IsShown() then return end
     local order = currentOrder()
     if not order then frame:Hide() return end
+    refreshActions(order)
     if hasUnseenMail(order) and addon.Alerts and addon.Alerts.MailSeen then addon.Alerts.MailSeen(order) end
     frame.icon:SetTexture((addon.Store.GetRecipe(order.recipeID) or {}).icon or QUESTION_MARK_ICON)
     frame.titleText:SetText(("%dx %s"):format(order.qty, addon.Model.OrderRecipeName(addon.Store, order)))
@@ -212,6 +250,20 @@ local function markMailed(mode)
 end
 OrderWindow.MarkMailed = markMailed
 
+-- I (a crafter of the order) confirm that I have all reagents or need no more: a reagent pickup without items, so the
+-- requester's mailbox panel stops planning reagents for it
+local function confirmMatsComplete()
+    local order, myName = currentOrder(), me()
+    if not order or not myName then return end
+    local requester = addon.Model.MatsCompleteTarget(addon.orders, order, myName)
+    if not requester then return end
+    if not addon.orders:RecordPickup(order.id, { m = "mats", b = myName, r = requester }) then return end
+    addon.Communication.BroadcastOrder(order)
+    addon.Log.Information("orderWindow.matsComplete", "the crafter confirmed the reagents", { orderID = order.id })
+    addon.Events.Fire("DATA_CHANGED", "orders")
+end
+OrderWindow.ConfirmMatsComplete = confirmMatsComplete
+
 local function sendChatMessage()
     local order = currentOrder()
     local text = frame.chatInput:GetText() or ""
@@ -222,6 +274,39 @@ local function sendChatMessage()
     addon.Communication.BroadcastOrderMessage(order.id, message)
     addon.Log.Information("orderWindow.chat", "a chat message was sent", { orderID = order.id, bytes = #message.x })
     addon.Events.Fire("DATA_CHANGED", "orders")
+end
+
+------------------------------------------------------------------ order actions
+
+
+-- the action row, left to right (the same icons as the order rows; Craft stays in the Orders tab: it needs a secure button)
+---@return { key: string, icon: string, tooltip: string }[]
+local function orderActions()
+    return {
+        { key = "claim", icon = "Interface\\Icons\\Trade_BlackSmithing", tooltip = Text["I'll craft it"] },
+        { key = "withdraw", icon = "Interface\\Buttons\\UI-GroupLoot-Pass-Up", tooltip = Text["Withdraw"] },
+        { key = "done", icon = "Interface\\RaidFrame\\ReadyCheck-Ready", tooltip = Text["Mark done"] },
+        { key = "cancel", icon = "Interface\\RaidFrame\\ReadyCheck-NotReady", tooltip = Text["Cancel order"] },
+        { key = "whisper", icon = "Interface\\ChatFrame\\UI-ChatIcon-Chat-Up", tooltip = Text["Whisper"] },
+    }
+end
+
+-- whispers `playerName` with the order's recipe link and quantity (never myself)
+---@param playerName string|nil
+local function whisperWithRecipe(playerName)
+    local order = currentOrder()
+    if not order or not playerName or playerName == me() then return end
+    addon.UI.Whisper(playerName, function() return addon.UI.RecipeChatText(order.recipeID, order.qty) end)
+end
+
+---@param actionKey string
+---@param owner table where the claimer menu of a reagents mail opens
+local function runAction(actionKey, owner)
+    local order = currentOrder()
+    if not order then return end
+    if actionKey == "whisper" then whisperWithRecipe(frame.contactName)
+    else addon.UI.RunOrderAction(actionKey, order.id) end
+    OrderWindow.Refresh()
 end
 
 ------------------------------------------------------------------ frame
@@ -313,7 +398,29 @@ local function buildFrame()
         frame.panels[tabKey] = panel
     end
 
-    -- Overview: one text in a scroll frame
+    -- the order's actions as icons at the right of the tab buttons, packed against the window's right edge
+    frame.actionButtons = {}
+    local actions = orderActions()
+    for slot, action in ipairs(actions) do
+        local actionButton = CreateFrame("Button", nil, frame)
+        actionButton:SetSize(ACTION_ICON_SIZE, ACTION_ICON_SIZE)
+        actionButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -14 - (#actions - slot) * (ACTION_ICON_SIZE + 3), -68)
+        actionButton.icon = actionButton:CreateTexture(nil, "ARTWORK"); actionButton.icon:SetAllPoints()
+        actionButton.icon:SetTexture(action.icon)
+        actionButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+        actionButton.actionKey = action.key
+        actionButton:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(action.key == "whisper" and frame.contactName
+                and Format(Text["Whisper {name}"], { name = shortName(frame.contactName) }) or action.tooltip, 1, 1, 1)
+            GameTooltip:Show()
+        end)
+        actionButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        actionButton:SetScript("OnClick", function(self) runAction(action.key, self) end)
+        frame.actionButtons[slot] = actionButton
+    end
+
+    -- Overview: one text in a scroll frame, the crafters as buttons under it
     local overviewScroll = CreateFrame("ScrollFrame", nil, frame.panels.overview, "UIPanelScrollFrameTemplate")
     overviewScroll:SetPoint("TOPLEFT", 0, 0); overviewScroll:SetPoint("BOTTOMRIGHT", -22, 30)
     local overviewChild = CreateFrame("Frame", nil, overviewScroll); overviewChild:SetSize(LIST_WIDTH - 30, 10)
@@ -322,11 +429,40 @@ local function buildFrame()
     frame.overviewText:SetWidth(LIST_WIDTH - 34); frame.overviewText:SetJustifyH("LEFT"); frame.overviewText:SetJustifyV("TOP")
     if frame.overviewText.SetWordWrap then frame.overviewText:SetWordWrap(true) end
     frame.overviewChild = overviewChild
+    frame.crafterButtons = {}
+    for index = 1, MAXIMUM_CRAFTER_BUTTONS do
+        local crafterButton = CreateFrame("Button", nil, overviewChild)
+        crafterButton:SetSize(LIST_WIDTH - 40, CRAFTER_ROW_HEIGHT)
+        crafterButton:SetPoint("TOPLEFT", frame.overviewText, "BOTTOMLEFT", 0, -2 - (index - 1) * CRAFTER_ROW_HEIGHT)
+        local hover = crafterButton:CreateTexture(nil, "HIGHLIGHT"); hover:SetAllPoints(); hover:SetColorTexture(1, 1, 1, 0.08)
+        crafterButton.label = createFontString(crafterButton, "GameFontHighlight"); crafterButton.label:SetPoint("LEFT", 0, 0)
+        crafterButton:SetScript("OnEnter", function(self)
+            if not self.crafterName or self.crafterName == me() then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(Format(Text["Click: whisper {name} with this recipe"], { name = shortName(self.crafterName) }), 0.6, 0.8, 1)
+            GameTooltip:Show()
+        end)
+        crafterButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        crafterButton:SetScript("OnClick", function(self) whisperWithRecipe(self.crafterName) end)
+        crafterButton:Hide()
+        frame.crafterButtons[index] = crafterButton
+    end
+    frame.moreCraftersText = createFontString(overviewChild, "GameFontDisableSmall")
+    frame.moreCraftersText:SetPoint("TOPLEFT", frame.overviewText, "BOTTOMLEFT", 0, -4 - MAXIMUM_CRAFTER_BUTTONS * CRAFTER_ROW_HEIGHT)
     -- marking a mail by hand (sent outside the mail queue, or handed over by trade)
     frame.markItemButton = createButton(frame.panels.overview, Text["Mark item as mailed / handed over"], 240, 22, function() markMailed("item") end)
     frame.markItemButton:SetPoint("BOTTOMLEFT", 0, 2)
     frame.markMatsButton = createButton(frame.panels.overview, Text["Mark reagents as mailed / handed over"], 240, 22, function() markMailed("mats") end)
     frame.markMatsButton:SetPoint("BOTTOMRIGHT", -22, 2)
+    frame.matsCompleteButton = createButton(frame.panels.overview, Text["Mats complete"], 160, 22, confirmMatsComplete)
+    frame.matsCompleteButton:SetPoint("BOTTOMRIGHT", -22, 2)
+    frame.matsCompleteButton:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(Text["Mats complete"])
+        GameTooltip:AddLine(Text["You have all reagents for this order or need no more: the requester's mailbox stops planning reagents for it."], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    frame.matsCompleteButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- Chat: the messages, the input line at the bottom
     frame.chatList = Widgets.CreateScrollList(frame.panels.chat, LIST_WIDTH, LIST_HEIGHT, createChatRow, fillChatRow)
@@ -372,3 +508,6 @@ function OrderWindow.ShownOrder() return (frame and frame:IsShown()) and windowS
 addon.Events.On("DATA_CHANGED", function(kind)
     if kind == "orders" or kind == "chars" or kind == nil then OrderWindow.Refresh() end
 end)
+
+-- runs one action of the action row on the shown order (also used by the load test)
+OrderWindow.RunAction = function(actionKey, owner) if frame then runAction(actionKey, owner or frame) end end

@@ -38,3 +38,5 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 049 | Order mail status and history | done | 1.7.0 (protocol 2.10, schema unchanged) | release commit 1.7.0 | [049-order-mail-status-and-history](049-order-mail-status-and-history/spec.md) |
 | 050 | Mail tag and pickup tracking | done | 1.8.0 (protocol 2.11, schema unchanged) | release commit 1.8.0 | [050-mail-tag-and-pickup-tracking](050-mail-tag-and-pickup-tracking/spec.md) |
 | 054 | Party and raid portrait key icon | planned | - | - | [054-party-and-raid-portrait-key-icon](054-party-and-raid-portrait-key-icon/spec.md) |
+| 055 | Click path gaps | verifying | 1.9.0 (UI only; mail actions of its order window action row removed again by 061) | - | [055-click-path-gaps](055-click-path-gaps/spec.md) |
+| 061 | Mailbox order panel | verifying | 1.9.0 (UI + local data; protocol and schema unchanged) | - | [061-mailbox-order-panel](061-mailbox-order-panel/spec.md) |

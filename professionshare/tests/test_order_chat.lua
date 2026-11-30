@@ -164,4 +164,29 @@ return {
         a.db[claimed.id] = nil
         harness.equal(N.PruneChatSeen(a, seen)[claimed.id], nil)
     end,
+
+    ["order rows: an order with unread chat is listed whatever the filter and finished state (RF1)"] = function(harness)
+        local addon, a = replica(harness)
+        local N = addon.Notify
+        local mine = a:Create("Me-R", 5, 1)
+        local hidden = a:Create("Me-R", 6, 1)
+        a:Close(mine.id, "Me-R", "done"); a:Close(hidden.id, "Me-R", "done")
+        local seen = N.MarkAllChatSeen(a, nil)
+        harness.clock = harness.clock + 1
+        a:AddMessage(mine.id, "Ann-R", "thanks!")
+        local function ids(filterKey, showClosed)
+            local out = {}
+            for _, row in ipairs(addon.Model.BuildOrderRows(addon.Store, a, filterKey, showClosed, "Me-R", seen)) do out[row.id] = row end
+            return out
+        end
+        local rows = ids("can", false)
+        harness.truthy(rows[mine.id], "finished, filtered out, but unread chat: listed")
+        harness.equal(rows[mine.id].unreadChat, 1)
+        harness.equal(rows[hidden.id], nil, "finished without unread chat: hidden")
+        harness.truthy(ids("mine", true)[hidden.id], "show finished still lists it")
+        seen = N.MarkChatSeen(seen, mine)
+        harness.equal(ids("can", false)[mine.id], nil, "read: hidden again")
+        local row = addon.Model.OrderRow(addon.Store, a, a:Get(mine.id), "Me-R", seen)
+        harness.equal(row.canDone, false); harness.equal(row.canCancel, false)
+    end,
 }

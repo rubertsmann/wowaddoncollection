@@ -1,3 +1,28 @@
+# ProfessionShare 1.9.0
+
+The mailbox does the planning now. When you open a mailbox, a panel next to it lists every mail your orders need:
+the reagents for your requests a crafter has claimed, and the crafted item for orders you claimed. You no longer add
+mails by hand from the Orders tab; those mail buttons are gone. Checkboxes at the top choose what is listed (your
+requests, your claims, orders you can craft, all orders, mails already sent), and the panel can be collapsed. In the
+options you can let it start collapsed.
+
+Click "Create mail" on a row and a small window opens with three parts: the order's reagents, its crafted item, and
+"Items to send". What the mail is for is already in "Items to send", as much as your bags hold. Click a line to move
+it in or out, or shift-click any item in your bags to add it. Then click "Create Mail" and "Send". With nothing chosen
+the button reads "Create Empty Mail": it only fills in the name and the subject, and you add items yourself. If you
+type gold or cash on delivery into the mail, send it with the mailbox's own Send button.
+
+Sent mails stay in the list, greyed, until the order is finished, so you can see what is still open. A mail you only
+sent part of keeps the rest. "Finished" (check mark) closes a mail you do not need to send any more, the cross hides
+it. Crafters have a new "Mats complete" button in the order window: it tells the requester that all reagents have
+arrived, and their reagent mail closes.
+
+Also in this version: notifications now always lead somewhere you can act. Recipe drops you can learn wait under a
+"Recipe drops" button at the top of the window, orders with unread chat always show on the Orders tab, and the order
+window has buttons to claim, withdraw, finish, cancel or whisper.
+
+Nothing changes for guild members on older versions: orders keep syncing as before.
+
 # ProfessionShare 1.8.0
 
 Orders now also notice when a mail is picked up. Mails sent through the addon's mailbox list carry a short code at

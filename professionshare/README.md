@@ -24,11 +24,14 @@ shared crafting-order board.
 * **Pickup tracking** – queued mails carry a short tag in the subject (`[#k3f9ab]`). When the requester takes the
   crafted item out of such a mail, the order closes as done by itself; a crafter taking out reagents adds a history
   row. The sender is told the mail was picked up.
-* **Row actions** – icons on each order: mail the reagents to the crafter, mail the crafted item to the requester and,
-  with Auctionator installed, add the reagents to a collected buy list that Auctionator searches the next time you open
+* **Row actions** – icons on each order: claim, withdraw, done, cancel and, with Auctionator installed, add the reagents to a collected buy list that Auctionator searches the next time you open
   the auction house (**Subtract what I have** buys only what bags and bank are missing).
-* **Mail queue** – queued mails wait for a mailbox; a panel next to the inbox lists them. **Fill** fills one (recipient,
-  subject, exact amounts), you press Send; **Done** and **Delete** per mail. The **Mail** tab lists the queue too.
+* **Mailbox order panel** – at a mailbox a panel next to the inbox lists the mails your orders need, planned by
+  themselves: reagents for your requests a crafter claimed, the crafted item for your claims, and offers for orders
+  you can craft. Filter boxes: My requests, I claimed, I can craft, All orders, Sent. **Create mail** opens a
+  compose window (Mats, Crafted, Items to send; shift-click a bag item to add it): **Create Mail** / **Create Empty
+  Mail**, then **Send**; **Finished** / **Remove** per mail. Sent mails stay greyed until the order closes; the panel collapses. The **Mail** tab lists the
+  same mails. A crafter confirms **Mats complete** in the order window. Mails are not started from the Orders tab.
 * Hover a recipe icon in any list to see the recipe; click it to whisper the crafter/requester with the link typed in.
 * **Notifications** – new orders for your professions (and claims/completions of your own orders) show as a number on the
   minimap button, plus a sound and a chat line; screen message and taskbar flash optional. `/ps options` to configure;

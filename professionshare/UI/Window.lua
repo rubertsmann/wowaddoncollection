@@ -729,19 +729,21 @@ local mailList
 function UI.MailStatusText()
     local MailSender = addon.MailSender
     local mailQueue = MailSender.Queue()
-    local jobCount = mailQueue and #mailQueue:List() or 0
-    if jobCount == 0 then return Text["The mail queue is empty. Tick orders on the Orders tab and add them."] end
-    if MailSender.state == "closed" then return Text["Mailbox closed: at a mailbox, click a queued mail to fill it."] end
+    local jobCount = mailQueue and #mailQueue:Open() or 0
+    if jobCount == 0 then
+        return Text["No mail waits. Mails are planned from your requests a crafter claimed and from your claims."]
+    end
+    if MailSender.state == "closed" then return Text["Mailbox closed: at a mailbox, click Create mail on a row."] end
     if MailSender.state == "filling" then return Text["Filling the mail..."] end
-    if MailSender.state == "ready" then return Text["Ready: check the mail and press Send."] end
+    if MailSender.state == "ready" then return Text["Ready: check the mail and click Send."] end
     if MailSender.waitingForItems then return Text["Nothing in your bags for the queued mails."] end
-    return Text["Mailbox open: click a queued mail to fill it."]
+    return Text["Mailbox open: click Create mail on a row."]
 end
 
 local function refreshMail()
     if not mainFrame or windowState.tab ~= "mail" or not mailList then return end
     local MailSender = addon.MailSender
-    local mailQueue = MailSender.Queue()
+    local mailQueue = MailSender.Planned()
     local jobs = mailQueue and mailQueue:List() or {}
     local rows = addon.Model.BuildMailRows(jobs, MailSender.MailableCounts(), addon.Api.ItemName,
         MailSender.current and MailSender.current.jobID, addon.Store)
@@ -807,10 +809,12 @@ local function layoutTabButtons()
 end
 
 local selectTab
+local refreshDropsButton   -- the recipe drops button in the top bar (defined with it below)
 
 function UI.Refresh()
     if not mainFrame or not mainFrame:IsShown() then return end
     layoutTabButtons()
+    refreshDropsButton()
     if not tabAvailable(windowState.tab) then selectTab("recipes") return end   -- selectTab refreshes again
     refreshRecipes(); refreshDetail(); refreshOrders(); refreshMail(); refreshOffers(); refreshFeedback(); refreshDebug(); refreshProfessionBar()
 end
@@ -1587,61 +1591,6 @@ local function showBuyDialog(orderID)
     buyDialog:Show()
 end
 
------------------------------------------------------------------- mail queue from an order
-
--- why an order was not queued, as chat text
----@param reason string
----@param mode MailMode
----@return string
-local function mailSkipText(reason, mode)
-    if reason == "duplicate" then return Text["already in the mail queue"] end
-    if reason == "noRecipient" then return mode == "mats" and Text["nobody has claimed it yet"] or Text["no requester"] end
-    if reason == "self" then return Text["that would be a mail to yourself"] end
-    if reason == "full" then return Text["the mail queue is full"] end
-    return mode == "mats" and Text["no reagent data for the recipe"] or Text["the recipe's item is not known"]
-end
-
----@param order Order
----@param mode MailMode
----@param recipient string|nil
-local function queueMail(order, mode, recipient)
-    local mailQueue = addon.MailSender.Queue()
-    if not mailQueue then return end
-    local job, reason = addon.MailQueue.JobForOrder(addon.Store, order, mode, recipient, me())
-    local added = false
-    if job then added, reason = mailQueue:Add(job) end
-    if added then
-        addon.Print(Format(Text["Mail to {name} added to the mail queue (Mail tab): {items}."],
-            { name = shortName(job.recipient), items = addon.Model.ItemListText(job.items, addon.Api.ItemName) }))
-    else
-        addon.Print(Format(Text["Not added to the mail queue: {reason}"], { reason = mailSkipText(reason, mode) }))
-    end
-    addon.Log.Information("window.mailqueue", "an order was added to the mail queue", { mode = mode, added = added, reason = reason })
-    addon.Events.Fire("DATA_CHANGED", "mail")
-end
-
--- the row's mail actions: the mats go to a claimer (a menu asks when several claimed it), the item to the requester
----@param orderID string
----@param mode MailMode
----@param owner table where a menu opens
-local function mailOrder(orderID, mode, owner)
-    local order = addon.orders:Get(orderID)
-    if not order then return end
-    if mode == "item" then return queueMail(order, "item", order.requester) end
-    local claimers = {}
-    for _, crafter in ipairs(addon.orders:Claimers(order)) do if crafter ~= me() then claimers[#claimers + 1] = crafter end end
-    if #claimers <= 1 or not (MenuUtil and MenuUtil.CreateContextMenu) then return queueMail(order, "mats", claimers[1]) end
-    MenuUtil.CreateContextMenu(owner, function(_, rootDescription)
-        rootDescription:CreateTitle(Format(Text["Who gets the mats for {qty}x {name}?"],
-            { qty = order.qty, name = addon.Model.OrderRecipeName(addon.Store, order) }))
-        for _, crafter in ipairs(claimers) do
-            rootDescription:CreateButton(shortName(crafter), function() queueMail(order, "mats", crafter) end)
-        end
-    end)
-end
-
-UI.MailOrder = mailOrder
-
 ------------------------------------------------------------------ order actions (right-click menu)
 
 ---@param actionName string
@@ -1655,6 +1604,11 @@ local function runOrderAction(actionName, orderID)
     addon.Log.Information("window.order", "an order action was used", { action = actionName, orderID = orderID, changed = changedOrder ~= nil })
     afterOrderChange(changedOrder)
 end
+
+-- for the order window: the same order actions, whispers and mail queueing as the order rows
+UI.RunOrderAction = runOrderAction
+UI.Whisper = whisper
+UI.RecipeChatText = recipeChatText
 
 -- the right-click menu of an order row: every order action, the impossible ones greyed out
 ---@param owner table
@@ -1674,10 +1628,8 @@ local function showOrderMenu(owner, orderRow)
         entry(Text["Cancel order"], orderRow.canCancel, function() runOrderAction("cancel", orderRow.id) end)
         entry(contactName and Format(Text["Whisper {name}"], { name = shortName(contactName) }) or Text["Whisper"], contactName ~= nil,
             function() whisper(contactName, function() return recipeChatText(orderRow.recipeID, orderRow.qty) end) end)
-        if rootDescription.CreateDivider then rootDescription:CreateDivider() end
-        entry(Text["Mail the reagents to the crafter"], orderRow.canMailMats, function() mailOrder(orderRow.id, "mats", owner) end)
-        entry(Text["Mail the crafted item to the requester"], orderRow.canMailItem, function() mailOrder(orderRow.id, "item", owner) end)
         if addon.AuctionatorBridge.IsAvailable() then
+            if rootDescription.CreateDivider then rootDescription:CreateDivider() end
             entry(Text["Add to the Auctionator buy list"], orderRow.hasReagents, function() showBuyDialog(orderRow.id) end)
         end
     end)
@@ -1758,8 +1710,7 @@ local function mailRowActions()
 end
 
 -- The action column of an order row, left to right: the order window (with the unread chat count), the order actions,
--- then mail and buy list (the Auctionator action
--- only with Auctionator). Craft is not here: it casts, which needs the secure button in the top bar.
+-- then the buy list (only with Auctionator). Mails are not here: the mailbox panel plans them from the orders. Craft is not here: it casts, which needs the secure button in the top bar.
 ---@return { key: string, icon: string, tooltip: string }[]
 local function rowActions()
     local actions = {
@@ -1768,8 +1719,6 @@ local function rowActions()
         { key = "withdraw", icon = "Interface\\Buttons\\UI-GroupLoot-Pass-Up", tooltip = Text["Withdraw"] },
         { key = "done", icon = "Interface\\RaidFrame\\ReadyCheck-Ready", tooltip = Text["Mark done"] },
         { key = "cancel", icon = "Interface\\RaidFrame\\ReadyCheck-NotReady", tooltip = Text["Cancel order"] },
-        { key = "mats", icon = "Interface\\Icons\\INV_Misc_Bag_10", tooltip = Text["Mail the reagents to the crafter"] },
-        { key = "item", icon = "Interface\\Icons\\INV_Letter_15", tooltip = Text["Mail the crafted item to the requester"] },
     }
     if addon.AuctionatorBridge.IsAvailable() then
         actions[#actions + 1] = { key = "buy", icon = "Interface\\Icons\\INV_Misc_Coin_01", tooltip = Text["Add to the Auctionator buy list"] }
@@ -1835,12 +1784,10 @@ local function buildOrdersTab(ordersTab)
         end)
         -- the action column, packed against the status text
         layoutRowActions(row, rowActions(), { details = true, claim = orderRow.canClaim, withdraw = orderRow.canWithdraw,
-            done = orderRow.canDone, cancel = orderRow.canCancel, mats = orderRow.canMailMats, item = orderRow.canMailItem,
-            buy = orderRow.hasReagents },
+            done = orderRow.canDone, cancel = orderRow.canCancel, buy = orderRow.hasReagents },
             function(key, button)
                 if key == "details" then addon.OrderWindow.Open(orderRow.id)
                 elseif key == "buy" then showBuyDialog(orderRow.id)
-                elseif key == "mats" or key == "item" then mailOrder(orderRow.id, key, button)
                 else runOrderAction(key, orderRow.id) end
             end, 126, { details = orderRow.unreadChat })
         local contactName = addon.Model.OrderContact(orderRow, me())
@@ -2360,14 +2307,19 @@ local function buildMailTab(mailTab)
             and ("  |cffff7777" .. Format(Text["missing: {items}"], { items = mailRow.missingText }) .. "|r") or ""
         row.label:SetText(("|cffffd100%s|r %s: %dx %s  |cffaaaaaa%s|r%s"):format(modeText,
             Format(Text["to {name}"], { name = shortName(mailRow.recipient) }), mailRow.qty, mailRow.label, mailRow.itemsText, missingText))
-        row.rightText:SetText(mailRow.isCurrent and ("|cff33ff99" .. Text["in the mail"] .. "|r") or "")
+        local closedLabel = mailRow.closed == "sent" and Text["Sent"] or mailRow.closed == "confirmed" and Text["The crafter has all mats"]
+            or mailRow.closed and Text["Finished"] or nil
+        if closedLabel then row.label:SetAlpha(0.5) else row.label:SetAlpha(1) end
+        row.rightText:SetText(closedLabel and ("|cff33ff99" .. closedLabel .. "|r")
+            or mailRow.isCurrent and ("|cff33ff99" .. Text["in the mail"] .. "|r") or "")
         row.selectionHighlight:SetShown(mailRow.id == windowState.selectedMailJob)
         row:SetScript("OnClick", function() windowState.selectedMailJob = mailRow.id; refreshMail() end)
         row.onIconEnter = job and function(iconButton) showRecipeTooltip(iconButton, job.recipeID) end or nil
         row.onIconClick = nil
         -- the action column: move up, fill (only at an open mailbox), done, delete
-        layoutRowActions(row, mailRowActions(), { up = (mailRow.position or 1) > 1,
-            fill = MailSender.MailboxOpen() and MailSender.state ~= "filling", done = true, delete = true },
+        local open = not mailRow.closed
+        layoutRowActions(row, mailRowActions(), { up = open and (mailRow.position or 1) > 1,
+            fill = open and MailSender.MailboxOpen() and MailSender.state ~= "filling", done = open, delete = true },
             function(key)
                 local mailQueue = MailSender.Queue()
                 if not mailQueue then return end
@@ -2382,11 +2334,11 @@ local function buildMailTab(mailTab)
     end)
     mailList:SetPoint("TOPLEFT", 0, -24); mailList:SetPoint("BOTTOMRIGHT", 0, 20)
     mainFrame.mailEmptyText = createFontString(mailTab, "GameFontDisable")
-    mainFrame.mailEmptyText:SetPoint("CENTER", 0, 0); mainFrame.mailEmptyText:SetText(Text["No mails queued."])
+    mainFrame.mailEmptyText:SetPoint("CENTER", 0, 0); mainFrame.mailEmptyText:SetText(Text["No mails planned."])
     local helpText = createFontString(mailTab, "GameFontDisableSmall", "LEFT")
     helpText:SetPoint("BOTTOMLEFT", 0, 4); helpText:SetPoint("RIGHT", 0, 0)
     if helpText.SetWordWrap then helpText:SetWordWrap(false) end
-    helpText:SetText(Text["At a mailbox the queue is listed next to the inbox: click a mail to fill it, then press Send."])
+    helpText:SetText(Text["At a mailbox the planned mails are listed next to the inbox: Create mail opens a mail to choose the items, create it and send it."])
 end
 
 ---@param feedbackTab table
@@ -2668,6 +2620,76 @@ local function buildMemberBuildsButton()
     mainFrame.memberBuildsButton = buildsButton
 end
 
+-- Top left: "Recipe drops (n)" while recipes that dropped for a member are ones I can learn. Hover lists them; a click
+-- opens a menu with a whisper to each looter and Clear (no menus on the client: left click whispers the newest
+-- looter, right click clears). The alerts stay until cleared, so opening the window does not lose them.
+---@param alert DropAlert
+---@return string itemLabel (escaped)
+---@return string looterLabel (escaped)
+local function dropAlertLabels(alert)
+    local Escape = addon.Utility.Escape
+    local itemLabel = addon.Api.ItemName(alert.itemID) or Format(Text["Item #{id}"], { id = alert.itemID })
+    return Escape(itemLabel), Escape(shortName(alert.from) or alert.from or "?")
+end
+
+---@param alert DropAlert
+local function whisperLooter(alert)
+    whisper(alert.from, function()
+        return addon.Model.ChatText(addon.Api.ItemLink(alert.itemID), addon.Api.ItemName(alert.itemID))
+    end)
+end
+
+local function buildDropsButton()
+    local dropsButton = createButton(mainFrame, Text["Recipe drops"], 130, 20, nil)
+    dropsButton:SetPoint("TOPLEFT", 12, -5)
+    dropsButton:SetFrameLevel(mainFrame:GetFrameLevel() + 20)
+    dropsButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    dropsButton:SetScript("OnClick", function(self, mouseButton)
+        local alerts = addon.RecipeDrops.alerts
+        if #alerts == 0 then return end
+        if not (MenuUtil and MenuUtil.CreateContextMenu) then
+            if mouseButton == "RightButton" then addon.Drops.ClearAlerts() else whisperLooter(alerts[1]) end
+            return
+        end
+        MenuUtil.CreateContextMenu(self, function(_, rootDescription)
+            rootDescription:CreateTitle(Text["Recipe drops"])
+            for _, alert in ipairs(alerts) do
+                local itemLabel, looterLabel = dropAlertLabels(alert)
+                rootDescription:CreateButton(Format(Text["Whisper {name}: {item}"], { name = looterLabel, item = itemLabel }),
+                    function() whisperLooter(alert) end)
+            end
+            if rootDescription.CreateDivider then rootDescription:CreateDivider() end
+            rootDescription:CreateButton(Text["Clear"], function() addon.Drops.ClearAlerts() end)
+        end)
+    end)
+    dropsButton:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+        GameTooltip:SetText(Text["Recipe drops"], 1, 1, 1)
+        for _, alert in ipairs(addon.RecipeDrops.alerts) do
+            local itemLabel, looterLabel = dropAlertLabels(alert)
+            GameTooltip:AddLine(Format(Text["{item} dropped for {name}: you can learn it"], { item = itemLabel, name = looterLabel })
+                .. "  |cff999999" .. timeAgo(alert.at) .. "|r", 0.2, 1, 0.6, true)
+        end
+        GameTooltip:AddLine(Text["Click: whisper a looter or clear the list."], 0.6, 0.8, 1, true)
+        GameTooltip:Show()
+    end)
+    dropsButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    dropsButton:Hide()
+    mainFrame.dropsButton = dropsButton
+end
+
+refreshDropsButton = function()
+    local dropsButton = mainFrame and mainFrame.dropsButton
+    if not dropsButton then return end
+    local alertCount = #addon.RecipeDrops.alerts
+    dropsButton.wanted = alertCount > 0
+    dropsButton:SetShown(dropsButton.wanted)
+    if alertCount > 0 then dropsButton:SetLabel(Format(Text["Recipe drops ({n})"], { n = alertCount })) end
+end
+
+---@return boolean whether the recipe drops button is meant to be shown (the window may be closed)
+function UI.DropsButtonShown() return (mainFrame and mainFrame.dropsButton and mainFrame.dropsButton.wanted) and true or false end
+
 local function buildMainFrame()
     local frameName = addon.FRAME_PREFIX .. "Frame"
     mainFrame = createDialogFrame(frameName)
@@ -2683,6 +2705,7 @@ local function buildMainFrame()
     table.insert(UISpecialFrames, frameName)
     buildResizeGrip()
     buildMemberBuildsButton()
+    buildDropsButton()
     mainFrame:SetScript("OnShow", function()
         -- my name is only known after login: decide on every open
         mainFrame.memberBuildsButton:SetShown(addon.Model.IsBuildViewer(me()))
@@ -2745,9 +2768,12 @@ addon.SlashCommands.debug = function(arguments)
     UI.ShowDebugTab()
 end
 
+-- The minimap button and the bare slash command: news on the order board (the badge count) opens on the Orders tab.
 function UI.Toggle()
     if not mainFrame then buildMainFrame() end
-    if mainFrame:IsShown() then mainFrame:Hide() else mainFrame:Show() end
+    if mainFrame:IsShown() then mainFrame:Hide() return end
+    mainFrame:Show()
+    if noticeState.count > 0 and windowState.tab ~= "orders" then selectTab("orders") end
 end
 
 function UI.Show()
@@ -2804,6 +2830,7 @@ end
 function UI.SetDropNotice(alertCount)
     noticeState.drops = tonumber(alertCount) or 0
     UI.SetNotice(noticeState.count, noticeState.showIcon, noticeState.hideNumber)
+    refreshDropsButton()
 end
 
 -- LibDBIcon's button (Widgets.CreateMinimapButton, shared with GuildGames); its badge shows the count

@@ -466,8 +466,42 @@ end
 ---@field canWithdraw boolean
 ---@field canDone boolean
 ---@field canCancel boolean
+---@field iClaimed boolean I have an active claim
+---@field iKnow boolean I know the recipe
 ---@field unreadChat integer chat messages by others I have not read (only on orders I requested or claim)
 
+-- One order as a row of the Orders tab; the order window uses the same action rules.
+---@param store StoreModule
+---@param orderBoard OrderBoard
+---@param order Order
+---@param myName string|nil
+---@param chatSeen? table<string, integer> db.ui.chatSeen
+---@return OrderRow
+function Model.OrderRow(store, orderBoard, order, myName, chatSeen)
+    local myRecord = store.GetCharacter(myName)
+    local iKnow = addon.Store.Knows(myRecord, order.recipeID) and true or false
+    local status = orderBoard:Status(order)
+    local claimers = orderBoard:Claimers(order)
+    local myClaim = order.claims[myName]
+    local iClaimed = (myClaim and myClaim.state == "claimed") and true or false
+    local isLive = Model.OrderIsLive(status)
+    local catalogEntry = store.GetRecipe(order.recipeID)
+    return { id = order.id, recipeID = order.recipeID, recipeName = Model.OrderRecipeName(store, order),
+        hasReagents = catalogEntry ~= nil and #(catalogEntry.reagents or {}) > 0,
+        qty = order.qty, note = escape(order.note), requester = escape(order.requester), status = status,
+        claimers = escapeAll(claimers), createdAt = order.createdAt,
+        canClaim = isLive and not iClaimed and iKnow,
+        canCraft = isLive and iKnow or false,
+        claimersRaw = claimers,
+        canWithdraw = isLive and iClaimed or false,
+        canDone = isLive and (order.requester == myName or iClaimed) or false,
+        canCancel = isLive and order.requester == myName,
+        iClaimed = iClaimed, iKnow = iKnow,
+        unreadChat = addon.Notify.Involved(order, myName) and (addon.Notify.ChatUnread(order, myName, chatSeen)) or 0 }
+end
+
+-- The Orders tab rows. An order with chat I have not read is listed whatever the filter and showClosed, so the
+-- unread count on the badge always has a row to open.
 ---@param store StoreModule
 ---@param orderBoard OrderBoard
 ---@param filterKey OrderFilterKey
@@ -476,40 +510,19 @@ end
 ---@param chatSeen? table<string, integer> db.ui.chatSeen
 ---@return OrderRow[]
 function Model.BuildOrderRows(store, orderBoard, filterKey, showClosed, myName, chatSeen)
-    local myRecord = store.GetCharacter(myName)
-    local function iKnow(recipeID) return addon.Store.Knows(myRecord, recipeID) end
     local orderRows = {}
-    for _, order in ipairs(orderBoard:List({ showClosed = showClosed })) do
-        local status = orderBoard:Status(order)
-        local claimers = orderBoard:Claimers(order)
-        local myClaim = order.claims[myName]
-        local iClaimed = myClaim and myClaim.state == "claimed"
-        local keep = true
-        if filterKey == "open" then keep = status == "open"
-        elseif filterKey == "mine" then keep = order.requester == myName
-        elseif filterKey == "crafting" then keep = iClaimed and true or false
-        elseif filterKey == "can" then keep = iKnow(order.recipeID)
-        elseif filterKey == "mailed" then keep = status == "mailed" end
+    for _, order in ipairs(orderBoard:List({ showClosed = true })) do
+        local row = Model.OrderRow(store, orderBoard, order, myName, chatSeen)
+        local status = row.status
+        local keep = showClosed or not (status == "done" or status == "cancelled")
         if keep then
-            local isLive = Model.OrderIsLive(status)
-            local catalogEntry = store.GetRecipe(order.recipeID)
-            local otherClaimer = false
-            for _, crafter in ipairs(claimers) do if crafter ~= myName then otherClaimer = true end end
-            orderRows[#orderRows + 1] = { id = order.id, recipeID = order.recipeID, recipeName = Model.OrderRecipeName(store, order),
-                -- row actions: reagents to a claimer (not me), the crafted item to the requester (not me)
-                canMailMats = isLive and otherClaimer and catalogEntry ~= nil and #(catalogEntry.reagents or {}) > 0,
-                canMailItem = status ~= "cancelled" and order.requester ~= myName and catalogEntry ~= nil and catalogEntry.produces ~= nil,
-                hasReagents = catalogEntry ~= nil and #(catalogEntry.reagents or {}) > 0,
-                qty = order.qty, note = escape(order.note), requester = escape(order.requester), status = status,
-                claimers = escapeAll(claimers), createdAt = order.createdAt,
-                canClaim = isLive and not iClaimed and iKnow(order.recipeID),
-                canCraft = isLive and iKnow(order.recipeID) or false,
-                claimersRaw = claimers,
-                canWithdraw = isLive and iClaimed or false,
-                canDone = isLive and (order.requester == myName or iClaimed) or false,
-                canCancel = isLive and order.requester == myName,
-                unreadChat = addon.Notify.Involved(order, myName) and (addon.Notify.ChatUnread(order, myName, chatSeen)) or 0 }
+            if filterKey == "open" then keep = status == "open"
+            elseif filterKey == "mine" then keep = order.requester == myName
+            elseif filterKey == "crafting" then keep = row.iClaimed
+            elseif filterKey == "can" then keep = row.iKnow
+            elseif filterKey == "mailed" then keep = status == "mailed" end
         end
+        if keep or row.unreadChat > 0 then orderRows[#orderRows + 1] = row end
     end
     return orderRows
 end
@@ -643,6 +656,20 @@ function Model.MarkMailTargets(orderBoard, order, myName)
     return itemRecipient, matsRecipient
 end
 
+-- Can I confirm in the order window that I have all reagents ("Mats complete")? An active claimer who is not the
+-- requester, while the order is live and nobody confirmed yet. Returns the requester (nil = not possible).
+---@param orderBoard OrderBoard
+---@param order Order
+---@param myName string|nil
+---@return string|nil requester
+function Model.MatsCompleteTarget(orderBoard, order, myName)
+    if not myName or order.requester == myName or not Model.OrderIsLive(orderBoard:Status(order)) then return nil end
+    local myClaim = order.claims[myName]
+    if not (myClaim and myClaim.state == "claimed") then return nil end
+    if addon.MailQueue.MatsConfirmedBy(order) then return nil end
+    return order.requester
+end
+
 ------------------------------------------------------------------ mail queue
 
 ---@class MailViewRow
@@ -654,6 +681,10 @@ end
 ---@field itemsText string escaped "6x Copper Bar, 3x Linen Cloth"
 ---@field missingText string escaped, "" when the bags hold everything
 ---@field isCurrent boolean the job the open Send Mail form was filled for
+---@field closed? MailJobClosed
+---@field partial boolean something was sent already
+---@field ready integer items the bags hold toward it (0 for a closed job)
+---@field missingCount integer items the bags lack for it
 
 -- "6x Copper Bar, 3x Linen Cloth" for an item map (sorted by name; unknown names as "item <id>")
 ---@param items table<integer, integer>
@@ -682,8 +713,9 @@ function Model.MailJobRecipeName(store, job)
     return job.label
 end
 
--- Rows of the Mail tab: every queued job with what it carries and what the bags lack for it (the bags are counted once
--- for the whole queue, in queue order, so two jobs needing the same item do not both look complete).
+-- Rows of the Mail tab and the mailbox panel: every queued job with what it carries and what the bags lack for it (the
+-- bags are counted once for the open jobs, in queue order, so two jobs needing the same item do not both look
+-- complete; a closed job counts nothing).
 ---@param jobs MailJob[]
 ---@param mailableCounts table<integer, integer> what the bags hold, bound items excluded
 ---@param itemName fun(itemID: integer): string|nil
@@ -695,17 +727,205 @@ function Model.BuildMailRows(jobs, mailableCounts, itemName, currentJobID, store
     for itemID, count in pairs(mailableCounts) do left[itemID] = count end
     local rows = {}
     for _, job in ipairs(jobs) do
-        local missing = {}
-        for itemID, amount in pairs(job.items) do
-            local have = left[itemID] or 0
-            if have < amount then missing[itemID] = amount - have end
-            left[itemID] = math.max(0, have - amount)
+        local missing, ready, missingCount = {}, 0, 0
+        if not job.closed then
+            for itemID, amount in pairs(job.items) do
+                local have = left[itemID] or 0
+                if have < amount then missing[itemID] = amount - have end
+                ready, missingCount = ready + math.min(have, amount), missingCount + math.max(0, amount - have)
+                left[itemID] = math.max(0, have - amount)
+            end
         end
         rows[#rows + 1] = { id = job.id, mode = job.mode, recipient = job.recipient, label = escape(Model.MailJobRecipeName(store, job)), qty = job.qty,
             itemsText = itemListText(job.items, itemName), missingText = next(missing) and itemListText(missing, itemName) or "",
-            isCurrent = job.id == currentJobID }
+            isCurrent = job.id == currentJobID, closed = job.closed, partial = job.partial == true, ready = ready,
+            missingCount = missingCount }
     end
     return rows
+end
+
+---@class MailPanelFilter
+---@field mine boolean reagent mails for my requests
+---@field claimed boolean item mails for my claims
+---@field can boolean offers: orders of others I can craft
+---@field all boolean offers: every live order of others
+---@field sent boolean closed mails (sent, finished, confirmed)
+
+Model.MAIL_PANEL_FILTER_KEYS = { "mine", "claimed", "can", "all", "sent" }
+
+-- The mailbox panel's filter from db.ui.mailPanelFilter: every key a boolean; missing keys take the default (all on,
+-- "all" off).
+---@param stored any
+---@return MailPanelFilter
+function Model.MailPanelFilter(stored)
+    local filter = {}
+    for _, key in ipairs(Model.MAIL_PANEL_FILTER_KEYS) do
+        local value
+        if type(stored) == "table" then value = stored[key] end
+        if type(value) == "boolean" then filter[key] = value else filter[key] = key ~= "all" end
+    end
+    return filter
+end
+
+-- The jobs the mailbox panel lists under `filter`, in its order: open mails, then offers, then closed mails.
+---@param jobs MailJob[] the queue (removed jobs already left out)
+---@param offers MailJob[] MailQueue:Candidates for the filter
+---@param filter MailPanelFilter
+---@return MailJob[] listed
+---@return table<string, MailJob> offerByID
+function Model.MailPanelJobs(jobs, offers, filter)
+    local listed, offerByID = {}, {}
+    local function wanted(job) return (job.mode == "mats" and filter.mine) or (job.mode == "item" and filter.claimed) end
+    for _, job in ipairs(jobs) do if not job.closed and wanted(job) then listed[#listed + 1] = job end end
+    if filter.can or filter.all then
+        for _, job in ipairs(offers) do listed[#listed + 1] = job; offerByID[job.id] = job end
+    end
+    if filter.sent then
+        for _, job in ipairs(jobs) do if job.closed and wanted(job) then listed[#listed + 1] = job end end
+    end
+    return listed, offerByID
+end
+
+------------------------------------------------------------------ mail compose window
+
+---@alias ComposeCategory "mats"|"crafted"|"other"
+
+---@class ComposeEntry
+---@field key string category .. ":" .. itemID
+---@field itemID integer
+---@field category ComposeCategory
+---@field need integer what the order still needs of it (0 for "other")
+---@field have integer mailable in the bags
+---@field count integer what goes into the mail when it is selected: min(need, have)
+---@field recommended boolean of the job's own kind (reagents for a reagent mail, the item for an item mail)
+
+-- The items the compose window offers for a mail job: the order's reagents ("mats") and its crafted item ("crafted"),
+-- with what the order needs and what the bags hold. Needs come from the job for its own kind (what is still to send),
+-- else from the recipe x quantity.
+---@param store table
+---@param job MailJob
+---@param mailableCounts table<integer, integer>
+---@return ComposeEntry[]
+function Model.ComposeEntries(store, job, mailableCounts)
+    local catalogEntry = store and store.GetRecipe(job.recipeID)
+    local entries = {}
+    local function add(category, itemID, need)
+        local have = mailableCounts[itemID] or 0
+        entries[#entries + 1] = { key = category .. ":" .. itemID, itemID = itemID, category = category, need = need, have = have,
+            count = math.min(need, have), recommended = (category == "mats") == (job.mode == "mats") }
+    end
+    if job.mode == "mats" then
+        local itemIDs = {}
+        for itemID in pairs(job.items) do itemIDs[#itemIDs + 1] = itemID end
+        table.sort(itemIDs)
+        for _, itemID in ipairs(itemIDs) do add("mats", itemID, job.items[itemID]) end
+    else
+        for _, reagent in ipairs(catalogEntry and catalogEntry.reagents or {}) do add("mats", reagent.itemID, reagent.count * job.qty) end
+    end
+    local produces = catalogEntry and catalogEntry.produces
+    if job.mode == "item" then
+        for itemID, amount in pairs(job.items) do add("crafted", itemID, amount) end
+    elseif produces then
+        add("crafted", produces, job.qty)
+    end
+    return entries
+end
+
+-- What the compose window starts with in "Items to send": every recommended item the bags hold, at most what the order
+-- needs. Selection = { [entry key] = count }.
+---@param entries ComposeEntry[]
+---@return table<string, integer>
+function Model.ComposeDefaultSelection(entries)
+    local selection = {}
+    for _, entry in ipairs(entries) do
+        if entry.recommended and entry.count > 0 then selection[entry.key] = entry.count end
+    end
+    return selection
+end
+
+-- A click on an entry: a selected one goes back to its section, an unselected one with something in the bags goes to
+-- "Items to send" (with its count). Returns true when the selection changed.
+---@param entries ComposeEntry[]
+---@param selection table<string, integer>
+---@param key string
+---@return boolean
+function Model.ComposeToggle(entries, selection, key)
+    if selection[key] then selection[key] = nil return true end
+    for _, entry in ipairs(entries) do
+        if entry.key == key and entry.count > 0 then selection[key] = entry.count return true end
+    end
+    return false
+end
+
+-- A shift-click on a bag stack: the stack goes to "Items to send". An item of the order counts toward its entry, any
+-- other item is added as its own line; never more than the bags hold. Returns the key it went to, or nil.
+---@param entries ComposeEntry[]
+---@param selection table<string, integer>
+---@param itemID integer
+---@param stackCount integer
+---@param bagTotal integer mailable count of the item in the bags
+---@return string|nil key
+function Model.ComposeAddFromBags(entries, selection, itemID, stackCount, bagTotal)
+    if type(itemID) ~= "number" or (bagTotal or 0) <= 0 then return nil end
+    local key = "other:" .. itemID
+    for _, entry in ipairs(entries) do
+        if entry.itemID == itemID then key = entry.key break end
+    end
+    selection[key] = math.min((selection[key] or 0) + math.max(stackCount or 1, 1), bagTotal)
+    return key
+end
+
+---@class ComposeLine
+---@field key string
+---@field itemID integer
+---@field category ComposeCategory
+---@field name string escaped item name
+---@field count integer in the mail when selected / available toward the need otherwise
+---@field need integer
+---@field have integer
+---@field recommended boolean
+
+---@class ComposeView
+---@field mats ComposeLine[] reagents not in the mail
+---@field crafted ComposeLine[] the crafted item when not in the mail
+---@field send ComposeLine[] "Items to send"
+---@field items table<integer, integer> what the mail gets, by item
+
+-- The three sections of the compose window from the entries and the selection.
+---@param entries ComposeEntry[]
+---@param selection table<string, integer>
+---@param itemName fun(itemID: integer): string|nil
+---@param mailableCounts table<integer, integer>
+---@return ComposeView
+function Model.ComposeView(entries, selection, itemName, mailableCounts)
+    local view = { mats = {}, crafted = {}, send = {}, items = {} }
+    local function line(key, itemID, category, count, need, have, recommended)
+        return { key = key, itemID = itemID, category = category, count = count, need = need, have = have, recommended = recommended,
+            name = escape((itemName and itemName(itemID)) or addon.Locale.Format(addon.Text["Item #{id}"], { id = itemID })) }
+    end
+    local known = {}
+    for _, entry in ipairs(entries) do
+        known[entry.key] = true
+        local selected = selection[entry.key]
+        if selected then
+            view.send[#view.send + 1] = line(entry.key, entry.itemID, entry.category, selected, entry.need, entry.have, entry.recommended)
+            view.items[entry.itemID] = (view.items[entry.itemID] or 0) + selected
+        else
+            local section = entry.category == "mats" and view.mats or view.crafted
+            section[#section + 1] = line(entry.key, entry.itemID, entry.category, entry.count, entry.need, entry.have, entry.recommended)
+        end
+    end
+    local others = {}
+    for key in pairs(selection) do if not known[key] then others[#others + 1] = key end end
+    table.sort(others)
+    for _, key in ipairs(others) do
+        local itemID = tonumber(key:match("^other:(%d+)$"))
+        if itemID then
+            view.send[#view.send + 1] = line(key, itemID, "other", selection[key], 0, mailableCounts[itemID] or 0, false)
+            view.items[itemID] = (view.items[itemID] or 0) + selection[key]
+        end
+    end
+    return view
 end
 
 ------------------------------------------------------------------ recipe items board

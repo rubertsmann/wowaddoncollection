@@ -2,6 +2,24 @@
 
 Until 0.7.3 the addon was called **TalentShare**; the entries below that version keep the old name.
 
+## 1.9.0 (2026-11-30, protocol 2.11, schema 9)
+- **Click paths** (feature 055): every notification now leads to a place you can act on. Recipe drops you can learn
+  stay until you clear them: a **Recipe drops (n)** button at the top left of the window lists them and whispers the
+  looter. An order with chat you have not read is always on the Orders tab, even when it is finished or filtered out.
+  The minimap button opens the window on the Orders tab while something on the board is new. The order window has
+  an action row (claim, withdraw, done, cancel, whisper) and its crafter names whisper on click.
+  Mail tab and settings texts no longer talk about "ticked" orders. No protocol or schema change.
+- **Mailbox order panel** (feature 061): the panel next to the mailbox now lists the mails your orders need without
+  queuing them first: reagents for your requests a crafter claimed, the crafted item for your claims, plus offers for
+  orders you can craft. Filter boxes: My requests, I claimed, I can craft, All orders, Sent. **Create mail** opens a
+  compose window with **Mats**, **Crafted** and **Items to send** (what the mail is for is already chosen; click to move
+  a line, shift-click a bag item to add it); **Create Mail** fills the mail with exactly that, **Create Empty Mail**
+  only recipient and tagged subject, then **Send** (without Blizzard's Send button, which the game blocks for addons; a
+  mail with gold or COD is left to that button). **Finished** and **Remove** per mail. Sent mails stay greyed until
+  the order closes. The panel collapses (option: starts collapsed). Crafters confirm **Mats complete** in the order window, which closes the requester's
+  reagent mail. The mail icons and menu entries of the Orders tab and the order window are gone: the panel plans
+  every mail. No protocol or schema change.
+
 ## 1.8.0 (2026-11-27, protocol 2.11, schema 9)
 - **Mail pickup tracking** (feature 050): queued mails carry a short order tag in the subject (`[#xxxxxx]`). When the
   recipient takes the items out (take, take all, auto loot, also through other mail addons), their client records the

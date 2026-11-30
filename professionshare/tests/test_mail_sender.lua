@@ -4,7 +4,7 @@
 
 local GLOBALS = { "CreateFrame", "GetTime", "C_Timer", "C_Container", "CursorHasItem", "ClearCursor", "GetCursorInfo",
     "ClickSendMailItemButton", "GetSendMailItem", "HasSendMailItem", "SendMail", "MailFrame", "MailFrameTab2",
-    "SendMailNameEditBox", "SendMailSubjectEditBox", "SendMailBodyEditBox", "ATTACHMENTS_MAX_SEND", "InCombatLockdown",
+    "SendMailNameEditBox", "SendMailSubjectEditBox", "SendMailBodyEditBox", "SendMailMailButton", "SendMailMoney", "MoneyInputFrame_GetCopper", "ATTACHMENTS_MAX_SEND", "InCombatLockdown",
     "hooksecurefunc", "PickupContainerItem", "SplitContainerItem", "GetContainerItemInfo", "GetContainerNumSlots" }
 
 -- bag 0 with `slots` slots; options.bags = { [slot] = { itemID, count, bound } }
@@ -83,6 +83,10 @@ local function world(options)
     SendMailNameEditBox, SendMailSubjectEditBox, SendMailBodyEditBox = editBox(), editBox(), editBox()
     ATTACHMENTS_MAX_SEND = 12
     InCombatLockdown = function() return false end
+    -- clicking Blizzard's Send button from addon code is forbidden in the client (SetSendMailMoney): it must stay unused
+    SendMailMailButton = { Click = function() state.blizzardButtonClicked = true end }
+    SendMailMoney = {}
+    MoneyInputFrame_GetCopper = function() return state.copper or 0 end
     -- the game sends: the form empties, the server confirms
     state.send = function(recipient, sender)
         SendMail(recipient or SendMailNameEditBox:GetText(), SendMailSubjectEditBox:GetText(), "")
@@ -156,8 +160,8 @@ return {
             addon.MailSender.FillJob(first.id)
             state.send(nil, addon.MailSender)
             local queue = addon.MailSender.Queue()
-            harness.equal(queue:Get(first.id), nil, "fully sent")
-            harness.equal(#queue:List(), 1)
+            harness.equal(queue:Get(first.id).closed, "sent", "fully sent")
+            harness.equal(#queue:Open(), 1)
             harness.equal(next(state.attachments), nil, "the next mail is not filled by itself")
             harness.equal(addon.MailSender.state, "idle")
             addon.MailSender.FillJob(second.id)
@@ -224,7 +228,7 @@ return {
         end)
     end,
 
-    ["mail sender: Done subtracts what is attached and keeps the missing rest; nothing attached removes the job"] = function(harness)
+    ["mail sender: Done subtracts what is attached and keeps the missing rest; nothing attached finishes the job"] = function(harness)
         run(harness, { bags = { [1] = { itemID = 2840, count = 2 } } }, function(state, addon, board)
             local job = queueJob(addon, board, 100, 1, "mats", "Crafter-R")   -- 2 bars (there), 1 cloth (missing)
             harness.clock = harness.clock + 1
@@ -236,9 +240,10 @@ return {
             harness.equal(left.items[2840], nil); harness.equal(left.items[2589], 1, "the missing cloth is still needed")
             harness.equal(addon.MailSender.current, nil)
             harness.equal(addon.MailSender.Done(other.id), false)
-            harness.equal(addon.MailSender.Queue():Get(other.id), nil, "nothing attached for it: removed")
+            harness.equal(addon.MailSender.Queue():Get(other.id).closed, "finished", "nothing attached for it: finished")
             addon.MailSender.Remove(job.id)
-            harness.equal(#addon.MailSender.Queue():List(), 0)
+            harness.equal(#addon.MailSender.Queue():List(), 1, "the removed job is hidden, the finished one shown")
+            harness.equal(#addon.MailSender.Queue():Open(), 0)
         end)
     end,
 
@@ -287,7 +292,9 @@ return {
             local orphan = queueJob(addon, board, 200, 1, "mats", "Other-R")
             board.db[orphan.orderID] = nil
             harness.equal(addon.MailSender.Done(orphan.id), false, "the job still goes")
-            harness.equal(addon.MailSender.Queue():Get(orphan.id), nil)
+            harness.equal(addon.MailSender.Queue():Get(orphan.id).closed, "finished")
+            addon.MailSender.Planned()
+            harness.equal(addon.MailSender.Queue():Get(orphan.id), nil, "a closed job of a gone order is dropped")
         end)
     end,
 
@@ -299,6 +306,115 @@ return {
             local started, reason = addon.MailSender.FillJob(nil)
             harness.equal(started, false); harness.equal(reason, "closed")
             harness.equal(addon.MailSender.state, "closed")
+        end)
+    end,
+
+    ["mail sender: Send calls SendMail itself (not Blizzard's button), only for a filled mail, once"] = function(harness)
+        run(harness, nil, function(state, addon, board)
+            local job = queueJob(addon, board, 100, 1, "mats", "Crafter-R")
+            addon.MailSender.OnMailShow()
+            harness.equal(select(2, addon.MailSender.Send()), "notReady", "nothing filled yet")
+            harness.equal(#state.sent, 0)
+            addon.MailSender.FillJob(job.id)
+            harness.equal(addon.MailSender.Send(), true)
+            harness.equal(state.blizzardButtonClicked, nil, "Blizzard's Send button is never clicked")
+            harness.equal(#state.sent, 1)
+            harness.truthy(state.sent[1].recipient:find("Crafter", 1, true))
+            harness.equal(select(2, addon.MailSender.Send()), "notReady", "no second send while the first is under way")
+            state.attachments = {}
+            addon.MailSender.OnSendSuccess()
+            harness.equal(addon.MailSender.Queue():Get(job.id).closed, "sent")
+            harness.equal(addon.MailSender.state, "idle")
+        end)
+    end,
+
+    ["mail sender: a confirmation that arrives inside SendMail does not leave the state at sending"] = function(harness)
+        run(harness, nil, function(state, addon, board)
+            local job = queueJob(addon, board, 100, 1, "mats", "Crafter-R")
+            addon.MailSender.OnMailShow()
+            addon.MailSender.FillJob(job.id)
+            local hooked = SendMail
+            SendMail = function(...) hooked(...); state.attachments = {}; addon.MailSender.OnSendSuccess() end
+            harness.equal(addon.MailSender.Send(), true)
+            harness.equal(addon.MailSender.state, "idle")
+            harness.equal(addon.MailSender.Queue():Get(job.id).closed, "sent")
+        end)
+    end,
+
+    ["mail sender: a fill with chosen items attaches exactly those, also items the job does not list"] = function(harness)
+        run(harness, nil, function(state, addon, board)
+            local job = queueJob(addon, board, 100, 1, "mats", "Crafter-R")   -- the job: 2 bars, 1 cloth
+            addon.MailSender.OnMailShow()
+            harness.equal(addon.MailSender.FillJob(job.id, { [2589] = 4 }), true)
+            local attached = attachedOf(state)
+            harness.equal(attached[2589], 4, "the chosen 4 cloth, more than the job needs")
+            harness.equal(attached[2840], nil, "the bars were taken out of the mail")
+            state.send(nil, addon.MailSender)
+            local left = addon.MailSender.Queue():Get(job.id)
+            harness.equal(left.items[2589], nil, "the job's 1 cloth is sent"); harness.equal(left.items[2840], 2)
+            harness.equal(board:Get(job.orderID).ml[1].i[2], 1, "the order records only what counts for it")
+        end)
+    end,
+
+    ["mail sender: gold or COD typed into the form is left to Blizzard's Send button"] = function(harness)
+        run(harness, nil, function(state, addon, board)
+            local job = queueJob(addon, board, 100, 1, "mats", "Crafter-R")
+            addon.MailSender.OnMailShow()
+            addon.MailSender.FillJob(job.id)
+            state.copper = 500
+            harness.equal(select(2, addon.MailSender.Send()), "money")
+            harness.equal(#state.sent, 0)
+        end)
+    end,
+
+    ["mail sender: an empty mail has name and tagged subject only; what the player attaches counts"] = function(harness)
+        run(harness, nil, function(state, addon, board)
+            local job = queueJob(addon, board, 100, 2, "mats", "Crafter-R")   -- 4 bars, 2 cloth
+            addon.MailSender.OnMailShow()
+            harness.equal(addon.MailSender.CreateEmpty(job.id), true)
+            harness.truthy(SendMailNameEditBox:GetText():find("Crafter", 1, true))
+            harness.truthy(addon.MailQueue.ParseTag(SendMailSubjectEditBox:GetText()), "the subject carries the tag")
+            harness.equal(SendMailBodyEditBox:GetText(), "")
+            harness.equal(next(state.attachments), nil, "nothing attached")
+            harness.equal(addon.MailSender.state, "ready")
+            state.attachments[1] = { itemID = 2840, count = 3 }   -- the player attaches by hand
+            state.send(nil, addon.MailSender)
+            local left = addon.MailSender.Queue():Get(job.id)
+            harness.equal(left.items[2840], 1); harness.equal(left.closed, nil)
+            harness.equal(board:Get(job.orderID).ml[1].i[2], 3)
+        end)
+    end,
+
+    ["mail sender: an empty mail is refused over items the player put in; a sent empty mail records nothing"] = function(harness)
+        run(harness, nil, function(state, addon, board)
+            local job = queueJob(addon, board, 100, 1, "mats", "Crafter-R")
+            addon.MailSender.OnMailShow()
+            state.attachments[1] = { itemID = 9999, count = 1 }
+            harness.equal(select(2, addon.MailSender.CreateEmpty(job.id)), "notEmpty")
+            state.attachments = {}
+            addon.MailSender.CreateEmpty(job.id)
+            state.send(nil, addon.MailSender)
+            harness.equal(board:Get(job.orderID).ml, nil)
+            harness.equal(addon.MailSender.Queue():Get(job.id).closed, nil)
+        end)
+    end,
+
+    ["mail sender: Finish closes the job and records a complete mail by hand; Adopt queues an offer once"] = function(harness)
+        run(harness, nil, function(state, addon, board)
+            local job = queueJob(addon, board, 100, 1, "mats", "Crafter-R")
+            addon.MailSender.OnMailShow()
+            addon.MailSender.FillJob(job.id)
+            harness.equal(addon.MailSender.Finish(job.id), true)
+            harness.equal(next(state.attachments), nil, "the filled items went back")
+            harness.equal(addon.MailSender.Queue():Get(job.id).closed, "finished")
+            local mail = board:Get(job.orderID).ml[1]
+            harness.equal(mail.c, true); harness.equal(mail.h, true)
+            harness.equal(addon.MailSender.Finish(job.id), false, "only once")
+            local order = board:Create("Req-R", 200, 1)
+            local offer = assert(addon.MailQueue.JobForOrder(addon.Store, order, "item", "Req-R", "Me-R"))
+            harness.equal(addon.MailSender.Adopt(offer), true)
+            harness.equal(addon.MailSender.Adopt(offer), true, "already there and open")
+            harness.equal(#addon.MailSender.Queue():Open(), 1)
         end)
     end,
 }
