@@ -40,3 +40,6 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 054 | Party and raid portrait key icon | planned | - | - | [054-party-and-raid-portrait-key-icon](054-party-and-raid-portrait-key-icon/spec.md) |
 | 055 | Click path gaps | verifying | 1.9.0 (UI only; mail actions of its order window action row removed again by 061) | - | [055-click-path-gaps](055-click-path-gaps/spec.md) |
 | 061 | Mailbox order panel | verifying | 1.9.0 (UI + local data; protocol and schema unchanged) | - | [061-mailbox-order-panel](061-mailbox-order-panel/spec.md) |
+| 062 | Reagent tree in mail compose | verifying | 1.10.0 (UI only; protocol and schema unchanged) | - | [062-reagent-tree-in-mail-compose](062-reagent-tree-in-mail-compose/spec.md) |
+| 063 | Mail panel inline compose and scroll lists | verifying | 1.10.0 (UI only) | - | [063-mail-panel-inline-compose-and-scroll-lists](063-mail-panel-inline-compose-and-scroll-lists/spec.md) |
+| 064 | Auctionator prices in mail compose | verifying | 1.10.0 (UI only, optional Auctionator) | - | [064-auctionator-prices-in-mail-compose](064-auctionator-prices-in-mail-compose/spec.md) |

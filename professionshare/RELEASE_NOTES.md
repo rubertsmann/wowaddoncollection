@@ -1,3 +1,23 @@
+# ProfessionShare 1.10.0
+
+The mail window at the mailbox is tidier. "Create mail" no longer opens a second window: the mail opens right inside
+the mailbox panel, and "Back" returns to the list. The list of mails keeps a fixed size and scrolls, so every mail can
+be reached there. The checkboxes at the top are now one "Show" menu.
+
+Inside the mail, the reagents and the crafted item scroll in their own area, and "Items to send" always stays visible
+below. Counts read like "4/16": green when you have all of it, yellow when you have some, grey when you have none.
+
+Missing a reagent but have what it is made from? Click the "+" in front of it to see its own reagents one step down,
+for example Mageweave Cloth under a Bolt of Mageweave, or Iron Bar and Coal under a Steel Bar. Click "+" again on
+those to go further, "-" folds them away. The new lines only ask for what you are missing, and the ones in your bags
+go straight into the mail. This works for every recipe someone in your guild has shared. One item per craft is
+assumed, so recipes that make several at once may ask for too much.
+
+If you use Auctionator, every line now shows what that stack is worth at the auction house, and the bottom of the
+mail shows the value of everything in it. Without Auctionator nothing changes.
+
+Only your own mailbox window changes; you do not need the same version as your guild.
+
 # ProfessionShare 1.9.0
 
 The mailbox does the planning now. When you open a mailbox, a panel next to it lists every mail your orders need:

@@ -10,14 +10,14 @@ until their order closes, so you see what is still open.
 
 ## How to use
 - Open a mailbox. The panel "Order mails (n open)" lists the rows; the - / + top left collapses it.
-- **Create mail** on a row opens the compose window next to the panel: **Mats** (the order's reagents, with what you
+- **Create mail** on a row opens the compose view over the panel's list (Back returns; since 063): **Mats** (the order's reagents, with what you
   have and what the order needs), **Crafted** (its crafted item) and **Items to send**. What the mail is for is already
   in Items to send. Click a line to move it in or out; shift-click an item in your bags to add that stack.
 - The button reads **Create Empty Mail** while nothing is chosen (only recipient and tagged subject: attach by hand),
   else **Create Mail** (attaches exactly the chosen items), then **Send**. What was missing stays on the row.
 - Check icon = **Finished** (nothing more to send; tells the guild). Cross = **Remove** (hide; not planned again).
 - Several crafters on your request: click the row's title to switch to the next crafter (before anything is sent).
-- Filter boxes: **My requests** (reagent mails), **I claimed** (item mails), **I can craft** (offers for orders you
+- Filter dropdown "Show: n/5" (since 063; checkboxes before): **My requests** (reagent mails), **I claimed** (item mails), **I can craft** (offers for orders you
   know the recipe of), **All orders** (offers for every open order), **Sent** (greyed closed mails).
 - Mails are only started here: the Orders tab and the order window have no mail actions any more.
 - Crafter: the order window has **Mats complete** when you have all reagents or need no more; the requester's
@@ -38,7 +38,7 @@ until their order closes, so you see what is still open.
   `mailPanelFilter`.
 
 ## Limits and known issues
-- At most 8 rows in the panel; the rest are on the Mail tab.
+- The list scrolls (fixed height, since 063); the Mail tab lists the same mails.
 - Uncrafted mats (cloth instead of bolts) are not offered yet (separate feature).
 - The emulator (wow-ui-sim) draws Blizzard's mail window without text; the review scene anchors the panel to a
   stand-in frame over it.

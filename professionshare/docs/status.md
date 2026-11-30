@@ -10,7 +10,9 @@ Most closed at the user's status review on 2026-11-28 from live use, not from th
 **Planned:** 054 party/raid portrait key icon.
 
 **Verifying:** 055 click path gaps (built, offline suite green; in-game checklist in its verify.md); 061 mailbox order
-panel (built, offline suite green, emulator screenshot; in-game and two-member checks open, see its verify.md).
+panel (built, offline suite green, emulator screenshot; in-game and two-member checks open, see its verify.md). 062 reagent tree in mail compose (built, offline suite green, emulator screenshot; in-game check open). 063 mail
+panel inline compose and scroll lists (built, emulator screenshots; in-game check open). 064 Auctionator prices in
+mail compose (built, offline suite green, emulator with a stand-in Auctionator; in-game check open).
 
 **Bugs:** `bugs/INDEX.md` (B003: the cooldowns grid is sometimes confusing; what exactly is open).
 

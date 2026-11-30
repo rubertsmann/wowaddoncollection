@@ -28,10 +28,14 @@ shared crafting-order board.
   the auction house (**Subtract what I have** buys only what bags and bank are missing).
 * **Mailbox order panel** – at a mailbox a panel next to the inbox lists the mails your orders need, planned by
   themselves: reagents for your requests a crafter claimed, the crafted item for your claims, and offers for orders
-  you can craft. Filter boxes: My requests, I claimed, I can craft, All orders, Sent. **Create mail** opens a
-  compose window (Mats, Crafted, Items to send; shift-click a bag item to add it): **Create Mail** / **Create Empty
+  you can craft. A filter dropdown: My requests, I claimed, I can craft, All orders, Sent; the list scrolls. **Create
+  mail** opens the compose view over the list (Mats and Crafted scroll, Items to send always shown; shift-click a bag
+  item to add it): **Create Mail** / **Create Empty
   Mail**, then **Send**; **Finished** / **Remove** per mail. Sent mails stay greyed until the order closes; the panel collapses. The **Mail** tab lists the
   same mails. A crafter confirms **Mats complete** in the order window. Mails are not started from the Orders tab.
+* **Reagent tree** – in the compose window, **+** on a reagent shows what it is made from (Bolt -> Cloth, Steel Bar ->
+  Iron Bar + Coal), one level per click as deep as the guild's known recipes go, indented under it. With **Auctionator**, each line
+  shows its stack's auction value and the bottom shows the mail's value. The broken-down reagents cover what you are missing.
 * Hover a recipe icon in any list to see the recipe; click it to whisper the crafter/requester with the link typed in.
 * **Notifications** – new orders for your professions (and claims/completions of your own orders) show as a number on the
   minimap button, plus a sound and a chat line; screen message and taskbar flash optional. `/ps options` to configure;

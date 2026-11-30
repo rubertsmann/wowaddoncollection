@@ -515,6 +515,27 @@ function Api.ItemIcon(itemID)
     if GetItemIcon then return GetItemIcon(itemID) end
 end
 
+-- The auction price of one item from Auctionator (copper, its last scan), or nil: no Auctionator, no price, or an
+-- answer of an unexpected shape.
+---@param itemID integer
+---@return integer|nil copper
+function Api.AuctionPrice(itemID)
+    local auctionator = type(Auctionator) == "table" and Auctionator.API
+    local api = type(auctionator) == "table" and auctionator.v1
+    if type(api) ~= "table" or type(api.GetAuctionPriceByItemID) ~= "function" or type(itemID) ~= "number" then return nil end
+    local ok, price = pcall(api.GetAuctionPriceByItemID, addonName, itemID)
+    if ok and type(price) == "number" and price > 0 and price < 2 ^ 40 then return math.floor(price) end
+    return nil
+end
+
+-- Auctionator's price API is there (the compose view then shows prices).
+---@return boolean
+function Api.HasAuctionPrices()
+    local auctionator = type(Auctionator) == "table" and Auctionator.API
+    local api = type(auctionator) == "table" and auctionator.v1
+    return type(api) == "table" and type(api.GetAuctionPriceByItemID) == "function"
+end
+
 -- how many the player holds (bags and bank)
 ---@param itemID integer
 ---@return integer

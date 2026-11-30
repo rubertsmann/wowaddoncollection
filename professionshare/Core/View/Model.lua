@@ -798,6 +798,86 @@ end
 ---@field have integer mailable in the bags
 ---@field count integer what goes into the mail when it is selected: min(need, have)
 ---@field recommended boolean of the job's own kind (reagents for a reagent mail, the item for an item mail)
+---@field depth integer 0 for the order's own reagents, n for a reagent of a reagent n levels down
+---@field parentKey? string the line this one was broken down from
+---@field path integer[] item ids from this line up to the order's crafted item
+---@field expandable boolean a known recipe makes the item and the level is not too deep
+---@field expanded? boolean its reagents are shown under it
+
+local COMPOSE_MAX_DEPTH = 6
+
+-- itemID -> the recipe ids in the guild catalog that make it, lowest id first.
+---@param store table
+---@return table<integer, integer[]>
+local function producerIndex(store)
+    local index = {}
+    local catalog = store and store.db and store.db.catalog or {}
+    for recipeID, catalogEntry in pairs(catalog) do
+        local produces = type(catalogEntry) == "table" and catalogEntry.produces
+        if type(produces) == "number" and type(recipeID) == "number" then
+            index[produces] = index[produces] or {}
+            table.insert(index[produces], recipeID)
+        end
+    end
+    for _, recipeIDs in pairs(index) do table.sort(recipeIDs) end
+    return index
+end
+
+---@param path integer[]
+---@param itemID integer
+---@return boolean
+local function inPath(path, itemID)
+    for _, pathItemID in ipairs(path) do if pathItemID == itemID then return true end end
+    return false
+end
+
+-- The recipe used to break an item down: of the guild catalog's recipes that make it, the one the preferred crafter
+-- knows, else the lowest id; nil when no known recipe makes it.
+---@param store table
+---@param itemID integer
+---@param preferredCrafter? string
+---@param index? table<integer, integer[]> producer index (built when absent)
+---@return integer|nil recipeID
+function Model.RecipeForItem(store, itemID, preferredCrafter, index)
+    local recipeIDs = (index or producerIndex(store))[itemID]
+    if not recipeIDs or #recipeIDs == 0 then return nil end
+    local crafterRecord = preferredCrafter and store.GetCharacter and store.GetCharacter(preferredCrafter)
+    if crafterRecord then
+        for _, recipeID in ipairs(recipeIDs) do
+            if store.Knows(crafterRecord, recipeID) then return recipeID end
+        end
+    end
+    return recipeIDs[1]
+end
+
+-- The reagents a line breaks down into (item not already on its path, count >= 1), or nil.
+---@param store table
+---@param entry ComposeEntry
+---@param crafter string|nil
+---@param index table<integer, integer[]>
+---@return integer|nil recipeID
+---@return ReagentEntry[]|nil reagents
+local function breakdown(store, entry, crafter, index)
+    if entry.category ~= "mats" or entry.depth >= COMPOSE_MAX_DEPTH then return nil end
+    local recipeID = Model.RecipeForItem(store, entry.itemID, crafter, index)
+    local catalogEntry = recipeID and store.GetRecipe(recipeID)
+    if not catalogEntry then return nil end
+    local reagents = {}
+    for _, reagent in ipairs(catalogEntry.reagents or {}) do
+        if type(reagent.itemID) == "number" and type(reagent.count) == "number" and reagent.count >= 1
+            and not inPath(entry.path, reagent.itemID) then
+            reagents[#reagents + 1] = reagent
+        end
+    end
+    if #reagents == 0 then return nil end
+    return recipeID, reagents
+end
+
+---@param job MailJob
+---@return string|nil the crafter whose recipes are preferred (the recipient of a reagent mail)
+local function composeCrafter(job)
+    return job.mode == "mats" and job.recipient or nil
+end
 
 -- The items the compose window offers for a mail job: the order's reagents ("mats") and its crafted item ("crafted"),
 -- with what the order needs and what the bags hold. Needs come from the job for its own kind (what is still to send),
@@ -809,10 +889,15 @@ end
 function Model.ComposeEntries(store, job, mailableCounts)
     local catalogEntry = store and store.GetRecipe(job.recipeID)
     local entries = {}
+    local produces = catalogEntry and catalogEntry.produces
+    local index, crafter = producerIndex(store), composeCrafter(job)
     local function add(category, itemID, need)
         local have = mailableCounts[itemID] or 0
-        entries[#entries + 1] = { key = category .. ":" .. itemID, itemID = itemID, category = category, need = need, have = have,
-            count = math.min(need, have), recommended = (category == "mats") == (job.mode == "mats") }
+        local entry = { key = category .. ":" .. itemID, itemID = itemID, category = category, need = need, have = have,
+            count = math.min(need, have), recommended = (category == "mats") == (job.mode == "mats"), depth = 0,
+            path = { itemID, produces }, expandable = false }
+        entry.expandable = breakdown(store, entry, crafter, index) ~= nil
+        entries[#entries + 1] = entry
     end
     if job.mode == "mats" then
         local itemIDs = {}
@@ -822,7 +907,6 @@ function Model.ComposeEntries(store, job, mailableCounts)
     else
         for _, reagent in ipairs(catalogEntry and catalogEntry.reagents or {}) do add("mats", reagent.itemID, reagent.count * job.qty) end
     end
-    local produces = catalogEntry and catalogEntry.produces
     if job.mode == "item" then
         for itemID, amount in pairs(job.items) do add("crafted", itemID, amount) end
     elseif produces then
@@ -841,6 +925,89 @@ function Model.ComposeDefaultSelection(entries)
         if entry.recommended and entry.count > 0 then selection[entry.key] = entry.count end
     end
     return selection
+end
+
+---@param entries ComposeEntry[]
+---@param key string
+---@return integer|nil index
+local function entryIndex(entries, key)
+    for index, entry in ipairs(entries) do if entry.key == key then return index end end
+    return nil
+end
+
+-- What of an item the bags still hold after the selected lines of it.
+---@param entries ComposeEntry[]
+---@param selection table<string, integer>
+---@param itemID integer
+---@param have integer
+---@return integer
+local function bagsLeft(entries, selection, itemID, have)
+    local left = have
+    for _, entry in ipairs(entries) do
+        if entry.itemID == itemID and selection[entry.key] then left = left - selection[entry.key] end
+    end
+    return math.max(left, 0)
+end
+
+-- Breaks a Mats line down one level: its recipe's reagents are inserted right under it. They cover what the line is
+-- missing in the bags (all of its need when nothing is missing), one item per craft. In a reagent mail the ones the bags
+-- hold go into "Items to send", never more than the bags hold over all lines. Returns true when lines were added.
+---@param store table
+---@param job MailJob
+---@param entries ComposeEntry[]
+---@param selection table<string, integer>
+---@param key string
+---@param mailableCounts? table<integer, integer> what the bags hold per item
+---@return boolean
+function Model.ComposeExpand(store, job, entries, selection, key, mailableCounts)
+    local position = entryIndex(entries, key)
+    local parent = position and entries[position]
+    if not parent or parent.expanded or not parent.expandable then return false end
+    local index, crafter = producerIndex(store), composeCrafter(job)
+    local recipeID, reagents = breakdown(store, parent, crafter, index)
+    if not recipeID or not reagents then parent.expandable = false return false end
+    local missing = parent.need - parent.have
+    local crafts = missing > 0 and missing or parent.need
+    local haveOf = {}
+    for itemID, count in pairs(mailableCounts or {}) do haveOf[itemID] = count end
+    for _, entry in ipairs(entries) do haveOf[entry.itemID] = haveOf[entry.itemID] or entry.have end
+    for offset, reagent in ipairs(reagents) do
+        local path = { reagent.itemID }
+        for _, itemID in ipairs(parent.path) do path[#path + 1] = itemID end
+        local need = crafts * reagent.count
+        local have = haveOf[reagent.itemID] or 0
+        local child = { key = parent.key .. ">" .. reagent.itemID, itemID = reagent.itemID, category = "mats", need = need,
+            have = have, count = math.min(need, have), recommended = parent.recommended, depth = parent.depth + 1,
+            parentKey = parent.key, path = path, expandable = false }
+        child.expandable = breakdown(store, child, crafter, index) ~= nil
+        table.insert(entries, position + offset, child)
+        if child.recommended then
+            local amount = math.min(child.count, bagsLeft(entries, selection, child.itemID, have))
+            if amount > 0 then selection[child.key] = amount end
+        end
+    end
+    parent.expanded = true
+    return true
+end
+
+-- Folds a broken-down line back: every line under it (all levels) leaves the list and the mail.
+---@param entries ComposeEntry[]
+---@param selection table<string, integer>
+---@param key string
+---@return boolean
+function Model.ComposeCollapse(entries, selection, key)
+    local position = entryIndex(entries, key)
+    if not position or not entries[position].expanded then return false end
+    local prefix = key .. ">"
+    for index = #entries, 1, -1 do
+        local entry = entries[index]
+        if entry.key:sub(1, #prefix) == prefix then
+            selection[entry.key] = nil
+            table.remove(entries, index)
+        end
+    end
+    entries[position].expanded = false
+    return true
 end
 
 -- A click on an entry: a selected one goes back to its section, an unselected one with something in the bags goes to
@@ -875,6 +1042,15 @@ function Model.ComposeAddFromBags(entries, selection, itemID, stackCount, bagTot
     return key
 end
 
+-- "have/need" for a compose line, green when the bags hold all of it, yellow for a part, grey for none.
+---@param have integer
+---@param need integer
+---@return string
+function Model.ComposeCountText(have, need)
+    local color = have >= need and "33ff33" or have > 0 and "ffd100" or "808080"
+    return ("|cff%s%d/%d|r"):format(color, have, need)
+end
+
 ---@class ComposeLine
 ---@field key string
 ---@field itemID integer
@@ -884,35 +1060,85 @@ end
 ---@field need integer
 ---@field have integer
 ---@field recommended boolean
+---@field depth integer
+---@field path integer[]
+---@field expandable boolean
+---@field expanded boolean
+---@field value? integer copper: the stack's auction value (nil without a price)
 
 ---@class ComposeView
 ---@field mats ComposeLine[] reagents not in the mail
 ---@field crafted ComposeLine[] the crafted item when not in the mail
 ---@field send ComposeLine[] "Items to send"
 ---@field items table<integer, integer> what the mail gets, by item
+---@field priced boolean a price source was given
+---@field mailValue integer copper: the priced lines of "Items to send"
+---@field unpriced integer lines in "Items to send" (with something in them) that have no price
 
--- The three sections of the compose window from the entries and the selection.
+-- "12g 30s 5c": copper as gold, silver and copper in the game's coin colours; zero units are left out ("16g", "1g 5c").
+---@param copper integer
+---@return string
+function Model.MoneyText(copper)
+    copper = math.max(math.floor(tonumber(copper) or 0), 0)
+    local gold, silver, rest = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+    local parts = {}
+    if gold > 0 then parts[#parts + 1] = ("%d|cffffd100g|r"):format(gold) end
+    if silver > 0 then parts[#parts + 1] = ("%d|cffc7c7cfs|r"):format(silver) end
+    if rest > 0 or #parts == 0 then parts[#parts + 1] = ("%d|cffeda55fc|r"):format(rest) end
+    return table.concat(parts, " ")
+end
+
+-- The three sections of the compose window from the entries and the selection. With `priceOf` (copper per item, nil
+-- without a price) every line gets `value`: what goes into the mail for "Items to send" lines, what the order needs
+-- for the others; the view sums the mail's value.
 ---@param entries ComposeEntry[]
 ---@param selection table<string, integer>
 ---@param itemName fun(itemID: integer): string|nil
 ---@param mailableCounts table<integer, integer>
+---@param priceOf? fun(itemID: integer): integer|nil
 ---@return ComposeView
-function Model.ComposeView(entries, selection, itemName, mailableCounts)
-    local view = { mats = {}, crafted = {}, send = {}, items = {} }
-    local function line(key, itemID, category, count, need, have, recommended)
+function Model.ComposeView(entries, selection, itemName, mailableCounts, priceOf)
+    local view = { mats = {}, crafted = {}, send = {}, items = {}, priced = priceOf ~= nil, mailValue = 0, unpriced = 0 }
+    local priceCache = {}
+    local function unitPrice(itemID)
+        if not priceOf then return nil end
+        if priceCache[itemID] == nil then priceCache[itemID] = priceOf(itemID) or false end
+        return priceCache[itemID] or nil
+    end
+    local function line(key, itemID, category, count, need, have, recommended, entry, inSend)
+        local price = unitPrice(itemID)
+        local amount = inSend and count or need
         return { key = key, itemID = itemID, category = category, count = count, need = need, have = have, recommended = recommended,
-            name = escape((itemName and itemName(itemID)) or addon.Locale.Format(addon.Text["Item #{id}"], { id = itemID })) }
+            name = escape((itemName and itemName(itemID)) or addon.Locale.Format(addon.Text["Item #{id}"], { id = itemID })),
+            depth = entry and entry.depth or 0, path = entry and entry.path or { itemID },
+            expandable = entry and entry.expandable or false, expanded = entry and entry.expanded or false,
+            value = price and amount > 0 and price * amount or nil }
+    end
+    local function addToMail(sendLine)
+        if sendLine.count <= 0 then return end
+        if sendLine.value then view.mailValue = view.mailValue + sendLine.value
+        elseif priceOf then view.unpriced = view.unpriced + 1 end
+    end
+    -- the bags cap the mail per item over all lines that carry it
+    local bagsLeftOf = {}
+    local function take(itemID, wanted, have)
+        if bagsLeftOf[itemID] == nil then bagsLeftOf[itemID] = have end
+        local amount = math.min(wanted, bagsLeftOf[itemID])
+        bagsLeftOf[itemID] = bagsLeftOf[itemID] - amount
+        return amount
     end
     local known = {}
     for _, entry in ipairs(entries) do
         known[entry.key] = true
         local selected = selection[entry.key]
         if selected then
-            view.send[#view.send + 1] = line(entry.key, entry.itemID, entry.category, selected, entry.need, entry.have, entry.recommended)
-            view.items[entry.itemID] = (view.items[entry.itemID] or 0) + selected
+            local amount = take(entry.itemID, selected, entry.have)
+            view.send[#view.send + 1] = line(entry.key, entry.itemID, entry.category, amount, entry.need, entry.have, entry.recommended, entry, true)
+            addToMail(view.send[#view.send])
+            if amount > 0 then view.items[entry.itemID] = (view.items[entry.itemID] or 0) + amount end
         else
             local section = entry.category == "mats" and view.mats or view.crafted
-            section[#section + 1] = line(entry.key, entry.itemID, entry.category, entry.count, entry.need, entry.have, entry.recommended)
+            section[#section + 1] = line(entry.key, entry.itemID, entry.category, entry.count, entry.need, entry.have, entry.recommended, entry)
         end
     end
     local others = {}
@@ -921,8 +1147,11 @@ function Model.ComposeView(entries, selection, itemName, mailableCounts)
     for _, key in ipairs(others) do
         local itemID = tonumber(key:match("^other:(%d+)$"))
         if itemID then
-            view.send[#view.send + 1] = line(key, itemID, "other", selection[key], 0, mailableCounts[itemID] or 0, false)
-            view.items[itemID] = (view.items[itemID] or 0) + selection[key]
+            local have = mailableCounts[itemID] or 0
+            local amount = take(itemID, selection[key], have)
+            view.send[#view.send + 1] = line(key, itemID, "other", amount, 0, have, false, nil, true)
+            addToMail(view.send[#view.send])
+            if amount > 0 then view.items[itemID] = (view.items[itemID] or 0) + amount end
         end
     end
     return view

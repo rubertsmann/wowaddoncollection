@@ -2,6 +2,19 @@
 
 Until 0.7.3 the addon was called **TalentShare**; the entries below that version keep the old name.
 
+## 1.10.0 (2026-11-30, protocol 2.11, schema 9)
+- **Reagent tree** (feature 062): in the mail compose window **+** on a reagent shows the reagents it is made from,
+  one level per click as deep as known recipes go (the guild catalog; the crafter's own recipe first). They cover what
+  you are missing of it; the ones in your bags go into the mail, never more than the bags hold. One item per craft is
+  assumed. No protocol or schema change.
+- **Auctionator prices** (feature 064): with Auctionator loaded, every line of the mail compose view shows what its
+  stack is worth (Items to send: what goes in; Mats and Crafted: what the order needs), and "Mail: ..." next to the
+  button sums the mail. Without Auctionator nothing changes. No protocol or schema change.
+- **Mailbox panel layout** (feature 063): the filter boxes are one multiselect dropdown, the mail list has a fixed
+  height and scrolls (no "n more on the Mail tab"), and **Create mail** opens the compose view inside the panel over
+  the list (Back returns) instead of a second window. Mats and Crafted scroll in a fixed area; Items to send has its
+  own area and is always shown.
+
 ## 1.9.0 (2026-11-30, protocol 2.11, schema 9)
 - **Click paths** (feature 055): every notification now leads to a place you can act on. Recipe drops you can learn
   stay until you clear them: a **Recipe drops (n)** button at the top left of the window lists them and whispers the
