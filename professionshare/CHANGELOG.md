@@ -2,7 +2,7 @@
 
 Until 0.7.3 the addon was called **TalentShare**; the entries below that version keep the old name.
 
-## Unreleased
+## 1.10.1 (2026-12-01, protocol 2.11, schema 9, LibGuildSync MINOR 7)
 - Fixed: a guild member who logs out right after logging in (a bank character) no longer makes the chat show
   "No player named ... is currently playing" for the addon's hidden sync messages. It is written to the debug log
   instead (LibGuildSync MINOR 7). (B010)

@@ -1,3 +1,12 @@
+# ProfessionShare 1.10.1
+
+When a guild member logged out right after logging in, for example a bank character that only picks up its mail,
+your chat could show "No player named ... is currently playing", sometimes several times. That came from the
+addon's hidden sync messages, not from anything you did. The line is no longer shown for them. A whisper you type
+yourself still shows the message as before.
+
+You do not need the same version as your guild.
+
 # ProfessionShare 1.10.0
 
 The mail window at the mailbox is tidier. "Create mail" no longer opens a second window: the mail opens right inside

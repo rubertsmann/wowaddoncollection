@@ -4,7 +4,7 @@
 - Severity: S3
 - Reported: 2026-12-01
 - Found in: 1.4.2 (reporter); unchanged up to 1.10.0
-- Fixed in: -
+- Fixed in: 1.10.1
 - Links: [log](log.md)
 
 ## Report
