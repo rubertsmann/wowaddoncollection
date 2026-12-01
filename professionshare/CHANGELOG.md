@@ -2,6 +2,11 @@
 
 Until 0.7.3 the addon was called **TalentShare**; the entries below that version keep the old name.
 
+## Unreleased
+- Fixed: a guild member who logs out right after logging in (a bank character) no longer makes the chat show
+  "No player named ... is currently playing" for the addon's hidden sync messages. It is written to the debug log
+  instead (LibGuildSync MINOR 7). (B010)
+
 ## 1.10.0 (2026-11-30, protocol 2.11, schema 9)
 - **Reagent tree** (feature 062): in the mail compose window **+** on a reagent shows the reagents it is made from,
   one level per click as deep as known recipes go (the guild catalog; the crafter's own recipe first). They cover what

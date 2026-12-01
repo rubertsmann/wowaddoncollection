@@ -1,5 +1,12 @@
 # Changelog
 
+## MINOR 7 (unreleased)
+- The game's "no player named X is currently playing" line is hidden when it answers an addon whisper this client sent
+  to X in the last 10 s (a member who logged out right after logging in, e.g. a bank character). It goes to the debug
+  log instead (`communication.send`), at most once per recipient every 5 minutes with the number hidden since; nothing
+  is sent in reply. The notice for a whisper the player typed to anyone else stays visible. New:
+  `Channel.NotFoundName`, `Channel.FilterSystemMessage` (chat filter), `Channel.OnSystemMessage`, `channel.whisperedAt`.
+
 ## MINOR 6 (2026-11-23)
 - `Widgets.CreateMinimapButton` also adds the button to the addon compartment (the numbered button at the top right
   of the minimap) through LibDBIcon's `AddButtonToCompartment`, on clients that have one. LibDBIcon keeps
