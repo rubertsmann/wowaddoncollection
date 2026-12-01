@@ -30,3 +30,4 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 057 | Shared model view | done | GuildGames 0.16.1 (protocol 1.9, schema 3) | fb087df | [057-shared-model-view](057-shared-model-view/spec.md) |
 | 058 | Final Trap | done | GuildGames 0.18.0 (protocol 1.10, schema 3) | 862c52d | [058-final-trap](058-final-trap/spec.md) |
 | 060 | Saved data per character | done | GuildGames 0.19.0 (protocol 1.10, schema 4) | (release commit) | [060-saved-data-per-character](060-saved-data-per-character/spec.md) |
+| 066 | Guild-only sync | planned | 1.0.0 (protocol 2.0, hard cut; after ProfessionShare 065) | - | [066-guild-only-sync](066-guild-only-sync/spec.md) |
