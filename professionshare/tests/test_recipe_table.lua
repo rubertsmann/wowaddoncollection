@@ -39,9 +39,25 @@ local function rows(addon)
 end
 
 return {
+    ["recipe table: the crafted item's auction and vendor price fill their columns and sort as numbers"] = function(harness)
+        local addon = setup(harness)
+        local auction = { [101] = 2500, [102] = 90000, [104] = 700 }
+        local vendor = { [101] = 30, [104] = 1200 }
+        local recipeRows = addon.Model.BuildRecipeRows(addon.Store, { text = "" }, nil, {
+            itemDetails = function(itemID) local q, i, r = itemDetails(itemID) return q, i, r, vendor[itemID] end,
+            auctionPrice = function(itemID) return auction[itemID] end })
+        addon.RecipeTable.Sort(recipeRows, { key = "auctionPrice", descending = true })
+        harness.equal(recipeNames(recipeRows):match("^[^,]+,[^,]+,[^,]+"), "Blue,Green,Purple", "priced first, highest first")
+        addon.RecipeTable.Sort(recipeRows, { key = "vendorPrice", descending = true })
+        harness.equal(recipeNames(recipeRows):match("^[^,]+,[^,]+"), "Purple,Green")
+        for _, recipeRow in ipairs(recipeRows) do
+            if recipeRow.name == "Enchant" then harness.equal(recipeRow.auctionPrice, nil, "no item, no price") end
+        end
+    end,
+
     ["recipe table: defaults are all columns on and item level, highest first"] = function(harness)
         local RecipeTable = harness.addon().RecipeTable
-        harness.equal(keys(RecipeTable.VisibleColumns(nil)), "name,itemLevel,requiredLevel,profession,skill,category")
+        harness.equal(keys(RecipeTable.VisibleColumns(nil)), "name,itemLevel,requiredLevel,profession,skill,category,auctionPrice,vendorPrice")
         local sort = RecipeTable.GetSort({})
         harness.equal(sort.key, "itemLevel"); harness.equal(sort.descending, true)
     end,
@@ -52,21 +68,21 @@ return {
         RecipeTable.SetColumn(ui, "skill", false)
         RecipeTable.SetColumn(ui, "profession", false)
         RecipeTable.SetColumn(ui, "name", false)      -- not optional: ignored
-        harness.equal(keys(RecipeTable.VisibleColumns(ui)), "name,itemLevel,requiredLevel,category")
+        harness.equal(keys(RecipeTable.VisibleColumns(ui)), "name,itemLevel,requiredLevel,category,auctionPrice,vendorPrice")
         harness.equal(RecipeTable.ColumnShown(ui, "skill"), false)
         RecipeTable.SetColumn(ui, "skill", true)
-        harness.equal(keys(RecipeTable.VisibleColumns(ui)), "name,itemLevel,requiredLevel,skill,category")
+        harness.equal(keys(RecipeTable.VisibleColumns(ui)), "name,itemLevel,requiredLevel,skill,category,auctionPrice,vendorPrice")
     end,
 
     ["recipe table: corrupted or unknown saved settings fall back to defaults (RF2)"] = function(harness)
         local RecipeTable = harness.addon().RecipeTable
         local ui = { recipeColumns = "x", recipeSort = { key = "foo", descending = "yes" }, windowSize = { width = 1e9, height = "tall" } }
-        harness.equal(keys(RecipeTable.VisibleColumns(ui)), "name,itemLevel,requiredLevel,profession,skill,category")
+        harness.equal(keys(RecipeTable.VisibleColumns(ui)), "name,itemLevel,requiredLevel,profession,skill,category,auctionPrice,vendorPrice")
         local sort = RecipeTable.GetSort(ui)
         harness.equal(sort.key, "itemLevel"); harness.equal(sort.descending, true)
         harness.equal(RecipeTable.WindowSize(ui, 1920, 1080), nil)
         ui.recipeColumns = { itemLevel = "no", category = false, bogus = false }
-        harness.equal(keys(RecipeTable.VisibleColumns(ui)), "name,itemLevel,requiredLevel,profession,skill")
+        harness.equal(keys(RecipeTable.VisibleColumns(ui)), "name,itemLevel,requiredLevel,profession,skill,auctionPrice,vendorPrice")
         RecipeTable.SetSort(ui, "bogus", false)   -- refused
         harness.equal(RecipeTable.GetSort(ui).key, "itemLevel")
     end,
@@ -85,14 +101,14 @@ return {
     ["recipe table: layout gives name the rest, hidden columns leave no gap, name keeps its minimum (RF3)"] = function(harness)
         local RecipeTable = harness.addon().RecipeTable
         local ui = {}
-        local layout = RecipeTable.Layout(RecipeTable.VisibleColumns(ui), 700)
+        local layout = RecipeTable.Layout(RecipeTable.VisibleColumns(ui), 900)
         harness.equal(layout[1].key, "name"); harness.equal(layout[1].left, 0)
         local right = 0
         for _, cell in ipairs(layout) do
             harness.truthy(cell.left >= right, "cells do not overlap")
             right = cell.left + cell.width
         end
-        harness.equal(right, 700, "the last column ends at the table width")
+        harness.equal(right, 900, "the last column ends at the table width")
         for _, key in ipairs(RecipeTable.OPTIONAL_KEYS) do RecipeTable.SetColumn(ui, key, false) end
         layout = RecipeTable.Layout(RecipeTable.VisibleColumns(ui), 500)
         harness.equal(#layout, 1); harness.equal(layout[1].width, 500)

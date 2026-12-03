@@ -92,6 +92,20 @@ return {
                 addon.orders:Create("A-R", 1, 1, "Notiz")
                 local okT, errT = pcall(addon.UI.Toggle); harness.truthy(okT, "building the window failed: " .. tostring(errT))
                 harness.truthy(pcall(addon.UI.Refresh), "refreshing the window failed")
+                -- the Recipes tab's reagent tree: + opens a reagent made by a catalog recipe, prices fill the cost line
+                addon.Store.PutCatalog({ [97] = { name = "Teil", loc = "deDE", produces = 5, reagents = { { itemID = 6, count = 3 } } } })
+                Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(_, itemID) return itemID * 100 end } } }
+                local okR, errR = pcall(addon.UI.SelectRecipe, 1); harness.truthy(okR, "showing a recipe failed: " .. tostring(errR))
+                harness.equal(table.concat(addon.UI.ReagentTreeShown().keys, " "), "5")
+                local okE, errE = pcall(addon.UI.ToggleReagentLine, 1, "5"); harness.truthy(okE, "opening a reagent failed: " .. tostring(errE))
+                local shownTree = addon.UI.ReagentTreeShown()
+                harness.equal(table.concat(shownTree.keys, " "), "5 5>6")
+                harness.equal(table.concat(shownTree.rows, " "), "buy reagents", "the cost rows with Auctionator (the recipe makes no item: no item value)")
+                addon.UI.ToggleReagentLine(1, "5")
+                harness.equal(table.concat(addon.UI.ReagentTreeShown().keys, " "), "5", "- folds it again")
+                Auctionator = nil
+                addon.UI.SelectRecipe(1)
+                harness.equal(#addon.UI.ReagentTreeShown().rows, 0, "no cost rows without Auctionator")
                 local okO, errO = pcall(addon.UI.SelectTab, "orders"); harness.truthy(okO, "switching to the orders tab failed: " .. tostring(errO))
                 -- with Auctionator loaded the order rows get the buy-list action; adding orders collects them and rebuilds
                 -- the Auctionator list from all of them; the collection starts fresh after the auction house visit
@@ -327,7 +341,7 @@ return {
                         harness.truthy(okB and fakeRecord, "fake feedback failed: " .. tostring(fakeRecord))
                         harness.truthy(addon.Feedback.Sanitize(fakeRecord), "the fake record is a valid record")
                     end
-                    -- dev fake request: the realm-named request is answered under the asked name
+                    -- dev fake request: the realm-named request is answered, under my own key
                     addon.Utility.NoteMyFullName("First Surname")
                     addon.Store.PutCharacter({ name = "First Surname", class = "MAGE", level = 30, rev = 5, professions = {
                         Kochkunst = { name = "Kochkunst", id = 185, loc = "deDE", rank = 10, max = 75, recipes = { [1] = true } } } })
@@ -339,7 +353,7 @@ return {
                     harness.equal(#results, 2)
                     for _, result in ipairs(results) do
                         harness.truthy(result.answer, result.type .. " not answered: " .. result.status .. " " .. result.reason)
-                        harness.equal(result.answerName, "First Surname-CAMWOWEU4Realm3PvE")
+                        harness.equal(result.answerName, "First Surname")
                     end
                     harness.equal(#(addon.Communication.queue or {}), sentBefore, "the simulation must not send anything")
                     if addon.IS_DEVELOPMENT_BUILD then
@@ -353,6 +367,24 @@ return {
                         end
                         harness.equal(DevProbe.RunEntry("nope"), false)
                         harness.truthy(pcall(addon.SlashCommands.fake, ""), "/psd fake without a key lists the entries")
+                        -- setups: several entries in one command; every step names a known entry or setup; sync states
+                        -- are switched on (twice stays on), unknown words are reported, numbers go to the step before
+                        for _, setup in ipairs(DevProbe.SETUPS) do
+                            harness.truthy(keys[setup.key], setup.key .. " is in the Dev tools menu")
+                            for _, step in ipairs(setup.steps) do
+                                local known = keys[step.key] or step.key == "stuck!" or step.key == "backlog!"
+                                harness.truthy(known, setup.key .. " runs an unknown step " .. step.key)
+                            end
+                        end
+                        harness.truthy(pcall(addon.SlashCommands.setup, ""), "/psd setup without a name lists the setups")
+                        local ran, unknown = DevProbe.RunSetup("syncstates syncstates nope 5")
+                        harness.equal(#ran, 2); harness.equal(unknown[1], "nope")
+                        harness.truthy(DevProbe.fakeSyncState.stuck and DevProbe.fakeSyncState.backlog, "both sync states on")
+                        DevProbe.SetFakeSyncState("stuck", false); DevProbe.SetFakeSyncState("backlog", false)
+                        harness.equal(addon.SyncStatus.devOverride, nil, "both off: no override left")
+                        local okG = pcall(addon.SlashCommands.setup, "guild")
+                        harness.truthy(okG, "/psd setup guild")
+                        harness.truthy(addon.db.devFake["Fake Enchanter"] and addon.db.devFake["Fake Tester"], "the guild setup made its members")
                         -- every fake member is remembered (survives /reload) and the checks are written for the WTF file
                         harness.equal(addon.db.devFake["Fake Enchanter"], "Enchanter")
                         harness.equal(addon.db.devFake["Fake Keyholder"], "Keyholder")

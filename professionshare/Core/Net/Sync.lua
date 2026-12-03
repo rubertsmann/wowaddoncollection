@@ -1,32 +1,36 @@
 local addonName, addon = ...
 
--- ProfessionShare's protocol on the LibGuildSync-1.0 record-pull engine (LibGuildSync/Sync.lua: HELLO revisions, pulls by
--- whisper with GUILD retries, give-up reset, GUILD answer dedup, asked-name answers, login replies). This file registers
--- what is ProfessionShare's own. Pure: all I/O goes through `environment`, so it is testable offline.
+-- ProfessionShare's protocol on the LibGuildSync-1.0 record-pull engine in guild-only mode (LibGuildSync/Sync.lua: HELLO
+-- revisions, pulls on GUILD with retries, give-up reset, GUILD answer dedup, login replies). This file registers what is
+-- ProfessionShare's own. Pure: all I/O goes through `environment`, so it is testable offline.
 -- OnMessage returns (status, reason): "ok" | "ignored" | "dropped" | "error", for the network trace (Core/Debug/Trace.lua).
+-- Protocol 3: every message goes on GUILD; nothing is whispered, and a WHISPER is rejected by the gate.
 -- Messages (every message carries v = addon.PROTOCOL and a string type t). The field names are the WIRE FORMAT and stay:
---   HELLO {rev, login?, odig, xdig?, mdig?, orev?, ver?}  broadcast (GUILD) or reply (WHISPER): my record versions +
---                               digest of my orders; xdig = digest of their chat and history (2.9+), mdig = digest of
---                               their mail entries (2.10+); rdig = digest of their pickup entries (2.11+)
---   WANT  {names, via?}         "send me your record"; only the sender's own name is honoured
---   SNAP  {char, catalog}       a character record + catalog entries of its recipes
---   OPUSH {orders}              whisper: orders the receiver lacks (<= 10 per message)
---   ORDER {order}               broadcast: one order changed (order may carry a recipe name snapshot, 2.2+)
---   OMSG {id, m}                broadcast: one chat message on an order, only in the sender's own name (2.9+); orders
---                               carry optional msgs (chat) and ev (history); ORDER leaves msgs out; orders carry
---                               optional ml (mails sent for the order, 2.10+) and rcv (tagged mails picked up, 2.11+)
---   WANTO {names, via?}         "send me your offers record" (2.1+)
---   OFFERS {offers}             a character's offers/dibs record (2.1+)
---   HELLO.arev, WANTA {names, via?}, ACCESS {access}   a character's dungeon keys and raid attunements (2.4+)
---   HELLO.rrev, WANTR {names, via?}, REP {rep}   a character's faction standings (2.6+)
---   HELLO.crev, WANTC {names, via?}, CDS {cds, at}   a character's craft cooldowns; `at` = the sender's server time when
---                               it answered, so the receiver converts the ready times to its own clock (2.8+)
---   HELLO.frev, WANTF {names, via?}, FEEDBACK {feedback}   a character's messages for the developer (2.5+); only the
---                               developer's client pulls them (Feedback.IsReader)
+--   HELLO {rev, login?, odig, odigFrom?, xdig?, mdig?, rdig?, orev?, ver?}  my record versions + digests of my newest
+--                               100 orders: odig = versions, xdig = their chat and history, mdig = their mail entries,
+--                               rdig = their pickup entries; odigFrom = creation time of the oldest order the digests
+--                               cover, sent only when I hold more orders than fit (older orders are not compared)
+--   WANT  {names}               "send me your record"; only the sender's own name is honoured
+--   SNAP  {char}                a character record (no catalog entries: those travel on request)
+--   WANTCAT {ids}               "send me the catalog entries of these recipes" (at most 100 ids)
+--   CATALOG {catalog}           catalog entries by recipe id; stored only from a member whose record knows the recipe
+--   OPUSH {orders}              orders a member lacks (<= 10 per message); a holder drops from its own scheduled push
+--                               every order someone else pushed meanwhile
+--   ORDER {order}               one order changed (order may carry a recipe name snapshot)
+--   OMSG {id, m}                one chat message on an order, only in the sender's own name; orders carry optional msgs
+--                               (chat), ev (history), ml (mails sent for the order) and rcv (tagged mails picked up);
+--                               ORDER leaves msgs out
+--   WANTO {names}, OFFERS {offers}   a character's offers/dibs record
+--   HELLO.arev, WANTA {names}, ACCESS {access}   a character's dungeon keys and raid attunements
+--   HELLO.rrev, WANTR {names}, REP {rep}   a character's faction standings
+--   HELLO.crev, WANTC {names}, CDS {cds, at}   a character's craft cooldowns; `at` = the sender's server time when it
+--                               answered, so the receiver converts the ready times to its own clock
+--   HELLO.frev, WANTF {names}, FEEDBACK {feedback}   a character's messages for the developer; only the developer's
+--                               client pulls and keeps them (Feedback.IsReader)
 --   HELLO.wsp                   "skillLine:spellID,..." the spells that opened my profession windows; diagnosis only,
---                               kept by the developer's client (ProfessionSpells); protocol stays 2.8 (like `ver`)
--- Protocol 2.3 also had HELLO.grev, WANTG and GAMES (guild games, 0.6.0). They moved to the GuildGames addon: a 0.6
--- peer's grev is ignored, its WANTG/GAMES are dropped as unknown message types.
+--                               kept by the developer's client (ProfessionSpells)
+--   DROP {item}                 a recipe item dropped into my bags
+--   DROPA {item, s, r, to}      a member's answer to the recipe drop of `to`; everyone else ignores it
 -- A peer can only author its OWN record (SNAP char.name / OFFERS name must equal the sender). Every player name from the
 -- wire is compared and stored in canonical form (Utility.CanonicalName), so differently spelled realms meet on one key.
 
@@ -48,8 +52,15 @@ addon.Sync = Sync
 local library = LibStub("LibGuildSync-1.0")
 local ORDERS_PER_PUSH = 10
 local MAXIMUM_PUSH_BYTES = 8000
+-- catalog on request: ids per WANTCAT, entries per CATALOG, the same id is asked at most once per CATALOG_ASK_SECONDS
+Sync.CATALOG_IDS_PER_REQUEST = 100
+Sync.CATALOG_ENTRIES_PER_ANSWER = 40
+Sync.CATALOG_ASK_SECONDS = 10 * 60
+Sync.MAXIMUM_CATALOG_ENTRIES_RECEIVED = 200
+-- entries from a member whose record (as I hold it) does not know the recipe yet wait for that member's next record
+Sync.MAXIMUM_WAITING_CATALOG_SENDERS = 40
 
--- the engine's names, so older callers keep working (Sync.AskNames, Sync.GIVE_UP_RESET_SECONDS, ...)
+-- the engine's names, so older callers keep working (Sync.GIVE_UP_RESET_SECONDS, ...)
 setmetatable(Sync, { __index = library.Sync })
 
 ---@param playerName any
@@ -90,8 +101,167 @@ local function canonicalOrder(order)
 end
 Sync.CanonicalOrder = canonicalOrder
 
--- The character record: required in every HELLO (rev 0 = none yet), pulled with WANT, answered with SNAP plus the
--- catalog entries of its recipes.
+------------------------------------------------------------------ catalog on request
+
+-- the scheduled sends of `messageType` that have not gone out yet
+---@param sync table
+---@param messageType string
+---@return table[] pendingSends
+local function scheduled(sync, messageType)
+    local found = {}
+    for _, pendingSend in ipairs(sync.pending) do
+        if not pendingSend.cancelled and pendingSend.message and pendingSend.message.t == messageType then found[#found + 1] = pendingSend end
+    end
+    return found
+end
+
+-- Removes `ids` (a set) from every scheduled WANTCAT; a request left empty is not sent.
+---@param sync table
+---@param ids table<integer, boolean>
+local function dropFromCatalogRequests(sync, ids)
+    for _, pendingSend in ipairs(scheduled(sync, "WANTCAT")) do
+        local kept = {}
+        for _, recipeID in ipairs(pendingSend.message.ids) do
+            if not ids[recipeID] then kept[#kept + 1] = recipeID end
+        end
+        pendingSend.message.ids = kept
+        if #kept == 0 then pendingSend.cancelled = true end
+    end
+end
+
+-- Asks for the catalog entries of a stored record's recipes that I have no entry for, after a random 1-5 s delay and at
+-- most once per CATALOG_ASK_SECONDS per id (by anyone). The ids join a request that is still waiting.
+---@param sync table
+---@param characterRecord CharacterRecord
+function Sync.RequestMissingCatalog(sync, characterRecord)
+    local store, now = sync.environment.store, sync.environment.now()
+    sync.catalogAskedAt = sync.catalogAskedAt or {}
+    local missingIDs = {}
+    for _, profession in pairs(characterRecord.professions or {}) do
+        for recipeID in pairs(profession.recipes or {}) do
+            local askedAt = sync.catalogAskedAt[recipeID]
+            if not store.GetRecipe(recipeID) and not (askedAt and now - askedAt < Sync.CATALOG_ASK_SECONDS) then
+                missingIDs[#missingIDs + 1] = recipeID
+            end
+        end
+    end
+    table.sort(missingIDs)
+    for _, recipeID in ipairs(missingIDs) do
+        sync.catalogAskedAt[recipeID] = now
+        local request = scheduled(sync, "WANTCAT")
+        local pendingSend = request[#request]
+        if not pendingSend or #pendingSend.message.ids >= Sync.CATALOG_IDS_PER_REQUEST then
+            sync:_later(1 + sync.environment.random() * 4, { t = "WANTCAT", ids = {} }, "GUILD")
+            pendingSend = sync.pending[#sync.pending]
+        end
+        pendingSend.message.ids[#pendingSend.message.ids + 1] = recipeID
+    end
+    return #missingIDs
+end
+
+-- WANTCAT {ids}: a member asks for catalog entries. The ids count as asked (my own request leaves them out), and the
+-- entries of recipes my own record knows join my scheduled CATALOG answer (1-5 s later; dropped when someone else sends
+-- them first).
+---@param sync table
+---@param message table
+local function onCatalogRequest(sync, message)
+    local environment = sync.environment
+    local store, Utility = environment.store, addon.Utility
+    if type(message.ids) ~= "table" or #message.ids > Sync.CATALOG_IDS_PER_REQUEST then error("bad ids") end
+    local now = environment.now()
+    sync.catalogAskedAt = sync.catalogAskedAt or {}
+    local askedIDs = {}
+    for _, recipeID in ipairs(message.ids) do
+        if Utility.SafeInteger(recipeID, 1, 2147483647) then
+            askedIDs[recipeID] = true
+            sync.catalogAskedAt[recipeID] = now
+        end
+    end
+    dropFromCatalogRequests(sync, askedIDs)
+    local myRecord = store.GetCharacter(sync:_me())
+    local alreadyScheduled = {}
+    for _, pendingSend in ipairs(scheduled(sync, "CATALOG")) do
+        for recipeID in pairs(pendingSend.message.catalog) do alreadyScheduled[recipeID] = true end
+    end
+    local answerCount = 0
+    for recipeID in pairs(askedIDs) do
+        local catalogEntry = store.GetRecipe(recipeID)
+        if catalogEntry and not alreadyScheduled[recipeID] and store.Knows(myRecord, recipeID) then
+            local answers = scheduled(sync, "CATALOG")
+            local pendingSend = answers[#answers]
+            if not pendingSend or Utility.Count(pendingSend.message.catalog) >= Sync.CATALOG_ENTRIES_PER_ANSWER then
+                sync:_later(1 + environment.random() * 4, { t = "CATALOG", catalog = {} }, "GUILD")
+                pendingSend = sync.pending[#sync.pending]
+            end
+            pendingSend.message.catalog[recipeID] = catalogEntry
+            answerCount = answerCount + 1
+        end
+    end
+    sync:_note(answerCount > 0 and "ok" or "ignored", ("%d ids asked, %d answered"):format(Utility.Count(askedIDs), answerCount))
+end
+
+-- Stores the entries that waited for `sender`'s record and that this record knows; the rest is forgotten.
+---@param sync table
+---@param sender string
+---@param characterRecord CharacterRecord
+local function storeWaitingCatalog(sync, sender, characterRecord)
+    local waiting = sync.catalogWaiting and sync.catalogWaiting[sender]
+    if not waiting then return end
+    sync.catalogWaiting[sender] = nil
+    local store, accepted = sync.environment.store, {}
+    for recipeID, catalogEntry in pairs(waiting) do
+        if store.Knows(characterRecord, recipeID) then accepted[recipeID] = catalogEntry end
+    end
+    store.PutCatalog(accepted)
+end
+
+-- CATALOG {catalog}: entries are stored only for recipes the sender's record (as I hold it) knows, each rebuilt by
+-- allow-list copy (Store.PutCatalog); the accepted ids leave my own scheduled answers and requests. A valid entry for a
+-- recipe the sender's record does not know (or before I hold that record) waits for the sender's next record.
+---@param sync table
+---@param message table
+---@param sender string
+local function onCatalog(sync, message, sender)
+    local store = sync.environment.store
+    if type(message.catalog) ~= "table" then error("bad catalog") end
+    local senderRecord = store.GetCharacter(sender)
+    local accepted, acceptedIDs, entryCount, rejectedCount, waitingCount = {}, {}, 0, 0, 0
+    sync.catalogWaiting = sync.catalogWaiting or {}
+    for recipeID, catalogEntry in pairs(message.catalog) do
+        entryCount = entryCount + 1
+        if entryCount > Sync.MAXIMUM_CATALOG_ENTRIES_RECEIVED then break end
+        local clean = addon.Utility.SafeInteger(recipeID, 1, 2147483647) and store.SanitizeCatalogEntry(catalogEntry)
+        if not clean then
+            rejectedCount = rejectedCount + 1
+        elseif store.Knows(senderRecord, recipeID) then
+            accepted[recipeID], acceptedIDs[recipeID] = clean, true
+        elseif not store.GetRecipe(recipeID) and (sync.catalogWaiting[sender]
+            or addon.Utility.Count(sync.catalogWaiting) < Sync.MAXIMUM_WAITING_CATALOG_SENDERS)
+            and addon.Utility.Count(sync.catalogWaiting[sender]) < Sync.MAXIMUM_CATALOG_ENTRIES_RECEIVED then
+            sync.catalogWaiting[sender] = sync.catalogWaiting[sender] or {}
+            sync.catalogWaiting[sender][recipeID] = clean
+            waitingCount = waitingCount + 1
+        else
+            rejectedCount = rejectedCount + 1
+        end
+    end
+    for _, pendingSend in ipairs(scheduled(sync, "CATALOG")) do
+        for recipeID in pairs(acceptedIDs) do pendingSend.message.catalog[recipeID] = nil end
+        if next(pendingSend.message.catalog) == nil then pendingSend.cancelled = true end
+    end
+    dropFromCatalogRequests(sync, acceptedIDs)
+    local newIDs = {}
+    for recipeID in pairs(accepted) do if not store.GetRecipe(recipeID) then newIDs[#newIDs + 1] = recipeID end end
+    store.PutCatalog(accepted)
+    local added = 0
+    for _, recipeID in ipairs(newIDs) do if store.GetRecipe(recipeID) then added = added + 1 end end
+    if added > 0 then sync.environment.onChange("chars") end
+    sync:_note(added > 0 and "ok" or "ignored", ("%d new entries, %d wait for the sender's record, %d rejected"):format(added,
+        waitingCount, rejectedCount))
+end
+
+-- The character record: required in every HELLO (rev 0 = none yet), pulled with WANT, answered with SNAP. Catalog
+-- entries of its recipes are asked for separately (WANTCAT) when I have none.
 ---@param environment ProfessionShareSyncEnvironment
 ---@return RecordKind
 local function characterKind(environment)
@@ -105,33 +275,13 @@ local function characterKind(environment)
             return characterRecord and characterRecord.rev or 0
         end,
         myRecord = function(myName) return store.GetCharacter(myName) end,
-        answer = function(_, record)
-            local catalogEntries = {}
-            for _, profession in pairs(record.professions or {}) do
-                for recipeID in pairs(profession.recipes or {}) do
-                    local catalogEntry = store.GetRecipe(recipeID)
-                    if catalogEntry then catalogEntries[recipeID] = catalogEntry end
-                end
-            end
-            return { t = "SNAP", char = record, catalog = catalogEntries }
-        end,
+        answer = function(_, record) return { t = "SNAP", char = record } end,
         sanitize = store.SanitizeCharacter,   -- allow-list copy: only validated fields of the record are ever stored
-        store = function(_, characterRecord, message)
-            -- catalog entries are accepted only for recipes the sender itself knows (it cannot seed names for other recipes)
-            local senderKnows = {}
-            for _, profession in pairs(characterRecord.professions) do
-                for recipeID in pairs(profession.recipes) do senderKnows[recipeID] = true end
-            end
-            local acceptedEntries, entryCount = {}, 0
-            if type(message.catalog) == "table" then
-                for recipeID, catalogEntry in pairs(message.catalog) do
-                    entryCount = entryCount + 1
-                    if entryCount > 2000 then break end
-                    if senderKnows[recipeID] then acceptedEntries[recipeID] = catalogEntry end   -- PutCatalog rebuilds each by allow-list copy
-                end
-            end
-            store.PutCatalog(acceptedEntries)
-            return store.PutCharacter(characterRecord)
+        store = function(sync, characterRecord)
+            if not store.PutCharacter(characterRecord) then return false end
+            storeWaitingCatalog(sync, characterRecord.name, characterRecord)
+            Sync.RequestMissingCatalog(sync, characterRecord)
+            return true
         end,
     }
 end
@@ -225,8 +375,8 @@ local function cooldownKind()
 end
 
 -- The feedback record (protocol 2.5): messages for the developer. Only a reader (the developer's client) pulls them:
--- for everyone else every announced revision counts as held, and a record that still arrives (a pull retry answered on
--- GUILD reaches every member) is not stored.
+-- for everyone else every announced revision counts as held, and the answer, which reaches every member on GUILD, is not
+-- stored.
 ---@return RecordKind
 local function feedbackKind()
     local Feedback = addon.Feedback
@@ -281,25 +431,96 @@ local function pushBatches(orders)
 end
 Sync.PushBatches = pushBatches
 
--- HELLO.odig: the digest of my orders; HELLO.xdig (2.9): the digest of their chat and history; HELLO.mdig (2.10):
--- the digest of their mail entries; HELLO.rdig (2.11): of their pickup entries. A peer that lacks some gets them pushed (OPUSH, at most 10 orders per message, fewer when they carry long chats).
+-- Whether `received` (an order someone sent) carries everything `mine` has: then my push of `mine` is not needed.
+---@param received Order
+---@param mine Order
+---@return boolean
+local function covers(received, mine)
+    local Orders = addon.Orders
+    return Orders.Version(received) >= Orders.Version(mine) and Orders.ExtraVersion(received) >= Orders.ExtraVersion(mine)
+        and Orders.MailVersion(received) >= Orders.MailVersion(mine) and Orders.PickupVersion(received) >= Orders.PickupVersion(mine)
+end
+
+-- An order arrived (ORDER or OPUSH from anyone): it leaves every scheduled OPUSH of mine that holds the same order in
+-- the same or an older state; a push left empty is not sent. Returns how many orders were removed.
+---@param pending table[] the engine's scheduled sends
+---@param received any the order as it arrived (unvalidated)
+---@return integer removedCount
+function Sync.SuppressPushed(pending, received)
+    local order = addon.Orders.Sanitize(canonicalOrder(received))
+    if not order then return 0 end
+    local removedCount = 0
+    for _, pendingSend in ipairs(pending) do
+        local message = pendingSend.message
+        if not pendingSend.cancelled and message and message.t == "OPUSH" then
+            local kept = {}
+            for _, batchOrder in ipairs(message.orders) do
+                if batchOrder.id == order.id and covers(order, batchOrder) then removedCount = removedCount + 1
+                else kept[#kept + 1] = batchOrder end
+            end
+            message.orders = kept
+            if #kept == 0 then pendingSend.cancelled = true end
+        end
+    end
+    return removedCount
+end
+
+-- the order ids in my scheduled pushes
+---@param pending table[]
+---@return table<string, Order>
+local function scheduledPushes(pending)
+    local orders = {}
+    for _, pendingSend in ipairs(pending) do
+        local message = pendingSend.message
+        if not pendingSend.cancelled and message and message.t == "OPUSH" then
+            for _, order in ipairs(message.orders) do orders[order.id] = order end
+        end
+    end
+    return orders
+end
+
+-- HELLO.odig: the digest of my newest orders (odigFrom: where it starts when it is cut); HELLO.xdig: of their chat and
+-- history; HELLO.mdig: of their mail entries; HELLO.rdig: of their pickup entries. A member that lacks some gets them
+-- pushed on GUILD (OPUSH, at most 10 orders per message, fewer when they carry long chats) after a random 1-6 s; an
+-- order already in one of my scheduled pushes is not added again.
 ---@param environment ProfessionShareSyncEnvironment
 ---@return SyncHelloHook
 local function ordersHelloHook(environment)
     return {
         build = function(_, message)
-            message.odig = environment.orders:Digest(100)
+            message.odig, message.odigFrom = environment.orders:Digest(100)
             message.xdig = environment.orders:ExtraDigest(100)
             message.mdig = environment.orders:MailDigest(100)
             message.rdig = environment.orders:PickupDigest(100)
         end,
         handle = function(sync, message, sender, notes)
             if type(message.odig) ~= "table" then return end
-            local missingOrders = environment.orders:Missing(message.odig, 40, message.xdig, message.mdig, message.rdig)
+            local coveredFrom = addon.Utility.SafeInteger(message.odigFrom, 0, sync:_horizon())
+            sync.peerOrderDigests = sync.peerOrderDigests or {}
+            if sync.peerHellos and sync.peerHellos[sender] then
+                sync.peerOrderDigests[sender] = { odig = message.odig, from = coveredFrom }
+            end
+            local alreadyScheduled = scheduledPushes(sync.pending)
+            local missingOrders = {}
+            for _, order in ipairs(environment.orders:Missing(message.odig, 40, message.xdig, message.mdig, message.rdig, coveredFrom)) do
+                if alreadyScheduled[order.id] ~= order then missingOrders[#missingOrders + 1] = order end
+            end
             for _, batch in ipairs(pushBatches(missingOrders)) do
-                sync:_later(1 + environment.random() * 5, { t = "OPUSH", orders = batch }, "WHISPER", sender)
+                sync:_later(1 + environment.random() * 5, { t = "OPUSH", orders = batch }, "GUILD")
             end
             if #missingOrders > 0 then notes[#notes + 1] = ("orders: peer lacks %d -> OPUSH"):format(#missingOrders) end
+        end,
+        -- the member's last digest names an order I lack or hold in an older state
+        differs = function(sync, sender)
+            local entry = sync.peerOrderDigests and sync.peerOrderDigests[sender]
+            if not entry then return false end
+            for orderID, version in pairs(entry.odig) do
+                if type(orderID) == "string" and type(version) == "number" then
+                    local mine = environment.orders:Get(orderID)
+                    if not mine or addon.Orders.Version(mine) < version then return true end
+                end
+            end
+            return false
         end,
     }
 end
@@ -325,18 +546,21 @@ end
 local function onOrderPush(sync, message)
     local environment = sync.environment
     if type(message.orders) ~= "table" then error("bad orders") end
-    local changed, changedCount = false, 0
+    local changed, changedCount, suppressedCount = false, 0, 0
     for index, order in ipairs(message.orders) do
         if index > ORDERS_PER_PUSH then break end
         if environment.orders:Merge(canonicalOrder(order)) then changed = true; changedCount = changedCount + 1 end
+        suppressedCount = suppressedCount + Sync.SuppressPushed(sync.pending, order)
     end
     if changed then environment.onChange("orders") end
-    sync:_note(changed and "ok" or "ignored", ("%d of %d orders changed"):format(changedCount, math.min(#message.orders, ORDERS_PER_PUSH)))
+    sync:_note(changed and "ok" or "ignored", ("%d of %d orders changed%s"):format(changedCount, math.min(#message.orders, ORDERS_PER_PUSH),
+        suppressedCount > 0 and ("; %d left my own push"):format(suppressedCount) or ""))
 end
 
 ---@param sync table
 ---@param message table
 local function onOrder(sync, message)
+    Sync.SuppressPushed(sync.pending, message.order)
     if sync.environment.orders:Merge(canonicalOrder(message.order)) then
         sync.environment.onChange("orders")
         sync:_note("ok", "merged")
@@ -379,11 +603,14 @@ local function onRecipeDrop(sync, message, sender)
     sync:_note("ok", "recipe drop " .. itemID)
 end
 
--- DROPA {item, s, r}: a member's answer to one of MY recipe drops (shown in that item's tooltip).
+-- DROPA {item, s, r, to}: a member's answer to the recipe drop of `to` (shown in that item's tooltip). It goes on GUILD,
+-- so everyone but `to` ignores it.
 ---@param sync table
 ---@param message table
 ---@param sender string
 local function onRecipeDropAnswer(sync, message, sender)
+    if type(message.to) ~= "string" or #message.to > 64 or not addon.Utility.IsSafeName(message.to) then error("bad to") end
+    if canonical(message.to) ~= sync:_me() then sync:_note("ignored", "not for me") return end
     if not addon.RecipeDrops.SanitizeAnswer(message) then error("bad answer") end
     if addon.RecipeDrops.AddAnswer(sender, message, sync.environment.now()) then
         sync.environment.onChange("drops")
@@ -402,6 +629,7 @@ function Sync.New(environment)
     environment.horizon = environment.horizon or addon.Store.Horizon
     environment.log = environment.log or addon.Log
     environment.trace = environment.trace or addon.Trace
+    environment.guildOnly = true
     local sync = library.Sync.New(environment)
     sync.wanted = sync:AddRecordKind(characterKind(environment))
     sync.wantedOffers = sync:AddRecordKind(offersKind())
@@ -416,6 +644,8 @@ function Sync.New(environment)
     sync:AddHandler("OMSG", onOrderMessage)
     sync:AddHandler("DROP", onRecipeDrop)
     sync:AddHandler("DROPA", onRecipeDropAnswer)
+    sync:AddHandler("WANTCAT", onCatalogRequest)
+    sync:AddHandler("CATALOG", onCatalog)
     -- the order without its chat: chat messages go out one by one (BroadcastOrderMessage)
     ---@param order Order
     function sync:BroadcastOrder(order) self:_send({ t = "ORDER", order = addon.Orders.WithoutChat(order) }, "GUILD") end
@@ -428,6 +658,6 @@ function Sync.New(environment)
     ---@param itemID integer
     ---@param status "g"|"r"
     ---@param rank integer
-    function sync:AnswerDrop(target, itemID, status, rank) self:_send({ t = "DROPA", item = itemID, s = status, r = rank }, "WHISPER", target) end
+    function sync:AnswerDrop(target, itemID, status, rank) self:_send({ t = "DROPA", item = itemID, s = status, r = rank, to = target }, "GUILD") end
     return sync
 end

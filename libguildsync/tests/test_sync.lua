@@ -11,7 +11,7 @@ local function peer(harness, lib, bus, name, options)
         send = function(message, channel, target) bus.queue[#bus.queue + 1] = { from = name, msg = message, dist = channel, target = target } end,
         now = function() return harness.clock end,
         random = function() return 0.5 end,
-        me = name, protocol = PROTOCOL, log = log, trace = trace,
+        me = name, protocol = PROTOCOL, log = log, trace = trace, guildOnly = options.guildOnly,
         horizon = function() return harness.clock + 86400 end,
         onChange = function(kind) p.changes[#p.changes + 1] = kind end,
     })
@@ -203,5 +203,107 @@ return {
         harness.equal(seen.extra, 42); harness.equal(seen.ping, "A-R")
         harness.truthy(b.log[1].reason:find("extra seen", 1, true))
         harness.equal(b.log[2].reason, "pong")
+    end,
+
+    ["guild-only: requests, retries and answers go on GUILD; nothing is whispered"] = function(harness)
+        local lib = harness.library()
+        local bus = newBus()
+        local a = peer(harness, lib, bus, "A-R", { guildOnly = true })
+        local b = peer(harness, lib, bus, "B-R", { guildOnly = true })
+        local c = peer(harness, lib, bus, "C-R", { guildOnly = true })
+        a.records["A-R"] = { name = "A-R", rev = 700, text = "x" }
+        a.sync:Hello(); pump(bus)
+        local requests = sent(bus, "WANTN")
+        harness.equal(#requests, 2, "B and C ask")
+        harness.equal(requests[1].dist, "GUILD"); harness.equal(requests[1].msg.via, nil)
+        harness.equal(#requests[1].msg.names, 1); harness.equal(requests[1].msg.names[1], "A-R")
+        advance(harness, bus, 3)
+        harness.equal(#sent(bus, "NOTE"), 1, "one GUILD answer serves both")
+        harness.equal(b.records["A-R"].rev, 700); harness.equal(c.records["A-R"].rev, 700)
+        for _, item in ipairs(bus.log) do harness.equal(item.dist, "GUILD", item.msg.t .. " was whispered") end
+    end,
+
+    ["guild-only: a lost answer is asked again on GUILD after 45 s; retry timing and give-up unchanged"] = function(harness)
+        local lib = harness.library()
+        local bus = newBus()
+        local a = peer(harness, lib, bus, "A-R", { guildOnly = true })
+        local b = peer(harness, lib, bus, "B-R", { guildOnly = true })
+        a.records["A-R"] = { name = "A-R", rev = 900, text = "x" }
+        local function dropAll(item) return item.msg.t ~= "HELLO" end
+        a.sync:Hello(); pump(bus, dropAll)
+        advance(harness, bus, 44, dropAll)
+        harness.equal(#sent(bus, "WANTN"), 1)
+        advance(harness, bus, 1, dropAll)
+        harness.equal(#sent(bus, "WANTN"), 2)
+        advance(harness, bus, 90 + 180, dropAll)
+        harness.equal(#sent(bus, "WANTN"), 3)
+        harness.truthy(b.sync.pulls.note["A-R"].gaveUp)
+        local status = b.sync:Status(harness.clock)
+        harness.equal(status.kinds.note.gaveUp, 1); harness.equal(status.kinds.note.pending, 0)
+    end,
+
+    ["guild-only: three logins in 10 s get at most one HELLO per member per 30 s, each newcomer one after its login"] = function(harness)
+        local lib = harness.library()
+        local bus = newBus()
+        local b = peer(harness, lib, bus, "B-R", { guildOnly = true })
+        local helloTimes = {}
+        b.sync:AddHelloHook({ build = function() helloTimes[#helloTimes + 1] = harness.clock end })
+        local loginTimes = {}
+        for index = 1, 3 do
+            loginTimes[index] = harness.clock
+            b.sync:OnMessage({ v = PROTOCOL, t = "HELLO", login = true }, "N" .. index .. "-R")
+            advance(harness, bus, 4)
+        end
+        advance(harness, bus, 60)
+        harness.truthy(#helloTimes >= 1 and #helloTimes <= 2, "hellos " .. #helloTimes)
+        for index = 2, #helloTimes do harness.truthy(helloTimes[index] - helloTimes[index - 1] >= 30, "two HELLOs within 30 s") end
+        for _, loginTime in ipairs(loginTimes) do
+            local answered = false
+            for _, helloTime in ipairs(helloTimes) do if helloTime >= loginTime then answered = true end end
+            harness.truthy(answered, "login at " .. loginTime .. " got no HELLO after it")
+        end
+        for _, item in ipairs(bus.log) do harness.equal(item.dist, "GUILD") end
+        harness.equal(#b.sync.pending, 0, "nothing left scheduled")
+    end,
+
+    ["guild-only: a login reply is skipped when my HELLO already went out after the login"] = function(harness)
+        local lib = harness.library()
+        local bus = newBus()
+        local b = peer(harness, lib, bus, "B-R", { guildOnly = true })
+        b.sync:OnMessage({ v = PROTOCOL, t = "HELLO", login = true }, "N-R")
+        b.sync:Hello(false)   -- my periodic HELLO went out first
+        advance(harness, bus, 11)
+        harness.equal(#sent(bus, "HELLO"), 1, "only my own HELLO, no reply")
+        harness.equal(#b.sync.pending, 0)
+    end,
+
+    ["sync: a cancelled pending send is dropped at its due time"] = function(harness)
+        local lib = harness.library()
+        local bus = newBus()
+        local a = peer(harness, lib, bus, "A-R")
+        a.sync:_later(1, { t = "PING" }, "GUILD")
+        a.sync.pending[1].cancelled = true
+        harness.equal(a.sync:Status(harness.clock).scheduled.PING, nil)
+        advance(harness, bus, 3)
+        harness.equal(#sent(bus, "PING"), 0)
+    end,
+
+    ["sync: status counts pulls, scheduled sends and peers whose HELLO shows a record I lack"] = function(harness)
+        local lib = harness.library()
+        local bus = newBus()
+        local b = peer(harness, lib, bus, "B-R", { guildOnly = true })
+        b.sync:OnMessage({ v = PROTOCOL, t = "HELLO", nrev = 50 }, "A-R")
+        b.sync:OnMessage({ v = PROTOCOL, t = "HELLO" }, "C-R")
+        harness.clock = harness.clock + 10
+        local status = b.sync:Status(harness.clock)
+        harness.equal(status.kinds.note.pending, 1); harness.equal(status.kinds.note.oldestSeconds, 10)
+        harness.equal(status.peersHeard, 2); harness.equal(status.peersDiffering, 1)
+        b.records["A-R"] = { name = "A-R", rev = 50, text = "x" }
+        status = b.sync:Status(harness.clock)
+        harness.equal(status.kinds.note.pending, 0); harness.equal(status.peersDiffering, 0)
+        harness.clock = harness.clock + lib.Sync.PEER_HELLO_SECONDS + 1
+        harness.equal(b.sync:Status(harness.clock).peersHeard, 0, "old HELLOs no longer count")
+        harness.equal(type(lib.Sync.Status({ kindOrder = {}, pulls = {}, pending = {}, helloHooks = {} }, 0)), "table",
+            "an engine without peer HELLOs (an older copy) gives a report")
     end,
 }

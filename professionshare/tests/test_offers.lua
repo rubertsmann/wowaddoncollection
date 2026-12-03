@@ -314,6 +314,6 @@ return {
         harness.equal(#b1.queue, 0)
         a.sync:OnMessage({ t = "WANTO", v = a.addon.PROTOCOL, names = { "A-R" } }, "B-R")
         a.sync:Tick(harness.clock + 5)
-        harness.equal(#b1.queue, 1); harness.equal(b1.queue[1].msg.t, "OFFERS"); harness.equal(b1.queue[1].dist, "WHISPER")
+        harness.equal(#b1.queue, 1); harness.equal(b1.queue[1].msg.t, "OFFERS"); harness.equal(b1.queue[1].dist, "GUILD")
     end,
 }

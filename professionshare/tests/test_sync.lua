@@ -52,9 +52,12 @@ return {
         a.addon.Store.PutCharacter(harness.character("A-R", 50, { 1, 2 }))
         a.addon.Store.PutCatalog({ [1] = { name = "R1", reagents = { { itemID = 9, count = 1 } } } })
         a.sync:Hello(false)
-        pump(harness, bus); advance(harness, bus, 5)
+        pump(harness, bus); advance(harness, bus, 3)
         local got = b.addon.Store.GetCharacter("A-R")
-        harness.truthy(got); harness.equal(got.rev, 50); harness.equal(b.addon.Store.GetRecipe(1).name, "R1")
+        harness.truthy(got); harness.equal(got.rev, 50)
+        harness.equal(b.addon.Store.GetRecipe(1), nil, "the catalog entry is asked for separately")
+        advance(harness, bus, 12)
+        harness.equal(b.addon.Store.GetRecipe(1).name, "R1")
     end,
 
     ["sync: own echo, garbage and wrong version are dropped without errors (RF5)"] = function(harness)

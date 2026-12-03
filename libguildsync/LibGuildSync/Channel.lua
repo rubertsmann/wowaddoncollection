@@ -8,13 +8,14 @@
 -- The channel's functions are called with a dot (channel.Send(message, "GUILD")), and its state is plain fields
 -- (channel.queue, channel.roster, channel.sync, ...), so an addon can expose the channel as its own module.
 local lib = LibStub("LibGuildSync-1.0")
-local Channel = lib:Module("Channel", 7)
+local Channel = lib:Module("Channel", 8)
 if not Channel then return end
 
 ---@class QueuedChunk
 ---@field channel string "GUILD"|"WHISPER"
 ---@field target? string canonical whisper target (resolved to the client's form when sent)
 ---@field text string header + payload, one addon message
+---@field queuedAt? integer server time the chunk was queued
 ---@field traceEntry TraceEntry the message's trace entry (status updated as chunks leave)
 
 ---@class ReceiveBuffer
@@ -54,6 +55,7 @@ if not Channel then return end
 ---@field canonicalizeStored? fun(): integer re-keys the addon's stored names; returns how many changed
 ---@field onRoster? fun(roster: table<string, boolean>) after a roster update (drop records of members who left)
 ---@field onMinute? fun(now: integer, minutesRunning: integer) once a minute while active
+---@field guildOnly? boolean send only on GUILD and reject every inbound WHISPER (the addon's Sync sets guildOnly too)
 
 Channel.BUCKET_CAPACITY, Channel.REFILL_PER_SECOND = 5, 0.9   -- burst / refill per second (server allows 10 burst, 1/s)
 Channel.MAXIMUM_QUEUED_CHUNKS = 600
@@ -129,6 +131,12 @@ function Channel.Send(channel, message, chatChannel, target)
     if not channel.active then return end
     local codec, log, trace = channel.options.codec, channel.options.log, channel.options.trace
     local traceEntry = trace.Add({ dir = "out", ch = chatChannel, peer = target, mt = message.t, st = "queued", info = trace.Summarize(message) })
+    if channel.options.guildOnly and chatChannel ~= "GUILD" then
+        traceEntry.st, traceEntry.why = "dropped", "guild-only sync sends only on GUILD"
+        log.Error("communication.send", "a message for another chat channel was dropped (guild-only sync)",
+            { messageType = message.t, channel = chatChannel })
+        return
+    end
     local ok, encoded = pcall(codec.Encode, message)
     if not ok then
         log.Exception("communication.send", "a message could not be encoded", encoded,
@@ -160,10 +168,11 @@ function Channel.Send(channel, message, chatChannel, target)
         end, "replaced", ("a newer %s to the same recipient was queued"):format(tostring(message.t)))
     end
     local isPriority = channel.options.priorityTypes and channel.options.priorityTypes[message.t]
+    local queuedAt = lib.Utility.Now()
     for partIndex = 1, partCount do
         local payload = encoded:sub((partIndex - 1) * codec.CHUNK_BYTES + 1, partIndex * codec.CHUNK_BYTES)
         local queuedChunk = { channel = chatChannel, target = target, text = codec.Header(transferID, partIndex, partCount) .. payload,
-            traceEntry = traceEntry }
+            traceEntry = traceEntry, queuedAt = queuedAt }
         if isPriority then
             table.insert(channel.queue, 1, queuedChunk)
         else
@@ -308,6 +317,7 @@ function Channel.SendChunk(channel, queuedChunk)
     end
     if not delivered then
         channel.sendFailures = channel.sendFailures + 1
+        channel.lastSendFailureAt = lib.Utility.Now()
         log.Error("communication.send", "the client refused an addon message",
             { reason = reason, channel = queuedChunk.channel, target = resolvedTarget, messageType = traceEntry and traceEntry.mt })
     end
@@ -465,11 +475,13 @@ function Channel.OnAddonMessage(channel, prefix, text, chatChannel, rawSender)
     local sender = Utility.CanonicalName(rawSender)
     if sender then Channel.NoteSeen(channel, rawSender, sender) end
     if not sender or sender == channel.options.me() then return end
-    local accepted, rejectReason = lib.Guard.Accept(chatChannel, sender, channel.roster)
+    local accepted, rejectReason = lib.Guard.Accept(chatChannel, sender, channel.roster, channel.options.guildOnly)
     if not accepted then
         channel.rejected = channel.rejected + 1
         local reason = rejectReason
-        if rejectReason == "not in guild" then
+        if rejectReason == "whisper" then
+            reason = "whisper: not used in guild-only sync"
+        elseif rejectReason == "not in guild" then
             local rosterSize = Utility.Count(channel.roster)
             if rosterSize == 0 then
                 reason = "whisper before the guild roster loaded"
@@ -627,7 +639,8 @@ end
 function Channel.RequestHello(channel, isLogin, force)
     if not channel.active then return end
     local now = lib.Utility.Now()
-    if not force and not isLogin and now - channel.lastHello < Channel.HELLO_INTERVAL_SECONDS then return end
+    local lastHello = math.max(channel.lastHello, channel.sync and channel.sync.lastHelloAt or 0)
+    if not force and not isLogin and now - lastHello < Channel.HELLO_INTERVAL_SECONDS then return end
     channel.lastHello = now
     channel.helloDueAt = nil   -- this HELLO carries every change so far
     channel.sync:Hello(isLogin)
@@ -705,6 +718,69 @@ function Channel.PeerVersions(channel)
     for playerName, entry in pairs(channel.peerVersions or {}) do rows[#rows + 1] = { name = playerName, ver = entry.ver, t = entry.t } end
     table.sort(rows, function(left, right) return left.name < right.name end)
     return rows
+end
+
+------------------------------------------------------------------ status
+
+---@class ChannelStatus
+---@field active boolean
+---@field guildOnly boolean
+---@field queuedChunks integer chunks waiting to be sent
+---@field queuedMessages integer messages those chunks belong to
+---@field queuedAnswers integer of those messages, record answers (the replaceable types)
+---@field estimatedSeconds integer about how long the queue takes at the refill rate
+---@field oldestQueuedSeconds integer age of the oldest waiting chunk (0 when none)
+---@field inFlight integer incomplete received transfers
+---@field partsReceived integer chunks received of those transfers
+---@field partsTotal integer chunks those transfers have in all
+---@field lastHelloAt? integer when my last HELLO went out
+---@field lastHeardAt? integer when the last message from a member arrived
+---@field sendFailures integer chunks the client refused this session
+---@field lastSendFailureAt? integer
+---@field rejected integer inbound chunks rejected this session
+---@field peersSeen integer members whose HELLO carried a build version this session
+---@field peersOlder integer members on an older protocol (cannot sync)
+---@field peersNewer integer members on a newer protocol (cannot sync)
+
+-- How far the transport has got, for a status display. Pure: reads plain fields, and a channel built by an older copy
+-- of the library (fields missing) gives zeros instead of an error.
+---@param channel table
+---@param now integer
+---@return ChannelStatus
+function Channel.Status(channel, now)
+    local replaceableTypes = channel.options and channel.options.replaceableTypes or {}
+    local status = { active = channel.active == true, guildOnly = (channel.options and channel.options.guildOnly) == true,
+        queuedChunks = 0, queuedMessages = 0, queuedAnswers = 0, estimatedSeconds = 0, oldestQueuedSeconds = 0, inFlight = 0,
+        partsReceived = 0, partsTotal = 0, sendFailures = channel.sendFailures or 0, lastSendFailureAt = channel.lastSendFailureAt,
+        rejected = channel.rejected or 0, peersSeen = 0, peersOlder = 0, peersNewer = 0 }
+    local seenEntries = {}
+    for _, queuedChunk in ipairs(channel.queue or {}) do
+        status.queuedChunks = status.queuedChunks + 1
+        if queuedChunk.queuedAt then status.oldestQueuedSeconds = math.max(status.oldestQueuedSeconds, now - queuedChunk.queuedAt) end
+        local traceEntry = queuedChunk.traceEntry or queuedChunk
+        if not seenEntries[traceEntry] then
+            seenEntries[traceEntry] = true
+            status.queuedMessages = status.queuedMessages + 1
+            if traceEntry.mt and replaceableTypes[traceEntry.mt] then status.queuedAnswers = status.queuedAnswers + 1 end
+        end
+    end
+    status.estimatedSeconds = math.ceil(status.queuedChunks / Channel.REFILL_PER_SECOND)
+    for _, buffer in pairs(channel.buffers or {}) do
+        status.inFlight = status.inFlight + 1
+        status.partsReceived = status.partsReceived + (buffer.receivedCount or 0)
+        status.partsTotal = status.partsTotal + (buffer.partCount or 0)
+    end
+    local lastHello = math.max(channel.lastHello or 0, channel.sync and channel.sync.lastHelloAt or 0)
+    if lastHello > 0 then status.lastHelloAt = lastHello end
+    for _, heardAt in pairs(channel.lastHeardAt or {}) do
+        if not status.lastHeardAt or heardAt > status.lastHeardAt then status.lastHeardAt = heardAt end
+    end
+    status.peersSeen = lib.Utility.Count(channel.peerVersions)
+    for _, kind in pairs(channel.hints and channel.hints.seen or {}) do
+        if kind == "older" then status.peersOlder = status.peersOlder + 1
+        elseif kind == "newer" then status.peersNewer = status.peersNewer + 1 end
+    end
+    return status
 end
 
 ------------------------------------------------------------------ control
@@ -841,6 +917,7 @@ function Channel.New(options)
     function channel.CanonicalizeStoredNames() return Channel.CanonicalizeStoredNames(channel) end
     function channel.PruneRoster() return Channel.PruneRoster(channel) end
     function channel.InFlight() return Channel.InFlight(channel) end
+    function channel.Status(now) return Channel.Status(channel, now or lib.Utility.Now()) end
     function channel.Start() return Channel.Start(channel) end
     function channel.Init() return Channel.Initialize(channel) end
     return channel

@@ -77,15 +77,15 @@ return {
         harness.equal(st, "dropped")
     end,
 
-    ["sync: a WANT for another form of my name is reported as a name mismatch"] = function(harness)
+    ["sync: a WANT for someone else is ignored and names whom it was for"] = function(harness)
         local c = commNs(harness, "Me-RealmA", {})
         c.addon.Store.PutCharacter(harness.character("Me-RealmA", 10, { 1 }))
         local st, why = c.C.sync:OnMessage({ v = c.addon.PROTOCOL, t = "WANT", names = { "Me-OtherRealm" } }, "Peer-R")
-        harness.equal(st, "ignored"); harness.truthy(why:find("name mismatch", 1, true), why)
+        harness.equal(st, "ignored"); harness.equal(why, "request for Me-OtherRealm")
         st, why = c.C.sync:OnMessage({ v = c.addon.PROTOCOL, t = "WANT", names = { "Me-RealmA" } }, "Peer-R")
         harness.equal(st, "ok"); harness.equal(#c.C.sync.pending, 1)
         st, why = c.C.sync:OnMessage({ v = c.addon.PROTOCOL, t = "WANTO", names = { "Me-OtherRealm" } }, "Peer-R")
-        harness.truthy(why:find("name mismatch", 1, true), why)
+        harness.equal(why, "request for Me-OtherRealm")
     end,
 
     ["sync: SNAP/OFFERS whose record name differs from the sender say so"] = function(harness)
@@ -124,17 +124,14 @@ return {
         harness.equal(e.st, "error"); harness.truthy(e.why:find("decode", 1, true))
     end,
 
-    ["comm: a whisper rejected by the gate names the roster's form of the sender"] = function(harness)
-        local c = commNs(harness, "Me-R", { ["Bob-Other Realm"] = true })
-        c.C.OnAddonMessage(c.addon.PREFIX, chunk(c.addon, { t = "WANT", names = { "Me-R" } }), "WHISPER", "Bob-OtherRealm")
+    ["comm: a whisper is rejected by the gate with the reason, once per sender in the trace"] = function(harness)
+        local c = commNs(harness, "Me-R", { ["Bob-R"] = true })
+        c.C.OnAddonMessage(c.addon.PREFIX, chunk(c.addon, { t = "WANT", names = { "Me-R" } }), "WHISPER", "Bob-R")
         local e = newest(c.addon, "in")
-        harness.equal(e.st, "rejected"); harness.truthy(e.why:find("Bob-Other Realm", 1, true), e.why)
+        harness.equal(e.st, "rejected"); harness.equal(e.why, "whisper: not used in guild-only sync")
         -- repeated chunks of the same rejection do not flood the trace
-        c.C.OnAddonMessage(c.addon.PREFIX, chunk(c.addon, { t = "WANT", names = { "Me-R" } }, "a2"), "WHISPER", "Bob-OtherRealm")
+        c.C.OnAddonMessage(c.addon.PREFIX, chunk(c.addon, { t = "WANT", names = { "Me-R" } }, "a2"), "WHISPER", "Bob-R")
         harness.equal(#c.addon.Trace.List("in"), 1)
-        local empty = commNs(harness, "Me-R", {})
-        empty.C.OnAddonMessage(empty.addon.PREFIX, chunk(empty.addon, { t = "WANT", names = { "Me-R" } }), "WHISPER", "Bob-R")
-        harness.truthy(newest(empty.addon, "in").why:find("before the guild roster loaded", 1, true))
     end,
 
     ["comm: outbound entries go queued -> sent, and failed with the result name"] = function(harness)
@@ -149,11 +146,11 @@ return {
             harness.equal(e.st, "queued"); harness.equal(e.parts, 1)
             c.C._pump(10)
             harness.equal(e.st, "sent")
-            code = 12
-            c.C.Send({ t = "WANT", names = { "Bob-R" } }, "WHISPER", "Bob-R")
+            code = 10
+            c.C.Send({ t = "WANT", names = { "Bob-R" } }, "GUILD")
             c.C._pump(10)
             e = newest(c.addon, "out")
-            harness.equal(e.st, "failed"); harness.equal(e.why, "TargetOffline")
+            harness.equal(e.st, "failed"); harness.equal(e.why, "NotInGuild")
             harness.equal(c.C.sendFailures, 1)
             code = false
             c.C.Send({ t = "HELLO", rev = 1 }, "GUILD")
@@ -172,7 +169,7 @@ return {
         local c = commNs(harness, "Me-R", {})
         local big = {}
         for i = 1, 20000 do big[i] = tostring(math.random()) .. i end
-        c.C.Send({ t = "SNAP", char = { name = "Me-R", junk = big } }, "WHISPER", "Bob-R")
+        c.C.Send({ t = "SNAP", char = { name = "Me-R", junk = big } }, "GUILD")
         local e = newest(c.addon, "out")
         harness.equal(e.st, "dropped"); harness.truthy(e.why:find("too big", 1, true), e.why)
     end,

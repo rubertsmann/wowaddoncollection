@@ -339,6 +339,12 @@ local function buildOptionsPanel()
     addCheck(Text["Show the minimap button"], function() return addon.UI.MinimapButtonShown() end,
         function(shown) addon.UI.SetMinimapButtonShown(shown) end, Text["Hidden: open the window with the slash command."])
 
+    ------------------------------------------------ Sync
+    addSection(Text["Sync"])
+    addCheck(Text["Show the sync status button"], function() return addon.SyncStatusButton.Shown() end,
+        function(shown) addon.SyncStatusButton.SetShown(shown) end,
+        Text["A small round button next to the title: green in sync, yellow syncing, red stuck, grey off. Hover it to see what is left."])
+
     ------------------------------------------------ Order notifications
     addSection(Text["Order notifications"], Text["How ProfessionShare tells you about new orders on the board and news on your own orders."])
     ---@param settingKey string

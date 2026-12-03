@@ -567,16 +567,21 @@ function Orders:List(filter)
     return selected
 end
 
--- { [orderID] = version } for the newest `limit` orders (the "odig" field of HELLO)
+-- { [orderID] = version } for the newest `limit` orders (the "odig" field of HELLO), and when more orders are held than
+-- fit, the creation time of the oldest order covered (the "odigFrom" field): older orders are outside the digest, so a
+-- peer must not take their absence for a gap.
 ---@param limit? integer default 100
----@return table<string, number>
+---@return table<string, number> digest
+---@return integer|nil coveredFrom nil when every order is in the digest
 function Orders:Digest(limit)
     local orders = {}
     for _, order in pairs(self.db) do orders[#orders + 1] = order end
     table.sort(orders, function(left, right) return left.createdAt > right.createdAt end)
     local digest = {}
-    for index = 1, math.min(limit or 100, #orders) do digest[orders[index].id] = orderVersion(orders[index]) end
-    return digest
+    local count = math.min(limit or 100, #orders)
+    for index = 1, count do digest[orders[index].id] = orderVersion(orders[index]) end
+    if #orders > count and count > 0 then return digest, orders[count].createdAt end
+    return digest, nil
 end
 
 -- { [orderID] = ExtraVersion } for those of the newest `limit` orders that have chat or history (the "xdig" field of
@@ -632,7 +637,8 @@ local function behind(remoteDigest, orderID, mine)
     return remote == nil or (type(remote) == "number" and remote < mine)
 end
 
--- Orders I hold that the remote digest lacks or has an older version of (at most `limit`, newest first). With the
+-- Orders I hold that the remote digest lacks or has an older version of (at most `limit`, newest first); orders older
+-- than the remote digest's range (`remoteCoveredFrom`) are not compared. With the
 -- remote's extra digest (a 2.9 peer) also the orders whose chat or history the peer has less of, and with its mail
 -- digest (2.10) those whose mail entries it has less of, and with its pickup digest (2.11) the same for pickups; a peer
 -- without them would drop that part anyway, so it is never sent an order for it.
@@ -641,16 +647,20 @@ end
 ---@param remoteExtraDigest? table<string, any>
 ---@param remoteMailDigest? table<string, any>
 ---@param remotePickupDigest? table<string, any>
+---@param remoteCoveredFrom? integer the remote digest covers only orders created at or after this time
 ---@return Order[]
-function Orders:Missing(remoteDigest, limit, remoteExtraDigest, remoteMailDigest, remotePickupDigest)
+function Orders:Missing(remoteDigest, limit, remoteExtraDigest, remoteMailDigest, remotePickupDigest, remoteCoveredFrom)
     local missingOrders = {}
+    local coveredFrom = type(remoteCoveredFrom) == "number" and remoteCoveredFrom or nil
     for orderID, order in pairs(self.db) do
-        local remoteVersion = remoteDigest[orderID]
-        local missing = remoteVersion == nil or (type(remoteVersion) == "number" and remoteVersion < orderVersion(order))
-        missing = missing or behind(remoteExtraDigest, orderID, extraVersion(order))
-            or behind(remoteMailDigest, orderID, mailVersion(order))
-            or behind(remotePickupDigest, orderID, pickupVersion(order))
-        if missing then missingOrders[#missingOrders + 1] = order end
+        if not (coveredFrom and order.createdAt < coveredFrom) then
+            local remoteVersion = remoteDigest[orderID]
+            local missing = remoteVersion == nil or (type(remoteVersion) == "number" and remoteVersion < orderVersion(order))
+            missing = missing or behind(remoteExtraDigest, orderID, extraVersion(order))
+                or behind(remoteMailDigest, orderID, mailVersion(order))
+                or behind(remotePickupDigest, orderID, pickupVersion(order))
+            if missing then missingOrders[#missingOrders + 1] = order end
+        end
     end
     table.sort(missingOrders, function(left, right) return left.createdAt > right.createdAt end)
     while #missingOrders > (limit or 40) do table.remove(missingOrders) end

@@ -175,7 +175,7 @@ function Drops.Alert(itemID, looter, rank)
 end
 
 ---@class DropOptions
----@field answer? fun(looter: string, itemID: integer, status: "g"|"r", rank: integer) replaces the whisper (dev tools)
+---@field answer? fun(looter: string, itemID: integer, status: "g"|"r", rank: integer) replaces the answer on GUILD (dev tools)
 ---@field done? fun(result: { status: string, answer: string|nil, rank: integer|nil })
 
 -- A member announced a recipe drop: decide from my own tooltip, answer and alert.

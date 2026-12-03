@@ -64,8 +64,7 @@ return {
         end)
     end,
 
-    -- the same "no player named 'Name-Realm' is online" error comes from addon whispers (WANT/SNAP/OPUSH replies)
-    ["whisper: addon whispers use the same target rule"] = function(harness)
+    ["whisper: addon messages never go out as whispers (guild-only sync)"] = function(harness)
         local addon = harness.addon()
         local calls = {}
         local savedChat = C_ChatInfo
@@ -77,8 +76,7 @@ return {
             addon.Communication._pump(10)
         end)
         C_ChatInfo = savedChat
-        harness.equal(calls[1].target, "Alice", "same realm: name only")
-        harness.equal(calls[2].target, "Bob-OtherRealm")
+        harness.equal(#calls, 0)
     end,
 
     ["whisper: without a known own realm the full name is kept"] = function(harness)

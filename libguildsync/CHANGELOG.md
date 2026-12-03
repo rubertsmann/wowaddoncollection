@@ -1,6 +1,20 @@
 # Changelog
 
-## MINOR 7 (unreleased)
+## MINOR 8 (2026-12-03, ProfessionShare 2.0.0)
+- Option `guildOnly` (Channel option and Sync environment field, off by default): every request, retry, answer and
+  login reply goes on GUILD; requests carry only the canonical name (no `via`, no asked-name copies, no realm
+  learning); the gate (`Guard.Accept(channel, sender, roster, guildOnly)`) rejects every WHISPER (trace "whisper: not
+  used in guild-only sync"); the channel drops sends for other chat channels. Login replies in this mode: my HELLO on
+  GUILD after 0-10 s, skipped when a HELLO of mine already went out after the login, deferred to the end of the 30 s
+  interval otherwise. Addons without the option (GuildGames) are unchanged.
+- Pending sends can be `cancelled` (dropped at their due time) - used by an addon to drop a send someone else made.
+- Status for a display: `Channel.Status(channel, now)` / `channel.Status()` (queue, answers, estimate, oldest queued,
+  in-flight transfers, last HELLO/heard, failures with time, rejected, peers on another major) and `Sync:Status(now)`
+  (pulls per kind: pending, given up, oldest; scheduled sends by type; peers heard in 15 min and how many differ, with a
+  `differs` HELLO hook). Chunks carry `queuedAt`; the channel keeps `lastSendFailureAt`; the engine keeps the last HELLO
+  revisions per peer (bounded) and `lastHelloAt`.
+
+## MINOR 7 (2026-12-01, ProfessionShare 1.10.1)
 - The game's "no player named X is currently playing" line is hidden when it answers an addon whisper this client sent
   to X in the last 10 s (a member who logged out right after logging in, e.g. a bank character). It goes to the debug
   log instead (`communication.send`), at most once per recipient every 5 minutes with the number hidden since; nothing

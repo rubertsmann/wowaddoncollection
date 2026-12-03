@@ -3,8 +3,10 @@ local addonName, addon = ...
 -- Recipe drop alerts (pure): the settings, the recipes that dropped for me and who answered, the drops other members
 -- told me about, and the checks of the two messages:
 --   DROP  {item}            on GUILD from the looter: "this recipe item just dropped into my bags"
---   DROPA {item, s, r}      whispered back by a member who can use it: s = "g" can learn it now, "r" skill too low; r = skill
--- Each receiver decides from its own tooltip (RecipeCheck); nothing but ids, a letter and a number travels.
+--   DROPA {item, s, r, to}  on GUILD from a member who can use it, for the looter `to`: s = "g" can learn it now,
+--                           "r" skill too low; r = skill
+-- Each receiver decides from its own tooltip (RecipeCheck); nothing but ids, a letter, a number and the looter's name
+-- travels.
 -- Drops and answers live in memory for the session; only the settings are stored (SavedVariables ui.drops).
 
 ---@class RecipeDropSettings

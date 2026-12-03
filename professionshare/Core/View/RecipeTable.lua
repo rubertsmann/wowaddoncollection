@@ -10,7 +10,7 @@ addon.RecipeTable = RecipeTable
 
 local Text = addon.Text
 
----@alias RecipeColumnKey "name"|"itemLevel"|"requiredLevel"|"profession"|"skill"|"category"
+---@alias RecipeColumnKey "name"|"itemLevel"|"requiredLevel"|"profession"|"skill"|"category"|"auctionPrice"|"vendorPrice"
 ---@alias RecipeColumn TableColumn
 ---@alias RecipeSort TableSort
 ---@alias RecipeCell TableCell
@@ -25,6 +25,8 @@ do
             { key = "profession", width = 104, numeric = false, justify = "LEFT", field = "profession", label = function() return Text["Profession"] end },
             { key = "skill", width = 44, numeric = true, justify = "RIGHT", field = "skill", label = function() return Text["Skill"] end },
             { key = "category", width = 104, numeric = false, justify = "LEFT", field = "categoryLabel", label = function() return Text["Category"] end },
+            { key = "auctionPrice", width = 80, numeric = true, justify = "RIGHT", field = "auctionPrice", label = function() return Text["AH price"] end },
+            { key = "vendorPrice", width = 72, numeric = true, justify = "RIGHT", field = "vendorPrice", label = function() return Text["Vendor price"] end },
         },
         columnsSetting = "recipeColumns", sortSetting = "recipeSort",
         defaultSort = { key = "itemLevel", descending = true }, idField = "recipeID",

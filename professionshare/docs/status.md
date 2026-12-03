@@ -14,6 +14,11 @@ panel (built, offline suite green, emulator screenshot; in-game and two-member c
 panel inline compose and scroll lists (built, emulator screenshots; in-game check open). 064 Auctionator prices in
 mail compose (built, offline suite green, emulator with a stand-in Auctionator; in-game check open).
 
+**Released in 2.0.0 (2026-12-03), not yet checked in game:** 065 guild-only sync (protocol 3.0, hard cut) and the sync status button: offline suite green,
+traffic simulation 216 chunks sent vs 601 on 2.11; in-game and two-member checks open (its verify.md). The
+announcement release before the cut was skipped (the user chose the full cut). 068 reagent cost tree in the Recipes tab (UI only): offline suite
+green; in-game check open (its verify.md).
+
 **Bugs:** `bugs/INDEX.md` (B003: the cooldowns grid is sometimes confusing; what exactly is open).
 
 Never run: two real members syncing over a full evening (the original soak test).

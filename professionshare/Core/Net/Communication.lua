@@ -3,7 +3,8 @@ local addonName, addon = ...
 -- Transport: a LibGuildSync-1.0 Channel for addon.PREFIX (LibGuildSync/Channel.lua: chunking, the send bucket shared with
 -- every other addon that embeds the library, reassembly, the guild gate, echo/realm learning, HELLO coalescing, roster and
 -- identity check, the minute ticker). This file adds what is ProfessionShare's own: its Sync, its stored names, the notices
--- in its language and the slash commands. Not in a guild -> inactive (no sends, no errors).
+-- in its language and the slash commands. Not in a guild -> inactive (no sends, no errors). Guild-only: every message goes
+-- on GUILD, and the gate rejects every WHISPER.
 -- Every message in and out is recorded in the network trace (Core/Debug/Trace.lua).
 -- The channel IS this module: Communication.Send, .OnAddonMessage, .RequestHello, .queue, .roster, .sync, ... are the
 -- channel's own functions and fields.
@@ -12,10 +13,11 @@ local Text = addon.Text
 local library = LibStub("LibGuildSync-1.0")
 
 ---@type table<string, boolean> small single-chunk control messages that jump the queue
-local PRIORITY_TYPES = { ORDER = true, OMSG = true, WANT = true, WANTO = true, WANTA = true, WANTF = true, HELLO = true, DROP = true, DROPA = true }
--- record answers: a newer one to the same recipient replaces one that is still waiting (it would be outdated on arrival)
+local PRIORITY_TYPES = { ORDER = true, OMSG = true, WANT = true, WANTO = true, WANTA = true, WANTR = true, WANTC = true, WANTF = true,
+    WANTCAT = true, HELLO = true, DROP = true, DROPA = true }
+-- record answers: a newer one replaces one that is still waiting (it would be outdated on arrival)
 ---@type table<string, boolean>
-local REPLACEABLE_TYPES = { SNAP = true, OFFERS = true, ACCESS = true, FEEDBACK = true }
+local REPLACEABLE_TYPES = { SNAP = true, OFFERS = true, ACCESS = true, REP = true, CDS = true, FEEDBACK = true }
 
 ---@return string|nil
 local function me() return addon.Utility.Me() end
@@ -30,6 +32,7 @@ local Communication = library.Channel.New({
     version = addon.VERSION,
     priorityTypes = PRIORITY_TYPES,
     replaceableTypes = REPLACEABLE_TYPES,
+    guildOnly = true,
     guild = function() return addon.Api end,       -- Api delegates to LibGuildSync's Guild; tests replace it
     newSync = function(channel)
         return addon.Sync.New({

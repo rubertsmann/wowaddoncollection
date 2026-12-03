@@ -105,12 +105,12 @@ function Diagnostics.IdentityRows(context)
     if identity.rosterMe == nil and (identity.rosterCount or 0) == 0 then rosterStatus = "unknown"
     elseif identity.rosterMe == nil then rosterStatus = "bad" end
     addRow(Text["GetGuildRosterInfo (my entry)"], "Core/Game/Api.lua GetGuildRoster", identity.rosterMe, myName or "?",
-        Text["guild check for whispers and roster clean-up compare against this; a different realm spelling is learned"], rosterStatus)
+        Text["roster clean-up compares against this; a different realm spelling is learned"], rosterStatus)
 
     local inRoster = myName and roster[myName]
     addRow(Text["guild roster contains me"], "Core/Net/Communication.lua PruneRoster",
         myName and (inRoster and Text["yes"] or Text["NO"]) or "?", Text["yes"],
-        Text["otherwise others drop my whispers and delete my records"],
+        Text["otherwise others delete my records"],
         count(roster) == 0 and "unknown" or (inRoster and "ok" or "bad"))
 
     addRow(Text["CHAT_MSG_ADDON sender (my own echo)"], "Core/Net/Communication.lua LearnFromEcho", context.echo, myName or "?",
@@ -133,16 +133,6 @@ function Diagnostics.IdentityRows(context)
     addRow(Text["CHAT_MSG_ADDON sender (others)"], "Core/Net/Communication.lua OnAddonMessage",
         senderCount > 0 and table.concat(samples, ", ") or nil,
         Text["normalized name is in the guild roster"], Text["compared with the roster and with record names"], sendersStatus)
-
-    local ambiguatedName = identity.ambiguated
-    addRow('Ambiguate(me, "none")', "Core/Base/Utility.lua WhisperTarget", ambiguatedName, namePart(myName) or "?",
-        Text["0.4.0 whispered to this; 0.4.1 ignores it for my own realm"],
-        ambiguatedName == nil and "unknown" or (ambiguatedName == namePart(myName) and "ok" or "fixed"))
-
-    local whisperTarget = myName and Utility.WhisperTarget(myName)
-    addRow(Text["whisper address for me"], "Core/Base/Utility.lua WhisperTarget", whisperTarget, namePart(myName) or "?",
-        Text["the name others whisper to reach me"],
-        whisperTarget == nil and "unknown" or (whisperTarget == namePart(myName) and "ok" or "bad"))
 
     local realmAliases = Utility.RealmAliases()
     addRow(Text["learned realm spellings"], "Core/Base/Utility.lua LearnMyRealm", #realmAliases > 0 and table.concat(realmAliases, ", ") or "-",
@@ -196,7 +186,7 @@ function Diagnostics.Report(options)
 
     addLine("")
     addLine("--- identity ---")
-    addLine("me (stored key): %s | whisper target others would use for me: %s", tostring(myName), tostring(Utility.WhisperTarget(myName)))
+    addLine("me (stored key): %s", tostring(myName))
     addLine("my realm: %s | learned spellings of it: %s", tostring(Utility.MyRealm()), table.concat(Utility.RealmAliases(), ", "))
     local identity = options.identity
     if identity then
@@ -345,7 +335,7 @@ function Diagnostics.Report(options)
     local shownCount = math.min(options.traceLines or #traceEntries, #traceEntries)
     addLine("--- network trace (last %d of %d, oldest first; times UTC) ---", shownCount, #traceEntries)
     addLine("legend: -> out, <- in, ** local event | [sent] = accepted by this client, NOT proof of delivery: compare with the")
-    addLine("        receiver's report | [ignored] = arrived, nothing to do (reason follows) | (to X) = whisper target used")
+    addLine("        receiver's report | [ignored] = arrived, nothing to do (reason follows)")
     for index = shownCount, 1, -1 do addLine(addon.Trace.Format(traceEntries[index])) end
 
     addLine("")

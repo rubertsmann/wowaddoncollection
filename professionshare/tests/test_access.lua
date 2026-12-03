@@ -56,7 +56,7 @@ end
 return {
     ["access: protocol 2.4+ and schema 6+ (access arrived there)"] = function(harness)
         local addon = fresh(harness)
-        harness.equal(addon.PROTOCOL_MAJOR, 2); harness.truthy(addon.PROTOCOL_MINOR >= 4); harness.truthy(addon.Store.SCHEMA >= 6)
+        harness.truthy(addon.PROTOCOL_MAJOR > 2 or addon.PROTOCOL_MINOR >= 4); harness.truthy(addon.Store.SCHEMA >= 6)
     end,
 
     ["access: a scan builds my record, the same scan changes nothing, a new key bumps rev"] = function(harness)
@@ -206,9 +206,9 @@ return {
     ["access sync (RF1): an ACCESS record authored by someone else is dropped"] = function(harness)
         local b = bus()
         local bob = peer(harness, b, "Bob-R", 11)
-        local status = bob.sync:OnMessage({ v = 2, t = "ACCESS", access = { name = "Carol-R", rev = BIG, keys = {}, att = { mc = true } } }, "Mallory-R")
+        local status = bob.sync:OnMessage({ v = 3, t = "ACCESS", access = { name = "Carol-R", rev = BIG, keys = {}, att = { mc = true } } }, "Mallory-R")
         harness.truthy(status ~= "ok"); harness.equal(bob.addon.Access.Get("Carol-R"), nil)
-        bob.sync:OnMessage({ v = 2, t = "ACCESS", access = { name = "Mallory-R", rev = BIG, keys = { [1] = { bag = 2 } } } }, "Mallory-R")
+        bob.sync:OnMessage({ v = 3, t = "ACCESS", access = { name = "Mallory-R", rev = BIG, keys = { [1] = { bag = 2 } } } }, "Mallory-R")
         harness.equal(bob.addon.Access.Get("Mallory-R"), nil, "invalid record dropped")
     end,
 

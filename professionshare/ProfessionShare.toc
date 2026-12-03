@@ -2,7 +2,7 @@
 ## Title: ProfessionShare
 ## Notes: Shares guild members' professions, recipes and reagents, plus a crafting order board.
 ## Author: rubertsmann
-## Version: 1.10.1
+## Version: 2.0.0
 ## SavedVariables: ProfessionShareDB
 ## OptionalDeps: Auctionator
 ## IconTexture: Interface\Icons\INV_Misc_Note_01
@@ -49,6 +49,7 @@ Core\View\MiscTables.lua
 Core\View\ItemText.lua
 Core\View\Notify.lua
 Core\Net\Communication.lua
+Core\View\SyncStatus.lua
 Core\Debug\Diagnostics.lua
 Core\Game\MailSender.lua
 Core\Game\MailReceiver.lua
@@ -59,6 +60,7 @@ Core\Game\Auctionator.lua
 UI\SecureDock.lua
 UI\Table.lua
 UI\CooldownGrid.lua
+UI\SyncStatusButton.lua
 UI\Window.lua
 UI\OrderWindow.lua
 UI\MailPanel.lua

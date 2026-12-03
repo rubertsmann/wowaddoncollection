@@ -103,14 +103,16 @@ return {
             local sync = addon.Sync.New({ send = function() end, now = function() return harness.clock end, random = function() return 0 end,
                 store = addon.Store, orders = addon.orders, me = function() return addon.Store.db.me end, onChange = function() end })
             local FLEXI = "Mira Holt-" .. REALM_N
-            harness.equal((sync:OnMessage({ v = 2, t = "WANT", names = { ME } }, FLEXI)), "ok")
-            harness.equal((sync:OnMessage({ v = 2, t = "WANT", names = { "Dorn-" .. REALM_N } }, FLEXI)), "ok")   -- a 0.4.0 peer asks this way
-            local st = sync:OnMessage({ v = 2, t = "SNAP", char = harness.character("Mira-" .. REALM_N, 7, { 1 }), catalog = {} }, FLEXI)
+            harness.equal((sync:OnMessage({ v = 3, t = "WANT", names = { ME } }, FLEXI)), "ok")
+            -- the first-name form still means me; the GUILD answer for this revision is already scheduled
+            local status, reason = sync:OnMessage({ v = 3, t = "WANT", names = { "Dorn-" .. REALM_N } }, FLEXI)
+            harness.equal(status, "ignored"); harness.truthy(reason:find("already broadcast", 1, true), reason)
+            local st = sync:OnMessage({ v = 3, t = "SNAP", char = harness.character("Mira-" .. REALM_N, 7, { 1 }), catalog = {} }, FLEXI)
             harness.equal(st, "ok"); harness.truthy(addon.Store.GetCharacter(FLEXI))
         end)
     end,
 
-    ["forever: requests also carry the 0.4.0 first-name form, so members who did not update still answer"] = function(harness)
+    ["forever: requests carry only the canonical name, on GUILD (protocol 3)"] = function(harness)
         withForever(harness, function(addon)
             addon.Store.db.me = addon.Api.GetPlayerInformation().name
             addon.Api.GetGuildRoster()
@@ -119,25 +121,18 @@ return {
                 now = function() return harness.clock end, random = function() return 0 end, store = addon.Store,
                 orders = addon.Orders.New(function() return harness.clock end, {}), me = function() return addon.Store.db.me end, onChange = function() end })
             local FLEXI = "Mira Holt-" .. REALM_N
-            sync:OnMessage({ v = 2, t = "HELLO", rev = 50, orev = 9 }, FLEXI)
-            harness.equal(sent[1].msg.t, "WANT"); harness.equal(sent[1].msg.names[1], FLEXI); harness.equal(sent[1].msg.names[2], "Mira-" .. REALM_N)
-            harness.equal(sent[2].msg.t, "WANTO"); harness.equal(sent[2].msg.names[2], "Mira-" .. REALM_N)
-            -- a 0.4.0 member compares each name with its own first-name key: one of them matches
-            local matches040 = false
-            for _, n in ipairs(sent[1].msg.names) do if n == "Mira-" .. REALM_N then matches040 = true end end
-            harness.truthy(matches040)
-            -- the GUILD retry carries both forms too
+            sync:OnMessage({ v = 3, t = "HELLO", rev = 50, orev = 9 }, FLEXI)
+            harness.equal(sent[1].msg.t, "WANT"); harness.equal(sent[1].dist, "GUILD")
+            harness.equal(#sent[1].msg.names, 1); harness.equal(sent[1].msg.names[1], FLEXI)
+            harness.equal(sent[2].msg.t, "WANTO"); harness.equal(#sent[2].msg.names, 1)
             sync:Tick(harness.clock + 45)
-            harness.equal(sent[#sent].dist, "GUILD"); harness.equal(#sent[#sent].msg.names, 2)
-            -- shared first name ("Tam Reed", "Tam Ash"): no first-name form, both would answer
+            harness.equal(sent[#sent].dist, "GUILD"); harness.equal(#sent[#sent].msg.names, 1)
             harness.equal(addon.Utility.LegacyName("Tam Reed-" .. REALM_N), nil)
-            harness.equal(#addon.Sync.AskNames("Tam Reed-" .. REALM_N), 1)
-            -- no surname (normal WoW): unchanged
             harness.equal(addon.Utility.LegacyName("Thrall-" .. REALM_N), nil)
-            -- a 0.4.1 member receiving both forms answers once
+            -- a request naming me in two forms is answered once
             addon.Store.PutCharacter(harness.character(ME, 60, { 1 }))
             local before = #sync.pending
-            harness.equal((sync:OnMessage({ v = 2, t = "WANT", names = { ME, "Dorn-" .. REALM_N } }, FLEXI)), "ok")
+            harness.equal((sync:OnMessage({ v = 3, t = "WANT", names = { ME, "Dorn-" .. REALM_N } }, FLEXI)), "ok")
             harness.equal(#sync.pending, before + 1)
         end)
     end,
@@ -162,7 +157,7 @@ return {
         end)
     end,
 
-    ["forever: requests from other realms are answered, in the spelling a 0.4.0 member accepts"] = function(harness)
+    ["forever: requests from other realms are answered on GUILD under my own key"] = function(harness)
         withForever(harness, function(addon)
             addon.Store.db.me = addon.Api.GetPlayerInformation().name
             addon.Api.GetGuildRoster()
@@ -173,33 +168,19 @@ return {
                 now = function() return harness.clock end, random = function() return 0 end, store = addon.Store,
                 orders = addon.Orders.New(function() return harness.clock end, {}), me = function() return addon.Store.db.me end, onChange = function() end })
             local FLEXI = "Mira Holt-" .. REALM_N
-            -- 0.4.0 member on Realm3 (exactly what the export showed)
-            harness.equal((sync:OnMessage({ v = 2, t = "WANT", names = { "Dorn Vask-CAMWOWEU4Realm3PvE" } }, FLEXI)), "ok")
-            harness.equal((sync:OnMessage({ v = 2, t = "WANTO", names = { "Dorn Vask-CAMWOWEU4Realm3PvE" } }, FLEXI)), "ok")
-            -- 0.4.1 member on EU5 Realm3 (full name + first-name form)
-            harness.equal((sync:OnMessage({ v = 2, t = "WANT", names = { "Dorn Vask-CAMWOWEU5Realm3PvE", "Dorn-CAMWOWEU5Realm3PvE" } },
-                "Kael Stone-" .. REALM_N)), "ok")
+            harness.equal((sync:OnMessage({ v = 3, t = "WANT", names = { "Dorn Vask-CAMWOWEU4Realm3PvE" } }, FLEXI)), "ok")
+            harness.equal((sync:OnMessage({ v = 3, t = "WANTO", names = { "Dorn Vask-CAMWOWEU4Realm3PvE" } }, FLEXI)), "ok")
             sync:Tick(harness.clock + 5)
-            local snap, offers, snap2
+            local snap, offers
             for _, s in ipairs(sent) do
-                if s.msg.t == "SNAP" and s.to == FLEXI then snap = s.msg end
-                if s.msg.t == "OFFERS" and s.to == FLEXI then offers = s.msg end
-                if s.msg.t == "SNAP" and s.to ~= FLEXI then snap2 = s.msg end
+                if s.msg.t == "SNAP" then snap = s end
+                if s.msg.t == "OFFERS" then offers = s end
             end
-            harness.truthy(snap and offers and snap2, "not every request was answered")
-            -- a 0.4.0 member compares the record name with the sender as IT spells it: "Dorn Vask-<its realm>"
-            harness.equal(snap.char.name, "Dorn Vask-CAMWOWEU4Realm3PvE")
-            harness.equal(offers.offers.name, "Dorn Vask-CAMWOWEU4Realm3PvE")
-            harness.equal(addon.Store.GetCharacter(ME).name, ME)   -- my stored record keeps its own key
-            -- requests to that member now also carry the first name in its realm (the only name a 0.4.0 client answers)
-            sync:OnMessage({ v = 2, t = "HELLO", rev = 99, orev = 9 }, FLEXI)
-            local want = sent[#sent - 1].msg
-            harness.equal(want.t, "WANT")
-            local hasThere = false
-            for _, n in ipairs(want.names) do if n == "Mira-CAMWOWEU4Realm3PvE" then hasThere = true end end
-            harness.truthy(hasThere, "no Mira-<its realm> in " .. table.concat(want.names, ","))
-            -- its answer: record "Mira-CAMWOWEU4Realm3PvE" from sender "Mira Holt" is accepted
-            harness.equal((sync:OnMessage({ v = 2, t = "SNAP", char = harness.character("Mira-CAMWOWEU4Realm3PvE", 99, { 1 }), catalog = {} }, FLEXI)), "ok")
+            harness.truthy(snap and offers, "not every request was answered")
+            harness.equal(snap.dist, "GUILD"); harness.equal(snap.to, nil)
+            harness.equal(snap.msg.char.name, ME); harness.equal(offers.msg.offers.name, ME)
+            -- a record named with another realm spelling is stored under the canonical key
+            harness.equal((sync:OnMessage({ v = 3, t = "SNAP", char = harness.character("Mira-CAMWOWEU4Realm3PvE", 99, { 1 }) }, FLEXI)), "ok")
             harness.truthy(addon.Store.GetCharacter(FLEXI))
         end)
     end,
@@ -225,23 +206,22 @@ return {
                 now = function() return harness.clock end, random = function() return 0 end, store = addon.Store,
                 orders = addon.Orders.New(function() return harness.clock end, {}), me = function() return addon.Store.db.me end, onChange = function() end })
             local asked = { "Dorn Vask-CAMWOWEU4Realm3PvE", "Dorn-CAMWOWEU4Realm3PvE", "Dorn-CAMWOWEU4Realm5PvE" }
-            local status, reason = sync:OnMessage({ v = 2, t = "WANTO", names = asked }, "Mira Holt")
+            local status, reason = sync:OnMessage({ v = 3, t = "WANTO", names = asked }, "Mira Holt")
             harness.equal(status, "ok", reason)
-            status, reason = sync:OnMessage({ v = 2, t = "WANT", names = asked }, "Mira Holt")
+            status, reason = sync:OnMessage({ v = 3, t = "WANT", names = asked }, "Mira Holt")
             harness.equal(status, "ok", reason)
             sync:Tick(harness.clock + 5)
             local snap, offers
             for _, s in ipairs(sent) do
-                if s.msg.t == "SNAP" and s.to == "Mira Holt" then snap = s.msg end
-                if s.msg.t == "OFFERS" and s.to == "Mira Holt" then offers = s.msg end
+                if s.msg.t == "SNAP" and s.dist == "GUILD" then snap = s.msg end
+                if s.msg.t == "OFFERS" and s.dist == "GUILD" then offers = s.msg end
             end
             harness.truthy(snap and offers, "the request was not answered")
-            -- that member accepts a record only under the name it asked with
-            harness.equal(offers.offers.name, "Dorn Vask-CAMWOWEU4Realm3PvE")
-            harness.equal(snap.char.name, "Dorn Vask-CAMWOWEU4Realm3PvE")
+            harness.equal(offers.offers.name, "Dorn Vask")
+            harness.equal(snap.char.name, "Dorn Vask")
             harness.truthy(offers.offers.items[777], "my recipe item is in the answer")
             -- its records, named with its realm, are stored under the realm-free key
-            harness.equal((sync:OnMessage({ v = 2, t = "SNAP", char = harness.character("Mira Holt-CAMWOWEU4Realm3PvE", 99, { 1 }), catalog = {} },
+            harness.equal((sync:OnMessage({ v = 3, t = "SNAP", char = harness.character("Mira Holt-CAMWOWEU4Realm3PvE", 99, { 1 }), catalog = {} },
                 "Mira Holt")), "ok")
             harness.truthy(addon.Store.GetCharacter("Mira Holt"), "the member's record is stored as Mira Holt")
         end, true)

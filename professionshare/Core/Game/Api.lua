@@ -41,8 +41,7 @@ function Api.RequestRoster() return Guild.RequestRoster() end
 ---@return table<string, boolean>
 function Api.GetGuildRoster() return Guild.GetGuildRoster() end
 
--- Whether the last guild roster showed this canonical name online (nil: not in it). Queued whispers to an offline
--- member are dropped instead of sent ("no player named ... is online").
+-- Whether the last guild roster showed this canonical name online (nil: not in it).
 ---@param playerName string
 ---@return boolean|nil
 function Api.IsOnline(playerName) return Guild.IsOnline(playerName) end
@@ -478,21 +477,22 @@ function Api.SpellDescription(spellID)
     return nil
 end
 
--- quality, item level and required level of an item (the Recipes table). nil while the item is not cached:
--- the load is requested and GET_ITEM_INFO_RECEIVED (ITEM_INFO) redraws the table. 0 means "none" and gives nil.
+-- quality, item level, required level and vendor price of an item (the Recipes table). nil while the item is not
+-- cached: the load is requested and GET_ITEM_INFO_RECEIVED (ITEM_INFO) redraws the table. 0 means "none" and gives nil.
 ---@param itemID integer
 ---@return integer|nil quality
 ---@return integer|nil itemLevel
 ---@return integer|nil requiredLevel
+---@return integer|nil sellPrice copper a vendor pays for one
 function Api.ItemDetails(itemID)
     local getItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-    local itemName, _, quality, itemLevel, requiredLevel = tryCall("GetItemInfo", getItemInfo, itemID)
+    local itemName, _, quality, itemLevel, requiredLevel, _, _, _, _, _, sellPrice = tryCall("GetItemInfo", getItemInfo, itemID)
     if not itemName then
         if C_Item and C_Item.RequestLoadItemDataByID then tryCall("RequestLoadItemDataByID", C_Item.RequestLoadItemDataByID, itemID) end
         return nil
     end
     local function positive(value) return type(value) == "number" and value > 0 and value or nil end
-    return type(quality) == "number" and quality or nil, positive(itemLevel), positive(requiredLevel)
+    return type(quality) == "number" and quality or nil, positive(itemLevel), positive(requiredLevel), positive(sellPrice)
 end
 
 -- "rrggbb" of an item quality: the client's colour table when present, else the usual colours (RecipeTable)

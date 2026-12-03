@@ -1,6 +1,6 @@
 # 065 Guild-only sync and sync status button: spec
 
-- Status: planned
+- Status: verifying
 - Created: 2026-12-01
 - Target version: 2.0.0 (protocol 3.0, LibGuildSync MINOR 8): a hard cut, announced in a release before it
 - Owner: claude
@@ -104,15 +104,16 @@ record change from 261 to 36 messages (9 x 4) without a hard cut, but the whispe
 ## Requirements
 Sync on GUILD only:
 - R1: The client sends nothing on WHISPER, for every message type in the table above, and rejects every inbound
-  WHISPER in the gate (`Guard.Accept`, trace "whisper: not used since protocol 3").
+  WHISPER in the gate (`Guard.Accept`, trace "whisper: not used in guild-only sync").
 - R2 (W): every record request goes on GUILD; retry timing (45/90/180 s) and give-up are unchanged.
 - R3 (A): every record answer goes on GUILD, deduplicated per kind and revision for `GUILD_DEDUPLICATION_SECONDS` (60 s).
 - R4 (D): DROPA goes on GUILD and carries `to` (the looter's canonical name, required). A receiver that is not `to`
   ignores it (trace "not for me").
 - R5 (O): missing orders are pushed on GUILD after the random 1-6 s delay. Before sending, every order in the batch that
   arrived meanwhile (ORDER or OPUSH from anyone) in the same or a newer version is removed; an empty batch is not sent.
-- R6 (H): a login HELLO is answered by `RequestHelloSoon` after a random 0-10 s delay, skipped when my HELLO went out on
-  GUILD in the last `HELLO_INTERVAL_SECONDS` (30 s). The login reply budget (20 per minute) stays.
+- R6 (H): a login HELLO is answered with my HELLO on GUILD after a random 0-10 s delay, skipped when a HELLO of mine went
+  out after the login was heard; while my last HELLO is under `HELLO_INTERVAL_SECONDS` (30 s) old the reply waits for
+  the end of the interval. The login reply budget (20 per minute) stays.
 - R7: Traffic is no worse than today, measured offline: a simulated guild of 20 online members, one logs in with nothing
   stored. Total chunks sent by all clients until everyone is in sync <= today's baseline (T1); the chunks every client
   receives are reported next to it. A worse result stops the work and goes back to the user.
@@ -135,6 +136,8 @@ Catalog on request:
 - R21: Any member whose own record knows a requested recipe may answer `CATALOG {entries}` on GUILD after a random
   1-5 s delay; entries someone else already sent meanwhile are left out. A receiver stores an entry only from a sender
   whose record (as the receiver holds it) knows that recipe (today's rule, applied per entry), sanitized by allow-list.
+  A valid entry from a sender whose record the receiver does not hold yet (or that does not know it yet) waits for that
+  sender's next record (bounded: 40 senders x 200 entries).
 - R22: An entry nobody answers is asked again with the next record of a member who knows it, at most once per
   10 minutes per id; the recipe table shows the recipe id until the entry arrives (as today for unknown entries).
 
@@ -143,8 +146,9 @@ Order digest range:
   offers orders inside that range. Pinned: two clients holding the same 150 orders exchange no OPUSH.
 
 Honest status and stale reports:
-- R24: "In sync" on the button also requires that the last HELLO of every member seen in the last 15 minutes matches what
-  I hold (revisions and order digests); otherwise the tooltip says "N members differ from me".
+- R24: "In sync" on the button also requires that the last HELLO of every member seen in the last 15 minutes shows
+  nothing I lack (record revisions, orders in its digest); otherwise the tooltip says "N members differ from me". What
+  the member lacks from me shows as scheduled pushes.
 - R25: Offline test: clients that announce wrong revisions (too old, too new within the horizon, cut-off digests) still
   end with identical data, and the traffic stays below the R7 limit.
 
@@ -198,10 +202,10 @@ Sync status button:
   `{ state, lines = { {key, count, detail} } }`; state rules R15; tested offline.
 - `professionshare/UI/SyncStatusButton.lua` (new): the button, tooltip (lines through `Text[]`), refresh ticker while
   hovered, click handlers. `UI/Window.lua` places it; minimap tooltip line.
-- Settings page: `db.ui.syncButton` (shown, default on).
+- Settings page: `db.ui.hideSyncButton` (absent = shown).
 - `professionshare/Core/Game/Announcement.lua` (new, in the pre-release only, removed in 2.0.0): once-per-session chat line (R11).
 - `professionshare/Locales/enUS.lua`, `deDE.lua`: tooltip, announcement strings.
-- Data shape change: `db.ui.syncButton` only (UI settings table, no schema bump). Stored records stay valid across the
+- Data shape change: `db.ui.hideSyncButton` only (UI settings table, no schema bump). Stored records stay valid across the
   cut (same record shapes).
 - Message shape change: protocol 3.0. Same messages as 2.11, except: no message is sent or accepted on WHISPER; DROPA
   requires `to`; requests carry only the canonical name (no `via`, no legacy name forms); SNAP has no `catalog`;
@@ -214,30 +218,30 @@ Sync status button:
 - Pure logic: Sync, Channel.Status, SyncStatus, Sync.SuppressPushed; WoW calls only in `Core/Game/Api.lua` and the UI file.
 
 ## Tasks
-- [ ] T1 (M): traffic simulation harness (N channels wired to one fake GUILD/WHISPER bus, fake clock) + baseline
+- [x] T1 (M): traffic simulation harness (N channels wired to one fake GUILD/WHISPER bus, fake clock) + baseline
   numbers for today's code: chunks sent/received per login of one member among 20. Verify: `tests/test_traffic.lua`
   prints the baseline; numbers written to log.md.
 - [ ] T2 (S): announcement release (R11): player notes + once-per-session chat line with the user's date. Verify:
   test_load + in game. Released on its own before the rest.
-- [ ] T3 (S): library `guildOnly`: W and A on GUILD, gate rejects WHISPER. Verify: offline (no WHISPER sent or accepted; retries unchanged; dedup).
-- [ ] T4 (S): H login reply via `requestHelloSoon`. Verify: offline (one HELLO per member per 30 s at most, budget kept).
-- [ ] T5 (M): O on GUILD with suppression. Verify: offline (two members holding the same order: one push goes out).
-- [ ] T6 (S): D with required `to`. Verify: offline (others ignore it; missing or hostile `to` dropped).
-- [ ] T7 (S): remove whisper-only code from the guild-only path (R8); protocol 3.0 (R9). Verify: offline (2.x peer
+- [x] T3 (S): library `guildOnly`: W and A on GUILD, gate rejects WHISPER. Verify: offline (no WHISPER sent or accepted; retries unchanged; dedup).
+- [x] T4 (S): H login reply via `requestHelloSoon`. Verify: offline (one HELLO per member per 30 s at most, budget kept).
+- [x] T5 (M): O on GUILD with suppression. Verify: offline (two members holding the same order: one push goes out).
+- [x] T6 (S): D with required `to`. Verify: offline (others ignore it; missing or hostile `to` dropped).
+- [x] T7 (S): remove whisper-only code from the guild-only path (R8); protocol 3.0 (R9). Verify: offline (2.x peer
   rejected with the notice, suite green, GuildGames suite green with the option off).
-- [ ] T8 (M): traffic comparison against T1 (R7). Verify: test_traffic.
-- [ ] T9 (M): `Sync:Status`, `Channel.Status`, `SyncStatus.Build` with state rules. Verify: `tests/test_sync_status.lua`.
-- [ ] T10 (M): status button, tooltip, click handlers, minimap line, setting. Verify: test_load + in game (screenshot of
+- [x] T8 (M): traffic comparison against T1 (R7). Verify: test_traffic.
+- [x] T9 (M): `Sync:Status`, `Channel.Status`, `SyncStatus.Build` with state rules. Verify: `tests/test_sync_status.lua`.
+- [x] T10 (M): status button, tooltip, click handlers, minimap line, setting. Verify: test_load + in game (screenshot of
   each state: in sync, syncing after `/reload`, stuck with a fake given-up pull from the dev Triggers).
-- [ ] T11 (S): dev Triggers: "fake stuck pull", "fake send backlog" for the in-game check. Verify: in game.
-- [ ] T12 (S): docs (protocol.md section 21 "protocol 3", README, CHANGELOG, RELEASE_NOTES R12, doc.md, status.md),
+- [x] T11 (S): dev Triggers: "fake stuck pull", "fake send backlog" for the in-game check. Verify: in game.
+- [x] T12 (S): docs (protocol.md section 21 "protocol 3", README, CHANGELOG, RELEASE_NOTES R12, doc.md, status.md),
   LibGuildSync MINOR 8. Release 2.0.0 on the announced date.
-- [ ] T14 (M): SNAP without catalog, WANTCAT/CATALOG with suppression and the per-entry trust rule (R19-R22).
+- [x] T14 (M): SNAP without catalog, WANTCAT/CATALOG with suppression and the per-entry trust rule (R19-R22).
   Verify: offline (largest live record <= 5 messages; two answerers -> one CATALOG; entry from a member who does not
   know the recipe rejected; a fresh install receives each entry once).
-- [ ] T15 (S): order digest range (R23). Verify: offline (150 shared orders -> no OPUSH).
-- [ ] T16 (S): honest status and stale-report simulation (R24, R25). Verify: test_sync_status, test_traffic.
-- [ ] T17 (S): addon code free of sync whispers (R8): Diagnostics, DevProbe, comments; source test. Verify: offline.
+- [x] T15 (S): order digest range (R23). Verify: offline (150 shared orders -> no OPUSH).
+- [x] T16 (S): honest status and stale-report simulation (R24, R25). Verify: test_sync_status, test_traffic.
+- [x] T17 (S): addon code free of sync whispers (R8): Diagnostics, DevProbe, comments; source test. Verify: offline.
 - [ ] T13 (S): two members in game on 2.0.0 and one on 1.10.x: the two sync records, orders and drop answers; the old
   one shows the update notice and gets nothing; no "no player named" line; button shows in sync. Verify: MULTI-CLIENT
   (needs the user + a second member).
@@ -258,15 +262,15 @@ Sync status button:
 7. RF7: a guild with more than 100 live orders -> no repeated OPUSH of the older ones. Pinned by: T15.
 
 ## Cross-cutting checklist (answer every line; "n/a: reason" is fine)
-- [ ] Protocol: major bump 2 -> 3 (WHISPER no longer accepted = breaking); hard cut, announced by T2.
-- [ ] Stored data: `Store.SCHEMA` unchanged (record shapes unchanged); `db.ui.syncButton` in the UI table with a default.
-- [ ] Trust model: stricter: GUILD only (server-enforced to members). DROPA `to` validated with `Utility.IsSafeName`;
+- [x] Protocol: major bump 2 -> 3 (WHISPER no longer accepted = breaking); hard cut; the announcement (T2) is deferred.
+- [x] Stored data: `Store.SCHEMA` unchanged (record shapes unchanged); `db.ui.hideSyncButton` in the UI table (absent = shown).
+- [x] Trust model: stricter: GUILD only (server-enforced to members). DROPA `to` validated with `Utility.IsSafeName`;
   peer names in the tooltip only as counts, names only in `/ps comm` (escaped).
-- [ ] Localization: tooltip and announcement text through `Text[]` with deDE; only counts and ids travel.
-- [ ] Load order: `Core/View/SyncStatus.lua` after Communication; `UI/SyncStatusButton.lua` before `UI/Window.lua`.
-- [ ] Packaging: new files are in the TOC; `tests/` and `features/` stay excluded.
-- [ ] Tests: `tests/test_traffic.lua`, `tests/test_sync_status.lua`; adversarial: RF1-RF5.
-- [ ] Docs: protocol.md section 21, README (status button, protocol 3), CHANGELOG, RELEASE_NOTES, docs/status.md, doc.md;
+- [x] Localization: tooltip and setting text through `Text[]` with deDE; only counts, ids and the looter name (DROPA) travel.
+- [x] Load order: `Core/View/SyncStatus.lua` after Communication; `UI/SyncStatusButton.lua` before `UI/Window.lua`.
+- [x] Packaging: new files are in the TOC; `tests/` and `features/` stay excluded.
+- [x] Tests: `tests/test_traffic.lua`, `tests/test_sync_status.lua`; adversarial: RF1-RF5.
+- [x] Docs: protocol.md section 21, README (status button, protocol 3), CHANGELOG, RELEASE_NOTES, docs/status.md, doc.md;
   LibGuildSync CHANGELOG.
 
 ## Decisions (user answers and design choices, newest last)
@@ -290,11 +294,12 @@ Sync status button:
 - 2026-12-01: besides feedback, no view has player-to-player communication; recipe drops cost the same sends and only
   add reads (user; sends and reads section above).
 
+- 2026-12-03: feedback travels on GUILD like every record, with no visibility note in the dialog ("its not really that
+  confidential and not used often"); announcement release (T2) skipped for now; full cut at once (user).
+- 2026-12-03: defaults taken: button on for everyone, R7 = "not worse than today" in chunks sent, recipe ids shown
+  until an entry arrives (claude, plan defaults).
+- 2026-12-03: login reply rule and "differs" as in R6/R24 (log.md); catalog entries wait for the sender's record (R21)
+  (claude).
+
 ## Open questions
-- Date of the cut for the announcement (R11), and should the announcement ship as its own small release now? (needs: user)
-- Is the button shown for every player by default, or only after switching it on? (plan: on for everyone; needs: user)
-- Traffic limit for R7: is "not worse than today" enough, or is a fixed budget per login wanted? (needs: user, after T1)
-- Recipes that only offline members know show their id until one of them logs in: acceptable? (plan: yes; needs: user)
-- Feedback route: mail to the developer (A, recommended), GUILD with a note (B), or one whisper exception (C)? In this
-  feature or its own? (needs: user)
-- Catalog on request first with whispers kept, or the full cut at once? (needs: user)
+- Date of the cut and the announcement release (R11, T2): deferred by the user; decide before releasing 2.0.0.

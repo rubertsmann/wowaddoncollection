@@ -68,27 +68,27 @@ return {
     ["codec: chunk header round-trips and carries major.minor"] = function(harness)
         local addon = harness.addon()
         local text = addon.Codec.Header("3fa2", 2, 5) .. "payload|with|bars"
-        harness.truthy(text:find("^2%." .. addon.PROTOCOL_MINOR .. "|3fa2|2|5|"))
+        harness.truthy(text:find("^" .. addon.PROTOCOL_MAJOR .. "%." .. addon.PROTOCOL_MINOR .. "|3fa2|2|5|"))
         local p = assert(addon.Codec.ParseHeader(text))
-        harness.equal(p.major, 2); harness.equal(p.minor, addon.PROTOCOL_MINOR); harness.equal(p.transferID, "3fa2"); harness.equal(p.partIndex, 2); harness.equal(p.partCount, 5); harness.equal(p.payload, "payload|with|bars")
+        harness.equal(p.major, addon.PROTOCOL_MAJOR); harness.equal(p.minor, addon.PROTOCOL_MINOR); harness.equal(p.transferID, "3fa2"); harness.equal(p.partIndex, 2); harness.equal(p.partCount, 5); harness.equal(p.payload, "payload|with|bars")
     end,
 
     ["codec: malformed headers are rejected, legacy 0.1/0.2 headers are recognised, foreign majors only expose the version"] = function(harness)
         local addon = harness.addon()
-        for _, bad in ipairs({ "", "garbage", "2.0|", "2.0|zz|1|1|x", "2.0|a|0|1|x", "2.0|a|2|1|x", "2.0|a|1|0|x",
-            "2.0|a|1|201|x", "2.0|a|1|99999|x", "2.0|" .. string.rep("a", 13) .. "|1|1|x", "1234.0|a|1|1|x" }) do
+        for _, bad in ipairs({ "", "garbage", "3.0|", "3.0|zz|1|1|x", "3.0|a|0|1|x", "3.0|a|2|1|x", "3.0|a|1|0|x",
+            "3.0|a|1|201|x", "3.0|a|1|99999|x", "3.0|" .. string.rep("a", 13) .. "|1|1|x", "1234.0|a|1|1|x" }) do
             harness.equal((addon.Codec.ParseHeader(bad)), nil, "accepted: " .. bad)
         end
         local _, why = addon.Codec.ParseHeader("3fa|1|2|abc")   -- the 0.1/0.2 layout
         harness.equal(why, "legacy")
-        local f = assert(addon.Codec.ParseHeader("3.7|anything we cannot know|"))
-        harness.equal(f.major, 3); harness.equal(f.minor, 7); harness.equal(f.id, nil)
+        local f = assert(addon.Codec.ParseHeader("4.7|anything we cannot know|"))
+        harness.equal(f.major, 4); harness.equal(f.minor, 7); harness.equal(f.id, nil)
         harness.equal((addon.Codec.ParseHeader(nil)), nil)
     end,
 
     ["codec: compatibility rule: major must match, minor may differ"] = function(harness)
         local addon = harness.addon()
-        harness.equal(addon.Codec.Compatibility(2, 0), "ok"); harness.equal(addon.Codec.Compatibility(addon.PROTOCOL_MAJOR, 0), "ok")
+        harness.equal(addon.Codec.Compatibility(2, 11), "older", "protocol 2 cannot sync with 3"); harness.equal(addon.Codec.Compatibility(addon.PROTOCOL_MAJOR, 0), "ok")
         harness.equal(addon.Codec.Compatibility(addon.PROTOCOL_MAJOR, addon.PROTOCOL_MINOR + 1), "newer-minor")
         harness.equal(addon.Codec.Compatibility(addon.PROTOCOL_MAJOR + 1, 0), "newer"); harness.equal(addon.Codec.Compatibility(addon.PROTOCOL_MAJOR - 1, 9), "older")
     end,
@@ -130,15 +130,23 @@ return {
     end,
 
     ---------------------------------------------------------------- Comm gate and versions (RF1, RF2, RF7)
-    ["comm: a WHISPER from a non-guild character is dropped before anything is buffered or answered (RF1)"] = function(harness)
+    ["comm: every WHISPER is dropped before anything is buffered or answered, from strangers and members alike (RF1, RF3)"] = function(harness)
         local c = commNs(harness, "Me-R", { ["Bob-R"] = true })
         c.addon.Store.PutCharacter(harness.character("Me-R", 50, { 1 }))
         local want = chunk(c.addon, { t = "WANT", names = { "Me-R" } })
         c.C.OnAddonMessage("PShare", want, "WHISPER", "Stranger-R")
         harness.equal(bufferCount(c.C), 0); harness.equal(c.C.sync.statistics.received, 0); harness.equal(#c.C.sync.pending, 0)
         harness.equal(c.C.rejected, 1)
-        c.C.OnAddonMessage("PShare", want, "WHISPER", "Bob-R")       -- a roster member is served
+        c.C.OnAddonMessage("PShare", want, "WHISPER", "Bob-R")       -- a forged 3.0 whisper from a roster member
+        harness.equal(bufferCount(c.C), 0); harness.equal(c.C.sync.statistics.received, 0); harness.equal(#c.C.sync.pending, 0)
+        harness.equal(c.C.rejected, 2)
+        c.C.OnAddonMessage("PShare", want, "GUILD", "Bob-R")         -- the same request on GUILD is served
         harness.equal(c.C.sync.statistics.received, 1); harness.equal(#c.C.sync.pending, 1)
+        local old = "2.11|ab12|1|1|" .. c.addon.Codec.Encode({ v = 2, t = "WANT", names = { "Me-R" } })
+        c.C.OnAddonMessage("PShare", old, "GUILD", "Old-R")          -- a 2.x member: one notice, nothing answered
+        c.C.OnAddonMessage("PShare", old, "GUILD", "Old2-R")
+        harness.equal(c.C.sync.statistics.received, 1); harness.equal(#c.C.sync.pending, 1)
+        harness.equal(#c.prints, 1); harness.truthy(c.prints[1]:lower():find("older", 1, true), c.prints[1])
     end,
 
     ["comm: foreign channels and a missing roster are rejected; GUILD is accepted"] = function(harness)
@@ -155,7 +163,7 @@ return {
 
     ["comm: a newer major or a legacy header creates no buffer and prints ONE hint per kind (RF2)"] = function(harness)
         local c = commNs(harness, "Me-R", {})
-        local newer = "3.0|aa|1|1|" .. string.rep("x", 40)
+        local newer = "4.0|aa|1|1|" .. string.rep("x", 40)
         c.C.OnAddonMessage("PShare", newer, "GUILD", "A-R")
         c.C.OnAddonMessage("PShare", newer, "GUILD", "B-R")
         harness.equal(#c.prints, 1); harness.truthy(c.prints[1]:lower():find("newer", 1, true), c.prints[1])
@@ -170,9 +178,9 @@ return {
     ["comm: a newer MINOR is processed and noted; an older minor is processed silently (RF7)"] = function(harness)
         local c = commNs(harness, "Me-R", {})
         local enc = c.addon.Codec.Encode({ t = "HELLO", rev = 0 })
-        c.C.OnAddonMessage("PShare", "2.99|a1|1|1|" .. enc, "GUILD", "A-R")
+        c.C.OnAddonMessage("PShare", c.addon.PROTOCOL_MAJOR .. ".99|a1|1|1|" .. enc, "GUILD", "A-R")
         harness.equal(c.C.sync.statistics.received, 1); harness.equal(#c.prints, 1)
-        c.C.OnAddonMessage("PShare", "2.0|a2|1|1|" .. enc, "GUILD", "B-R")
+        c.C.OnAddonMessage("PShare", c.addon.PROTOCOL_MAJOR .. ".0|a2|1|1|" .. enc, "GUILD", "B-R")
         harness.equal(c.C.sync.statistics.received, 2); harness.equal(#c.prints, 1)
     end,
 
@@ -187,9 +195,9 @@ return {
             for _, item in ipairs(b.C.queue) do a.C.OnAddonMessage("PShare", item.text, "GUILD", "B-R") end
             return a, b
         end
-        local a, b = pair(4, 2)                                  -- A is 2.3, B 2.4: one minor ahead (additive features)
+        local a, b = pair(1, 3)                                  -- A is 3.0, B 3.1: one minor ahead (additive features)
         harness.equal(a.C.sync.statistics.received, 1); harness.equal(b.C.sync.statistics.received, 1)
-        local a2, b2 = pair(0, 3)                                -- B speaks a different major
+        local a2, b2 = pair(11, 2)                               -- B speaks the old major (2.11)
         harness.equal(a2.C.sync.statistics.received, 0); harness.equal(b2.C.sync.statistics.received, 0)
         harness.equal(#a2.prints, 1); harness.equal(#b2.prints, 1)                 -- both sides are told
     end,
@@ -208,7 +216,7 @@ return {
         local c = commNs(harness, "A-R", {})
         local big = {}
         for i = 1, 4000 do big[i] = math.random(1, 1e9) end    -- incompressible-ish payload
-        c.C.Send({ t = "OPUSH", orders = { { id = table.concat(big, ",") } } }, "WHISPER", "B-R")
+        c.C.Send({ t = "OPUSH", orders = { { id = table.concat(big, ",") } } }, "GUILD")
         harness.truthy(#c.C.queue > 1)
         for _, item in ipairs(c.C.queue) do harness.truthy(#item.text <= 255, "chunk of " .. #item.text .. " bytes") end
     end,
@@ -258,19 +266,28 @@ return {
     end,
 
     ---------------------------------------------------------------- strict sanitizing (RF4, R7, R8)
-    ["sync: SNAP stores a clean copy: unknown keys are dropped, extra catalog ids are refused, bad entries never stored (RF4)"] = function(harness)
+    ["sync: SNAP stores a clean copy and a catalog in it is ignored; CATALOG entries are checked one by one (RF4, RF6)"] = function(harness)
         local c = commNs(harness, "Me-R", { ["Bob-R"] = true })
-        local char = harness.character("Bob-R", 50, { 1 })
+        local char = harness.character("Bob-R", 50, { 1, 3 })
         char.evil, char.professions.Cooking.evil, char.professions.Cooking.recipes[1] = { 1, 2, 3 }, "x", true
         local good = { name = "Roast Boar", reagents = { { itemID = 10, count = 2 } }, evil = "x", icon = 133 }
-        c.C.sync:OnMessage({ v = c.addon.PROTOCOL, t = "SNAP", char = char, catalog = {
-            [1] = good,
-            [2] = { name = "Not Bobs Recipe", reagents = {} },                          -- Bob does not know recipe 2
-        } }, "Bob-R")
+        c.C.sync:OnMessage({ v = c.addon.PROTOCOL, t = "SNAP", char = char, catalog = { [1] = good } }, "Bob-R")
         local stored = c.addon.Store.GetCharacter("Bob-R")
         harness.truthy(stored); harness.equal(stored.evil, nil); harness.equal(stored.professions.Cooking.evil, nil)
+        harness.equal(c.addon.Store.GetRecipe(1), nil, "a SNAP carries no catalog since protocol 3")
+        local status, reason = c.C.sync:OnMessage({ v = c.addon.PROTOCOL, t = "CATALOG", catalog = {
+            [1] = good,
+            [2] = { name = "Not Bobs Recipe", reagents = {} },                          -- Bob does not know recipe 2
+            [3] = { name = "Bad", reagents = { { itemID = 0, count = 1 } } },            -- invalid reagent
+        } }, "Bob-R")
+        harness.equal(status, "ok", reason)
         harness.equal(c.addon.Store.GetRecipe(1).name, "Roast Boar"); harness.equal(c.addon.Store.GetRecipe(1).evil, nil)
-        harness.equal(c.addon.Store.GetRecipe(2), nil)
+        harness.equal(c.addon.Store.GetRecipe(2), nil); harness.equal(c.addon.Store.GetRecipe(3), nil)
+        local huge = {}
+        for recipeID = 100, 400 do huge[recipeID] = good end
+        harness.equal((c.C.sync:OnMessage({ v = c.addon.PROTOCOL, t = "CATALOG", catalog = huge }, "Bob-R")), "ignored")
+        harness.equal((c.C.sync:OnMessage({ v = c.addon.PROTOCOL, t = "CATALOG", catalog = "x" }, "Bob-R")), "error")
+        harness.equal((c.C.sync:OnMessage({ v = c.addon.PROTOCOL, t = "WANTCAT", ids = "x" }, "Bob-R")), "error")
     end,
 
     ["store: catalog entries with hostile or wrongly typed fields are rejected (RF4)"] = function(harness)
@@ -463,7 +480,7 @@ return {
     ---------------------------------------------------------------- games moved to GuildGames; schema 5
     ["015: migration 4 -> current drops games and the games settings, keeps everything else (protocol 2.3+, schema 5+)"] = function(harness)
         local addon = harness.addon({ now = 1.8e9 })
-        harness.equal(addon.PROTOCOL_MAJOR, 2); harness.truthy(addon.PROTOCOL_MINOR >= 3); harness.truthy(addon.Store.SCHEMA >= 5)
+        harness.truthy(addon.PROTOCOL_MAJOR > 2 or addon.PROTOCOL_MINOR >= 3); harness.truthy(addon.Store.SCHEMA >= 5)
         harness.equal(addon.Games, nil, "the games left ProfessionShare")
         local sv = { schema = 4, chars = {}, catalog = {}, orders = {}, me = "Me-R",
             ui = { lastStake = 50, lastStakeCopper = 100, lastSlotStakeCopper = 10, gamesScope = "all", gameKey = "slots" },

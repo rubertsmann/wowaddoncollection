@@ -5,7 +5,8 @@ Applies from 0.3.0 (protocol 2.0, schema 2); 0.4.0 adds protocol 2.1 and schema 
 Tests: `tests/test_hardening.lua`.
 
 ## 1. Transport
-- Addon-message prefix `PShare` (dev build `PShareDev`), channels `GUILD` and `WHISPER` only.
+- Addon-message prefix `PShare` (dev build `PShareDev`). Since protocol 3.0 only `GUILD` (section 21); up to 2.11
+  `GUILD` and `WHISPER`.
 - One logical message = `Codec.Encode(msg)`: serialize (own serializer, no `loadstring`) -> `CompressDeflate` ->
   `EncodeForWoWAddonChannel`, then cut into chunks of `Codec.CHUNK` (225) bytes. At most `Codec.MAX_PARTS` (200) chunks;
   `Codec.MAX_ENCODED = CHUNK * MAX_PARTS` is the only size limit (sender and receiver share it).
@@ -315,3 +316,38 @@ Additive minor change: a 2.10 peer ignores `rdig` and drops `rcv` (allow-list), 
 - **`PickupVersion`** = sum of the entry times; **`HELLO` field `rdig`** `{ [orderID] = PickupVersion }` (newest 100
   orders with pickups); OPUSH for pickups only to peers that send it.
 - Local data: `ui.mailSeen` also covers pickups (news for the mail's sender).
+
+## 21. Guild-only sync (protocol 3.0, schema unchanged; feature 065)
+Breaking change (major 2 -> 3): 2.x and 3.x never exchange data; both sides show their one-time "older" / "newer"
+notice (section 2). Record shapes and the schema are unchanged, so stored data stays valid across the cut.
+- **No whispers.** Every message goes on `GUILD`. The gate rejects every inbound `WHISPER`, from roster members too
+  (trace "whisper: not used in guild-only sync"); the channel drops any send for another chat channel. LibGuildSync
+  keeps its whisper paths for addons that do not set the channel/engine option `guildOnly` (MINOR 8).
+- **Requests** (`WANT`, `WANTO`, `WANTA`, `WANTR`, `WANTC`, `WANTF`): `{names = {<canonical name>}}`, no `via`, no
+  legacy name forms; retries after 45/90/180 s, then give up (unchanged). Everyone sees every request; only the named
+  owner answers.
+- **Answers** (`SNAP`, `OFFERS`, `ACCESS`, `REP`, `CDS`, `FEEDBACK`): on GUILD after 0-2 s, at most once per kind and
+  revision per 60 s; one answer serves every member that was behind. The record is sent under its owner's key.
+  FEEDBACK reaches every client; only the developer's client stores it (`Feedback.IsReader`).
+- **Login replies:** a `HELLO {login}` is answered with my own HELLO on GUILD after a random 0-10 s, skipped when a HELLO
+  of mine went out after that login; while my last HELLO is under 30 s old the reply waits for the end of the interval,
+  so one HELLO serves every login in between. Budget 20 replies per minute (unchanged).
+- **`SNAP {char}`:** no catalog. **`WANTCAT {ids}`** (<= 100 recipe ids): sent 1-5 s after a stored record names
+  recipes without a catalog entry; an id is asked at most once per 10 min by anyone (a WANTCAT from someone else counts),
+  ids asked meanwhile leave my own waiting request. **`CATALOG {catalog}`** (<= 40 entries, `{[recipeID] = entry}`):
+  sent 1-5 s later by members whose own record knows the recipe; entries someone else sent meanwhile leave my waiting
+  answer. A receiver stores an entry (allow-list copy, first writer wins) only when the sender's record as it holds it
+  knows that recipe; a valid entry from a sender whose record it does not hold yet, or that does not know the recipe
+  yet, waits for that sender's next record (at most 40 senders x 200 entries). At most 200 entries are read per message.
+- **`OPUSH {orders}`** on GUILD 1-6 s after a HELLO showed missing orders. An order that arrives meanwhile (ORDER or
+  OPUSH from anyone) in the same or a newer state (all four versions) leaves my waiting push; an empty push is not sent;
+  an order already in one of my waiting pushes is not added again.
+- **`HELLO.odigFrom`** (optional): sent when I hold more orders than the 100 in the digests: the creation time of the
+  oldest order covered. A receiver does not compare orders created before it (no repeated pushes of older orders).
+- **`DROPA {item, s, r, to}`:** on GUILD; `to` (the looter's name, required, a safe name of at most 64 bytes) - every
+  other client ignores it ("not for me"); missing or invalid -> rejected.
+- **Status** (no wire change): the sync status button reads `Channel.Status` and `Sync:Status`
+  (`Core/View/SyncStatus.lua`). A member "differs" when its last HELLO (kept 15 min, at most 200 members) announces a
+  record revision I lack or an order I lack or hold older.
+- Tests: `tests/test_guild_only.lua`, `tests/test_traffic.lua` (login among 20 members: 216 chunks sent vs 601 on
+  2.11), `tests/test_no_sync_whispers.lua`, `tests/test_sync_status.lua`.

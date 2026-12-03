@@ -36,6 +36,11 @@ shared crafting-order board.
 * **Reagent tree** – in the compose window, **+** on a reagent shows what it is made from (Bolt -> Cloth, Steel Bar ->
   Iron Bar + Coal), one level per click as deep as the guild's known recipes go, indented under it. With **Auctionator**, each line
   shows its stack's auction value and the bottom shows the mail's value. The broken-down reagents cover what you are missing.
+* **Reagent costs in the Recipes tab** – the selected recipe's reagents work the same way: **+** / **-** breaks a reagent
+  down into what it is made from, each line shows have/need (bags and bank) for the quantity in the Request box. With
+  **Auctionator**, each line shows what the missing part costs, the hover compares "Buy" with "From its reagents", and
+  under the list icon rows show what your choice costs, the reagents' value, the item's value and the difference
+  (hover one for what it means). The table has **AH price** and **Vendor price** columns for the crafted item.
 * Hover a recipe icon in any list to see the recipe; click it to whisper the crafter/requester with the link typed in.
 * **Notifications** – new orders for your professions (and claims/completions of your own orders) show as a number on the
   minimap button, plus a sound and a chat line; screen message and taskbar flash optional. `/ps options` to configure;
@@ -137,11 +142,17 @@ The UI is available in English and German; profession and recipe names always fo
 
 Any guild member running the addon can create/claim/close orders and can only publish **their own** character record
 (and their own offers, dibs, keys and attunements: nobody can set or remove another player's dib).
-There is no authentication beyond guild membership, but nothing from outside the guild is processed: only guild
-messages and whispers from guild-roster members are accepted, and all received data is validated before it is stored or shown.
+There is no authentication beyond guild membership, but nothing from outside the guild is processed: since protocol 3
+only guild messages are accepted (the server delivers them only to guild members; addon whispers are rejected), and all
+received data is validated before it is stored or shown.
 
 ## Compatibility
 
-Everyone in the guild should run the same ProfessionShare **major** protocol (shown by `/ps version`, e.g. `protocol 2.0`).
+Everyone in the guild should run the same ProfessionShare **major** protocol (shown by `/ps version`, e.g. `protocol 3.0`).
+2.0 is a hard cut: members on 1.x (protocol 2) and 2.x (protocol 3) do not see each other's data until everyone updates.
+
+The round light next to the window title shows the sync state: green in sync, yellow syncing, red stuck, grey off
+(not in a guild). Hover it to see what is still left (messages waiting, records being fetched, members on another
+version); click it for the network trace, shift-click for `/ps comm`. It can be hidden on the settings page (Sync).
 A different minor still syncs; a different major does not, and you get a one-time notice that a guild member runs a newer or
 older version. Saved data written by a newer addon is never overwritten by an older one. Rules and history: `docs/protocol.md`.

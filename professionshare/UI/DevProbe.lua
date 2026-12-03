@@ -871,8 +871,8 @@ local FAKE_REQUEST_REALMS = { "CAMWOWEU4Realm3PvE", "CAMWOWEU4Realm5PvE" }
 local FAKE_REQUESTER = "Fake Requester"
 
 -- Replays the request that member sent (WANTO and WANT naming me as "Name-Realm" and "FirstName-Realm") against MY real
--- data, on a separate Sync whose sends are captured and never leave the client (no whisper to a player who does not
--- exist, no change to the real sync's state). Prints and traces whether I would answer, and under which name.
+-- data, on a separate Sync whose sends are captured and never leave the client (nothing goes out, no change to the real
+-- sync's state). Prints and traces whether I would answer, and under which name.
 -- A client without a realm once answered nothing here: "asked for ... but I am ... (name mismatch)".
 ---@return { type: string, status: string, reason: string, answer: string|nil, answerName: string|nil, items: integer|nil }[]
 function DevProbe.SimulateRealmRequest()
@@ -899,7 +899,7 @@ function DevProbe.SimulateRealmRequest()
     local results = {}
     for _, requestType in ipairs({ "WANTO", "WANT" }) do
         local status, reason = simulatedSync:OnMessage({ v = addon.PROTOCOL, t = requestType, names = askedNames }, FAKE_REQUESTER)
-        addon.Trace.Add({ dir = "in", ch = "WHISPER", peer = FAKE_REQUESTER, mt = requestType, st = tostring(status),
+        addon.Trace.Add({ dir = "in", ch = "GUILD", peer = FAKE_REQUESTER, mt = requestType, st = tostring(status),
             info = "SIMULATED names=" .. table.concat(askedNames, ","), why = tostring(reason) })
         results[#results + 1] = { type = requestType, status = tostring(status), reason = tostring(reason) }
     end
@@ -1293,7 +1293,7 @@ local function dropItem(itemID)
 end
 
 -- A fake member announces a recipe drop to me: the real decision from my own tooltip, the alert, and the answer I would
--- whisper (captured, never sent).
+-- send to the guild addressed to the looter (captured, never sent).
 ---@param itemID? integer
 function DevProbe.SimulateIncomingDrop(itemID)
     itemID = dropItem(itemID)
@@ -1357,7 +1357,118 @@ end
 ---@field label string
 ---@field run fun(arguments: integer[])
 
-DevProbe.SECTIONS = { "Members", "Triggers", "Probes", "Cleanup" }
+------------------------------------------------------------------ fake sync states (Triggers section)
+
+-- Bends what the sync status button shows (SyncStatus.devOverride), so its red and yellow states can be checked in game
+-- without sending anything: "stuck" adds a given-up pull, "backlog" 40 messages that wait for 150 s. Each toggles.
+DevProbe.fakeSyncState = DevProbe.fakeSyncState or {}
+
+-- Switches one fake sync state on or off (the toggle and the setups both use it).
+---@param kind "stuck"|"backlog"
+---@param on boolean
+function DevProbe.SetFakeSyncState(kind, on)
+    DevProbe.fakeSyncState[kind] = on and true or nil
+    local state = DevProbe.fakeSyncState
+    addon.SyncStatus.devOverride = (state.stuck or state.backlog) and function(channelStatus, syncStatus)
+        if state.stuck then
+            syncStatus.kinds = syncStatus.kinds or {}
+            syncStatus.kinds.char = syncStatus.kinds.char or { pending = 0, gaveUp = 0, oldestSeconds = 0 }
+            syncStatus.kinds.char.gaveUp = (syncStatus.kinds.char.gaveUp or 0) + 1
+        end
+        if state.backlog then
+            channelStatus.queuedMessages = (channelStatus.queuedMessages or 0) + 40
+            channelStatus.estimatedSeconds = (channelStatus.estimatedSeconds or 0) + 45
+            channelStatus.oldestQueuedSeconds = math.max(channelStatus.oldestQueuedSeconds or 0, 150)
+        end
+    end or nil
+    addon.Print(("fake sync state %s: %s"):format(kind, state[kind] and "on" or "off"))
+end
+
+---@param kind "stuck"|"backlog"
+function DevProbe.ToggleFakeSyncState(kind)
+    DevProbe.SetFakeSyncState(kind, not DevProbe.fakeSyncState[kind])
+end
+
+------------------------------------------------------------------ setups: several entries at once (/psd setup)
+
+-- A setup runs dev entries one after another; a failing step is logged and the rest still run. The sync states are
+-- switched on, not toggled, so running a setup twice leaves the same result.
+---@class DevSetup
+---@field key string
+---@field label string
+---@field steps { key: string, arguments: integer[]|nil }[]
+
+---@type DevSetup[]
+DevProbe.SETUPS = {
+    { key = "guild", label = "Fake guild: enchanter, keyholders, crafters with cooldowns, tester",
+      steps = { { key = "enchanter" }, { key = "keys" }, { key = "naxx" }, { key = "cooldowns" }, { key = "feedback" } } },
+    { key = "orders", label = "Orders: an order, an open order, a Linen order, then chat, mail and pickup on them",
+      steps = { { key = "order" }, { key = "openorder" }, { key = "linen" }, { key = "chat" }, { key = "mailed" }, { key = "pickup" } } },
+    { key = "drops", label = "Recipe drops: one from a member, answers to mine (needs a recipe in the bags)",
+      steps = { { key = "dropin" }, { key = "dropmine" } } },
+    { key = "syncstates", label = "Sync button: given-up pull and send backlog on",
+      steps = { { key = "stuck!" }, { key = "backlog!" } } },
+    { key = "all", label = "Everything above except the sync states",
+      steps = { { key = "guild" }, { key = "orders" }, { key = "drops" } } },
+}
+
+---@param key string
+---@return DevSetup|nil
+function DevProbe.Setup(key)
+    for _, setup in ipairs(DevProbe.SETUPS) do if setup.key == key then return setup end end
+    return nil
+end
+
+-- Runs one step: a setup (its own steps), "stuck!"/"backlog!" (sync state on) or any dev entry. False when unknown.
+---@param key string
+---@param arguments? integer[]
+---@param depth? integer
+---@return boolean
+local function runStep(key, arguments, depth)
+    local setup = DevProbe.Setup(key)
+    if setup then
+        if (depth or 0) > 3 then return false end
+        for _, step in ipairs(setup.steps) do runStep(step.key, step.arguments, (depth or 0) + 1) end
+        return true
+    end
+    local syncKind = key:match("^(%a+)!$")
+    if syncKind == "stuck" or syncKind == "backlog" then
+        DevProbe.SetFakeSyncState(syncKind, true)
+        return true
+    end
+    return DevProbe.RunEntry(key, arguments)
+end
+
+-- Runs the words of /psd setup in order: setup names and entry keys, each followed by its numbers
+-- ("orders chat 10" = the orders setup, then a chat answer after 10 s). Returns the keys run and the unknown ones.
+---@param text string
+---@return string[] ran, string[] unknown
+function DevProbe.RunSetup(text)
+    local steps = {}
+    for word in tostring(text or ""):gmatch("%S+") do
+        local number = tonumber(word)
+        if number and #steps > 0 then
+            local arguments = steps[#steps].arguments
+            arguments[#arguments + 1] = number
+        elseif not number then
+            steps[#steps + 1] = { key = word:lower(), arguments = {} }
+        end
+    end
+    local ran, unknown = {}, {}
+    for _, step in ipairs(steps) do
+        if runStep(step.key, step.arguments) then ran[#ran + 1] = step.key else unknown[#unknown + 1] = step.key end
+    end
+    if #ran > 0 then addon.Print(("dev setup done: %s"):format(table.concat(ran, ", "))) end
+    if #unknown > 0 then addon.Print(("dev setup: unknown %s (/psd setup lists the setups, /psd fake the entries)"):format(table.concat(unknown, ", "))) end
+    return ran, unknown
+end
+
+function DevProbe.PrintSetups()
+    addon.Print("dev setups (/psd setup <name|entry> [n] ...; several in a row run in order):")
+    for _, setup in ipairs(DevProbe.SETUPS) do addon.Print(("  %s - %s"):format(setup.key, setup.label)) end
+end
+
+DevProbe.SECTIONS = { "Setups", "Members", "Triggers", "Probes", "Cleanup" }
 
 ---@type DevEntry[]
 DevProbe.ENTRIES = {
@@ -1375,6 +1486,8 @@ DevProbe.ENTRIES = {
     { key = "cdsoon", section = "Triggers", label = "A cooldown ends in 20 s", run = function() DevProbe.AddFakeCooldownEnding() end },
     { key = "cdprobe", section = "Probes", label = "Craft cooldowns (/ps cd)", run = function() addon.SlashCommands.cd("") end },
     { key = "request", section = "Triggers", label = "Realm request (WANTO / WANT)", run = function() DevProbe.SimulateRealmRequest() end },
+    { key = "stuck", section = "Triggers", label = "Sync button: fake given-up pull (toggle)", run = function() DevProbe.ToggleFakeSyncState("stuck") end },
+    { key = "backlog", section = "Triggers", label = "Sync button: fake send backlog (toggle)", run = function() DevProbe.ToggleFakeSyncState("backlog") end },
     { key = "loot", section = "Triggers", label = "Recipe loot (me)", run = function(arguments) DevProbe.SimulateRecipeLoot("self", arguments[1]) end },
     { key = "lootother", section = "Triggers", label = "Recipe loot (other player)", run = function(arguments) DevProbe.SimulateRecipeLoot("other", arguments[1]) end },
     { key = "dropin", section = "Triggers", label = "Recipe drop from a member", run = function(arguments) DevProbe.SimulateIncomingDrop(arguments[1]) end },
@@ -1386,6 +1499,10 @@ DevProbe.ENTRIES = {
     { key = "mail", section = "Probes", label = "Mail API check (more: /psd mailprobe)", run = function() addon.MailProbe.CheckApi() end },
     { key = "remove", section = "Cleanup", label = "Remove all fake data", run = function() DevProbe.RemoveFakeData() end },
 }
+for _, setup in ipairs(DevProbe.SETUPS) do
+    table.insert(DevProbe.ENTRIES, { key = setup.key, section = "Setups", label = setup.label,
+        run = function() DevProbe.RunSetup(setup.key) end })
+end
 
 -- Runs the entry with this key; false for an unknown key.
 ---@param key string
@@ -1422,6 +1539,9 @@ if addon.IS_DEVELOPMENT_BUILD then
     addon.SlashCommands.fake = function(arguments)
         local key = tostring(arguments or ""):match("^%s*(%S+)")
         if not key or not DevProbe.RunEntry(key:lower(), numbersIn(arguments)) then DevProbe.PrintEntries() end
+    end
+    addon.SlashCommands.setup = function(arguments)
+        if tostring(arguments or ""):match("%a") then DevProbe.RunSetup(arguments) else DevProbe.PrintSetups() end
     end
     addon.SlashCommands.recipeprobe = function(arguments) DevProbe.RecipeProbe(numbersIn(arguments)) end
     addon.SlashCommands.itemprobe = function(arguments) DevProbe.Run(numbersIn(arguments)) end

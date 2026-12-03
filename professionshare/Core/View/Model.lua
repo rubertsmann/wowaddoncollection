@@ -267,7 +267,8 @@ end
 ---@field label? fun(categoryKey: string): string
 ---@field groupLabel? fun(groupID: integer): string
 ---@field text? fun(itemID: integer): string|nil effect/tooltip text
----@field itemDetails? fun(itemID: integer): integer|nil, integer|nil, integer|nil quality, item level, required level
+---@field itemDetails? fun(itemID: integer): integer|nil, integer|nil, integer|nil, integer|nil quality, item level, required level, vendor price
+---@field auctionPrice? fun(itemID: integer): integer|nil the crafted item's auction price in copper (Auctionator)
 ---@field effect? fun(recipeID: integer): string|nil effect text of a recipe without an item, e.g. an enchant
 
 ---@class RecipeRow
@@ -284,6 +285,8 @@ end
 ---@field quality integer|nil crafted item's quality (nil: no item or not cached yet)
 ---@field itemLevel integer|nil
 ---@field requiredLevel integer|nil
+---@field vendorPrice integer|nil copper a vendor pays for one crafted item
+---@field auctionPrice integer|nil copper: one crafted item at the auction house (Auctionator)
 ---@field skill integer|nil profession skill the recipe needs
 
 -- Search is free text: every word must appear somewhere in name, profession, reagents, category, the item's text or an
@@ -313,7 +316,11 @@ function Model.BuildRecipeRows(store, state, itemNameFunction, lookups)
                             recipeRow.categoryLabel = lookups.label and lookups.label(recipeRow.category) or ""
                             recipeRow.skill = catalogEntry and catalogEntry.minSkill
                             if lookups.itemDetails and catalogEntry and catalogEntry.produces then
-                                recipeRow.quality, recipeRow.itemLevel, recipeRow.requiredLevel = lookups.itemDetails(catalogEntry.produces)
+                                recipeRow.quality, recipeRow.itemLevel, recipeRow.requiredLevel, recipeRow.vendorPrice =
+                                    lookups.itemDetails(catalogEntry.produces)
+                            end
+                            if lookups.auctionPrice and catalogEntry and catalogEntry.produces then
+                                recipeRow.auctionPrice = lookups.auctionPrice(catalogEntry.produces)
                             end
                             rowByRecipe[recipeID] = recipeRow
                             recipeRows[#recipeRows + 1] = recipeRow
@@ -1155,6 +1162,130 @@ function Model.ComposeView(entries, selection, itemName, mailableCounts, priceOf
         end
     end
     return view
+end
+
+------------------------------------------------------------------ reagent cost tree (Recipes tab)
+
+---@class ReagentTreeLine
+---@field key string "<itemID>" for the recipe's own reagents, "<parent key>><itemID>" for the lines under one
+---@field itemID integer
+---@field name string escaped
+---@field depth integer
+---@field need integer
+---@field have integer what of the held count this line uses
+---@field missing integer need - have
+---@field covered boolean under a line held in full: shown, not counted in the totals
+---@field expandable boolean a known recipe makes the item and the level is not too deep
+---@field expanded boolean its reagents are shown under it
+---@field buyValue integer|nil copper: missing x price (0 when nothing is missing, nil without a price)
+---@field craftValue integer|nil copper: the sum of the lines under it (expanded lines only; nil when one has no price)
+---@field value integer|nil copper: what the line costs as chosen (craftValue when expanded, else buyValue)
+
+---@class ReagentTree
+---@field lines ReagentTreeLine[] in display order, children right under their parent
+---@field known boolean the catalog knows the recipe's reagents
+---@field priced boolean a price source was given
+---@field toBuy integer copper: missing x price over the counted lines that are not broken down
+---@field unpriced integer counted lines with something missing and no price
+---@field reagentValue integer|nil copper: the recipe's own reagents x quantity at the auction house (nil when one has no price)
+---@field itemValue integer|nil copper: the crafted item x quantity (nil without an item or a price)
+---@field produces integer|nil the crafted item
+
+---@class ReagentTreeOptions
+---@field heldCount? fun(itemID: integer): integer what I hold (bags and bank)
+---@field itemName? fun(itemID: integer): string|nil
+---@field priceOf? fun(itemID: integer): integer|nil copper per item
+---@field me? string recipes this character knows are preferred for the breakdown
+
+-- The reagents of a recipe for `quantity` crafts as a tree: the lines in `opened` (keys) are broken down into the
+-- reagents of the recipe that makes their item, covering what the line is missing (its full need when nothing is
+-- missing; those lines are `covered`). What I hold is used once over all lines, first line first. One item per craft.
+---@param store table
+---@param recipeID integer
+---@param quantity integer|nil
+---@param opened table<string, boolean>|nil
+---@param options ReagentTreeOptions|nil
+---@return ReagentTree
+function Model.ReagentTree(store, recipeID, quantity, opened, options)
+    options, opened = options or {}, opened or {}
+    quantity = math.max(math.floor(tonumber(quantity) or 1), 1)
+    local catalogEntry = store and store.GetRecipe(recipeID)
+    local tree = { lines = {}, known = false, priced = options.priceOf ~= nil, toBuy = 0, unpriced = 0 }
+    if not catalogEntry or type(catalogEntry.reagents) ~= "table" or #catalogEntry.reagents == 0 then return tree end
+    tree.known = true
+    local index, pool, prices = producerIndex(store), {}, {}
+    local function held(itemID)
+        if pool[itemID] == nil then
+            pool[itemID] = math.max(math.floor(tonumber(options.heldCount and options.heldCount(itemID)) or 0), 0)
+        end
+        return pool[itemID]
+    end
+    local function price(itemID)
+        if not options.priceOf then return nil end
+        if prices[itemID] == nil then prices[itemID] = options.priceOf(itemID) or false end
+        return prices[itemID] or nil
+    end
+    local function usable(reagents, path)
+        local list = {}
+        for _, reagent in ipairs(reagents or {}) do
+            if type(reagent.itemID) == "number" and type(reagent.count) == "number" and reagent.count >= 1
+                and not inPath(path, reagent.itemID) then
+                list[#list + 1] = reagent
+            end
+        end
+        return list
+    end
+    local add
+    ---@return ReagentTreeLine
+    add = function(itemID, need, depth, parentKey, path, covered)
+        local key = parentKey and (parentKey .. ">" .. itemID) or tostring(itemID)
+        local have = math.min(held(itemID), need)
+        if not covered then pool[itemID] = pool[itemID] - have end
+        local missing = need - have
+        local unit = price(itemID)
+        local line = { key = key, itemID = itemID, depth = depth, need = need, have = have, missing = missing, covered = covered,
+            name = escape((options.itemName and options.itemName(itemID))
+                or addon.Locale.Format(addon.Text["Item #{id}"], { id = itemID })),
+            buyValue = missing == 0 and 0 or (unit and unit * missing) or nil, expandable = false, expanded = false }
+        tree.lines[#tree.lines + 1] = line
+        local childPath = { itemID }
+        for _, pathItemID in ipairs(path) do childPath[#childPath + 1] = pathItemID end
+        local makerID = depth < COMPOSE_MAX_DEPTH and Model.RecipeForItem(store, itemID, options.me, index)
+        local maker = makerID and store.GetRecipe(makerID)
+        local reagents = maker and usable(maker.reagents, childPath) or {}
+        line.expandable = #reagents > 0
+        if line.expandable and opened[key] then
+            line.expanded = true
+            local crafts = missing > 0 and missing or need
+            local craftValue = 0
+            for _, reagent in ipairs(reagents) do
+                local child = add(reagent.itemID, crafts * reagent.count, depth + 1, key, childPath, covered or missing == 0)
+                craftValue = (craftValue and child.value) and craftValue + child.value or nil
+            end
+            line.craftValue = craftValue
+            line.value = missing == 0 and 0 or craftValue
+        else
+            line.value = line.buyValue
+            if not covered and missing > 0 then
+                if line.buyValue then tree.toBuy = tree.toBuy + line.buyValue elseif tree.priced then tree.unpriced = tree.unpriced + 1 end
+            end
+        end
+        return line
+    end
+    local produces = catalogEntry.produces
+    tree.produces = type(produces) == "number" and produces or nil
+    local reagentValue = 0
+    for _, reagent in ipairs(usable(catalogEntry.reagents, { produces })) do
+        add(reagent.itemID, reagent.count * quantity, 0, nil, { produces }, false)
+        local unit = price(reagent.itemID)
+        reagentValue = (reagentValue and unit) and reagentValue + unit * reagent.count * quantity or nil
+    end
+    if tree.priced then
+        tree.reagentValue = reagentValue
+        local itemPrice = type(produces) == "number" and price(produces)
+        tree.itemValue = itemPrice and itemPrice * quantity or nil
+    end
+    return tree
 end
 
 ------------------------------------------------------------------ recipe items board

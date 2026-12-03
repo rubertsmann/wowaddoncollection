@@ -10,7 +10,7 @@ local function withRealm(realm, fn)
     if not ok then error(err, 0) end
 end
 
--- in-memory guild: GUILD reaches everyone else, WHISPER only the target; `dropWhisper` simulates a broken whisper path
+-- in-memory guild: GUILD reaches everyone else, WHISPER only the target
 local function newBus(harness, opts)
     local bus = { peers = {}, queue = {}, opts = opts or {} }
     function bus.peer(name)
@@ -36,7 +36,7 @@ local function newBus(harness, opts)
             local wire = bus.peers[item.from].addon.Codec.Encode(item.msg)
             for name, p in pairs(bus.peers) do
                 local to = (item.dist == "GUILD" and name ~= item.from)
-                    or (item.dist == "WHISPER" and name == item.target and not bus.opts.dropWhisper)
+                    or (item.dist == "WHISPER" and name == item.target)
                 if to then p.sync:OnMessage(assert(p.addon.Codec.Decode(wire)), item.from) end
             end
         end
@@ -115,13 +115,13 @@ return {
             b.addon.Utility.LearnMyRealm("WoWForever")
             a.addon.Store.PutCharacter(harness.character("A-Forever", 50, { 1 }))
             -- B asks for A in the other spelling: A answers
-            local st = a.sync:OnMessage({ v = 2, t = "WANT", names = { "A-WoWForever" } }, "B-Forever")
+            local st = a.sync:OnMessage({ v = 3, t = "WANT", names = { "A-WoWForever" } }, "B-Forever")
             harness.equal(st, "ok")
             -- a record whose name uses the other spelling is accepted from the canonical sender and stored canonically
-            st = b.sync:OnMessage({ v = 2, t = "SNAP", char = harness.character("A-WoWForever", 50, { 1 }), catalog = {} }, "A-Forever")
+            st = b.sync:OnMessage({ v = 3, t = "SNAP", char = harness.character("A-WoWForever", 50, { 1 }), catalog = {} }, "A-Forever")
             harness.equal(st, "ok"); harness.truthy(b.addon.Store.GetCharacter("A-Forever"))
             -- an order from a peer spelling names differently is stored with canonical names
-            b.sync:OnMessage({ v = 2, t = "ORDER", order = { id = "o1", requester = "A-WoWForever", recipeID = 1, qty = 1,
+            b.sync:OnMessage({ v = 3, t = "ORDER", order = { id = "o1", requester = "A-WoWForever", recipeID = 1, qty = 1,
                 createdAt = harness.clock, claims = { ["B-WoWForever"] = { state = "claimed", t = harness.clock } } } }, "A-Forever")
             local o = b.orders:Get("o1")
             harness.equal(o.requester, "A-Forever"); harness.truthy(o.claims["B-Forever"])
@@ -152,24 +152,24 @@ return {
     end,
 
     ---------------------------------------------------------------- R3 + R6 retry with GUILD fallback
-    ["retry: an unanswered WANT is repeated on GUILD, answered on GUILD, then given up"] = function(harness)
+    ["retry: an unanswered WANT is repeated on GUILD after 45, 90 and 180 s, then given up"] = function(harness)
         local bus = newBus(harness)
         local a = bus.peer("A-R")
         local sent = {}
         a.sync.environment.send = function(msg, dist) sent[#sent + 1] = { t = msg.t, dist = dist, via = msg.via } end
-        a.sync:OnMessage({ v = 2, t = "HELLO", rev = 50 }, "B-R")
-        harness.equal(sent[1].t, "WANT"); harness.equal(sent[1].dist, "WHISPER")
+        a.sync:OnMessage({ v = 3, t = "HELLO", rev = 50 }, "B-R")
+        harness.equal(sent[1].t, "WANT"); harness.equal(sent[1].dist, "GUILD"); harness.equal(sent[1].via, nil)
         local start = harness.clock
         a.sync:Tick(start + 44); harness.equal(#sent, 1)
-        a.sync:Tick(start + 45); harness.equal(sent[2].dist, "GUILD"); harness.equal(sent[2].via, "GUILD")
+        a.sync:Tick(start + 45); harness.equal(sent[2].dist, "GUILD"); harness.equal(sent[2].via, nil)
         a.sync:Tick(start + 45 + 90); harness.equal(sent[3].dist, "GUILD")
         a.sync:Tick(start + 45 + 90 + 180); harness.equal(#sent, 3); harness.truthy(a.sync.wanted["B-R"].gaveUp)
         harness.equal(a.addon.Trace.List("problems")[1].mt, "WANT")
         -- a repeated HELLO does not restart a pull that just gave up ...
-        a.sync:OnMessage({ v = 2, t = "HELLO", rev = 50 }, "B-R"); harness.equal(#sent, 3)
+        a.sync:OnMessage({ v = 3, t = "HELLO", rev = 50 }, "B-R"); harness.equal(#sent, 3)
         -- ... but does after GIVE_UP_RESET
         harness.clock = start + 45 + 90 + 180 + a.addon.Sync.GIVE_UP_RESET_SECONDS
-        a.sync:OnMessage({ v = 2, t = "HELLO", rev = 50 }, "B-R"); harness.equal(#sent, 4)
+        a.sync:OnMessage({ v = 3, t = "HELLO", rev = 50 }, "B-R"); harness.equal(#sent, 4)
         -- an arrived record ends the pull
         a.addon.Store.PutCharacter(harness.character("B-R", 50, { 1 }))
         a.sync:Tick(harness.clock + 1000); harness.equal(a.sync.wanted["B-R"], nil); harness.equal(#sent, 4)
@@ -179,24 +179,24 @@ return {
         local bus = newBus(harness)
         local b = bus.peer("B-R")
         b.addon.Store.PutCharacter(harness.character("B-R", 50, { 1 }))
-        local st = b.sync:OnMessage({ v = 2, t = "WANT", names = { "B-R" }, via = "GUILD" }, "A-R")
+        local st = b.sync:OnMessage({ v = 3, t = "WANT", names = { "B-R" } }, "A-R")
         harness.equal(st, "ok"); harness.equal(b.sync.pending[1].channel, "GUILD")
-        local st2, why2 = b.sync:OnMessage({ v = 2, t = "WANT", names = { "B-R" }, via = "GUILD" }, "C-R")
+        local st2, why2 = b.sync:OnMessage({ v = 3, t = "WANT", names = { "B-R" } }, "C-R")
         harness.equal(st2, "ignored"); harness.truthy(why2:find("already broadcast", 1, true), why2)
         harness.equal(#b.sync.pending, 1)
-        local st3, why3 = b.sync:OnMessage({ v = 2, t = "WANT", names = { "Z-R" }, via = "GUILD" }, "A-R")
+        local st3, why3 = b.sync:OnMessage({ v = 3, t = "WANT", names = { "Z-R" } }, "A-R")
         harness.equal(st3, "ignored"); harness.truthy(not why3:find("mismatch", 1, true), why3)
     end,
 
-    ["retry: with every whisper lost, records and offers still converge over GUILD"] = function(harness)
-        local bus = newBus(harness, { dropWhisper = true })
+    ["guild-only: records, catalog entries and offers converge with one GUILD answer each"] = function(harness)
+        local bus = newBus(harness)
         local a, b, c = bus.peer("A-R"), bus.peer("B-R"), bus.peer("C-R")
         a.addon.Store.PutCharacter(harness.character("A-R", 50, { 1, 2 }))
         a.addon.Store.PutCatalog({ [1] = { name = "R1", reagents = {} } })
         a.addon.Offers.Put({ name = "A-R", rev = 40, items = { [777] = { bag = 1 } }, dibs = {} })
         a.sync:Hello(false)
         bus.pump()
-        harness.equal(b.addon.Store.GetCharacter("A-R"), nil)   -- the whispered pull got lost
+        harness.equal(b.addon.Store.GetCharacter("A-R"), nil)   -- the answer waits a random 0-2 s
         bus.advance(60)
         for _, p in ipairs({ b, c }) do
             harness.equal(p.addon.Store.GetCharacter("A-R").rev, 50)

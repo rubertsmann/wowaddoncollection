@@ -56,7 +56,7 @@ end
 return {
     ["feedback: protocol 2.5+ and schema 7+ (feedback arrived there)"] = function(harness)
         local addon = fresh(harness)
-        harness.truthy(addon.PROTOCOL_MINOR >= 5); harness.truthy(addon.Store.SCHEMA >= 7)
+        harness.truthy(addon.PROTOCOL_MAJOR > 2 or addon.PROTOCOL_MINOR >= 5); harness.truthy(addon.Store.SCHEMA >= 7)
     end,
 
     ["feedback: Add cleans the text, refuses empty/duplicate/unknown type, keeps the newest 10, rev grows"] = function(harness)
@@ -136,7 +136,7 @@ return {
         harness.equal(countSent(b, "WANTF"), 1, "only the developer asked")
         -- a record broadcast on GUILD (a pull retry answered there) reaches the bystander: not stored
         local record = sender.addon.Feedback.Get("Sender-R")
-        bystander.sync:OnMessage({ v = 2, t = "FEEDBACK", feedback = record }, "Sender-R")
+        bystander.sync:OnMessage({ v = 3, t = "FEEDBACK", feedback = record }, "Sender-R")
         harness.equal(bystander.addon.Feedback.Get("Sender-R"), nil)
         -- the sender sees its message as delivered (the developer's client asked for it); a new one waits
         local summary = sender.addon.Feedback.MySummary("Sender-R")

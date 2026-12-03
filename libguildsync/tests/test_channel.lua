@@ -21,7 +21,7 @@ local function newChannel(harness, lib, prefix, me, roster, major, extra)
     local codec = lib.Codec.New({ major = major or 1, minor = 0 })
     local channel = lib.Channel.New({
         prefix = prefix, codec = codec, log = log, trace = trace, me = function() return me end,
-        priorityTypes = { HELLO = true }, replaceableTypes = extra.replaceableTypes,
+        priorityTypes = { HELLO = true }, replaceableTypes = extra.replaceableTypes, guildOnly = extra.guildOnly,
         guild = { IsGuilded = function() return true end, GetGuildRoster = function() return roster or {} end, RequestRoster = function() end,
             IsOnline = extra.isOnline },
         newSync = function()
@@ -373,5 +373,50 @@ return {
         end)
         IsInGuild, GetNumGuildMembers, GetGuildRosterInfo, UnitName = unpack(saved)
         if not ok then error(errorMessage, 0) end
+    end,
+
+    ["guild-only: every inbound WHISPER is rejected by the gate, even from a roster member; nothing is whispered"] = function(harness)
+        local lib = harness.library()
+        withChat(0, function(calls)
+            local sender = newChannel(harness, lib, "GGames", "A-R", { ["B-R"] = true })
+            local receiver, received, db = newChannel(harness, lib, "GGames", "B-R", { ["A-R"] = true }, nil, { guildOnly = true })
+            sender.Send({ t = "HELLO" }, "WHISPER", "B-R"); sender._pump(10)
+            deliver(receiver, calls, "A-R")
+            harness.equal(#received, 0)
+            harness.equal(db.trace[#db.trace].st, "rejected")
+            harness.equal(db.trace[#db.trace].why, "whisper: not used in guild-only sync")
+            local before = #calls
+            receiver.Send({ t = "HELLO" }, "WHISPER", "A-R"); receiver._pump(10)
+            harness.equal(#calls, before, "a guild-only channel sends no whisper")
+            harness.equal(db.trace[#db.trace].st, "dropped")
+            receiver.Send({ t = "HELLO" }, "GUILD"); receiver._pump(10)
+            harness.equal(calls[#calls].channel, "GUILD")
+            deliver(receiver, { calls[#calls] }, "A-R")
+            harness.equal(#received, 1, "GUILD is accepted")
+        end)
+        harness.equal(select(2, lib.Guard.Accept("WHISPER", "A-R", { ["A-R"] = true }, true)), "whisper")
+        harness.equal(lib.Guard.Accept("WHISPER", "A-R", { ["A-R"] = true }), true, "the option is off by default")
+    end,
+
+    ["channel status: queue, answers, estimate, in-flight transfers, failures; an old or empty channel gives zeros"] = function(harness)
+        local lib = harness.library()
+        withChat(0, function()
+            local channel = newChannel(harness, lib, "GGames", "A-R", { ["B-R"] = true }, nil, { replaceableTypes = { NOTE = true } })
+            local big = {}
+            for index = 1, 300 do big[index] = ("entry %d %x"):format(index, index * 7919) end
+            channel.Send({ t = "NOTE", list = big }, "GUILD")
+            channel.Send({ t = "WANTN", names = { "B-R" } }, "GUILD")
+            harness.clock = harness.clock + 7
+            channel.buffers["B-R:1"] = { partCount = 4, parts = {}, receivedCount = 1, startedAt = harness.clock, sender = "B-R" }
+            local status = channel.Status(harness.clock)
+            harness.equal(status.queuedMessages, 2); harness.equal(status.queuedAnswers, 1)
+            harness.truthy(status.queuedChunks > 2)
+            harness.equal(status.estimatedSeconds, math.ceil(status.queuedChunks / lib.Channel.REFILL_PER_SECOND))
+            harness.equal(status.oldestQueuedSeconds, 7)
+            harness.equal(status.inFlight, 1); harness.equal(status.partsReceived, 1); harness.equal(status.partsTotal, 4)
+            harness.equal(status.sendFailures, 0)
+        end)
+        local empty = lib.Channel.Status({}, harness.clock)
+        harness.equal(empty.active, false); harness.equal(empty.queuedChunks, 0); harness.equal(empty.peersSeen, 0)
     end,
 }

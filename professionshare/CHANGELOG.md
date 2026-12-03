@@ -2,6 +2,28 @@
 
 Until 0.7.3 the addon was called **TalentShare**; the entries below that version keep the old name.
 
+## 2.0.0 (2026-12-03, protocol 3.0, schema 9, LibGuildSync MINOR 8)
+- **Guild-only sync** (feature 065): every sync message goes on the guild channel; nothing is whispered any more, and
+  addon whispers are rejected. This ends the whisper failures (realm spellings, members who just went offline, lost
+  whispers that waited 45 s for the guild retry). **Hard cut:** protocol 3.0 does not sync with 1.x (protocol 2);
+  both sides show their one-time "older/newer version" notice.
+- Fewer messages: a record answer goes out once for everyone behind (not once per member), recipe details (names,
+  reagents) are no longer in every character record but asked for once per recipe (`WANTCAT`/`CATALOG`), order pushes
+  someone else already sent are dropped, login replies are coalesced, and guilds with more than 100 orders no longer
+  re-push the older ones. Simulated login among 20 members: 216 chunks sent instead of 601.
+- **Sync status button:** a small round light next to the window title (green in sync, yellow syncing, red stuck, grey
+  off). Its tooltip shows what is left; click opens the network trace, shift-click prints `/ps comm`. The minimap
+  tooltip has a one-line summary. Can be hidden on the settings page (Sync).
+- Recipe drop answers go on the guild channel addressed to the looter; feedback for the developer travels on the guild
+  channel too (only the developer's client keeps it).
+- Diagnostics: the whisper rows of the name check are gone.
+- **Reagent costs in the Recipes tab** (feature 068): the selected recipe's reagents can be broken down with **+** /
+  **-** like in the mail compose window, with have/need for the Request quantity. With Auctionator each line shows
+  what the missing part costs, the hover compares buying with crafting from its reagents, and icon rows under the list
+  show the cost of the chosen way, the reagents' value, the item's value and the difference.
+- Recipes table: new columns **AH price** (Auctionator) and **Vendor price** for the crafted item.
+- Dev build: `/psd setup <name ...>` runs several fake data entries at once (guild, orders, drops, syncstates, all).
+
 ## 1.10.1 (2026-12-01, protocol 2.11, schema 9, LibGuildSync MINOR 7)
 - Fixed: a guild member who logs out right after logging in (a bank character) no longer makes the chat show
   "No player named ... is currently playing" for the addon's hidden sync messages. It is written to the debug log

@@ -55,7 +55,7 @@ local KNOWN_TRANSMUTE = { transmute = true }
 return {
     ["craft cooldowns: needs protocol 2.8 or newer and schema 9 or newer"] = function(harness)
         local addon = fresh(harness)
-        harness.equal(addon.PROTOCOL_MAJOR, 2); harness.truthy(addon.PROTOCOL_MINOR >= 8); harness.truthy(addon.Store.SCHEMA >= 9)
+        harness.truthy(addon.PROTOCOL_MAJOR > 2 or addon.PROTOCOL_MINOR >= 8); harness.truthy(addon.Store.SCHEMA >= 9)
     end,
 
     ["craft cooldowns: groups well formed, unique keys, no recipe or cast in two groups"] = function(harness)
@@ -255,7 +255,7 @@ return {
     ["craft cooldowns: a peer cannot write another member's record"] = function(harness)
         local b = bus()
         local c = peer(harness, b, "C-R", 11)
-        c.sync:OnMessage({ v = 2, t = "CDS", at = BIG, cds = { name = "Victim-R", rev = BIG + 1, c = { transmute = 0 }, e = {} } }, "Evil-R")
+        c.sync:OnMessage({ v = 3, t = "CDS", at = BIG, cds = { name = "Victim-R", rev = BIG + 1, c = { transmute = 0 }, e = {} } }, "Evil-R")
         harness.equal(c.addon.CraftCooldowns.Get("Victim-R"), nil)
     end,
 
@@ -265,7 +265,7 @@ return {
         local old = peer(harness, b, "Old-R", 13)
         old.sync.kinds.cds = nil
         for index, kind in ipairs(old.sync.kindOrder) do if kind.name == "cds" then table.remove(old.sync.kindOrder, index) end end
-        local status = old.sync:OnMessage({ v = 2, t = "WANTC", names = { "Old-R" } }, "A-R")
+        local status = old.sync:OnMessage({ v = 3, t = "WANTC", names = { "Old-R" } }, "A-R")
         harness.truthy(status ~= "ok" and status ~= "error", "an unknown request type is not processed: " .. tostring(status))
         a.addon.CraftCooldowns.Update("A-R", KNOWN_TRANSMUTE, { transmute = { remaining = 0, source = "spell" } }, harness.clock)
         a.addon.Reputation.Update("A-R", { [59] = { s = 5, v = 1, m = 6000 } }, harness.clock)

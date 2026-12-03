@@ -52,7 +52,7 @@ local THORIUM, ARGENT, TIMBERMAW = 59, 529, 576
 return {
     ["reputation: needs protocol 2.6 or newer and schema 8 or newer"] = function(harness)
         local addon = fresh(harness)
-        harness.equal(addon.PROTOCOL_MAJOR, 2); harness.truthy(addon.PROTOCOL_MINOR >= 6); harness.truthy(addon.Store.SCHEMA >= 8)
+        harness.truthy(addon.PROTOCOL_MAJOR > 2 or addon.PROTOCOL_MINOR >= 6); harness.truthy(addon.Store.SCHEMA >= 8)
     end,
 
     ["faction hints: every faction well formed, unique ids, hints ascending, both languages, known group"] = function(harness)
@@ -216,7 +216,7 @@ return {
     ["reputation: a peer cannot write another member's record"] = function(harness)
         local b = bus()
         local c = peer(harness, b, "C-R", 11)
-        local forged = { v = 2, t = "REP", rep = { name = "Victim-R", rev = BIG + 1, f = { [THORIUM] = { s = 8, v = 0, m = 999 } } } }
+        local forged = { v = 3, t = "REP", rep = { name = "Victim-R", rev = BIG + 1, f = { [THORIUM] = { s = 8, v = 0, m = 999 } } } }
         c.sync:OnMessage(forged, "Evil-R")
         harness.equal(c.addon.Reputation.Get("Victim-R"), nil)
     end,
@@ -228,7 +228,7 @@ return {
         -- a 1.3.0 build (protocol 2.5): no rep record kind at all
         old.sync.kinds.rep = nil
         for index, kind in ipairs(old.sync.kindOrder) do if kind.name == "rep" then table.remove(old.sync.kindOrder, index) end end
-        local status = old.sync:OnMessage({ v = 2, t = "WANTR", names = { "Old-R" } }, "A-R")
+        local status = old.sync:OnMessage({ v = 3, t = "WANTR", names = { "Old-R" } }, "A-R")
         harness.truthy(status ~= "ok" and status ~= "error", "an unknown request type is not processed: " .. tostring(status))
         a.addon.Reputation.Update("A-R", { [THORIUM] = { s = 5, v = 1, m = 6000 } }, harness.clock)
         a.addon.Access.Update("A-R", { keys = { bag = { [7146] = true } }, att = {} }, harness.clock)

@@ -43,6 +43,7 @@ local windowState = {
     mineOnly = false,
     categories = {},               -- checked category keys (Model.CategoryKey); empty = all
     selectedRecipe = nil,
+    reagentsOpened = {},           -- recipe id -> { [reagent tree line key] = true }: the broken-down reagent lines (session only)
     orderFilterIndex = 1,
     showClosed = false,
     selectedOrder = nil,
@@ -128,7 +129,8 @@ local itemLookups = {
     label = function(categoryKey) return addon.Api.CategoryLabel(categoryKey) end,
     groupLabel = function(groupID) return addon.Api.CategoryGroupLabel(groupID) end,
     text = function(itemID) return addon.ItemText.Get(itemID) end,
-    itemDetails = function(itemID) return addon.Api.ItemDetails(itemID) end,   -- quality, item level, required level
+    itemDetails = function(itemID) return addon.Api.ItemDetails(itemID) end,   -- quality, item level, required level, vendor price
+    auctionPrice = function(itemID) return addon.Api.AuctionPrice(itemID) end, -- nil without Auctionator
     effect = function(recipeID) return recipeEffectText(recipeID) end,          -- enchant effect text (search)
 }
 ---@type RecipeCell[] the Recipes table's current column positions
@@ -339,6 +341,116 @@ local function refreshRecipes()
     mainFrame.recipesEmptyText:SetShown(#choices == 0)
 end
 
+------------------------------------------------------------------ reagent cost tree (Recipes tab detail panel)
+local refreshReagentTree, createReagentLine   -- defined below / at build time
+local REAGENT_LINE_HEIGHT, REAGENT_INDENT, REAGENT_TOGGLE_SIZE = 18, 12, 14
+local COST_ROW_HEIGHT = 15
+local COST_ROW_ORDER = { "buy", "reagents", "item", "difference" }
+local COST_ICONS = { buy = "Interface\\Icons\\INV_Misc_Coin_02", reagents = "Interface\\Icons\\INV_Misc_Bag_08",
+    gain = "Interface\\Icons\\Spell_ChargePositive", loss = "Interface\\Icons\\Spell_ChargeNegative" }
+
+---@return integer the quantity in the Request box (1 when empty or 0)
+local function requestQuantity()
+    local quantity = detailPanel.quantityBox and tonumber(detailPanel.quantityBox:GetText())
+    return (quantity and quantity >= 1) and math.floor(quantity) or 1
+end
+
+---@param recipeID integer|nil
+---@return ReagentTree|nil
+local function currentReagentTree(recipeID)
+    if not recipeID then return nil end
+    local opened = windowState.reagentsOpened[recipeID] or {}
+    windowState.reagentsOpened[recipeID] = opened
+    return addon.Model.ReagentTree(addon.Store, recipeID, requestQuantity(), opened, { heldCount = addon.Api.ItemCount,
+        itemName = addon.Api.ItemName, priceOf = addon.Api.HasAuctionPrices() and addon.Api.AuctionPrice or nil, me = me() })
+end
+
+---@param recipeID integer|nil
+refreshReagentTree = function(recipeID)
+    local area = detailPanel.reagentArea
+    if not area then return end
+    local tree = currentReagentTree(recipeID)
+    local lines = tree and tree.lines or {}
+    for lineIndex, treeLine in ipairs(lines) do
+        local line = detailPanel.reagentLines[lineIndex] or createReagentLine(area.content)
+        detailPanel.reagentLines[lineIndex] = line
+        line.treeLine, line.recipeID = treeLine, recipeID
+        line:ClearAllPoints(); line:SetPoint("TOPLEFT", 0, -(lineIndex - 1) * REAGENT_LINE_HEIGHT)
+        local indent = treeLine.depth * REAGENT_INDENT
+        line.toggle:ClearAllPoints(); line.toggle:SetPoint("LEFT", indent, 0)
+        line.toggle.text:SetText(treeLine.expanded and "-" or "+")
+        line.toggle:SetShown(treeLine.expandable)
+        line.icon:ClearAllPoints(); line.icon:SetPoint("LEFT", indent + REAGENT_TOGGLE_SIZE + 2, 0)
+        line.icon:SetTexture(addon.Api.ItemIcon(treeLine.itemID) or QUESTION_MARK_ICON)
+        line.icon:SetDesaturated(treeLine.have == 0)
+        local nameColor = treeLine.covered and "808080" or treeLine.expanded and "aaaaaa" or "ffffff"
+        line.label:SetText(("|cff%s%s|r  %s"):format(nameColor, treeLine.name, addon.Model.ComposeCountText(treeLine.have, treeLine.need)))
+        local priceText = ""
+        if treeLine.value and treeLine.value > 0 then
+            priceText = (treeLine.covered and "|cff808080" or treeLine.expanded and "|cff99ccff" or "") .. addon.Model.MoneyText(treeLine.value)
+        end
+        line.price:SetText(priceText)
+        line:Show()
+    end
+    for lineIndex = #lines + 1, #detailPanel.reagentLines do detailPanel.reagentLines[lineIndex]:Hide() end
+    area:SetContentHeight(#lines * REAGENT_LINE_HEIGHT)
+    -- the cost stack: one icon row per value, the explanation in its tooltip; rows without a value are left out
+    local shownRows = {}
+    if tree and tree.known and tree.priced then
+        local unpricedMark = tree.unpriced > 0 and ("  |cff999999+%d|r|T%s:12|t"):format(tree.unpriced, QUESTION_MARK_ICON) or ""
+        shownRows.buy = addon.Model.MoneyText(tree.toBuy) .. unpricedMark
+        if tree.reagentValue then shownRows.reagents = addon.Model.MoneyText(tree.reagentValue) end
+        if tree.itemValue then shownRows.item = addon.Model.MoneyText(tree.itemValue) end
+        if tree.reagentValue and tree.itemValue then
+            local difference = tree.itemValue - tree.reagentValue
+            shownRows.difference = (difference >= 0 and "|cff33ff33+" or "|cffff5555-") .. addon.Model.MoneyText(math.abs(difference)) .. "|r"
+            detailPanel.costRows.difference.icon:SetTexture(difference >= 0 and COST_ICONS.gain or COST_ICONS.loss)
+        end
+        detailPanel.costRows.buy.unpriced = tree.unpriced
+        detailPanel.costRows.item.icon:SetTexture((tree.produces and addon.Api.ItemIcon(tree.produces)) or QUESTION_MARK_ICON)
+    end
+    local drawnRows, previous = {}, nil
+    for _, rowKey in ipairs(COST_ROW_ORDER) do
+        local row = detailPanel.costRows[rowKey]
+        row:ClearAllPoints()
+        if shownRows[rowKey] then
+            row:SetPoint("TOPLEFT", previous or detailPanel.reagentArea, "BOTTOMLEFT", 0, previous and -1 or -4)
+            row.value:SetText(shownRows[rowKey])
+            row:Show()
+            previous = row
+            drawnRows[#drawnRows + 1] = rowKey
+        else
+            row:Hide()
+        end
+    end
+    detailPanel.drawnTree = { lines = lines, rows = drawnRows }
+end
+
+-- + / - on a reagent line of the recipe: opens it, or folds it and every line under it.
+---@param recipeID integer
+---@param key string
+function UI.ToggleReagentLine(recipeID, key)
+    local opened = windowState.reagentsOpened[recipeID] or {}
+    windowState.reagentsOpened[recipeID] = opened
+    if opened[key] then
+        for openedKey in pairs(opened) do
+            if openedKey == key or openedKey:sub(1, #key + 1) == key .. ">" then opened[openedKey] = nil end
+        end
+    else
+        opened[key] = true
+    end
+    if windowState.selectedRecipe == recipeID then refreshReagentTree(recipeID) end
+end
+
+-- What the reagent list of the detail panel shows: the shown line keys and the cost rows.
+---@return { keys: string[], rows: string[] } rows: the cost rows shown ("buy", "reagents", "item", "difference")
+function UI.ReagentTreeShown()
+    local drawn = detailPanel.drawnTree or { lines = {}, rows = {} }
+    local shown = { keys = {}, rows = drawn.rows }
+    for _, treeLine in ipairs(drawn.lines) do shown.keys[#shown.keys + 1] = treeLine.key end
+    return shown
+end
+
 local function refreshDetail()
     if not mainFrame or windowState.tab ~= "recipes" then return end
     local recipeID = windowState.selectedRecipe
@@ -350,19 +462,7 @@ local function refreshDetail()
     local effectText = recipeID and not (catalogEntry and catalogEntry.produces) and recipeEffectText(recipeID)
     detailPanel.effectText:SetText(effectText and addon.Utility.Escape(effectText) or "")
     detailPanel.reagentsLabel:SetShown(recipeDetail ~= nil)
-    for lineIndex, reagentLine in ipairs(detailPanel.reagentLines) do
-        local reagentRow = recipeDetail and recipeDetail.reagents[lineIndex]
-        if reagentRow then
-            reagentLine.itemID = reagentRow.itemID
-            reagentLine.icon:SetTexture(addon.Api.ItemIcon(reagentRow.itemID))
-            local haveColor = reagentRow.enough and "33ff99" or "ff6666"
-            reagentLine.label:SetText(("%s x%d  |cff%s(%s)|r"):format(reagentRow.name, reagentRow.count, haveColor,
-                Format(Text["have {n}"], { n = reagentRow.have })))
-            reagentLine:Show()
-        else
-            reagentLine:Hide()
-        end
-    end
+    refreshReagentTree(recipeID)
     detailPanel.noReagentsText:SetShown(recipeDetail ~= nil and #recipeDetail.reagents == 0)
     detailPanel.craftersLabel:SetShown(recipeDetail ~= nil)
     for lineIndex, crafterLine in ipairs(detailPanel.crafterLines) do
@@ -829,6 +929,12 @@ selectTab = function(tabName)
 end
 ---@param tabName TabName
 UI.SelectTab = function(tabName) if mainFrame then selectTab(tabName) end end
+-- Shows a recipe in the Recipes tab's detail panel (the tab must be the current one).
+---@param recipeID integer
+function UI.SelectRecipe(recipeID)
+    windowState.selectedRecipe = recipeID
+    refreshDetail()
+end
 ---@return TabName|nil the shown tab, nil while the window is closed or not built
 function UI.CurrentTab() return (mainFrame and mainFrame:IsShown()) and windowState.tab or nil end
 ---@return boolean
@@ -1335,6 +1441,8 @@ local function buildRecipesTab(recipesTab)
         Table.SetCell(row, "profession", "|cffaaaaaa" .. recipeRow.profession .. "|r")
         Table.SetCell(row, "skill", numberText(recipeRow.skill))
         Table.SetCell(row, "category", "|cffaaaaaa" .. addon.Utility.Escape(recipeRow.categoryLabel or "") .. "|r")
+        Table.SetCell(row, "auctionPrice", recipeRow.auctionPrice and addon.Model.MoneyText(recipeRow.auctionPrice) or "")
+        Table.SetCell(row, "vendorPrice", recipeRow.vendorPrice and addon.Model.MoneyText(recipeRow.vendorPrice) or "")
         row.selectionHighlight:SetShown(recipeRow.recipeID == windowState.selectedRecipe)
         row:SetScript("OnClick", function()
             windowState.selectedRecipe = recipeRow.recipeID
@@ -1388,20 +1496,81 @@ local function buildRecipesTab(recipesTab)
     detailPanel.effectText:SetWordWrap(false)
     detailPanel.reagentsLabel = createFontString(detailFrame, "GameFontNormal")
     detailPanel.reagentsLabel:SetPoint("TOPLEFT", 0, -44); detailPanel.reagentsLabel:SetText(Text["Reagents"])
+    -- the reagent tree: one scrolling list of lines with +/- (break a reagent down into its own reagents), have/need and
+    -- what the line costs at the auction house; the cost of the whole choice under it
     detailPanel.reagentLines = {}
-    for lineIndex = 1, 8 do
-        local reagentLine = CreateFrame("Frame", nil, detailFrame)
-        reagentLine:SetSize(280, 18); reagentLine:SetPoint("TOPLEFT", 0, -44 - lineIndex * 19)
-        reagentLine.icon = reagentLine:CreateTexture(nil, "ARTWORK"); reagentLine.icon:SetSize(16, 16); reagentLine.icon:SetPoint("LEFT", 0, 0)
-        reagentLine.label = createFontString(reagentLine, "GameFontHighlightSmall"); reagentLine.label:SetPoint("LEFT", reagentLine.icon, "RIGHT", 4, 0)
-        reagentLine:EnableMouse(true)
-        reagentLine:SetScript("OnEnter", function(self)
+    detailPanel.reagentArea = addon.MailPanel.CreateScrollArea(detailFrame, 278, 5 * REAGENT_LINE_HEIGHT)
+    detailPanel.reagentArea:SetPoint("TOPLEFT", 0, -62)
+    createReagentLine = function(parent)
+        local line = CreateFrame("Frame", nil, parent)
+        line:SetSize(278, REAGENT_LINE_HEIGHT)
+        line:EnableMouse(true)
+        local hover = line:CreateTexture(nil, "HIGHLIGHT"); hover:SetAllPoints(); hover:SetColorTexture(1, 1, 1, 0.08)
+        line.toggle = CreateFrame("Button", nil, line)
+        line.toggle:SetSize(REAGENT_TOGGLE_SIZE, REAGENT_TOGGLE_SIZE)
+        line.toggle.text = createFontString(line.toggle, "GameFontNormal"); line.toggle.text:SetPoint("CENTER", 0, 0)
+        line.toggle:SetScript("OnClick", function(self)
+            local owner = self:GetParent()
+            if owner.recipeID and owner.treeLine then UI.ToggleReagentLine(owner.recipeID, owner.treeLine.key) end
+        end)
+        line.toggle:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            if self.itemID then GameTooltip:SetHyperlink("item:" .. self.itemID) end
+            GameTooltip:SetText(self:GetParent().treeLine and self:GetParent().treeLine.expanded and Text["Hide the reagents of this item."]
+                or Text["Show the reagents this item is made from."], 1, 1, 1, 1, true)
             GameTooltip:Show()
         end)
-        reagentLine:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        detailPanel.reagentLines[lineIndex] = reagentLine
+        line.toggle:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        line.icon = line:CreateTexture(nil, "ARTWORK"); line.icon:SetSize(16, 16)
+        line.price = createFontString(line, "GameFontHighlightSmall"); line.price:SetPoint("RIGHT", -2, 0); line.price:SetJustifyH("RIGHT")
+        line.label = createFontString(line, "GameFontHighlightSmall")
+        line.label:SetPoint("LEFT", line.icon, "RIGHT", 4, 0); line.label:SetPoint("RIGHT", line.price, "LEFT", -6, 0)
+        line.label:SetJustifyH("LEFT")
+        if line.label.SetWordWrap then line.label:SetWordWrap(false) end
+        line:SetScript("OnEnter", function(self)
+            local treeLine = self.treeLine
+            if not treeLine then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetHyperlink("item:" .. treeLine.itemID)
+            if treeLine.buyValue and treeLine.missing > 0 then
+                GameTooltip:AddLine(Format(Text["Buy: {value}"], { value = addon.Model.MoneyText(treeLine.buyValue) }), 1, 1, 1)
+            end
+            if treeLine.expanded then
+                GameTooltip:AddLine(treeLine.craftValue and Format(Text["From its reagents: {value}"], { value = addon.Model.MoneyText(treeLine.craftValue) })
+                    or Text["From its reagents: no price for every part"], 0.6, 0.8, 1)
+            end
+            if treeLine.covered then GameTooltip:AddLine(Text["You hold the item above in full: not counted in To buy."], 0.6, 0.6, 0.6, true) end
+            GameTooltip:Show()
+        end)
+        line:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        return line
+    end
+    -- the cost rows under the list, stacked (refreshReagentTree places the shown ones); hover explains each
+    local costTooltips = {
+        buy = { Text["To buy"], Text["What the missing reagents cost as chosen with + and -. Grey ? = lines without a price."] },
+        reagents = { Text["Reagent value"], Text["The recipe's reagents at the auction house, as if bought."] },
+        item = { Text["Item value"], Text["The crafted item at the auction house."] },
+        difference = { Text["Difference"], Text["Item value minus reagent value."] },
+    }
+    detailPanel.costRows = {}
+    for _, rowKey in ipairs(COST_ROW_ORDER) do
+        local row = CreateFrame("Frame", nil, detailFrame)
+        row:SetSize(200, COST_ROW_HEIGHT)
+        row:EnableMouse(true)
+        row.icon = row:CreateTexture(nil, "ARTWORK"); row.icon:SetSize(COST_ROW_HEIGHT - 1, COST_ROW_HEIGHT - 1); row.icon:SetPoint("LEFT", 0, 0)
+        row.icon:SetTexture(COST_ICONS[rowKey] or COST_ICONS.gain)
+        row.value = createFontString(row, "GameFontHighlightSmall"); row.value:SetPoint("LEFT", row.icon, "RIGHT", 4, 0)
+        row:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(costTooltips[rowKey][1], 1, 1, 1)
+            GameTooltip:AddLine(costTooltips[rowKey][2], 1, 0.82, 0, true)
+            if rowKey == "buy" and (self.unpriced or 0) > 0 then
+                GameTooltip:AddLine(Format(Text["({n} without price)"], { n = self.unpriced }), 0.6, 0.6, 0.6)
+            end
+            GameTooltip:Show()
+        end)
+        row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        row:Hide()
+        detailPanel.costRows[rowKey] = row
     end
     detailPanel.noReagentsText = createFontString(detailFrame, "GameFontDisableSmall")
     detailPanel.noReagentsText:SetPoint("TOPLEFT", 0, -64); detailPanel.noReagentsText:SetText(Text["reagents unknown (not scanned yet)"])
@@ -1424,6 +1593,7 @@ local function buildRecipesTab(recipesTab)
     detailPanel.quantityBox = CreateFrame("EditBox", nil, detailFrame, "InputBoxTemplate")
     detailPanel.quantityBox:SetSize(30, 20); detailPanel.quantityBox:SetPoint("BOTTOMLEFT", 6, 8); detailPanel.quantityBox:SetAutoFocus(false)
     detailPanel.quantityBox:SetNumeric(true); detailPanel.quantityBox:SetText("1"); detailPanel.quantityBox:SetMaxLetters(2)
+    detailPanel.quantityBox:SetScript("OnTextChanged", function() refreshReagentTree(windowState.selectedRecipe) end)
     detailPanel.noteBox = CreateFrame("EditBox", nil, detailFrame, "InputBoxTemplate")
     detailPanel.noteBox:SetSize(130, 20); detailPanel.noteBox:SetPoint("LEFT", detailPanel.quantityBox, "RIGHT", 12, 0)
     detailPanel.noteBox:SetAutoFocus(false)
@@ -2713,6 +2883,7 @@ local function buildMainFrame()
     end)
 
     local titleText = createFontString(mainFrame, "GameFontNormalLarge"); titleText:SetPoint("TOP", 0, -6); titleText:SetText(addon.TITLE)
+    mainFrame.syncStatusButton = addon.SyncStatusButton.Attach(mainFrame, titleText)
 
     mainFrame.tabButtons = {}
     for _, tab in ipairs(tabDefinitions()) do
@@ -2853,6 +3024,7 @@ local function buildMinimapButton()
                         or alert.from) }), 0.2, 1, 0.6)
                 end
             end
+            tooltip:AddLine(addon.SyncStatus.Current().summary, 0.7, 0.7, 0.7)
             tooltip:AddLine(Text["Click: open window. Drag: move."], 1, 1, 1)
         end,
     })

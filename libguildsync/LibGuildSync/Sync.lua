@@ -10,11 +10,15 @@
 -- repeated on GUILD with via = "GUILD", and the owner answers on GUILD, so a failing whisper path cannot block sync;
 -- one GUILD answer also serves every other member that was behind. After the last try the pull gives up; the peer's next
 -- HELLO restarts it once GIVE_UP_RESET_SECONDS have passed.
+-- Guild-only mode (environment.guildOnly): every request, answer and login reply goes on GUILD and nothing is whispered.
+-- A request carries only the canonical name; its owner answers on GUILD, deduplicated per revision, so one answer serves
+-- every member that was behind. A login HELLO is answered with my own HELLO on GUILD after a random delay, skipped when
+-- a HELLO of mine already went out after that login, and never more than one per HELLO_INTERVAL_SECONDS.
 -- Addons add their own HELLO fields and message types with AddHelloHook and AddHandler (ProfessionShare's orders).
 -- OnMessage returns (status, reason): "ok" | "ignored" | "dropped" | "error", for the network trace.
 -- Every player name from the wire is compared and stored in canonical form (Utility.CanonicalName).
 local lib = LibStub("LibGuildSync-1.0")
-local Sync = lib:Module("Sync", 7)
+local Sync = lib:Module("Sync", 8)
 if not Sync then return end
 
 ---@class SyncEnvironment
@@ -27,6 +31,7 @@ if not Sync then return end
 ---@field onChange? fun(changeKind: string) a record of that kind was stored
 ---@field log? table the addon's Log instance
 ---@field trace? table the addon's Trace instance
+---@field guildOnly? boolean send and answer everything on GUILD (no whispers, no asked-name copies)
 
 ---@class RecordKind
 ---@field name string key of the kind ("char", "offers", "games")
@@ -47,9 +52,11 @@ if not Sync then return end
 
 ---@class PendingSend
 ---@field dueAt number
----@field message table
----@field channel string
+---@field message? table
+---@field channel? string
 ---@field target? string
+---@field cancelled? boolean dropped at its due time instead of being sent (its content was sent by someone else)
+---@field helloReplyTo? integer a login reply: the time the login HELLO was heard
 
 ---@class RecordPull
 ---@field revision integer the revision the peer announced
@@ -60,6 +67,7 @@ if not Sync then return end
 ---@class SyncHelloHook
 ---@field build? fun(sync: table, message: table) adds fields to my HELLO
 ---@field handle? fun(sync: table, message: table, sender: string, notes: string[]) reads a peer's HELLO
+---@field differs? fun(sync: table, sender: string): boolean whether that peer's last HELLO shows data we do not share
 
 ---@type integer[] seconds to wait after attempt n before the next one; after the last: give up
 Sync.RETRY_SECONDS = Sync.RETRY_SECONDS or { 45, 90, 180 }
@@ -69,6 +77,11 @@ Sync.GIVE_UP_RESET_SECONDS = 60
 -- an answer on GUILD for the same revision is sent at most once per this many seconds
 Sync.GUILD_DEDUPLICATION_SECONDS = 60
 Sync.MAXIMUM_LOGIN_REPLIES_PER_MINUTE = 20
+-- guild-only login replies: at most one HELLO of mine per this many seconds (Channel.HELLO_INTERVAL_SECONDS)
+Sync.HELLO_INTERVAL_SECONDS = 30
+-- the HELLOs of peers heard this recently count for "members that differ from me"; at most this many are kept
+Sync.PEER_HELLO_SECONDS = 15 * 60
+Sync.MAXIMUM_PEER_HELLOS = 200
 
 ---@param playerName any
 ---@return any
@@ -82,8 +95,8 @@ Sync.instanceMetatable.__index = Sync
 ---@return table sync
 function Sync.New(environment)
     return setmetatable({ environment = environment, pending = {}, pulls = {}, kinds = {}, kindOrder = {}, helloHooks = {},
-        handlers = {}, guildSent = {}, peerRealm = {}, loginReplyBudget = 0, loginReplyBudgetStartedAt = 0,
-        statistics = { sent = 0, received = 0, dropped = 0 } }, Sync.instanceMetatable)
+        handlers = {}, guildSent = {}, peerRealm = {}, loginReplyBudget = 0, loginReplyBudgetStartedAt = 0, peerHellos = {},
+        lastHelloAt = nil, statistics = { sent = 0, received = 0, dropped = 0 } }, Sync.instanceMetatable)
 end
 
 -- Registers a record kind (see RecordKind). Kinds announce and are checked in registration order.
@@ -162,7 +175,22 @@ end
 
 ---@param isLogin? boolean
 function Sync:Hello(isLogin)
+    self.lastHelloAt = self.environment.now()
     self:_send(self:_helloMessage(isLogin), "GUILD")
+end
+
+-- A guild-only login reply is due: skipped when a HELLO of mine went out after the login was heard (the newcomer read
+-- it); deferred to the end of the interval when my last HELLO is too recent; else my HELLO goes out now.
+---@param heardAt integer
+---@param now integer
+function Sync:_replyToLogin(heardAt, now)
+    local lastHelloAt = self.lastHelloAt
+    if lastHelloAt and lastHelloAt >= heardAt then return end
+    if lastHelloAt and now - lastHelloAt < Sync.HELLO_INTERVAL_SECONDS then
+        table.insert(self.pending, { dueAt = lastHelloAt + Sync.HELLO_INTERVAL_SECONDS, helloReplyTo = heardAt })
+        return
+    end
+    self:Hello(false)
 end
 
 ---@param messageType string
@@ -257,8 +285,12 @@ function Sync:_pull(kind, sender, revision, now)
         return ("%s: have %d < %d, %s pending (try %d, %ds ago)"):format(kind.label, heldRevision, revision,
             kind.requestType, pull.attempts, now - pull.startedAt)
     end
-    pulls[sender] = { revision = revision, startedAt = now, attempts = 1 }
-    self:_send({ t = kind.requestType, names = Sync.AskNames(sender, self.peerRealm[sender]) }, "WHISPER", sender)
+    pulls[sender] = { revision = revision, startedAt = now, attempts = 1, firstAskedAt = now }
+    if self.environment.guildOnly then
+        self:_send({ t = kind.requestType, names = { sender } }, "GUILD")
+    else
+        self:_send({ t = kind.requestType, names = Sync.AskNames(sender, self.peerRealm[sender]) }, "WHISPER", sender)
+    end
     return ("%s: have %d < %d -> %s"):format(kind.label, heldRevision, revision, kind.requestType)
 end
 
@@ -283,7 +315,11 @@ function Sync:_retry(now)
                     end
                 else
                     pull.attempts, pull.startedAt = pull.attempts + 1, now
-                    self:_send({ t = kind.requestType, names = Sync.AskNames(sender, self.peerRealm[sender]), via = "GUILD" }, "GUILD")
+                    if self.environment.guildOnly then
+                        self:_send({ t = kind.requestType, names = { sender } }, "GUILD")
+                    else
+                        self:_send({ t = kind.requestType, names = Sync.AskNames(sender, self.peerRealm[sender]), via = "GUILD" }, "GUILD")
+                    end
                 end
             end
         end
@@ -299,14 +335,15 @@ function Sync:CanonicalizePulls()
     end
 end
 
--- Answers a request for my own record. `via = "GUILD"` answers on GUILD (deduplicated per revision), else by whisper.
+-- Answers a request for my own record. In guild-only mode or for `via = "GUILD"` on GUILD (deduplicated per revision),
+-- else by whisper.
 ---@param kindName string
 ---@param message table the request
 ---@param sender string
 ---@param answer table the message to send
 ---@param revision integer
 function Sync:_answer(kindName, message, sender, answer, revision)
-    if message.via == "GUILD" then
+    if self.environment.guildOnly or message.via == "GUILD" then
         local lastGuildAnswer = self.guildSent[kindName]
         local now = self.environment.now()
         if lastGuildAnswer and lastGuildAnswer.revision == revision and now - lastGuildAnswer.sentAt < Sync.GUILD_DEDUPLICATION_SECONDS then
@@ -387,12 +424,17 @@ function Sync:_onHello(message, sender)
         if now - self.loginReplyBudgetStartedAt >= 60 then self.loginReplyBudgetStartedAt, self.loginReplyBudget = now, 0 end
         if self.loginReplyBudget < Sync.MAXIMUM_LOGIN_REPLIES_PER_MINUTE then
             self.loginReplyBudget = self.loginReplyBudget + 1
-            self:_later(environment.random() * 10, self:_helloMessage(false), "WHISPER", sender)
+            if environment.guildOnly then
+                table.insert(self.pending, { dueAt = now + environment.random() * 10, helloReplyTo = now })
+            else
+                self:_later(environment.random() * 10, self:_helloMessage(false), "WHISPER", sender)
+            end
             notes[#notes + 1] = "login -> HELLO reply scheduled"
         else
             notes[#notes + 1] = "login reply skipped (budget)"
         end
     end
+    self:_rememberPeerHello(message, sender, now)
     for _, hook in ipairs(self.helloHooks) do
         if hook.handle then hook.handle(self, message, sender, notes) end
     end
@@ -405,12 +447,12 @@ end
 ---@return string|nil askedName
 function Sync:_requestedName(message, sender)
     if type(message.names) ~= "table" then error("bad names") end
-    self:_learnRealm(sender, message.names)
+    if not self.environment.guildOnly then self:_learnRealm(sender, message.names) end
     local myName = self:_me()
     local askedName = nameThatMeansMe(message.names, myName)
     if askedName then return askedName end
     -- on GUILD every member sees every request: only a whisper asking for "me" in a foreign form is a real mismatch
-    if message.via == "GUILD" then
+    if self.environment.guildOnly or message.via == "GUILD" then
         self:_note("ignored", "request for " .. joinedNames(message.names))
     else
         self:_note("ignored", ("asked for %s but I am %s (name mismatch)"):format(joinedNames(message.names), tostring(myName)))
@@ -426,7 +468,7 @@ function Sync:_onRequest(kind, message, sender)
     if not askedName then return end
     local myRecord = kind.myRecord(self:_me())
     if not myRecord then self:_note("ignored", kind.noneNote or ("asked for my " .. kind.label .. " but I have none")) return end
-    local record = Sync.RecordUnderAskedName(myRecord, askedName, message)
+    local record = self.environment.guildOnly and myRecord or Sync.RecordUnderAskedName(myRecord, askedName, message)
     local answer = kind.answer and kind.answer(self, record, message) or { t = kind.answerType, [kind.recordField] = record }
     self:_answer(kind.name, message, sender, answer, myRecord.rev or 0)
 end
@@ -453,10 +495,100 @@ end
 ---@param now integer
 function Sync:Tick(now)
     local stillPending = {}
+    local duePending = {}
     for _, pendingSend in ipairs(self.pending) do
-        if pendingSend.dueAt <= now then self:_send(pendingSend.message, pendingSend.channel, pendingSend.target)
+        if pendingSend.dueAt <= now then duePending[#duePending + 1] = pendingSend
         else stillPending[#stillPending + 1] = pendingSend end
     end
     self.pending = stillPending
+    for _, pendingSend in ipairs(duePending) do
+        if pendingSend.helloReplyTo then self:_replyToLogin(pendingSend.helloReplyTo, now)
+        elseif not pendingSend.cancelled then self:_send(pendingSend.message, pendingSend.channel, pendingSend.target) end
+    end
     self:_retry(now)
+end
+
+------------------------------------------------------------------ status
+
+-- Keeps the revisions a peer announced (bounded), so the status can tell whether that peer and I hold the same data.
+---@param message table
+---@param sender string
+---@param now integer
+function Sync:_rememberPeerHello(message, sender, now)
+    self.peerHellos = self.peerHellos or {}   -- an engine built by an older copy of the library has none
+    if self.peerHellos[sender] == nil and lib.Utility.Count(self.peerHellos) >= Sync.MAXIMUM_PEER_HELLOS then
+        for playerName, entry in pairs(self.peerHellos) do
+            if now - entry.at > Sync.PEER_HELLO_SECONDS then self.peerHellos[playerName] = nil end
+        end
+        if lib.Utility.Count(self.peerHellos) >= Sync.MAXIMUM_PEER_HELLOS then return end
+    end
+    local revisions = {}
+    for _, kind in ipairs(self.kindOrder) do
+        local revision = tonumber(message[kind.helloField])
+        if revision then revisions[kind.name] = revision end
+    end
+    self.peerHellos[sender] = { at = now, revisions = revisions }
+end
+
+-- Whether the last HELLO of `sender` shows a record I lack (a newer revision) or hook data that differs.
+---@param sender string
+---@param entry table
+---@return boolean
+function Sync:_peerDiffers(sender, entry)
+    for _, kind in ipairs(self.kindOrder) do
+        local revision = entry.revisions[kind.name]
+        if revision and revision > 0 and kind.heldRevision(sender) < revision then return true end
+    end
+    for _, hook in ipairs(self.helloHooks) do
+        if hook.differs and hook.differs(self, sender) then return true end
+    end
+    return false
+end
+
+---@class SyncKindStatus
+---@field pending integer pulls waiting for their record
+---@field gaveUp integer pulls given up (the peer's next HELLO retries)
+---@field oldestSeconds integer age of the oldest waiting pull (0 when none)
+
+---@class SyncStatusReport
+---@field kinds table<string, SyncKindStatus> by record kind name
+---@field kindOrder string[]
+---@field scheduled table<string, integer> sends scheduled for later, by message type ("HELLO" for login replies)
+---@field peersHeard integer members whose HELLO arrived in the last PEER_HELLO_SECONDS
+---@field peersDiffering integer of those, the members whose HELLO shows data I do not share
+---@field lastHelloAt? integer when my last HELLO went out
+
+-- Pull, schedule and peer counts for the status button (pure; nothing is changed).
+---@param now integer
+---@return SyncStatusReport
+function Sync:Status(now)
+    local report = { kinds = {}, kindOrder = {}, scheduled = {}, peersHeard = 0, peersDiffering = 0, lastHelloAt = self.lastHelloAt }
+    for _, kind in ipairs(self.kindOrder) do
+        local kindStatus = { pending = 0, gaveUp = 0, oldestSeconds = 0 }
+        for sender, pull in pairs(self.pulls[kind.name] or {}) do
+            if kind.heldRevision(sender) < pull.revision then
+                if pull.gaveUp then
+                    kindStatus.gaveUp = kindStatus.gaveUp + 1
+                else
+                    kindStatus.pending = kindStatus.pending + 1
+                    kindStatus.oldestSeconds = math.max(kindStatus.oldestSeconds, now - (pull.firstAskedAt or pull.startedAt))
+                end
+            end
+        end
+        report.kinds[kind.name] = kindStatus
+        report.kindOrder[#report.kindOrder + 1] = kind.name
+    end
+    for _, pendingSend in ipairs(self.pending) do
+        if not pendingSend.cancelled then
+            local messageType = pendingSend.helloReplyTo and "HELLO" or (pendingSend.message and pendingSend.message.t) or "?"
+            report.scheduled[messageType] = (report.scheduled[messageType] or 0) + 1
+        end
+    end
+    for sender, entry in pairs(self.peerHellos or {}) do
+        if now - entry.at <= Sync.PEER_HELLO_SECONDS then
+            report.peersHeard = report.peersHeard + 1
+            if self:_peerDiffers(sender, entry) then report.peersDiffering = report.peersDiffering + 1 end
+        end
+    end
+    return report
 end

@@ -1,3 +1,25 @@
+# ProfessionShare 2.0.0
+
+Everyone in your guild needs to update to 2.0 at the same time. Members on an older version no longer see your
+recipes, orders and items, and you no longer see theirs, until they update. Both of you get a short notice in the chat
+when this happens.
+
+Why: ProfessionShare now sends everything over the guild channel and no longer whispers in the background. Those hidden
+whispers were behind most sync problems, such as members whose data never arrived or "No player named ... is
+currently playing" in the chat. The addon also sends far fewer messages, especially when someone logs in.
+
+New: a small round light next to the window title shows how the sync is doing. Green means everything is up to date,
+yellow means data is still on its way, red means something is stuck, grey means you are not in a guild. Hover it to
+see what is still left; click it to open the network log. You can hide it in the options under "Sync".
+
+New in the Recipes tab: a reagent that can itself be crafted has a + next to it. Click it to see what it is made from,
+as deep as your guild's recipes go, so you can decide whether to buy it or make it. With Auctionator installed, every
+reagent shows what the part you are missing costs, and small icons under the list show what your choice costs, what
+the reagents are worth, what the crafted item is worth and the difference. Hover an icon to see what it means. The
+recipe list also has two new columns: the crafted item's auction price and its vendor price.
+
+Recipe names and reagents of recipes that only offline members know may show as numbers until one of them logs in.
+
 # ProfessionShare 1.10.1
 
 When a guild member logged out right after logging in, for example a bank character that only picks up its mail,

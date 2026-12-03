@@ -106,7 +106,7 @@ return {
     ["recipe table keeps its API on top of ColumnTable"] = function(harness)
         local addon = fresh(harness)
         local RecipeTable = addon.RecipeTable
-        harness.equal(#RecipeTable.OPTIONAL_KEYS, 5); harness.equal(RecipeTable.ColumnLabel("itemLevel"), "Item level")
+        harness.equal(#RecipeTable.OPTIONAL_KEYS, 7); harness.equal(RecipeTable.ColumnLabel("itemLevel"), "Item level")
         local ui = { recipeColumns = { skill = false } }
         harness.equal(RecipeTable.ColumnShown(ui, "skill"), false); harness.equal(RecipeTable.ColumnShown(ui, "name"), true)
         local rows = { { name = "x", recipeID = 10, itemLevel = 5 }, { name = "x", recipeID = 9, itemLevel = 5 } }
