@@ -1,6 +1,6 @@
 # 067 Whisper cleanup run: spec
 
-- Status: planned
+- Status: in-progress
 - Created: 2026-12-01
 - Target version: the first ProfessionShare and GuildGames releases after both guild-only cuts (no protocol change)
 - Owner: claude
@@ -42,7 +42,7 @@ LibGuildSync for other users of the library.
 - No other refactors (unrelated dead code is listed in log.md as a NOTE, not removed).
 
 ## Tasks
-- [ ] T1 (S): inventory (R1) in log.md, reviewed by the user before deleting.
+- [ ] T1 (S): inventory (R1) in log.md, reviewed by the user before deleting. (list written; review open)
 - [ ] T2 (M): ProfessionShare removals and renames (R2, R4). Verify: suite green, source test.
 - [ ] T3 (M): GuildGames removals and renames (R2, R4). Verify: suite green, source test.
 - [ ] T4 (S): source tests extended to comments and locale strings (R3). Verify: offline.
