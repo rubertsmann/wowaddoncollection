@@ -46,4 +46,4 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 065 | Guild-only sync and sync status button | verifying | 2.0.0 (protocol 3.0, hard cut; released 2026-12-03) | - | [065-guild-only-sync-and-sync-status-button](065-guild-only-sync-and-sync-status-button/spec.md) |
 | 067 | Whisper cleanup run | verifying | after 065 and guildgames 066 (no protocol change) | - | [067-whisper-cleanup-run](067-whisper-cleanup-run/spec.md) |
 | 068 | Reagent cost tree in the Recipes tab | verifying | 2.0.0 (UI only; protocol and schema unchanged) | - | [068-reagent-cost-tree-in-the-recipes-tab](068-reagent-cost-tree-in-the-recipes-tab/spec.md) |
-| 069 | Recipe discovery | done | 2.1.0 (protocol 3.1, schema unchanged; rest accepted by the user, see verify.md) | - | [069-recipe-discovery](069-recipe-discovery/spec.md) |
+| 069 | Recipe discovery | done | 2.1.0 (protocol 3.1, schema unchanged; rest accepted by the user, see verify.md) | 6e37f39 | [069-recipe-discovery](069-recipe-discovery/spec.md) |

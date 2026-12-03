@@ -167,3 +167,10 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: every row is OFFLINE, IN-GAME or accepted; the feature can be set done once it is committed.
 - Evidence: verify.md Accepted gaps; "496 passed, 0 failed"
 - Next: commit when the user asks; then status done with the commit hash in features/INDEX.md and spec.md.
+
+## 2026-12-03 22:07 | DONE | released in 2.1.0
+- Did: release commit 6e37f39, tag professionshare/v2.1.0 pushed, zip dist/ProfessionShare-2.1.0.zip, CurseForge
+  file 10021254.
+- Result: status done.
+- Evidence: "496 passed, 0 failed"; upload "file id 10021254"
+- Next: the next dataset version from the guild's found records (tools/recipe-dataset.lua).
