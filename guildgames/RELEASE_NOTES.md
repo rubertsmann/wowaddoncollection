@@ -1,3 +1,18 @@
+# GuildGames 1.0.0
+
+GuildGames now talks to your guild only over the guild channel, with no more hidden whispers between players. Members
+who just logged out no longer cause "No player named ... is currently playing" messages, and one answer on the guild
+channel now reaches everyone who is behind.
+
+Everyone in the guild has to update: GuildGames 1.0 and older versions can no longer exchange results, and both sides
+show a notice once. Your own games, gold, items and companions are not affected.
+
+An arena challenge that is still open when you update gets its stake back after it expires (two days at most). If the
+other player had already accepted it, the fight still counts once they update, and the refund is taken back.
+
+Team setup and the caught list now show each companion's TLevel (level, rarity and hearts together) instead of the
+ability and the plain level.
+
 # GuildGames 0.19.0
 
 Every character now has its own GuildGames: its own money pool, items, companions, arena fights, weekly payout,

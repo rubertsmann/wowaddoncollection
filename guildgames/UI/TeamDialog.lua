@@ -64,8 +64,8 @@ local function fillRosterRow(row, entry)
     row.slot:SetText(slot and ("|cffffd100" .. slot .. "|r") or "")
     local fighter = entry.fighter
     addon.UI.Widgets.FitText(row.name, addon.Utility.Escape(addon.AzeCaught.ShownName(fighter)) .. (entry.active and " |cff66ff66*|r" or ""), 0.8)
-    row.info:SetText(("|cff999999%s%d %s|r %d/%d/%d/%d"):format(Text["Lv"], fighter.al, addon.ArenaView.ABILITY_NAME[fighter.ab] or "",
-        fighter.atk, fighter.def, fighter.spd, fighter.vit))
+    addon.UI.Widgets.FitText(row.info, ("|cff999999%s%d|r |cffffd060%s %d|r %d/%d/%d/%d"):format(Text["Lv"], fighter.al, Text["TLevel"],
+        fighter.tl or 0, fighter.atk, fighter.def, fighter.spd, fighter.vit), 0.8)
 end
 
 -- The tooltip title of a fighter (mine or a peer's): the nickname when it has one, then its species from the NPC id.

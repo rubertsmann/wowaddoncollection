@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0 (2026-12-03, protocol 2.0, schema 4, LibGuildSync MINOR 8)
+- Guild-only sync (feature 066): every message goes on the guild channel, nothing is whispered and a whisper is rejected (LibGuildSync `guildOnly`). Protocol 2.0, a hard cut: 0.x and 1.0 members do not sync with each other and both see the update notice. Records and saved data are unchanged (schema 4). An arena stake open at the cut comes back after the challenge expires (48 h) and an accept that turns up later still counts once (test).
+- LibGuildSync MINOR 6 -> 8: the guild-only option (above), and the "No player named ... is currently playing" chat notice after addon whispers goes to the debug log (B010 of ProfessionShare, MINOR 7).
+- Team setup and the caught list show each companion's TLevel (feature 059): the team roster rows show it instead of the ability, the caught rows instead of the NPC level.
+
 ## 0.19.0 (2026-11-29, protocol 1.10, schema 4, LibGuildSync MINOR 6)
 - Every character now has its own GuildGames data (feature 060): money pool, items, companions, arena fights, the Final Trap gift, the weekly payout and both Dash games. Before, the shop, food and items were shared by the whole account while casino results counted per character, so gold seemed to vanish or appear when you switched characters (B008). The rope icon, reminder and verbose settings stay shared by the account. After the update, the first character you log in takes over the data saved so far; your other characters start fresh with 20g. An open arena fight or a pending stake stays with the character that made it. Saved data schema 4.
 - Fixed: open arena challenges, answers, bets and counter offers (and their paid wagers) could all be wiped by a /reload after switching characters (B009).

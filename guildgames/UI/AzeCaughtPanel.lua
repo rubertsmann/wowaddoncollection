@@ -28,7 +28,7 @@ local CARE_ICONS = { feed = "Interface\\Icons\\INV_Misc_Food_15", water = "Inter
 -- the history badges under the preview model and their icons (rows and hover panel use the same ones)
 local HISTORY_ICONS = { seen = "Interface\\Icons\\INV_Misc_Spyglass_03", kills = "Interface\\Icons\\Ability_DualWield",
     caught = "Interface\\Icons\\Ability_Ensnare", last = "Interface\\Icons\\INV_Misc_PocketWatch_01",
-    first = "Interface\\Icons\\INV_Misc_Map_01" }
+    first = "Interface\\Icons\\INV_Misc_Map_01", tlevel = "Interface\\Icons\\Ability_Hunter_BeastTraining" }
 local HISTORY_COLOR = { seen = { 0.55, 0.75, 1 }, kills = { 1, 0.42, 0.35 }, caught = { 1, 0.82, 0.2 }, last = { 0.85, 0.85, 0.85 } }
 local BADGE_SIZE, BADGE_GAP = 24, 2
 Panel.HISTORY_ICONS = HISTORY_ICONS
@@ -647,8 +647,8 @@ local function fillCollectionRow(row, entry)
     addon.UI.Widgets.FitText(row.name, "|cff" .. color .. entry.name .. "|r", 0.85)
     if Panel.state.section == "seen" then   -- how often seen, then the level
         row.info:SetText(inlineIcon("seen", 11) .. "|cff88bbff" .. entry.history.seen .. "|r |cffaaaaaa" .. entry.lvl .. "|r")
-    else   -- arena level, then the NPC level
-        row.info:SetText("|cffffd100A" .. (entry.arenaLevel or 1) .. "|r |cffaaaaaa" .. entry.lvl .. "|r")
+    else   -- arena level, then the TLevel (NPC level + rarity + hearts)
+        row.info:SetText("|cffffd100A" .. (entry.arenaLevel or 1) .. "|r " .. inlineIcon("tlevel", 11) .. "|cffffd060" .. (entry.tlevel or entry.lvl) .. "|r")
     end
 end
 

@@ -5,13 +5,13 @@ local addonName, addon = ...
 -- The build flag and every name derived from it (PREFIX "GGames"/"GGamesDev", /gg or /ggd, SavedVariables, frames) come
 -- from LibGuildSync-1.0 Addon.Setup (LibGuildSync/Addon.lua). The fallback version only matters for the offline tests.
 LibStub("LibGuildSync-1.0").Addon.Setup(addon, addonName,
-    { name = "GuildGames", prefix = "GGames", command = "gg", fallbackVersion = "0.19.0", color = "ffcc33" })
+    { name = "GuildGames", prefix = "GGames", command = "gg", fallbackVersion = "1.0.0", color = "ffcc33" })
 
 -- Wire protocol (docs/protocol.md): MAJOR must match exactly between peers, MINOR may differ (additive changes only).
 ---@type integer
-addon.PROTOCOL_MAJOR = 1
+addon.PROTOCOL_MAJOR = 2   -- 2: guild-only sync (every message on GUILD, WHISPER rejected); 1.x peers cannot sync
 ---@type integer
-addon.PROTOCOL_MINOR = 10   -- 1.1: the optional "caught" record section; 1.2: "arena"; 1.3: arena counter offers; 1.4: "runner"; 1.5: item marks; 1.6: arena teams of 3 and the version in the arena section; 1.7: own wagers (an.wg), the pot (bets without odds), the companion count (caught.rc), companion nicknames (caught.c.nk, fighter nk); 1.8: the fighter TLevel (fighter tl); 1.9: the survivor section "tower" (percent payouts); 1.10: the Survivor Dash sections "lanes" and "dash"
+addon.PROTOCOL_MINOR = 0   -- 2.0 carries every record section of 1.10 (docs/protocol.md lists them)
 ---@type integer alias: the major is what the payload "v" field carries
 addon.PROTOCOL = addon.PROTOCOL_MAJOR
 

@@ -1,11 +1,12 @@
 local addonName, addon = ...
 
--- GuildGames' protocol on the LibGuildSync-1.0 record-pull engine (LibGuildSync/Sync.lua: HELLO revisions, pulls by
--- whisper with GUILD retries, give-up reset, GUILD answer dedup, asked-name answers, login replies). Pure: all I/O goes
--- through `environment`, so it is testable offline.
+-- GuildGames' protocol on the LibGuildSync-1.0 record-pull engine in guild-only mode (LibGuildSync/Sync.lua: HELLO
+-- revisions, pulls with retries, give-up reset, answer dedup, coalesced login replies). Pure: all I/O goes through
+-- `environment`, so it is testable offline.
+-- Protocol 2: every message goes on GUILD; nothing is whispered, and a WHISPER is rejected by the gate.
 -- Messages (prefix addon.PREFIX, every message carries v = addon.PROTOCOL and a type t). The names are the WIRE FORMAT:
---   HELLO {grev?, login?}   broadcast (GUILD) or reply (WHISPER): the revision of my game record (left out while I have none)
---   WANTG {names, via?}     "send me your game record"; only the sender's own name is honoured
+--   HELLO {grev?, login?}   the revision of my game record (left out while I have none)
+--   WANTG {names}           "send me your game record"; only the sender's own name is honoured
 --   GAMES {games}           a character's game record (Core/Data/Games.lua); only its author may send it
 ---@class SyncModule
 local Sync = {}
@@ -29,6 +30,7 @@ function Sync.New(environment)
     environment.horizon = environment.horizon or addon.Store.Horizon
     environment.log = environment.log or addon.Log
     environment.trace = environment.trace or addon.Trace
+    environment.guildOnly = true
     local Games = addon.Games
     local sync = library.Sync.New(environment)
     sync.wantedGames = sync:AddRecordKind({

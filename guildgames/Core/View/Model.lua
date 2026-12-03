@@ -386,7 +386,7 @@ function Model.BuildRosterRows(roster, collection, active)
                 species = escape(entry.n), nicknamed = addon.AzeCaught.HasNickname(companion), caughtAt = caughtAt, caughtMap = caughtMap,
                 lvl = entry.lvl, cls = entry.cls, caught = 1, active = companion == active, seen = entry.seen,
                 disp = addon.Utility.SafeInteger(companion.disp, 1, addon.AzeCaught.MAXIMUM_ID) or entry.disp,
-                hearts = companion.hearts or 0, arenaLevel = addon.Arena.Level(progress.xp or 0), history = addon.AzeCaught.History(entry) }
+                hearts = companion.hearts or 0, tlevel = addon.AzeCaught.CompanionLevel(companion), arenaLevel = addon.Arena.Level(progress.xp or 0), history = addon.AzeCaught.History(entry) }
         end
     end
     return rows

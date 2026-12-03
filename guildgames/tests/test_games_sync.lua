@@ -27,7 +27,7 @@ local function pump(bus, drop)
         bus.log[#bus.log + 1] = item
         local wire = bus.peers[item.from].addon.Codec.Encode(item.msg)
         for name, p in pairs(bus.peers) do
-            local to = (item.dist == "GUILD" and name ~= item.from) or (item.dist == "WHISPER" and name == item.target)
+            local to = item.dist == "GUILD" and name ~= item.from
             if to and not (drop and drop(item)) then p.sync:OnMessage(assert(p.addon.Codec.Decode(wire)), item.from) end
         end
     end
@@ -52,7 +52,7 @@ local function flip(p, harness, stake, random)
 end
 
 return {
-    ["games sync: HELLO(grev) -> WANTG whisper -> GAMES stores the record and reports 'games'"] = function(harness)
+    ["games sync: HELLO(grev) -> WANTG on GUILD -> GAMES stores the record and reports 'games'"] = function(harness)
         harness.clock = BIG
         local bus = newBus()
         local a, b = peer(harness, bus, "A-R", 1), peer(harness, bus, "B-R", 2)
@@ -61,7 +61,8 @@ return {
         harness.equal(bus.queue[1].msg.grev, a.addon.Games.Get("A-R").rev)
         pump(bus); advance(harness, bus, 5)
         local wants = sent(bus, "WANTG")
-        harness.equal(#wants, 1); harness.equal(wants[1].dist, "WHISPER"); harness.equal(wants[1].target, "A-R")
+        harness.equal(#wants, 1); harness.equal(wants[1].dist, "GUILD"); harness.equal(wants[1].target, nil)
+        harness.equal(wants[1].msg.names[1], "A-R"); harness.equal(wants[1].msg.via, nil)
         local got = b.addon.Games.Get("A-R")
         harness.truthy(got); harness.equal(got.total.won, 250); harness.equal(got.recent[1].c, 250)
         harness.equal(b.changes[#b.changes], "games")
@@ -70,18 +71,22 @@ return {
         harness.equal(#sent(bus, "WANTG"), 1)
     end,
 
-    ["games sync: an unanswered whisper is retried on GUILD with via and answered on GUILD"] = function(harness)
+    ["games sync: a lost answer is asked for again on GUILD; one GUILD answer serves everyone"] = function(harness)
         harness.clock = BIG
         local bus = newBus()
         local a, b, c = peer(harness, bus, "A-R", 1), peer(harness, bus, "B-R", 2), peer(harness, bus, "C-R", 3)
         flip(a, harness, 10)
-        local function dropWhispers(item) return item.dist == "WHISPER" end
-        a.sync:Hello(false); pump(bus, dropWhispers)
-        advance(harness, bus, 50, dropWhispers)
-        local guildWants = {}
-        for _, item in ipairs(sent(bus, "WANTG")) do if item.dist == "GUILD" then guildWants[#guildWants + 1] = item end end
-        harness.truthy(#guildWants >= 1); harness.equal(guildWants[1].msg.via, "GUILD")
-        harness.truthy(b.addon.Games.Get("A-R"), "B got it on GUILD"); harness.truthy(c.addon.Games.Get("A-R"), "C got it too")
+        local answersSeen = 0
+        local function dropFirstAnswer(item)
+            if item.msg.t ~= "GAMES" then return false end
+            answersSeen = answersSeen + 1
+            return answersSeen == 1
+        end
+        a.sync:Hello(false); pump(bus, dropFirstAnswer)
+        advance(harness, bus, 300, dropFirstAnswer)
+        for _, item in ipairs(bus.log) do harness.equal(item.dist, "GUILD", item.msg.t .. " not on GUILD") end
+        harness.truthy(#sent(bus, "WANTG") >= 2, "asked again after the lost answer")
+        harness.truthy(b.addon.Games.Get("A-R"), "B got it"); harness.truthy(c.addon.Games.Get("A-R"), "C got it too")
     end,
 
     ["games sync: forged, broken and older GAMES are refused; invalid grev is noted (RF1)"] = function(harness)
@@ -127,7 +132,7 @@ return {
         a.sync:OnMessage({ t = "WANTG", v = P, names = { "A-R" } }, "B-R")
         advance(harness, bus, 3)
         local answers = sent(bus, "GAMES")
-        harness.equal(#answers, 1); harness.equal(answers[1].msg.games.name, "A-R"); harness.equal(answers[1].dist, "WHISPER")
+        harness.equal(#answers, 1); harness.equal(answers[1].msg.games.name, "A-R"); harness.equal(answers[1].dist, "GUILD")
     end,
 
     ["games sync: flip spam is announced by coalesced HELLOs, at most one per 30 s (RF5)"] = function(harness)

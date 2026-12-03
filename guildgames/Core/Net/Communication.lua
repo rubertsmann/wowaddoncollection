@@ -3,6 +3,7 @@ local addonName, addon = ...
 -- Transport: a LibGuildSync-1.0 Channel for addon.PREFIX (LibGuildSync/Channel.lua: chunking, the send bucket shared with
 -- ProfessionShare and every other addon that embeds the library, reassembly, the guild gate, echo/realm learning, HELLO
 -- coalescing, roster and identity check, the minute ticker). Not in a guild -> inactive (no sends, no errors).
+-- Guild-only: every message goes on GUILD, and the gate rejects every WHISPER.
 -- The channel IS this module: Communication.Send, .OnAddonMessage, .RequestHelloSoon, .roster, .sync, ...
 
 local Text = addon.Text
@@ -17,6 +18,7 @@ local Communication = LibStub("LibGuildSync-1.0").Channel.New({
     trace = addon.Trace,
     me = me,
     version = addon.VERSION,
+    guildOnly = true,
     priorityTypes = { HELLO = true, WANTG = true },
     replaceableTypes = { GAMES = true },   -- a newer games record to the same member replaces one still waiting
     guild = function() return addon.Api end,

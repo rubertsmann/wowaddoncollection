@@ -1,24 +1,27 @@
 # GuildGames wire protocol and stored data
 
-Protocol **1.10**, schema **3** (1.10 since the Survivor Dash sections; 1.9 since the survivor `tower` section; 1.6 to 1.8 arena changes (see `Core/Base/Init.lua`); 1.5 since the item marks; 1.4 since the runner section; 1.3 since arena counter offers; 1.2 since the companion arena, 0.3.0; 1.1 since 0.2.0; 0.1.0 was protocol 1.0, schema 1). Source of truth in code: `Core/Base/Init.lua` (versions, prefix), `Core/Net/Sync.lua`
+Protocol **2.0**, schema **4** (2.0 since the guild-only sync, GuildGames 1.0.0: every message on GUILD, WHISPER rejected, 1.x peers cannot sync; it carries every record section of 1.10. 1.10 since the Survivor Dash sections; 1.9 since the survivor `tower` section; 1.6 to 1.8 arena changes (see `Core/Base/Init.lua`); 1.5 since the item marks; 1.4 since the runner section; 1.3 since arena counter offers; 1.2 since the companion arena, 0.3.0; 1.1 since 0.2.0; 0.1.0 was protocol 1.0, schema 1). Source of truth in code: `Core/Base/Init.lua` (versions, prefix), `Core/Net/Sync.lua`
 (messages), `Core/Data/Games.lua` (record, validation), `Core/Data/Store.lua` (schema). The transport, chunk header, compatibility
 rules, guild gate and record-pull engine are LibGuildSync-1.0's (`Libs/LibGuildSync`, documented in the libguildsync repo).
 Tests: `tests/test_games_sync.lua`, `tests/test_games.lua`, `tests/test_store_and_locale.lua`.
 
 ## 1. Transport
-- Addon-message prefix `GGames` (dev build `GGamesDev`), channels `GUILD` and `WHISPER` only, guild members only.
-- Chunk header `<major>.<minor>|<id>|<idx>|<total>|<part>` (`1.0|...`). The payload carries `v = 1`. A peer with another
+- Addon-message prefix `GGames` (dev build `GGamesDev`), channel `GUILD` only (protocol 2.0: the channel is built with
+  LibGuildSync's `guildOnly`, nothing is whispered and an inbound `WHISPER` is rejected), guild members only. Until protocol
+  1.x, pulls, answers and login replies went by whisper.
+- Chunk header `<major>.<minor>|<id>|<idx>|<total>|<part>` (`2.0|...`). The payload carries `v = 2`. A peer with another
   major is dropped before anything is buffered, with one notice per session.
 - The send budget (burst 5, 0.9 per second) is **shared** with every other addon that embeds LibGuildSync (ProfessionShare).
 
 ## 2. Messages
 The names are kept from TalentShare 0.6.0 (protocol 2.3), where the games started. They now run on their own prefix and
 protocol, so ProfessionShare and GuildGames never read each other's messages.
-- `HELLO {grev?, login?}`: broadcast on GUILD (a whispered reply to a `login` HELLO). `grev` = my record's `rev`, left out
-  while I have no record.
-- `WANTG {names, via?}`: "send me your record". Whisper first, repeated on GUILD with `via = "GUILD"` after 45 and 90 s,
-  given up after 180 s and restarted by the owner's next HELLO a minute later. Only the receiver's own name is answered.
-- `GAMES {games}`: the record. It is accepted only from its author (canonical name equal to the sender) and only when it
+- `HELLO {grev?, login?}`: on GUILD. A `login` HELLO is answered by one coalesced GUILD HELLO, skipped when mine went out
+  in the last 30 s. `grev` = my record's `rev`, left out while I have no record.
+- `WANTG {names}`: "send me your record", on GUILD, repeated after 45 and 90 s, given up after 180 s and restarted by the
+  owner's next HELLO a minute later. Only the receiver's own name is answered. (Until 1.x: whisper first, `via`.)
+- `GAMES {games}`: the record, on GUILD, at most once per version per minute (every member behind reads the same answer).
+  It is accepted only from its author (canonical name equal to the sender) and only when it
   is newer than the held one.
 - Announce: a play sends a coalesced HELLO, at once when the last one is 30 s old, otherwise one when the 30 s are over.
   Every 15 minutes an anti-entropy HELLO goes out.

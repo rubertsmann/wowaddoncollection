@@ -426,6 +426,29 @@ return {
         harness.equal(A.Arena.State().w + A.Arena.State().l, 1)
     end,
 
+    ["arena: a stake open across a sync cut (the opponent's records stop) is refunded once; a late accept still counts once"] = function(harness)
+        local players = { ["A-R"] = player(harness, "A-R", 100), ["B-R"] = player(harness, "B-R", 200) }
+        local A, B = players["A-R"], players["B-R"]
+        local wager = 15000
+        local startA, startB = balance(A, "A-R"), balance(B, "B-R")
+        local id = assert(A.Arena.Challenge(recordsFor(players, "A-R"), "A-R", "B-R", wager, NOW))
+        local frozenB = recordsFor(players, "A-R")["B-R"]   -- the last record of B that A got before the cut
+        assert(B.Arena.Answer(recordsFor(players, "B-R"), "B-R", id, true, NOW + 60))   -- B accepts on the old version
+        harness.equal(balance(B, "B-R"), startB - wager, "B's stake is taken")
+        local expired = NOW + A.Arena.CHALLENGE_TTL + A.Arena.ANSWER_GRACE + 10
+        for _ = 1, 3 do A.Arena.Settle({ ["B-R"] = frozenB }, "A-R", expired) end
+        harness.equal(balance(A, "A-R"), startA, "A gets the stake back once")
+        -- B updates: the accept from before the expiry arrives, the fight counts and the refund is undone
+        local later = expired + 3600
+        A.Arena.MarkWatched(id, later); B.Arena.MarkWatched(id, later)
+        for _ = 1, 3 do
+            A.Arena.Settle(recordsFor(players, "A-R"), "A-R", later)
+            B.Arena.Settle(recordsFor(players, "B-R"), "B-R", later)
+        end
+        harness.equal(balance(A, "A-R") + balance(B, "B-R"), startA + startB, "nothing created or lost")
+        harness.equal(A.Arena.State().w + A.Arena.State().l, 1, "one fight counted")
+    end,
+
     ["arena: an unwatched fight settles by itself after REVEAL_AFTER; watched state survives a reload"] = function(harness)
         local players = { ["A-R"] = player(harness, "A-R", 100), ["B-R"] = player(harness, "B-R", 200) }
         local A, B = players["A-R"], players["B-R"]

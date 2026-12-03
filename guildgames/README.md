@@ -147,7 +147,8 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
 ## How it syncs
 Every guild member running GuildGames shares one record of results (copper amounts, the last 4 weeks and the 20 latest
 plays per game). A play is decided and **stored before** the animation runs, and is then announced with a coalesced
-HELLO (at most one every 30 s). Peers pull the record by whisper and fall back to the guild channel. Only the
+HELLO (at most one every 30 s). Everything goes over the guild channel: peers ask for the record there and one answer
+serves every member who is behind (since 1.0.0; GuildGames 0.x cannot sync with 1.0 and later). Only the
 author of a record can send it, and every record is validated (shape, bounds, internal consistency). Results are
 self-reported, so the guild has to trust its members.
 

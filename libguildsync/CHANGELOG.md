@@ -1,12 +1,12 @@
 # Changelog
 
-## MINOR 8 (2026-12-03, ProfessionShare 2.0.0)
+## MINOR 8 (2026-12-03, ProfessionShare 2.0.0, GuildGames 1.0.0)
 - Option `guildOnly` (Channel option and Sync environment field, off by default): every request, retry, answer and
   login reply goes on GUILD; requests carry only the canonical name (no `via`, no asked-name copies, no realm
   learning); the gate (`Guard.Accept(channel, sender, roster, guildOnly)`) rejects every WHISPER (trace "whisper: not
   used in guild-only sync"); the channel drops sends for other chat channels. Login replies in this mode: my HELLO on
   GUILD after 0-10 s, skipped when a HELLO of mine already went out after the login, deferred to the end of the 30 s
-  interval otherwise. Addons without the option (GuildGames) are unchanged.
+  interval otherwise. Addons without the option are unchanged (GuildGames uses it since 1.0.0).
 - Pending sends can be `cancelled` (dropped at their due time) - used by an addon to drop a send someone else made.
 - Status for a display: `Channel.Status(channel, now)` / `channel.Status()` (queue, answers, estimate, oldest queued,
   in-flight transfers, last HELLO/heard, failures with time, rejected, peers on another major) and `Sync:Status(now)`

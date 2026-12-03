@@ -260,6 +260,7 @@ return {
         harness.truthy(rows[1].nicknamed, "nicknamed")
         harness.equal(rows[1].caughtAt, NOW)
         harness.equal(rows[1].caughtMap, 1429)
+        harness.equal(rows[1].tlevel, AzeCaught.CompanionLevel(AzeCaught.Roster()[1]))
     end,
 
     ["guild rows: a peer's nickname shows, the species comes from the NPC id; both escaped"] = function(harness)
