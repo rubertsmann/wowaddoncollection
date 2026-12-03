@@ -48,13 +48,20 @@ shared crafting-order board.
   professions, or all.
 * **Find recipes by what they make** – profession dropdown, category checkboxes (head, chest, food, ...) and a free-text
   search that also matches item effects and stats ("intellect", "agility").
-* **Misc Items tab** – a dropdown switches between four lists, each a table with its own columns (choose them in the
+* **Recipes nobody knows yet** – "Not learned" (in the "Show" menu next to "Mine only", off by default) adds the recipes known to exist on
+  Forever that nobody in the guild (or, with "Mine only", you in your professions) has learned, greyed out; the detail
+  panel says where to learn them: trainer or vendor with place and skill, recipe item, or "learned elsewhere".
+  Trainers, recipe vendors, recipe items in your bags and recipes you learn are read automatically; only what nobody
+  knew yet is shared with the guild. `/ps recipes` shows the client recipe list the addon reads once in the background.
+* **Misc Items tab** – a dropdown switches between several lists, each a table with its own columns (choose them in the
   "Columns" menu, click a column title to sort):
   * **Recipe items** – tradeable recipe items (patterns, plans, formulas such as "Recipe: Savory Deviate Delight") that
   guild members hold in bags, bank, reagent bank, mail, guild bank or auctions, listed automatically so nobody sells
   them elsewhere unknowingly. Anyone can call **dibs** (several players can; all are listed, oldest first; press again
   to take yours back); the owner decides and hands the item over manually. "Remove from my list" hides an offer
   locally until its owner's list changes.
+  * **Found recipes** – where guild members found recipes (trainer, vendor, recipe item, learned elsewhere), newest
+    first, with the place and who found it; select a row for every known way to learn that recipe.
   * **Keys** – which guild members hold which dungeon key (Scarlet Key, Key to the City, Skeleton Key, Shadowforge Key,
     Seal of Ascension, Dalaran sewer key, ...), read from bags, key ring and bank. Every main key is listed, also when
     nobody holds it yet (greyed out, 0 holders). Click the icon to whisper a holder.
@@ -103,6 +110,7 @@ after `package.ps1` (settings in `tools/curseforge.json`; token in `$env:CF_API_
 ## Use
 
 `/ps` (or the minimap button) opens the window. Click each profession icon at the top right of the Recipes tab once so the recipes are read.
+`/ps recipes` (the recipe list read from the game and the found recipe sources; `/ps recipes rescan` reads it again),
 `/ps offers` (what the item scan sees; `/ps offers scan` forces a scan), `/ps access` (keys and attunements the scan sees; `/ps access scan` stores them), `/ps rep` (faction standings the scan sees; `/ps rep scan` shares them now), `/ps drops` (recipe drop alert switches), `/ps scan`, `/ps dump`, `/ps chars`, `/ps comm`, `/ps hello`, `/ps debug [n]`, `/ps version`,
 `/ps export` (diagnostic report to copy for the addon author; also the **Debug** tab, which the live build shows after `/ps debug`), `/ps trace [n] [problems]`, `/ps ident`,
 `/ps locale <code>|auto` (UI language, then `/reload`), `/ps i18n` (what the client reports),

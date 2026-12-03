@@ -1349,6 +1349,39 @@ if addon.IS_DEVELOPMENT_BUILD and CreateFrame then
     end)
 end
 
+------------------------------------------------------------------ recipe discovery state (Probes section)
+
+-- Recipe discovery side by side: per profession the recipe index, the dataset, the found facts and what members know
+-- (Discovery.Compare), the index read, and the readers' session state. Printed, and kept in devChecks.discovery.
+function DevProbe.DiscoveryReport()
+    local Discovery, RecipeIndex = addon.Discovery, addon.RecipeIndex
+    local status = RecipeIndex.Status()
+    local report = { at = timestamp(), index = { count = status.count, complete = status.complete, build = status.build,
+        nextID = status.nextID, running = addon.RecipeIndexScan and addon.RecipeIndexScan.running or false },
+        datasetVersion = addon.RecipeDataset.version, rows = Discovery.Compare(addon.Store) }
+    addon.Print(("recipe index: %d recipes, %s, build %s; dataset version %d"):format(status.count,
+        report.index.running and ("reading at id " .. tostring(status.nextID)) or (status.complete and "complete" or "not read"),
+        tostring(status.build), report.datasetVersion))
+    addon.Print("  profession: index / dataset / found / known / proven / not learned / unproven / new in found")
+    for _, row in ipairs(report.rows) do
+        local label = type(row.profession) == "number" and addon.Names.Profession(row.profession) or tostring(row.profession)
+        addon.Print(("  %s: %d / %d / %d / %d / %d / %d / %d / %d"):format(label, row.index, row.dataset, row.found, row.known,
+            row.proven, row.notLearned, row.unproven, #row.newInFound))
+    end
+    local readers = addon.DiscoveryReaders
+    if readers then
+        local npcCount, itemCount, matched = 0, 0, 0
+        for _ in pairs(readers.seenNpcs) do npcCount = npcCount + 1 end
+        for _, recipeID in pairs(readers.itemRecipes) do itemCount = itemCount + 1; if recipeID then matched = matched + 1 end end
+        report.readers = { npcs = npcCount, items = itemCount, matched = matched, itemRecipes = readers.itemRecipes }
+        addon.Print(("  readers this session: %d npcs read, %d recipe items looked up, %d matched a recipe"):format(npcCount, itemCount, matched))
+    end
+    local recordCount, factCount = Discovery.Counts()
+    addon.Print(("  found: %d facts from %d members; /reload writes devChecks.discovery"):format(factCount, recordCount))
+    devTable("devChecks").discovery = report
+    return report
+end
+
 ------------------------------------------------------------------ the Dev tools menu and /psd fake
 
 ---@class DevEntry
@@ -1492,6 +1525,7 @@ DevProbe.ENTRIES = {
     { key = "lootother", section = "Triggers", label = "Recipe loot (other player)", run = function(arguments) DevProbe.SimulateRecipeLoot("other", arguments[1]) end },
     { key = "dropin", section = "Triggers", label = "Recipe drop from a member", run = function(arguments) DevProbe.SimulateIncomingDrop(arguments[1]) end },
     { key = "dropmine", section = "Triggers", label = "Answers to my recipe drop", run = function(arguments) DevProbe.SimulateMyDropAnswers(arguments[1]) end },
+    { key = "discovery", section = "Probes", label = "Recipe discovery: index, dataset, found facts and members side by side (/psd discovery)", run = function() DevProbe.DiscoveryReport() end },
     { key = "recipes", section = "Probes", label = "Recipes in my bags", run = function(arguments) DevProbe.RecipeProbe(arguments) end },
     { key = "keyprobe", section = "Probes", label = "Keys and attunements", run = function(arguments) DevProbe.KeyProbe(arguments) end },
     { key = "keyscan", section = "Probes", label = "All keys in the item data", run = function(arguments) DevProbe.KeyScan(arguments[1]) end },
@@ -1547,6 +1581,7 @@ if addon.IS_DEVELOPMENT_BUILD then
     addon.SlashCommands.itemprobe = function(arguments) DevProbe.Run(numbersIn(arguments)) end
     addon.SlashCommands.keyprobe = function(arguments) DevProbe.KeyProbe(numbersIn(arguments)) end
     addon.SlashCommands.keyscan = function(arguments) DevProbe.KeyScan(numbersIn(arguments)[1]) end
+    addon.SlashCommands.discovery = function() DevProbe.DiscoveryReport() end
     -- older names of the same entries
     addon.SlashCommands.fakerequest = function() DevProbe.RunEntry("request") end
     addon.SlashCommands.fakeenchanter = function() DevProbe.RunEntry("enchanter") end

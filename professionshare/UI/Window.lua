@@ -41,6 +41,7 @@ local windowState = {
     professionIndex = 0,           -- 0 = all, else index into the professions list ({ key, name })
     text = "",
     mineOnly = false,
+    notLearned = false,            -- also the recipes nobody in scope knows (proven on Forever by the discovery data)
     categories = {},               -- checked category keys (Model.CategoryKey); empty = all
     selectedRecipe = nil,
     reagentsOpened = {},           -- recipe id -> { [reagent tree line key] = true }: the broken-down reagent lines (session only)
@@ -54,6 +55,7 @@ local windowState = {
     selectedKey = nil,             -- Misc Items, Keys mode: item id
     selectedAttunement = nil,      -- Misc Items, Attunements mode: attunement key
     selectedReputation = nil,      -- Misc Items, Reputation mode: row key (owner#factionID)
+    selectedFound = nil,           -- Misc Items, Found recipes mode: row key (finder#fact key)
     reputationFaction = nil,       -- Misc Items, Reputation mode: faction filter (nil = all)
     debugFilterIndex = 1,
     debugView = "trace",           -- "trace" (message log) | "names" (name check table)
@@ -321,7 +323,7 @@ local function currentRecipeFilter()
     if windowState.professionIndex > #choices then windowState.professionIndex = 0 end
     local selectedProfession = choices[windowState.professionIndex]
     return { profession = selectedProfession and selectedProfession.key, text = windowState.text, mineOnly = windowState.mineOnly,
-        me = me(), categories = windowState.categories }, selectedProfession, choices
+        notLearned = windowState.notLearned, me = me(), categories = windowState.categories }, selectedProfession, choices
 end
 
 local function refreshRecipes()
@@ -331,6 +333,9 @@ local function refreshRecipes()
     local selectedCategoryCount = addon.Utility.Count(windowState.categories)
     setDropdownText(mainFrame.categoryButton, selectedCategoryCount > 0
         and Format(Text["Category ({n})"], { n = selectedCategoryCount }) or Text["Category"])
+    local shownOptionCount = (windowState.mineOnly and 1 or 0) + (windowState.notLearned and 1 or 0)
+    setDropdownText(mainFrame.showButton, shownOptionCount > 0
+        and Format(Text["Show ({n})"], { n = shownOptionCount }) or Text["Show"])
     local recipeRows = addon.Model.BuildRecipeRows(addon.Store, filter, addon.Api.ItemName, itemLookups)
     RecipeTable.Sort(recipeRows, RecipeTable.GetSort(interfaceSettings()))
     itemInfoArrived = false
@@ -458,7 +463,7 @@ local function refreshDetail()
     detailPanel.title:SetText(recipeDetail and recipeDetail.name or Text["Select a recipe"])
     detailPanel.icon:SetTexture(recipeDetail and recipeDetail.icon or nil)
     -- the effect of a recipe without an item (enchant), one line under the title; full text in the tooltip
-    local catalogEntry = recipeID and addon.Store.GetRecipe(recipeID)
+    local catalogEntry = recipeID and addon.Model.RecipeDetails(addon.Store, recipeID)
     local effectText = recipeID and not (catalogEntry and catalogEntry.produces) and recipeEffectText(recipeID)
     detailPanel.effectText:SetText(effectText and addon.Utility.Escape(effectText) or "")
     detailPanel.reagentsLabel:SetShown(recipeDetail ~= nil)
@@ -476,10 +481,24 @@ local function refreshDetail()
             crafterLine:Hide()
         end
     end
-    detailPanel.moreCraftersText:SetText(recipeDetail and #recipeDetail.crafters > #detailPanel.crafterLines
-        and Format(Text["+{n} more"], { n = #recipeDetail.crafters - #detailPanel.crafterLines }) or "")
+    local nobodyKnows = recipeDetail ~= nil and #recipeDetail.crafters == 0
+    local moreText = recipeDetail and #recipeDetail.crafters > #detailPanel.crafterLines
+        and Format(Text["+{n} more"], { n = #recipeDetail.crafters - #detailPanel.crafterLines }) or ""
+    if nobodyKnows then
+        local sourceLines = addon.Model.RecipeSourceLines(addon.Store, recipeID, addon.Api.ItemName, addon.Api.MapName)
+        moreText = Text["Nobody in the guild knows this recipe."]
+        if #sourceLines > 0 then
+            moreText = moreText .. "\n" .. Text["Learn it from:"] .. "\n" .. table.concat(sourceLines, "\n")
+        end
+    end
+    detailPanel.moreCraftersText:SetText(moreText)
+    detailPanel.moreCraftersText:ClearAllPoints()   -- no crafter lines: the note and the sources take their place
+    detailPanel.moreCraftersText:SetPoint("TOPLEFT", 0, nobodyKnows and -222 - 19 or -222 - 8 * 19)
     for _, requestWidget in ipairs({ detailPanel.quantityBox, detailPanel.noteBox, detailPanel.requestButton }) do
         requestWidget:SetShown(recipeDetail ~= nil)
+    end
+    if recipeDetail then
+        if nobodyKnows then detailPanel.requestButton:Disable() else detailPanel.requestButton:Enable() end
     end
 end
 
@@ -598,6 +617,7 @@ local function selectedMiscKey(mode)
     if mode == "keys" then return windowState.selectedKey end
     if mode == "attunements" then return windowState.selectedAttunement end
     if mode == "reputation" then return windowState.selectedReputation end
+    if mode == "found" then return windowState.selectedFound end
     return windowState.selectedOffer
 end
 
@@ -607,6 +627,7 @@ local function selectMiscRow(mode, rowKey)
     if mode == "keys" then windowState.selectedKey = rowKey
     elseif mode == "attunements" then windowState.selectedAttunement = rowKey
     elseif mode == "reputation" then windowState.selectedReputation = rowKey
+    elseif mode == "found" then windowState.selectedFound = rowKey
     else windowState.selectedOffer = rowKey end
 end
 
@@ -652,6 +673,11 @@ local function standingText(standing, text) return "|cff" .. (STANDING_COLOR[sta
 ---@param selectedRow table|nil
 ---@return string
 local function miscDetailText(mode, selectedRow)
+    if mode == "found" then
+        if not selectedRow then return Text["Select a row to see every known way to learn the recipe."] end
+        local sourceLines = addon.Model.RecipeSourceLines(addon.Store, selectedRow.recipeID, addon.Api.ItemName, addon.Api.MapName)
+        return Format(Text["{name}: {list}"], { name = selectedRow.name, list = table.concat(sourceLines, "; ") })
+    end
     if mode == "keys" then
         if not selectedRow then return Text["Select a key to see who holds it and where."] end
         local holderTexts = {}
@@ -697,6 +723,9 @@ local function miscEmptyText(mode)
         return Text["No dungeon keys known yet. They are listed automatically from the bags, key ring and bank of every guild member."]
     end
     if mode == "attunements" then return Text["Nothing to show."] end
+    if mode == "found" then
+        return Text["No recipe sources found yet. Trainers, vendors and recipe items are read automatically when a guild member meets them."]
+    end
     if mode == "reputation" then
         return Text["No reputation known yet. Guild members on version 1.4.0 or newer share their standings automatically."]
     end
@@ -768,6 +797,8 @@ local function refreshOffers()
     local miscRows
     if mode == "keys" then miscRows = addon.Model.BuildKeyRows(filterState, addon.Api.ItemClass, addon.Api.ItemName)
     elseif mode == "attunements" then miscRows = addon.Model.BuildAttunementRows(filterState, addon.Api.ItemClass)
+    elseif mode == "found" then
+        miscRows = addon.Model.FoundRecipeRows(addon.Store, windowState.offerText, addon.Api.ItemName, addon.Api.MapName, timeAgo)
     elseif mode == "reputation" then
         miscRows = addon.Model.BuildReputationRows({ text = windowState.offerText, me = me(), faction = windowState.reputationFaction },
             reputationLookups())
@@ -787,11 +818,13 @@ local function refreshOffers()
     end
     mainFrame.offerSearchHint:SetText(isOffers and Text["search item, owner or profession"]
         or mode == "keys" and Text["search key, dungeon or member"]
-        or mode == "reputation" and Text["search faction, member or standing"] or Text["search raid or member"])
+        or mode == "reputation" and Text["search faction, member or standing"]
+        or mode == "found" and Text["search recipe, source or member"] or Text["search raid or member"])
     miscList:UpdateLayout()   -- another mode has other columns
     miscList:SetData(miscRows)
     if mode == "keys" then mainFrame.offerCountText:SetText(Plural(#miscRows, Text["{n} key"], Text["{n} keys"]))
     elseif mode == "attunements" then mainFrame.offerCountText:SetText("")
+    elseif mode == "found" then mainFrame.offerCountText:SetText(Plural(#miscRows, Text["{n} source"], Text["{n} sources"]))
     elseif mode == "reputation" then mainFrame.offerCountText:SetText(Plural(#miscRows, Text["{n} standing"], Text["{n} standings"]))
     else mainFrame.offerCountText:SetText(Plural(#miscRows, Text["{n} offer"], Text["{n} offers"])) end
     local selectedRow = selectedMiscRow()
@@ -1010,7 +1043,7 @@ end
 ---@param recipeID integer
 ---@param clickHint string|nil
 local function showRecipeTooltip(owner, recipeID, clickHint)
-    local catalogEntry = addon.Store.GetRecipe(recipeID)
+    local catalogEntry = addon.Model.RecipeDetails(addon.Store, recipeID)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     if catalogEntry and catalogEntry.produces then
         GameTooltip:SetHyperlink("item:" .. catalogEntry.produces)
@@ -1411,14 +1444,33 @@ local function buildRecipesTab(recipesTab)
             refreshRecipes()
         end
     end)
-    mainFrame.mineOnlyButton = createButton(recipesTab, Text["Mine only"], 80, 22, function()
-        windowState.mineOnly = not windowState.mineOnly
-        mainFrame.mineOnlyButton:SetLabel(windowState.mineOnly and (Text["Mine only"] .. " *") or Text["Mine only"])
+    -- show: "Mine only" and "Not learned" as checkboxes of one menu, each switched on and off on its own
+    local showOptions = { "mineOnly", "notLearned" }
+    local showLabels = { mineOnly = Text["Mine only"], notLearned = Text["Not learned"] }
+    local function toggleShowOption(optionKey)
+        windowState[optionKey] = not windowState[optionKey]
         refreshRecipes()
-    end)
-    mainFrame.mineOnlyButton:SetPoint("LEFT", searchBox, "RIGHT", 8, 0)
+    end
+    local showDropdown = createMenuDropdown(recipesTab, "WowStyle1FilterDropdownTemplate", 110)
+    if showDropdown then
+        mainFrame.showButton = showDropdown
+        mainFrame.showButton:SetupMenu(function(_, rootMenu)
+            local function isOn(optionKey) return windowState[optionKey] == true end
+            for _, optionKey in ipairs(showOptions) do
+                rootMenu:CreateCheckbox(showLabels[optionKey], isOn, toggleShowOption, optionKey)
+            end
+        end)
+    else   -- no menus: cycle through off, Mine only, Not learned, both
+        mainFrame.showButton = createButton(recipesTab, Text["Show"], 110, 22, function()
+            local step = (windowState.mineOnly and 1 or 0) + (windowState.notLearned and 2 or 0)
+            step = (step + 1) % 4
+            windowState.mineOnly, windowState.notLearned = step % 2 == 1, step >= 2
+            refreshRecipes()
+        end)
+    end
+    mainFrame.showButton:SetPoint("LEFT", searchBox, "RIGHT", 8, 0)
     mainFrame.recipeCountText = createFontString(recipesTab, "GameFontNormalSmall", "LEFT")
-    mainFrame.recipeCountText:SetPoint("LEFT", mainFrame.mineOnlyButton, "RIGHT", 10, 0)
+    mainFrame.recipeCountText:SetPoint("LEFT", mainFrame.showButton, "RIGHT", 10, 0)
 
     -- a table (header + columns from the options, name in item-quality colour); it fills the space left of
     -- the detail panel, which keeps a fixed width at the right
@@ -1435,7 +1487,11 @@ local function buildRecipesTab(recipesTab)
         Table.LayoutRow(row, recipeCells)
         row.icon:SetTexture(recipeRow.icon or QUESTION_MARK_ICON)
         -- recipeRow.name is escaped (Model): the colour code wraps it, a peer's own codes stay plain text
-        row.label:SetText(RecipeTable.Coloured(recipeRow.name, addon.Api.QualityHex(recipeRow.quality)))
+        if recipeRow.learned == false then
+            row.label:SetText("|cff808080" .. recipeRow.name .. "|r")   -- nobody in scope knows it
+        else
+            row.label:SetText(RecipeTable.Coloured(recipeRow.name, addon.Api.QualityHex(recipeRow.quality)))
+        end
         Table.SetCell(row, "itemLevel", numberText(recipeRow.itemLevel))
         Table.SetCell(row, "requiredLevel", numberText(recipeRow.requiredLevel))
         Table.SetCell(row, "profession", "|cffaaaaaa" .. recipeRow.profession .. "|r")
@@ -1590,6 +1646,7 @@ local function buildRecipesTab(recipesTab)
     end
     detailPanel.moreCraftersText = createFontString(detailFrame, "GameFontDisableSmall")
     detailPanel.moreCraftersText:SetPoint("TOPLEFT", 0, -222 - 8 * 19)
+    detailPanel.moreCraftersText:SetWidth(296); detailPanel.moreCraftersText:SetJustifyH("LEFT")
     detailPanel.quantityBox = CreateFrame("EditBox", nil, detailFrame, "InputBoxTemplate")
     detailPanel.quantityBox:SetSize(30, 20); detailPanel.quantityBox:SetPoint("BOTTOMLEFT", 6, 8); detailPanel.quantityBox:SetAutoFocus(false)
     detailPanel.quantityBox:SetNumeric(true); detailPanel.quantityBox:SetText("1"); detailPanel.quantityBox:SetMaxLetters(2)
@@ -2173,6 +2230,20 @@ local function buildAvailableTab(availableTab)
         row.onIconClick = nil
     end
     ---@param row table
+    ---@param foundRow FoundRecipeRow
+    local function fillFoundRow(row, foundRow)
+        row.label:SetText(foundRow.name)
+        Table.SetCell(row, "profession", "|cffaaaaaa" .. foundRow.profession .. "|r")
+        Table.SetCell(row, "source", foundRow.source)
+        Table.SetCell(row, "place", "|cffaaaaaa" .. foundRow.place .. "|r")
+        Table.SetCell(row, "finder", foundRow.finderRaw == me() and ("|cff33ff99" .. foundRow.finder .. "|r") or foundRow.finder)
+        Table.SetCell(row, "at", "|cff999999" .. foundRow.when .. "|r")
+        local function showFoundTooltip(owner) showRecipeTooltip(owner, foundRow.recipeID) end
+        row:SetScript("OnEnter", showFoundTooltip)
+        row.onIconEnter = showFoundTooltip
+        row.onIconClick = nil
+    end
+    ---@param row table
     ---@param reputationRow ReputationViewRow
     local function fillReputationRow(row, reputationRow)
         row.label:SetText(reputationRow.mine and (reputationRow.name .. " |cff33ff99*|r") or reputationRow.name)
@@ -2228,6 +2299,7 @@ local function buildAvailableTab(availableTab)
         if mode == "keys" then fillKeyRow(row, miscRow)
         elseif mode == "attunements" then fillAttunementRow(row, miscRow)
         elseif mode == "reputation" then fillReputationRow(row, miscRow)
+        elseif mode == "found" then fillFoundRow(row, miscRow)
         else fillOfferRow(row, miscRow) end
     end)
     miscList:SetPoint("TOPLEFT", 0, -58); miscList:SetPoint("BOTTOMRIGHT", 0, 112)

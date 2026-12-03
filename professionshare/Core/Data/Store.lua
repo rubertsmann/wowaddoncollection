@@ -11,6 +11,8 @@ local addonName, addon = ...
 --   access[playerName] = AccessRecord: dungeon keys and raid attunements of that character (see Access.lua)
 --   rep[playerName]    = ReputationRecord: that character's standing with the listed factions (see Reputation.lua)
 --   cds[playerName]    = CraftCooldownRecord: when that character's timegated crafts are ready (see CraftCooldowns.lua)
+--   found[playerName]  = DiscoveryRecord: where that member found recipes (see Discovery.lua)
+--   recipeIndex        = every craftable recipe this client knows (this client only, see RecipeIndex.lua)
 --   feedback[playerName] = FeedbackRecord: messages for the developer (only mine, except on the developer's client)
 --   feedbackState[messageKey] = the developer's status of a message (that client only; see Feedback.lua)
 --   feedbackDelivered[sentAt] = true: one of my messages the developer's client has asked for (this client only)
@@ -94,7 +96,7 @@ end
 local function withAllTables(savedVariables)
     savedVariables = savedVariables or {}
     savedVariables.schema = Store.SCHEMA
-    for _, key in ipairs({ "chars", "catalog", "orders", "offers", "hidden", "access", "rep", "cds", "feedback", "feedbackState", "feedbackDelivered", "debug", "ui", "mailQueue" }) do
+    for _, key in ipairs({ "chars", "catalog", "orders", "offers", "hidden", "access", "rep", "cds", "found", "feedback", "feedbackState", "feedbackDelivered", "debug", "ui", "mailQueue" }) do
         if type(savedVariables[key]) ~= "table" then savedVariables[key] = {} end
     end
     -- network trace ring (Core/Debug/Trace.lua)
@@ -161,9 +163,11 @@ end
 ---@return StoreCounts
 function Store.Clean()
     local removed = Store.Counts()
-    for _, key in ipairs({ "chars", "catalog", "orders", "offers", "hidden", "access", "rep", "cds", "profNames", "debug", "trace", "itemText" }) do
+    for _, key in ipairs({ "chars", "catalog", "orders", "offers", "hidden", "access", "rep", "cds", "found", "profNames", "debug", "trace", "itemText" }) do
         addon.Utility.Wipe(Store.db[key])
     end
+    Store.db.recipeIndex = nil   -- read again from the client after the next login
+    if addon.RecipeIndex then addon.RecipeIndex.version = addon.RecipeIndex.version + 1 end
     addon.Log.Reset()
     return removed
 end
@@ -198,6 +202,9 @@ function Store.ResetPeerData(myName)
     for playerName in pairs(database.cds) do
         if playerName ~= myName then database.cds[playerName] = nil removed.cds = removed.cds + 1 end
     end
+    for playerName in pairs(database.found) do
+        if playerName ~= myName then database.found[playerName] = nil end
+    end
     for recipeID in pairs(database.catalog) do
         if not myRecipeIDs[recipeID] then database.catalog[recipeID] = nil removed.catalog = removed.catalog + 1 end
     end
@@ -228,6 +235,9 @@ function Store.SanitizePersisted(savedVariables)
     droppedCount = droppedCount + addon.Reputation.SanitizePersisted(savedVariables)
     droppedCount = droppedCount + addon.CraftCooldowns.SanitizePersisted(savedVariables)
     droppedCount = droppedCount + addon.Feedback.SanitizePersisted(savedVariables)
+    -- recipe discovery (Core/Data/Discovery.lua, RecipeIndex.lua); loaded after Store, so they may be missing in partial loads
+    if addon.Discovery then droppedCount = droppedCount + addon.Discovery.SanitizePersisted(savedVariables) end
+    if addon.RecipeIndex then droppedCount = droppedCount + addon.RecipeIndex.SanitizePersisted(savedVariables) end
     -- the local mail queue (Core/Data/MailQueue.lua); loaded after Store, so it may be missing in partial loads
     if addon.MailQueue then droppedCount = droppedCount + addon.MailQueue.SanitizePersisted(savedVariables) end
     local professionNamesByLanguage = {}
@@ -488,6 +498,14 @@ function Store.CanonicalizeStoredNames()
         if not keptRecord or (keptRecord.rev or 0) < (cooldownRecord.rev or 0) then cooldownRecords[canonicalName] = cooldownRecord end
     end
     Refill(database.cds, cooldownRecords)
+    local foundRecords = {}
+    for playerName, foundRecord in pairs(database.found) do
+        local canonicalName = canonical(playerName)
+        foundRecord.name = canonicalName
+        local keptRecord = foundRecords[canonicalName]
+        if not keptRecord or (keptRecord.rev or 0) < (foundRecord.rev or 0) then foundRecords[canonicalName] = foundRecord end
+    end
+    Refill(database.found, foundRecords)
     local feedbackRecords = {}
     for playerName, feedbackRecord in pairs(database.feedback) do
         local canonicalName = canonical(playerName)

@@ -23,6 +23,7 @@ local addonName, addon = ...
 --   WANTO {names}, OFFERS {offers}   a character's offers/dibs record
 --   HELLO.arev, WANTA {names}, ACCESS {access}   a character's dungeon keys and raid attunements
 --   HELLO.rrev, WANTR {names}, REP {rep}   a character's faction standings
+--   HELLO.drev, WANTD {names}, FOUND {found}   where a member found recipes (protocol 3.1, Discovery.lua)
 --   HELLO.crev, WANTC {names}, CDS {cds, at}   a character's craft cooldowns; `at` = the sender's server time when it
 --                               answered, so the receiver converts the ready times to its own clock
 --   HELLO.frev, WANTF {names}, FEEDBACK {feedback}   a character's messages for the developer; only the developer's
@@ -350,6 +351,25 @@ local function reputationKind()
     }
 end
 
+-- The found record (protocol 3.1): where a member found recipes. Only facts nobody had are in it, so it stays small; the
+-- facts the receiver's dataset already holds are dropped when it is stored (Discovery.Put).
+---@return RecordKind
+local function foundKind()
+    local Discovery = addon.Discovery
+    return {
+        name = "found", label = "found", helloField = "drev", absentNote = "found: peer has none",
+        requestType = "WANTD", answerType = "FOUND", recordField = "found",
+        noneNote = "asked for my found record but I have none",
+        heldRevision = function(playerName)
+            local record = Discovery.Get(playerName)
+            return record and record.rev or 0
+        end,
+        myRecord = function(myName) return Discovery.Get(myName) end,
+        sanitize = Discovery.Sanitize,
+        store = function(_, record) return Discovery.Put(record) end,
+    }
+end
+
 -- The craft cooldown record (protocol 2.8): ready times in the owner's clock. The answer carries the owner's server time
 -- (`at`); the receiver keeps the time left and adds it to its own clock (CraftCooldowns.FromWire).
 ---@return RecordKind
@@ -637,6 +657,7 @@ function Sync.New(environment)
     sync.wantedReputation = sync:AddRecordKind(reputationKind())
     sync.wantedCooldowns = sync:AddRecordKind(cooldownKind())
     sync.wantedFeedback = sync:AddRecordKind(feedbackKind())
+    sync.wantedFound = sync:AddRecordKind(foundKind())
     sync:AddHelloHook(ordersHelloHook(environment))
     sync:AddHelloHook(windowSpellsHelloHook(environment))
     sync:AddHandler("OPUSH", onOrderPush)

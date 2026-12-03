@@ -466,6 +466,9 @@ end
 -- The effect text of a spell, for recipes that make no item (enchants). On Forever the recipe id of an enchant is its
 -- classic spell id (13419 = Enchant Cloak - Minor Agility; confirmed in game). nil while the
 -- client has not loaded the spell (the load is requested) or when it has no text.
+-- The load is requested once per spell per session: the client can answer SPELL_DATA_LOAD_RESULT inside the request,
+-- and that event redraws the panel that asked, so a spell without text would otherwise ask again without end.
+local spellLoadRequested = {}
 ---@param spellID integer
 ---@return string|nil
 function Api.SpellDescription(spellID)
@@ -473,7 +476,10 @@ function Api.SpellDescription(spellID)
     local getSpellDescription = (C_Spell and C_Spell.GetSpellDescription) or GetSpellDescription
     local description = tryCall("GetSpellDescription", getSpellDescription, spellID)
     if type(description) == "string" and description:find("%S") then return description end
-    if C_Spell and C_Spell.RequestLoadSpellData then tryCall("C_Spell.RequestLoadSpellData", C_Spell.RequestLoadSpellData, spellID) end
+    if C_Spell and C_Spell.RequestLoadSpellData and not spellLoadRequested[spellID] then
+        spellLoadRequested[spellID] = true
+        tryCall("C_Spell.RequestLoadSpellData", C_Spell.RequestLoadSpellData, spellID)
+    end
     return nil
 end
 
@@ -1295,3 +1301,143 @@ function Api.OpenWindowHasRecipe(recipeID)
     return false
 end
 
+
+------------------------------------------------------------------ recipe discovery (Core/Game/RecipeIndexScan.lua, Discovery.lua)
+
+-- "1.60.1.70938": the client version and build; the recipe index is read again when it changes
+---@return string
+function Api.ClientBuild()
+    if not GetBuildInfo then return "unknown" end
+    local version, build = GetBuildInfo()
+    return tostring(version) .. "." .. tostring(build)
+end
+
+-- One recipe id read from the client without a profession window: nil when the id is no craftable profession recipe
+-- (GetRecipeInfo answers for every spell id; a skill line and a crafted item or reagents make it a recipe).
+---@param recipeID integer
+---@return RecipeIndexEntry|nil
+function Api.ReadRecipeByID(recipeID)
+    local tradeSkill = C_TradeSkillUI
+    local information = tradeSkill.GetRecipeInfo(recipeID)
+    if type(information) ~= "table" or type(information.name) ~= "string" or information.name == "" then return nil end
+    local skillLineID = tradeSkill.GetTradeSkillLineForRecipe and tradeSkill.GetTradeSkillLineForRecipe(recipeID)
+    if type(skillLineID) ~= "number" then return nil end
+    local schematic = tradeSkill.GetRecipeSchematic and tradeSkill.GetRecipeSchematic(recipeID, false)
+    if type(schematic) ~= "table" then return nil end
+    local reagents = {}
+    for _, reagentSlot in ipairs(schematic.reagentSlotSchematics or {}) do
+        local firstReagent = reagentSlot.reagents and reagentSlot.reagents[1]
+        if firstReagent and firstReagent.itemID and (reagentSlot.quantityRequired or 0) > 0 then
+            reagents[#reagents + 1] = firstReagent.itemID
+            reagents[#reagents + 1] = reagentSlot.quantityRequired
+        end
+    end
+    local craftedItemID = schematic.outputItemID
+    if type(craftedItemID) ~= "number" or craftedItemID <= 0 then craftedItemID = nil end
+    if not craftedItemID and #reagents == 0 then return nil end
+    return { n = information.name, s = skillLineID, o = craftedItemID, g = #reagents > 0 and reagents or nil, i = information.icon }
+end
+
+-- Whether the recipe id walk can run on this client.
+---@return boolean
+function Api.CanReadRecipesByID()
+    return type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetRecipeInfo) == "function"
+        and type(C_TradeSkillUI.GetTradeSkillLineForRecipe) == "function" and type(C_TradeSkillUI.GetRecipeSchematic) == "function"
+end
+
+-- Where the player stands: map id and position in percent (one decimal); nils when the client cannot say.
+---@return integer|nil mapID
+---@return number|nil x
+---@return number|nil y
+function Api.PlayerPlace()
+    if not (C_Map and C_Map.GetBestMapForUnit) then return nil end
+    local mapID = tryCall("C_Map.GetBestMapForUnit", C_Map.GetBestMapForUnit, "player")
+    if type(mapID) ~= "number" then return nil end
+    local position = C_Map.GetPlayerMapPosition and tryCall("C_Map.GetPlayerMapPosition", C_Map.GetPlayerMapPosition, mapID, "player")
+    if type(position) ~= "table" then return mapID end
+    local x, y = position.x, position.y
+    if type(position.GetXY) == "function" then x, y = position:GetXY() end
+    if type(x) ~= "number" or type(y) ~= "number" then return mapID end
+    return mapID, math.floor(x * 1000 + 0.5) / 10, math.floor(y * 1000 + 0.5) / 10
+end
+
+-- The npc the player talks to (trainer, vendor): its id from the unit GUID and its name as this client shows it.
+---@return integer|nil npcID
+---@return string|nil name
+function Api.TalkingNpc()
+    local guid = UnitGUID and UnitGUID("npc")
+    if type(guid) ~= "string" then return nil end
+    local npcID = tonumber(guid:match("^Creature%-[^-]+%-[^-]+%-[^-]+%-[^-]+%-(%d+)"))
+    local name = UnitName and UnitName("npc")
+    return npcID, type(name) == "string" and name or nil
+end
+
+---@class TrainerRecipe
+---@field recipeID integer
+---@field skill integer|nil skill needed to learn it
+
+-- Every recipe the open trainer teaches. The window's filters (available / unavailable / already learned) are switched on
+-- for the read and set back afterwards. A service is a recipe when its tooltip spell is a profession recipe.
+---@return TrainerRecipe[]|nil nil when no trainer window can be read
+function Api.ReadTrainerRecipes()
+    if type(GetNumTrainerServices) ~= "function" or not (C_TooltipInfo and C_TooltipInfo.GetTrainerService) then return nil end
+    local tradeSkill = C_TradeSkillUI
+    if not (tradeSkill and tradeSkill.GetTradeSkillLineForRecipe) then return nil end
+    local filterNames, filterWas = { "available", "unavailable", "used" }, {}
+    local canFilter = type(GetTrainerServiceTypeFilter) == "function" and type(SetTrainerServiceTypeFilter) == "function"
+    if canFilter then
+        for _, filterName in ipairs(filterNames) do
+            local state = tryCall("GetTrainerServiceTypeFilter", GetTrainerServiceTypeFilter, filterName)
+            filterWas[filterName] = state == true or state == 1
+            if not filterWas[filterName] then tryCall("SetTrainerServiceTypeFilter", SetTrainerServiceTypeFilter, filterName, 1) end
+        end
+    end
+    local recipes = {}
+    for serviceIndex = 1, math.min(tryCall("GetNumTrainerServices", GetNumTrainerServices) or 0, 300) do
+        local tooltipData = tryCall("C_TooltipInfo.GetTrainerService", C_TooltipInfo.GetTrainerService, serviceIndex)
+        local spellID = type(tooltipData) == "table" and tooltipData.id
+        if type(spellID) == "number" and type((tryCall("GetTradeSkillLineForRecipe", tradeSkill.GetTradeSkillLineForRecipe, spellID))) == "number" then
+            local _, skill = tryCall("GetTrainerServiceSkillReq", GetTrainerServiceSkillReq, serviceIndex)
+            recipes[#recipes + 1] = { recipeID = spellID, skill = type(skill) == "number" and skill or nil }
+        end
+    end
+    if canFilter then
+        for _, filterName in ipairs(filterNames) do
+            if not filterWas[filterName] then tryCall("SetTrainerServiceTypeFilter", SetTrainerServiceTypeFilter, filterName, 0) end
+        end
+    end
+    return recipes
+end
+
+-- The recipe items the open vendor sells (item ids, in the vendor's order).
+---@return integer[]
+function Api.MerchantRecipeItems()
+    local itemIDs = {}
+    if type(GetMerchantNumItems) ~= "function" or type(GetMerchantItemID) ~= "function" then return itemIDs end
+    for merchantIndex = 1, math.min(tryCall("GetMerchantNumItems", GetMerchantNumItems) or 0, 300) do
+        local itemID = tryCall("GetMerchantItemID", GetMerchantItemID, merchantIndex)
+        if type(itemID) == "number" and Api.ItemClass(itemID) == addon.Offers.RECIPE_CLASS then itemIDs[#itemIDs + 1] = itemID end
+    end
+    return itemIDs
+end
+
+-- What a recipe item's tooltip says it needs: the profession's skill line (nil when the name is not known) and the skill.
+-- nil while the item is not loaded.
+---@param itemID integer
+---@return { professionID: integer|nil, skill: integer|nil }|nil
+function Api.RecipeItemRequirement(itemID)
+    local tooltipLines = Api.ItemTooltipLinesWithColor(itemID)
+    if not tooltipLines then return nil end
+    local reading = addon.RecipeCheck.ReadTooltip(tooltipLines, Api.RecipeCheckStrings())
+    local professionID = reading and reading.profession and addon.Names.ProfessionKey(reading.profession)
+    return { professionID = type(professionID) == "number" and professionID or nil, skill = reading and reading.required }
+end
+
+-- a map's name in this client's language, or nil
+---@param mapID any
+---@return string|nil
+function Api.MapName(mapID)
+    if type(mapID) ~= "number" or not (C_Map and C_Map.GetMapInfo) then return nil end
+    local mapInfo = tryCall("C_Map.GetMapInfo", C_Map.GetMapInfo, mapID)
+    return type(mapInfo) == "table" and type(mapInfo.name) == "string" and mapInfo.name or nil
+end

@@ -19,11 +19,23 @@ local function escapeAll(texts)
     return escapedTexts
 end
 
+-- A recipe's details in the catalog's shape: the catalog (recipes a member knows), else this client's recipe index (every
+-- recipe the client knows: a recipe nobody in the guild has learned yet).
+---@param store StoreModule
+---@param recipeID integer
+---@return CatalogEntry|nil
+local function recipeDetails(store, recipeID)
+    local catalogEntry = store.GetRecipe(recipeID)
+    if catalogEntry then return catalogEntry end
+    return addon.RecipeIndex and addon.RecipeIndex.AsCatalogEntry(recipeID) or nil
+end
+Model.RecipeDetails = recipeDetails
+
 ---@param store StoreModule
 ---@param recipeID integer
 ---@return string escaped
 local function recipeName(store, recipeID)
-    return escape(addon.Names.Recipe(recipeID, store.GetRecipe(recipeID)))
+    return escape(addon.Names.Recipe(recipeID, recipeDetails(store, recipeID)))
 end
 Model.RecipeName = recipeName
 
@@ -222,7 +234,7 @@ end
 ---@return string categoryKey
 ---@return integer groupID
 local function recipeCategory(store, recipeID, itemClassFunction)
-    local catalogEntry = store.GetRecipe(recipeID)
+    local catalogEntry = recipeDetails(store, recipeID)
     local producedItemID = catalogEntry and catalogEntry.produces
     if not producedItemID or not itemClassFunction then return Model.CATEGORY_NONE, -1 end
     local ok, classID, subclassID, equipLocation = pcall(itemClassFunction, producedItemID)
@@ -261,6 +273,7 @@ end
 ---@field mineOnly? boolean
 ---@field me? string
 ---@field categories? table<string, boolean> nil or empty = all
+---@field notLearned? boolean also the recipes proven to exist on Forever that nobody in scope knows (Discovery)
 
 ---@class RecipeLookups
 ---@field class? fun(itemID: integer): any, any, any classID, subclassID, equipLocation
@@ -288,6 +301,58 @@ end
 ---@field vendorPrice integer|nil copper a vendor pays for one crafted item
 ---@field auctionPrice integer|nil copper: one crafted item at the auction house (Auctionator)
 ---@field skill integer|nil profession skill the recipe needs
+---@field learned boolean false: nobody in scope knows it (a "Not learned" row)
+
+-- Fills the item columns of a row from its crafted item (quality, levels, vendor and auction price).
+---@param recipeRow RecipeRow
+---@param catalogEntry CatalogEntry|nil
+---@param lookups RecipeLookups
+local function fillItemColumns(recipeRow, catalogEntry, lookups)
+    if lookups.itemDetails and catalogEntry and catalogEntry.produces then
+        recipeRow.quality, recipeRow.itemLevel, recipeRow.requiredLevel, recipeRow.vendorPrice = lookups.itemDetails(catalogEntry.produces)
+    end
+    if lookups.auctionPrice and catalogEntry and catalogEntry.produces then
+        recipeRow.auctionPrice = lookups.auctionPrice(catalogEntry.produces)
+    end
+end
+
+-- "Not learned" rows: every recipe proven to exist on Forever (dataset, a found fact, or a member knows it) that has no
+-- row yet, i.e. nobody in scope knows it. With "Mine only" only my professions count. A recipe this client's index does
+-- not hold is skipped (its profession is not known here).
+---@param store StoreModule
+---@param state RecipeFilterState
+---@param lookups RecipeLookups
+---@param rowByRecipe table<integer, RecipeRow>
+---@param recipeRows RecipeRow[]
+local function addNotLearnedRows(store, state, lookups, rowByRecipe, recipeRows)
+    local RecipeIndex, Discovery = addon.RecipeIndex, addon.Discovery
+    if not RecipeIndex or not Discovery then return end
+    local myProfessions
+    if state.mineOnly then
+        myProfessions = {}
+        local myRecord = state.me and store.db.chars[state.me]
+        for professionKey, profession in pairs(myRecord and myRecord.professions or {}) do
+            myProfessions[addon.Names.ProfessionKey(professionKey, profession)] = true
+        end
+    end
+    local skillToLearn = Discovery.SkillMap()
+    for recipeID in pairs(Discovery.ProvenRecipes(store)) do
+        local indexEntry = not rowByRecipe[recipeID] and RecipeIndex.Get(recipeID)
+        local professionID = indexEntry and RecipeIndex.Profession(indexEntry.s)
+        if professionID and (state.profession == nil or state.profession == professionID)
+            and (not myProfessions or myProfessions[professionID]) then
+            local catalogEntry = recipeDetails(store, recipeID)
+            local recipeRow = { recipeID = recipeID, name = recipeName(store, recipeID), icon = catalogEntry and catalogEntry.icon,
+                professionKey = professionID, profession = escape(addon.Names.Profession(professionID)), crafters = {},
+                learned = false, skill = skillToLearn[recipeID] }
+            recipeRow.category, recipeRow.group = recipeCategory(store, recipeID, lookups.class)
+            recipeRow.categoryLabel = lookups.label and lookups.label(recipeRow.category) or ""
+            fillItemColumns(recipeRow, catalogEntry, lookups)
+            rowByRecipe[recipeID] = recipeRow
+            recipeRows[#recipeRows + 1] = recipeRow
+        end
+    end
+end
 
 -- Search is free text: every word must appear somewhere in name, profession, reagents, category, the item's text or an
 -- enchant's effect text.
@@ -309,19 +374,14 @@ function Model.BuildRecipeRows(store, state, itemNameFunction, lookups)
                     if not state.mineOnly or characterRecord.name == state.me then
                         local recipeRow = rowByRecipe[recipeID]
                         if not recipeRow then
-                            local catalogEntry = store.GetRecipe(recipeID)
+                            local catalogEntry = recipeDetails(store, recipeID)
                             recipeRow = { recipeID = recipeID, name = recipeName(store, recipeID), icon = catalogEntry and catalogEntry.icon,
-                                professionKey = canonicalKey, profession = escape(addon.Names.Profession(canonicalKey, profession)), crafters = {} }
+                                professionKey = canonicalKey, profession = escape(addon.Names.Profession(canonicalKey, profession)), crafters = {},
+                                learned = true }
                             recipeRow.category, recipeRow.group = recipeCategory(store, recipeID, lookups.class)
                             recipeRow.categoryLabel = lookups.label and lookups.label(recipeRow.category) or ""
                             recipeRow.skill = catalogEntry and catalogEntry.minSkill
-                            if lookups.itemDetails and catalogEntry and catalogEntry.produces then
-                                recipeRow.quality, recipeRow.itemLevel, recipeRow.requiredLevel, recipeRow.vendorPrice =
-                                    lookups.itemDetails(catalogEntry.produces)
-                            end
-                            if lookups.auctionPrice and catalogEntry and catalogEntry.produces then
-                                recipeRow.auctionPrice = lookups.auctionPrice(catalogEntry.produces)
-                            end
+                            fillItemColumns(recipeRow, catalogEntry, lookups)
                             rowByRecipe[recipeID] = recipeRow
                             recipeRows[#recipeRows + 1] = recipeRow
                         end
@@ -331,11 +391,12 @@ function Model.BuildRecipeRows(store, state, itemNameFunction, lookups)
             end
         end
     end
+    if state.notLearned then addNotLearnedRows(store, state, lookups, rowByRecipe, recipeRows) end
     local keptRows = {}
     for _, recipeRow in ipairs(recipeRows) do
         local keep = not selectedCategories or selectedCategories[recipeRow.category] == true
         if keep and #searchWords > 0 then
-            local catalogEntry = store.GetRecipe(recipeRow.recipeID)
+            local catalogEntry = recipeDetails(store, recipeRow.recipeID)
             local searchableTexts = { recipeRow.name, recipeRow.profession }
             for _, reagent in ipairs(catalogEntry and catalogEntry.reagents or {}) do
                 searchableTexts[#searchableTexts + 1] = (itemNameFunction and itemNameFunction(reagent.itemID)) or reagent.name   -- the viewer's client first
@@ -380,7 +441,7 @@ end
 function Model.RecipeCategories(store, state, lookups)
     lookups = lookups or {}
     local recipeRows = Model.BuildRecipeRows(store, { profession = state.profession, mineOnly = state.mineOnly, me = state.me,
-        text = "" }, nil, { class = lookups.class })
+        notLearned = state.notLearned, text = "" }, nil, { class = lookups.class })
     local categoryGroups, groupByID, choiceByKey = {}, {}, {}
     for _, recipeRow in ipairs(recipeRows) do
         local categoryChoice = choiceByKey[recipeRow.category]
@@ -438,7 +499,7 @@ end
 ---@param itemNameFunction? fun(itemID: integer): string|nil
 ---@return RecipeDetail
 function Model.RecipeDetail(store, recipeID, heldCountFunction, itemNameFunction)
-    local catalogEntry = store.GetRecipe(recipeID)
+    local catalogEntry = recipeDetails(store, recipeID)
     local recipeDetail = { recipeID = recipeID, name = recipeName(store, recipeID), icon = catalogEntry and catalogEntry.icon,
         produces = catalogEntry and catalogEntry.produces, reagents = {}, crafters = store.Crafters(recipeID) }
     for _, crafterRow in ipairs(recipeDetail.crafters) do
@@ -1209,7 +1270,7 @@ end
 function Model.ReagentTree(store, recipeID, quantity, opened, options)
     options, opened = options or {}, opened or {}
     quantity = math.max(math.floor(tonumber(quantity) or 1), 1)
-    local catalogEntry = store and store.GetRecipe(recipeID)
+    local catalogEntry = store and recipeDetails(store, recipeID)
     local tree = { lines = {}, known = false, priced = options.priceOf ~= nil, toBuy = 0, unpriced = 0 }
     if not catalogEntry or type(catalogEntry.reagents) ~= "table" or #catalogEntry.reagents == 0 then return tree end
     tree.known = true
@@ -1939,5 +2000,102 @@ function Model.MemberBuilds(inboundEntries, versionRows)
         if left.t ~= right.t then return left.t > right.t end
         return left.name < right.name
     end)
+    return rows
+end
+
+------------------------------------------------------------------ recipe discovery (Discovery.lua)
+
+-- "Undercity 70.4, 57.9" (map name from the viewer's client), or "" when the place is not known
+---@param place DiscoveryPlace|nil
+---@param mapNameFunction? fun(mapID: integer): string|nil
+---@return string escaped
+function Model.PlaceText(place, mapNameFunction)
+    if not place or not place.m then return "" end
+    local mapName = (mapNameFunction and mapNameFunction(place.m)) or addon.Locale.Format(addon.Text["Map #{id}"], { id = place.m })
+    if place.x and place.y then return escape(("%s %.1f, %.1f"):format(mapName, place.x, place.y)) end
+    return escape(mapName)
+end
+
+-- One text per source, for a viewer: "Trainer Arthur Moore (Undercity 70.4, 57.9), skill 20". npc names are the finder's
+-- (their client's language), escaped.
+---@param source DiscoverySource
+---@param itemNameFunction? fun(itemID: integer): string|nil
+---@param mapNameFunction? fun(mapID: integer): string|nil
+---@return string escaped
+function Model.SourceText(source, itemNameFunction, mapNameFunction)
+    local Text, Format = addon.Text, addon.Locale.Format
+    local kind, text = source.kind, nil
+    if kind == "t" or kind == "v" then
+        local npcName = source.place and source.place.n and escape(source.place.n) or ("#" .. tostring(source.ref))
+        text = Format(kind == "t" and Text["Trainer {name}"] or Text["Vendor {name}"], { name = npcName })
+    elseif kind == "i" then
+        local itemName = itemNameFunction and itemNameFunction(source.ref)
+        text = Format(Text["Recipe item {name}"], { name = itemName and escape(itemName) or ("#" .. tostring(source.ref)) })
+    elseif kind == "g" then
+        text = Text["Learned elsewhere (quest or other)"]
+    else
+        return Format(Text["Known by {names}"], { names = table.concat(escapeAll(source.names or {}), ", ") })
+    end
+    local placeText = Model.PlaceText(source.place, mapNameFunction)
+    if placeText ~= "" then text = text .. " (" .. placeText .. ")" end
+    if source.l then text = text .. ", " .. Format(Text["skill {skill}"], { skill = source.l }) end
+    return text
+end
+
+-- The source texts of a recipe (Discovery.Sources), without the "known by" line.
+---@param store StoreModule
+---@param recipeID integer
+---@param itemNameFunction? fun(itemID: integer): string|nil
+---@param mapNameFunction? fun(mapID: integer): string|nil
+---@return string[] escaped
+function Model.RecipeSourceLines(store, recipeID, itemNameFunction, mapNameFunction)
+    local lines = {}
+    for _, source in ipairs(addon.Discovery.Sources(store, recipeID)) do
+        if source.kind ~= "k" then lines[#lines + 1] = Model.SourceText(source, itemNameFunction, mapNameFunction) end
+    end
+    return lines
+end
+
+---@class FoundRecipeRow
+---@field key string
+---@field recipeID integer
+---@field name string escaped recipe name
+---@field icon? integer|string
+---@field profession string escaped
+---@field source string escaped source text
+---@field finder string escaped
+---@field finderRaw string
+---@field place string escaped
+---@field at integer
+---@field when string
+
+-- The Misc Items "Found recipes" rows: every found fact of the guild, newest first; `text` keeps the rows whose recipe,
+-- profession, source, finder or place contain every word.
+---@param store StoreModule
+---@param text string|nil
+---@param itemNameFunction? fun(itemID: integer): string|nil
+---@param mapNameFunction? fun(mapID: integer): string|nil
+---@param timeAgoFunction? fun(timestamp: integer): string
+---@return FoundRecipeRow[]
+function Model.FoundRecipeRows(store, text, itemNameFunction, mapNameFunction, timeAgoFunction)
+    local rows, searchWords = {}, {}
+    for word in addon.Utility.SearchKey(text or ""):gmatch("%S+") do searchWords[#searchWords + 1] = word end
+    for _, historyRow in ipairs(addon.Discovery.History()) do
+        local details = recipeDetails(store, historyRow.recipeID)
+        local indexEntry = addon.RecipeIndex and addon.RecipeIndex.Get(historyRow.recipeID)
+        local professionID = indexEntry and addon.RecipeIndex.Profession(indexEntry.s)
+        local sourceText = Model.SourceText({ kind = historyRow.kind, ref = historyRow.ref, l = historyRow.l,
+            place = historyRow.place and { n = historyRow.place.n } }, itemNameFunction, mapNameFunction)
+        local row = { key = historyRow.finder .. "#" .. historyRow.key, recipeID = historyRow.recipeID,
+            name = recipeName(store, historyRow.recipeID), icon = details and details.icon,
+            profession = professionID and escape(addon.Names.Profession(professionID)) or "",
+            source = sourceText, finder = escape(historyRow.finder), finderRaw = historyRow.finder,
+            place = Model.PlaceText(historyRow.place, mapNameFunction), at = historyRow.at,
+            when = timeAgoFunction and timeAgoFunction(historyRow.at) or "" }
+        local haystack = addon.Utility.SearchKey(table.concat({ row.name, row.profession, row.source, row.finder, row.place }, " "))
+        local keep = true
+        for _, word in ipairs(searchWords) do if not haystack:find(word, 1, true) then keep = false break end end
+        if keep then rows[#rows + 1] = row end
+    end
     return rows
 end

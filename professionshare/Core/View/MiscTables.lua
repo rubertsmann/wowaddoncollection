@@ -11,10 +11,10 @@ addon.MiscTables = MiscTables
 local Text = addon.Text
 local ColumnTable = addon.ColumnTable
 
----@alias MiscMode "offers"|"keys"|"attunements"|"reputation"|"cooldowns"
+---@alias MiscMode "offers"|"keys"|"attunements"|"reputation"|"cooldowns"|"found"
 
 ---@type MiscMode[] dropdown order
-MiscTables.MODES = { "offers", "keys", "attunements", "reputation", "cooldowns" }
+MiscTables.MODES = { "offers", "keys", "attunements", "reputation", "cooldowns", "found" }
 MiscTables.DEFAULT_MODE = "offers"
 
 ---@param mode MiscMode
@@ -24,6 +24,7 @@ function MiscTables.ModeLabel(mode)
     if mode == "attunements" then return Text["Attunements"] end
     if mode == "reputation" then return Text["Reputation"] end
     if mode == "cooldowns" then return Text["Cooldowns"] end
+    if mode == "found" then return Text["Found recipes"] end
     return Text["Recipe items"]
 end
 
@@ -83,6 +84,20 @@ MiscTables.tables = {
         },
         columnsSetting = "reputationColumns", sortSetting = "reputationSort",
         defaultSort = { key = "standing", descending = true }, idField = "key",
+    }),
+    -- one row per found fact (where a recipe is learned), newest first
+    found = ColumnTable.New({
+        columns = {
+            { key = "name", width = nil, numeric = false, justify = "LEFT", field = "name", label = function() return Text["Recipe"] end },
+            { key = "profession", width = 104, numeric = false, justify = "LEFT", field = "profession",
+                label = function() return Text["Profession"] end },
+            { key = "source", width = 200, numeric = false, justify = "LEFT", field = "source", label = function() return Text["Source"] end },
+            { key = "place", width = 150, numeric = false, justify = "LEFT", field = "place", label = function() return Text["Where"] end },
+            { key = "finder", width = 100, numeric = false, justify = "LEFT", field = "finder", label = function() return Text["Found by"] end },
+            { key = "at", width = 70, numeric = true, justify = "RIGHT", field = "at", label = function() return Text["When"] end },
+        },
+        columnsSetting = "foundColumns", sortSetting = "foundSort",
+        defaultSort = { key = "at", descending = true }, idField = "key",
     }),
 }
 

@@ -2,11 +2,20 @@
 
 Until 0.7.3 the addon was called **TalentShare**; the entries below that version keep the old name.
 
-## Unreleased
+## 2.1.0 (2026-12-03, protocol 3.1, schema 9, LibGuildSync MINOR 8)
 - Whisper cleanup (feature 067, no behaviour change): the sync trace no longer prints `via=`; mail and chat-whisper
   names use `Utility.ShortName` (was `WhisperTarget`); the test buses deliver GUILD only; the guard test pins the
   guild-only gate; the source test also checks comments and locale strings; protocol.md and the review notes mark the
   whisper paths as history (until protocol 2.11).
+- **Recipe discovery** (feature 069, protocol 3.1, schema unchanged): the client's own recipe list is read once in the
+  background (`/ps recipes`, `rescan`); trainers, recipe vendors, recipe items in the bags and newly learned recipes are
+  read passively, and only sources nobody has are recorded and shared (`HELLO.drev`, `WANTD`, `FOUND`). Recipes tab:
+  "Show" menu with "Mine only" and "Not learned" checkboxes ("Not learned" off by default) adds the recipes proven on Forever that nobody knows, greyed, with where to learn
+  them. Misc Items: "Found recipes" history. `Core/Data/RecipeDataset.lua` ships what is known
+  (`tools/recipe-dataset.lua` builds it from saved data); facts it covers are dropped. Dev: `/psd discovery` compares
+  index, dataset, found facts and member recipes.
+- Fixed (B011, found before release): clicking a "Not learned" recipe no longer overflows the stack (the spell load
+  is requested once per session; the detail panel reads the recipe index).
 
 ## 2.0.0 (2026-12-03, protocol 3.0, schema 9, LibGuildSync MINOR 8)
 - **Guild-only sync** (feature 065): every sync message goes on the guild channel; nothing is whispered any more, and

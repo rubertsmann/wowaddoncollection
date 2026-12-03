@@ -19,6 +19,11 @@ traffic simulation 216 chunks sent vs 601 on 2.11; in-game and two-member checks
 announcement release before the cut was skipped (the user chose the full cut). 068 reagent cost tree in the Recipes tab (UI only): offline suite
 green; in-game check open (its verify.md).
 
+**2.1.0:** 069 recipe discovery (protocol 3.1, schema unchanged): recipe index from the client, passive
+trainer / vendor / bag / learned readers, found records synced, "Show" menu (Mine only, Not learned), "Found recipes"
+mode, dataset tool, dev view `/psd discovery`: offline suite green; index, bag reader and Not learned click checked in
+game; the rest accepted by the user (its verify.md).
+
 **Bugs:** `bugs/INDEX.md` (B003: the cooldowns grid is sometimes confusing; what exactly is open).
 
 Never run: two real members syncing over a full evening (the original soak test).

@@ -13,11 +13,11 @@ local Text = addon.Text
 local library = LibStub("LibGuildSync-1.0")
 
 ---@type table<string, boolean> small single-chunk control messages that jump the queue
-local PRIORITY_TYPES = { ORDER = true, OMSG = true, WANT = true, WANTO = true, WANTA = true, WANTR = true, WANTC = true, WANTF = true,
+local PRIORITY_TYPES = { ORDER = true, OMSG = true, WANT = true, WANTO = true, WANTA = true, WANTR = true, WANTC = true, WANTF = true, WANTD = true,
     WANTCAT = true, HELLO = true, DROP = true, DROPA = true }
 -- record answers: a newer one replaces one that is still waiting (it would be outdated on arrival)
 ---@type table<string, boolean>
-local REPLACEABLE_TYPES = { SNAP = true, OFFERS = true, ACCESS = true, REP = true, CDS = true, FEEDBACK = true }
+local REPLACEABLE_TYPES = { SNAP = true, OFFERS = true, ACCESS = true, REP = true, CDS = true, FEEDBACK = true, FOUND = true }
 
 ---@return string|nil
 local function me() return addon.Utility.Me() end

@@ -1,3 +1,20 @@
+# ProfessionShare 2.1.0
+
+New in the Recipes tab: the "Show" menu next to the search box holds "Mine only" and a new "Not learned" option. With
+"Not learned" on, the list also shows recipes that exist on Forever but that nobody in your guild has learned yet,
+greyed out. Select one to see where it can be learned: a trainer or vendor with its location and required skill, or the
+recipe item. With "Mine only" on as well, you see the recipes of your own professions that you have not learned yet.
+
+ProfessionShare now notices by itself which recipes trainers teach, which recipes vendors sell, which recipe items are
+in your bags and which recipes you learn. Only what nobody in your guild has found yet is shared, so the list grows as
+everyone plays. In Misc Items, "Found recipes" lists everything found so far, by whom and where.
+
+The first time you log in, the addon reads the game's recipe list once in the background; this takes about half a
+minute and pauses in combat.
+
+You do not need to update at the same time as your guild: members on 2.0 keep syncing with you as before (they get a
+short notice that a newer version exists), they just do not see the found recipes until they update.
+
 # ProfessionShare 2.0.0
 
 Everyone in your guild needs to update to 2.0 at the same time. Members on an older version no longer see your

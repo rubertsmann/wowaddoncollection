@@ -366,6 +366,67 @@ return {
                             harness.truthy(sections[entry.section], entry.key .. " has an unknown section")
                         end
                         harness.equal(DevProbe.RunEntry("nope"), false)
+                        -- recipe discovery: a recipe read by id goes into the index; the trainer reader records what the
+                        -- trainer teaches (its recipes are the tooltip spells), once per npc, with every filter switched on
+                        -- for the read and set back after it
+                        local savedTradeSkill, savedTooltipInfo, savedGlobals = C_TradeSkillUI, C_TooltipInfo, {}
+                        local filterState, filterCalls = { available = true, unavailable = false, used = false }, {}
+                        local fakeGlobals = {
+                            GetNumTrainerServices = function() return 2 end,
+                            GetTrainerServiceSkillReq = function() return "Leatherworking", 100, true end,
+                            GetTrainerServiceTypeFilter = function(name) return filterState[name] end,
+                            SetTrainerServiceTypeFilter = function(name, on) filterCalls[#filterCalls + 1] = name .. "=" .. on end,
+                            UnitGUID = function() return "Creature-0-1-2-3-3365-0000" end,
+                        }
+                        for name, value in pairs(fakeGlobals) do savedGlobals[name] = _G[name]; _G[name] = value end
+                        C_TradeSkillUI = {
+                            GetRecipeInfo = function(recipeID) return { name = "R" .. recipeID } end,
+                            GetTradeSkillLineForRecipe = function(recipeID) return recipeID == 12 and 165 or nil end,
+                            GetRecipeSchematic = function(recipeID) return recipeID == 12 and { outputItemID = 500,
+                                reagentSlotSchematics = { { quantityRequired = 2, reagents = { { itemID = 600 } } } } } or nil end,
+                        }
+                        C_TooltipInfo = { GetTrainerService = function(index) return { id = index == 1 and 12 or 99 } end }
+                        local okRead, readEntry = pcall(addon.Api.ReadRecipeByID, 12)
+                        local notRecipe = addon.Api.ReadRecipeByID(99)
+                        addon.RecipeIndex.Begin("test", addon.Locale.clientCode, addon.Utility.Now())
+                        if okRead then addon.RecipeIndex.Put(12, readEntry) end
+                        addon.DiscoveryReaders.seenNpcs = {}
+                        local okReader, readerError = pcall(addon.DiscoveryReaders.ReadTrainer)
+                        local okAgain = pcall(addon.DiscoveryReaders.ReadTrainer)
+                        C_TradeSkillUI, C_TooltipInfo = savedTradeSkill, savedTooltipInfo
+                        for name in pairs(fakeGlobals) do _G[name] = savedGlobals[name] end
+                        harness.truthy(okRead, tostring(readEntry))
+                        harness.equal(readEntry.o, 500); harness.equal(readEntry.g[1], 600); harness.equal(readEntry.s, 165)
+                        harness.equal(notRecipe, nil, "no skill line: no recipe")
+                        harness.truthy(okReader and okAgain, tostring(readerError))
+                        harness.equal(table.concat(filterCalls, " "), "unavailable=1 used=1 unavailable=0 used=0",
+                            "read once (the second visit is skipped), filters set back")
+                        local foundRecord = addon.Discovery.Get(addon.Store.db.me)
+                        harness.truthy(foundRecord and foundRecord.f["12:t:3365"], "the trainer reader recorded recipe 12 at npc 3365")
+                        harness.equal(foundRecord.f["12:t:3365"].l, 100)
+                        harness.equal(foundRecord.f["99:t:3365"], nil, "not a profession recipe")
+                        local okReport, report = pcall(DevProbe.DiscoveryReport)
+                        harness.truthy(okReport, tostring(report))
+                        harness.equal(report.rows[#report.rows].found, 1); harness.equal(report.readers.npcs, 1)
+                        addon.MiscTables.SetMode(addon.db.ui, "found")
+                        local okFound, foundError = pcall(addon.UI.Refresh)
+                        harness.truthy(okFound, "the Found recipes mode failed: " .. tostring(foundError))
+                        addon.MiscTables.SetMode(addon.db.ui, "offers")
+                        -- a spell without text whose load the client answers inside the request (the answer redraws the
+                        -- panel, which asks again): one request, no endless recursion
+                        local savedSpell, requests, depth = C_Spell, 0, 0
+                        C_Spell = {
+                            GetSpellDescription = function() return "" end,
+                            RequestLoadSpellData = function(spellID)
+                                requests = requests + 1; depth = depth + 1
+                                if depth < 50 then addon.Api.SpellDescription(spellID) end
+                            end,
+                        }
+                        local okSpell, spellError = pcall(addon.Api.SpellDescription, 424242)
+                        addon.Api.SpellDescription(424242)
+                        C_Spell = savedSpell
+                        harness.truthy(okSpell, tostring(spellError))
+                        harness.equal(requests, 1, "the load of a spell is requested once per session")
                         harness.truthy(pcall(addon.SlashCommands.fake, ""), "/psd fake without a key lists the entries")
                         -- setups: several entries in one command; every step names a known entry or setup; sync states
                         -- are switched on (twice stays on), unknown words are reported, numbers go to the step before

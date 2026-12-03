@@ -352,3 +352,27 @@ notice (section 2). Record shapes and the schema are unchanged, so stored data s
   record revision I lack or an order I lack or hold older.
 - Tests: `tests/test_guild_only.lua`, `tests/test_traffic.lua` (login among 20 members: 216 chunks sent vs 601 on
   2.11), `tests/test_no_sync_whispers.lua`, `tests/test_sync_status.lua`.
+
+## 22. Recipe discovery (protocol 3.1, schema unchanged; feature 069)
+Additive minor change: a 3.0 peer ignores `drev` and drops `WANTD` / `FOUND` as unknown message types.
+- `HELLO` gets optional `drev` = `rev` of my found record (omitted when I have none). A receiver holding an older (or
+  no) record asks `WANTD {names={sender}}` on GUILD (record kind `found`, same engine, retries and answer rules as
+  `WANTR`). `WANTD` is a priority type, `FOUND` replaceable (a newer answer replaces a waiting older one).
+- `FOUND {found = rec}`: `rec = { name, rev, f = { [factKey] = { at, l?, m?, x?, y? } }, p = { [npcID] = { m?, x?, y?, n?, loc? } } }`.
+  Fact keys: `"<recipeID>:t:<npcID>"` a trainer teaches it, `"<recipeID>:v:<npcID>"` a vendor sells its recipe item,
+  `"<recipeID>:i:<itemID>"` a recipe item teaches it, `"<recipeID>:g"` the author learned it elsewhere (quest, other).
+  `l` skill to learn, `m`/`x`/`y` map id and position in percent, `n` the npc's name as the author's client shows it,
+  `loc` that client's language. The author is the only writer; a newer `rev` replaces the whole record.
+- Only facts nobody has are recorded: not in the shipped dataset (`Core/Data/RecipeDataset.lua`), not in any record
+  held. The receiver drops the facts its dataset covers when it stores a record (and on every load), so after a dataset
+  update only new knowledge travels. A new fact asks for a HELLO soon (coalesced, at most one per 30 s).
+- `Discovery.Sanitize` (allow-list): <= 500 facts and <= 100 places, keys by pattern, ids 1..2^31-1, `at` and `rev` in
+  `[0, now + 1 day]`, `l` 0..1000, `m` 1..1000000, `x`/`y` 0..100, `n` a safe name (no `|`, <= 64 bytes), `loc` letters;
+  anything malformed rejects the record. The author keeps the newest 500 facts.
+- Display safety: npc names come from the finder's client and are escaped in `Core/View/Model.lua`; recipe, item and map
+  names come from the viewer's client (the recipe index, `RecipeIndex.lua`, is read from the client and never sent).
+- Stored: `found[name]` (new top-level key, no migration); re-validated on every load, kept when the finder leaves the
+  guild (the facts stay true; Prune skips them), emptied by `/ps clean`, dropped for
+  peers by the version reset. `recipeIndex` (this client only) is emptied by `/ps clean` and read again after a client
+  build or language change.
+- Tests: `tests/test_recipe_discovery.lua`, `tests/test_recipe_dataset.lua`, `tests/test_load.lua` (readers with fakes).

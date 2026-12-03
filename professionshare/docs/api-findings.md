@@ -33,6 +33,70 @@ runtime; the legacy branch is dead code on this client and can stay as a fallbac
 * `TRADE_SKILL_CLOSE` fired in the probe; scans also ran from the profession-window events (`scan changed` log lines).
 * Profession record: `{name, icon, skill, maxSkill, ...}`; Cooking 150/150, Leatherworking 35/75, Skinning 131/150.
 
+## Not learned recipes (dev recipe list probe, feature 069, deDE, 2026-12-03)
+
+Leatherworking window open, `devChecks.recipeList` in the Dev SavedVariables:
+
+* `GetAllRecipeIDs`: 593 ids, 42 learned, 551 not learned, every one with `GetRecipeInfo`. It ignores the window's
+  filter: `GetShowUnlearned()` was false and `GetFilteredRecipeIDs` gave 42 (the window's filtered view).
+* For a not learned recipe `GetRecipeInfo` has `name`, `icon`, `hyperlink` (the crafted item), `categoryID`,
+  `skillLineAbilityID`, `maxTrivialLevel` (300, 340, 125: the rank where it turns grey), `itemLevel`, `numSkillUps`,
+  `craftable`. No field with the skill a recipe needs to learn, and no source.
+* `GetRecipeSchematic(id, false)` gives `outputItemID` and the reagents for not learned recipes too (6 slots for a
+  cloak); its `icon` is 0 (use the info's icon).
+* `GetRecipeSourceText(id)` returns no value at all for the sampled recipes (it crashed a `tostring(...)` call).
+* The list holds recipes that are probably not obtainable on Forever: two samples (461653, 461690, maxTrivialLevel 340,
+  above the 300 cap, categoryID 0) look like recipes from another game mode; next to new Forever recipes (1263079
+  Nähmaschine, 1263031 Gerbrahmen, categoryID 2574). So "listed by the client" is not "can be learned here".
+* `GetTradeSkillLine` returned nothing (the scanner's fallback `GetBaseProfessionInfo` gives the name and rank).
+
+### Recipe ids without a window (dev recipe id scan, ids 1-10000, no profession window open, 2026-12-03)
+
+* `GetRecipeInfo(id)` answers for EVERY spell id, window or not: 4916 of 10000 ids have a name (spells, languages,
+  weapon skills, "(OLD)"/"(TEST)" spells). `learned` is false for all of them outside the window, also for recipes
+  the character knows (2152).
+* `GetTradeSkillLineForRecipe(id)` names the skill line without a window: 700 ids. The craftable recipes sit on the
+  "Classic" child skill lines: 2937 Alchemy 46, 2938 Blacksmithing 117, 2939 Cooking 47, 2940 Enchanting 24,
+  2941 Engineering 60, 2942 First Aid 8, 2945 Leatherworking 89, 2946 Mining (smelting) 10, 2948 Tailoring 98;
+  2943/2944/2947 are Fishing/Herbalism/Skinning ranks. The parent lines (164, 165, 171, ...) only hold the profession
+  rank spells; other lines are class spells, languages, weapon skills, mounts.
+* `GetRecipeSchematic(id, false)` gives the crafted item and reagents without a window (2152 -> 2304, 2318x1;
+  enchants: reagents, no item). So the complete recipe data (skill line, item, reagents, name in the client's
+  language) can be read from the client at any time; only "who can learn it where" is not in it.
+* Full scan ids 1-1400000 (no window, 2000 ids per frame, ~16 s): 32486 spells, 3349 with a skill line, 2503 craftable
+  recipes (skill line + item or reagents): Leatherworking 592, Blacksmithing 506, Tailoring 470, Engineering 275,
+  Enchanting 262, Alchemy 196, Cooking 132, First Aid 32, Mining 17. Highest id 1306532. Outside the window
+  `categoryID` and `maxTrivialLevel` are 0. The set contains recipes of other game modes (ids 429354-462227 and part of
+  1213513-1226690), so it cannot tell which recipes exist on Forever.
+
+## Trainer window (dev trainer probe, feature 069, deDE, 2026-12-03, Katoom der Angler, npc 14740)
+
+* Classic trainer API is present: `GetNumTrainerServices`, `GetTrainerServiceInfo` (name, "available"/"unavailable"/
+  "used", icon, ...), `GetTrainerServiceSkillReq` (skill name, rank, met), `GetTrainerServiceLevelReq`,
+  `GetTrainerServiceCost` (copper), `GetTrainerServiceItemLink` (the crafted item, when there is one),
+  `GetTrainerServiceSkillLine`, `Get/SetTrainerServiceTypeFilter`, `IsTradeskillTrainer`; plus `C_Trainer.GetTrainerType`
+  and `C_TooltipInfo.GetTrainerService`.
+* The tooltip spell of a service IS the recipe id: hidden tooltip `SetTrainerService(i)` + `GetSpell()` and
+  `C_TooltipInfo.GetTrainerService(i).id` both gave 1229745 (Fischglas, skill line 2943) and 7731 (the Fishing rank).
+  So a trainer gives recipe id, skill to learn (20 for Fischglas), cost and the trainer's npc id (`UnitGUID("npc")`).
+
+* Second run (Arthur Moore, Leatherworking trainer, npc 4588, Undercity map 1458 at 70.4 57.9): 14 services, every one a
+  recipe by its tooltip spell (3764, 3818, 9193, ...), skill to learn per service (120, 125, ...), cost 450-675.
+  `C_Map.GetBestMapForUnit("player")` + `GetPlayerMapPosition` give the place.
+
+## Recipe items (dev recipe item probe, feature 069, deDE, 2026-12-03, vendor Joseph Moore npc 4589, bags)
+
+* `GetItemSpell(recipeItem)` gives the generic learning spell 402265 "Erlernen" for every recipe item: it does NOT
+  name the recipe. No `C_TradeSkillUI` function maps a recipe item to its recipe.
+* The tooltip has what is needed: the crafted item's tooltip (when the recipe makes an item), "Benutzen: Lehrt Euch
+  ... herzustellen", and "Benötigt Lederverarbeitung (165)" (profession and skill to learn; red when not met).
+* Mapping by name against the recipe scan: the item name after "Muster: " / "Rezept: " equals the recipe name for 3 of
+  4 (Mystisches/Kraftvolles mittleres Rüstungsset -> 1255124/1255123, Trunk der Traumvision -> 11468); it failed for
+  "Grünwelpen-Armschienen" (recipe spelled "Grünwelpenarmschienen"). The crafted item name in the tooltip
+  (Grünwelpen-Armschienen) matches the recipe's crafted item, so: name, then crafted item, then the profession from
+  "Benötigt <profession> (n)" to break ties.
+* Vendor prices: `GetMerchantItemInfo` (2520 copper for the cloak pattern, 450 for the sets); npc id from `UnitGUID("npc")`.
+
 ## Player names (VERIFIED from a user export, 2026-11-16, build 1.60.1 / 70938)
 
 Characters on Forever have a **first name and a surname**. Values from one client (dev build 0.4.1, German client):
