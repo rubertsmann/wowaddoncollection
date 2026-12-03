@@ -1361,6 +1361,47 @@ function Api.PlayerPlace()
     return mapID, math.floor(x * 1000 + 0.5) / 10, math.floor(y * 1000 + 0.5) / 10
 end
 
+---@class LootedRecipeItem
+---@field itemID integer
+---@field from "c"|"o"|"f" creature, object or fishing
+---@field fromID integer creature or object id, 0 for fishing
+---@field name string|nil the creature's name when it is the target or under the mouse
+
+-- The recipe items in the open loot window and where each comes from (GetLootSourceInfo's GUID: a creature or an object;
+-- fishing loot has none). Loot without such a source (a container from the bags, mail) gives nothing.
+---@return LootedRecipeItem[]
+function Api.LootRecipeItems()
+    local looted = {}
+    if type(GetNumLootItems) ~= "function" or type(GetLootSlotLink) ~= "function" then return looted end
+    local fishing = type(IsFishingLoot) == "function" and tryCall("IsFishingLoot", IsFishingLoot) == true
+    for slot = 1, math.min(tryCall("GetNumLootItems", GetNumLootItems) or 0, 50) do
+        local link = tryCall("GetLootSlotLink", GetLootSlotLink, slot)
+        local itemID = type(link) == "string" and tonumber(link:match("item:(%d+)"))
+        if itemID and Api.ItemClass(itemID) == addon.Offers.RECIPE_CLASS then
+            local guid = type(GetLootSourceInfo) == "function" and tryCall("GetLootSourceInfo", GetLootSourceInfo, slot)
+            local from, fromID
+            if type(guid) == "string" then
+                local unitType, idText = guid:match("^(%a+)%-[^-]+%-[^-]+%-[^-]+%-[^-]+%-(%d+)")
+                if unitType == "Creature" then from = "c" elseif unitType == "GameObject" then from = "o" end
+                fromID = tonumber(idText)
+            end
+            if not from and fishing then from, fromID = "f", 0 end
+            if from and fromID then
+                local name
+                for _, unit in ipairs({ "target", "mouseover" }) do
+                    if from == "c" and UnitGUID and UnitGUID(unit) == guid then
+                        local unitName = UnitName and UnitName(unit)
+                        name = type(unitName) == "string" and unitName or nil
+                        break
+                    end
+                end
+                looted[#looted + 1] = { itemID = itemID, from = from, fromID = fromID, name = name }
+            end
+        end
+    end
+    return looted
+end
+
 -- The npc the player talks to (trainer, vendor): its id from the unit GUID and its name as this client shows it.
 ---@return integer|nil npcID
 ---@return string|nil name

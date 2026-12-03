@@ -1,6 +1,6 @@
 local addonName, addon = ...
 
--- Recipe discovery: where recipes are found on Forever. Pure Lua: the readers are in Core/Game/Discovery.lua, the shipped
+-- Recipe discovery: where recipes are found on Forever. Pure Lua: the readers are in Core/Game/DiscoveryReaders.lua, the shipped
 -- knowledge in Core/Data/RecipeDataset.lua, the recipe details in Core/Data/RecipeIndex.lua.
 --
 -- A fact says "recipe R is found by way K at REF": "R:t:<npcID>" a trainer teaches it, "R:i:<itemID>" a recipe item
@@ -9,8 +9,11 @@ local addonName, addon = ...
 -- record of what they found (authored ONLY by that member, replaced as a whole by the newer `rev`, like a reputation
 -- record) and the guild pulls it (Sync: HELLO.drev, WANTD, FOUND). Facts a newer dataset covers are dropped on load and
 -- on receipt, so after an update only new knowledge travels.
+-- Drops (a recipe item looted from a creature, an object or by fishing) are kept apart in `d`: a client that does not
+-- know them builds its clean copy of the record without `d` and still keeps the rest.
 -- The field names are the wire and saved-data format and stay short:
---   db.found[playerName] = { name, rev, f = { [factKey] = Fact }, p = { [npcID] = Place } }
+--   db.found[playerName] = { name, rev, f = { [factKey] = Fact }, p = { [npcID] = Place }, d = { [dropKey] = Drop } }
+--   dropKey = "<recipeID>:<itemID>:<c|o|f>:<id>" (c creature id, o object id, f fishing with id 0)
 
 ---@alias DiscoveryKind "t"|"i"|"v"|"g"
 
@@ -28,11 +31,20 @@ local addonName, addon = ...
 ---@field n? string npc name as the finder's client showed it
 ---@field loc? string language code of `n`
 
+---@class DiscoveryDrop
+---@field at integer server time looted
+---@field m? integer map id where it was looted
+---@field x? number
+---@field y? number
+---@field n? string the creature's or object's name as the finder's client showed it
+---@field loc? string language code of `n`
+
 ---@class DiscoveryRecord
 ---@field name string the finder, canonical name
 ---@field rev integer
 ---@field f table<string, DiscoveryFact>
 ---@field p table<integer, DiscoveryPlace>
+---@field d table<string, DiscoveryDrop>
 
 ---@class DiscoveryModule
 local Discovery = {}
@@ -41,6 +53,8 @@ addon.Discovery = Discovery
 Discovery.KINDS = { t = "npc", i = "item", v = "npc", g = "none" }
 Discovery.MAXIMUM_FACTS = 500
 Discovery.MAXIMUM_PLACES = 100
+Discovery.MAXIMUM_DROPS = 200
+Discovery.DROP_FROM = { c = true, o = true, f = true }
 local MAXIMUM_ID = 2147483647
 
 ---@return table
@@ -88,6 +102,36 @@ function Discovery.SourceText(kind, ref)
     return kind .. ":" .. tostring(ref)
 end
 
+-- "<recipeID>:<itemID>:<c|o|f>:<id>"
+---@param recipeID integer
+---@param itemID integer
+---@param from "c"|"o"|"f"
+---@param fromID integer 0 for fishing
+---@return string
+function Discovery.DropKey(recipeID, itemID, from, fromID)
+    return recipeID .. ":" .. itemID .. ":" .. from .. ":" .. tostring(fromID)
+end
+
+-- recipeID, itemID, from, fromID of a drop key; nil for a malformed key
+---@param key any
+---@return integer|nil recipeID
+---@return integer|nil itemID
+---@return string|nil from
+---@return integer|nil fromID
+function Discovery.ParseDropKey(key)
+    if type(key) ~= "string" then return nil end
+    local recipeText, itemText, from, fromText = key:match("^(%d+):(%d+):(%a):(%d+)$")
+    local recipeID, itemID, fromID = tonumber(recipeText), tonumber(itemText), tonumber(fromText)
+    if not recipeID or recipeID < 1 or recipeID > MAXIMUM_ID or itemID < 1 or itemID > MAXIMUM_ID then return nil end
+    if not Discovery.DROP_FROM[from] or fromID > MAXIMUM_ID then return nil end
+    if (from == "f") ~= (fromID == 0) then return nil end
+    return recipeID, itemID, from, fromID
+end
+
+-- the dataset's source text of a drop: "d:<itemID>:<c|o|f>:<id>"
+---@return string
+local function dropSourceText(itemID, from, fromID) return "d:" .. itemID .. ":" .. from .. ":" .. tostring(fromID) end
+
 ------------------------------------------------------------------ validation (network and persisted data)
 
 ---@param percent any
@@ -119,6 +163,20 @@ function Discovery.SanitizePlace(place)
     return { m = place.m, x = place.x, y = place.y, n = place.n, loc = place.loc }
 end
 
+---@param drop any
+---@return DiscoveryDrop|nil
+function Discovery.SanitizeDrop(drop)
+    local Utility = addon.Utility
+    if type(drop) ~= "table" then return nil end
+    local lootedAt = Utility.SafeInteger(drop.at, 0, addon.Store.Horizon())
+    if not lootedAt then return nil end
+    if drop.m ~= nil and not Utility.SafeInteger(drop.m, 1, 1000000) then return nil end
+    if not isPercent(drop.x) or not isPercent(drop.y) then return nil end
+    if drop.n ~= nil and not Utility.IsSafeName(drop.n) then return nil end
+    if drop.loc ~= nil and not (type(drop.loc) == "string" and drop.loc:match("^[%a_]+$") and #drop.loc <= 8) then return nil end
+    return { at = lootedAt, m = drop.m, x = drop.x, y = drop.y, n = drop.n, loc = drop.loc }
+end
+
 -- Returns a CLEAN COPY of a found record or nil. Too many facts or places, or a malformed one, reject the record.
 ---@param record any
 ---@return DiscoveryRecord|nil
@@ -128,6 +186,7 @@ function Discovery.Sanitize(record)
     local revision = Utility.SafeInteger(record.rev, 0, addon.Store.Horizon())
     if not revision or type(record.f) ~= "table" then return nil end
     if record.p ~= nil and type(record.p) ~= "table" then return nil end
+    if record.d ~= nil and type(record.d) ~= "table" then return nil end
     local facts, factCount = {}, 0
     for key, fact in pairs(record.f) do
         factCount = factCount + 1
@@ -144,7 +203,15 @@ function Discovery.Sanitize(record)
         if not cleanPlace then return nil end
         places[npcID] = cleanPlace
     end
-    return { name = record.name, rev = revision, f = facts, p = places }
+    local drops, dropCount = {}, 0
+    for key, drop in pairs(record.d or {}) do
+        dropCount = dropCount + 1
+        if dropCount > Discovery.MAXIMUM_DROPS or not Discovery.ParseDropKey(key) then return nil end
+        local cleanDrop = Discovery.SanitizeDrop(drop)
+        if not cleanDrop then return nil end
+        drops[key] = cleanDrop
+    end
+    return { name = record.name, rev = revision, f = facts, p = places, d = drops }
 end
 
 ------------------------------------------------------------------ what is known
@@ -159,6 +226,16 @@ function Discovery.InDataset(recipeID, kind, ref)
     if not entry then return false end
     if Discovery.KINDS[kind] == "none" then return true end
     local sourceText = Discovery.SourceText(kind, ref)
+    for _, source in ipairs(entry.s or {}) do if source == sourceText then return true end end
+    return false
+end
+
+-- Whether the shipped dataset lists this drop.
+---@return boolean
+function Discovery.DropInDataset(recipeID, itemID, from, fromID)
+    local entry = dataset().recipes[recipeID]
+    if not entry then return false end
+    local sourceText = dropSourceText(itemID, from, fromID)
     for _, source in ipairs(entry.s or {}) do if source == sourceText then return true end end
     return false
 end
@@ -178,6 +255,13 @@ function Discovery.PruneCovered(record)
         end
     end
     for npcID in pairs(record.p or {}) do if not usedNpcs[npcID] then record.p[npcID] = nil end end
+    for key in pairs(record.d or {}) do
+        local recipeID, itemID, from, fromID = Discovery.ParseDropKey(key)
+        if recipeID and Discovery.DropInDataset(recipeID, itemID, from, fromID) then
+            record.d[key] = nil
+            removedCount = removedCount + 1
+        end
+    end
     return removedCount
 end
 
@@ -203,6 +287,10 @@ function Discovery.ProvenRecipes(store)
     for _, record in pairs(database().found) do
         for key in pairs(record.f) do
             local recipeID = Discovery.ParseKey(key)
+            if recipeID then proven[recipeID] = true end
+        end
+        for key in pairs(record.d or {}) do
+            local recipeID = Discovery.ParseDropKey(key)
             if recipeID then proven[recipeID] = true end
         end
     end
@@ -241,6 +329,7 @@ function Discovery.Put(record)
     local storedRecord = database().found[record.name]
     if storedRecord and (storedRecord.rev or 0) >= (record.rev or 0) then return false end
     record.p = record.p or {}
+    record.d = record.d or {}
     Discovery.PruneCovered(record)
     database().found[record.name] = record
     return true
@@ -276,7 +365,7 @@ end
 ---@return integer addedCount
 function Discovery.Record(store, myName, facts, places, now)
     if type(myName) ~= "string" or type(facts) ~= "table" then return 0 end
-    local record = database().found[myName] or { name = myName, rev = 0, f = {}, p = {} }
+    local record = database().found[myName] or { name = myName, rev = 0, f = {}, p = {}, d = {} }
     local proven, addedCount = nil, 0
     for _, input in ipairs(facts) do
         local recipeID, kind, ref = input.recipeID, input.kind, input.ref
@@ -311,19 +400,73 @@ function Discovery.Record(store, myName, facts, places, now)
     return addedCount
 end
 
+---@class DiscoveryDropInput
+---@field recipeID integer
+---@field itemID integer
+---@field from "c"|"o"|"f"
+---@field fromID integer 0 for fishing
+---@field m? integer
+---@field x? number
+---@field y? number
+---@field n? string
+---@field loc? string
+
+-- Adds the drops nobody has yet to my record (each recipe item and source once). The record keeps the newest
+-- MAXIMUM_DROPS. Returns how many were added (the revision changes only when it is more than 0).
+---@param myName string
+---@param drops DiscoveryDropInput[]
+---@param now integer
+---@return integer addedCount
+function Discovery.RecordDrops(myName, drops, now)
+    if type(myName) ~= "string" or type(drops) ~= "table" then return 0 end
+    local record = database().found[myName] or { name = myName, rev = 0, f = {}, p = {}, d = {} }
+    record.d = record.d or {}
+    local addedCount = 0
+    for _, input in ipairs(drops) do
+        local valid = type(input) == "table" and type(input.recipeID) == "number" and type(input.itemID) == "number"
+            and Discovery.DROP_FROM[input.from] and type(input.fromID) == "number"
+        local key = valid and Discovery.DropKey(input.recipeID, input.itemID, input.from, input.fromID)
+        local recipeID, itemID, from, fromID = Discovery.ParseDropKey(key)
+        if recipeID and not Discovery.DropInDataset(recipeID, itemID, from, fromID) then
+            local known = false
+            for _, otherRecord in pairs(database().found) do if otherRecord.d and otherRecord.d[key] then known = true break end end
+            local drop = not known and Discovery.SanitizeDrop({ at = now, m = input.m, x = input.x, y = input.y, n = input.n, loc = input.loc })
+            if drop then
+                record.d[key] = drop
+                addedCount = addedCount + 1
+            end
+        end
+    end
+    if addedCount == 0 then return 0 end
+    local keys = {}
+    for key in pairs(record.d) do keys[#keys + 1] = key end
+    if #keys > Discovery.MAXIMUM_DROPS then
+        table.sort(keys, function(left, right)
+            if record.d[left].at ~= record.d[right].at then return record.d[left].at < record.d[right].at end
+            return left < right
+        end)
+        for position = 1, #keys - Discovery.MAXIMUM_DROPS do record.d[keys[position]] = nil end
+    end
+    record.rev = math.max(now, (record.rev or 0) + 1)
+    database().found[myName] = record
+    return addedCount
+end
+
 ---@return integer recordCount
----@return integer factCount
+---@return integer factCount facts and drops
 function Discovery.Counts()
     local factCount = 0
-    for _, record in pairs(database().found) do factCount = factCount + addon.Utility.Count(record.f) end
+    for _, record in pairs(database().found) do factCount = factCount + addon.Utility.Count(record.f) + addon.Utility.Count(record.d or {}) end
     return addon.Utility.Count(database().found), factCount
 end
 
 ------------------------------------------------------------------ sources and history (for the views)
 
 ---@class DiscoverySource
----@field kind DiscoveryKind|"k"
----@field ref? integer
+---@field kind DiscoveryKind|"k"|"d"
+---@field ref? integer item id for "d"
+---@field from? "c"|"o"|"f" for "d": creature, object or fishing
+---@field fromID? integer for "d"
 ---@field l? integer
 ---@field at? integer
 ---@field finder? string
@@ -348,7 +491,7 @@ function Discovery.Place(npcID, place)
 end
 
 -- Every known way to get a recipe: the dataset's sources, the found facts (with finder and time) and the members who
--- know it. Sorted: trainers, vendors, items, learned elsewhere, known by.
+-- know it. Sorted: trainers, vendors, items, drops, learned elsewhere, known by.
 ---@param store StoreModule
 ---@param recipeID integer
 ---@return DiscoverySource[]
@@ -363,6 +506,13 @@ function Discovery.Sources(store, recipeID)
             sources[#sources + 1] = { kind = kind, ref = ref, l = entry.l, fromDataset = true,
                 place = (kind == "t" or kind == "v") and ref and Discovery.Place(ref) or nil }
         end
+        local itemText, from, fromText = sourceText:match("^d:(%d+):(%a):(%d+)$")
+        if itemText and Discovery.DROP_FROM[from] and not seen[sourceText] then
+            seen[sourceText] = true
+            local fromID = tonumber(fromText)
+            sources[#sources + 1] = { kind = "d", ref = tonumber(itemText), from = from, fromID = fromID, fromDataset = true,
+                place = from == "c" and Discovery.Place(fromID) or nil }
+        end
     end
     for finder, record in pairs(database().found) do
         for key, fact in pairs(record.f) do
@@ -373,6 +523,15 @@ function Discovery.Sources(store, recipeID)
                 local place = (kind == "t" or kind == "v") and Discovery.Place(ref, record.p[ref])
                     or (fact.m and { m = fact.m, x = fact.x, y = fact.y }) or nil
                 sources[#sources + 1] = { kind = kind, ref = ref, l = fact.l, at = fact.at, finder = finder, place = place }
+            end
+        end
+        for key, drop in pairs(record.d or {}) do
+            local dropRecipeID, itemID, from, fromID = Discovery.ParseDropKey(key)
+            local sourceText = dropRecipeID == recipeID and dropSourceText(itemID, from, fromID)
+            if sourceText and not seen[sourceText] then
+                seen[sourceText] = true
+                sources[#sources + 1] = { kind = "d", ref = itemID, from = from, fromID = fromID, at = drop.at, finder = finder,
+                    place = { m = drop.m, x = drop.x, y = drop.y, n = drop.n, loc = drop.loc } }
             end
         end
     end
@@ -386,10 +545,12 @@ function Discovery.Sources(store, recipeID)
         table.sort(knownBy)
         sources[#sources + 1] = { kind = "k", names = knownBy }
     end
-    local ORDER = { t = 1, v = 2, i = 3, g = 4, k = 5 }
+    local ORDER = { t = 1, v = 2, i = 3, d = 4, g = 5, k = 6 }
     table.sort(sources, function(left, right)
         if ORDER[left.kind] ~= ORDER[right.kind] then return ORDER[left.kind] < ORDER[right.kind] end
-        return (left.ref or 0) < (right.ref or 0)
+        if (left.ref or 0) ~= (right.ref or 0) then return (left.ref or 0) < (right.ref or 0) end
+        if (left.from or "") ~= (right.from or "") then return (left.from or "") < (right.from or "") end
+        return (left.fromID or 0) < (right.fromID or 0)
     end)
     return sources
 end
@@ -432,6 +593,10 @@ function Discovery.Compare(store)
     for _, record in pairs(database().found) do
         for key in pairs(record.f) do
             local recipeID = Discovery.ParseKey(key)
+            if recipeID then inFound[recipeID] = true end
+        end
+        for key in pairs(record.d or {}) do
+            local recipeID = Discovery.ParseDropKey(key)
             if recipeID then inFound[recipeID] = true end
         end
     end
@@ -481,14 +646,16 @@ end
 ---@class DiscoveryHistoryRow
 ---@field key string
 ---@field recipeID integer
----@field kind DiscoveryKind
----@field ref? integer
+---@field kind DiscoveryKind|"d"
+---@field ref? integer item id for "d"
+---@field from? "c"|"o"|"f"
+---@field fromID? integer
 ---@field finder string
 ---@field at integer
 ---@field l? integer
 ---@field place? DiscoveryPlace
 
--- One row per found fact over every record, newest first.
+-- One row per found fact and drop over every record, newest first.
 ---@return DiscoveryHistoryRow[]
 function Discovery.History()
     local rows = {}
@@ -500,6 +667,13 @@ function Discovery.History()
                     or (fact.m and { m = fact.m, x = fact.x, y = fact.y }) or nil
                 rows[#rows + 1] = { key = key, recipeID = recipeID, kind = kind, ref = ref, finder = finder, at = fact.at,
                     l = fact.l, place = place }
+            end
+        end
+        for key, drop in pairs(record.d or {}) do
+            local recipeID, itemID, from, fromID = Discovery.ParseDropKey(key)
+            if recipeID then
+                rows[#rows + 1] = { key = key, recipeID = recipeID, kind = "d", ref = itemID, from = from, fromID = fromID,
+                    finder = finder, at = drop.at, place = { m = drop.m, x = drop.x, y = drop.y, n = drop.n, loc = drop.loc } }
             end
         end
     end

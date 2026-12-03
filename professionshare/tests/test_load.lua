@@ -408,6 +408,32 @@ return {
                         local okReport, report = pcall(DevProbe.DiscoveryReport)
                         harness.truthy(okReport, tostring(report))
                         harness.equal(report.rows[#report.rows].found, 1); harness.equal(report.readers.npcs, 1)
+                        -- the loot reader: a recipe item from a creature (named while it is the target), one from a
+                        -- container without a source (nothing), each drop once
+                        local lootGlobals, savedLoot = {
+                            GetNumLootItems = function() return 3 end,
+                            GetLootSlotLink = function(slot)
+                                return slot == 3 and "|Hitem:2589::|h[Linen]|h" or "|cff1eff00|Hitem:14468::|h[Pattern]|h|r"
+                            end,
+                            GetLootSourceInfo = function(slot) if slot == 1 then return "Creature-0-1-2-3-1234-0000AB", 1 end end,
+                            GetItemInfoInstant = function(itemID) if itemID == 14468 then return itemID, "", "", "", 1, addon.Offers.RECIPE_CLASS, 2 end end,
+                            UnitGUID = function(unit) if unit == "target" then return "Creature-0-1-2-3-1234-0000AB" end end,
+                            UnitName = function(unit) if unit == "target" then return "Katoom" end end,
+                            IsFishingLoot = function() return false end,
+                        }, {}
+                        for name, value in pairs(lootGlobals) do savedLoot[name] = _G[name]; _G[name] = value end
+                        addon.DiscoveryReaders.itemRecipes[14468] = 12
+                        local okLoot, lootError = pcall(addon.DiscoveryReaders.ReadLoot)
+                        local okLootAgain = pcall(addon.DiscoveryReaders.ReadLoot)
+                        local looted = addon.Api.LootRecipeItems()
+                        for name in pairs(lootGlobals) do _G[name] = savedLoot[name] end
+                        harness.truthy(okLoot and okLootAgain, tostring(lootError))
+                        harness.equal(#looted, 1, "the container slot without a source and the non-recipe are left out")
+                        local drop = addon.Discovery.Get(addon.Store.db.me).d["12:14468:c:1234"]
+                        harness.truthy(drop, "the drop of recipe 12 from creature 1234 is recorded")
+                        harness.equal(drop and drop.n, "Katoom")
+                        local dropRecipeID = addon.Utility.Count(addon.Discovery.Get(addon.Store.db.me).d)
+                        harness.equal(dropRecipeID, 1, "looting again adds nothing")
                         addon.MiscTables.SetMode(addon.db.ui, "found")
                         local okFound, foundError = pcall(addon.UI.Refresh)
                         harness.truthy(okFound, "the Found recipes mode failed: " .. tostring(foundError))

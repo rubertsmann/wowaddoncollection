@@ -1,3 +1,16 @@
+# ProfessionShare 2.2.0
+
+Select any recipe in the Recipes tab to see where it can be learned: the trainers and vendors that teach or sell it,
+with their location and required skill, the recipe item, and now also where the recipe item drops. This used to show
+only for recipes nobody in your guild knows. If there are more sources than fit, hover the list to see all of them.
+
+ProfessionShare now also notices recipe items you loot: from a creature, from a chest or other object, or while
+fishing. The first time anyone in your guild loots a recipe item from a new place, the place is shared with the guild,
+and the drop shows up in the recipe and in Misc Items, "Found recipes".
+
+You do not need to update at the same time as your guild: members on 2.1 keep seeing everything else that was found,
+just not the drops.
+
 # ProfessionShare 2.1.0
 
 New in the Recipes tab: the "Show" menu next to the search box holds "Mine only" and a new "Not learned" option. With

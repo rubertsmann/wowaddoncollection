@@ -2031,6 +2031,14 @@ function Model.SourceText(source, itemNameFunction, mapNameFunction)
     elseif kind == "i" then
         local itemName = itemNameFunction and itemNameFunction(source.ref)
         text = Format(Text["Recipe item {name}"], { name = itemName and escape(itemName) or ("#" .. tostring(source.ref)) })
+    elseif kind == "d" then
+        local sourceName = source.place and source.place.n and escape(source.place.n)
+        if source.from == "f" then text = Text["Fished up"]
+        elseif source.from == "o" then
+            text = sourceName and Format(Text["Found in {name}"], { name = sourceName }) or Text["Found in an object"]
+        else
+            text = Format(Text["Drops from {name}"], { name = sourceName or ("#" .. tostring(source.fromID)) })
+        end
     elseif kind == "g" then
         text = Text["Learned elsewhere (quest or other)"]
     else
@@ -2054,6 +2062,20 @@ function Model.RecipeSourceLines(store, recipeID, itemNameFunction, mapNameFunct
         if source.kind ~= "k" then lines[#lines + 1] = Model.SourceText(source, itemNameFunction, mapNameFunction) end
     end
     return lines
+end
+
+-- The lines that fit in `room` lines: all of them, or the first ones and a last line from moreText(hidden count).
+---@param lines string[]
+---@param room integer
+---@param moreText fun(hiddenCount: integer): string
+---@return string[]
+function Model.FitLines(lines, room, moreText)
+    if room < 1 then return {} end
+    if #lines <= room then return lines end
+    local shown = {}
+    for position = 1, room - 1 do shown[position] = lines[position] end
+    shown[#shown + 1] = moreText(#lines - (room - 1))
+    return shown
 end
 
 ---@class FoundRecipeRow
@@ -2085,6 +2107,7 @@ function Model.FoundRecipeRows(store, text, itemNameFunction, mapNameFunction, t
         local indexEntry = addon.RecipeIndex and addon.RecipeIndex.Get(historyRow.recipeID)
         local professionID = indexEntry and addon.RecipeIndex.Profession(indexEntry.s)
         local sourceText = Model.SourceText({ kind = historyRow.kind, ref = historyRow.ref, l = historyRow.l,
+            from = historyRow.from, fromID = historyRow.fromID,
             place = historyRow.place and { n = historyRow.place.n } }, itemNameFunction, mapNameFunction)
         local row = { key = historyRow.finder .. "#" .. historyRow.key, recipeID = historyRow.recipeID,
             name = recipeName(store, historyRow.recipeID), icon = details and details.icon,

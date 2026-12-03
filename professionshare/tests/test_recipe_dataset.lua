@@ -8,7 +8,9 @@ ProfessionShareDB = {
         ["Finder-R"] = { ["name"] = "Finder-R", ["rev"] = 5,
             ["f"] = { ["9059:t:4588"] = { ["at"] = 1, ["l"] = 125 }, ["9058:i:7451"] = { ["at"] = 2, ["l"] = 100 },
                 ["9060:g"] = { ["at"] = 3 }, ["bad:key"] = { ["at"] = 4 } },
-            ["p"] = { [4588] = { ["m"] = 1458, ["x"] = 70.4, ["y"] = 57.9, ["n"] = "Arthur Moore", ["loc"] = "enUS" } } },
+            ["p"] = { [4588] = { ["m"] = 1458, ["x"] = 70.4, ["y"] = 57.9, ["n"] = "Arthur Moore", ["loc"] = "enUS" } },
+            ["d"] = { ["9062:7452:c:1234"] = { ["at"] = 5, ["m"] = 1437, ["x"] = 10, ["y"] = 20, ["n"] = "Katoom", ["loc"] = "deDE" },
+                ["9062:7452:f:0"] = { ["at"] = 6 }, ["9062:1:f:3"] = { ["at"] = 7 } } },
     },
     ["chars"] = {
         ["Crafter-R"] = { ["professions"] = { ["Leatherworking"] = { ["recipes"] = { [9058] = true, [9061] = true } } } },
@@ -21,7 +23,9 @@ return {
         local dataset = Tool.ReadDataset("local addonName, addon = ...\naddon.RecipeDataset = { version = 3, recipes = { [9059] = { l = 130, s = { \"v:4589\" } } }, items = {}, npcs = {} }\n")
         harness.equal(dataset.version, 3)
         local added = Tool.Merge(dataset, Tool.ReadSavedVariables(SAVED))
-        harness.equal(added.recipes, 3, "9058, 9060, 9061 are new")
+        harness.equal(added.recipes, 4, "9058, 9060, 9061, 9062 are new")
+        harness.equal(table.concat(dataset.recipes[9062].s, ","):len() > 0 and #dataset.recipes[9062].s, 2, "two drops; fishing with an id is refused")
+        harness.equal(dataset.items[7452], 9062); harness.equal(dataset.npcs[1234].names.deDE, "Katoom"); harness.equal(dataset.npcs[1234].m, 1437)
         harness.equal(dataset.recipes[9059].l, 125, "the lowest skill wins")
         harness.equal(#dataset.recipes[9059].s, 2)
         harness.equal(dataset.recipes[9058].s[1], "i:7451"); harness.equal(#dataset.recipes[9058].s, 1, "a real source replaces k")

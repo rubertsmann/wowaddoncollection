@@ -24,6 +24,10 @@ trainer / vendor / bag / learned readers, found records synced, "Show" menu (Min
 mode, dataset tool, dev view `/psd discovery`: offline suite green; index, bag reader and Not learned click checked in
 game; the rest accepted by the user (its verify.md).
 
+**2.2.0:** 070 recipe sources in the detail panel and drop sources (protocol 3.2, schema unchanged): "Learn it from" for
+every selected recipe, loot reader (creature, object, fishing), drops in `found.d`, dataset tool merges drops: offline
+suite green; in-game and two-member checks open, released on the user's request (its verify.md).
+
 **Bugs:** `bugs/INDEX.md` (B003: the cooldowns grid is sometimes confusing; what exactly is open).
 
 Never run: two real members syncing over a full evening (the original soak test).

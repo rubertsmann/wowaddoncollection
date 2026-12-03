@@ -51,8 +51,11 @@ shared crafting-order board.
 * **Recipes nobody knows yet** – "Not learned" (in the "Show" menu next to "Mine only", off by default) adds the recipes known to exist on
   Forever that nobody in the guild (or, with "Mine only", you in your professions) has learned, greyed out; the detail
   panel says where to learn them: trainer or vendor with place and skill, recipe item, or "learned elsewhere".
-  Trainers, recipe vendors, recipe items in your bags and recipes you learn are read automatically; only what nobody
-  knew yet is shared with the guild. `/ps recipes` shows the client recipe list the addon reads once in the background.
+* **Where to learn a recipe** – the detail panel lists "Learn it from" for every selected recipe, learned or not:
+  trainers and vendors with place and skill, recipe items, and where the recipe item drops (a creature, a chest or other
+  object, fishing). More than fit: "+n more sources", all of them when you hover the list.
+  Trainers, recipe vendors, recipe items in your bags, recipe items you loot and recipes you learn are read
+  automatically; only what nobody knew yet is shared with the guild. `/ps recipes` shows the client recipe list the addon reads once in the background.
 * **Misc Items tab** – a dropdown switches between several lists, each a table with its own columns (choose them in the
   "Columns" menu, click a column title to sort):
   * **Recipe items** – tradeable recipe items (patterns, plans, formulas such as "Recipe: Savory Deviate Delight") that
@@ -60,7 +63,7 @@ shared crafting-order board.
   them elsewhere unknowingly. Anyone can call **dibs** (several players can; all are listed, oldest first; press again
   to take yours back); the owner decides and hands the item over manually. "Remove from my list" hides an offer
   locally until its owner's list changes.
-  * **Found recipes** – where guild members found recipes (trainer, vendor, recipe item, learned elsewhere), newest
+  * **Found recipes** – where guild members found recipes (trainer, vendor, recipe item, drop, learned elsewhere), newest
     first, with the place and who found it; select a row for every known way to learn that recipe.
   * **Keys** – which guild members hold which dungeon key (Scarlet Key, Key to the City, Skeleton Key, Shadowforge Key,
     Seal of Ascension, Dalaran sewer key, ...), read from bags, key ring and bank. Every main key is listed, also when

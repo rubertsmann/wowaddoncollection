@@ -376,3 +376,17 @@ Additive minor change: a 3.0 peer ignores `drev` and drops `WANTD` / `FOUND` as 
   peers by the version reset. `recipeIndex` (this client only) is emptied by `/ps clean` and read again after a client
   build or language change.
 - Tests: `tests/test_recipe_discovery.lua`, `tests/test_recipe_dataset.lua`, `tests/test_load.lua` (readers with fakes).
+
+## 23. Recipe drops (protocol 3.2, schema unchanged; feature 070)
+Additive minor change: the found record gets an optional field `d`; nothing else changes.
+- `FOUND {found = rec}`: `rec.d = { [dropKey] = { at, m?, x?, y?, n?, loc? } }`, `dropKey = "<recipeID>:<itemID>:<c|o|f>:<id>"`:
+  the recipe item `itemID` (teaching `recipeID`) was looted from creature `id` (`c`), object `id` (`o`) or by fishing
+  (`f`, id 0). `m`/`x`/`y` the place of the loot, `n` the creature's name as the finder's client showed it (only when it
+  was the target or under the mouse), `loc` that client's language.
+- A 3.1 peer builds its clean copy from `name, rev, f, p` only, so it keeps the rest of a 3.2 record and ignores `d`.
+  A new kind inside `f` was rejected for this reason: a 3.1 `ParseKey` refuses an unknown kind and with it the record.
+- `Discovery.Sanitize` (allow-list): `d` a table of <= 200 drops, keys by pattern (`f` only with id 0, `c`/`o` ids
+  1..2^31-1), `at` in `[0, now + 1 day]`, `m` 1..1000000, `x`/`y` 0..100, `n` a safe name, `loc` letters; anything
+  malformed rejects the record. The author keeps the newest 200 drops; only drops nobody has (dataset source
+  `"d:<itemID>:<c|o|f>:<id>"`, any held record) are recorded; the dataset's drops are pruned on load and on receipt.
+- Tests: `tests/test_recipe_drop_sources.lua`, `tests/test_load.lua` (loot reader with fakes), `tests/test_recipe_dataset.lua`.

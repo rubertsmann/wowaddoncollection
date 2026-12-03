@@ -101,6 +101,37 @@ function Tool.Merge(dataset, savedTables)
                 end
             end
         end
+        -- drops: "<recipe>:<item>:<c|o|f>:<id>" -> source "d:<item>:<c|o|f>:<id>"; a creature's place and name as an npc
+        for _, record in pairs(type(saved.found) == "table" and saved.found or {}) do
+            for key, drop in pairs(type(record.d) == "table" and record.d or {}) do
+                local recipeText, itemText, from, fromText = tostring(key):match("^(%d+):(%d+):(%a):(%d+)$")
+                local recipeID, itemID, fromID = tonumber(recipeText), tonumber(itemText), tonumber(fromText)
+                local validFrom = (from == "c" or from == "o") and isId(fromID) or (from == "f" and fromID == 0)
+                if isId(recipeID) and isId(itemID) and validFrom then
+                    addSource(entry(recipeID), "d:" .. itemID .. ":" .. from .. ":" .. fromID)
+                    if not dataset.items[itemID] then
+                        dataset.items[itemID] = recipeID
+                        added.items = added.items + 1
+                    end
+                    if from == "c" and type(drop) == "table" then
+                        local npc = dataset.npcs[fromID]
+                        if not npc then
+                            npc = { names = {} }
+                            dataset.npcs[fromID] = npc
+                            added.npcs = added.npcs + 1
+                        end
+                        if not npc.m and isId(drop.m) and isPercent(drop.x) and isPercent(drop.y) then
+                            npc.m, npc.x, npc.y = drop.m, drop.x, drop.y
+                        end
+                        npc.names = npc.names or {}
+                        if type(drop.n) == "string" and type(drop.loc) == "string" and drop.loc:match("^%a%a%u%u$")
+                            and not drop.n:find("[|%c]") and #drop.n <= 64 and not npc.names[drop.loc] then
+                            npc.names[drop.loc] = drop.n
+                        end
+                    end
+                end
+            end
+        end
         for _, character in pairs(type(saved.chars) == "table" and saved.chars or {}) do
             for _, profession in pairs(type(character.professions) == "table" and character.professions or {}) do
                 for recipeID in pairs(type(profession.recipes) == "table" and profession.recipes or {}) do

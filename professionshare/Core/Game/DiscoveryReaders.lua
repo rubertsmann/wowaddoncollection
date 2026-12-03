@@ -7,6 +7,7 @@ local addonName, addon = ...
 --   bags             recipe items that arrive (loot, mail, trade, auction house) -> "i:<item>"
 --   learned recipe   NEW_RECIPE_LEARNED: a trainer open -> that trainer; a recipe item just used up -> that item (no
 --                    name matching needed); neither -> "g" (quest or other) with the place
+--   loot window      LOOT_OPENED: recipe items from a creature, an object or fishing -> a drop with the place
 -- Each npc and item is read once per session. Only facts nobody has are recorded (Discovery.Record); new ones ask for a
 -- HELLO soon (coalesced, at most one per 30 s), so the guild pulls the record.
 
@@ -155,6 +156,47 @@ function DiscoveryReaders.ReadBags()
     if #newItems > 0 then readRecipeItems(newItems, nil, addon.Text["recipe items in your bags"]) end
 end
 
+-- Recipe items in the open loot window: one drop per item and source (creature, object, fishing) with the place.
+-- Items not loaded yet are read once more after ITEM_RETRY_SECONDS (the place is the one at the loot).
+---@param looted? LootedRecipeItem[] given on the retry
+---@param place? { m: integer|nil, x: number|nil, y: number|nil } given on the retry
+function DiscoveryReaders.ReadLoot(looted, place)
+    local isRetry = looted ~= nil
+    looted = looted or addon.Api.LootRecipeItems()
+    if #looted == 0 then return end
+    if not place then
+        local mapID, x, y = addon.Api.PlayerPlace()
+        place = { m = mapID, x = x, y = y }
+    end
+    local drops, waiting = {}, {}
+    for _, lootedItem in ipairs(looted) do
+        local recipeID, retry = DiscoveryReaders.RecipeOfItem(lootedItem.itemID)
+        if recipeID then
+            drops[#drops + 1] = { recipeID = recipeID, itemID = lootedItem.itemID, from = lootedItem.from,
+                fromID = lootedItem.fromID, m = place.m, x = place.x, y = place.y, n = lootedItem.name,
+                loc = lootedItem.name and addon.Locale.clientCode or nil }
+        elseif retry then
+            waiting[#waiting + 1] = lootedItem
+        end
+    end
+    local myName = me()
+    if myName and #drops > 0 and not (addon.db and addon.db.readonly) then
+        local addedCount = addon.Discovery.RecordDrops(myName, drops, addon.Utility.Now())
+        if addedCount > 0 then
+            local what = addon.Text["recipe item looted"]
+            addon.Log.Information("discovery.record", "new recipe sources found", { count = addedCount, source = what })
+            addon.Print(addon.Locale.Format(addon.Text["Found {count} new recipe sources: {source}."], { count = addedCount, source = what }))
+            if addon.Events then addon.Events.Fire("DATA_CHANGED", "found-local") end
+            if addon.Communication and addon.Communication.RequestHelloSoon then addon.Communication.RequestHelloSoon() end
+        end
+    end
+    if #waiting > 0 and not isRetry then
+        C_Timer.After(ITEM_RETRY_SECONDS, function()
+            addon.Log.Protected("discovery.loot", "reading looted recipe items failed", DiscoveryReaders.ReadLoot, waiting, place)
+        end)
+    end
+end
+
 -- A recipe was learned: from the open trainer, from a recipe item that just left the bags, or elsewhere.
 ---@param recipeID any
 function DiscoveryReaders.OnRecipeLearned(recipeID)
@@ -185,7 +227,7 @@ end
 
 if CreateFrame then
     local eventFrame = CreateFrame("Frame")
-    for _, eventName in ipairs({ "TRAINER_SHOW", "TRAINER_CLOSED", "MERCHANT_SHOW", "BAG_UPDATE_DELAYED", "NEW_RECIPE_LEARNED" }) do
+    for _, eventName in ipairs({ "TRAINER_SHOW", "TRAINER_CLOSED", "MERCHANT_SHOW", "BAG_UPDATE_DELAYED", "NEW_RECIPE_LEARNED", "LOOT_OPENED" }) do
         pcall(eventFrame.RegisterEvent, eventFrame, eventName)
     end
     local bagReadPending = false
@@ -198,6 +240,10 @@ if CreateFrame then
                 bagReadPending = false
                 addon.Log.Protected("discovery.bags", "reading the bag recipe items failed", DiscoveryReaders.ReadBags)
             end)
+            return
+        end
+        if eventName == "LOOT_OPENED" then
+            addon.Log.Protected("discovery.loot", "reading the loot window failed", DiscoveryReaders.ReadLoot)
             return
         end
         if eventName == "NEW_RECIPE_LEARNED" then

@@ -484,16 +484,29 @@ local function refreshDetail()
     local nobodyKnows = recipeDetail ~= nil and #recipeDetail.crafters == 0
     local moreText = recipeDetail and #recipeDetail.crafters > #detailPanel.crafterLines
         and Format(Text["+{n} more"], { n = #recipeDetail.crafters - #detailPanel.crafterLines }) or ""
-    if nobodyKnows then
-        local sourceLines = addon.Model.RecipeSourceLines(addon.Store, recipeID, addon.Api.ItemName, addon.Api.MapName)
-        moreText = Text["Nobody in the guild knows this recipe."]
-        if #sourceLines > 0 then
-            moreText = moreText .. "\n" .. Text["Learn it from:"] .. "\n" .. table.concat(sourceLines, "\n")
-        end
-    end
+    if nobodyKnows then moreText = Text["Nobody in the guild knows this recipe."] end
+    -- the sections stack under the crafter lines that are shown
+    local nextTop = -222 - 19 - math.min(recipeDetail and #recipeDetail.crafters or 0, #detailPanel.crafterLines) * 19
     detailPanel.moreCraftersText:SetText(moreText)
-    detailPanel.moreCraftersText:ClearAllPoints()   -- no crafter lines: the note and the sources take their place
-    detailPanel.moreCraftersText:SetPoint("TOPLEFT", 0, nobodyKnows and -222 - 19 or -222 - 8 * 19)
+    detailPanel.moreCraftersText:ClearAllPoints()
+    detailPanel.moreCraftersText:SetPoint("TOPLEFT", 0, nextTop)
+    if moreText ~= "" then nextTop = nextTop - 16 end
+    -- where to learn it: as many lines as fit above the request controls, the rest in the tooltip
+    local sourceLines = recipeDetail and addon.Model.RecipeSourceLines(addon.Store, recipeID, addon.Api.ItemName, addon.Api.MapName) or {}
+    local sourcesBox = detailPanel.sourcesBox
+    sourcesBox.lines = sourceLines
+    local shownLines = {}
+    if #sourceLines > 0 then
+        local roomForLines = math.floor((detailPanel.frame:GetHeight() + nextTop - 6 - 18 - 36) / 13)
+        shownLines = addon.Model.FitLines(sourceLines, roomForLines, function(hiddenCount)
+            return Format(Text["+{n} more sources"], { n = hiddenCount })
+        end)
+    end
+    sourcesBox.text:SetText(table.concat(shownLines, "\n"))
+    sourcesBox:ClearAllPoints()
+    sourcesBox:SetPoint("TOPLEFT", 0, nextTop - 6)
+    sourcesBox:SetHeight(18 + #shownLines * 13)
+    sourcesBox:SetShown(#shownLines > 0)
     for _, requestWidget in ipairs({ detailPanel.quantityBox, detailPanel.noteBox, detailPanel.requestButton }) do
         requestWidget:SetShown(recipeDetail ~= nil)
     end
@@ -1647,6 +1660,24 @@ local function buildRecipesTab(recipesTab)
     detailPanel.moreCraftersText = createFontString(detailFrame, "GameFontDisableSmall")
     detailPanel.moreCraftersText:SetPoint("TOPLEFT", 0, -222 - 8 * 19)
     detailPanel.moreCraftersText:SetWidth(296); detailPanel.moreCraftersText:SetJustifyH("LEFT")
+    detailPanel.frame = detailFrame
+    -- "Learn it from": the recipe's sources (trainer, vendor, recipe item, drop); hover lists all of them
+    local sourcesBox = CreateFrame("Frame", nil, detailFrame)
+    sourcesBox:SetWidth(300); sourcesBox:EnableMouse(true); sourcesBox:Hide()
+    sourcesBox.label = createFontString(sourcesBox, "GameFontNormal")
+    sourcesBox.label:SetPoint("TOPLEFT", 0, 0); sourcesBox.label:SetText(Text["Learn it from:"])
+    sourcesBox.text = createFontString(sourcesBox, "GameFontHighlightSmall")
+    sourcesBox.text:SetPoint("TOPLEFT", 2, -18); sourcesBox.text:SetWidth(296); sourcesBox.text:SetJustifyH("LEFT")
+    if sourcesBox.text.SetWordWrap then sourcesBox.text:SetWordWrap(false) end
+    if sourcesBox.text.SetSpacing then sourcesBox.text:SetSpacing(2) end
+    sourcesBox:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:SetText(Text["Learn it from:"], 1, 1, 1)
+        for _, sourceLine in ipairs(self.lines or {}) do GameTooltip:AddLine(sourceLine, 1, 0.82, 0, true) end
+        GameTooltip:Show()
+    end)
+    sourcesBox:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    detailPanel.sourcesBox = sourcesBox
     detailPanel.quantityBox = CreateFrame("EditBox", nil, detailFrame, "InputBoxTemplate")
     detailPanel.quantityBox:SetSize(30, 20); detailPanel.quantityBox:SetPoint("BOTTOMLEFT", 6, 8); detailPanel.quantityBox:SetAutoFocus(false)
     detailPanel.quantityBox:SetNumeric(true); detailPanel.quantityBox:SetText("1"); detailPanel.quantityBox:SetMaxLetters(2)

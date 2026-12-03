@@ -2,6 +2,13 @@
 
 Until 0.7.3 the addon was called **TalentShare**; the entries below that version keep the old name.
 
+## 2.2.0 (2026-12-04, protocol 3.2, schema 9, LibGuildSync MINOR 8)
+- **Recipe sources and drops** (feature 070, protocol 3.2, schema unchanged): the Recipes detail panel shows "Learn it
+  from" for every selected recipe (not only "Not learned" ones), as many lines as fit and "+n more sources", all in the
+  tooltip. Recipe items looted from a creature, an object or by fishing are recorded as drops (LOOT_OPENED,
+  `GetLootSourceInfo`) in a new optional record field `found.d` (`"<recipe>:<item>:<c|o|f>:<id>"`, at most 200); a
+  3.1 peer drops `d` in its clean copy and keeps the rest. `tools/recipe-dataset.lua` merges drops as `d:` sources.
+
 ## 2.1.0 (2026-12-03, protocol 3.1, schema 9, LibGuildSync MINOR 8)
 - Whisper cleanup (feature 067, no behaviour change): the sync trace no longer prints `via=`; mail and chat-whisper
   names use `Utility.ShortName` (was `WhisperTarget`); the test buses deliver GUILD only; the guard test pins the
