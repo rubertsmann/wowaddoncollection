@@ -55,7 +55,7 @@ return {
                 local sender = bus.peers[item.from]
                 local wire = sender.addon.Codec.Encode(item.msg)
                 for name, p in pairs(bus.peers) do
-                    local to = (item.dist == "GUILD" and name ~= item.from) or (item.dist == "WHISPER" and name == item.target)
+                    local to = item.dist == "GUILD" and name ~= item.from
                     if to and not drop() then
                         local m = assert(p.addon.Codec.Decode(wire))
                         p.sync:OnMessage(m, item.from)

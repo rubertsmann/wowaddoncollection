@@ -2,6 +2,9 @@
 
 Date: 2026-11-16 · Build analysed: master @ 7c0a09b (v0.4.0, protocol 2.1, schema 3) · Fixes and instrumentation: feature 008.
 
+> History: written before protocol 3.0 (ProfessionShare 2.0.0). Since then every sync message goes on GUILD and a
+> WHISPER is rejected ([protocol.md](../docs/protocol.md) section 21); the whisper paths below describe the old builds.
+
 **Evidence level.** User report from a live guild (orders reach the others but show a wrong name; recipes and the Available tab
 never arrive). Code read in full: `Core/Net/Communication.lua`, `Sync.lua`, `Codec.lua`, `Guard.lua`, `Store.lua`, `Util.lua`, `Events.lua`,
 `Orders.lua`. Nothing was run in the game client. The **cause** below is reasoned from code plus the symptom pattern

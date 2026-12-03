@@ -951,7 +951,7 @@ local function whisper(playerName, insertText)
         return
     end
     -- same-realm players by character name only (the "Name-Realm" form is not found)
-    local whisperTarget = addon.Utility.WhisperTarget(playerName)
+    local whisperTarget = addon.Utility.ShortName(playerName)
     local ok, errorMessage = pcall(function()
         if ChatFrame_SendTell then ChatFrame_SendTell(whisperTarget)
         elseif ChatFrame_OpenChat then ChatFrame_OpenChat("/w " .. whisperTarget .. " ") end

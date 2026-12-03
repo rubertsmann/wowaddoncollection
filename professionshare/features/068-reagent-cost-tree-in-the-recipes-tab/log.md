@@ -38,3 +38,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: history corrected by this entry
 - Evidence: `date` -> 2026-12-03 17:38
 - Next: user runs the in-game checklist in verify.md (icon rows, price columns)
+
+## 2026-12-03 18:15 | DOC | status after release
+- Did: doc.md says released in 2.0.0
+- Result: status stays verifying until the in-game check
+- Evidence: professionshare CHANGELOG "## 2.0.0"
+- Next: the in-game checklist in verify.md

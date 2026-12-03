@@ -41,7 +41,7 @@ return {
             harness.truthy(roster[ME], "me not in the canonical roster")
             harness.truthy(roster["Mira Holt-" .. REALM_N])
             harness.equal(addon.Utility.CanonicalName("Dorn Vask"), ME)                         -- chat sender form
-            harness.equal(addon.Utility.WhisperTarget("Mira Holt-" .. REALM_N), "Mira Holt")
+            harness.equal(addon.Utility.ShortName("Mira Holt-" .. REALM_N), "Mira Holt")
         end)
     end,
 
@@ -148,7 +148,7 @@ return {
             harness.equal(U.CanonicalName("Dorn Vask-CAMWOWEU5Realm3PvE"), ME)
             harness.equal(U.CanonicalName("Mira-CAMWOWEU4Realm3PvE"), "Mira Holt-" .. REALM_N)   -- a 0.4.0 key from another realm
             harness.equal(U.CanonicalName("Tam-CAMWOWEU4Realm1PvE"), "Tam-" .. REALM_N)             -- ambiguous first name: realm only
-            harness.equal(U.WhisperTarget("Mira Holt-CAMWOWEU4Realm3PvE"), "Mira Holt")
+            harness.equal(U.ShortName("Mira Holt-CAMWOWEU4Realm3PvE"), "Mira Holt")
             -- stored orders from other realms move to the one key
             addon.Store.db.orders["o"] = { id = "Orin-CAMWOWEU4Realm3PvE:1:1", requester = "Orin-CAMWOWEU4Realm3PvE",
                 recipeID = 4094, qty = 1, note = "", createdAt = 1, claims = {} }

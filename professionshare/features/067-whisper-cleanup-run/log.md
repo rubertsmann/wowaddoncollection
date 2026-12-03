@@ -33,3 +33,20 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
   - Stored data (R4): no whisper-only saved field found in Core/Data (no schema change)
 - Evidence: grep output in this session
 - Next: the user reviews this list (remove / rename / keep); then T2 (ProfessionShare) and T3 (GuildGames)
+
+## 2026-12-03 18:02 | DECISION | T1 list accepted
+- Did: the user said "continue with the next task" after the list was shown; taken as the go on the remove / rename / keep list as written
+- Result: T1 done; T2 starts. Baseline: professionshare 481 passed, guildgames 295 passed; traffic "sent 216 chunks, read 4320 (GUILD=216; CATALOG=69 HELLO=41 OPUSH=18 SNAP=42 WANT=40 WANTCAT=6)"
+- Evidence: `luajit tests/run.lua` in both addons, this session
+- Next: T2 (ProfessionShare removals and renames)
+
+## 2026-12-03 18:10 | BUILD | T2-T6 done
+- Did:
+  - T2 ProfessionShare: Trace.lua `via=` removed; WHISPER branch removed from the fake bus in test_access, test_canon, test_craft_cooldowns, test_feedback, test_offers, test_reputation, test_soak, test_sync, test_traffic; test_hardening guard test rewritten to the guild-only gate; `Utility.WhisperTarget` -> `Utility.ShortName` in MailSender.lua (2x), Window.lua, test_canon, test_forever_names; test_whisper_target.lua -> test_short_name.lua (its addon-message test moved to test_no_sync_whispers)
+  - T3 GuildGames: Trace.lua `via=` removed (no other leftover; its buses were GUILD-only since 066)
+  - T4 both test_no_sync_whispers: new test scanning comments and locale strings for sync-whisper phrases and code for `Utility.WhisperTarget`
+  - T5 professionshare docs/protocol.md (gate section and the per-version pull lines marked "until 2.11"), history banner in review/sharing-architecture, security-and-gaps, recipe-drops, sync-0.4.0-diagnosis; libguildsync README (guildOnly in Guard/Sync rows, both addons use it); CHANGELOG Unreleased in both addons
+  - T6 traffic, comment audit, library suite
+- Result: no behaviour change; traffic identical
+- Evidence: professionshare "482 passed, 0 failed", guildgames "296 passed, 0 failed", libguildsync "51 passed, 0 failed"; traffic "sent 216 chunks, read 4320 (GUILD=216; ...)" before and after; comment-audit "0 findings" for both; the planted comment made the new test fail ("295 passed, 1 failed")
+- Next: zips are built at the next release of each addon (package.ps1 is never run on unreleased work); the 3 in-game checks in verify.md; then done

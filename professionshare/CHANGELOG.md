@@ -2,6 +2,12 @@
 
 Until 0.7.3 the addon was called **TalentShare**; the entries below that version keep the old name.
 
+## Unreleased
+- Whisper cleanup (feature 067, no behaviour change): the sync trace no longer prints `via=`; mail and chat-whisper
+  names use `Utility.ShortName` (was `WhisperTarget`); the test buses deliver GUILD only; the guard test pins the
+  guild-only gate; the source test also checks comments and locale strings; protocol.md and the review notes mark the
+  whisper paths as history (until protocol 2.11).
+
 ## 2.0.0 (2026-12-03, protocol 3.0, schema 9, LibGuildSync MINOR 8)
 - **Guild-only sync** (feature 065): every sync message goes on the guild channel; nothing is whispered any more, and
   addon whispers are rejected. This ends the whisper failures (realm spellings, members who just went offline, lost

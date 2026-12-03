@@ -1,6 +1,6 @@
 # 056 Survivor Dash (lane runner from behind): spec
 
-- Status: verifying (built on branch feature/survivor-dash; in-game check by the user next)
+- Status: verifying (released in 0.17.0; in-game check by the user next)
 - Created: 2026-11-28
 - Target version: next GuildGames release after 0.16.1 (protocol 1.10, schema 3)
 - Owner: claude

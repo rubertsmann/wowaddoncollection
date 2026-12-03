@@ -44,5 +44,5 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 063 | Mail panel inline compose and scroll lists | verifying | 1.10.0 (UI only) | - | [063-mail-panel-inline-compose-and-scroll-lists](063-mail-panel-inline-compose-and-scroll-lists/spec.md) |
 | 064 | Auctionator prices in mail compose | verifying | 1.10.0 (UI only, optional Auctionator) | - | [064-auctionator-prices-in-mail-compose](064-auctionator-prices-in-mail-compose/spec.md) |
 | 065 | Guild-only sync and sync status button | verifying | 2.0.0 (protocol 3.0, hard cut; released 2026-12-03) | - | [065-guild-only-sync-and-sync-status-button](065-guild-only-sync-and-sync-status-button/spec.md) |
-| 067 | Whisper cleanup run | in-progress | after 065 and guildgames 066 (no protocol change) | - | [067-whisper-cleanup-run](067-whisper-cleanup-run/spec.md) |
+| 067 | Whisper cleanup run | verifying | after 065 and guildgames 066 (no protocol change) | - | [067-whisper-cleanup-run](067-whisper-cleanup-run/spec.md) |
 | 068 | Reagent cost tree in the Recipes tab | verifying | 2.0.0 (UI only; protocol and schema unchanged) | - | [068-reagent-cost-tree-in-the-recipes-tab](068-reagent-cost-tree-in-the-recipes-tab/spec.md) |

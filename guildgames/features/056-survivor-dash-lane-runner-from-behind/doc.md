@@ -1,6 +1,6 @@
 # Survivor Dash (lane runner from behind)
 
-Status: in-progress (built, waiting for the in-game check) | Since version: unreleased (protocol 1.10) | Spec: [spec](spec.md) | Verification: [verify](verify.md)
+Status: released, in-game check open | Since version: 0.17.0 (protocol 1.10) | Spec: [spec](spec.md) | Verification: [verify](verify.md)
 
 ## What it does
 A third-person endless runner for your active companion on a three-lane track: switch lanes, jump low barriers, roll

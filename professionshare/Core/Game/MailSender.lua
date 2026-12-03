@@ -403,7 +403,7 @@ function MailSender.FillJob(jobID, items)
     local tab = global("MailFrameTab2")
     if type(tab) == "table" and type(tab.Click) == "function" then pcall(tab.Click, tab)
     else try("MailFrameTab_OnClick", nil, 2) end
-    local recipient = addon.Utility.WhisperTarget(job.recipient) or job.recipient
+    local recipient = addon.Utility.ShortName(job.recipient) or job.recipient
     setText("SendMailNameEditBox", recipient)
     setText("SendMailSubjectEditBox", subjectFor(job))
     setText("SendMailBodyEditBox", bodyFor(job))
@@ -468,7 +468,7 @@ function MailSender.CreateEmpty(jobID)
     local tab = global("MailFrameTab2")
     if type(tab) == "table" and type(tab.Click) == "function" then pcall(tab.Click, tab)
     else try("MailFrameTab_OnClick", nil, 2) end
-    local recipient = addon.Utility.WhisperTarget(job.recipient) or job.recipient
+    local recipient = addon.Utility.ShortName(job.recipient) or job.recipient
     setText("SendMailNameEditBox", recipient)
     setText("SendMailSubjectEditBox", subjectFor(job))
     setText("SendMailBodyEditBox", "")

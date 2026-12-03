@@ -1,6 +1,6 @@
 # Reagent cost tree in the Recipes tab
 
-Status: built, in-game check open | Since version: unreleased | Spec: [spec](spec.md) | Verification: [verify](verify.md)
+Status: released, in-game check open | Since version: 2.0.0 | Spec: [spec](spec.md) | Verification: [verify](verify.md)
 
 ## What it does
 The Reagents list of the Recipes tab's detail panel works like the mail compose window. A reagent that a known recipe

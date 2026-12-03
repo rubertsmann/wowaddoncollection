@@ -103,20 +103,21 @@ return {
         harness.truthy(not comm:find("local MAXIMUM_PARTS = %d"), "Communication must not define its own MAXIMUM_PARTS")
     end,
 
-    ["guard: only GUILD, or WHISPER from a roster member, is accepted; everything else fails closed"] = function(harness)
-        local G = harness.addon().Guard
+    ["guard: only GUILD is accepted (the addon's guild-only gate); everything else fails closed"] = function(harness)
+        local addon = harness.addon()
+        local G, guildOnly = addon.Guard, addon.Communication.options.guildOnly
         local roster = { ["Bob-R"] = true }
-        harness.equal((G.Accept("GUILD", "Anyone-R", roster)), true)
-        harness.equal((G.Accept("GUILD", "Anyone-R", nil)), true)
-        harness.equal((G.Accept("WHISPER", "Bob-R", roster)), true)
-        harness.equal((G.Accept("WHISPER", "Stranger-R", roster)), false)
-        harness.equal((G.Accept("WHISPER", "Bob-R", {})), false)       -- roster not loaded yet: fail closed
-        harness.equal((G.Accept("WHISPER", "Bob-R", nil)), false)
+        harness.equal(guildOnly, true)
+        harness.equal((G.Accept("GUILD", "Anyone-R", roster, guildOnly)), true)
+        harness.equal((G.Accept("GUILD", "Anyone-R", nil, guildOnly)), true)
+        harness.equal((G.Accept("WHISPER", "Bob-R", roster, guildOnly)), false)   -- even from a roster member
+        harness.equal((G.Accept("WHISPER", "Stranger-R", roster, guildOnly)), false)
         for _, ch in ipairs({ "PARTY", "RAID", "SAY", "YELL", "CHANNEL", "INSTANCE_CHAT", "OFFICER", "", "guild" }) do
-            harness.equal((G.Accept(ch, "Bob-R", roster)), false, ch)
+            harness.equal((G.Accept(ch, "Bob-R", roster, guildOnly)), false, ch)
         end
-        harness.equal((G.Accept(nil, "Bob-R", roster)), false)
-        harness.equal((G.Accept("GUILD", nil, roster)), false); harness.equal((G.Accept("GUILD", "", roster)), false)
+        harness.equal((G.Accept(nil, "Bob-R", roster, guildOnly)), false)
+        harness.equal((G.Accept("GUILD", nil, roster, guildOnly)), false)
+        harness.equal((G.Accept("GUILD", "", roster, guildOnly)), false)
     end,
 
     ["guard: one notice per kind and a bounded record of who was seen"] = function(harness)

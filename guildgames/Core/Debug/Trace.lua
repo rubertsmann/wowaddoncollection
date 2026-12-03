@@ -15,7 +15,7 @@ local function summarize(message)
     elseif messageType == "WANTG" then
         local names = {}
         if type(message.names) == "table" then for index, playerName in ipairs(message.names) do names[index] = tostring(playerName) end end
-        return "names=" .. table.concat(names, ",") .. (message.via and (" via=" .. tostring(message.via)) or "")
+        return "names=" .. table.concat(names, ",")
     elseif messageType == "GAMES" then
         local gameRecord = type(message.games) == "table" and message.games or {}
         return ("owner=%s rev=%s recent=%d"):format(tostring(gameRecord.name), tostring(gameRecord.rev),

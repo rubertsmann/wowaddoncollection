@@ -231,3 +231,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Evidence: user messages in this session
 - Next: merge feature/survivor-dash into master (user asked); open: C13 (a second guild member), C14 (probe), the
   pool tooltip text
+
+## 2026-12-03 18:15 | DOC | status after release
+- Did: doc.md, spec.md and INDEX say released in 0.17.0 (commit 4630a85); the branch note is gone (the branch is merged)
+- Result: status stays verifying until the in-game check
+- Evidence: CHANGELOG "## 0.17.0 (2026-11-29, ...)"
+- Next: the in-game checklist in verify.md

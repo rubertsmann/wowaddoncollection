@@ -2,7 +2,7 @@
 
 Guild addon-message sync and the helpers around it, for WoW Forever (interface 16001) addons. It is embedded with
 LibStub: each addon ships a copy under `Libs/LibGuildSync` and only the newest copy runs. Used by ProfessionShare and
-GuildGames.
+GuildGames; both set `guildOnly` (ProfessionShare 2.0.0, GuildGames 1.0.0), so neither whispers.
 
 ## Embedding
 - The TOC loads, in this order: `Libs\LibStub\LibStub.lua`, `Libs\LibDeflate\LibDeflate.lua`,
@@ -25,10 +25,10 @@ GuildGames.
 | `Log.New{entries, title, isDevelopment}` | one line format `<time> LEVEL [area] message :: k=v`, repeat folding, Exception/Protected | per addon |
 | `Trace.New{entries, log, summarize}` | network trace ring: one entry per message and its fate | per addon |
 | `Codec.New{major, minor}` | safe serializer + LibDeflate + chunk header with the protocol version | per addon |
-| `Guard` | inbound gate: GUILD, or WHISPER from a roster member; nothing else | shared |
+| `Guard` | inbound gate: GUILD, or WHISPER from a roster member (no WHISPER at all with `guildOnly`); nothing else | shared |
 | `Locale.New()` | `Text[...]` with fallback to the English key, `Format`, `Plural` | per addon |
 | `Events.New(log)` | protected pub/sub | per addon |
-| `Sync.New(environment)` | record-pull engine: HELLO revisions -> request by whisper -> record, retries on GUILD (45/90/180 s), give-up reset, GUILD answer dedup, asked-name answers, login reply budget; `AddRecordKind`, `AddHelloHook`, `AddHandler` | per addon |
+| `Sync.New(environment)` | record-pull engine: HELLO revisions -> request (by whisper, or on GUILD with `guildOnly`) -> record, retries on GUILD (45/90/180 s), give-up reset, GUILD answer dedup, asked-name answers, login reply budget; `AddRecordKind`, `AddHelloHook`, `AddHandler` | per addon |
 | `Channel.New(options)` | transport for one prefix: chunking, reassembly, gate, echo/realm learning, HELLO coalescing, roster/identity check, minute ticker | per addon; **one send token bucket and one driver frame for all channels** |
 | `Guild` | roster, my name (Forever "First Surname"), identity facts | shared |
 | `Widgets` | plain-frame helpers: button, font string, scroll list, selectable row, dialog frame, TimeAgo; `CreateMinimapButton` (MINOR 4: a LibDataBroker launcher shown by LibDBIcon, plus a counter badge) | shared |

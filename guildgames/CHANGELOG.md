@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Whisper cleanup (ProfessionShare feature 067, no behaviour change): the sync trace no longer prints `via=`; the source test also checks comments and locale strings.
+
 ## 1.0.0 (2026-12-03, protocol 2.0, schema 4, LibGuildSync MINOR 8)
 - Guild-only sync (feature 066): every message goes on the guild channel, nothing is whispered and a whisper is rejected (LibGuildSync `guildOnly`). Protocol 2.0, a hard cut: 0.x and 1.0 members do not sync with each other and both see the update notice. Records and saved data are unchanged (schema 4). An arena stake open at the cut comes back after the challenge expires (48 h) and an accept that turns up later still counts once (test).
 - LibGuildSync MINOR 6 -> 8: the guild-only option (above), and the "No player named ... is currently playing" chat notice after addon whispers goes to the debug log (B010 of ProfessionShare, MINOR 7).

@@ -2,6 +2,9 @@
 
 Date: 2026-11-16 · Scope: whole repo (working tree + all commits) · Status: **S1-S4, S6 and the validation gap implemented in feature 006** (`features/006-hardening-and-version-compatibility/`); see the status column below
 
+> History: written before protocol 3.0 (ProfessionShare 2.0.0). Since then every sync message goes on GUILD and a
+> WHISPER is rejected ([protocol.md](../docs/protocol.md) section 21); the whisper paths below describe the old builds.
+
 **Threat model (agreed):** guild members are trusted. The README documents "no authentication beyond guild membership". Order tampering by guild members is therefore **accepted** and out of scope. Untrusted parties are: non-guild players who can whisper addon messages, and anything that reaches the UI as text.
 
 ## Secrets: clean

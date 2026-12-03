@@ -5,6 +5,9 @@ Date: 2026-11-24 · Scope: uncommitted change for features 026 (RecipeCheck, Dev
 (310 passed) and the in-game evidence in the features' `verify.md` (single client, fake triggers). Two-member traffic is
 NOT verified.
 
+> History: written before protocol 3.0 (ProfessionShare 2.0.0). Since then every sync message goes on GUILD and a
+> WHISPER is rejected ([protocol.md](../docs/protocol.md) section 21); the whisper paths below describe the old builds.
+
 ## Checklist results
 
 | # | Check | Result |

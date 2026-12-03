@@ -1,6 +1,6 @@
 # Daily casino win cap and smaller Survivor payouts
 
-Status: implemented, verifying | Since version: unreleased (target 0.14.0, protocol 1.9) | Spec: [spec](spec.md) | Verification: [verify](verify.md)
+Status: done | Since version: 0.14.0 (protocol 1.9) | Spec: [spec](spec.md) | Verification: [verify](verify.md)
 
 ## What it does
 The coin flip, slots and Survivor together can raise a player's money pool by at most 500g per day (UTC, net: losses

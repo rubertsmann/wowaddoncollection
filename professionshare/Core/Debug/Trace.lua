@@ -20,7 +20,7 @@ local function summarize(message)
     elseif messageType == "WANT" or messageType == "WANTO" then
         local names = {}
         if type(message.names) == "table" then for index, playerName in ipairs(message.names) do names[index] = tostring(playerName) end end
-        return "names=" .. table.concat(names, ",") .. (message.via and (" via=" .. tostring(message.via)) or "")
+        return "names=" .. table.concat(names, ",")
     elseif messageType == "SNAP" then
         local characterRecord = type(message.char) == "table" and message.char or {}
         local recipeCount = addon.Store.RecipeCount(characterRecord)

@@ -80,3 +80,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: status done; layout and 0.13 peer rows accepted
 - Evidence: user 2026-11-28
 - Next: none
+
+## 2026-12-03 18:15 | DOC | doc.md header
+- Did: doc.md header said "unreleased (target 0.14.0)" and "verifying"; now done, since 0.14.0, matching spec.md and INDEX
+- Result: consistent
+- Evidence: guildgames CHANGELOG "## 0.14.0 (2026-11-28, ...)"
+- Next: none

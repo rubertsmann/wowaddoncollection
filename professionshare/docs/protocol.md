@@ -42,9 +42,8 @@ Tests: `tests/test_hardening.lua`.
 ## 3. Inbound gate (`Core/Net/Guard.lua`)
 Run first in `Communication.OnAddonMessage`; nothing from outside the guild is parsed, buffered or answered.
 - `GUILD`: accepted (the server delivers it only to guild members).
-- `WHISPER`: accepted only if the sender is in the cached guild roster (`Communication.roster`, refreshed on every roster update).
-  An empty/unknown roster rejects (fail closed); right after login early whispers may be dropped and are re-requested by the
-  next HELLO.
+- `WHISPER`: rejected since protocol 3.0 (the channel is built `guildOnly`, section 21). Until 2.11 a whisper was accepted
+  from a sender in the cached guild roster (fail closed on an empty roster).
 - Any other channel: rejected.
 - Trust model: guild members are trusted (they may create/claim/close any order); a member can only author their own
   character record. Not trusted: non-guild players, malformed data, and any peer text shown in the UI.
@@ -80,8 +79,9 @@ Display: every peer-originated string leaves `Core/View/Model.lua` escaped (`|` 
 ## 6. Recipe items board (protocol 2.1, schema 3; feature 007)
 Additive minor change: a 2.0 peer ignores everything below (unknown HELLO field and unknown message types are dropped).
 - `HELLO` gets optional `orev` = `rev` of my offers record (omitted when I have none). A receiver holding an older (or no)
-  record of the sender whispers `WANTO {names={sender}}` (once per sender+rev per minute); only the sender's own name is honoured.
-- `OFFERS {offers = rec}` (whisper): `rec = { name, rev, items = { [itemID] = { [loc] = count } }, dibs = { ["Owner-Realm:itemID"] = { on, t } } }`.
+  record of the sender asks `WANTO {names={sender}}` (once per sender+rev per minute; by whisper until 2.11, on GUILD since
+  3.0); only the sender's own name is honoured.
+- `OFFERS {offers = rec}` (by whisper until 2.11, on GUILD since 3.0): `rec = { name, rev, items = { [itemID] = { [loc] = count } }, dibs = { ["Owner-Realm:itemID"] = { on, t } } }`.
   `loc` is one of `bag bank reagent mail auction gbank1..gbank8`. The author is the only writer (`rec.name` must equal the
   sender), so a dib can only be set or removed by the dibbing player; a newer `rev` replaces the whole record.
 - `Offers.Sanitize` (allow-list, one bad entry rejects the record): <= 300 items, <= 200 dibs, counts 1..9999, `rev`/`t` in
@@ -100,7 +100,7 @@ Additive minor change: a 2.1 peer ignores the new fields and keeps working as be
   entry for my own character and from the sender of my own GUILD echo) becomes `Name-<GetNormalizedRealmName>`; other
   realms keep their suffix without spaces. Stored keys are rewritten on login and whenever a new spelling is learned
   (`Store.Recanon`). `WANT`/`WANTO` names, `SNAP`/`OFFERS` record names and order names are compared in canonical form.
-- **`WANT`/`WANTO` field `via = "GUILD"`:** the first pull is a whisper. Without the record after 45 s it is repeated on
+- **`WANT`/`WANTO` field `via = "GUILD"` (2.2 to 2.11; removed in 3.0, section 21):** the first pull was a whisper. Without the record after 45 s it is repeated on
   GUILD with `via = "GUILD"` (again after 90 s), then given up until the peer's next HELLO (at least 60 s later, as in 0.4.0). The owner answers
   a `via = "GUILD"` request with `SNAP`/`OFFERS` on GUILD, at most once per rev per 60 s; every member that was behind takes
   it. A 2.1 owner ignores `via` and whispers as before. Members ignore GUILD requests for other names.
@@ -127,7 +127,8 @@ Additive minor change: a 2.2 peer ignores `grev` and drops `WANTG`/`GAMES` as un
   highest multiplier). Win totals may reach `wins * 1e9 * 374`. Every game has its own section and its own leaderboard;
   a client that does not know a section drops it (allow-list copy).
 - **`HELLO` field `grev` (optional):** my record's `rev` when I have one. Pulled exactly like `orev`: `WANTG {names, via?}`
-  (whisper first, then GUILD with `via = "GUILD"` after 45/90 s), answered with `GAMES {games}`.
+  (whisper first, then GUILD with `via = "GUILD"` after 45/90 s), answered with `GAMES {games}`. (History: the games left
+  in schema 5.)
 - **Validation (whole record rejected on one bad entry):** safe name equal to the sender (canonical form); `rev` in
   `[0, now + 1 day]`; totals integers with `won, lost <= 2e13` copper, `wins, losses <= 1 000 000` and consistent
   (`wins <= won <= wins * 1e9`, same for losses); week keys `YYYY-Www` with year 2020..2100, week 1..53, not after the week
@@ -155,7 +156,7 @@ tests and is pinned to the TOC by a test). The release workflow refuses a tag th
 ## 12. Dungeon keys and raid attunements (protocol 2.4, schema 6; feature 022)
 Additive minor change: a 2.3 peer ignores `arev` and drops `WANTA`/`ACCESS` as unknown message types.
 - `HELLO` gets optional `arev` = `rev` of my access record (omitted when I have none). A receiver holding an older (or no)
-  record of the sender whispers `WANTA {names={sender}}`; only the sender's own name is honoured. Same pull engine, retry
+  record of the sender asks `WANTA {names={sender}}` (whisper until 2.11, GUILD since 3.0); only the sender's own name is honoured. Same pull engine, retry
   over GUILD and dedup as `WANTO` (LibGuildSync record kind `access`, registered after `chars` and `offers`, so its pulls
   queue last).
 - `ACCESS {access = rec}`: `rec = { name, rev, keys = { [itemID] = { [loc] = true } }, att = { [attKey] = boolean } }`.
@@ -192,7 +193,7 @@ Additive minor change: a 2.4 peer ignores `frev` and drops `WANTF`/`FEEDBACK` as
 ## 14. Faction standings (protocol 2.6, schema 8; feature 025)
 Additive minor change: a 2.5 peer ignores `rrev` and drops `WANTR`/`REP` as unknown message types.
 - `HELLO` gets optional `rrev` = `rev` of my reputation record (omitted when I have none). A receiver holding an older
-  (or no) record whispers `WANTR {names={sender}}`; same engine, retries and dedup as `WANTA` (record kind `rep`,
+  (or no) record asks `WANTR {names={sender}}` (whisper until 2.11, GUILD since 3.0); same engine, retries and dedup as `WANTA` (record kind `rep`,
   registered after `access`).
 - `REP {rep = rec}`: `rec = { name, rev, f = { [factionID] = { s, v, m } } }`: `s` standing 1 Hated .. 8 Exalted, `v`
   progress inside the standing, `m` size of the standing (`0 <= v <= m <= 1 000 000`). Only factions of
@@ -217,18 +218,18 @@ switches in `ui.drops`).
   sender's `share` switch is on.
 - Each receiver reads the item's tooltip on its own client (`Core/Data/RecipeCheck.lua`: the last "Requires
   <profession> (n)" line, "Already known") and compares with its own stored skill. Learnable -> `DROPA {item, s="g", r}`
-  whispered to the sender and a local alert; skill too low -> `DROPA {s="r", r}`; known, other profession, unreadable,
+  to the sender (whisper until 2.11, GUILD since 3.0) and a local alert; skill too low -> `DROPA {s="r", r}`; known, other profession, unreadable,
   `share` off -> nothing. The same `DROP` from the same sender within 60 s is ignored.
 - `DROPA {item, s, r}`: `item` 1..10 000 000, `s` "g" or "r", `r` 0..1000 (the answerer's current skill). Stored only
   for one of the receiver's own drops of the last 15 minutes (at most 20); anything else is ignored.
 - Display safety: answerer names are escaped (tooltip) or made chat safe (chat lines); item names come from the
   viewer's own client.
-- Traffic: one small GUILD message per looted recipe, one whisper per member who can use it or lacks only the skill.
+- Traffic: one small GUILD message per looted recipe, one answer per member who can use it or lacks only the skill.
 
 ## 16. Craft cooldowns (protocol 2.8, schema 9; feature 028)
 Additive minor change: a 2.7 peer ignores `crev` and drops `WANTC`/`CDS` as unknown message types.
 - `HELLO` gets optional `crev` = `rev` of my cooldown record (omitted when I have none). A receiver holding an older
-  (or no) record whispers `WANTC {names={sender}}`; same engine, retries and dedup as `WANTR` (record kind `cds`,
+  (or no) record asks `WANTC {names={sender}}` (whisper until 2.11, GUILD since 3.0); same engine, retries and dedup as `WANTR` (record kind `cds`,
   registered after `rep`).
 - `CDS {cds = rec, at}`: `rec = { name, rev, c = { [groupKey] = readyAt }, e = { [groupKey] = true } }`. `groupKey` is a
   key of `Core/Data/CraftCooldowns.lua` `GROUPS` (`transmute`, `mooncloth`, `saltshaker`); `readyAt` is the author's

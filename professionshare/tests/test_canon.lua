@@ -10,7 +10,7 @@ local function withRealm(realm, fn)
     if not ok then error(err, 0) end
 end
 
--- in-memory guild: GUILD reaches everyone else, WHISPER only the target
+-- in-memory guild: GUILD reaches everyone else
 local function newBus(harness, opts)
     local bus = { peers = {}, queue = {}, opts = opts or {} }
     function bus.peer(name)
@@ -35,8 +35,7 @@ local function newBus(harness, opts)
             bus.log[#bus.log + 1] = item
             local wire = bus.peers[item.from].addon.Codec.Encode(item.msg)
             for name, p in pairs(bus.peers) do
-                local to = (item.dist == "GUILD" and name ~= item.from)
-                    or (item.dist == "WHISPER" and name == item.target)
+                local to = item.dist == "GUILD" and name ~= item.from
                 if to then p.sync:OnMessage(assert(p.addon.Codec.Decode(wire)), item.from) end
             end
         end
@@ -72,7 +71,7 @@ return {
             harness.equal(U.CanonicalName("Bob-WoWForever"), "Bob-WoWForever")
             harness.equal(U.LearnFromRoster({ "Alice-WoWForever", "Me-WoW Forever", "Bob-WoWForever" }, "Me"), true)
             harness.equal(U.CanonicalName("Bob-WoWForever"), "Bob-Forever")
-            harness.equal(U.WhisperTarget("Bob-WoWForever"), "Bob")      -- R2: any spelling of my realm is whispered by name
+            harness.equal(U.ShortName("Bob-WoWForever"), "Bob")      -- any spelling of my realm is shown by name only
             harness.equal(U.LearnFromRoster({ "Me-WoWForever" }, "Me"), false)   -- already known
             local V = harness.addon().Utility
             harness.equal(V.LearnFromRoster({ "Me-RealmA", "Me-RealmB" }, "Me"), false)   -- two "Me": learn nothing

@@ -32,7 +32,7 @@ local function pump(bus)
         local it = table.remove(bus.queue, 1)
         local wire = bus.peers[it.from].addon.Codec.Encode(it.msg)
         for name, p in pairs(bus.peers) do
-            local to = (it.dist == "GUILD" and name ~= it.from) or (it.dist == "WHISPER" and name == it.target)
+            local to = it.dist == "GUILD" and name ~= it.from
             if to then p.sync:OnMessage(assert(p.addon.Codec.Decode(wire)), it.from) end
         end
     end

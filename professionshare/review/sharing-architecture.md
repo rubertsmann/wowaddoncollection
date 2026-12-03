@@ -2,6 +2,9 @@
 
 Date: 2026-11-16 · Scope: `Core/Net/Sync.lua`, `Comm.lua`, `Codec.lua`, `Guard.lua`, `Orders.lua`, `Offers.lua`, `Events.lua`, `docs/protocol.md` · Build: master @ 61eff86 (protocol 2.1, schema 3)
 
+> History: written before protocol 3.0 (ProfessionShare 2.0.0). Since then every sync message goes on GUILD and a
+> WHISPER is rejected ([protocol.md](../docs/protocol.md) section 21); the whisper paths below describe the old builds.
+
 **Verified vs. only read.** Code was read in full for the files above; `luajit tests/run.lua` = 134 passed, 0 failed. Message sizes in
 section 4 were **measured offline** with the real Codec and LibDeflate on synthetic data (random words, so compression is
 pessimistic; real data is probably 2-3x smaller, the proportions hold). Nothing touching the game client was run: two-client sync

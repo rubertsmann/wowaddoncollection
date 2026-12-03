@@ -1,4 +1,4 @@
--- Traffic simulation: a guild of online members wired to one fake GUILD/WHISPER bus with a fake clock. Every message
+-- Traffic simulation: a guild of online members wired to one fake GUILD bus with a fake clock. Every message
 -- is encoded with the real codec and counted in chunks (Codec.CHUNK_BYTES), sent and read. The numbers are printed so
 -- a change to the protocol can be compared with the baseline below.
 local MEMBERS_ONLINE = 20
@@ -83,8 +83,7 @@ local function pump(bus)
         bus.byType[item.message.t] = (bus.byType[item.message.t] or 0) + chunks
         bus.byChannel[item.channel] = (bus.byChannel[item.channel] or 0) + chunks
         for _, peer in ipairs(bus.order) do
-            local addressed = (item.channel == "GUILD" and peer.name ~= item.from)
-                or (item.channel == "WHISPER" and peer.name == item.target)
+            local addressed = item.channel == "GUILD" and peer.name ~= item.from
             if addressed then
                 bus.read = bus.read + chunks
                 peer.sync:OnMessage(assert(peer.addon.Codec.Decode(wire)), item.from)
