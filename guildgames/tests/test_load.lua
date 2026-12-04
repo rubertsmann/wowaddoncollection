@@ -83,7 +83,7 @@ return {
                 harness.equal(addon.IS_DEVELOPMENT_BUILD, development)
                 harness.equal(addon.PREFIX, development and "GGamesDev" or "GGames")
                 harness.equal(addon.SAVED_VARIABLES_NAME, development and "GuildGamesDevDB" or "GuildGamesDB")
-                harness.equal(addon.PROTOCOL_MAJOR, 2); harness.equal(addon.PROTOCOL_MINOR, 0); harness.equal(addon.Store.SCHEMA, 4)
+                harness.equal(addon.PROTOCOL_MAJOR, 2); harness.equal(addon.PROTOCOL_MINOR, 1); harness.equal(addon.Store.SCHEMA, 4)
                 -- the key binding's globals carry this build's names (live + dev installed together)
                 local binding = addon.Catcher.BindingNames(development)
                 harness.equal(binding.name, development and "AZECAUGHT_THROW_DEV" or "AZECAUGHT_THROW")
@@ -103,7 +103,7 @@ return {
                 harness.truthy(okFull, "building the window failed: " .. tostring(fullError))
                 harness.truthy(addon.GamesTab.widgets.flipButton, "the coin flip was not built (see Log: window.games)")
                 harness.truthy(addon.SlotMachine.widgets.spinButton, "the slot machine was not built (see Log: games.slots)")
-                addon.GamesTab.ReadStake = function() return 100 end   -- the stub boxes hold no text
+                addon.GamesTab.ReadStake = function() return 10000 end   -- the stub boxes hold no text
                 local okFlip, flipError = pcall(addon.GamesTab.Flip)
                 harness.truthy(okFlip, "flipping failed: " .. tostring(flipError))
                 harness.truthy(addon.Games.Get("A-R"), "the flip was stored")
@@ -114,7 +114,7 @@ return {
                 harness.truthy(addon.SurvivorArena.widgets.startButton, "the survivor arena was not built (see Log: games.survivor)")
                 addon.SlotMachine.state.spinning = false
                 addon.GamesTab.SelectGame("survivor")
-                addon.SurvivorArena.widgets.stake.Read = function() return 100 end
+                addon.SurvivorArena.widgets.stake.Read = function() return 10000 end
                 local okRun, runError = pcall(function()
                     assert(addon.SurvivorArena.Start(), "no run")
                     for _ = 1, 400 do
@@ -167,9 +167,9 @@ return {
                     end
                     assert(View.state.run == nil, "a run without input ends")
                     View.state.targetIndex = 1
-                    View.widgets.stake.Read = function() return 100 end   -- the stub boxes hold no text
+                    View.widgets.stake.Read = function() return 10000 end   -- the stub boxes hold no text
                     local run = assert(View.Start(), "no staked run")
-                    assert(addon.Store.Character().dashPending and addon.Store.Character().dashPending.c == 100, "the stake is pending")
+                    assert(addon.Store.Character().dashPending and addon.Store.Character().dashPending.c == 10000, "the stake is pending")
                     View.Update(0.05)
                     View.Start()   -- give up
                     assert(View.state.run == nil and run.finished, "given up")
@@ -946,7 +946,7 @@ return {
         harness.equal(addon.Communication.active, false)
         addon.Communication.RequestHelloSoon()
         harness.equal(#addon.Communication.queue, 0)
-        harness.truthy(addon.Games.Flip("Me-R", 100, "H", 1794873600, function() return 0.1 end))
+        harness.truthy(addon.Games.Flip("Me-R", 10000, "H", 1794873600, function() return 0.1 end))
     end,
 
     ["load: no file reads an unknown lowercase global (a removed local helper)"] = function(harness)

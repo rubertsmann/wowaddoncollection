@@ -302,8 +302,8 @@ function Panel.AddCareTooltip(key)
     local state = careState[key] or {}
     local shown = state.action or key
     local line
-    if shown == "feed" then line = Format(Text["Feed for {gold}"], { gold = money(AzeCaught.FOOD_PRICE) })
-    elseif shown == "water" then line = Format(Text["Water for {gold}"], { gold = money(AzeCaught.WATER_PRICE) })
+    if shown == "feed" then line = Format(Text["Feed for {gold}"], { gold = addon.Model.MoneyWords(AzeCaught.FOOD_PRICE) })
+    elseif shown == "water" then line = Format(Text["Water for {gold}"], { gold = addon.Model.MoneyWords(AzeCaught.WATER_PRICE) })
     elseif shown == "pet" then line = Text["Petting is free."]
     elseif shown == "wake" then line = Text["Wake"]
     else line = Format(Text["Sleeps {time}; refills energy."], { time = duration(AzeCaught.SLEEP_DURATION) }) end
@@ -982,9 +982,8 @@ function Panel.GuildStats(row)
     local stats = {
         level = { count = tostring(row.level or AzeCaught.CompanionLevel(row) or 0),
             tip = { ("%s %d · %s"):format(Text["Level"], row.lvl, rarityText(row.cls)),
-            Format(Text["TLevel (training level) = NPC level + rarity + hearts. Weekly pay: {first}, {second}, {third}, others {other}."],
-                { first = money(AzeCaught.PAYOUTS[1]), second = money(AzeCaught.PAYOUTS[2]), third = money(AzeCaught.PAYOUTS[3]),
-                  other = money(AzeCaught.PAYOUT_OTHER) }) } },
+            Format(Text["TLevel (training level) = NPC level + rarity + hearts. The guild board pays the top 3 of each day ({day}) and week ({week})."],
+                { day = addon.Model.RewardList("day"), week = addon.Model.RewardList("week") }) } },
         hearts = { count = tostring(row.hearts or 0), tip = { tostring(row.hearts or 0) } },
         wins = { count = tostring(arena.w or 0), tip = { tostring(arena.w or 0) } },
         losses = { count = tostring(arena.l or 0), tip = { tostring(arena.l or 0) } },

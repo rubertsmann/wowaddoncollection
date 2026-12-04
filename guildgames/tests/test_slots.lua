@@ -1,10 +1,12 @@
 -- Slot machine rules (second game): strip, paylines, payouts, storage before animation, reel motion,
 -- record validation of the slots section, and the per-game leaderboards.
 local NOW = 1794873600   -- 2026-11-17 00:00 UTC
+local C = 10000          -- base units per AzeCoin
 
 local function fresh(harness)
     local addon = harness.addon({ now = NOW })
     addon.Store.db.me = "Me-R"
+    addon.Wallet.Ledger().earned = 100000 * C
     return addon
 end
 
@@ -59,13 +61,13 @@ return {
     ["slots: return to player is about 94% and a long simulation agrees"] = function(harness)
         local addon = fresh(harness)
         local rtp = addon.Slots.ReturnToPlayer()
-        addon.Wallet.Ledger().earned = 1e9   -- the money pool must not run dry during the simulation
+        addon.Wallet.Ledger().earned = 1e13   -- the money pool must not run dry during the simulation
         harness.truthy(rtp > 0.9 and rtp < 0.97, "rtp " .. rtp)
         local seed, paid, staked = 11, 0, 0
         local random = function() seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 end
         for _ = 1, 20000 do
-            local result = assert(addon.Slots.Spin("Me-R", 100, NOW, random))
-            paid, staked = paid + result.payout, staked + 100
+            local result = assert(addon.Slots.Spin("Me-R", 100 * C, NOW, random))
+            paid, staked = paid + result.payout, staked + 100 * C
         end
         harness.truthy(math.abs(paid / staked - rtp) < 0.08, "simulated " .. paid / staked .. " vs " .. rtp)
     end,
@@ -73,13 +75,13 @@ return {
     ["slots: a spin is stored in the slots section before any animation; the coin board is untouched (R3)"] = function(harness)
         local addon = fresh(harness)
         local stop = assert(findStop(addon, { "bag" }))
-        local result = assert(addon.Slots.Spin("Me-R", 250, NOW, sequence({ stopValue(addon, stop) })))
+        local result = assert(addon.Slots.Spin("Me-R", 250 * C, NOW, sequence({ stopValue(addon, stop) })))
         harness.equal(result.stops[1], stop); harness.equal(result.stops[2], stop); harness.equal(result.stops[3], stop)
         harness.truthy(result.multiplier >= addon.Slots.BY_KEY.bag.pays, "same stop on every reel: every row pays")
-        harness.equal(result.payout, 250 * result.multiplier); harness.equal(result.net, result.payout - 250)
+        harness.equal(result.payout, 250 * C * result.multiplier); harness.equal(result.net, result.payout - 250 * C)
         local mine = addon.Games.Get("Me-R")
         harness.equal(mine.slots.total.won, result.net); harness.equal(mine.slots.total.wins, 1)
-        harness.equal(mine.slots.recent[1].c, 250); harness.equal(mine.slots.recent[1].n, result.net)
+        harness.equal(mine.slots.recent[1].c, 250 * C); harness.equal(mine.slots.recent[1].n, result.net)
         harness.equal(mine.total.wins + mine.total.losses, 0, "the coin flip section has no play")
         harness.truthy(addon.Games.Sanitize(mine), "my own record passes peer validation")
         -- a losing spin costs exactly the stake
@@ -90,18 +92,18 @@ return {
         end
         local L = #addon.Slots.STRIP
         local values = { stopValue(addon, loss), stopValue(addon, (loss + 4) % L + 1), stopValue(addon, (loss + 10) % L + 1) }
-        local lost = assert(addon.Slots.Spin("Me-R", 40, NOW + 1, sequence(values)))
-        harness.equal(lost.multiplier, 0); harness.equal(lost.net, -40)
-        harness.equal(addon.Games.Get("Me-R").slots.total.lost, 40)
+        local lost = assert(addon.Slots.Spin("Me-R", 40 * C, NOW + 1, sequence(values)))
+        harness.equal(lost.multiplier, 0); harness.equal(lost.net, -40 * C)
+        harness.equal(addon.Games.Get("Me-R").slots.total.lost, 40 * C)
     end,
 
     ["slots: refused stakes and a readonly db record nothing"] = function(harness)
         local addon = fresh(harness)
-        for _, stake in ipairs({ -1, 1.5, addon.Games.MAXIMUM_STAKE + 1, "5" }) do
+        for _, stake in ipairs({ -1, 1.5, addon.Games.MAXIMUM_STAKE + 1, "5", 5 }) do
             harness.equal(select(2, addon.Slots.Spin("Me-R", stake, NOW, math.random)), "stake")
         end
         addon.Store.db.readonly = true
-        harness.equal(select(2, addon.Slots.Spin("Me-R", 10, NOW, math.random)), "readonly")
+        harness.equal(select(2, addon.Slots.Spin("Me-R", 10 * C, NOW, math.random)), "readonly")
         harness.equal(addon.Games.Get("Me-R"), nil)
     end,
 
@@ -109,8 +111,8 @@ return {
         local addon = fresh(harness)
         local seed = 5
         local random = function() seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 end
-        for index = 1, 30 do addon.Slots.Spin("Me-R", 100 + index, NOW + index, random) end
-        addon.Games.Flip("Me-R", 10, "H", NOW + 40, function() return 0.1 end)
+        for index = 1, 30 do addon.Slots.Spin("Me-R", (100 + index) * C, NOW + index, random) end
+        addon.Games.Flip("Me-R", 10 * C, "H", NOW + 40, function() return 0.1 end)
         local good = addon.Utility.DeepCopy(addon.Games.Get("Me-R"))
         harness.truthy(addon.Games.Sanitize(good))
         local function broken(change)
@@ -129,23 +131,23 @@ return {
         for caseName, change in pairs(cases) do harness.equal(broken(change), nil, caseName) end
         local withoutSlots = addon.Utility.DeepCopy(good); withoutSlots.slots = nil
         harness.equal(assert(addon.Games.Sanitize(withoutSlots)).slots, nil, "a record without slots is fine")
-        harness.equal(pcall(addon.Games.RecordPlay, "Me-R", "coin", 10, 10, NOW), false, "coin plays go through Flip")
-        harness.equal(pcall(addon.Games.RecordPlay, "Me-R", "slots", 10, 3, NOW), false, "a net between -stake and stake is a bug")
+        harness.equal(pcall(addon.Games.RecordPlay, "Me-R", "coin", 10 * C, 10 * C, NOW), false, "coin plays go through Flip")
+        harness.equal(pcall(addon.Games.RecordPlay, "Me-R", "slots", 10 * C, 3 * C, NOW), false, "a net between -stake and stake is a bug")
     end,
 
-    ["slots: each game has its own leaderboard and feed (R6, R7)"] = function(harness)
+    ["slots: each game has its own section and feed (R6, R7)"] = function(harness)
         local addon = fresh(harness)
-        addon.Games.Flip("Coin-R", 500, "H", NOW, function() return 0.1 end)
+        addon.Games.Flip("Coin-R", 5 * C, "H", NOW, function() return 0.1 end)
         local stop = assert(findStop(addon, { "bag" }))
-        addon.Slots.Spin("Slot-R", 100, NOW, sequence({ stopValue(addon, stop) }))
+        addon.Slots.Spin("Slot-R", 10 * C, NOW, sequence({ stopValue(addon, stop) }))
         local records = addon.Games.AllRecords()
-        local coinBoard = addon.Model.BuildLeaderboardRows(records, "all", "2026-W47", nil, "coin")
-        local slotBoard = addon.Model.BuildLeaderboardRows(records, "all", "2026-W47", nil, "slots")
-        harness.equal(#coinBoard, 1); harness.equal(coinBoard[1].nameRaw, "Coin-R")
-        harness.equal(#slotBoard, 1); harness.equal(slotBoard[1].nameRaw, "Slot-R"); harness.truthy(slotBoard[1].net > 0)
-        harness.equal(#addon.Model.BuildLeaderboardRows(records, "week", "2026-W47", nil, "slots"), 1)
+        local Section = addon.Games.Section
+        harness.equal(Section(records["Coin-R"], "slots"), nil, "a coin flip is not a slot play")
+        local slots = Section(records["Slot-R"], "slots")
+        harness.truthy(slots and slots.total.won > 0)
+        harness.equal(Section(records["Slot-R"], "coin").total.wins, 0, "a spin is not a coin flip")
         local feed = addon.Model.BuildFlipFeedRows(records, nil, 15, "slots")
-        harness.equal(#feed, 1); harness.equal(feed[1].net, slotBoard[1].net)
+        harness.equal(#feed, 1); harness.equal(feed[1].nameRaw, "Slot-R"); harness.equal(feed[1].net, slots.total.won)
         harness.equal(addon.Model.BuildFlipFeedRows(records, nil, 15)[1].nameRaw, "Coin-R", "default game is the coin flip")
     end,
 

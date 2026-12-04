@@ -1,8 +1,8 @@
 # GuildGames
 
-A coin flip, a slot machine, a survivor game, the runners Companion Dash and Survivor Dash and AZEcaught (catch and raise a companion) for your guild, each with its own guild leaderboard (this week and all time), the
-latest plays and last week's winner. **For fun only:** the addon never reads, checks or moves real gold. Stakes are
-bookkeeping.
+A coin flip, a slot machine, a survivor game, the runners Companion Dash and Survivor Dash and AZEcaught (catch and raise a companion) for your guild, each with its own guild board (today and this week, the top 3 win AzeCoin) and the
+latest plays. **For fun only:** the currency is **AzeCoin**, one whole number; the addon never reads, checks or moves
+real gold. Stakes are bookkeeping.
 
 WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved here with TalentShare 0.7.0.
 
@@ -18,11 +18,11 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   > AddOns > GuildGames AZEcaught set the start view (minimal or full), the opacity (20-100%, full while hovered), the
   size (50-200%), a position lock and hiding in combat (on by default). The view stays open across reloads. Every few
   minutes an awake companion does something on its own: a roar, a dance, a wave, a swing, whatever its model can do.
-- **Coin flip:** enter a stake in gold/silver/copper (1c to 100 000g), choose Heads or Tails, then **Flip**. A win
-  nets the stake and a loss costs it.
+- **Coin flip:** enter a stake in AzeCoin (1 to 100 000), choose Heads or Tails, then **Flip**. A win
+  nets the stake and a loss costs it. The guild board counts your longest win streak.
 - **Slot machine:** 3 reels x 3 rows with 5 paylines (the rows and both diagonals). Three equal symbols on a line pay
   3x to 75x the stake, and lines add up (about 94% return). Press **Spin** or click the lever's knob. Hover the
-  machine to see the paytable.
+  machine to see the paytable. The guild board counts the highest multiplier you hit on one spin.
 - **Survivor:** a tower in the middle of the arena fights monsters that walk in from the edges. Bet a stake on how
   long it survives: your stake comes back with a small bonus, 1:00 x1.05, 1:30 x1.1, 2:00 x1.2, 3:00 x1.4. The tower starts with a fire bolt. Every level-up pauses
   the run and offers three items to pick from: 13 weapons and 12 passives. Offence: might, haste, volley (+1 projectile),
@@ -38,19 +38,20 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   **Endless** mode has no end time: 1:00 pays x1.05 and every further minute 5% more, up to x1.3 at 6:00, and
   **Cash out** takes it at any time. If the tower falls, the last minute reached is still paid; before 1:00 the stake is lost.
   From 4:00 the monsters grow much stronger every minute, so every run ends.
-  With a companion, your companion stands in the tower's place and attacks whenever a weapon fires.
+  With a companion, your companion stands in the tower's place and attacks whenever a weapon fires. The guild board
+  counts the longest time your tower survived (the game has no waves).
 - **Companion Dash:** your companion runs through a scrolling landscape; the monsters you have found or caught come at
   it. Click the top half of the play area to jump (hold for a higher jump), hold the bottom half to duck under flying
-  monsters (Space / Up and Down work too). The speed keeps rising; one hit ends the run. No stake: every full 100 m
-  pays 1g into your money pool, at most 50g a day. The guild board shows the best distances (this week and all time)
-  and the recent runs. Needs an active companion.
+  monsters (Space / Up and Down work too). The speed keeps rising; one hit ends the run. No stake and no pay per
+  run: the guild board counts your longest run (today and this week) and shows the recent runs. Needs an active
+  companion.
 - **Survivor Dash:** your companion runs away from the camera on a three-lane track. A/D (or Left/Right) switch lanes,
   W (Up, Space) jumps over low barriers, S (Down) rolls under high ones (in the air: falls fast, then rolls); clicks in
   the left or right third switch lanes, the middle jumps (top half) or rolls (bottom half). Standing trains block a
   lane: switch lanes, or run up the ramp in front of one onto its roof (jump from roof to roof). From 500 m trains also
   come towards you. A head-on hit ends the run; hitting a train from the side is a stumble: you bounce back and slow
-  down, and Hogger chases you for 8 s: a second stumble in that time ends the run. Coins pay 10s each into your money
-  pool, at most 50g a day (its own limit); coins above it are grey and pay nothing. Optional bet: pick a target
+  down, and Hogger chases you for 8 s: a second stumble in that time ends the run. Coins are counted but pay nothing; the
+  guild board counts your longest run. Optional bet: pick a target
   (500 m 110%, 1000 m 125%, 2000 m 150%) and a stake; reaching it pays when the run ends, falling short, giving up or a
   /reload loses the stake (wins count against the daily win limit). Everybody runs the same course on a server day.
   The guild board shows the best distances and the recent runs. Needs an active companion.
@@ -65,28 +66,28 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
     rope icon and the catch items next to the target frame, for your target only, instead of on the nameplates
     (`/gg caught icon target on|off`).
   - **Shop** and **Inventory** tabs: buy items with the money pool, see and use what you own. Catch items:
-    **Delicious Meat** (50g: every catch roll succeeds for 20 seconds, everywhere; a small clock shows the seconds
-    left), **Magic Trap** (500g: catches a normal enemy at once, at any health, without a fight), **Elite Magic Trap**
-    (1000g: normal or elite) and **Rare Magic Trap** (1500g: normal, elite, rare or rare elite); none of these catches a
-    world boss. The **Final Trap** (9999g, one owned at most) catches any enemy, world bosses too, also one that is not
+    **Delicious Meat** (13 AzeCoin: every catch roll succeeds for 20 seconds, everywhere; a small clock shows the seconds
+    left), **Magic Trap** (125: catches a normal enemy at once, at any health, without a fight), **Elite Magic Trap**
+    (250: normal or elite) and **Rare Magic Trap** (375: normal, elite, rare or rare elite); none of these catches a
+    world boss. The **Final Trap** (2500 AzeCoin, one owned at most) catches any enemy, world bosses too, also one that is not
     fighting you, but never an NPC of your own faction. `/gg gift` gives one Final Trap, once per character.
-    - **Charms** (300g each, owned once): one charm slot in the Inventory (Equip / Take off, free). **Lucky Charm**
+    - **Charms** (75 AzeCoin each, owned once): one charm slot in the Inventory (Equip / Take off, free). **Lucky Charm**
       (catch rewards +10%), **Steady Hand** (the best moment starts at 13% health instead of 10%), **Second Chance** (when the
       rope slips off because the enemy died too late, you can throw once more at it), **Rare Lure** (elite and rare catches pay +25%).
-    - **Care**: **Feast** (1g: hunger and thirst to full), **Squeaky Toy** (50s: affection to full), **Care Elixir** (5g:
-      hunger, thirst and affection don't drop for 4 hours).
-    - **Arena**: **War Paint** (250g: attack +10% for 3 fights), **Bark Skin** (250g: health +10% for 3 fights), **Swift
-      Tonic** (100g: speed +25% for one fight). A fight is used when your fighter is sent (a request or an accept); the
+    - **Care** (1 AzeCoin each): **Feast** (hunger and thirst to full), **Squeaky Toy** (affection to full), **Care Elixir**
+      (hunger, thirst and affection don't drop for 4 hours).
+    - **Arena**: **War Paint** (63 AzeCoin: attack +10% for 3 fights), **Bark Skin** (63: health +10% for 3 fights), **Swift
+      Tonic** (25: speed +25% for one fight). A fight is used when your fighter is sent (a request or an accept); the
       buff icons show next to the fighter for everyone.
-    - **Games**: **Dash Shield** (10g: the next Companion Dash run survives one hit) and **Head Start** (5g: the next run
-      starts at 200 m, no gold for those 200 m), armed with the two buttons beside the Start button; **Survivor Bomb**
-      (100g: a button during a Survivor run with a stake of at most 250g, clears every monster on the screen, once per
+    - **Games**: **Dash Shield** (3 AzeCoin: the next Companion Dash run survives one hit) and **Head Start** (1: the next run
+      starts at 200 m; those 200 m do not count on the guild board), armed with the two buttons beside the Start button; **Survivor Bomb**
+      (25: a button during a Survivor run with a stake of at most 250 AzeCoin, clears every monster on the screen, once per
       run). Runs that used an item carry a bag icon on the boards and in the feeds.
     Catches with items pay the normal reward (a trap: that of a best-moment catch). While you own catch items, a small
     bag sits next to your target's rope icon (also at full health): click it for a row of your catch items, click one
     to use it (a trap on the target), click anywhere else to close it. A refused trap is kept.
   - The chance rises from 20% at 35% health to 90% at 10% health and below; elite, rare, rare elite and boss NPCs
-    subtract 5, 10, 15 and 25 points. A catch pays a reward into the money pool: the riskier the catch, the more.
+    subtract 5, 10, 15 and 25 points. A catch pays a reward into the money pool (whole AzeCoin): the riskier the catch, the more.
   - The collection has two sections: **Caught** (no limit; duplicates count) and **Seen** (every enemy you fought with
     its highest level and how often you met it, the 100 seen most recently). The preview and the hover panel show
     the history: seen, killed, caught x/y, first and last seen. Select a caught one and press **Make companion** (it asks first: stats are reset).
@@ -105,16 +106,17 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
     to sleep or wakes it; hover for the price). Under the name: the arena level, wins/losses and an XP bar (hover for
     the stats and the ability). Below the bars: the four stat icons with their trained points (e.g. 10/25); a click
     trains that stat.
-  - Food costs 50s and water 25s from the pool; petting and sleep are free. Care in time earns hearts (red heart counter) and a care streak (at most +1 per hour);
+  - Food and water cost 1 AzeCoin each from the pool; petting and sleep are free. Care in time earns hearts (red heart counter) and a care streak (at most +1 per hour);
     a critical need costs a heart every 10 minutes, into the negatives. Two hours without food or water and it dies.
-  - **Guild** view: everyone's companion, ranked by its **TLevel** (training level = NPC level + rarity + hearts). Last week's place pays 500g, 300g, 150g,
-    or 25g into your pool. The minimap button shows a badge when a need is due; `/gg notify off` turns reminders off.
+  - **Guild** view: everyone's companion, ranked by its **TLevel** (training level = NPC level + rarity + hearts). The highest
+    TLevel of the day and of the week is the sixth guild board (see Guild boards). The minimap button shows a badge when a need is due; `/gg notify off` turns reminders off.
   - **Arena:** every fight is **3 against 3**. Request a fight on the **Fights** page: pick a guild member in the
     dropdown (members on another version, with fewer than 3 companions, in a fight or offline are greyed out; hover
     says why), then **Fight!** opens the team picker: your three companions in fighting order and your wager (at least
-    1g). Send takes the wager and crossed swords clash. The other player accepts in the same picker: your team in a
-    carousel (stats, ability, buffs), their three and **their own wager** (any amount from 1g); or
-    they decline. The first of each side fight; the winner stays in with its health and running effects and meets
+    1 AzeCoin). Send takes the wager and crossed swords clash. The other player accepts in the same picker: your team in a
+    carousel (stats, ability, buffs), their three and **their own wager** (any amount from 1 AzeCoin); or
+    they decline. **Both fighters stake the lower of the two wagers:** if you offer 100 and they answer 50, both stake
+    50 and your other 50 come back to your pool as soon as your client sees the accept (once). The first of each side fight; the winner stays in with its health and running effects and meets
     the next one; the side without fighters left loses. Every companion that entered gains XP (more per opponent it
     beat). Both players need the **same GuildGames version**, otherwise requests and accepts are refused. 5 minutes
     after the accept the fight is decided on its own (no input: stats, arena level, training, hearts, needs and the
@@ -122,20 +124,30 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
     **The pot:** each fighter's wager is the first stake on their own side, every bet joins its side; the winning side
     gets its stakes back plus the losing side's whole total, split by each stake's share. The losing side loses
     everything. Train Attack, Defense, Speed or Vitality in the Companion view or the minimal view's training button
-    (gold, energy and 10 minutes of play time per point) and gain XP and arena levels. The Arena view has the Guild
+    (1 AzeCoin per started 8 trained points, energy and 10 minutes of play time per point) and gain XP and arena levels. The Arena view has the Guild
     and Fights pages. A decided fight shows "watch!": its result, the pot and the bets are paid only after you watched
     the replay in the Arena view (`/gg arena`), or on their own an hour after the fight.
-- **Money pool:** one balance for all games: 20g to start, plus your casino results, catch rewards and weekly payouts,
-  minus food, water and the shop. You cannot stake more than the balance. It is shown next to the game switch.
-- **Per character:** the money pool, items, companions, arena fights, the gift, the weekly payout and both Dash
-  games belong to the character that earned them; switching characters never moves gold or items. The rope icon,
+- **Guild boards:** six boards, one per game: Companion Dash (longest run), Survivor (longest survival), Survivor Dash
+  (longest run), Coin flip (longest win streak), Slots (highest multiplier) and TLevel (highest companion TLevel). Each
+  has a **Today** board (UTC day) and a **This week** board (Monday 00:00 UTC); switch them above the board. Free plays
+  count like staked ones. When a period ends, places 1-3 are paid once: daily 60 / 40 / 25 AzeCoin, weekly 300 / 200 /
+  120. Your own client pays you, 10 minutes after the period ends (or at your next login), by the guild records it
+  holds, so two members can see a slightly different order if one has not synced everything yet.
+- **Money pool:** one balance in AzeCoin for all games: 20 to start, plus your casino results, catch rewards and guild
+  board rewards, minus food, water and the shop. After the update every old gold balance counts 1 gold = 1 AzeCoin
+  (the part below 1 AzeCoin is dropped once). **Click the pool amount** for the wallet history: the last 60 bookings
+  (catches, care, shop, training, arena, guild board rewards, daily limit cuts) and each game's last 20 plays, newest
+  first. You cannot stake more than the balance. It is shown next to the game switch.
+- **Per character:** the money pool, items, companions, arena fights, the gift, the guild board payouts and both Dash
+  games belong to the character that earned them; switching characters never moves AzeCoin or items. The rope icon,
   reminder and verbose settings are shared by the account. After updating from 0.18 or older, the first character you
-  log in takes over the data saved so far; your other characters start fresh with 20g (an open arena fight or a
+  log in takes over the data saved so far; your other characters start fresh with 20 AzeCoin (an open arena fight or a
   pending stake stays with the character that made it).
-- **Daily win limit:** the coin flip, slots and Survivor together can raise your pool by at most 500g a day (net:
-  a loss that day makes room again; the day starts at 00:00 UTC). Hover the pool amount for the details (won today, what was not paid, what is left, when it starts again and why). A "!" next to the stake warns before you play: orange when a win would be cut or the limit is reached, red when the stake is more than your pool, grey for big wins that would be cut and for free play; hover it for the reason. You can keep
-  playing at the limit, but a win pays nothing more that day; the leaderboards still show the real results. A stake of
-  0 is free play in all three games: nothing is won, lost or stored. The coin flip and slots wait while a Survivor run
+- **Daily win limit:** each game with a stake (coin flip, slots, Survivor, Survivor Dash) has its own limit: its wins
+  can raise your pool by at most 500 AzeCoin a day (net: a loss in that game makes room again; the day starts at
+  00:00 UTC). Hover the pool amount for the details (won today, what was not paid, what is left, when it starts again and why). A "!" next to the stake warns before you play: orange when a win would be cut or the limit is reached, red when the stake is more than your pool, grey for big wins that would be cut and for free play; hover it for the reason. You can keep
+  playing at the limit, but a win pays nothing more that day; the guild boards still count. A stake of
+  0 is free play: nothing is won or lost, but the play counts on the guild board. The coin flip and slots wait while a Survivor run
   with a stake is open.
 - **Window:** the icons at the top left switch the game (hover for the name). Drag the handle in the bottom-left
   corner (or the header) to move the window; drag the grip in the bottom-right corner to scale it, double-click it to
@@ -162,14 +174,14 @@ send budget for every addon that embeds it, the guild-only gate, record pulls wi
   `..\libguildsync\LibGuildSync`, and generates `GuildGames-Dev.toc`. The dev build uses `/ggd`, `GuildGamesDevDB` and
   prefix `GGamesDev`.
 - Package: `powershell tools/package.ps1` builds `dist/GuildGames-<version>.zip` with the library as real files.
-- Dev only, AZEcaught: `/ggd caught setup [items|boost]` (one start state: a test companion if none, 3000g, 3 of
+- Dev only, AZEcaught: `/ggd caught setup [items|boost]` (one start state: a test companion if none, 3000 AzeCoin, 3 of
   every shop item, the window on the Shop tab; `items` only the items, `boost` also starts Delicious Meat),
   `/ggd caught add` (target or a test NPC as caught), `time <minutes>` (fast-forward play time),
-  `give <gold>`, `force` (next roll catches), `need <name> <0-100>`, `week` (run the weekly payout again),
+  `give <AzeCoin>`, `force` (next roll catches), `need <name> <0-100>`, `week` (settle the ended guild board periods now),
   `restore <code>` (a companion from a restore code built out of a backup with `AzeCaught.RestoreCode`, once per
   character; it was a player command in 0.11.2 only).
 - Dev only, arena (also the icons in a row just below the Fights page; all memory only, never stored or sent):
-  `/ggd arena dummy [off]` (a fake member that accepts after 20 s), `request [gold]` (it challenges you), `accept` /
+  `/ggd arena dummy [off]` (a fake member that accepts after 20 s), `request [AzeCoin]` (it challenges you), `accept` /
   `decline` (it answers your waiting challenge now), `skip` (its accepted fights are decided now), `crowd` (fake bettors
   on both sides of the selected open fight), `latebet` (a fake bet after the selected fight's fight time),
   `members` (a fake member that can be challenged and answers like the dummy, plus one for every greyed reason), `expire` / `reveal` (fake fights past their time

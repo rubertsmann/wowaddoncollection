@@ -32,3 +32,4 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 059 | TLevel in team setup and caught list | verifying (in-game check next) | 1.0.0 (UI only) | - | [059-tlevel-in-team-setup-and-caught-list](059-tlevel-in-team-setup-and-caught-list/spec.md) |
 | 060 | Saved data per character | done | GuildGames 0.19.0 (protocol 1.10, schema 4) | e6865a5 | [060-saved-data-per-character](060-saved-data-per-character/spec.md) |
 | 066 | Guild-only sync | verifying | 1.0.0 (protocol 2.0, hard cut; released 2026-12-03) | - | [066-guild-only-sync](066-guild-only-sync/spec.md) |
+| 071 | AzeCoin and guild game boards | verifying | 1.1.0 | - | [071-azecoin-and-guild-game-boards](071-azecoin-and-guild-game-boards/spec.md) |

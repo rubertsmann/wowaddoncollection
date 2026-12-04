@@ -8,21 +8,25 @@ addon.Model = Model
 
 local escape = addon.Utility.Escape
 
----@type table<string, string> WoW's coin colours
-local MONEY_COLOR = { g = "ffd700", s = "c7c7cf", c = "eda55f" }
+-- AzeCoin's icon: a gold coin, cut to its round part (the icon border trimmed).
+Model.COIN_ICON = "Interface\\Icons\\INV_Misc_Coin_01"
+Model.COIN_MARKUP = "|T" .. Model.COIN_ICON .. ":0:0:1:0:64:64:6:58:6:58|t"
 
--- "1g 50s 25c" with each part in its coin colour; zero parts are left out ("50s", "3c"); 0 -> "0c". Amounts in copper.
----@param copper integer
+-- "1250 AzeCoin" in the AzeCoin colour; amounts in base units (Games.COIN per AzeCoin), shown as whole AzeCoin
+-- (rounded towards 0, the sign left out: callers say "won" or "lost").
+---@param amount integer
 ---@return string
-function Model.MoneyText(copper)
-    local gold, silver, rest = addon.Games.SplitMoney(math.abs(copper or 0))
-    local Text, Format = addon.Text, addon.Locale.Format
-    local parts = {}
-    local function add(colorKey, text) parts[#parts + 1] = "|cff" .. MONEY_COLOR[colorKey] .. text .. "|r" end
-    if gold > 0 then add("g", Format(Text["{n}g"], { n = gold })) end
-    if silver > 0 then add("s", Format(Text["{n}s"], { n = silver })) end
-    if rest > 0 or #parts == 0 then add("c", Format(Text["{n}c"], { n = rest })) end
-    return table.concat(parts, " ")
+function Model.MoneyText(amount)
+    local coins = addon.Games.Coins(math.abs(amount or 0))
+    return "|cffffd700" .. coins .. "|r" .. Model.COIN_MARKUP
+end
+
+-- The same amount written out ("25 AzeCoin"), for tooltips and chat lines.
+---@param amount integer|nil base units
+---@return string
+function Model.MoneyWords(amount)
+    local coins = addon.Games.Coins(math.abs(amount or 0))
+    return "|cffffd700" .. addon.Locale.Format(addon.Text["{n} AzeCoin"], { n = coins }) .. "|r"
 end
 
 -- A payout percent as a multiplier: 105 -> "x1.05", 110 -> "x1.1", 200 -> "x2" (decimal mark from the locale).
@@ -82,12 +86,16 @@ function Model.CutToday(now)
     return total
 end
 
+-- The house games with a daily win limit, in display order, with their names.
+Model.CAPPED_GAMES = { { key = "coin", name = "Coin flip" }, { key = "slots", name = "Slots" },
+    { key = "survivor", name = "Survivor" }, { key = "dash", name = "Survivor Dash" } }
+
 -- Why the daily win limit exists and how it works, the same lines under the pool and under a stake warning.
 ---@param lines TooltipLine[]
 local function explainLimit(lines)
     local Text, Format = addon.Text, addon.Locale.Format
-    local cap = Model.MoneyText(addon.Wallet.DAILY_WIN_CAP)
-    lines[#lines + 1] = { text = Format(Text["The coin flip, slots and Survivor together can add at most {cap} to your pool per day. This keeps one lucky bet from outweighing everything else you earn."], { cap = cap }), color = GREY, gap = true }
+    local cap = Model.MoneyWords(addon.Wallet.Cap("coin"))
+    lines[#lines + 1] = { text = Format(Text["Each house game (coin flip, slots, Survivor, Survivor Dash) can add at most {cap} to your pool per day. This keeps one lucky bet from outweighing everything else you earn."], { cap = cap }), color = GREY, gap = true }
     lines[#lines + 1] = { text = Text["Losses that day make room again. Above the limit you can keep playing, but a win pays nothing more; the leaderboards still show the real result."], color = GREY }
     lines[#lines + 1] = { text = Text["A stake of 0 is free play: nothing is won, lost or stored."], color = GREY }
 end
@@ -103,29 +111,27 @@ function Model.PoolTooltip(myName, now)
     local lines = {}
     local function add(label, copper, color)
         local sign = copper < 0 and "-" or ""
-        lines[#lines + 1] = { text = label .. ": " .. sign .. Model.MoneyText(copper), color = color or WHITE }
+        lines[#lines + 1] = { text = label .. ": " .. sign .. Model.MoneyWords(copper), color = color or WHITE }
     end
     add(Text["Starting grant"], breakdown.grant)
     add(Text["House games (coin flip, slots, Survivor)"], breakdown.casino)
-    add(Text["Earned (catches, payouts, Dash, arena)"], breakdown.earned)
+    add(Text["Earned (catches, guild boards, arena)"], breakdown.earned)
     add(Text["Spent (care, shop, wagers, daily limit)"], -breakdown.spent)
     if breakdown.pending > 0 then add(Text["Survivor stake in play"], -breakdown.pending, ORANGE) end
-    local remaining, paid = Wallet.WinRemaining(now), Wallet.CasinoDay(now).n
     lines[#lines + 1] = { text = Text["Daily win limit"], color = GOLD, gap = true }
-    lines[#lines + 1] = { text = Format(Text["Won today: {gold}"], { gold = (paid < 0 and "-" or "") .. Model.MoneyText(paid) }), color = WHITE }
+    for _, game in ipairs(Model.CAPPED_GAMES) do
+        local remaining, cap = Wallet.WinRemaining(now, game.key), Wallet.Cap(game.key)
+        lines[#lines + 1] = { text = Format(Text["{game}: {won}/{cap}"], { game = Text[game.name],
+            won = addon.Games.Coins(math.max(0, cap - remaining)), cap = addon.Games.Coins(cap) }), color = remaining > 0 and GREEN or ORANGE }
+    end
     local cut = Model.CutToday(now)
     if cut > 0 then
-        lines[#lines + 1] = { text = Format(Text["Not paid today (above the limit): {gold}"], { gold = Model.MoneyText(cut) }), color = ORANGE }
-    end
-    if remaining > 0 then
-        lines[#lines + 1] = { text = Format(Text["Left today: {gold} of {cap}"], { gold = Model.MoneyText(remaining),
-            cap = Model.MoneyText(Wallet.DAILY_WIN_CAP) }), color = GREEN }
-    else
-        lines[#lines + 1] = { text = Text["Reached: wins pay nothing more today."], color = ORANGE }
+        lines[#lines + 1] = { text = Format(Text["Not paid today (above the limit): {gold}"], { gold = Model.MoneyWords(cut) }), color = ORANGE }
     end
     lines[#lines + 1] = { text = Format(Text["Starts again in {time} (00:00 UTC)."], { time = untilNextDay(now) }), color = GREY }
     explainLimit(lines)
-    return Format(Text["Money pool: {gold}"], { gold = (breakdown.balance < 0 and "-" or "") .. Model.MoneyText(breakdown.balance) }), lines
+    lines[#lines + 1] = { text = Text["Click for the wallet history."], color = GREY, gap = true }
+    return Format(Text["Money pool: {gold}"], { gold = (breakdown.balance < 0 and "-" or "") .. Model.MoneyWords(breakdown.balance) }), lines
 end
 
 ---@class StakeWarning
@@ -152,7 +158,7 @@ function Model.StakeWarning(gameKey, stake, myName, now, smallestPct, largestPct
     local balance = Wallet.Balance(myName)
     if stake > balance then
         return { level = "error", title = Text["More than your pool"], lines = {
-            { text = Format(Text["Your pool holds {gold}; a stake cannot be more."], { gold = (balance < 0 and "-" or "") .. Model.MoneyText(balance) }), color = WHITE } } }
+            { text = Format(Text["Your pool holds {gold}; a stake cannot be more."], { gold = (balance < 0 and "-" or "") .. Model.MoneyWords(balance) }), color = WHITE } } }
     end
     local smallest, largest
     if gameKey == "slots" then
@@ -165,8 +171,8 @@ function Model.StakeWarning(gameKey, stake, myName, now, smallestPct, largestPct
     else
         smallest, largest = stake, stake
     end
-    local remaining = Wallet.WinRemaining(now)
-    local left = Model.MoneyText(remaining)
+    local remaining = Wallet.WinRemaining(now, gameKey)
+    local left = Model.MoneyWords(remaining)
     local warning
     if remaining <= 0 then
         warning = { level = "warning", title = Text["Daily win limit reached"], lines = {
@@ -174,64 +180,18 @@ function Model.StakeWarning(gameKey, stake, myName, now, smallestPct, largestPct
     elseif smallest > remaining then
         warning = { level = "warning", title = Text["This win would be cut"], lines = {
             { text = Format(Text["Even the smallest win ({gold}) is more than the {left} left today: only {left} would be paid."],
-                { gold = Model.MoneyText(smallest), left = left }), color = ORANGE } } }
+                { gold = Model.MoneyWords(smallest), left = left }), color = ORANGE } } }
     elseif largest > remaining then
         warning = { level = "note", title = Text["Big wins would be cut"], lines = {
             { text = Format(Text["Wins up to {left} are paid in full today; anything above is not paid."], { left = left }), color = WHITE } } }
     else
         return nil
     end
-    warning.lines[#warning.lines + 1] = { text = Format(Text["Left today: {gold} of {cap}"],
-        { gold = left, cap = Model.MoneyText(Wallet.DAILY_WIN_CAP) }), color = WHITE }
+    local cap = Wallet.Cap(gameKey)
+    warning.lines[#warning.lines + 1] = { text = Format(Text["Won today: {won}/{cap}"],
+        { won = addon.Games.Coins(math.max(0, cap - remaining)), cap = addon.Games.Coins(cap) }), color = WHITE }
     explainLimit(warning.lines)
     return warning
-end
-
----@class LeaderboardRow
----@field rank integer
----@field name string escaped display name
----@field nameRaw string the record key
----@field net integer won - lost
----@field won integer
----@field lost integer
----@field wins integer
----@field losses integer
----@field flips integer
----@field mine boolean
-
----@param left LeaderboardRow
----@param right LeaderboardRow
----@return boolean
-local function leaderboardOrder(left, right)
-    if left.net ~= right.net then return left.net > right.net end
-    if left.flips ~= right.flips then return left.flips > right.flips end
-    return left.nameRaw < right.nameRaw
-end
-
--- Leaderboard of one game and scope: "week" (the totals under `periodKey`) or "all" (all-time totals). Every game has its
--- own board (gameKey, default "coin"). Sorted by net, then plays, then name; players without a play in the scope are left
--- out. Names come from peers and are escaped.
----@param records table<string, GameRecord>
----@param scope "week"|"all"
----@param periodKey string the week shown for scope "week"
----@param myName string|nil
----@param gameKey? GameKey
----@return LeaderboardRow[]
-function Model.BuildLeaderboardRows(records, scope, periodKey, myName, gameKey)
-    local rows = {}
-    for playerName, gameRecord in pairs(records or {}) do
-        local section = addon.Games.Section(gameRecord, gameKey)
-        local totals = section and section.total
-        if scope == "week" then totals = section and section.weeks and section.weeks[periodKey] end
-        local flips = totals and (totals.wins + totals.losses) or 0
-        if flips > 0 then
-            rows[#rows + 1] = { name = escape(playerName), nameRaw = playerName, net = totals.won - totals.lost, won = totals.won,
-                lost = totals.lost, wins = totals.wins, losses = totals.losses, flips = flips, mine = playerName == myName }
-        end
-    end
-    table.sort(rows, leaderboardOrder)
-    for index, row in ipairs(rows) do row.rank = index end
-    return rows
 end
 
 ---@class FlipFeedRow
@@ -265,18 +225,6 @@ function Model.BuildFlipFeedRows(records, myName, limit, gameKey)
     end)
     for index = #rows, (limit or 15) + 1, -1 do rows[index] = nil end
     return rows
-end
-
--- The winner of one game (default "coin") in the week `previousPeriodKey`: the top leaderboard row of that week when its
--- net is positive, else nil.
----@param records table<string, GameRecord>
----@param previousPeriodKey string
----@param gameKey? GameKey
----@return LeaderboardRow|nil
-function Model.PreviousWinner(records, previousPeriodKey, gameKey)
-    local top = Model.BuildLeaderboardRows(records, "week", previousPeriodKey, nil, gameKey)[1]
-    if top and top.net > 0 then return top end
-    return nil
 end
 
 ------------------------------------------------------------------ AZEcaught
@@ -503,7 +451,7 @@ function Model.CommonRefusalText(refusal, myName)
         return Text["Finish your Survivor run first."]
     end
     if refusal == "funds" then
-        return Format(Text["Not enough money in the pool ({gold})."], { gold = Model.MoneyText(addon.Wallet.Balance(myName)) })
+        return Format(Text["Not enough money in the pool ({gold})."], { gold = Model.MoneyWords(addon.Wallet.Balance(myName)) })
     end
     return nil
 end
@@ -854,5 +802,177 @@ function Model.MemberBuilds(records, versionRows, myName)
         if left.t ~= right.t then return left.t > right.t end
         return left.name < right.name
     end)
+    return rows
+end
+
+------------------------------------------------------------------ guild boards
+
+-- The guild board each game tab shows.
+Model.BOARD_OF_GAME = { coin = "coin", slots = "lever", survivor = "survivor", runner = "dash", lanes = "subway", caught = "tlevel" }
+
+-- One board value as text: "532 m", "4:05", "7 in a row", "x20", "TLevel 31".
+---@param boardID string
+---@param value integer
+---@return string
+function Model.BoardValueText(boardID, value)
+    local Text, Format = addon.Text, addon.Locale.Format
+    local kind = addon.Boards.BY_ID[boardID]
+    local unit = kind and kind.unit
+    if unit == "meters" then return Format(Text["{meters} m"], { meters = value }) end
+    if unit == "seconds" then
+        return Format(Text["{minutes}:{seconds}"], { minutes = math.floor(value / 60), seconds = string.format("%02d", value % 60) })
+    end
+    if unit == "streak" then return Format(Text["{n} in a row"], { n = value }) end
+    if unit == "multiplier" then return Format(Text["x{n}"], { n = value }) end
+    return Format(Text["TLevel {level}"], { level = value })
+end
+
+-- "60 / 40 / 25 AzeCoin": the podium rewards of a period kind; with `icon` the coin icon instead of the word (on screen).
+---@param kind "day"|"week"
+---@param icon? boolean
+---@return string
+function Model.RewardList(kind, icon)
+    local rewards = addon.Boards.REWARDS[kind]
+    local Coins = addon.Games.Coins
+    local values = { first = Coins(rewards[1]), second = Coins(rewards[2]), third = Coins(rewards[3]) }
+    if icon then return addon.Locale.Format("{first} / {second} / {third}", values) .. Model.COIN_MARKUP end
+    return addon.Locale.Format(addon.Text["{first} / {second} / {third} AzeCoin"], values)
+end
+
+---@class BoardViewRow : BoardRow
+---@field board string
+---@field text string the value as text
+---@field reward integer base units the place pays when the period ends (0 below the podium)
+
+-- The rows of `boardID` in the current day ("day") or week ("week").
+---@param records table<string, GameRecord>
+---@param boardID string
+---@param scope "day"|"week"
+---@param now integer
+---@param myName string|nil
+---@return BoardViewRow[]
+function Model.BoardRows(records, boardID, scope, now, myName)
+    local Boards = addon.Boards
+    local rows = Boards.Ranking(records, boardID, Boards.CurrentKey(scope, now), myName)
+    for _, row in ipairs(rows) do
+        row.board, row.text, row.reward = boardID, Model.BoardValueText(boardID, row.value), Boards.Reward(scope, row.rank)
+    end
+    return rows
+end
+
+-- The best of the period before the current one ("Yesterday's best: Name (532 m)"), or "".
+---@param records table<string, GameRecord>
+---@param boardID string
+---@param scope "day"|"week"
+---@param now integer
+---@return string
+function Model.PreviousBoardLine(records, boardID, scope, now)
+    local Text, Format, Boards = addon.Text, addon.Locale.Format, addon.Boards
+    local seconds = scope == "day" and 86400 or 7 * 86400
+    local first = Boards.Ranking(records, boardID, Boards.CurrentKey(scope, now - seconds), nil)[1]
+    if not first then return "" end
+    local line = scope == "day" and Text["Yesterday's best: {name} ({value})"] or Text["Last week's best: {name} ({value})"]
+    return Format(line, { name = first.name, value = Model.BoardValueText(boardID, first.value) })
+end
+
+-- The stats line of a runner: "Best: 900 m   Today: 532 m (#2)   Week: 812 m (#1)".
+---@param boardID string
+---@param best integer all-time best
+---@param myName string|nil
+---@param now integer
+---@return string
+function Model.BoardStatsLine(boardID, best, myName, now)
+    local Text, Format, Boards = addon.Text, addon.Locale.Format, addon.Boards
+    local records = addon.Games.StoredRecords()
+    local function place(scope)
+        for _, row in ipairs(Boards.Ranking(records, boardID, Boards.CurrentKey(scope, now), myName)) do
+            if row.mine then return Format(Text["{value} (#{rank})"], { value = Model.BoardValueText(boardID, row.value), rank = row.rank }) end
+        end
+        return "-"
+    end
+    return Format(Text["Best: {meters} m   Today: {day}   Week: {week}"], { meters = best, day = place("day"), week = place("week") })
+end
+
+------------------------------------------------------------------ wallet history
+
+---@class WalletHistoryRow
+---@field t integer when
+---@field text string what (localized)
+---@field amount integer base units, signed
+
+-- what a ledger kind reads as; {name} is the ledger note (an NPC, companion, opponent or item)
+---@param kind string
+---@return string|nil
+local function ledgerFormat(kind)
+    local Text = addon.Text
+    return ({ catch = Text["Catch: {name}"], food = Text["Food"], water = Text["Water"], shop = Text["Shop: {name}"],
+        train = Text["Training: {name}"], wager = Text["Arena wager: {name}"], refund = Text["Arena refund"],
+        arena = Text["Arena win: {name}"], bet = Text["Arena bet"], betwin = Text["Arena bet won"],
+        cap = Text["Daily win limit: {name}"], coins = Text["Cut to whole AzeCoin"], dev = Text["Dev: {name}"],
+        runner = Text["Companion Dash"], lanes = Text["Survivor Dash coins"], payout = Text["Weekly TLevel payout"] })[kind]
+end
+
+-- the casino games my record keeps plays of, with their history line
+---@return table<GameKey, string>
+local function playLabels()
+    local Text = addon.Text
+    return { coin = Text["Coin flip"], slots = Text["Slots"], survivor = Text["Survivor"], legacySurvivor = Text["Survivor"],
+        dash = Text["Survivor Dash bet"] }
+end
+
+---@param entry LedgerEntry
+---@return string
+local function ledgerText(entry)
+    local Text, Format = addon.Text, addon.Locale.Format
+    local note = entry.note or ""
+    if entry.k == "board" then
+        -- note: "<board> <periodKey> #<rank>"
+        local boardID, periodKey, rank = note:match("^(%a+) (%S+) #(%d+)$")
+        local kind = boardID and addon.Boards.BY_ID[boardID]
+        if kind then
+            local line = addon.Boards.PeriodKind(periodKey) == "week" and Text["Weekly guild board {board}: place {rank}"]
+                or Text["Daily guild board {board}: place {rank}"]
+            return Format(line, { board = Text[kind.name], rank = rank })
+        end
+        return Text["Guild board"]
+    end
+    if entry.k == "shop" then
+        local item = addon.Items.Get(note)
+        note = item and item.name or note
+    elseif entry.k == "cap" then
+        note = playLabels()[note] or note
+    elseif entry.k == "wager" or entry.k == "arena" then
+        note = addon.Utility.Escape(note:match("^([^%-]+)") or note)   -- the name without the realm
+    else
+        note = addon.Utility.Escape(note)
+    end
+    local line = ledgerFormat(entry.k)
+    if not line then return addon.Utility.Escape(entry.k) end
+    return Format(line, { name = note })
+end
+
+-- My wallet history, newest first: the ledger (catches, care, shop, training, arena, board rewards, limit cuts) and
+-- the casino plays my record keeps (coin flip, slots, Survivor, Survivor Dash bets). Both are capped lists, so the
+-- history goes back as far as the shorter of them.
+---@param myName string|nil
+---@param limit? integer default 100
+---@return WalletHistoryRow[]
+function Model.WalletHistory(myName, limit)
+    local rows = {}
+    for _, entry in ipairs(addon.Wallet.Ledger().entries) do
+        rows[#rows + 1] = { t = entry.t, text = ledgerText(entry), amount = entry.a }
+    end
+    local gameRecord = myName and addon.Games.Get(myName)
+    for gameKey, label in pairs(playLabels()) do
+        local section = gameRecord and addon.Games.Section(gameRecord, gameKey)
+        for _, entry in ipairs(section and section.recent or {}) do
+            rows[#rows + 1] = { t = entry.t, text = label, amount = addon.Games.EntryNet(entry) }
+        end
+    end
+    table.sort(rows, function(left, right)
+        if left.t ~= right.t then return left.t > right.t end
+        return left.amount > right.amount   -- a win before its limit cut
+    end)
+    for index = #rows, (limit or 100) + 1, -1 do rows[index] = nil end
     return rows
 end

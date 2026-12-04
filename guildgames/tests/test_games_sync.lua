@@ -47,8 +47,11 @@ local function sent(bus, messageType)
     return found
 end
 
+-- `stake` in AzeCoin; the pool is topped up so every stake is covered
 local function flip(p, harness, stake, random)
-    return assert(p.addon.Games.Flip(p.name, stake, "H", harness.clock, function() return random or 0.1 end))
+    local ledger = p.addon.Wallet.Ledger()
+    if ledger.earned < 1000000 * 10000 then ledger.earned = 1000000 * 10000 end
+    return assert(p.addon.Games.Flip(p.name, stake * 10000, "H", harness.clock, function() return random or 0.1 end))
 end
 
 return {
@@ -64,7 +67,7 @@ return {
         harness.equal(#wants, 1); harness.equal(wants[1].dist, "GUILD"); harness.equal(wants[1].target, nil)
         harness.equal(wants[1].msg.names[1], "A-R"); harness.equal(wants[1].msg.via, nil)
         local got = b.addon.Games.Get("A-R")
-        harness.truthy(got); harness.equal(got.total.won, 250); harness.equal(got.recent[1].c, 250)
+        harness.truthy(got); harness.equal(got.total.won, 250 * 10000); harness.equal(got.recent[1].c, 250 * 10000)
         harness.equal(b.changes[#b.changes], "games")
         -- the same rev announced again pulls nothing
         a.sync:Hello(false); pump(bus); advance(harness, bus, 5)

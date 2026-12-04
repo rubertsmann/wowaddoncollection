@@ -10,7 +10,7 @@ end
 local function constant(value) return function() return value end end
 
 return {
-    ["wallet: a new player starts with the 20g grant; casino results move the balance"] = function(harness)
+    ["wallet: a new player starts with the 20 AzeCoin grant; casino results move the balance"] = function(harness)
         local addon = fresh(harness)
         local Wallet = addon.Wallet
         harness.equal(Wallet.Balance("Me-R"), 20 * 10000)
@@ -24,16 +24,17 @@ return {
     ["wallet: a stake above the balance is refused in every game, one exactly at it is allowed (RF6)"] = function(harness)
         local addon = fresh(harness)
         local balance = addon.Wallet.Balance("Me-R")
-        harness.equal(select(2, addon.Games.Flip("Me-R", balance + 1, "H", NOW, constant(0.1))), "funds")
+        local above = balance + 10000
+        harness.equal(select(2, addon.Games.Flip("Me-R", above, "H", NOW, constant(0.1))), "funds")
         harness.equal(addon.Games.Get("Me-R"), nil, "a refused play records nothing")
-        harness.equal(select(2, addon.Slots.Spin("Me-R", balance + 1, NOW, constant(0.1))), "funds")
+        harness.equal(select(2, addon.Slots.Spin("Me-R", above, NOW, constant(0.1))), "funds")
         harness.equal(addon.Games.Get("Me-R"), nil)
-        harness.equal(select(2, addon.Survivor.Begin("Me-R", balance + 1, 1, NOW, constant(0.1))), "funds")
+        harness.equal(select(2, addon.Survivor.Begin("Me-R", above, 1, NOW, constant(0.1))), "funds")
         harness.equal(addon.Store.Character().survivorPending, nil, "nothing pending after a refused start")
         harness.truthy(addon.Games.Flip("Me-R", balance, "H", NOW, constant(0.1)), "all in")
-        -- a negative balance from history refuses even 1c
+        -- a negative balance from history refuses even 1 AzeCoin
         addon.Wallet.Ledger().spent = 10 ^ 9
-        harness.equal(select(2, addon.Games.Flip("Me-R", 1, "H", NOW, constant(0.1))), "funds")
+        harness.equal(select(2, addon.Games.Flip("Me-R", 10000, "H", NOW, constant(0.1))), "funds")
         local journal = table.concat(addon.AzeCaught.State().journal, "\n")
         harness.truthy(journal:find("a stake above the balance was refused", 1, true))
     end,
@@ -68,7 +69,7 @@ return {
         harness.equal(select(2, Wallet.Spend("Me-R", 1, "dev", NOW)), "readonly")
     end,
 
-    ["wallet: every character of the account has its own wallet; switching never moves gold"] = function(harness)
+    ["wallet: every character of the account has its own wallet; switching never moves AzeCoin"] = function(harness)
         local addon = harness.addon({ now = NOW })
         local Wallet = addon.Wallet
         addon.Store.BindCharacter("Alt-R")
@@ -77,10 +78,26 @@ return {
         addon.Items.Inventory().trap = 1
         harness.equal(Wallet.Balance("Alt-R"), 10 * 10000)
         addon.Store.BindCharacter("Me-R")
-        harness.equal(Wallet.Balance("Me-R"), 20 * 10000, "the other character: its own 20g grant, nothing spent")
+        harness.equal(Wallet.Balance("Me-R"), 20 * 10000, "the other character: its own 20 AzeCoin grant, nothing spent")
         harness.equal(addon.Items.Count("trap"), 0, "and not the alt's items")
         addon.Store.BindCharacter("Alt-R")
         harness.equal(Wallet.Balance("Alt-R"), 10 * 10000, "back on the alt: unchanged")
         harness.equal(addon.Items.Count("trap"), 1)
+    end,
+
+    ["wallet: an old balance with a part-AzeCoin rest is cut to whole AzeCoin once, not while a stake is pending"] = function(harness)
+        local addon = fresh(harness)
+        local Wallet = addon.Wallet
+        Wallet.Ledger().earned = 12345   -- 1 AzeCoin and 2345 base units
+        addon.Store.Character().survivorPending = { name = "Me-R", c = 10000, t = NOW }
+        harness.equal(Wallet.NormalizeCoins("Me-R", NOW), 0, "waits while a stake is pending")
+        addon.Store.Character().survivorPending = nil
+        harness.equal(Wallet.NormalizeCoins("Me-R", NOW), 2345)
+        harness.equal(Wallet.Balance("Me-R"), 21 * 10000)
+        harness.equal(Wallet.Ledger().entries[#Wallet.Ledger().entries].k, "coins")
+        harness.equal(Wallet.NormalizeCoins("Me-R", NOW), 0, "once")
+        Wallet.Ledger().spent = Wallet.Ledger().spent + 25 * 10000 + 5   -- -4 AzeCoin and 5 base units
+        harness.equal(Wallet.NormalizeCoins("Me-R", NOW), 9995, "a negative balance rounds down too")
+        harness.equal(Wallet.Balance("Me-R"), -5 * 10000)
     end,
 }

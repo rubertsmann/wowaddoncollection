@@ -1,19 +1,21 @@
 -- Guild games: ISO week keys, coin flip rules, record validation, persistence, simulated players.
 local NOW = 1794873600   -- 2026-11-17 00:00 UTC (a Tuesday, ISO 2026-W47)
 local DAY = 86400
+local C = 10000          -- base units per AzeCoin
 
 local function fresh(harness, now)
     local addon = harness.addon({ now = now or NOW })
     addon.Store.db.me = "Me-R"
+    addon.Wallet.Ledger().earned = 100000 * C   -- enough AzeCoin for every stake below
     return addon
 end
 
 local function constant(value) return function() return value end end
 
--- a valid record of `name` with `count` flips of `stake` copper each (alternating win/loss), built through Games.Flip
+-- a valid record of `name` with `count` flips of `stake` AzeCoin each (alternating win/loss), built through Games.Flip
 local function record(harness, name, count, stake)
     local addon = fresh(harness)
-    for index = 1, count do addon.Games.Flip(name, stake or 10, "H", NOW + index, constant(index % 2 == 1 and 0.1 or 0.9)) end
+    for index = 1, count do addon.Games.Flip(name, (stake or 10) * C, "H", NOW + index, constant(index % 2 == 1 and 0.1 or 0.9)) end
     return addon.Utility.DeepCopy(addon.Games.Get(name))
 end
 
@@ -37,49 +39,52 @@ return {
 
     ["games: a flip wins or loses the stake and is stored at once (R2, R3)"] = function(harness)
         local addon = fresh(harness)
-        local result = assert(addon.Games.Flip("Me-R", 250, "H", NOW, constant(0.1)))
-        harness.equal(result.outcome, "H"); harness.equal(result.won, true); harness.equal(result.net, 250)
+        local result = assert(addon.Games.Flip("Me-R", 250 * C, "H", NOW, constant(0.1)))
+        harness.equal(result.outcome, "H"); harness.equal(result.won, true); harness.equal(result.net, 250 * C)
         local mine = addon.Games.Get("Me-R")
-        harness.equal(mine.total.won, 250); harness.equal(mine.total.wins, 1); harness.equal(mine.rev, NOW)
-        harness.equal(mine.weeks["2026-W47"].won, 250)
-        harness.equal(mine.recent[1].c, 250); harness.equal(mine.recent[1].r, "W"); harness.equal(mine.recent[1].t, NOW)
-        result = assert(addon.Games.Flip("Me-R", 40, "H", NOW, constant(0.9)))
-        harness.equal(result.outcome, "T"); harness.equal(result.won, false); harness.equal(result.net, -40)
+        harness.equal(mine.total.won, 250 * C); harness.equal(mine.total.wins, 1)
+        harness.equal(mine.rev, NOW + 1, "the play, then the coin board (a win streak of 1)")
+        harness.equal(mine.boards.coin.D20774, 1)
+        harness.equal(mine.weeks["2026-W47"].won, 250 * C)
+        harness.equal(mine.recent[1].c, 250 * C); harness.equal(mine.recent[1].r, "W"); harness.equal(mine.recent[1].t, NOW)
+        result = assert(addon.Games.Flip("Me-R", 40 * C, "H", NOW, constant(0.9)))
+        harness.equal(result.outcome, "T"); harness.equal(result.won, false); harness.equal(result.net, -40 * C)
         mine = addon.Games.Get("Me-R")
-        harness.equal(mine.total.lost, 40); harness.equal(mine.total.losses, 1); harness.equal(mine.recent[1].r, "L")
-        harness.equal(mine.rev, NOW + 1, "rev strictly increases with an unchanged clock")
+        harness.equal(mine.total.lost, 40 * C); harness.equal(mine.total.losses, 1); harness.equal(mine.recent[1].r, "L")
+        harness.equal(mine.rev, NOW + 2, "rev strictly increases with an unchanged clock")
         harness.truthy(addon.Games.Sanitize(mine), "my own record passes peer validation")
         -- tails pick wins on tails
-        harness.equal(assert(addon.Games.Flip("Me-R", 1, "T", NOW, constant(0.7))).won, true)
+        harness.equal(assert(addon.Games.Flip("Me-R", C, "T", NOW, constant(0.7))).won, true)
     end,
 
     ["games: invalid stakes and picks are refused and record nothing (R2)"] = function(harness)
         local addon = fresh(harness)
-        for _, stake in ipairs({ -5, 1.5, 1000000001, 0 / 0, 1 / 0, "10" }) do
+        addon.Wallet.Ledger().earned = 0
+        for _, stake in ipairs({ -5, 1.5, 1000000001, 0 / 0, 1 / 0, "10", 1, C + 1 }) do
             local result, refusal = addon.Games.Flip("Me-R", stake, "H", NOW, constant(0.1))
             harness.equal(result, nil); harness.equal(refusal, "stake", "stake " .. tostring(stake))
         end
-        harness.equal(select(2, addon.Games.Flip("Me-R", 10, "X", NOW, constant(0.1))), "pick")
+        harness.equal(select(2, addon.Games.Flip("Me-R", 10 * C, "X", NOW, constant(0.1))), "pick")
         harness.equal(addon.Games.Get("Me-R"), nil)
         harness.equal(select(2, addon.Games.Flip("Me-R", 1000000000, "H", NOW, constant(0.1))), "funds", "more than the pool holds (018 R18)")
         addon.Wallet.Ledger().earned = 1000000000
-        harness.truthy(addon.Games.Flip("Me-R", 1000000000, "H", NOW, constant(0.1)), "the maximum stake (100 000g) is allowed")
+        harness.truthy(addon.Games.Flip("Me-R", 1000000000, "H", NOW, constant(0.1)), "the maximum stake (100 000 AzeCoin) is allowed")
     end,
 
     ["games: a readonly database refuses the flip (RF3)"] = function(harness)
         local addon = fresh(harness)
         addon.Store.db.readonly = true
-        harness.equal(select(2, addon.Games.Flip("Me-R", 10, "H", NOW, constant(0.1))), "readonly")
+        harness.equal(select(2, addon.Games.Flip("Me-R", 10 * C, "H", NOW, constant(0.1))), "readonly")
         harness.equal(addon.Games.Get("Me-R"), nil)
     end,
 
     ["games: recent keeps the 20 newest, weeks keep the 4 newest"] = function(harness)
         local addon = fresh(harness)
-        for index = 1, 25 do addon.Games.Flip("Me-R", index, "H", NOW + index, constant(0.1)) end
+        for index = 1, 25 do addon.Games.Flip("Me-R", index * C, "H", NOW + index, constant(0.1)) end
         local mine = addon.Games.Get("Me-R")
-        harness.equal(#mine.recent, 20); harness.equal(mine.recent[1].c, 25); harness.equal(mine.recent[20].c, 6)
+        harness.equal(#mine.recent, 20); harness.equal(mine.recent[1].c, 25 * C); harness.equal(mine.recent[20].c, 6 * C)
         harness.equal(mine.total.wins, 25)
-        for week = 1, 5 do addon.Games.Flip("Me-R", 1, "H", NOW + week * 7 * DAY, constant(0.1)) end
+        for week = 1, 5 do addon.Games.Flip("Me-R", C, "H", NOW + week * 7 * DAY, constant(0.1)) end
         mine = addon.Games.Get("Me-R")
         harness.equal(addon.Utility.Count(mine.weeks), 4)
         harness.equal(mine.weeks["2026-W47"], nil, "the oldest week was pruned")
@@ -102,7 +107,7 @@ return {
             ["c over max"] = function(r) r.recent[1].c = 1000000001 end,
             ["won < wins"] = function(r) r.total.won = 1; r.total.wins = 2 end,
             ["won > wins * max"] = function(r) r.total.won = 3000000000; r.total.wins = 2 end,
-            ["lost > losses * max"] = function(r) r.total.lost = 2000000001 end,
+            ["lost > losses * max"] = function(r) r.total.lost = r.total.losses * 1000000000 + 1 end,
             ["negative"] = function(r) r.total.lost = -1 end,
             ["week 54"] = function(r) r.weeks["2026-W54"] = r.weeks["2026-W47"] end,
             ["short key"] = function(r) r.weeks["26-W1"] = r.weeks["2026-W47"] end,
@@ -168,25 +173,29 @@ return {
         harness.equal(addon.Games.Get("Sim1-Test"), nil)
         harness.equal(addon.Utility.Count(addon.Games.AllRecords()), 12)
         for _, simulatedRecord in pairs(addon.Games.simulated) do harness.truthy(addon.Games.Sanitize(simulatedRecord)) end
-        addon.Games.Flip("Me-R", 5, "H", NOW, constant(0.1))
+        addon.Games.Flip("Me-R", 5 * C, "H", NOW, constant(0.1))
         harness.equal(addon.Utility.Count(addon.Games.AllRecords()), 13)
         addon.Games.Simulate(0, NOW, random)
         harness.equal(addon.Utility.Count(addon.Games.AllRecords()), 1)
     end,
 
-    ["games: stakes are copper; gold/silver/copper boxes convert and split exactly"] = function(harness)
+    ["games: stakes are whole AzeCoin; the stake box converts exactly; money shows AzeCoin"] = function(harness)
         local addon = fresh(harness)
         local Games = addon.Games
-        harness.equal(Games.Money(1, 50, 25), 15025); harness.equal(Games.Money(nil, nil, 3), 3); harness.equal(Games.Money(0, 0, 0), 0)
-        harness.equal(Games.Money(100000, 0, 0), Games.MAXIMUM_STAKE)
-        for _, bad in ipairs({ { 0, 100, 0 }, { 0, 0, 100 }, { -1, 0, 0 }, { 1.5, 0, 0 }, { 100001, 0, 0 }, { "1", 0, 0 } }) do
-            harness.equal(Games.Money(bad[1], bad[2], bad[3]), nil, table.concat({ tostring(bad[1]), tostring(bad[2]), tostring(bad[3]) }, ","))
-        end
-        local gold, silver, copper = Games.SplitMoney(15025)
-        harness.equal(gold, 1); harness.equal(silver, 50); harness.equal(copper, 25)
-        harness.equal(assert(Games.Flip("Me-R", 1, "H", NOW, constant(0.1))).net, 1, "one copper is a valid stake")
-        harness.equal(addon.Model.MoneyText(15025):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""), "1g 50s 25c")
-        harness.equal(addon.Model.MoneyText(5000):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""), "50s")
-        harness.equal(addon.Model.MoneyText(0):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""), "0c")
+        harness.equal(Games.Money(15), 15 * C); harness.equal(Games.Money(nil), 0); harness.equal(Games.Money(0), 0)
+        harness.equal(Games.Money(100000), Games.MAXIMUM_STAKE)
+        for _, bad in ipairs({ -1, 1.5, 100001, "1" }) do harness.equal(Games.Money(bad), nil, tostring(bad)) end
+        harness.equal(Games.Coins(15025), 1); harness.equal(Games.Coins(-15025), -1); harness.equal(Games.WholeCoins(29999), 2 * C)
+        harness.equal(Games.IsStake(C), true); harness.equal(Games.IsStake(C + 1), false); harness.equal(Games.IsStake(0), false)
+        harness.equal(assert(Games.Flip("Me-R", C, "H", NOW, constant(0.1))).net, C, "one AzeCoin is a valid stake")
+        harness.equal(select(2, Games.Flip("Me-R", 5000, "H", NOW, constant(0.1))), "stake", "half an AzeCoin is not")
+        local function plain(text) return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+        local icon = addon.Model.COIN_MARKUP
+        harness.truthy(icon:find("^|T") and icon:find("|t$"), "a texture escape")
+        harness.equal(plain(addon.Model.MoneyText(15025)), "1" .. icon, "on screen: number and coin icon")
+        harness.equal(plain(addon.Model.MoneyText(1250 * C)), "1250" .. icon)
+        harness.equal(plain(addon.Model.MoneyText(0)), "0" .. icon)
+        harness.equal(plain(addon.Model.MoneyWords(15025)), "1 AzeCoin", "tooltips and chat: written out")
+        harness.equal(plain(addon.Model.MoneyWords(1250 * C)), "1250 AzeCoin")
     end,
 }

@@ -276,7 +276,7 @@ function TeamDialog.Build(parent)
     widgets.wagerBox = Widgets.CreateEditBox(wager, 46)
     widgets.wagerBox:SetPoint("LEFT", 0, 0)
     widgets.wagerLabel = Widgets.CreateFontString(wager, "GameFontHighlightSmall", "LEFT")
-    widgets.wagerLabel:SetPoint("LEFT", widgets.wagerBox, "RIGHT", 3, 0); widgets.wagerLabel:SetText(Text["gold"])
+    widgets.wagerLabel:SetPoint("LEFT", widgets.wagerBox, "RIGHT", 3, 0); widgets.wagerLabel:SetText(addon.Model.COIN_MARKUP)
     widgets.wager = wager
     widgets.cancel = Widgets.CreateIconButton(dialog, "decline", 24, Text["Cancel"], function() TeamDialog.Close() end)
     widgets.cancel:SetPoint("BOTTOMRIGHT", -8, 8)

@@ -9,21 +9,25 @@ local addonName, addon = ...
 -- The casino net is read from my game record (it is already stored there), so nothing is counted twice. The ledger lives
 -- in the character's db.caught.ledger (Store.Character().caught; local only, never sent). Every movement is a ledger entry with the balance after it, and a journal
 -- line (AzeCaught journal), so any balance can be explained line by line (/gg caught wallet).
--- Still bookkeeping only: no real gold is read or moved.
+-- Still bookkeeping only: no real gold is read or moved. Amounts are base units (Games.COIN per AzeCoin); every
+-- movement is whole AzeCoin, and Wallet.NormalizeCoins cuts an older balance with a part-coin rest down once.
 --
--- Daily win limit: the house games (coin, slots, survivor) may raise the balance by at most DAILY_WIN_CAP per server day
--- (UTC), net: a loss that day makes room again. The record keeps every play's real result; the part of a win above the
--- limit left is booked here as a "cap" ledger entry (spent), so the balance only rises by what was paid. Playing never
--- stops at the limit: a win just pays nothing more. The day's paid net lives in db.caught.casinoDay (local only).
+-- Daily win limit: each house game (coin, slots, survivor, Survivor Dash) may raise the balance by at most its own
+-- DAILY_WIN_CAP per server day (UTC), net: a loss in that game that day makes room again. The record keeps every play's
+-- real result; the part of a win above the limit left is booked here as a "cap" ledger entry (spent), so the balance
+-- only rises by what was paid. Playing never stops at the limit: a win just pays nothing more. The day's paid net per
+-- game lives in db.caught.casinoDay (local only).
 ---@class WalletModule
 local Wallet = {}
 addon.Wallet = Wallet
 
-Wallet.STARTING_GRANT = 20 * 10000            -- 20g, in copper
-Wallet.MAXIMUM_AMOUNT = 2000000000 * 10000    -- same bound as Games.MAXIMUM_TOTAL
+local COIN = 10000                             -- Games.COIN (Games loads first; the constant is repeated for the table below)
+Wallet.STARTING_GRANT = 20 * COIN              -- 20 AzeCoin
+Wallet.MAXIMUM_AMOUNT = 2000000000 * COIN      -- same bound as Games.MAXIMUM_TOTAL
 Wallet.MAXIMUM_LEDGER = 60                     -- newest ledger entries kept
 Wallet.CASINO_GAMES = { "coin", "slots", "survivor", "legacySurvivor", "dash" }
-Wallet.DAILY_WIN_CAP = 500 * 10000             -- 500g net per server day from the house games
+-- net AzeCoin each house game may pay per server day
+Wallet.DAILY_WIN_CAP = { coin = 500 * COIN, slots = 500 * COIN, survivor = 500 * COIN, dash = 500 * COIN }
 Wallet.SECONDS_PER_DAY = 86400
 
 ---@class LedgerEntry
@@ -186,7 +190,12 @@ function Wallet.DayOf(now) return math.floor((tonumber(now) or 0) / Wallet.SECON
 
 ---@class CasinoDay
 ---@field d integer server day (days since 1970, UTC)
----@field n integer net copper the house games paid into the pool that day (after the limit)
+---@field n table<string, integer> per game: net base units it paid into the pool that day (after its limit)
+
+-- The daily win limit of `gameKey` (0 for a game without one).
+---@param gameKey string
+---@return integer
+function Wallet.Cap(gameKey) return Wallet.DAILY_WIN_CAP[gameKey] or 0 end
 
 -- Today's state, reset when the day changed (a fresh table when none is stored yet).
 ---@param now integer
@@ -194,35 +203,37 @@ function Wallet.DayOf(now) return math.floor((tonumber(now) or 0) / Wallet.SECON
 function Wallet.CasinoDay(now)
     local caught = addon.AzeCaught.State()
     local day, state = Wallet.DayOf(now), caught.casinoDay
-    if type(state) ~= "table" or state.d ~= day then
-        state = { d = day, n = 0 }
+    if type(state) ~= "table" or state.d ~= day or type(state.n) ~= "table" then
+        state = { d = day, n = {} }
         caught.casinoDay = state
     end
     return state
 end
 
--- What a win may still add to the pool today (0..DAILY_WIN_CAP plus what was lost today).
+-- What a win of `gameKey` may still add to the pool today (0..its limit plus what it lost today).
 ---@param now integer
----@return integer copper
-function Wallet.WinRemaining(now)
-    return math.max(0, Wallet.DAILY_WIN_CAP - Wallet.CasinoDay(now).n)
+---@param gameKey string
+---@return integer base units
+function Wallet.WinRemaining(now, gameKey)
+    return math.max(0, Wallet.Cap(gameKey) - (Wallet.CasinoDay(now).n[gameKey] or 0))
 end
 
--- Books one house-game play that was just stored in my record: a loss in full, a win up to the limit left; the part of
--- a win above it becomes a "cap" ledger entry so the balance rises by the paid part only. Returns the paid net.
+-- Books one house-game play that was just stored in my record: a loss in full, a win up to the game's limit left; the
+-- part of a win above it becomes a "cap" ledger entry so the balance rises by the paid part only. Returns the paid net.
 ---@param myName string|nil
----@param net integer signed copper of the play (the record's value)
+---@param net integer signed base units of the play (the record's value)
 ---@param now integer
 ---@param gameKey string
 ---@return integer paid
 function Wallet.BookCasino(myName, net, now, gameKey)
     local day = Wallet.CasinoDay(now)
+    local before = day.n[gameKey] or 0
     if net <= 0 then
-        day.n = math.max(-Wallet.MAXIMUM_AMOUNT, day.n + net)
+        day.n[gameKey] = math.max(-Wallet.MAXIMUM_AMOUNT, before + net)
         return net
     end
-    local paid = math.min(net, Wallet.WinRemaining(now))
-    day.n = day.n + paid
+    local paid = math.min(net, Wallet.WinRemaining(now, gameKey))
+    day.n[gameKey] = before + paid
     local cut = net - paid
     if cut > 0 then
         local ledger = Wallet.Ledger()
@@ -235,6 +246,25 @@ function Wallet.BookCasino(myName, net, now, gameKey)
     return paid
 end
 
+-- Cuts a balance with a part-AzeCoin rest (from before AzeCoin: silver and copper) down to whole AzeCoin, as one
+-- "coins" ledger entry. Waits while a stake is pending (it is settled in whole coins first). Returns the cut (0: none).
+---@param myName string|nil
+---@param now integer
+---@return integer cut base units
+function Wallet.NormalizeCoins(myName, now)
+    if addon.Store.db.readonly or Wallet.PendingStake(myName) > 0 then return 0 end
+    local balance = Wallet.Balance(myName)
+    local rest = balance % COIN   -- Lua: never negative, so a negative balance rounds down too
+    if rest == 0 then return 0 end
+    local ledger = Wallet.Ledger()
+    ledger.spent = math.min(Wallet.MAXIMUM_AMOUNT, ledger.spent + rest)
+    local after = Wallet.Balance(myName)
+    appendEntry(ledger, { t = now, k = "coins", a = -rest, b = after })
+    addon.AzeCaught.Journal("INFORMATION", "wallet.coins", "the balance was cut to whole AzeCoin",
+        { before = balance, cut = rest, balance = after })
+    return rest
+end
+
 -- Re-validates the persisted ledger (SavedVariables are untrusted on load). Returns true when it had to be repaired.
 ---@param caught table db.caught
 ---@return boolean repaired
@@ -244,12 +274,15 @@ function Wallet.SanitizePersisted(caught)
     if caught.casinoDay ~= nil then
         local state = caught.casinoDay
         local day = type(state) == "table" and SafeInteger(state.d, 0, 10000000)
-        local net = type(state) == "table" and SafeInteger(state.n, -Wallet.MAXIMUM_AMOUNT, Wallet.DAILY_WIN_CAP)
-        if day and net then
-            caught.casinoDay = { d = day, n = net }
-        else
-            caught.casinoDay, dayRepaired = nil, true
+        local clean = day and type(state.n) == "table" and { d = day, n = {} } or nil
+        for gameKey, net in pairs(clean and state.n or {}) do
+            local cap = Wallet.DAILY_WIN_CAP[gameKey]
+            local value = cap and SafeInteger(net, -Wallet.MAXIMUM_AMOUNT, cap)
+            if value then clean.n[gameKey] = value else dayRepaired = true end
         end
+        -- a day from before the limit per game (one shared number) starts over
+        if not clean then dayRepaired = type(state) ~= "table" or type(state.n) ~= "number" end
+        caught.casinoDay = clean
     end
     local ledger = caught.ledger
     if ledger == nil then return dayRepaired end

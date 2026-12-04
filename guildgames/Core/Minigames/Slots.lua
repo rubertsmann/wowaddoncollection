@@ -150,6 +150,7 @@ function Slots.Spin(myName, stake, now, randomFunction)
     local lines, multiplier = Slots.Evaluate(grid)
     local result = { stops = stops, grid = grid, lines = lines, multiplier = multiplier, stake = stake, payout = 0, net = 0,
         paid = 0, free = free or nil }
+    if multiplier > 0 then addon.Boards.Submit(myName, "lever", multiplier, now) end
     if free then return result end
     result.payout = stake * multiplier
     result.net = multiplier > 0 and result.payout - stake or -stake

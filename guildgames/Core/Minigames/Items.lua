@@ -10,6 +10,7 @@ local addonName, addon = ...
 local Items = {}
 addon.Items = Items
 local Text = addon.Text
+local COIN = 10000   -- Games.COIN: base units per AzeCoin
 
 Items.MAXIMUM_STACK = 99
 Items.MAXIMUM_ID_BYTES = 24
@@ -36,7 +37,7 @@ Items.CLASS_RANK = { normal = 1, elite = 2, rare = 3, rareelite = 3, worldboss =
 ---@field id string stable, stored in SavedVariables
 ---@field group string Items.GROUPS id
 ---@field kind "booster"|"trap"|"charm"|"care"|"arenaBuff"|"runner"|"survivor" Items.EFFECTS key
----@field price integer copper
+---@field price integer base units (whole AzeCoin)
 ---@field icon string texture path
 ---@field name string display text
 ---@field effect string display text of what it does ({seconds} is the duration)
@@ -56,65 +57,65 @@ Items.CLASS_RANK = { normal = 1, elite = 2, rare = 3, rareelite = 3, worldboss =
 
 ---@type ItemDefinition[]
 Items.CATALOG = {
-    { id = "meat", group = "catch", kind = "booster", boost = "catch", duration = 20, price = 50 * 10000,
+    { id = "meat", group = "catch", kind = "booster", boost = "catch", duration = 20, price = 13 * COIN,
       icon = "Interface\\Icons\\INV_Misc_Food_14", name = Text["Delicious Meat"],
       effect = Text["Every catch roll succeeds for {seconds} seconds."] },
-    { id = "trap", group = "catch", kind = "trap", tier = "normal", price = 500 * 10000,
+    { id = "trap", group = "catch", kind = "trap", tier = "normal", price = 125 * COIN,
       icon = "Interface\\Icons\\Ability_Ensnare", name = Text["Magic Trap"],
       effect = Text["Catches a normal enemy at once, without a fight. Never a world boss."] },
-    { id = "trapElite", group = "catch", kind = "trap", tier = "elite", price = 1000 * 10000,
+    { id = "trapElite", group = "catch", kind = "trap", tier = "elite", price = 250 * COIN,
       icon = "Interface\\Icons\\Spell_Frost_ChainsOfIce", name = Text["Elite Magic Trap"],
       effect = Text["Catches a normal or elite enemy at once, without a fight. Never a world boss."] },
-    { id = "trapRare", group = "catch", kind = "trap", tier = "rare", price = 1500 * 10000,
+    { id = "trapRare", group = "catch", kind = "trap", tier = "rare", price = 375 * COIN,
       icon = "Interface\\Icons\\Spell_Shadow_ShadowWordDominate", name = Text["Rare Magic Trap"],
       effect = Text["Catches a normal, elite or rare enemy at once, without a fight. Never a world boss."] },
     { id = "trapFinal", group = "catch", kind = "trap", tier = "worldboss", noFight = true, otherFaction = true, stack = 1,
-      price = 9999 * 10000,
+      price = 2500 * COIN,
       icon = "Interface\\Icons\\Spell_Shadow_SoulGem", name = Text["Final Trap"],
       effect = Text["Catches any enemy at once, even a world boss, also one that is not fighting you. Never one of your own faction."] },
-    { id = "charmLuck", group = "charms", kind = "charm", charm = "reward", value = 1.10, stack = 1, price = 300 * 10000,
+    { id = "charmLuck", group = "charms", kind = "charm", charm = "reward", value = 1.10, stack = 1, price = 75 * COIN,
       icon = "Interface\\Icons\\INV_Misc_Rune_07", name = Text["Lucky Charm"],
       effect = Text["Equipped: catch rewards +10%."] },
-    { id = "charmSteady", group = "charms", kind = "charm", charm = "best", value = 0.13, stack = 1, price = 300 * 10000,
+    { id = "charmSteady", group = "charms", kind = "charm", charm = "best", value = 0.13, stack = 1, price = 75 * COIN,
       icon = "Interface\\Icons\\INV_Misc_Rune_01", name = Text["Steady Hand"],
       effect = Text["Equipped: the best moment starts at 13% health instead of 10%."] },
-    { id = "charmSecond", group = "charms", kind = "charm", charm = "second", value = 1, stack = 1, price = 300 * 10000,
+    { id = "charmSecond", group = "charms", kind = "charm", charm = "second", value = 1, stack = 1, price = 75 * COIN,
       icon = "Interface\\Icons\\INV_Misc_Rune_05", name = Text["Second Chance"],
       effect = Text["Equipped: when the rope slips off (the enemy died too late), you can throw once more at it."] },
-    { id = "charmLure", group = "charms", kind = "charm", charm = "lure", value = 1.25, stack = 1, price = 300 * 10000,
+    { id = "charmLure", group = "charms", kind = "charm", charm = "lure", value = 1.25, stack = 1, price = 75 * COIN,
       icon = "Interface\\Icons\\INV_Misc_Rune_09", name = Text["Rare Lure"],
       effect = Text["Equipped: elite and rare catches pay +25%."] },
-    { id = "feast", group = "care", kind = "care", fills = { "hunger", "thirst" }, price = 1 * 10000,
+    { id = "feast", group = "care", kind = "care", fills = { "hunger", "thirst" }, price = 1 * COIN,
       icon = "Interface\\Icons\\INV_Misc_Food_63", name = Text["Feast"],
       effect = Text["Fills the hunger and thirst of your companion."] },
-    { id = "toy", group = "care", kind = "care", fills = { "affection" }, price = 50 * 100,
+    { id = "toy", group = "care", kind = "care", fills = { "affection" }, price = 1 * COIN,
       icon = "Interface\\Icons\\INV_Misc_Toy_01", name = Text["Squeaky Toy"],
       effect = Text["Fills the affection of your companion."] },
-    { id = "elixir", group = "care", kind = "booster", boost = "care", duration = 4 * 3600, price = 5 * 10000,
+    { id = "elixir", group = "care", kind = "booster", boost = "care", duration = 4 * 3600, price = 1 * COIN,
       icon = "Interface\\Icons\\INV_Potion_27", name = Text["Care Elixir"],
       effect = Text["Hunger, thirst and affection don't drop for 4 hours."] },
-    { id = "warPaint", group = "arena", kind = "arenaBuff", stat = "atk", factor = 1.10, fights = 3, price = 250 * 10000,
+    { id = "warPaint", group = "arena", kind = "arenaBuff", stat = "atk", factor = 1.10, fights = 3, price = 63 * COIN,
       icon = "Interface\\Icons\\Ability_Warrior_BattleShout", name = Text["War Paint"],
       effect = Text["Attack +10% for your next 3 arena fights."] },
-    { id = "barkSkin", group = "arena", kind = "arenaBuff", stat = "vit", factor = 1.10, fights = 3, price = 250 * 10000,
+    { id = "barkSkin", group = "arena", kind = "arenaBuff", stat = "vit", factor = 1.10, fights = 3, price = 63 * COIN,
       icon = "Interface\\Icons\\Spell_Nature_StoneClawTotem", name = Text["Bark Skin"],
       effect = Text["Health +10% for your next 3 arena fights."] },
-    { id = "swiftTonic", group = "arena", kind = "arenaBuff", stat = "spd", factor = 1.25, fights = 1, price = 100 * 10000,
+    { id = "swiftTonic", group = "arena", kind = "arenaBuff", stat = "spd", factor = 1.25, fights = 1, price = 25 * COIN,
       icon = "Interface\\Icons\\INV_Potion_95", name = Text["Swift Tonic"],
       effect = Text["Speed +25% for your next arena fight: it nearly always acts first."] },
-    { id = "dashShield", group = "games", kind = "runner", run = "shield", price = 10 * 10000,
+    { id = "dashShield", group = "games", kind = "runner", run = "shield", price = 3 * COIN,
       icon = "Interface\\Icons\\INV_Shield_06", name = Text["Dash Shield"],
       effect = Text["Your next Companion Dash run survives one hit."] },
-    { id = "headStart", group = "games", kind = "runner", run = "start", price = 5 * 10000,
+    { id = "headStart", group = "games", kind = "runner", run = "start", price = 1 * COIN,
       icon = "Interface\\Icons\\Ability_Rogue_Sprint", name = Text["Head Start"],
-      effect = Text["Your next Companion Dash run starts at 200 m (no gold for those 200 m)."] },
-    { id = "bomb", group = "games", kind = "survivor", price = 100 * 10000,
+      effect = Text["Your next Companion Dash run starts at 200 m (those 200 m do not count on the guild board)."] },
+    { id = "bomb", group = "games", kind = "survivor", price = 25 * COIN,
       icon = "Interface\\Icons\\INV_Misc_Bomb_05", name = Text["Survivor Bomb"],
-      effect = Text["Once per Survivor run with a stake of at most 250g: clears every monster on the screen."] },
+      effect = Text["Once per Survivor run with a stake of at most 250 AzeCoin: clears every monster on the screen."] },
 }
 
 -- the highest stake a Survivor Bomb works in: its gain grows with the stake, its price does not
-Items.BOMB_MAXIMUM_STAKE = 250 * 10000
+Items.BOMB_MAXIMUM_STAKE = 250 * COIN
 
 -- ids of removed items: never used again
 Items.RETIRED = {}

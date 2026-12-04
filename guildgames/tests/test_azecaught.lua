@@ -348,31 +348,20 @@ return {
         harness.truthy(addon.Games.Sanitize(piped).caught)
     end,
 
-    ["azecaught: the weekly payout pays last week's place once, by peak level (RF5)"] = function(harness)
+    ["azecaught: a higher TLevel goes on the TLevel guild board for today and this week; a lower one does not"] = function(harness)
         local addon = fresh(harness)
-        local AzeCaught = addon.AzeCaught
-        local lastWeek = addon.Games.PreviousPeriodKey(NOW)
-        local records = {
-            ["A-R"] = { caught = { weeks = { [lastWeek] = 50 } } },
-            ["B-R"] = { caught = { weeks = { [lastWeek] = 30 } } },
-            ["C-R"] = { caught = { weeks = { ["2020-W01"] = 999 } } },
-        }
-        AzeCaught.State().peaks[lastWeek] = 40
-        local before = addon.Wallet.Balance("Me-R")
-        local amount, reason, rank = AzeCaught.WeeklyPayout("Me-R", records, NOW)
-        harness.equal(reason, nil); harness.equal(rank, 2); harness.equal(amount, AzeCaught.PAYOUTS[2])
-        harness.equal(addon.Wallet.Balance("Me-R"), before + amount)
-        harness.equal(select(2, AzeCaught.WeeklyPayout("Me-R", records, NOW + 3600)), "paid")
-        harness.truthy(journalHas(addon, "the weekly payout was earned")); harness.truthy(journalHas(addon, "1.A-R=50"))
-        -- three weeks offline: only the last completed week counts, and without a peak nothing is paid
-        local later = NOW + 21 * 86400
-        harness.equal(select(2, AzeCaught.WeeklyPayout("Me-R", records, later)), "nopeak")
-        harness.equal(AzeCaught.State().paidWeek, addon.Games.PreviousPeriodKey(later))
-        -- 5th place gets the flat amount
-        local many = {}
-        for index = 1, 5 do many["P" .. index .. "-R"] = { caught = { weeks = { [addon.Games.PreviousPeriodKey(later + 7 * 86400)] = 100 + index } } } end
-        AzeCaught.State().peaks[addon.Games.PreviousPeriodKey(later + 7 * 86400)] = 1
-        harness.equal(AzeCaught.WeeklyPayout("Me-R", many, later + 7 * 86400), AzeCaught.PAYOUT_OTHER)
+        local AzeCaught, Boards = addon.AzeCaught, addon.Boards
+        addon.Store.db.me = "Me-R"
+        AzeCaught.NotePeak({ lvl = 10, cls = "elite", hearts = 3 }, NOW)
+        local board = addon.Games.Mine("Me-R").boards.tlevel
+        local level = AzeCaught.CompanionLevel({ lvl = 10, cls = "elite", hearts = 3 })
+        harness.equal(board[Boards.DayKey(NOW)], level); harness.equal(board[Boards.WeekKey(NOW)], level)
+        harness.equal(AzeCaught.State().peaks[addon.Games.PeriodKey(NOW)], level, "the weekly peak is kept too")
+        local rev = addon.Games.Mine("Me-R").rev
+        AzeCaught.NotePeak({ lvl = 5, cls = "normal", hearts = 0 }, NOW + 60)
+        harness.equal(addon.Games.Mine("Me-R").rev, rev, "a lower level stores nothing")
+        AzeCaught.NotePeak({ lvl = 5, cls = "normal", hearts = 0 }, NOW + 86400)
+        harness.equal(addon.Games.Mine("Me-R").boards.tlevel[Boards.DayKey(NOW + 86400)], 5, "a new day starts its own best")
     end,
 
     ["azecaught: persisted state is re-validated on load"] = function(harness)

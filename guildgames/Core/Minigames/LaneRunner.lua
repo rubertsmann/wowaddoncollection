@@ -39,9 +39,8 @@ LaneRunner.TRAIN_SPEED = 10             -- an oncoming train, meters per second
 LaneRunner.TRAIN_TRIGGER = 60           -- an oncoming train starts moving when the runner is this close to its front
 LaneRunner.MOVING_LEAD = 36             -- free lane in front of an oncoming train (it covers at most ~33 m of it)
 LaneRunner.MOVING_FROM_METERS = 500     -- oncoming trains appear from this distance on
-LaneRunner.COIN_COPPER = 1000           -- one coin: 10 silver
 LaneRunner.COIN_SPACING = 2
-LaneRunner.DAILY_CAP_COPPER = 50 * 10000
+LaneRunner.DAILY_CAP_COPPER = 50 * 10000  -- bound of the `g` of runs from before AzeCoin (coins paid gold)
 LaneRunner.MILESTONE_METERS = 100
 LaneRunner.START_GAP = 40               -- free track before the first row
 LaneRunner.GAP_START, LaneRunner.GAP_END, LaneRunner.GAP_SHRINK_METERS = 26, 14, 4000
@@ -117,10 +116,7 @@ LaneRunner.TARGETS = {
 ---@field endReason? "crash"|"caught"|"quit"
 ---@field crashedInto? LaneRunnerObstacle
 ---@field coins integer collected
----@field gold integer copper the collected coins pay (within capLeft)
----@field stripped integer coins collected after the daily cap
----@field capLeft integer copper of the daily cap left when the run started
----@field stake integer copper, 0 free play
+---@field stake integer base units, 0 free play
 ---@field targetIndex integer 0 without a stake
 ---@field reached boolean the target distance was reached
 ---@field milestones integer
@@ -348,9 +344,8 @@ end
 
 ---@class LaneRunnerOptions
 ---@field name? string
----@field stake? integer copper (0: free play)
+---@field stake? integer base units (0: free play)
 ---@field targetIndex? integer
----@field capLeft? integer copper of the daily gold cap left (default the whole cap)
 
 ---@param seed any
 ---@param options? LaneRunnerOptions
@@ -362,8 +357,7 @@ function LaneRunner.New(seed, options)
     local stake = tonumber(options.stake) or 0
     return { course = course, name = options.name, time = 0, distance = 0, speed = LaneRunner.START_SPEED, slow = 1,
         lane = 0, fromLane = 0, x = 0, y = 0, vy = 0, grounded = true, rolling = 0, rollQueued = false, fastFall = false,
-        queue = {}, stumbleLeft = 0, finished = false, coins = 0, gold = 0, stripped = 0,
-        capLeft = math.max(0, tonumber(options.capLeft) or LaneRunner.DAILY_CAP_COPPER), stake = stake,
+        queue = {}, stumbleLeft = 0, finished = false, coins = 0, stake = stake,
         targetIndex = stake > 0 and (options.targetIndex or 0) or 0, reached = false, milestones = 0, events = {}, carry = 0 }
 end
 
@@ -401,10 +395,6 @@ function LaneRunner.Meters(run) return math.floor(run.distance) end
 ---@return LaneRunnerTarget|nil
 function LaneRunner.RunTarget(run) return run.stake > 0 and LaneRunner.TARGETS[run.targetIndex] or nil end
 
--- Whether a coin collected now still pays (false once the daily cap is reached: the coins are shown stripped).
----@param run LaneRunnerRun
----@return boolean
-function LaneRunner.CoinsPay(run) return run.gold + LaneRunner.COIN_COPPER <= run.capLeft end
 
 ---@param run LaneRunnerRun
 ---@return number
@@ -639,9 +629,7 @@ local function collectCoins(run)
             and coin.y >= feet and coin.y <= top then
             coin.taken = true
             run.coins = run.coins + 1
-            local pays = LaneRunner.CoinsPay(run)
-            if pays then run.gold = run.gold + LaneRunner.COIN_COPPER else run.stripped = run.stripped + 1 end
-            emit(run, { kind = "coin", coin = coin, pays = pays })
+            emit(run, { kind = "coin", coin = coin, pays = true })
         end
     end
 end
@@ -769,16 +757,6 @@ function LaneRunner.State()
     return state
 end
 
--- Copper already paid today and what is left of the daily cap.
----@param now integer
----@return integer paid
----@return integer left
-function LaneRunner.PaidToday(now)
-    local state = LaneRunner.State()
-    local paid = state.day == dayOf(now) and state.paid or 0
-    return paid, math.max(0, LaneRunner.DAILY_CAP_COPPER - paid)
-end
-
 ---@param weeks table<string, integer>
 local function pruneWeeks(weeks)
     local keys = {}
@@ -814,8 +792,7 @@ end
 ---@return FlipRefusal|"target"|nil
 function LaneRunner.Begin(myName, stake, targetIndex, now)
     LaneRunner.ResolvePending(now)   -- a run left open by a crash is lost before the next one starts
-    local _, capLeft = LaneRunner.PaidToday(now)
-    local options = { name = myName, stake = 0, capLeft = capLeft }
+    local options = { name = myName, stake = 0 }
     local free = stake == 0 or targetIndex == nil or targetIndex == 0
     if not free then
         if not LaneRunner.TARGETS[targetIndex] then return nil, "target" end
@@ -846,16 +823,13 @@ end
 
 ---@class LaneRunnerResult
 ---@field meters integer
----@field gold integer copper paid into the pool
----@field stripped integer coins collected after the daily cap
----@field capped boolean the daily cap cut the gold
 ---@field best boolean a new personal best
 ---@field net integer the stake's signed net (0 in free play)
 ---@field paid integer what the money pool got of the net (a win cut to the daily win limit)
 ---@field reached boolean the target was reached
 
--- Books a finished run: the stake (when there is one), the gold (daily cap), best, weekly best, recent runs; refreshes
--- my guild section. Nothing is stored while the saved data is read-only.
+-- Books a finished run: the stake (when there is one), best, weekly best, recent runs, the guild board; refreshes my
+-- guild section. Nothing is stored while the saved data is read-only.
 ---@param run LaneRunnerRun
 ---@param myName string|nil
 ---@param now integer
@@ -863,8 +837,7 @@ end
 function LaneRunner.Finish(run, myName, now)
     run.finished = true
     local meters = math.min(LaneRunner.Meters(run), LaneRunner.MAXIMUM_METERS)
-    local result = { meters = meters, gold = 0, stripped = run.stripped, capped = run.stripped > 0, best = false, net = 0,
-        paid = 0, reached = run.reached }
+    local result = { meters = meters, best = false, net = 0, paid = 0, reached = run.reached }
     if addon.Store.db.readonly then return result end
     if run.stake > 0 then
         local pending = settings().dashPending
@@ -874,23 +847,16 @@ function LaneRunner.Finish(run, myName, now)
         result.paid = stored and paid or 0
     end
     local state = LaneRunner.State()
-    local day = dayOf(now)
-    if state.day ~= day then state.day, state.paid = day, 0 end
-    local gold = math.max(0, math.min(run.gold, LaneRunner.DAILY_CAP_COPPER - state.paid))
-    if gold < run.gold then result.capped = true end
-    if gold > 0 and addon.Wallet.Earn(myName, gold, "lanes", now, meters .. " m") then
-        state.paid = state.paid + gold
-        result.gold = gold
-    end
     result.best = meters > state.b
     if result.best then state.b = meters end
     state.n = math.min(LaneRunner.MAXIMUM_RUNS, state.n + 1)
     local periodKey = addon.Games.PeriodKey(now)
     if meters > (state.weeks[periodKey] or 0) then state.weeks[periodKey] = meters end
     pruneWeeks(state.weeks)
-    table.insert(state.recent, 1, { d = meters, g = result.gold, t = now })
+    table.insert(state.recent, 1, { d = meters, g = 0, t = now })
     for index = #state.recent, LaneRunner.MAXIMUM_RECENT + 1, -1 do state.recent[index] = nil end
     LaneRunner.Publish(myName, now)
+    addon.Boards.Submit(myName, "subway", meters, now)
     return result
 end
 

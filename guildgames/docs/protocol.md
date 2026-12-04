@@ -1,6 +1,6 @@
 # GuildGames wire protocol and stored data
 
-Protocol **2.0**, schema **4** (2.0 since the guild-only sync, GuildGames 1.0.0: every message on GUILD, WHISPER rejected, 1.x peers cannot sync; it carries every record section of 1.10. 1.10 since the Survivor Dash sections; 1.9 since the survivor `tower` section; 1.6 to 1.8 arena changes (see `Core/Base/Init.lua`); 1.5 since the item marks; 1.4 since the runner section; 1.3 since arena counter offers; 1.2 since the companion arena, 0.3.0; 1.1 since 0.2.0; 0.1.0 was protocol 1.0, schema 1). Source of truth in code: `Core/Base/Init.lua` (versions, prefix), `Core/Net/Sync.lua`
+Protocol **2.1**, schema **4** (2.1 since AzeCoin and the guild boards, additive: the optional `boards` record section; 2.0 since the guild-only sync, GuildGames 1.0.0: every message on GUILD, WHISPER rejected, 1.x peers cannot sync; it carries every record section of 1.10. 1.10 since the Survivor Dash sections; 1.9 since the survivor `tower` section; 1.6 to 1.8 arena changes (see `Core/Base/Init.lua`); 1.5 since the item marks; 1.4 since the runner section; 1.3 since arena counter offers; 1.2 since the companion arena, 0.3.0; 1.1 since 0.2.0; 0.1.0 was protocol 1.0, schema 1). Source of truth in code: `Core/Base/Init.lua` (versions, prefix), `Core/Net/Sync.lua`
 (messages), `Core/Data/Games.lua` (record, validation), `Core/Data/Store.lua` (schema). The transport, chunk header, compatibility
 rules, guild gate and record-pull engine are LibGuildSync-1.0's (`Libs/LibGuildSync`, documented in the libguildsync repo).
 Tests: `tests/test_games_sync.lua`, `tests/test_games.lua`, `tests/test_store_and_locale.lua`.
@@ -29,8 +29,9 @@ protocol, so ProfessionShare and GuildGames never read each other's messages.
 ## 3. Record, validation, stored data
 - **Record** (`Core/Data/Games.lua`), one per character, authored only by that character, replaced as a whole by a newer `rev`:
   `{ name, rev, total = {won, lost, wins, losses}, weeks = { ["YYYY-Www"] = {won, lost, wins, losses} } (<= 4 keys),
-  recent = { {c = stake, r = "W"|"L", t = time} } (<= 20, newest first) }`. Amounts are in **copper** (1g = 10 000c),
-  bookkeeping only (no real gold is read or moved). Week keys are ISO 8601 weeks in UTC.
+  recent = { {c = stake, r = "W"|"L", t = time} } (<= 20, newest first) }`. Amounts are in **base units**: 10 000 = 1 AzeCoin
+  (`Games.COIN`; the old copper unit, so 1.0 records keep their value: 1 gold = 1 AzeCoin). Since 2.1 every new stake,
+  price and reward is whole AzeCoin; bookkeeping only (no real gold is read or moved). Week keys are ISO 8601 weeks in UTC.
 - **Slot machine section (optional) `slots = { total, weeks, recent }`:** same shape and limits as the coin section, but
   recent entries are `{c = stake, n = net, t}` with `n = -c` (a loss) or `c <= n <= c * 374` (a win; 5 paylines x 75 is the
   highest multiplier). Win totals may reach `wins * 1e9 * 374`. Every game has its own section and its own leaderboard;
@@ -72,13 +73,13 @@ protocol, so ProfessionShare and GuildGames never read each other's messages.
   fights whose replay I watched; a fight's money is settled after that or 24 h after the fight time.
 - **Runner section (optional, protocol 1.4, feature 035) `runner = { b, n, weeks, recent }`:** my best distance in
   meters (0..1e6), my run count (0..1e9), `weeks = { ["YYYY-Www"] = best meters }` (<= 4 keys, same key rules as above),
-  `recent = { {d = meters, g = gold paid 0..50, t} }` (<= 10, newest first). A bad section is dropped alone (the record
+  `recent = { {d = meters, g = gold paid 0..50, t} }` (<= 10, newest first; since 2.1 runs pay nothing, `g = 0`). A bad section is dropped alone (the record
   stays); 1.3 peers drop the unknown key (allow-list copy). Written by `Games.SetSection("runner")` after every finished run.
-  Local only: `runner.day` and `runner.paid` (the 50g daily cap, server day = time / 86400).
+  Local only until 2.0: `runner.day` and `runner.paid` (the old 50g daily cap; no longer used).
 - **Survivor Dash sections (optional, protocol 1.10, feature 056):**
   - `lanes = { b, n, weeks, recent }`: same shape and limits as the runner section, except `recent[i].g` is the copper
     paid (0..500 000, the 50g daily cap) and there are no item marks. A bad section is dropped alone. Written by
-    `Games.SetSection("lanes")` after every finished run. Local only: `lanes.day` and `lanes.paid` (copper).
+    `Games.SetSection("lanes")` after every finished run (since 2.1 coins pay nothing, `g = 0`).
   - `dash = { total, weeks, recent }`: the staked runs, same shape and limits as `tower` (`n = -c` or `1 <= n <= c`; a
     reached target pays 110/125/150%). The stake is kept as `ui.dashPending = { name, c, t, ti }` (`ti` the target
     index; local only) while a run is open and booked as lost at the next login if the run never ended. Stake 0 is
@@ -91,13 +92,14 @@ protocol, so ProfessionShare and GuildGames never read each other's messages.
   - Runner section `bi = 1`: the best run used an item.
   - Runner recent entries and survivor play entries `it = 1`: the run used an item (Dash Shield, Head Start, Survivor Bomb).
   - Any other value of `bi` or `it` counts as unmarked. Peers on 1.4 or older drop these fields (allow-list copy).
-- **Money pool (local only, never sent):** `balance = 20g + casino net (coin + slots + survivor + old survivor + dash) -
-  pending survivor and dash stakes + ledger.earned - ledger.spent` (runner payouts are ledger earnings, kind `runner`;
-  Survivor Dash coins kind `lanes`). Every casino play START (flip, spin, survivor run, staked dash run) is refused with
+- **Money pool (local only, never sent):** `balance = 20 AzeCoin + casino net (coin + slots + survivor + old survivor + dash) -
+  pending survivor and dash stakes + ledger.earned - ledger.spent` (board rewards are ledger earnings, kind `board`;
+  the old runner and Survivor Dash coin payouts, kinds `runner` and `lanes`, stay in old ledgers). Every casino play START (flip, spin, survivor run, staked dash run) is refused with
   `funds` when the stake is above the balance; settling a run never is. The coin flip, the slots and a staked dash run
   are refused with `run` while a survivor or dash stake is pending.
-- **Daily win limit (protocol 1.9, local only, never sent):** the house games (coin, slots, survivor) raise the balance by
-  at most 500g net per server day (UTC); `caught.casinoDay = { d = day, n = paid net copper }`. The record keeps every
+- **Daily win limit (protocol 1.9, per game since 2.1, local only, never sent):** each staked game (coin, slots,
+  survivor, dash) raises the balance by at most `Wallet.DAILY_WIN_CAP[game]` (500 AzeCoin) net per server day (UTC);
+  `caught.casinoDay = { d = day, n = { [game] = paid net } }` (an old number-shaped `n` resets that day once). The record keeps every
   play's real result; the part of a win above the limit left is a ledger entry of kind `cap` (spent), so the balance
   rises by what was paid only. Playing never stops at the limit, and stake 0 is free play in every house game.
 - **Validation (whole record rejected on one bad entry):** safe name equal to the sender (canonical form); `rev` in
@@ -161,3 +163,22 @@ protocol, so ProfessionShare and GuildGames never read each other's messages.
 - Each arena team fighter's optional `tl`: the companion's TLevel (NPC level + rarity bonus + hearts) when the team
   was sent, an integer within the weekly peak bounds. Display only (the card hover), never part of the fight math; a bad
   `tl` is dropped alone, and a peer without it shows no TLevel.
+
+## AzeCoin and guild boards (protocol 2.1, feature 071, additive)
+- **Currency:** one integer, AzeCoin, shown without silver or copper (`Model.MoneyText`). Stored and sent amounts stay in
+  base units (10 000 = 1 AzeCoin), so no record or saved field changed shape (schema stays 4). At login a balance with a
+  part coin is cut to whole AzeCoin once (ledger kind `coins`); it waits while a stake is pending.
+- **Record section `boards` (optional):** `boards = { [boardID] = { [periodKey] = best } }`. Board ids: `dash` (meters,
+  1..1e6), `survivor` (seconds survived, 1..86400), `subway` (meters, 1..1e6), `coin` (win streak, 1..1e6), `lever`
+  (multiplier, 1..375), `tlevel` (1..2e6). Period keys: `D<days since 1970>` (UTC day) and `YYYY-Www` (ISO week), not
+  after the period of `now + 1 day`; at most 8 day keys and 3 week keys per board. A board with any bad entry is dropped
+  alone; an unknown board id is skipped; a non-table section drops only the section. 2.0 peers drop the unknown field
+  (allow-list copy) and keep the record. Written by `Games.SetSection("boards")` only when a best is raised.
+- **Payout (local only):** each client pays itself. For every ended period (10 min after its end) of every board it holds
+  a best in, it ranks the records it holds; places 1-3 earn daily 60/40/25 or weekly 300/200/120 AzeCoin (ledger kind
+  `board`). Settled periods are kept in `caught.boards.paid["<board>:<periodKey>"] = day` (30 days), so a /reload never
+  pays twice. Ties: higher value, then name. Two clients holding different records may rank differently (trust model as
+  before: values are self-reported and only bounds-checked). `caught.boards.streak` is the running coin flip streak.
+- **Arena matched stake:** an accept with its own wager `wg` makes both fighters stake `min(challenger wg, accept wg)`;
+  the pot uses that on both sides. Whoever paid more gets the difference back on their own client once (settled key
+  `x:<fightID>`, notice `refund` with `why = "matched"`). Both fighters already need the same version.

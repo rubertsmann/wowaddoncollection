@@ -10,7 +10,7 @@ addon.Arena = Arena
 ------------------------------------------------------------------ tuning (all pinned by tests/test_arena.lua)
 
 Arena.STATS = { "atk", "def", "spd", "vit" }
-Arena.TRAIN_COST = 5000              -- copper per training point already reached + 1 (50s, 1g, 1g50s, ...)
+Arena.TRAIN_COST = 10000             -- base units (1 AzeCoin) per started 8 training points already reached + 1
 Arena.TRAIN_ENERGY = 15              -- energy a session takes from the companion
 Arena.TRAIN_SECONDS = 600            -- active time a session needs
 Arena.TRAIN_BONUS = 0.04             -- +4% per point on that stat
@@ -28,9 +28,9 @@ Arena.ANSWER_GRACE = 24 * 3600       -- the refund waits this long more: a late-
 Arena.BET_WINDOW = 300               -- the fight is decided this long after the accept; bets until then
 Arena.REVEAL_AFTER = 3600            -- a decided fight nobody watched is settled anyway this long after the fight time
 Arena.KEEP_SECONDS = 3 * 86400       -- settled entries leave my record after this
-Arena.MAXIMUM_WAGER = 1000 * 10000   -- 1000g
-Arena.MINIMUM_WAGER = 10000          -- 1g: each fighter is the first stake on its side of the pot, so no side is empty
-Arena.MINIMUM_BET, Arena.MAXIMUM_BET = 1000, 500 * 10000
+Arena.MAXIMUM_WAGER = 1000 * 10000   -- 1000 AzeCoin
+Arena.MINIMUM_WAGER = 10000          -- 1 AzeCoin: each fighter is the first stake on its side of the pot, so no side is empty
+Arena.MINIMUM_BET, Arena.MAXIMUM_BET = 10000, 500 * 10000   -- 1..500 AzeCoin
 Arena.ODDS_LIMITS = { 110, 1000 }    -- hundredths: 1.1x .. 10x (only bets from before the pot carry odds)
 Arena.MAXIMUM_ENTRIES = 20           -- per record table (ch, an, bt)
 Arena.MAXIMUM_HISTORY = 30
@@ -108,8 +108,8 @@ function Arena.Level(xp)
 end
 
 ---@param points integer already reached on that stat
----@return integer copper
-function Arena.TrainCost(points) return Arena.TRAIN_COST * ((points or 0) + 1) end
+---@return integer base units
+function Arena.TrainCost(points) return Arena.TRAIN_COST * math.ceil(((points or 0) + 1) / 8) end
 
 -- Starts a training session on `stat` for my companion. Returns true or nil and why: "nocompanion", "busy", "stat",
 -- "maximum", "asleep", "energy", "funds", "readonly".
@@ -638,8 +638,10 @@ end
 ---@field a string challenger
 ---@field b string challenged
 ---@field at integer
----@field wager integer the challenger's stake
----@field wagerB integer|nil the challenged player's own stake (once accepted)
+---@field wager integer the challenger's stake (once accepted: the matched stake, the lower of the two)
+---@field wagerB integer|nil the challenged player's stake in the fight (once accepted: the matched stake)
+---@field offered integer|nil once accepted: what the challenger paid when challenging
+---@field offeredB integer|nil once accepted: what the challenged player paid when accepting
 ---@field ta Fighter[] the challenger's team
 ---@field tb Fighter[]|nil the challenged player's team (once accepted)
 ---@field fa Fighter the first of ta
@@ -683,7 +685,10 @@ function Arena.Fights(records, myName, now)
                 fight.answerAt = answer.at
                 if answer.ok then
                     fight.tb, fight.fb, fight.fightAt = answer.t, answer.t[1], answer.at + Arena.BET_WINDOW
-                    fight.wagerB = answer.wg or fight.wager
+                    -- both fighters stake the lower of the two wagers; whoever paid more gets the rest back
+                    fight.offered, fight.offeredB = fight.wager, answer.wg or fight.wager
+                    fight.wager = math.min(fight.offered, fight.offeredB)
+                    fight.wagerB = fight.wager
                     -- dev: the waiting time of a dummy fight was cut short (memory only, Arena.SkipDummyWait)
                     if Arena.skipped[id] then fight.fightAt = math.max(answer.at, math.min(fight.fightAt, Arena.skipped[id])) end
                     fight.state = now >= fight.fightAt and "done" or "open"
@@ -773,7 +778,7 @@ function Arena.Payout(pot, winner, name)
     local stake = pot and pot.stakes[name]
     if not stake or stake.s ~= winner or (pot[winner] or 0) <= 0 then return 0 end
     local loser = winner == "a" and "b" or "a"
-    return stake.c + math.floor(pot[loser] * stake.c / pot[winner])
+    return stake.c + addon.Games.WholeCoins(math.floor(pot[loser] * stake.c / pot[winner]))
 end
 
 local resultCache, resultCount = {}, 0
@@ -862,7 +867,7 @@ function Arena.Challenge(records, myName, opponent, wager, now, uids)
     local team, teamRefusal = Arena.Team(uids)
     if not team then return nil, teamRefusal end
     wager = math.floor(tonumber(wager) or 0)
-    if wager < Arena.MINIMUM_WAGER or wager > Arena.MAXIMUM_WAGER then return nil, "wager" end
+    if wager < Arena.MINIMUM_WAGER or wager > Arena.MAXIMUM_WAGER or wager % addon.Games.COIN ~= 0 then return nil, "wager" end
     local state = Arena.State()
     local fights = Arena.Fights(records, myName, now)
     if Arena.Busy(fights, myName, true) then return nil, "busy" end
@@ -905,7 +910,7 @@ function Arena.Answer(records, myName, id, accept, now, uids, wager)
     local team, teamRefusal = Arena.Team(uids)
     if not team then return nil, teamRefusal end
     wager = math.floor(tonumber(wager) or 0)
-    if wager < Arena.MINIMUM_WAGER or wager > Arena.MAXIMUM_WAGER then return nil, "wager" end
+    if wager < Arena.MINIMUM_WAGER or wager > Arena.MAXIMUM_WAGER or wager % addon.Games.COIN ~= 0 then return nil, "wager" end
     local _, refusal = addon.Wallet.Spend(myName, wager, "wager", now, fight.a)
     if refusal then return nil, refusal end
     state.an[id] = { ok = true, at = now, t = team, wg = wager }
@@ -963,7 +968,7 @@ function Arena.Bet(records, myName, id, side, stake, now)
     if state.bt[id] then return nil, "twice" end
     if side ~= "a" and side ~= "b" then return nil, "side" end
     stake = math.floor(tonumber(stake) or 0)
-    if stake < Arena.MINIMUM_BET or stake > Arena.MAXIMUM_BET then return nil, "stake" end
+    if stake < Arena.MINIMUM_BET or stake > Arena.MAXIMUM_BET or stake % addon.Games.COIN ~= 0 then return nil, "stake" end
     local _, refusal = addon.Wallet.Spend(myName, stake, "bet", now, id)
     if refusal then return nil, refusal end
     state.bt[id] = { s = side, c = stake, at = now }
@@ -1042,6 +1047,13 @@ function Arena.Settle(records, myName, now)
             pay(myName, myCounter.wg, "refund", now, fight.a)
             notices[#notices + 1] = { kind = "refund", id = id, opponent = fight.a, wager = myCounter.wg, why = fight.state }
         end
+        -- the fight was accepted with two different wagers: the one who paid more gets the part above the matched stake
+        local paidByMe = mine == "a" and fight.offered or mine == "b" and fight.offeredB or nil
+        if paidByMe and (fight.state == "open" or fight.state == "done") and paidByMe > fight.wager and once("x:" .. id) then
+            local excess = paidByMe - fight.wager
+            pay(myName, excess, "refund", now, mine == "a" and fight.b or fight.a)
+            notices[#notices + 1] = { kind = "refund", id = id, opponent = mine == "a" and fight.b or fight.a, wager = excess, stake = fight.wager, why = "matched" }
+        end
         -- a decided fight waits until I watched it (or REVEAL_AFTER passed): until then only "it is ready"
         local revealed = Arena.Revealed(fight, now)
         if mine and fight.state == "done" and not revealed and not state.settled["f:" .. id] then
@@ -1065,7 +1077,7 @@ function Arena.Settle(records, myName, now)
             end
             if won then state.w = state.w + 1 else state.l = state.l + 1 end
             -- a stop refunded my stake, then an accept from before the stop turned up: the fight counts, the refund is undone
-            local refunded = mine == "a" and state.settled["r:" .. id] and fight.wager or 0
+            local refunded = mine == "a" and state.settled["r:" .. id] and (fight.offered or fight.wager) or 0
             local myStake = mine == "a" and fight.wager or (fight.wagerB or fight.wager)
             local payout = won and Arena.Payout(Arena.Pot(fight), mine, myName) or 0
             if won then
@@ -1275,7 +1287,7 @@ Arena.DUMMY_DELAY = 20   -- seconds the dummy waits before it accepts on its own
 ---@return integer
 function Arena.DummyWager(id, theirs)
     local factor = 50 + Arena.Seed(id) % 151
-    return addon.Utility.Clamp(math.floor((theirs or 0) * factor / 100), Arena.MINIMUM_WAGER, Arena.MAXIMUM_WAGER)
+    return addon.Utility.Clamp(addon.Games.WholeCoins((theirs or 0) * factor / 100), Arena.MINIMUM_WAGER, Arena.MAXIMUM_WAGER)
 end
 
 -- The dummy answers my pending challenges to it: with `onlyID` that one at once (`accept` false declines), without it
@@ -1314,7 +1326,7 @@ function Arena.DummyChallenge(dummy, myName, wager, now)
     local at = now
     while dummy.arena.ch[dummy.name .. "#" .. at] do at = at + 1 end
     local id = dummy.name .. "#" .. at
-    dummy.arena.ch[id] = { to = myName, at = at, wg = addon.Utility.Clamp(math.floor(tonumber(wager) or 0), Arena.MINIMUM_WAGER, Arena.MAXIMUM_WAGER),
+    dummy.arena.ch[id] = { to = myName, at = at, wg = addon.Utility.Clamp(addon.Games.WholeCoins(tonumber(wager) or 0), Arena.MINIMUM_WAGER, Arena.MAXIMUM_WAGER),
         t = addon.Utility.DeepCopy(dummy.dummyTeam) }
     dummy.rev = now
     return id

@@ -99,7 +99,7 @@ return {
         local _, noTeam = B.Arena.Answer(recordsFor(players, "B-R"), "B-R", id, true, NOW + 10, { B.team[2], B.team[3] })
         harness.equal(noTeam, "team")
         local pick = { B.team[4], B.team[3], B.team[2] }
-        assert(B.Arena.Answer(recordsFor(players, "B-R"), "B-R", id, true, NOW + 10, pick, 25000))
+        assert(B.Arena.Answer(recordsFor(players, "B-R"), "B-R", id, true, NOW + 10, pick, 30000))
         local fightTime = NOW + 10 + A.Arena.BET_WINDOW
         local resultA = A.Arena.Result(A.Arena.Fights(recordsFor(players, "A-R"), "A-R", fightTime)[id])
         local resultB = B.Arena.Result(B.Arena.Fights(recordsFor(players, "B-R"), "B-R", fightTime)[id])

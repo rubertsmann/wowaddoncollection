@@ -1,7 +1,7 @@
 local addonName, addon = ...
 
 -- AZEcaught's client side: watching units (found NPCs, kills, deaths), the rope icon on nameplates, the throw
--- (icon, key binding, /gg catch), the active-time ticker, publishing my companion to the guild, the weekly payout and
+-- (icon, key binding, /gg catch), the active-time ticker, publishing my companion to the guild, the guild board payout and
 -- the /gg caught diagnostics. Game logic stays in Core/Minigames/AzeCaught.lua (pure); WoW reads go through Core/Game/Api.lua.
 -- Everything here writes to the AZEcaught journal (/gg caught log) so a problem on a player's machine can be followed.
 ---@class CatcherModule
@@ -46,7 +46,6 @@ Catcher.notedCount = 0
 Catcher.lastClock = nil
 Catcher.lastPublish = -math.huge
 Catcher.dirty = false
-Catcher.week = nil
 Catcher.anchorFailures = 0
 Catcher.lastZones = {}
 Catcher.started = false
@@ -58,7 +57,7 @@ Catcher.forceHint = false   -- dev: show the arrow regardless (/ggd caught hint)
 
 local me = addon.Utility.Me
 local now = addon.Utility.Now
-local money = addon.Model.MoneyText
+local money = addon.Model.MoneyWords
 
 ------------------------------------------------------------------ display capture
 
@@ -978,6 +977,9 @@ function Catcher.ArenaNoticeText(notice)
         return "|cff66ff66" .. Format(Text["Arena: your companion beat {name}! (+{gold})"], { name = short(notice.opponent), gold = money(notice.payout or notice.wager * 2) }) .. "|r"
     elseif notice.kind == "lost" then
         return "|cffff6060" .. Format(Text["Arena: {name} beat your companion."], { name = short(notice.opponent) }) .. "|r"
+    elseif notice.kind == "refund" and notice.why == "matched" then
+        return Format(Text["Arena: you and {name} both stake the lower wager, {stake}; {gold} came back to your pool."],
+            { name = short(notice.opponent), stake = money(notice.stake), gold = money(notice.wager) })
     elseif notice.kind == "refund" then
         return notice.wager > 0 and Format(Text["Arena: {gold} came back to your pool."], { gold = money(notice.wager) }) or nil
     elseif notice.kind == "betwon" then
@@ -1022,13 +1024,21 @@ function Catcher.ArenaTick(force)
     elseif #notices > 0 then addon.Events.Fire("CAUGHT_CHANGED") end
 end
 
+-- Settles the ended periods of the guild boards (Boards.Payout) and prints each podium place. Returns the total paid.
+---@return integer
 function Catcher.RunPayout()
-    local amount, reason, rank = AzeCaught.WeeklyPayout(me(), addon.Games.StoredRecords(), now())
-    if amount > 0 then
-        addon.Print(Format(Text["Weekly AZEcaught payout: place {rank}, {gold} added to your pool."], { rank = rank, gold = money(amount) }))
-        addon.Events.Fire("CAUGHT_CHANGED")
+    local total = 0
+    for _, payment in ipairs(addon.Boards.Payout(me(), addon.Games.StoredRecords(), now())) do
+        if payment.amount > 0 then
+            total = total + payment.amount
+            local board = Text[addon.Boards.BY_ID[payment.board].name]
+            local line = payment.kind == "day" and Text["Daily guild board {board}: place {rank}, {gold} added to your pool."]
+                or Text["Weekly guild board {board}: place {rank}, {gold} added to your pool."]
+            addon.Print("|cff66ff66" .. Format(line, { board = board, rank = payment.rank, gold = money(payment.amount) }) .. "|r")
+        end
     end
-    return amount, reason
+    if total > 0 then addon.Events.Fire("CAUGHT_CHANGED") end
+    return total
 end
 
 function Catcher.OnTick()
@@ -1060,9 +1070,11 @@ function Catcher.OnTick()
         Catcher.lastFill = clock
         addon.Log.Protected("caught.display", "giving companions a look failed", Catcher.FillDisplays)
     end
-    local periodKey = addon.Games.PeriodKey(serverNow)
-    if Catcher.week and periodKey ~= Catcher.week then Catcher.RunPayout() end
-    Catcher.week = periodKey
+    -- the guild boards: every minute (a period is paid PAY_DELAY after it ended, once)
+    if Catcher.payoutReady and clock - (Catcher.lastPayout or -math.huge) >= 60 then
+        Catcher.lastPayout = clock
+        addon.Log.Protected("caught.payout", "the guild board payout failed", Catcher.RunPayout)
+    end
 end
 
 -- Starts the ticker and the payout check (PLAYER_LOGIN).
@@ -1070,7 +1082,6 @@ function Catcher.Start()
     if Catcher.started then return end
     Catcher.started = true
     Catcher.lastClock = Api.Clock()
-    Catcher.week = addon.Games.PeriodKey(now())
     local companion = AzeCaught.Active()
     if companion then for _, need in ipairs(AzeCaught.NEEDS) do Catcher.lastZones[need] = companion.zones[need] end end
     if C_Timer then
@@ -1084,9 +1095,10 @@ function Catcher.Start()
                 if addon.Arena.SectionStale(addon.Games.Mine(me())) then Catcher.PublishArena() end
             end)
         end)
-        -- after the first records arrived: last week's place (the stored records of the last session count too)
-        C_Timer.After(60, function() addon.Log.Protected("caught.payout", "the weekly payout failed", Catcher.RunPayout) end)
+        -- after the first records arrived: the ended board periods (the stored records of the last session count too)
+        C_Timer.After(60, function() Catcher.payoutReady = true end)
     end
+    addon.Wallet.NormalizeCoins(me(), now())
     AzeCaught.Journal("INFORMATION", "start", "AZEcaught started",
         { found = addon.Utility.Count(AzeCaught.State().collection), active = companion and companion.npc or nil,
           activeSeconds = math.floor(AzeCaught.State().activeSeconds), balance = addon.Wallet.Balance(me()),
@@ -1188,12 +1200,14 @@ end
 
 function commands.wallet()
     local breakdown = addon.Wallet.Breakdown(me())
-    printLine(("balance %d = grant %d + casino %d (coin %d, slots %d, survivor %d, survivor before 1.9 %d) - pending %d + earned %d - spent %d (copper)"):format(
+    printLine(("balance %d = grant %d + casino %d (coin %d, slots %d, survivor %d, survivor before 1.9 %d) - pending %d + earned %d - spent %d (base units, 10000 = 1 AzeCoin)"):format(
         breakdown.balance, breakdown.grant, breakdown.casino, breakdown.byGame.coin, breakdown.byGame.slots, breakdown.byGame.survivor,
         breakdown.byGame.legacySurvivor, breakdown.pending, breakdown.earned, breakdown.spent))
     local now = addon.Utility.Now()
-    printLine(("daily win limit: paid net today %d, left %d of %d (copper)"):format(addon.Wallet.CasinoDay(now).n,
-        addon.Wallet.WinRemaining(now), addon.Wallet.DAILY_WIN_CAP))
+    for _, game in ipairs(addon.Model.CAPPED_GAMES) do
+        printLine(("daily win limit %s: paid net today %d, left %d of %d (base units)"):format(game.key,
+            addon.Wallet.CasinoDay(now).n[game.key] or 0, addon.Wallet.WinRemaining(now, game.key), addon.Wallet.Cap(game.key)))
+    end
     local entries = addon.Wallet.Ledger().entries
     for index = math.max(1, #entries - 9), #entries do
         local entry = entries[index]
@@ -1378,10 +1392,9 @@ function developmentCommands.emote()
     addon.ModelView.ForceAmbient(Api.Clock())
     printLine("an idle emote plays within a second on every shown companion model (the pet view, the companion panel)")
 end
+-- /ggd caught week: settles the ended guild board periods now (no 60 s wait) and prints what was paid
 function developmentCommands.week()
-    AzeCaught.State().paidWeek = nil
-    local amount, reason = Catcher.RunPayout()
-    printLine(("payout %d (%s)"):format(amount, tostring(reason or "paid")))
+    printLine(("guild board payout %d (base units)"):format(Catcher.RunPayout()))
 end
 -- /ggd caught effect [throw|escape|snap] [unit]: plays an effect at the target (no throw) and prints which path it took
 -- and why (debugging the effects)
@@ -1632,7 +1645,7 @@ function developmentCommands.setup(arguments)
             local first = AzeCaught.Roster()[1]
             if first and AzeCaught.Select(first.uid, now()) then done[#done + 1] = "companion " .. first.n end
         end
-        if addon.Wallet.Earn(me(), SETUP_GOLD * 10000, "dev", now(), "setup") then done[#done + 1] = SETUP_GOLD .. "g" end
+        if addon.Wallet.Earn(me(), SETUP_GOLD * 10000, "dev", now(), "setup") then done[#done + 1] = SETUP_GOLD .. " AzeCoin" end
     end
     local inventory = addon.Items.Inventory()
     for _, item in ipairs(addon.Items.CATALOG) do

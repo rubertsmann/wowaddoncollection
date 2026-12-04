@@ -99,7 +99,9 @@ return {
         harness.equal(Arena.FinishTraining(), nil, "once")
         local after = Arena.Fighter(AzeCaught.Active())
         harness.truthy(after.atk > before.atk and after.def == before.def, "only attack rose")
-        harness.equal(Arena.TrainCost(1), 2 * Arena.TRAIN_COST)
+        harness.equal(Arena.TrainCost(1), Arena.TRAIN_COST, "1 AzeCoin per started 8 points")
+        harness.equal(Arena.TrainCost(7), Arena.TRAIN_COST); harness.equal(Arena.TrainCost(8), 2 * Arena.TRAIN_COST)
+        harness.equal(Arena.TrainCost(24), 4 * Arena.TRAIN_COST)
         local _, unknown = Arena.Train("A-R", "luck", NOW); harness.equal(unknown, "stat")
         AzeCaught.Active().energy = 5
         local _, tired = Arena.Train("A-R", "def", NOW); harness.equal(tired, "energy")
@@ -174,13 +176,14 @@ return {
         local _, notMine = C.Arena.Answer(recordsFor(players, "C-R"), "C-R", id, true, NOW + 20)
         harness.equal(notMine, "unknown")
         -- C cannot bet before the accept
-        local _, closed = C.Arena.Bet(recordsFor(players, "C-R"), "C-R", id, "a", 5000, NOW + 20)
+        local _, closed = C.Arena.Bet(recordsFor(players, "C-R"), "C-R", id, "a", 10000, NOW + 20)
         harness.equal(closed, "closed")
         assert(B.Arena.Answer(recordsFor(players, "B-R"), "B-R", id, true, NOW + 30))
         harness.equal(balance(B, "B-R"), startB - wager)
         -- C bets now; A cannot bet on its own fight
-        assert(C.Arena.Bet(recordsFor(players, "C-R"), "C-R", id, "b", 5000, NOW + 40))
-        local _, own = A.Arena.Bet(recordsFor(players, "A-R"), "A-R", id, "a", 5000, NOW + 40)
+        harness.equal(select(2, C.Arena.Bet(recordsFor(players, "C-R"), "C-R", id, "b", 5000, NOW + 40)), "stake", "half an AzeCoin")
+        assert(C.Arena.Bet(recordsFor(players, "C-R"), "C-R", id, "b", 10000, NOW + 40))
+        local _, own = A.Arena.Bet(recordsFor(players, "A-R"), "A-R", id, "a", 10000, NOW + 40)
         harness.equal(own, "own")
         local fights = A.Arena.Fights(recordsFor(players, "A-R"), "A-R", NOW + 50)
         harness.equal(fights[id].state, "open"); harness.truthy(fights[id].bets["C-R"], "everyone sees C's bet")
@@ -212,16 +215,17 @@ return {
         A.Arena.Settle(recordsFor(players, "A-R"), "A-R", fightTime + 5)
         B.Arena.Settle(recordsFor(players, "B-R"), "B-R", fightTime + 5)
         C.Arena.Settle(recordsFor(players, "C-R"), "C-R", fightTime + 5)
-        -- the pot: a = A's 1g, b = B's 1g + C's 50s; the winning side splits it by share
+        -- the pot: a = A's 1 AzeCoin, b = B's 1 + C's 1; the winning side splits it by share (whole AzeCoin)
+        local bet = 10000
         if winner == "a" then
-            harness.equal(balance(A, "A-R"), startA + wager + 5000, "A takes B's wager and C's bet")
+            harness.equal(balance(A, "A-R"), startA + wager + bet, "A takes B's wager and C's bet")
             harness.equal(balance(B, "B-R"), startB - wager)
-            harness.equal(balance(C, "C-R"), startC - 5000, "C bet on b and lost")
+            harness.equal(balance(C, "C-R"), startC - bet, "C bet on b and lost")
             harness.equal(A.Arena.State().w, 1); harness.equal(B.Arena.State().l, 1)
         else
             harness.equal(balance(A, "A-R"), startA - wager)
-            harness.equal(balance(B, "B-R"), startB + math.floor(wager * wager / (wager + 5000)))
-            harness.equal(balance(C, "C-R"), startC + math.floor(wager * 5000 / (wager + 5000)))
+            harness.equal(balance(B, "B-R"), startB + A.Games.WholeCoins(math.floor(wager * wager / (wager + bet))))
+            harness.equal(balance(C, "C-R"), startC + A.Games.WholeCoins(math.floor(wager * bet / (wager + bet))))
             harness.equal(B.Arena.State().w, 1); harness.equal(A.Arena.State().l, 1)
         end
         harness.equal(#A.Arena.State().history, 1); harness.equal(#B.Arena.State().history, 1)
@@ -338,7 +342,9 @@ return {
         harness.equal(Arena.DummyRespond(dummy, "A-R", answerAt + 1), 0, "answers once")
         local theirs = Arena.DummyWager(id, 10000)
         harness.truthy(theirs >= Arena.MINIMUM_WAGER and theirs <= 20000, "its own wager, 0.5x..2x: " .. theirs)
-        harness.equal(Arena.Fights(records, "A-R", answerAt + 5)[id].wagerB, theirs)
+        harness.equal(theirs % 10000, 0, "whole AzeCoin")
+        local matched = math.min(10000, theirs)
+        harness.equal(Arena.Fights(records, "A-R", answerAt + 5)[id].wagerB, matched, "both stake the lower wager")
         harness.equal(Arena.Fights(records, "A-R", answerAt + 5)[id].state, "open")
         -- dev skip: only dummy fights, decided at once (then the normal flow; reset for the rest of the test)
         harness.equal(Arena.SkipDummyWait(records, "A-R", answerAt + 15), 1)
@@ -349,7 +355,7 @@ return {
         Arena.Settle(records, "A-R", fightTime)
         local won = Arena.State().w == 1
         harness.equal(Arena.State().w + Arena.State().l, 1)
-        local expected = won and start + theirs or start - 10000
+        local expected = won and start + matched or start - matched
         harness.equal(balance(addon, "A-R"), expected)
         -- the dummy is gone (a reload): the challenge looks unanswered and expires, but the fight was settled: no refund
         local late = NOW + Arena.CHALLENGE_TTL + Arena.ANSWER_GRACE + 10
@@ -429,7 +435,7 @@ return {
     ["arena: a stake open across a sync cut (the opponent's records stop) is refunded once; a late accept still counts once"] = function(harness)
         local players = { ["A-R"] = player(harness, "A-R", 100), ["B-R"] = player(harness, "B-R", 200) }
         local A, B = players["A-R"], players["B-R"]
-        local wager = 15000
+        local wager = 20000
         local startA, startB = balance(A, "A-R"), balance(B, "B-R")
         local id = assert(A.Arena.Challenge(recordsFor(players, "A-R"), "A-R", "B-R", wager, NOW))
         local frozenB = recordsFor(players, "A-R")["B-R"]   -- the last record of B that A got before the cut

@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2026-12-04, protocol 2.1, schema 4, LibGuildSync MINOR 8)
+- AzeCoin and guild boards (feature 071, protocol 2.1 additive, schema 4): gold is replaced by **AzeCoin**, one whole number (no silver or copper); old balances count 1 gold = 1 AzeCoin. Every game has a guild board (Companion Dash and Survivor Dash: longest run, Survivor: longest survival, coin flip: longest win streak, slots: highest multiplier, TLevel), each for today and this week; places 1-3 get 60/40/25 AzeCoin a day and 300/200/120 a week, free plays count. The Companion Dash 1g per 100 m, the Survivor Dash coins and the weekly TLevel payout are gone (the boards pay instead). Each staked game has its own daily win limit of 500 AzeCoin. Shop prices are a quarter of the old gold price (Final Trap 2500). Arena fights stake the lower of the two wagers; whoever offered more gets the rest back.
+- On screen amounts show the number with a coin icon; tooltips and chat lines write "AzeCoin". The pool hover shows each game's daily limit as won/limit (e.g. 120/500).
+- Wallet history: a click on the money pool lists the last bookings (catches, care, shop, training, arena, board rewards, limit cuts) and each game's recent plays, newest first.
+- Removed the old casino leaderboards (net per week / all time) and the last-week winner line; the guild boards replace them. German times are shorter ("4 Tg." instead of "vor 4 Tg.").
 - Whisper cleanup (ProfessionShare feature 067, no behaviour change): the sync trace no longer prints `via=`; the source test also checks comments and locale strings.
 
 ## 1.0.0 (2026-12-03, protocol 2.0, schema 4, LibGuildSync MINOR 8)

@@ -65,7 +65,7 @@ end
 
 local function trainRefusalText(reason)
     local texts = { busy = Text["Already training."], maximum = Text["This stat is fully trained."], asleep = Text["Your companion is asleep."],
-        energy = Text["Your companion is too tired to train."], funds = Text["Not enough gold in your pool."],
+        energy = Text["Your companion is too tired to train."], funds = Text["Not enough AzeCoin in your pool."],
         nocompanion = Text["You have no companion."], readonly = Text["Saved data is read-only."] }
     return texts[reason] or tostring(reason)
 end
@@ -114,7 +114,7 @@ local function statTooltip(button)
             GameTooltip:AddLine(Format(Text["Training {stat}: {time} left (play time)"], { stat = STAT_TEXT[stat], time = clock(current.left) }), 1, 0.82, 0, true)
         elseif points < Arena.MAXIMUM_TRAINING then
             GameTooltip:AddLine(Format(Text["Costs {gold} and {energy} energy, takes {minutes} minutes of play time."],
-                { gold = money(Arena.TrainCost(points)), energy = Arena.TRAIN_ENERGY, minutes = math.floor(Arena.TRAIN_SECONDS / 60) }), 1, 1, 1, true)
+                { gold = addon.Model.MoneyWords(Arena.TrainCost(points)), energy = Arena.TRAIN_ENERGY, minutes = math.floor(Arena.TRAIN_SECONDS / 60) }), 1, 1, 1, true)
             if current.training then
                 GameTooltip:AddLine(trainRefusalText("busy"), 1, 0.4, 0.4, true)
             else
@@ -468,7 +468,7 @@ local function buildFightsPage(panel)
 end
 
 local REFUSALS = { readonly = Text["Saved data is read-only."], unknown = Text["This fight is gone."], answered = Text["Already answered."],
-    late = Text["Too late to answer."], nocompanion = Text["You have no companion."], funds = Text["Not enough gold in your pool."],
+    late = Text["Too late to answer."], nocompanion = Text["You have no companion."], funds = Text["Not enough AzeCoin in your pool."],
     closed = Text["Bets are closed for this fight."], own = Text["You cannot bet on your own fight."], twice = Text["You already bet on this fight."],
     stake = Text["Bet between {minimum} and {maximum}."], self = Text["You cannot challenge yourself."],
     nocompanionthere = Text["That player has no companion."], open = Text["You have too many open challenges."],
@@ -480,8 +480,9 @@ local REFUSALS = { readonly = Text["Saved data is read-only."], unknown = Text["
 ---@return string
 function ArenaView.RefusalText(reason)
     local text = REFUSALS[reason] or tostring(reason)
-    return Format(text, { minimum = money(addon.Arena.MINIMUM_BET), maximum = money(addon.Arena.MAXIMUM_BET),
-        minimumWager = money(addon.Arena.MINIMUM_WAGER), maximumWager = money(addon.Arena.MAXIMUM_WAGER) })
+    local words = addon.Model.MoneyWords
+    return Format(text, { minimum = words(addon.Arena.MINIMUM_BET), maximum = words(addon.Arena.MAXIMUM_BET),
+        minimumWager = words(addon.Arena.MINIMUM_WAGER), maximumWager = words(addon.Arena.MAXIMUM_WAGER) })
 end
 
 -- After an action: a success publishes (the fight list and the box show the new state, no message); a refusal is
@@ -739,14 +740,14 @@ function ArenaView.RefreshFights()
         local pot = addon.Arena.Pot(fight)
         for _, side in ipairs({ "a", "b" }) do
             local name = side == "a" and fight.a or fight.b
-            local tip = { Format(Text["Pot of {name}: {gold}"], { name = short(name), gold = money(pot[side]) }),
+            local tip = { Format(Text["Pot of {name}: {gold}"], { name = short(name), gold = addon.Model.MoneyWords(pot[side]) }),
                 Text["The fighter's wager plus every bet on them. The winning side gets its stakes back and shares the losing side's pot."] }
             local mine = myBet ~= nil and myBet.s == side
-            if mine then tip[#tip + 1] = "|cff66ff66" .. Format(Text["Your bet: {gold}"], { gold = money(myBet.c) }) .. "|r" end
+            if mine then tip[#tip + 1] = "|cff66ff66" .. Format(Text["Your bet: {gold}"], { gold = addon.Model.MoneyWords(myBet.c) }) .. "|r" end
             TeamDialog.SetCardGold(side == "a" and cards.left or cards.right, pot[side], tip, mine)
         end
     else
-        TeamDialog.SetCardGold(cards.left, fight.wager, { Format(Text["Wager of {name}: {gold}"], { name = short(fight.a), gold = money(fight.wager) }) })
+        TeamDialog.SetCardGold(cards.left, fight.wager, { Format(Text["Wager of {name}: {gold}"], { name = short(fight.a), gold = addon.Model.MoneyWords(fight.wager) }) })
         TeamDialog.SetCardGold(cards.right, nil)
     end
     -- accepting while my own fight runs or waits is refused: the button is greyed out and the line says why

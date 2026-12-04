@@ -1,4 +1,4 @@
--- Arena pot: both fighters set their own wager, the guild bets into one pot per fight, the winning side splits the
+-- Arena pot: both fighters set their own wager and both stake the lower one (the rest comes back), the guild bets into one pot per fight, the winning side splits the
 -- whole pot by share; late bets, the fighters' own bets, other versions and bets with old fixed odds stay out.
 local NOW = 1794873600
 
@@ -66,20 +66,22 @@ return {
         -- a lone 1g fighter against 500g takes 501g
         local alone = Arena.Pot({ a = "A-R", b = "B-R", wager = 10000, wagerB = 5000000, tb = {}, bets = {} })
         harness.equal(Arena.Payout(alone, "a", "A-R"), 5010000)
-        -- rounding: three equal shares of 1 copper over never pay more than the pot
-        local odd = Arena.Pot({ a = "A-R", b = "B-R", wager = 10000, wagerB = 10001, tb = {},
+        -- rounding: three equal shares of 1 AzeCoin over never pay more than the pot
+        local odd = Arena.Pot({ a = "A-R", b = "B-R", wager = 10000, wagerB = 20000, tb = {},
             bets = { ["C-R"] = { s = "a", c = 10000, at = NOW }, ["D-R"] = { s = "a", c = 10000, at = NOW } } })
         local paid = Arena.Payout(odd, "a", "A-R") + Arena.Payout(odd, "a", "C-R") + Arena.Payout(odd, "a", "D-R")
-        harness.truthy(paid <= odd.a + odd.b and paid >= odd.a + odd.b - 3, "rounded down to copper: " .. paid)
+        harness.truthy(paid <= odd.a + odd.b and paid >= odd.a + odd.b - 3 * 10000, "rounded down to whole AzeCoin: " .. paid)
+        harness.equal(paid % 10000, 0)
         -- not accepted yet: an empty pot
         harness.equal(Arena.Pot({ a = "A-R", b = "B-R", wager = 10000, bets = {} }).a, 0)
     end,
 
-    ["pot: wagers below 1g are refused on both sides, and the defender's own wager is in the fight"] = function(harness)
+    ["pot: wagers below 1 AzeCoin or with a part coin are refused; both fighters stake the lower wager"] = function(harness)
         local players = { ["A-R"] = player(harness, "A-R", 100), ["B-R"] = player(harness, "B-R", 200) }
         local A, B = players["A-R"], players["B-R"]
         local _, low = A.Arena.Challenge(recordsFor(players, "A-R"), "A-R", "B-R", 9999, NOW, A.team)
         harness.equal(low, "wager")
+        harness.equal(select(2, A.Arena.Challenge(recordsFor(players, "A-R"), "A-R", "B-R", 15000, NOW, A.team)), "wager")
         local id = assert(A.Arena.Challenge(recordsFor(players, "A-R"), "A-R", "B-R", 10000, NOW, A.team))
         local _, none = B.Arena.Answer(recordsFor(players, "B-R"), "B-R", id, true, NOW + 5, B.team, 0)
         harness.equal(none, "wager")
@@ -88,7 +90,8 @@ return {
         assert(B.Arena.Answer(recordsFor(players, "B-R"), "B-R", id, true, NOW + 10, B.team, 70000))
         harness.equal(B.Wallet.Balance("B-R"), before - 70000, "B paid its own wager")
         local fight = A.Arena.Fights(recordsFor(players, "A-R"), "A-R", NOW + 20)[id]
-        harness.equal(fight.wager, 10000); harness.equal(fight.wagerB, 70000)
+        harness.equal(fight.wager, 10000); harness.equal(fight.wagerB, 10000, "the lower wager on both sides")
+        harness.equal(fight.offered, 10000); harness.equal(fight.offeredB, 70000)
     end,
 
     ["pot: fighters and the guild settle the same pot; no gold is created or lost; a late bet comes back"] = function(harness)
@@ -104,36 +107,39 @@ return {
         local _, twice = D.Arena.Bet(recordsFor(players, "D-R"), "D-R", id, "a", 20000, NOW + 41)
         harness.equal(twice, "twice")
         local pot = A.Arena.Pot(A.Arena.Fights(recordsFor(players, "A-R"), "A-R", fightTime)[id])
-        harness.equal(pot.a, 40000); harness.equal(pot.b, 70000)
+        harness.equal(pot.a, 40000); harness.equal(pot.b, 30000, "B offered 5 but stakes A's 1, plus D's 2")
         local winner = A.Arena.Result(A.Arena.Fights(recordsFor(players, "A-R"), "A-R", fightTime)[id]).winner
         settleAll(players, id, fightTime)
         local now, total = balances(players), 0
         for name in pairs(players) do total = total + now[name] - start[name] end
-        harness.truthy(total <= 0 and total >= -2, "the pot only moves gold between the players (rounded down to copper): " .. total)
+        harness.truthy(total <= 0 and total >= -2 * 10000, "the pot only moves AzeCoin between the players (shares rounded down): " .. total)
+        local function share(losers, stake, winners) return A.Games.WholeCoins(math.floor(losers * stake / winners)) end
         if winner == "a" then
-            harness.equal(now["A-R"] - start["A-R"], 10000 + math.floor(70000 * 10000 / 40000) - 10000)
-            harness.equal(now["C-R"] - start["C-R"], math.floor(70000 * 30000 / 40000))
+            harness.equal(now["A-R"] - start["A-R"], share(30000, 10000, 40000))
+            harness.equal(now["C-R"] - start["C-R"], share(30000, 30000, 40000))
             harness.equal(now["D-R"] - start["D-R"], -20000)
+            harness.equal(now["B-R"] - start["B-R"], -10000, "B lost only the matched 1 AzeCoin; 4 came back")
         else
-            harness.equal(now["B-R"] - start["B-R"], math.floor(40000 * 50000 / 70000))
-            harness.equal(now["D-R"] - start["D-R"], math.floor(40000 * 20000 / 70000))
+            harness.equal(now["B-R"] - start["B-R"], share(40000, 10000, 30000), "B's 4 extra came back, plus its share")
+            harness.equal(now["D-R"] - start["D-R"], share(40000, 20000, 30000))
             harness.equal(now["C-R"] - start["C-R"], -30000)
+            harness.equal(now["A-R"] - start["A-R"], -10000)
         end
         -- a bet stamped at the fight time (a dev late bet or a clock off) is not in the pot and comes back
         local id2, fightTime2 = acceptedFight(players, 10000, 10000, fightTime + 10)
-        C.Wallet.Spend("C-R", 7000, "bet", fightTime2, id2)
-        C.Arena.State().bt[id2] = { s = "a", c = 7000, at = fightTime2 }
+        C.Wallet.Spend("C-R", 70000, "bet", fightTime2, id2)
+        C.Arena.State().bt[id2] = { s = "a", c = 70000, at = fightTime2 }
         local fight2 = A.Arena.Fights(recordsFor(players, "A-R"), "A-R", fightTime2)[id2]
         harness.equal(fight2.bets["C-R"], nil, "the late bet does not count")
         local beforeC = C.Wallet.Balance("C-R")
         C.Arena.MarkWatched(id2, fightTime2)
         local notices = C.Arena.Settle(recordsFor(players, "C-R"), "C-R", fightTime2)
-        harness.equal(C.Wallet.Balance("C-R"), beforeC + 7000, "refunded")
+        harness.equal(C.Wallet.Balance("C-R"), beforeC + 70000, "refunded")
         local refunded = false
         for _, notice in ipairs(notices) do if notice.kind == "refund" and notice.why == "late" then refunded = true end end
         harness.truthy(refunded, "a late-bet refund notice")
         C.Arena.Settle(recordsFor(players, "C-R"), "C-R", fightTime2 + 9)
-        harness.equal(C.Wallet.Balance("C-R"), beforeC + 7000, "only once")
+        harness.equal(C.Wallet.Balance("C-R"), beforeC + 70000, "only once")
     end,
 
     ["pot: a bet from a player on another version stays out; a bet with old fixed odds is paid by its odds"] = function(harness)
@@ -156,6 +162,48 @@ return {
         C.Arena.Settle(recordsFor(players, "C-R"), "C-R", fightTime)
         local won = A.Arena.Result(fight).winner == "a"
         harness.equal(C.Wallet.Balance("C-R") - before, won and 20000 or 0)
+    end,
+
+    ["pot: the challenger offers more than the answer: both stake the lower wager, the challenger gets the rest back once"] = function(harness)
+        local players = { ["A-R"] = player(harness, "A-R", 100), ["B-R"] = player(harness, "B-R", 200) }
+        local A, B = players["A-R"], players["B-R"]
+        local start = balances(players)
+        local id, fightTime = acceptedFight(players, 100 * 10000, 50 * 10000)
+        harness.equal(A.Wallet.Balance("A-R"), start["A-R"] - 100 * 10000, "A paid its offer up front")
+        local fight = A.Arena.Fights(recordsFor(players, "A-R"), "A-R", NOW + 20)[id]
+        harness.equal(fight.wager, 50 * 10000); harness.equal(fight.wagerB, 50 * 10000)
+        harness.equal(A.Arena.Pot(fight).a, 50 * 10000); harness.equal(A.Arena.Pot(fight).b, 50 * 10000)
+        -- A's client sees the accept: 50 come back at once, before the fight is decided
+        local notices = A.Arena.Settle(recordsFor(players, "A-R"), "A-R", NOW + 20)
+        local refund
+        for _, notice in ipairs(notices) do if notice.kind == "refund" then refund = notice end end
+        harness.truthy(refund and refund.why == "matched" and refund.wager == 50 * 10000, "a matched-stake refund notice")
+        harness.equal(A.Wallet.Balance("A-R"), start["A-R"] - 50 * 10000)
+        -- again, and after a /reload: nothing more
+        A.Arena.Settle(recordsFor(players, "A-R"), "A-R", NOW + 30)
+        local character = A.Store.Character()
+        character.caught = A.Utility.DeepCopy(character.caught)
+        A.AzeCaught.SanitizePersisted(character, "A-R")
+        A.Arena.Settle(recordsFor(players, "A-R"), "A-R", NOW + 40)
+        harness.equal(A.Wallet.Balance("A-R"), start["A-R"] - 50 * 10000, "refunded once")
+        harness.equal(B.Wallet.Balance("B-R"), start["B-R"] - 50 * 10000, "B paid only its own 50")
+        -- the fight settles on the matched stake: the winner takes 50 from the loser, nothing is created or lost
+        settleAll(players, id, fightTime)
+        local now = balances(players)
+        harness.equal(now["A-R"] - start["A-R"] + now["B-R"] - start["B-R"], 0)
+        harness.equal(math.abs(now["A-R"] - start["A-R"]), 50 * 10000)
+    end,
+
+    ["pot: equal wagers: no refund"] = function(harness)
+        local players = { ["A-R"] = player(harness, "A-R", 100), ["B-R"] = player(harness, "B-R", 200) }
+        local A = players["A-R"]
+        local before = A.Wallet.Balance("A-R")
+        local id = acceptedFight(players, 30 * 10000, 30 * 10000)
+        for _, notice in ipairs(A.Arena.Settle(recordsFor(players, "A-R"), "A-R", NOW + 20)) do
+            harness.truthy(notice.kind ~= "refund", "no refund for equal wagers")
+        end
+        harness.equal(A.Wallet.Balance("A-R"), before - 30 * 10000)
+        harness.equal(A.Arena.Fights(recordsFor(players, "A-R"), "A-R", NOW + 20)[id].wager, 30 * 10000)
     end,
 
     ["pot: an accept from before the pot (no own wager) stakes the challenger's wager"] = function(harness)
@@ -246,7 +294,7 @@ return {
         local sparring = assert(Arena.Challenge(records(), "A-R", Arena.DEV_SPARRING, 30000, fightTime + 20, addon.team))
         harness.equal(Arena.DummyRespond(simulated[Arena.DEV_SPARRING], "A-R", fightTime + 20 + Arena.DUMMY_DELAY), 1)
         local open = Arena.Fights(records(), "A-R", fightTime + 21 + Arena.DUMMY_DELAY)[sparring]
-        harness.equal(open.state, "open"); harness.equal(open.wagerB, Arena.DummyWager(sparring, 30000))
+        harness.equal(open.state, "open"); harness.equal(open.wagerB, math.min(30000, Arena.DummyWager(sparring, 30000)))
         harness.equal(#Arena.DevResponders(simulated), 2, "the dummy and the sparring member answer")
         -- clear
         harness.truthy(Arena.DevClear(simulated) > 0)

@@ -19,9 +19,8 @@ local TAILS_EMBLEM = "Interface\\Icons\\INV_Crown_01"
 local HEADS_FALLBACK = "Interface\\Icons\\INV_Misc_Head_Human_01"
 local QUESTION_MARK = "Interface\\Icons\\INV_Misc_QuestionMark"
 local GLOW_TEXTURE = "Interface\\Buttons\\UI-ActionButton-Border"
-local DEFAULT_STAKE = 10000   -- copper (1g)
-local COIN_ICON = { gold = "Interface\\MoneyFrame\\UI-GoldIcon", silver = "Interface\\MoneyFrame\\UI-SilverIcon",
-    copper = "Interface\\MoneyFrame\\UI-CopperIcon" }
+local DEFAULT_STAKE = 10000   -- base units (1 AzeCoin)
+local COIN_ICON = addon.Model.COIN_ICON
 local FEED_ROWS = 8
 -- header icon per game (the dev probe checks they exist)
 local GAME_ICONS = { coin = "Interface\\Icons\\INV_Misc_Coin_01",
@@ -45,12 +44,12 @@ GamesTab.SwitchOrder = switchOrder
 
 ---@class GamesTabState
 ---@field pick "H"|"T"
----@field scope "week"|"all"
+---@field scope "day"|"week" the guild board period shown
 ---@field flipping boolean the coin is in the air
 ---@field refreshPending boolean a refresh was asked for while flipping
 ---@field face "H"|"T"|nil the face the coin texture shows
 ---@field game GameKey the selected game (its panel and its own leaderboard)
-GamesTab.state = { pick = "H", scope = "week", game = "coin", flipping = false, refreshPending = false }
+GamesTab.state = { pick = "H", scope = "day", game = "coin", flipping = false, refreshPending = false }
 
 ---@type table widgets of the built tab (nil fields until Build ran)
 local widgets = {}
@@ -294,7 +293,7 @@ local function refusalText(refusal)
     local commonText = addon.Model.CommonRefusalText(refusal, addon.Utility.Me())
     if commonText then return commonText end
     if refusal == "name" then return Text["Your character is not known yet."] end
-    return Format(Text["Enter a stake from 1c to {max}, or 0 for free play"], { max = money(addon.Games.MAXIMUM_STAKE) })
+    return Format(Text["Enter a stake from 1 to {max}, or 0 for free play"], { max = addon.Model.MoneyWords(addon.Games.MAXIMUM_STAKE) })
 end
 GamesTab.RefusalText = refusalText
 
@@ -333,7 +332,7 @@ function GamesTab.Flip()
     return result
 end
 
------------------------------------------------------------------- stake boxes (gold / silver / copper)
+------------------------------------------------------------------ stake box (whole AzeCoin)
 
 ---@param box table
 ---@return integer|nil the number typed, 0 for an empty box, nil for anything else
@@ -344,14 +343,12 @@ local function boxNumber(box)
 end
 
 ---@class StakeRow
----@field goldBox table
----@field silverBox table
----@field copperBox table
+---@field coinBox table
 ---@field label table the "Stake" text
 ---@field warningButton table
 ---@field UpdateWarning fun(): StakeWarning|nil
----@field Read fun(): integer|nil copper, nil when a box is out of range
----@field Write fun(copper: integer)
+---@field Read fun(): integer|nil base units, nil when the box is out of range
+---@field Write fun(amount: integer)
 ---@field SetEnabled fun(enabled: boolean)
 
 ---@param parent table
@@ -360,22 +357,15 @@ end
 ---@param width number
 ---@param maximumLetters integer
 ---@param icon string
----@param row StakeRow
 ---@param onEnter fun()
 ---@return table editBox
-local function moneyBox(parent, anchor, x, width, maximumLetters, icon, row, onEnter)
+local function moneyBox(parent, anchor, x, width, maximumLetters, icon, onEnter)
     local createEditBox = addon.UI.Widgets.CreateEditBox
     local box = createEditBox and createEditBox(parent, width) or CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
     box:SetSize(width, 18); box:SetPoint("LEFT", anchor, "RIGHT", x, 0)
     box:SetAutoFocus(false); box:SetNumeric(true); box:SetMaxLetters(maximumLetters)
     box:SetScript("OnEnterPressed", function(self) self:ClearFocus(); onEnter() end)
     box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    box:SetScript("OnTabPressed", function(self)
-        local order = { row.goldBox, row.silverBox, row.copperBox }
-        for index, other in ipairs(order) do
-            if other == self then order[index % #order + 1]:SetFocus() return end
-        end
-    end)
     local coinIcon = parent:CreateTexture(nil, "ARTWORK")
     coinIcon:SetSize(13, 13); coinIcon:SetTexture(icon); coinIcon:SetPoint("LEFT", box, "RIGHT", 2, 0)
     box.icon = coinIcon
@@ -403,7 +393,7 @@ local stakeRows = {}
 
 local WARNING_COLOR = { error = { 1, 0.33, 0.33 }, warning = { 1, 0.6, 0.2 }, note = { 0.75, 0.75, 0.75 } }
 
--- "Stake [gold] g [silver] s [copper] c" at TOPLEFT (x, y) of parent. Enter in any box calls onEnter. `warningSource`
+-- "Stake [coins] AzeCoin" at TOPLEFT (x, y) of parent. Enter in the box calls onEnter. `warningSource`
 -- names the game (and Survivor's payout percents) so a "!" right of the boxes warns about the typed stake (free play,
 -- more than the pool, a win the daily win limit would cut); hover it for the details.
 ---@param parent table
@@ -417,11 +407,9 @@ function GamesTab.CreateStakeRow(parent, x, y, onEnter, warningSource)
     local label = addon.UI.Widgets.CreateFontString(parent, "GameFontNormalSmall")
     label:SetPoint("TOPLEFT", x, y - 2); label:SetText(Text["Stake"])
     row.label = label
-    row.goldBox = moneyBox(parent, label, 10, 62, 6, COIN_ICON.gold, row, onEnter)
-    row.silverBox = moneyBox(parent, row.goldBox.icon, 10, 28, 2, COIN_ICON.silver, row, onEnter)
-    row.copperBox = moneyBox(parent, row.silverBox.icon, 10, 28, 2, COIN_ICON.copper, row, onEnter)
+    row.coinBox = moneyBox(parent, label, 10, 70, 6, COIN_ICON, onEnter)
     local warningButton = CreateFrame("Button", nil, parent)
-    warningButton:SetSize(16, 18); warningButton:SetPoint("LEFT", row.copperBox.icon, "RIGHT", 4, 0)
+    warningButton:SetSize(16, 18); warningButton:SetPoint("LEFT", row.coinBox.icon, "RIGHT", 4, 0)
     local mark = addon.UI.Widgets.CreateFontString(warningButton, "GameFontNormalLarge", "CENTER")
     mark:SetPoint("CENTER", 0, 0); mark:SetText("!")
     warningButton:SetScript("OnEnter", function(self)
@@ -443,36 +431,25 @@ function GamesTab.CreateStakeRow(parent, x, y, onEnter, warningSource)
         warningButton:SetShown(warning ~= nil)
         local color = warning and warning.level ~= "note" and WARNING_COLOR[warning.level] or { 1, 1, 1 }
         if warning then mark:SetTextColor(WARNING_COLOR[warning.level][1], WARNING_COLOR[warning.level][2], WARNING_COLOR[warning.level][3]) end
-        for _, box in ipairs({ row.goldBox, row.silverBox, row.copperBox }) do
-            if box.SetTextColor then box:SetTextColor(color[1], color[2], color[3]) end
-        end
+        if row.coinBox.SetTextColor then row.coinBox:SetTextColor(color[1], color[2], color[3]) end
         return warning
     end
-    for _, box in ipairs({ row.goldBox, row.silverBox, row.copperBox }) do
-        box:SetScript("OnTextChanged", function() row.UpdateWarning() end)
-    end
+    row.coinBox:SetScript("OnTextChanged", function() row.UpdateWarning() end)
     stakeRows[#stakeRows + 1] = row
-    function row.Read() return addon.Games.Money(boxNumber(row.goldBox), boxNumber(row.silverBox), boxNumber(row.copperBox)) end
-    function row.Write(copper)
-        local gold, silver, rest = addon.Games.SplitMoney(copper)
-        row.goldBox:SetText(gold > 0 and tostring(gold) or "")
-        row.silverBox:SetText(silver > 0 and tostring(silver) or "")
-        row.copperBox:SetText((rest > 0 or (gold == 0 and silver == 0)) and tostring(rest) or "")
-    end
+    function row.Read() return addon.Games.Money(boxNumber(row.coinBox)) end
+    function row.Write(amount) row.coinBox:SetText(tostring(addon.Games.Coins(math.max(0, amount or 0)))) end
     function row.SetEnabled(enabled)
-        for _, box in ipairs({ row.goldBox, row.silverBox, row.copperBox }) do
-            if box.SetEnabled then box:SetEnabled(enabled) end
-        end
+        if row.coinBox.SetEnabled then row.coinBox:SetEnabled(enabled) end
     end
     return row
 end
 
--- The coin flip's stake, in copper, or nil when a box is out of range (Games.Flip then refuses it).
+-- The coin flip's stake, in base units, or nil when the box is out of range (Games.Flip then refuses it).
 ---@return integer|nil
 function GamesTab.ReadStake() return widgets.coinStake and widgets.coinStake.Read() or nil end
 
----@param copper integer
-function GamesTab.WriteStake(copper) widgets.coinStake.Write(copper) end
+---@param amount integer base units
+function GamesTab.WriteStake(amount) widgets.coinStake.Write(amount) end
 
 ------------------------------------------------------------------ game selector, leaderboard and feed
 
@@ -492,12 +469,12 @@ local function selectPick(pick)
     markSelected(widgets.tailsButton, pick == "T")
 end
 
----@param scope "week"|"all"
+---@param scope "day"|"week"
 local function selectScope(scope)
     GamesTab.state.scope = scope
     settings().gamesScope = scope
+    markSelected(widgets.dayButton, scope == "day")
     markSelected(widgets.weekButton, scope == "week")
-    markSelected(widgets.allButton, scope == "all")
     GamesTab.Refresh()
     GamesTab.RevealBoard()
 end
@@ -530,13 +507,13 @@ function GamesTab.SelectGame(gameKey)
     if changed then GamesTab.RevealBoard() end
 end
 
--- per game: feed title, empty-board text and the plays column header
+-- per game: the feed title
 ---@param gameKey GameKey
----@return { feed: string, empty: string, plays: string }
+---@return { feed: string }
 local function boardLabels(gameKey)
-    if gameKey == "slots" then return { feed = Text["Recent spins"], empty = Text["No spins yet"], plays = Text["Spins"] } end
-    if gameKey == "survivor" then return { feed = Text["Recent runs"], empty = Text["No runs yet"], plays = Text["Runs"] } end
-    return { feed = Text["Recent flips"], empty = Text["No flips yet"], plays = Text["Flips"] }
+    if gameKey == "slots" then return { feed = Text["Recent spins"] } end
+    if gameKey == "survivor" then return { feed = Text["Recent runs"] } end
+    return { feed = Text["Recent flips"] }
 end
 
 -- The money pool in the header, next to the game switch.
@@ -547,49 +524,35 @@ function GamesTab.RefreshBalance()
     for _, row in ipairs(stakeRows) do row.UpdateWarning() end
 end
 
--- Redraws the selected game's leaderboard, feed and last week's winner (deferred while a game animates).
+-- Redraws the selected game's guild board (today or this week), feed and the previous period's best (deferred while a
+-- game animates).
 function GamesTab.Refresh()
     if not widgets.leaderboardList then return end
     GamesTab.RefreshBalance()
     if GamesTab.IsBusy() then GamesTab.state.refreshPending = true return end
     local gameKey = GamesTab.state.game
+    local scope = GamesTab.state.scope
     local now = addon.Utility.Now()
     local records = addon.Games.AllRecords()
     local myName = addon.Utility.Me()
-    if gameKey == "caught" then
-        -- AZEcaught has its own guild view in its panel; the sidebar shows last week's best and a pointer to it
-        widgets.leaderboardList:SetData({}); widgets.feedList:SetData({})
-        widgets.emptyText:SetText(Text["The guild's companions are in AZEcaught under Arena > Guild."]); widgets.emptyText:SetShown(true)
-        widgets.feedTitle:SetText(""); widgets.playsHeader:SetText("")
-        local winner = addon.Model.CompanionWinner(addon.Games.StoredRecords(), addon.Games.PreviousPeriodKey(now), myName)
-        widgets.winnerText:SetText(winner and Format(Text["Last week's best: {name} (TLevel {level})"], { name = winner.name, level = winner.peak }) or "")
-        addon.AzeCaughtPanel.Refresh()
-        return
-    end
-    local distanceBoard = gameKey == "runner" or gameKey == "lanes"
-    if widgets.netHeader then widgets.netHeader:SetText(distanceBoard and Text["Best"] or Text["Net"]) end
-    if distanceBoard then
-        -- the runners: best distances, recent runs, last week's longest run
-        local Runner = addon.Runner
-        local rows = Runner.BoardRows(records, GamesTab.state.scope, addon.Games.PeriodKey(now), myName, gameKey)
-        widgets.leaderboardList:SetData(rows)
-        widgets.emptyText:SetText(Text["No runs yet"]); widgets.emptyText:SetShown(#rows == 0)
-        widgets.feedTitle:SetText(Text["Recent runs"]); widgets.playsHeader:SetText(Text["Runs"])
-        widgets.feedList:SetData(Runner.FeedRows(records, myName, 15, gameKey))
-        local top = Runner.BoardRows(records, "week", addon.Games.PreviousPeriodKey(now), nil, gameKey)[1]
-        widgets.winnerText:SetText(top and Format(Text["Last week's longest run: {name} ({meters} m)"],
-            { name = displayName(top.nameRaw, top.name), meters = top.meters }) or "")
-        return
-    end
-    local labels = boardLabels(gameKey)
-    local rows = addon.Model.BuildLeaderboardRows(records, GamesTab.state.scope, addon.Games.PeriodKey(now), myName, gameKey)
+    local boardID = addon.Model.BOARD_OF_GAME[gameKey]
+    local rows = addon.Model.BoardRows(records, boardID, scope, now, myName)
     widgets.leaderboardList:SetData(rows)
-    widgets.emptyText:SetText(labels.empty); widgets.emptyText:SetShown(#rows == 0)
-    widgets.feedTitle:SetText(labels.feed); widgets.playsHeader:SetText(labels.plays)
-    widgets.feedList:SetData(addon.Model.BuildFlipFeedRows(records, myName, 15, gameKey))
-    local winner = addon.Model.PreviousWinner(records, addon.Games.PreviousPeriodKey(now), gameKey)
-    widgets.winnerText:SetText(winner and Format(Text["Last week's winner: {name} ({gold})"],
-        { name = displayName(winner.nameRaw, winner.name), gold = signedGold(winner.net) }) or "")
+    widgets.emptyText:SetText(Format(Text["Nobody is on the board yet. The top 3 get {rewards}."],
+        { rewards = addon.Model.RewardList(scope, true) }))
+    widgets.emptyText:SetShown(#rows == 0)
+    widgets.winnerText:SetText(addon.Model.PreviousBoardLine(records, boardID, scope, now))
+    widgets.netHeader:SetText(Text["Best"]); widgets.playsHeader:SetText(Text["Reward"])
+    if gameKey == "caught" then
+        widgets.feedTitle:SetText(""); widgets.feedList:SetData({})
+        addon.AzeCaughtPanel.Refresh()
+    elseif gameKey == "runner" or gameKey == "lanes" then
+        widgets.feedTitle:SetText(Text["Recent runs"])
+        widgets.feedList:SetData(addon.Runner.FeedRows(records, myName, 15, gameKey))
+    else
+        widgets.feedTitle:SetText(boardLabels(gameKey).feed)
+        widgets.feedList:SetData(addon.Model.BuildFlipFeedRows(records, myName, 15, gameKey))
+    end
 end
 
 -- The board's rows slide in from the right one after another (when the sidebar opens or the board changes).
@@ -621,6 +584,8 @@ end
 ---@param justify string
 ---@param x number
 ---@return table fontString
+local buildWallet
+
 local function column(parent, width, justify, x)
     local fontString = addon.UI.Widgets.CreateFontString(parent, "GameFontHighlightSmall", justify)
     fontString:SetWidth(width)
@@ -640,16 +605,11 @@ local function showRowTooltip(row)
     if not entry or not GameTooltip then return end
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     GameTooltip:SetText(displayName(entry.nameRaw, entry.name))
-    if entry.meters then
-        GameTooltip:AddDoubleLine(Text["Best"], Format(Text["{meters} m"], { meters = entry.meters }), 1, 1, 1, 1, 1, 1)
-        GameTooltip:AddDoubleLine(Text["Runs"], tostring(entry.runs), 1, 1, 1, 1, 1, 1)
-        if entry.item then GameTooltip:AddLine(Text["The best run used an item."], 0.7, 0.7, 0.7, true) end
-        GameTooltip:Show()
-        return
+    GameTooltip:AddDoubleLine(Text["Best"], entry.text, 1, 1, 1, 1, 1, 1)
+    if entry.reward > 0 then
+        GameTooltip:AddLine(Format(Text["Place {rank} pays {gold} when the period ends."], { rank = entry.rank, gold = addon.Model.MoneyWords(entry.reward) }),
+            0.4, 1, 0.4, true)
     end
-    GameTooltip:AddDoubleLine(Text["Won"], money(entry.won), 1, 1, 1, 1, 1, 1)
-    GameTooltip:AddDoubleLine(Text["Lost"], money(entry.lost), 1, 1, 1, 1, 1, 1)
-    GameTooltip:AddDoubleLine(Text["Net"], signedGold(entry.net), 1, 1, 1, 1, 1, 1)
     GameTooltip:Show()
 end
 
@@ -675,7 +635,7 @@ end
 local ITEM_MARK = " |TInterface\\Icons\\INV_Misc_Bag_10:12:12|t"
 
 ---@param row table
----@param entry LeaderboardRow
+---@param entry BoardViewRow
 local function fillLeaderboardRow(row, entry)
     row.boardEntry = entry
     row.background:SetShown(entry.mine)
@@ -684,13 +644,8 @@ local function fillLeaderboardRow(row, entry)
     if medal then row.rank:SetTextColor(medal[1], medal[2], medal[3]) else row.rank:SetTextColor(0.6, 0.6, 0.6) end
     row.name:SetText(displayName(entry.nameRaw, entry.name))
     if medal then row.name:SetTextColor(medal[1], medal[2], medal[3]) else row.name:SetTextColor(1, 1, 1) end
-    if entry.meters then
-        row.net:SetText(Format(Text["{meters} m"], { meters = entry.meters }) .. (entry.item and ITEM_MARK or ""))
-        row.flips:SetText(tostring(entry.runs))
-        return
-    end
-    row.net:SetText(signedGold(entry.net))
-    row.flips:SetText(entry.wins .. "/" .. entry.losses)
+    row.net:SetText(entry.text)
+    row.flips:SetText(entry.reward > 0 and ("+" .. money(entry.reward)) or "")
 end
 
 ---@param parent table
@@ -758,7 +713,7 @@ local function buildCoinPanel(panel)
     widgets.tailsButton:SetPoint("TOPLEFT", panel, "TOP", 4, -206)
 
     widgets.coinStake = GamesTab.CreateStakeRow(panel, 36, -238, function() GamesTab.Flip() end, function() return "coin" end)
-    widgets.goldBox, widgets.silverBox, widgets.copperBox = widgets.coinStake.goldBox, widgets.coinStake.silverBox, widgets.coinStake.copperBox
+    widgets.coinBox = widgets.coinStake.coinBox
     GamesTab.WriteStake(settings().lastStakeCopper or DEFAULT_STAKE)
 
     widgets.flipButton = Widgets.CreateButton(panel, Text["Flip"], 180, 28, function() GamesTab.Flip() end)
@@ -770,6 +725,74 @@ local function buildCoinPanel(panel)
     selectPick(GamesTab.state.pick)
 end
 
+------------------------------------------------------------------ wallet history
+
+-- column layout (x, width) of the wallet history, inside the 300 px game area
+local WALLET_COLUMNS = { when = { 2, 50 }, what = { 56, 158 }, amount = { 216, 62 } }
+local WALLET_WIDTH, WALLET_ROWS = 284, 13
+
+---@param parent table
+local function createWalletRow(parent)
+    local row = CreateFrame("Frame", nil, parent)
+    row.when = column(row, WALLET_COLUMNS.when[2], "LEFT", WALLET_COLUMNS.when[1])
+    row.what = column(row, WALLET_COLUMNS.what[2], "LEFT", WALLET_COLUMNS.what[1])
+    if row.what.SetWordWrap then row.what:SetWordWrap(false) end   -- a long line ends in "..."
+    row.amount = column(row, WALLET_COLUMNS.amount[2], "RIGHT", WALLET_COLUMNS.amount[1])
+    return row
+end
+
+---@param row table
+---@param entry WalletHistoryRow
+local function fillWalletRow(row, entry)
+    row.when:SetText("|cff999999" .. addon.UI.Widgets.TimeAgo(entry.t) .. "|r")
+    row.what:SetText(entry.text)
+    row.amount:SetText(signedGold(entry.amount))
+end
+
+-- The wallet history: an overlay on the game area, opened by a click on the money pool.
+---@param stage table
+function buildWallet(stage)
+    local Widgets = addon.UI.Widgets
+    local wallet = CreateFrame("Frame", nil, stage)
+    wallet:SetAllPoints(); wallet:SetFrameLevel(stage:GetFrameLevel() + 100); wallet:EnableMouse(true); wallet:Hide()
+    local back = wallet:CreateTexture(nil, "BACKGROUND"); back:SetAllPoints(); back:SetColorTexture(0.05, 0.04, 0.07, 1)
+    local edge = wallet:CreateTexture(nil, "BORDER"); edge:SetHeight(2)
+    edge:SetPoint("TOPLEFT"); edge:SetPoint("TOPRIGHT"); edge:SetColorTexture(1, 0.82, 0, 0.6)
+    local title = Widgets.CreateFontString(wallet, "GameFontNormal", "LEFT")
+    title:SetPoint("TOPLEFT", 8, -8); title:SetText(Text["Wallet history"])
+    local close = Widgets.CreateIconButton(wallet, "decline", 20, Text["Close"], function() GamesTab.ToggleWallet(false) end)
+    close:SetPoint("TOPRIGHT", -6, -6)
+    local columnHeader = CreateFrame("Frame", nil, wallet)
+    columnHeader:SetSize(WALLET_WIDTH, 16); columnHeader:SetPoint("TOPLEFT", 4, -32)
+    for key, label in pairs({ when = Text["When"], what = Text["What"], amount = Text["Amount"] }) do
+        local spec = WALLET_COLUMNS[key]
+        local headerText = column(columnHeader, spec[2], key == "amount" and "RIGHT" or "LEFT", spec[1])
+        headerText:SetFontObject("GameFontNormalSmall"); headerText:SetText(label)
+    end
+    widgets.walletList = Widgets.CreateScrollList(wallet, WALLET_WIDTH, Widgets.ROW_HEIGHT * WALLET_ROWS, createWalletRow, fillWalletRow)
+    widgets.walletList:SetPoint("TOPLEFT", 4, -50)
+    widgets.walletEmpty = Widgets.CreateFontString(wallet, "GameFontDisableSmall", "LEFT")
+    widgets.walletEmpty:SetPoint("TOPLEFT", 8, -54); widgets.walletEmpty:SetText(Text["Nothing booked yet."])
+    local note = Widgets.CreateFontString(wallet, "GameFontDisableSmall", "LEFT")
+    note:SetPoint("BOTTOMLEFT", 8, 6); note:SetWidth(WALLET_WIDTH)
+    note:SetText(Text["The last 60 bookings and each game's last 20 plays."])
+    widgets.wallet = wallet
+end
+
+-- Opens or closes the wallet history (`show` forces it); it is filled fresh on every open.
+---@param show? boolean
+function GamesTab.ToggleWallet(show)
+    local wallet = widgets.wallet
+    if not wallet then return end
+    if show == nil then show = not wallet:IsShown() end
+    if show then
+        local rows = addon.Model.WalletHistory(addon.Utility.Me())
+        widgets.walletList:SetData(rows)
+        widgets.walletEmpty:SetShown(#rows == 0)
+    end
+    wallet:SetShown(show)
+end
+
 -- Builds the games into `stage`, the leaderboard into `sidebar` and the game switch into `header`
 -- (UI/Window.lua; the last two default to `stage`).
 ---@param stage table
@@ -779,7 +802,7 @@ function GamesTab.Build(stage, sidebar, header)
     local Widgets = addon.UI.Widgets
     local state = GamesTab.state
     sidebar, header = sidebar or stage, header or stage
-    state.scope = (settings().gamesScope == "all") and "all" or "week"
+    state.scope = settings().gamesScope == "week" and "week" or "day"
     state.game = (addon.Games.KINDS[settings().gameKey or ""] or settings().gameKey == "caught" or settings().gameKey == "runner"
         or settings().gameKey == "lanes") and settings().gameKey or "coin"
 
@@ -830,18 +853,20 @@ function GamesTab.Build(stage, sidebar, header)
         GamesTab.ShowLinesTooltip(self, title, { 1, 0.82, 0 }, lines)
     end)
     widgets.balanceHover:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    widgets.balanceHover:SetScript("OnMouseUp", function() GamesTab.ToggleWallet() end)
+    buildWallet(stage)
 
     -- sidebar: last week's winner, scope, the selected game's leaderboard and feed
     widgets.winnerText = Widgets.CreateFontString(sidebar, "GameFontNormalSmall")
     widgets.winnerText:SetPoint("TOPLEFT", 0, 0); widgets.winnerText:SetWidth(320)
+    widgets.dayButton = Widgets.CreateButton(sidebar, Text["Today"], 80, 18, function() selectScope("day") end)
+    widgets.dayButton:SetPoint("TOPLEFT", 0, -18)
     widgets.weekButton = Widgets.CreateButton(sidebar, Text["This week"], 80, 18, function() selectScope("week") end)
-    widgets.weekButton:SetPoint("TOPLEFT", 0, -18)
-    widgets.allButton = Widgets.CreateButton(sidebar, Text["All time"], 80, 18, function() selectScope("all") end)
-    widgets.allButton:SetPoint("LEFT", widgets.weekButton, "RIGHT", 4, 0)
+    widgets.weekButton:SetPoint("LEFT", widgets.dayButton, "RIGHT", 4, 0)
 
     local columnHeader = CreateFrame("Frame", nil, sidebar)
     columnHeader:SetSize(314, 16); columnHeader:SetPoint("TOPLEFT", 0, -44)
-    local headerLabels = { name = Text["Player"], net = Text["Net"], flips = Text["Flips"] }
+    local headerLabels = { name = Text["Player"], net = Text["Best"], flips = Text["Reward"] }
     for columnKey, label in pairs(headerLabels) do
         local headerText = column(columnHeader, COLUMNS[columnKey][2], columnKey == "name" and "LEFT" or "RIGHT", COLUMNS[columnKey][1])
         headerText:SetFontObject("GameFontNormalSmall"); headerText:SetText(label)
@@ -860,9 +885,9 @@ function GamesTab.Build(stage, sidebar, header)
     widgets.feedList:SetPoint("TOPLEFT", 0, -226)
 
     local note = Widgets.CreateFontString(sidebar, "GameFontDisableSmall", "LEFT")
-    note:SetPoint("BOTTOMLEFT", 0, 0); note:SetWidth(320); note:SetText(Text["For fun only: no gold changes hands."])
+    note:SetPoint("BOTTOMLEFT", 0, 0); note:SetWidth(320); note:SetText(Text["For fun only: AzeCoin is not real gold."])
 
-    markSelected(widgets.weekButton, state.scope == "week"); markSelected(widgets.allButton, state.scope == "all")
+    markSelected(widgets.dayButton, state.scope == "day"); markSelected(widgets.weekButton, state.scope == "week")
     for key, panel in pairs(widgets.panels) do panel:SetShown(key == state.game) end
     for key, button in pairs(widgets.gameButtons) do markSelected(button, key == state.game) end
     GamesTab.Refresh()

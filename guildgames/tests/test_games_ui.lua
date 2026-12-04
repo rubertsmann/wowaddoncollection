@@ -23,6 +23,7 @@ local function newWidget(world, kind)
     function methods:SetWidth(width) self.width = width end
     function methods:SetTexture(path) self.texture = path; return true end
     function methods:GetStringWidth() return 40 end
+    function methods:GetFrameLevel() return 1 end
     function methods:GetFontString() return nil end
     function methods:CreateTexture() return newWidget(world, "Texture") end
     function methods:CreateFontString() return newWidget(world, "FontString") end
@@ -194,7 +195,7 @@ return {
                 if not ok then failures[#failures + 1] = area .. ": " .. tostring(errorMessage) end
             end
             GamesTab.widgets.gameButtons.survivor.scripts.OnClick()
-            harness.equal(GamesTab.state.game, "survivor"); harness.equal(GamesTab.widgets.playsHeader.text, "Runs")
+            harness.equal(GamesTab.state.game, "survivor"); harness.equal(GamesTab.widgets.playsHeader.text, "Reward")
             local widgets = Arena.widgets
             -- the target dropdown: opens, a pick closes it and is saved
             harness.equal(widgets.targetMenu.shown, false)
@@ -206,9 +207,9 @@ return {
             harness.equal(widgets.targetDropdown.text, "1:30 x1.1", "the dropdown shows the pick")
             harness.equal(widgets.startButton.kind, "start")
             widgets.targetDropdown.scripts.OnClick()
-            widgets.stake.Write(400)
+            widgets.stake.Write(4 * 10000)
             local run = assert(Arena.Start())
-            harness.equal(addon.Store.Character().survivorPending.c, 400, "the stake is pending while the run is open")
+            harness.equal(addon.Store.Character().survivorPending.c, 4 * 10000, "the stake is pending while the run is open")
             harness.equal(widgets.startButton.kind, "giveup"); harness.equal(widgets.startButton.tooltip, "Give up")
             harness.equal(GamesTab.widgets.gameButtons.coin.enabled, false, "selector locked during the run")
             harness.equal(widgets.targetDropdown.enabled, false, "target locked during the run")
@@ -265,7 +266,7 @@ return {
             local before = addon.Games.Get("Me-R").tower.total.won
             Arena.Start()
             harness.equal(Arena.state.run, nil)
-            harness.equal(addon.Games.Get("Me-R").tower.total.won, before + 20, "105% of 400c cashed out")
+            harness.equal(addon.Games.Get("Me-R").tower.total.won, before + 10000, "105% of 4 AzeCoin is less than one: a win pays at least 1 AzeCoin")
             harness.equal(#failures, 0, table.concat(failures, "; "))
             addon.Log.Protected = protected
         end)
@@ -341,14 +342,14 @@ return {
             GamesTab.Build(newWidget(world, "Frame"))
             local widgets = GamesTab.widgets
             harness.truthy(widgets.flipButton and widgets.leaderboardList and widgets.feedList and widgets.coin)
-            harness.equal(widgets.goldBox.text, "1"); harness.equal(widgets.silverBox.text, ""); harness.equal(widgets.copperBox.text, "")
-            widgets.goldBox.text, widgets.silverBox.text, widgets.copperBox.text = "", "2", "50"
+            harness.equal(widgets.coinBox.text, "1", "one AzeCoin, a single box")
+            widgets.coinBox.text = "2"
             widgets.flipButton.scripts.OnClick()
             local stored = addon.Games.Get("Me-R")
-            harness.truthy(stored, "stored at the click, before any animation frame"); harness.equal(stored.total.won, 250)
+            harness.truthy(stored, "stored at the click, before any animation frame"); harness.equal(stored.total.won, 20000)
             harness.equal(widgets.flipButton.enabled, false); harness.truthy(GamesTab.state.flipping)
             harness.equal(world.fired[#world.fired], "GAMES_CHANGED")
-            harness.equal(addon.db.ui.lastStakeCopper, 250)
+            harness.equal(addon.db.ui.lastStakeCopper, 20000)
             -- a second click while the coin flies does nothing
             harness.equal(GamesTab.Flip(), nil)
             harness.equal(addon.Games.Get("Me-R").total.wins + addon.Games.Get("Me-R").total.losses, 1)
@@ -363,7 +364,7 @@ return {
             local parts = widgets.coinParts
             harness.truthy(parts.emblem.H.shown and parts.rim.H.shown, "heads face shown")
             harness.truthy(not parts.emblem.T.shown and not parts.rim.T.shown, "tails face hidden")
-            harness.truthy(widgets.resultText.text:find("50", 1, true), widgets.resultText.text); harness.equal(world.sounds, 1, "coin sound on a win")
+            harness.truthy(widgets.resultText.text:find("2|r" .. addon.Model.COIN_MARKUP, 1, true), widgets.resultText.text); harness.equal(world.sounds, 1, "coin sound on a win")
         end)
     end,
 
@@ -372,27 +373,27 @@ return {
             local GamesTab = addon.GamesTab
             GamesTab.Build(newWidget(world, "Frame"))
             local widgets = GamesTab.widgets
-            for _, boxes in ipairs({ { "", "100", "" }, { "", "", "100" }, { "-1", "", "" } }) do
-                widgets.goldBox.text, widgets.silverBox.text, widgets.copperBox.text = boxes[1], boxes[2], boxes[3]
+            for _, text in ipairs({ "100001", "-1" }) do
+                widgets.coinBox.text = text
                 harness.equal(GamesTab.Flip(), nil)
                 harness.truthy(widgets.resultText.text:find("100000", 1, true), "error names the limit: " .. widgets.resultText.text)
             end
             harness.equal(addon.Animate.IsTweening("coin"), false); harness.equal(widgets.flipButton.enabled, true)
             harness.equal(addon.Games.Get("Me-R"), nil)
             addon.Store.db.readonly = true
-            widgets.goldBox.text, widgets.silverBox.text, widgets.copperBox.text = "10", "", ""
+            widgets.coinBox.text = "10"
             harness.equal(GamesTab.Flip(), nil)
             harness.truthy(widgets.resultText.text:find("read-only", 1, true))
         end)
     end,
 
-    ["games ui: a loss shakes the coin and plays no sound; scope buttons switch the leaderboard (R4, R6)"] = function(harness)
+    ["games ui: a loss shakes the coin and plays no sound; Today and This week switch the guild board"] = function(harness)
         withSetup(harness, nil, function(addon, world)
             local GamesTab = addon.GamesTab
             world.random = 0.9   -- tails
             GamesTab.Build(newWidget(world, "Frame"))
             local widgets = GamesTab.widgets
-            widgets.goldBox.text, widgets.silverBox.text, widgets.copperBox.text = "", "", "40"
+            widgets.coinBox.text = "4"
             harness.equal(GamesTab.Flip().won, false)
             -- mid-flight both faces take turns: count the swaps the coin shows
             local swaps, previousFace = 0, GamesTab.state.face
@@ -409,10 +410,18 @@ return {
                 if group.animations[1] and group.animations[1].kind == "Translation" then shaken = true end
             end
             harness.truthy(shaken, "a Translation (shake) group played")
-            harness.equal(widgets.weekButton.enabled, false); harness.equal(widgets.allButton.enabled, true)
-            widgets.allButton.scripts.OnClick()
-            harness.equal(GamesTab.state.scope, "all"); harness.equal(addon.db.ui.gamesScope, "all")
-            harness.equal(widgets.allButton.enabled, false); harness.equal(#widgets.leaderboardList.entries, 1)
+            harness.equal(GamesTab.state.scope, "day"); harness.equal(widgets.dayButton.enabled, false); harness.equal(widgets.weekButton.enabled, true)
+            harness.equal(#widgets.leaderboardList.entries, 0, "a loss is no streak"); harness.truthy(widgets.emptyText.shown)
+            -- a streak from yesterday is on this week's board, not on today's
+            local yesterday = addon.Utility.Now() - 86400
+            local monday = addon.Boards.WeekKey(yesterday) == addon.Boards.WeekKey(addon.Utility.Now())
+            addon.Boards.Submit("Me-R", "coin", 3, yesterday)
+            GamesTab.Refresh()
+            harness.equal(#widgets.leaderboardList.entries, 0)
+            widgets.weekButton.scripts.OnClick()
+            harness.equal(GamesTab.state.scope, "week"); harness.equal(addon.db.ui.gamesScope, "week")
+            harness.equal(widgets.weekButton.enabled, false)
+            harness.equal(#widgets.leaderboardList.entries, monday and 1 or 0)
         end)
     end,
 
@@ -423,21 +432,23 @@ return {
             local widgets = GamesTab.widgets
             harness.truthy(widgets.panels.coin.shown and not widgets.panels.slots.shown, "the coin flip is the default game")
             harness.truthy(addon.SlotMachine.widgets.spinButton, "the slot machine was built")
-            addon.Games.Flip("Me-R", 10, "H", NOW, function() return 0.1 end)
+            addon.Games.Flip("Me-R", 10000, "H", NOW, function() return 0.1 end)
             widgets.gameButtons.slots.scripts.OnClick()
             harness.equal(GamesTab.state.game, "slots"); harness.equal(addon.db.ui.gameKey, "slots")
             harness.truthy(widgets.panels.slots.shown and not widgets.panels.coin.shown)
             harness.equal(widgets.gameButtons.slots.enabled, false); harness.equal(widgets.gameButtons.coin.enabled, true)
             harness.equal(#widgets.leaderboardList.entries, 0, "the slot board does not list coin flips")
-            harness.equal(widgets.playsHeader.text, "Spins"); harness.equal(widgets.feedTitle.text, "Recent spins")
-            addon.SlotMachine.widgets.stake.Write(500)
-            harness.truthy(addon.SlotMachine.Spin())
+            harness.equal(widgets.netHeader.text, "Best"); harness.equal(widgets.playsHeader.text, "Reward")
+            harness.equal(widgets.feedTitle.text, "Recent spins")
+            addon.SlotMachine.widgets.stake.Write(5 * 10000)
+            local spin = assert(addon.SlotMachine.Spin())
             harness.equal(widgets.gameButtons.coin.enabled, false, "selector locked while the reels turn")
             GamesTab.SelectGame("coin")
             harness.equal(GamesTab.state.game, "slots", "no switch mid-spin")
             runTweens(addon, addon.Slots.SpinDuration() + 0.2)
             harness.equal(widgets.gameButtons.coin.enabled, true)
-            harness.equal(#widgets.leaderboardList.entries, 1, "my spin is on the slot board after the reels stopped")
+            harness.equal(#widgets.leaderboardList.entries, spin.multiplier > 0 and 1 or 0,
+                "a winning spin is on the slot board after the reels stopped")
         end)
     end,
 
@@ -453,7 +464,7 @@ return {
             addon.GamesTab.Build(newWidget(world, "Frame"))
             addon.GamesTab.SelectGame("slots")
             local widgets = SlotMachine.widgets
-            widgets.stake.Write(250)
+            widgets.stake.Write(2 * 10000)
             local result = assert(SlotMachine.Spin())
             harness.truthy(addon.Games.Get("Me-R").slots, "stored at the click")
             harness.equal(widgets.spinButton.enabled, false); harness.truthy(SlotMachine.state.spinning)
@@ -474,7 +485,7 @@ return {
             runTweens(addon, 6)   -- the line cycle ends with every winning line shown
             for _, lineWin in ipairs(result.lines) do harness.truthy(widgets.paylines[lineWin.line].shown, "line " .. lineWin.line) end
             harness.truthy(widgets.cellGlows[1].shown == false or widgets.cellGlows[1].alpha >= 0)
-            harness.truthy(widgets.resultText.text:find("50", 1, true), widgets.resultText.text)
+            harness.truthy(widgets.resultText.text:find(addon.Model.COIN_MARKUP, 1, true), widgets.resultText.text)
             harness.equal(widgets.multiplierText.text, "x" .. result.multiplier)
             -- the next spin clears the old effects first
             world.random = 0.37
@@ -488,7 +499,7 @@ return {
         withSetup(harness, nil, function(addon, world)
             addon.GamesTab.Build(newWidget(world, "Frame"))
             local widgets = addon.SlotMachine.widgets
-            widgets.stake.goldBox.text, widgets.stake.silverBox.text, widgets.stake.copperBox.text = "", "", "100"
+            widgets.stake.coinBox.text = "100001"
             harness.equal(addon.SlotMachine.Spin(), nil)
             harness.truthy(widgets.resultText.text:find("100000", 1, true), widgets.resultText.text)
             harness.equal(addon.Animate.IsTweening("slotReels"), false); harness.equal(widgets.spinButton.enabled, true)
@@ -513,7 +524,7 @@ return {
             local widgets = GamesTab.widgets
             for _, randomValue in ipairs({ 0.1, 0.9 }) do   -- a win, then a loss
                 world.random = randomValue
-                widgets.goldBox.text, widgets.silverBox.text, widgets.copperBox.text = "1", "", ""
+                widgets.coinBox.text = "1"
                 assert(GamesTab.Flip())
                 for _ = 1, 10 do addon.Animate._onUpdate(nil, 0.05) end
                 local ghosts = 0
@@ -533,7 +544,7 @@ return {
             end
             world.random = (stop - 0.5) / #addon.Slots.STRIP
             GamesTab.SelectGame("slots")
-            addon.SlotMachine.widgets.stake.Write(250)
+            addon.SlotMachine.widgets.stake.Write(2 * 10000)
             assert(addon.SlotMachine.Spin())
             runTweens(addon, addon.Slots.SpinDuration() + 0.1)
             harness.equal(addon.SlotMachine.widgets.floatText.text:sub(1, 1), "+")
@@ -556,7 +567,8 @@ return {
             GamesTab.Build(newWidget(world, "Frame"))
             local widgets = GamesTab.widgets
             harness.equal(selected[widgets.headsButton], true); harness.equal(selected[widgets.tailsButton], false)
-            harness.equal(selected[widgets.weekButton], true); harness.equal(selected[widgets.gameButtons.coin], true)
+            harness.equal(selected[widgets.dayButton], true); harness.equal(selected[widgets.weekButton], false)
+            harness.equal(selected[widgets.gameButtons.coin], true)
             widgets.tailsButton.scripts.OnClick()
             harness.equal(selected[widgets.headsButton], false); harness.equal(selected[widgets.tailsButton], true)
             harness.equal(GamesTab.state.pick, "T")
@@ -581,7 +593,7 @@ return {
                 widgets.balanceHover.scripts.OnEnter(widgets.balanceHover)
                 harness.truthy(shown.title:find("Money pool", 1, true), shown.title)
                 local text = table.concat(shown.lines, "\n")
-                harness.truthy(text:find("Daily win limit", 1, true)); harness.truthy(text:find("Left today", 1, true))
+                harness.truthy(text:find("Daily win limit", 1, true)); harness.truthy(text:find("Coin flip: 0/500", 1, true), text)
                 harness.truthy(text:find("00:00 UTC", 1, true))
                 -- a 10g stake fits: no warning; then the limit is used up and the same stake warns
                 local row = widgets.coinStake
@@ -605,6 +617,28 @@ return {
             if not ok then error(problem, 0) end
         end)
     end,
+    ["games ui: a click on the money pool opens the wallet history, newest first; a second click closes it"] = function(harness)
+        withSetup(harness, nil, function(addon, world)
+            local GamesTab = addon.GamesTab
+            GamesTab.Build(newWidget(world, "Frame"))
+            local widgets = GamesTab.widgets
+            local now = addon.Utility.Now()
+            assert(addon.Games.Flip("Me-R", 2 * 10000, "H", now - 300, function() return 0.1 end))
+            assert(addon.Items.Buy("dashShield", "Me-R", now - 200))
+            addon.Wallet.Earn("Me-R", 40 * 10000, "board", now - 100, "coin " .. addon.Boards.DayKey(now - 86400) .. " #2")
+            harness.equal(widgets.wallet.shown, false)
+            widgets.balanceHover.scripts.OnMouseUp(widgets.balanceHover)
+            harness.equal(widgets.wallet.shown, true)
+            local rows = widgets.walletList.entries
+            harness.equal(#rows, 3); harness.equal(widgets.walletEmpty.shown, false)
+            harness.equal(rows[1].text, "Daily guild board Coin flip: place 2"); harness.equal(rows[1].amount, 40 * 10000)
+            harness.equal(rows[2].text, "Shop: Dash Shield"); harness.equal(rows[2].amount, -3 * 10000)
+            harness.equal(rows[3].text, "Coin flip"); harness.equal(rows[3].amount, 2 * 10000)
+            widgets.balanceHover.scripts.OnMouseUp(widgets.balanceHover)
+            harness.equal(widgets.wallet.shown, false)
+        end)
+    end,
+
     ["games ui: the runner makes no protected keyboard call in combat and hands the keys to the game when a fight starts"] = function(harness)
         withSetup(harness, nil, function(addon, world)
             local RunnerView = addon.RunnerView

@@ -127,7 +127,7 @@ local function gaugeTooltip(button, key)
     local Panel = addon.AzeCaughtPanel
     local action = (key == "sleep" and companion and companion.asleep) and "wake" or key
     local lines = {}
-    local money = Model.MoneyText
+    local money = Model.MoneyWords
     if action == "feed" then lines[1] = { Format(Text["Feed for {gold}"], { gold = money(AzeCaught.FOOD_PRICE) }) }
     elseif action == "water" then lines[1] = { Format(Text["Water for {gold}"], { gold = money(AzeCaught.WATER_PRICE) }) }
     elseif action == "pet" then lines[1] = { Text["Petting is free."] }

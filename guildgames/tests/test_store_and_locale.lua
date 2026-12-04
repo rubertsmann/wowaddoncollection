@@ -32,7 +32,7 @@ return {
         local kept, status = addon.Store.Init(saved)
         harness.equal(status, "newer"); harness.truthy(kept == saved); harness.truthy(saved.games["X-R"].future)
         harness.truthy(addon.db.readonly)
-        harness.equal(select(2, addon.Games.Flip("Me-R", 10, "H", NOW, function() return 0.1 end)), "readonly")
+        harness.equal(select(2, addon.Games.Flip("Me-R", 10000, "H", NOW, function() return 0.1 end)), "readonly")
     end,
 
     ["store: corrupt saved data starts empty; a missing schema is today's"] = function(harness)
@@ -46,9 +46,9 @@ return {
     ["store: re-keying meets two spellings on one key (newer wins); prune and clean"] = function(harness)
         local addon = harness.addon({ now = NOW })
         local random = function() return 0.1 end
-        addon.Games.Flip("Me-R", 10, "H", NOW, random)
-        addon.Games.Flip("Peer-R", 10, "H", NOW, random)
-        addon.Games.Flip("Gone-R", 10, "H", NOW, random)
+        addon.Games.Flip("Me-R", 10000, "H", NOW, random)
+        addon.Games.Flip("Peer-R", 10000, "H", NOW, random)
+        addon.Games.Flip("Gone-R", 10000, "H", NOW, random)
         addon.Store.Prune({ ["Me-R"] = true, ["Peer-R"] = true }, "Me-R")
         harness.equal(addon.Games.Get("Gone-R"), nil); harness.truthy(addon.Games.Get("Peer-R"))
         harness.equal(addon.Store.CanonicalizeStoredNames(), 0, "already canonical")

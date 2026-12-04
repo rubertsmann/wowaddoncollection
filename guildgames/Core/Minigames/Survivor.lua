@@ -136,13 +136,13 @@ function Survivor.EndlessPercent(time)
     return math.min(Survivor.ENDLESS_MAXIMUM_PERCENT, 100 + Survivor.ENDLESS_STEP_PERCENT * minutes)
 end
 
--- The net of a won run: what `pct` percent pays above the stake, at least 1c (a win must net something, or peers would
--- reject the record entry).
+-- The net of a won run: what `pct` percent pays above the stake, in whole AzeCoin, at least 1 AzeCoin (a win must net
+-- something, or peers would reject the record entry).
 ---@param stake integer
 ---@param pct integer > 100
 ---@return integer
 function Survivor.WinNet(stake, pct)
-    return math.max(1, math.floor(stake * (pct - 100) / 100))
+    return math.max(addon.Games.COIN, addon.Games.WholeCoins(stake * (pct - 100) / 100))
 end
 
 -- A pending mark written before the percent payouts carries `factor` (2, 4, ... 64 = the endless minute reached as a
@@ -879,6 +879,7 @@ function Survivor.Settle(run, now)
     run.finished = run.finished or "lost"
     local net = Survivor.Net(run)
     run.net, run.paid = net, 0
+    addon.Boards.Submit(run.name, "survivor", math.floor(run.time or 0), now)
     if run.stake == 0 then return 0, 0 end
     settings().survivorPending = nil
     local stored, _, paid = addon.Games.RecordPlay(run.name, "survivor", run.stake, net, now, run.bombed)

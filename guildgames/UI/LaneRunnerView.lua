@@ -497,7 +497,7 @@ end
 ---@param distance number
 local function drawCoins(run, distance)
     local index = 0
-    local pays = run and LaneRunner.CoinsPay(run)
+    local pays = true
     local spin = math.abs(math.cos(((run and run.time) or 0) * 5))
     for _, coin in ipairs(run and run.course.coins or {}) do
         local depth = coin.z - distance
@@ -563,9 +563,7 @@ end
 ---@return string
 local function statsText()
     local state = LaneRunner.State()
-    local paid = LaneRunner.PaidToday(addon.Utility.Now())
-    return Format(Text["Best: {meters} m   Gold today: {gold} of {cap}"],
-        { meters = state.b, gold = money(paid), cap = money(LaneRunner.DAILY_CAP_COPPER) })
+    return addon.Model.BoardStatsLine("subway", state.b, addon.Utility.Me(), addon.Utility.Now())
 end
 
 ---@param index integer
@@ -579,9 +577,7 @@ end
 ---@param run table
 local function drawHud(run)
     widgets.distanceText:SetText(Format(Text["{meters} m"], { meters = LaneRunner.Meters(run) }))
-    local goldLine = "+" .. money(run.gold)
-    if run.stripped > 0 then goldLine = goldLine .. "  |cff999999" .. Format(Text["{count} over the limit"], { count = run.stripped }) .. "|r" end
-    widgets.goldText:SetText(goldLine)
+    widgets.goldText:SetText(Format(Text["{count} coins"], { count = run.coins }))
     local target = LaneRunner.RunTarget(run)
     if target then
         local color = run.reached and "|cff33ff99" or "|cffffd200"
@@ -598,11 +594,11 @@ local function paintControls()
     widgets.targetButton:SetText(targetLabel(state.targetIndex))
     widgets.targetButton:SetEnabled(not running)
     local betting = LaneRunner.TARGETS[state.targetIndex] ~= nil
-    for _, part in ipairs({ widgets.stake.goldBox, widgets.stake.silverBox, widgets.stake.copperBox }) do part:SetShown(betting) end
+    widgets.stake.coinBox:SetShown(betting)
     widgets.stake.SetEnabled(betting and not running)
     if betting then widgets.stake.UpdateWarning() else widgets.stake.warningButton:Hide() end
     widgets.stake.label:SetShown(betting)
-    for _, box in ipairs({ widgets.stake.goldBox, widgets.stake.silverBox, widgets.stake.copperBox }) do box.icon:SetShown(betting) end
+    widgets.stake.coinBox.icon:SetShown(betting)
     widgets.startButton:SetText(running and Text["Give up"] or (state.lastResult and Text["Run again"] or Text["Start"]))
 end
 
@@ -642,7 +638,7 @@ end
 ---@param result LaneRunnerResult
 ---@param run LaneRunnerRun
 local function showResult(result, run)
-    local lines = { Format(Text["{meters} m: +{gold}"], { meters = result.meters, gold = money(result.gold) }) }
+    local lines = { Format(Text["{meters} m"], { meters = result.meters }) }
     if result.best and result.meters > 0 then lines[#lines + 1] = "|cffffd200" .. Text["New best!"] .. "|r" end
     local target = LaneRunner.RunTarget(run)
     if target then
@@ -652,7 +648,6 @@ local function showResult(result, run)
             lines[#lines + 1] = "|cffff5555" .. Format(Text["Target missed: -{gold}"], { gold = money(run.stake) }) .. "|r"
         end
     end
-    if result.capped then lines[#lines + 1] = "|cff999999" .. Text["Today's gold limit is reached; runs still count for the board."] .. "|r" end
     local reasonText = endText(run.endReason)
     if reasonText then lines[#lines + 1] = "|cff999999" .. reasonText .. "|r" end
     widgets.resultText:SetText(table.concat(lines, "\n"))
@@ -669,9 +664,9 @@ local function finish(run)
     if run.endReason == "quit" then widgets.runnerView.Idle("quit") else widgets.runnerView.Play("hurt", { restart = true }) end
     widgets.chaser:Hide()
     if run.endReason ~= "quit" then addon.Animate.Flash("lanesCrash", widgets.crashFlash, 0.35, 0.35) end
-    addon.Api.PlaySoundNamed((result.gold > 0 or result.net > 0) and { "LOOT_WINDOW_COIN_SOUND" } or { "IG_MAINMENU_OPTION_CHECKBOX_OFF" })
+    addon.Api.PlaySoundNamed((result.best or result.net > 0) and { "LOOT_WINDOW_COIN_SOUND" } or { "IG_MAINMENU_OPTION_CHECKBOX_OFF" })
     showResult(result, run)
-    addon.Log.Debug("games.lanes", "a run ended", { meters = result.meters, gold = result.gold, net = result.net,
+    addon.Log.Debug("games.lanes", "a run ended", { meters = result.meters, best = result.best, net = result.net,
         reason = run.endReason, coins = run.coins })
     addon.GamesTab.SetBusy(false)
     addon.Events.Fire("GAMES_CHANGED"); addon.Events.Fire("CAUGHT_CHANGED")

@@ -1,5 +1,6 @@
 -- Survivor Dash (lane runner): the course generator, moves, collisions, gold and its cap, the stake, saved data, the
 -- guild section and the projection.
+local C = 10000          -- base units per AzeCoin
 local NOW = 1794873600   -- 2026-11-17 00:00 UTC
 local ME = "Me-R"
 local FRAME = 1 / 60
@@ -298,88 +299,58 @@ return {
         harness.equal(slow.endReason, "crash", "10 frames per second still hit the barrier")
     end,
 
-    ["lanes: coins pay up to the daily cap, later ones are stripped; an unfinished run pays nothing"] = function(harness)
+    ["lanes: coins are collected but pay no AzeCoin; the distance goes on the guild board"] = function(harness)
         local addon = fresh(harness)
         local LaneRunner = addon.LaneRunner
         local coins = {}
         for index = 1, 20 do coins[index] = { lane = 0, z = 10 + index * 2, y = 0.8 } end
-        local run = handMade(LaneRunner, {}, coins, { capLeft = 5 * LaneRunner.COIN_COPPER })
-        local paidEvents, strippedEvents = 0, 0
+        local run = handMade(LaneRunner, {}, coins)
+        local coinEvents = 0
         runTo(LaneRunner, run, 60, function(current)
             for _, event in ipairs(LaneRunner.TakeEvents(current)) do
-                if event.kind == "coin" then if event.pays then paidEvents = paidEvents + 1 else strippedEvents = strippedEvents + 1 end end
+                if event.kind == "coin" then coinEvents = coinEvents + 1 end
             end
         end)
-        harness.equal(run.coins, 20); harness.equal(paidEvents, 5); harness.equal(strippedEvents, 15)
-        harness.equal(run.gold, 5 * LaneRunner.COIN_COPPER); harness.equal(LaneRunner.CoinsPay(run), false)
-        harness.equal(LaneRunner.State().paid, 0, "nothing is paid before the run is finished")
+        harness.equal(run.coins, 20); harness.equal(coinEvents, 20)
         local before = addon.Wallet.Balance(ME)
         local result = LaneRunner.Finish(run, ME, NOW)
-        harness.equal(result.gold, 5 * LaneRunner.COIN_COPPER); harness.truthy(result.capped)
-        harness.equal(addon.Wallet.Balance(ME) - before, 5 * LaneRunner.COIN_COPPER)
-        local paid, left = LaneRunner.PaidToday(NOW)
-        harness.equal(paid, 5 * LaneRunner.COIN_COPPER); harness.equal(left, LaneRunner.DAILY_CAP_COPPER - paid)
-        -- the cap already reached at the start: nothing pays
-        LaneRunner.State().paid = LaneRunner.DAILY_CAP_COPPER
-        local _, capLeft = LaneRunner.PaidToday(NOW)
-        harness.equal(capLeft, 0)
-        local capped = handMade(LaneRunner, {}, { { lane = 0, z = 12, y = 0.8 } }, { capLeft = capLeft })
-        runTo(LaneRunner, capped, 20)
-        harness.equal(capped.stripped, 1)
-        harness.equal(LaneRunner.Finish(capped, ME, NOW + 10).gold, 0)
-        -- a stale run (its cap was read before another run paid) is still cut to today's cap at the end
-        local stale = handMade(LaneRunner, {}, { { lane = 0, z = 12, y = 0.8 } })
-        runTo(LaneRunner, stale, 20)
-        harness.equal(LaneRunner.Finish(stale, ME, NOW + 20).gold, 0)
-        -- the next server day starts a fresh cap
-        local _, tomorrow = LaneRunner.PaidToday(NOW + DAY)
-        harness.equal(tomorrow, LaneRunner.DAILY_CAP_COPPER)
-    end,
-
-    ["lanes: Finish books best, weekly best, recent runs and publishes the guild section"] = function(harness)
-        local addon = fresh(harness)
-        local LaneRunner = addon.LaneRunner
-        local run = handMade(LaneRunner)
-        run.distance = 734.6
-        local result = LaneRunner.Finish(run, ME, NOW)
-        harness.equal(result.meters, 734); harness.truthy(result.best)
-        local state = LaneRunner.State()
-        harness.equal(state.b, 734); harness.equal(state.n, 1)
-        harness.equal(state.weeks[addon.Games.PeriodKey(NOW)], 734)
-        harness.equal(state.recent[1].d, 734)
+        harness.equal(addon.Wallet.Balance(ME), before, "no pay per run")
+        harness.equal(LaneRunner.State().recent[1].g, 0)
         local section = addon.Games.Get(ME).lanes
-        harness.truthy(section and section.b == 734, "published")
-        run = handMade(LaneRunner); run.distance = 100
+        harness.truthy(section and section.b == result.meters, "published")
+        harness.equal(addon.Games.Get(ME).boards.subway[addon.Boards.DayKey(NOW)], result.meters)
+        local best = result.meters
+        run = handMade(LaneRunner); run.distance = 10
         harness.equal(LaneRunner.Finish(run, ME, NOW + 5).best, false)
-        harness.equal(LaneRunner.State().b, 734)
+        harness.equal(LaneRunner.State().b, best)
         -- read-only saved data stores nothing
         addon.Store.db.readonly = true
         run = handMade(LaneRunner); run.distance = 5000
         LaneRunner.Finish(run, ME, NOW + 6)
         addon.Store.db.readonly = nil
-        harness.equal(LaneRunner.State().b, 734)
+        harness.equal(LaneRunner.State().b, best)
     end,
 
     ["lanes: a stake is pending during the run; the reached target pays its percent, else it is lost"] = function(harness)
         local addon = fresh(harness)
         local LaneRunner = addon.LaneRunner
-        local run = assert(LaneRunner.Begin(ME, 1000, 2, NOW))
-        harness.equal(addon.Store.Character().dashPending.c, 1000); harness.equal(addon.Store.Character().dashPending.ti, 2)
-        harness.equal(addon.Wallet.PendingStake(ME), 1000, "the pool counts the pending stake")
+        local run = assert(LaneRunner.Begin(ME, 10 * C, 2, NOW))
+        harness.equal(addon.Store.Character().dashPending.c, 10 * C); harness.equal(addon.Store.Character().dashPending.ti, 2)
+        harness.equal(addon.Wallet.PendingStake(ME), 10 * C, "the pool counts the pending stake")
         harness.equal(addon.Games.RunRefusal(ME), "run", "the coin flip waits")
-        harness.equal(select(2, addon.Games.Flip(ME, 100, "H", NOW, function() return 0.1 end)), "run")
+        harness.equal(select(2, addon.Games.Flip(ME, 1 * C, "H", NOW, function() return 0.1 end)), "run")
         run.distance = LaneRunner.TARGETS[2].meters + 5
         LaneRunner.Step(run, FRAME)
         harness.truthy(run.reached)
         local result = LaneRunner.Finish(run, ME, NOW + 60)
-        harness.equal(result.net, addon.Survivor.WinNet(1000, LaneRunner.TARGETS[2].pct))
+        harness.equal(result.net, addon.Survivor.WinNet(10 * C, LaneRunner.TARGETS[2].pct))
         harness.equal(result.paid, result.net)
         harness.equal(addon.Store.Character().dashPending, nil)
         harness.equal(addon.Games.Get(ME).dash.total.wins, 1)
         -- not reached: lost
-        local short = assert(LaneRunner.Begin(ME, 500, 1, NOW + 100))
+        local short = assert(LaneRunner.Begin(ME, 5 * C, 1, NOW + 100))
         short.distance = 100
-        harness.equal(LaneRunner.Finish(short, ME, NOW + 120).net, -500)
+        harness.equal(LaneRunner.Finish(short, ME, NOW + 120).net, -5 * C)
         harness.equal(addon.Games.Get(ME).dash.total.losses, 1)
         -- free play: nothing pending or stored
         local free = assert(LaneRunner.Begin(ME, 0, 3, NOW + 200))
@@ -387,19 +358,20 @@ return {
         harness.equal(LaneRunner.Finish(free, ME, NOW + 210).net, 0)
         harness.equal(addon.Games.Get(ME).dash.total.losses, 1)
         -- refusals
-        harness.equal(select(2, LaneRunner.Begin(ME, 1000, 9, NOW)), "target")
+        harness.equal(select(2, LaneRunner.Begin(ME, 10 * C, 9, NOW)), "target")
         harness.equal(select(2, LaneRunner.Begin(ME, 10 ^ 12, 1, NOW)), "stake")
-        harness.equal(select(2, LaneRunner.Begin(ME, addon.Wallet.Balance(ME) + 1, 1, NOW)), "funds")
+        harness.equal(select(2, LaneRunner.Begin(ME, 1500, 1, NOW)), "stake", "not whole AzeCoin")
+        harness.equal(select(2, LaneRunner.Begin(ME, addon.Wallet.Balance(ME) + C, 1, NOW)), "funds")
     end,
 
     ["lanes: a /reload mid-run loses the stake exactly once; garbage marks are dropped"] = function(harness)
         local addon = fresh(harness)
         local LaneRunner = addon.LaneRunner
-        assert(LaneRunner.Begin(ME, 700, 1, NOW))
+        assert(LaneRunner.Begin(ME, 7 * C, 1, NOW))
         local before = addon.Wallet.Balance(ME)
         harness.equal(LaneRunner.ResolvePending(NOW + 30), true)
         harness.equal(LaneRunner.ResolvePending(NOW + 31), false, "only once")
-        harness.equal(addon.Games.Get(ME).dash.total.lost, 700)
+        harness.equal(addon.Games.Get(ME).dash.total.lost, 7 * C)
         harness.equal(addon.Wallet.Balance(ME), before, "the pending stake was already off the balance")
         for _, garbage in ipairs({ "x", { name = ME, c = -5 }, { name = "bad|name", c = 10 }, { c = 10 } }) do
             addon.Store.Character().dashPending = garbage
@@ -413,12 +385,12 @@ return {
         local addon = fresh(harness)
         local LaneRunner = addon.LaneRunner
         addon.Wallet.Earn(ME, 100000 * 10000, "dev", NOW)
-        addon.Wallet.CasinoDay(NOW).n = addon.Wallet.DAILY_WIN_CAP - 100
-        local run = assert(LaneRunner.Begin(ME, 100000, 1, NOW))
+        addon.Wallet.CasinoDay(NOW).n.dash = addon.Wallet.Cap("dash") - C
+        local run = assert(LaneRunner.Begin(ME, 1000 * C, 1, NOW))
         run.reached = true
         local result = LaneRunner.Finish(run, ME, NOW + 10)
-        harness.equal(result.net, addon.Survivor.WinNet(100000, LaneRunner.TARGETS[1].pct))
-        harness.equal(result.paid, 100, "cut to the limit left")
+        harness.equal(result.net, addon.Survivor.WinNet(1000 * C, LaneRunner.TARGETS[1].pct))
+        harness.equal(result.paid, C, "cut to the limit left")
     end,
 
     ["lanes: the guild section is sanitized; a bad one is dropped alone; saved data is repaired"] = function(harness)

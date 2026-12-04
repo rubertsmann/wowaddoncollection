@@ -47,10 +47,8 @@ AzeCaught.NEGLECT_STEP = 600             -- -1 heart per 10 min with any need cr
 AzeCaught.STARVE_TIME = 2 * 3600         -- hunger or thirst at 0 this long: the companion dies
 AzeCaught.SNAPSHOT_EVERY = 300           -- a state line in the journal every 5 min of active time
 AzeCaught.MAXIMUM_TICK = 5
-AzeCaught.FOOD_PRICE = 50 * 100          -- 50s
-AzeCaught.WATER_PRICE = 25 * 100         -- 25s
-AzeCaught.PAYOUTS = { 500 * 10000, 300 * 10000, 150 * 10000 }
-AzeCaught.PAYOUT_OTHER = 25 * 10000
+AzeCaught.FOOD_PRICE = 10000            -- 1 AzeCoin
+AzeCaught.WATER_PRICE = 10000           -- 1 AzeCoin
 AzeCaught.MAXIMUM_COLLECTION = 2000     -- bound against corrupt saved data only; caught NPCs have no limit
 AzeCaught.MAXIMUM_SEEN = 100            -- seen-only NPCs; the oldest makes room for a new one
 AzeCaught.MAXIMUM_NAME_BYTES = 48
@@ -330,7 +328,7 @@ end
 ---@return integer
 function AzeCaught.Reward(chance)
     local risk = AzeCaught.CHANCE_AT_BEST / math.max(tonumber(chance) or 1, AzeCaught.MINIMUM_CHANCE)
-    return math.min(AzeCaught.MAXIMUM_REWARD, math.floor(AzeCaught.CATCH_REWARD * risk + 0.5))
+    return math.min(AzeCaught.MAXIMUM_REWARD, addon.Games.WholeCoins(AzeCaught.CATCH_REWARD * risk + addon.Games.COIN / 2))
 end
 
 ------------------------------------------------------------------ collection
@@ -731,7 +729,8 @@ local function recordCatch(npcID, chance, myName, now, result, map, display)
             result.uid = uid
         end
     end
-    result.reward = math.min(AzeCaught.MAXIMUM_REWARD, math.floor(AzeCaught.Reward(chance) * AzeCaught.CharmRewardFactor(entry.cls) + 0.5))
+    result.reward = math.min(AzeCaught.MAXIMUM_REWARD,
+        addon.Games.WholeCoins(AzeCaught.Reward(chance) * AzeCaught.CharmRewardFactor(entry.cls) + addon.Games.COIN / 2))
     AzeCaught.Journal("INFORMATION", "catch", "an NPC was caught",
         { npc = npcID, name = entry.n, timesCaught = entry.caught, reward = result.reward, trap = result.trap,
           uid = result.uid, display = display, npcDisplay = entry.disp })
@@ -1056,6 +1055,9 @@ function AzeCaught.NotePeak(companion, now)
         caught.peaks[periodKey] = level
         local keys = addon.Utility.SortedKeys(caught.peaks)
         for index = 1, #keys - AzeCaught.MAXIMUM_WEEKS do caught.peaks[keys[index]] = nil end
+    end
+    if level and level > 0 then
+        addon.Boards.Submit(addon.Store.db.me, "tlevel", level, now or addon.Utility.Now())
     end
 end
 
@@ -1785,7 +1787,7 @@ function AzeCaught.Publish(myName, now)
     return stored
 end
 
------------------------------------------------------------------- weekly payout
+------------------------------------------------------------------ weekly ranking
 
 -- The ranking of `periodKey`: { name, peak } sorted by peak (desc), then name. My own entry comes from db.caught.peaks.
 ---@param records table<string, GameRecord>
@@ -1808,40 +1810,6 @@ function AzeCaught.WeekRanking(records, periodKey, myName)
         return left.name < right.name
     end)
     return ranking
-end
-
--- Pays last week's place once. Returns the amount paid (0 when nothing), and why nothing: "paid", "nopeak",
--- "readonly".
----@param myName string|nil
----@param records table<string, GameRecord>
----@param now integer
----@return integer amount
----@return string|nil reason
----@return integer|nil rank
-function AzeCaught.WeeklyPayout(myName, records, now)
-    local caught = AzeCaught.State()
-    local previousKey = addon.Games.PreviousPeriodKey(now)
-    if caught.paidWeek == previousKey then return 0, "paid" end
-    if addon.Store.db.readonly then return 0, "readonly" end
-    caught.paidWeek = previousKey
-    local ranking = AzeCaught.WeekRanking(records, previousKey, myName)
-    local listing = {}
-    for index, row in ipairs(ranking) do
-        if index <= 10 then listing[#listing + 1] = index .. "." .. row.name .. "=" .. row.peak end
-    end
-    local rank
-    for index, row in ipairs(ranking) do if row.name == myName then rank = index break end end
-    if not rank then
-        AzeCaught.Journal("INFORMATION", "payout", "no weekly payout: no companion last week",
-            { week = previousKey, players = #ranking, ranking = table.concat(listing, " ") })
-        return 0, "nopeak"
-    end
-    local amount = AzeCaught.PAYOUTS[rank] or AzeCaught.PAYOUT_OTHER
-    AzeCaught.Journal("INFORMATION", "payout", "the weekly payout was earned",
-        { week = previousKey, rank = rank, peak = ranking[rank].peak, amount = amount, players = #ranking,
-          ranking = table.concat(listing, " ") })
-    addon.Wallet.Earn(myName, amount, "payout", now, previousKey .. " #" .. rank)
-    return amount, nil, rank
 end
 
 ------------------------------------------------------------------ persisted state (untrusted on load)
@@ -1980,6 +1948,7 @@ function AzeCaught.SanitizePersisted(holder, me)
     caught.firstCatchDone = caught.firstCatchDone == true or nil
     caught.throwHintDone = caught.throwHintDone == true or nil
     if addon.Wallet.SanitizePersisted(caught) then dropped = dropped + 1 end
+    if addon.Boards.SanitizePersisted(caught) then dropped = dropped + 1 end
     if addon.Arena.SanitizePersisted(caught, me) then dropped = dropped + 1 end
     if addon.Items.SanitizePersisted(caught) then dropped = dropped + 1 end
     return dropped

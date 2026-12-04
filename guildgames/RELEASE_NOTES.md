@@ -1,3 +1,21 @@
+# GuildGames 1.1.0
+
+Gold is now AzeCoin: one simple number, shown with a coin icon. Your old balance carries over (1 gold = 1 AzeCoin), and
+shop prices are now a quarter of what they were, so the Final Trap costs 2500.
+
+Every game has a guild board for today and for this week: the longest Companion Dash and Survivor Dash runs, the
+longest Survivor run, the longest coin flip win streak, the highest slots multiplier and the highest companion TLevel.
+Free plays count too. When a day or week ends, places 1 to 3 win AzeCoin: 60, 40 and 25 for a day, 300, 200 and 120
+for a week. The Companion Dash and Survivor Dash no longer pay per run, and the old weekly TLevel payout is replaced by
+the boards.
+
+Each game with a stake now has its own daily win limit of 500 AzeCoin. In arena fights both players now stake the lower
+of their two wagers, and whoever offered more gets the rest back.
+
+Click your money pool to see your wallet history.
+
+Everyone in the guild should update: older versions do not see the guild boards.
+
 # GuildGames 1.0.0
 
 GuildGames now talks to your guild only over the guild channel, with no more hidden whispers between players. Members

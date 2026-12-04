@@ -137,13 +137,9 @@ return {
         harness.truthy(flyers > 0, "a ground-only pool still sends flyers")
     end,
 
-    ["runner: payout 1g per 100 m, 99 m pays nothing, 50g daily cap, the next day resets"] = function(harness)
+    ["runner: a run pays no AzeCoin; the distance goes on the guild board for today and this week"] = function(harness)
         local addon = fresh(harness)
         local Runner = addon.Runner
-        harness.equal(Runner.Payout(99, 0), 0)
-        harness.equal(Runner.Payout(250, 0), 2)
-        harness.equal(Runner.Payout(9000, 45), 5)
-        harness.equal(Runner.Payout(9000, 50), 0)
         local function finish(meters, now)
             local run = Runner.New(POOL, 1)
             run.distance = meters * Runner.PIXELS_PER_METER
@@ -151,21 +147,21 @@ return {
         end
         local before = addon.Wallet.Balance(ME)
         local result = finish(4000, NOW)
-        harness.equal(result.gold, 40); harness.equal(result.best, true)
-        harness.equal(addon.Wallet.Balance(ME) - before, 40 * 10000)
-        result = finish(3000, NOW + 60)
-        harness.equal(result.gold, 10); harness.equal(result.capped, true); harness.equal(result.paidToday, 50)
+        harness.equal(result.best, true); harness.equal(result.gold, nil)
+        harness.equal(addon.Wallet.Balance(ME), before, "no pay per run")
         result = finish(500, NOW + 120)
-        harness.equal(result.gold, 0); harness.equal(result.best, false)
-        result = finish(500, NOW + 86400)
-        harness.equal(result.gold, 5, "a new server day")
+        harness.equal(result.best, false)
+        finish(700, NOW + 86400)
         local state = Runner.State()
-        harness.equal(state.b, 4000); harness.equal(state.n, 4); harness.equal(#state.recent, 4)
-        harness.equal(state.recent[1].d, 500)
-        -- the section went into my record
+        harness.equal(state.b, 4000); harness.equal(state.n, 3); harness.equal(#state.recent, 3)
+        harness.equal(state.recent[1].d, 700); harness.equal(state.recent[1].g, 0)
         local mine = addon.Games.Mine(ME)
         harness.truthy(mine and mine.runner, "my record carries the runner section")
         harness.equal(mine.runner.b, 4000)
+        local board = mine.boards.dash
+        harness.equal(board[addon.Boards.DayKey(NOW)], 4000, "yesterday's best stays")
+        harness.equal(board[addon.Boards.DayKey(NOW + 86400)], 700, "a new day starts its own best")
+        harness.equal(board[addon.Boards.WeekKey(NOW)], 4000)
     end,
 
     ["runner: read-only saved data books nothing"] = function(harness)
@@ -173,9 +169,9 @@ return {
         addon.Store.db.readonly = true
         local run = addon.Runner.New(POOL, 1)
         run.distance = 1000 * addon.Runner.PIXELS_PER_METER
-        local result = addon.Runner.Finish(run, ME, NOW)
-        harness.equal(result.gold, 0)
+        addon.Runner.Finish(run, ME, NOW)
         harness.equal(addon.Store.Character().runner, nil)
+        harness.equal(addon.Games.Mine(ME), nil, "no board either")
     end,
 
     ["runner: section sanitize drops garbage and keeps the rest of the record"] = function(harness)
@@ -220,7 +216,7 @@ return {
         harness.equal(addon.Runner.SanitizePersisted({}), false)
     end,
 
-    ["runner: leaderboard by best distance per scope; feed newest first"] = function(harness)
+    ["runner: the feed merges every player's runs, newest first"] = function(harness)
         local addon = fresh(harness)
         local Runner, Games = addon.Runner, addon.Games
         local week = Games.PeriodKey(NOW)
@@ -229,10 +225,6 @@ return {
             ["B-R"] = { runner = { b = 300, n = 1, weeks = { [week] = 300 }, recent = { { d = 300, g = 3, t = NOW } } } },
             ["C-R"] = { total = {} },
         }
-        local all = Runner.BoardRows(records, "all", week, "B-R")
-        harness.equal(#all, 2); harness.equal(all[1].nameRaw, "A-R"); harness.equal(all[2].mine, true)
-        local thisWeek = Runner.BoardRows(records, "week", week, nil)
-        harness.equal(thisWeek[1].nameRaw, "B-R"); harness.equal(thisWeek[1].meters, 300)
         local feed = Runner.FeedRows(records, nil)
         harness.equal(#feed, 2); harness.equal(feed[1].nameRaw, "B-R")
     end,

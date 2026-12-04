@@ -5,9 +5,10 @@ local addonName, addon = ...
 --
 -- One record per character (GameRecord), authored ONLY by that character and replaced as a whole by the newer `rev`.
 -- Results are self-reported: peers check shape, bounds and internal consistency, not truth.
--- Gold is bookkeeping only: nothing here (or anywhere in the addon) reads or moves real gold.
--- Every amount is in COPPER (1g = 100s = 10000c), so stakes can be small ("2s 50c").
--- The field names are the wire and saved-data format and stay as they are.
+-- AzeCoin is bookkeeping only: nothing here (or anywhere in the addon) reads or moves real gold.
+-- The players see one flat currency, AzeCoin. Every amount is still stored and sent in the base unit the records have
+-- always used (Games.COIN = 10000 base units = 1 AzeCoin, the old copper), so 1.0 records stay valid; new stakes, prices
+-- and rewards are whole AzeCoin. The field names are the wire and saved-data format and stay as they are.
 
 ---@class GameTotals
 ---@field won integer copper won in the scope (sum of winning stakes)
@@ -43,6 +44,8 @@ local addonName, addon = ...
 ---@field lanes? table Survivor Dash distances { b, n, weeks, recent } (protocol 1.10), sanitized by
 ---  LaneRunner.SanitizeSection.
 ---@field dash? GameSection Survivor Dash staked runs (protocol 1.10, percent payouts like `tower`)
+---@field boards? table guild boards { [boardId] = { [periodKey] = best } } (protocol 2.1), sanitized by
+---  Boards.SanitizeSection.
 
 ---@class FlipResult
 ---@field outcome "H"|"T"
@@ -59,10 +62,9 @@ local addonName, addon = ...
 local Games = {}
 addon.Games = Games
 
-Games.COPPER_PER_SILVER = 100
-Games.COPPER_PER_GOLD = 10000
-Games.MAXIMUM_STAKE = 100000 * Games.COPPER_PER_GOLD           -- 100 000 gold, in copper
-Games.MAXIMUM_TOTAL = 2000000000 * Games.COPPER_PER_GOLD       -- 2e13 copper: exact in a double (< 2^53) and on the wire
+Games.COIN = 10000                                       -- base units per AzeCoin
+Games.MAXIMUM_STAKE = 100000 * Games.COIN                -- 100 000 AzeCoin
+Games.MAXIMUM_TOTAL = 2000000000 * Games.COIN            -- 2e13 base units: exact in a double (< 2^53) and on the wire
 Games.MAXIMUM_COUNT = 1000000
 Games.MAXIMUM_WEEKS = 4
 Games.MAXIMUM_RECENT = 20
@@ -304,6 +306,15 @@ function Games.Sanitize(gameRecord)
             addon.AzeCaught.Journal("WARNING", "sanitize", "a runner section was invalid and dropped", { owner = gameRecord.name })
         end
     end
+    -- guild boards: dropped alone too
+    if gameRecord.boards ~= nil then
+        local section = addon.Boards.SanitizeSection(gameRecord.boards, horizon)
+        if section then
+            clean.boards = section
+        else
+            addon.AzeCaught.Journal("WARNING", "sanitize", "a boards section was invalid and dropped", { owner = gameRecord.name })
+        end
+    end
     -- Survivor Dash distances: dropped alone too
     if gameRecord.lanes ~= nil then
         local section = addon.LaneRunner.SanitizeSection(gameRecord.lanes, horizon)
@@ -316,29 +327,36 @@ function Games.Sanitize(gameRecord)
     return clean
 end
 
------------------------------------------------------------------- money (gold / silver / copper)
+------------------------------------------------------------------ AzeCoin
 
--- Copper from the three stake boxes. Empty boxes count as 0; silver and copper must be 0..99. nil when anything is not a
--- whole number in range (the total range is checked by Games.Flip).
----@param gold any
----@param silver any
----@param copper any
----@return integer|nil copper
-function Games.Money(gold, silver, copper)
-    local SafeInteger = addon.Utility.SafeInteger
-    gold, silver, copper = gold or 0, silver or 0, copper or 0
-    if not (SafeInteger(gold, 0, 100000) and SafeInteger(silver, 0, 99) and SafeInteger(copper, 0, 99)) then return nil end
-    return gold * Games.COPPER_PER_GOLD + silver * Games.COPPER_PER_SILVER + copper
+-- Base units from a stake box (whole AzeCoin, empty counts as 0). nil when it is not a whole number in range.
+---@param coins any
+---@return integer|nil amount base units
+function Games.Money(coins)
+    coins = coins or 0
+    if not addon.Utility.SafeInteger(coins, 0, Games.MAXIMUM_STAKE / Games.COIN) then return nil end
+    return coins * Games.COIN
 end
 
--- copper -> gold, silver, copper (of a non-negative amount)
----@param copper integer
----@return integer gold
----@return integer silver
----@return integer copper
-function Games.SplitMoney(copper)
-    copper = math.max(0, math.floor(copper or 0))
-    return math.floor(copper / Games.COPPER_PER_GOLD), math.floor(copper / Games.COPPER_PER_SILVER) % 100, copper % 100
+-- Whole AzeCoin of a base-unit amount (rounded towards 0).
+---@param amount integer
+---@return integer coins
+function Games.Coins(amount)
+    amount = tonumber(amount) or 0
+    if amount < 0 then return -math.floor(-amount / Games.COIN) end
+    return math.floor(amount / Games.COIN)
+end
+
+-- A base-unit amount cut down to whole AzeCoin.
+---@param amount integer
+---@return integer
+function Games.WholeCoins(amount) return Games.Coins(amount) * Games.COIN end
+
+-- true for a valid stake: whole AzeCoin, 1..MAXIMUM_STAKE.
+---@param stake any
+---@return boolean
+function Games.IsStake(stake)
+    return addon.Utility.SafeInteger(stake, Games.COIN, Games.MAXIMUM_STAKE) ~= nil and stake % Games.COIN == 0
 end
 
 ------------------------------------------------------------------ store access
@@ -420,7 +438,7 @@ end
 ---@param checkFunds? boolean
 ---@return FlipRefusal|nil
 local function refusal(myName, stake, checkFunds)
-    if not addon.Utility.SafeInteger(stake, 1, Games.MAXIMUM_STAKE) then return "stake" end
+    if not Games.IsStake(stake) then return "stake" end
     if database().readonly then return "readonly" end
     if not addon.Utility.IsSafeName(myName) then return "name" end
     if checkFunds and addon.Wallet then return addon.Wallet.FundsRefusal(myName, stake) end
@@ -464,7 +482,7 @@ end
 ---@return FlipResult|nil
 ---@return FlipRefusal|nil
 function Games.Flip(myName, stake, pick, now, randomFunction)
-    if stake ~= 0 and not addon.Utility.SafeInteger(stake, 1, Games.MAXIMUM_STAKE) then return nil, "stake" end
+    if stake ~= 0 and not Games.IsStake(stake) then return nil, "stake" end
     if pick ~= "H" and pick ~= "T" then return nil, "pick" end
     local free = stake == 0
     if not free then
@@ -473,8 +491,12 @@ function Games.Flip(myName, stake, pick, now, randomFunction)
     end
     local outcome = randomFunction() < 0.5 and "H" or "T"
     local won = outcome == pick
-    if free then return { outcome = outcome, won = won, stake = 0, net = 0, paid = 0, free = true } end
+    if free then
+        addon.Boards.NoteFlip(myName, won, now)
+        return { outcome = outcome, won = won, stake = 0, net = 0, paid = 0, free = true }
+    end
     record(myName, "coin", { c = stake, r = won and "W" or "L", t = now }, now)
+    addon.Boards.NoteFlip(myName, won, now)
     local net = won and stake or -stake
     local paid = addon.Wallet.BookCasino(myName, net, now, "coin")
     return { outcome = outcome, won = won, stake = stake, net = net, paid = paid }
@@ -503,12 +525,12 @@ function Games.RecordPlay(myName, gameKey, stake, net, now, usedItem)
     return true, nil, addon.Wallet.BookCasino(myName, net, now, gameKey)
 end
 
-local NON_PLAY_SECTIONS = { caught = true, arena = true, runner = true, lanes = true }
+local NON_PLAY_SECTIONS = { caught = true, arena = true, runner = true, lanes = true, boards = true }
 
--- Replaces one non-play section of my record ("caught", "arena", "runner" or "lanes") and commits a new rev. Returns
--- true when stored.
+-- Replaces one non-play section of my record ("caught", "arena", "runner", "lanes" or "boards") and commits a new rev.
+-- Returns true when stored.
 ---@param myName string
----@param key "caught"|"arena"|"runner"|"lanes"
+---@param key "caught"|"arena"|"runner"|"lanes"|"boards"
 ---@param section table
 ---@param now integer
 ---@return boolean
@@ -544,7 +566,7 @@ function Games.Simulate(count, now, randomFunction)
             local section = Games.Section(gameRecord, gameKey)
             local playCount = 1 + math.floor(randomFunction() * 25)
             for playIndex = playCount, 1, -1 do
-                local stake = 1 + math.floor(randomFunction() ^ 3 * 5000 * Games.COPPER_PER_GOLD)
+                local stake = (1 + math.floor(randomFunction() ^ 3 * 5000)) * Games.COIN
                 -- spread the plays over the last three weeks
                 local playTime = now - math.floor(playIndex * 21 * SECONDS_PER_DAY / playCount * randomFunction())
                 local entry

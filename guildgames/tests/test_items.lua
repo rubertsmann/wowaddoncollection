@@ -77,14 +77,15 @@ return {
     end,
 
     ["items: buying spends the price, counts up, and refuses funds, a full stack, unknown ids and read-only"] = function(harness)
-        local addon = fresh(harness, 30)   -- 20g grant + 30g = 50g
+        local addon = fresh(harness, 5)   -- 20 AzeCoin grant + 5 = 25
         local Items, Wallet = addon.Items, addon.Wallet
-        harness.equal(Items.Buy("meat", ME, NOW), 1)
+        harness.equal(select(2, Items.Buy("charmLuck", ME, NOW)), "funds", "75 AzeCoin is more than 25")
+        harness.equal(Items.Buy("swiftTonic", ME, NOW), 1)
         harness.equal(Wallet.Balance(ME), 0, "the exact balance buys")
-        harness.equal(select(2, Items.Buy("meat", ME, NOW)), "funds", "one copper short")
-        harness.equal(Items.Count("meat"), 1)
+        harness.equal(select(2, Items.Buy("swiftTonic", ME, NOW)), "funds", "one AzeCoin short")
+        harness.equal(Items.Count("swiftTonic"), 1)
         local entries = Wallet.Ledger().entries
-        harness.equal(entries[#entries].k, "shop"); harness.equal(entries[#entries].a, -50 * 10000)
+        harness.equal(entries[#entries].k, "shop"); harness.equal(entries[#entries].a, -25 * 10000)
         harness.equal(select(2, Items.Buy("nope", ME, NOW)), "unknown")
         Wallet.Earn(ME, 100000 * 10000, "dev", NOW)
         Items.Inventory().meat = Items.MAXIMUM_STACK
@@ -171,7 +172,7 @@ return {
         local addon = fresh(harness)
         local Items = addon.Items
         local final = Items.Get("trapFinal")
-        harness.truthy(final and final.kind == "trap" and final.stack == 1 and final.price == 9999 * 10000, "the entry")
+        harness.truthy(final and final.kind == "trap" and final.stack == 1 and final.price == 2500 * 10000, "the entry")
         for _, cls in ipairs({ "normal", "elite", "rare", "rareelite", "worldboss", "trivial" }) do
             harness.truthy(Items.TrapAllows(final, cls), "final catches " .. cls)
         end
@@ -258,5 +259,14 @@ return {
         harness.equal(select(2, Items.Use("trap", { myName = ME, now = NOW, target = target() })), "none")
         harness.equal(select(2, Items.Use("nope", { myName = ME, now = NOW })), "unknown")
         harness.equal(Items.EffectText(Items.Get("meat")), "Every catch roll succeeds for 20 seconds.")
+    end,
+
+    ["items: every price is whole AzeCoin, a quarter of the old gold price; the Final Trap costs 2500"] = function(harness)
+        local addon = fresh(harness)
+        local expected = { meat = 13, trap = 125, trapElite = 250, trapRare = 375, trapFinal = 2500, charmLuck = 75, charmSteady = 75,
+            charmSecond = 75, charmLure = 75, feast = 1, toy = 1, elixir = 1, warPaint = 63, barkSkin = 63, swiftTonic = 25,
+            dashShield = 3, headStart = 1, bomb = 25 }
+        for id, coins in pairs(expected) do harness.equal(addon.Items.Get(id).price, coins * 10000, id) end
+        for _, item in ipairs(addon.Items.CATALOG) do harness.equal(item.price % 10000, 0, item.id .. " whole AzeCoin") end
     end,
 }

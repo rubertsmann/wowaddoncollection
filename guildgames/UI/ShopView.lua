@@ -20,7 +20,7 @@ ShopView.widgets = widgets
 ---@param reason string|nil
 ---@return string
 local function buyRefusalText(reason)
-    if reason == "funds" then return Text["Not enough gold."] end
+    if reason == "funds" then return Text["Not enough AzeCoin."] end
     if reason == "stack" then return Text["You cannot carry more of it."] end
     if reason == "readonly" then return Text["Saved data is read-only in this session."] end
     return Text["This item is not sold."]
@@ -85,7 +85,7 @@ local function createRow(parent, view)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(item.name)
         GameTooltip:AddLine(Items.EffectText(item), 1, 1, 1, true)
-        GameTooltip:AddLine(Format(Text["Price: {gold}"], { gold = money(item.price) }), 1, 0.82, 0)
+        GameTooltip:AddLine(Format(Text["Price: {gold}"], { gold = addon.Model.MoneyWords(item.price) }), 1, 0.82, 0)
         local where = usedElsewhere(item)
         if where then GameTooltip:AddLine(where, 0.7, 0.7, 0.7, true) end
         GameTooltip:Show()
@@ -165,7 +165,7 @@ function ShopView.Refresh(view)
     local parts = widgets[view]
     if not parts.panel then return end
     local myName = addon.Utility.Me()
-    parts.gold:SetText(Format(Text["Your gold: {gold}"], { gold = money(addon.Wallet.Balance(myName)) }))
+    parts.gold:SetText(Format(Text["Your pool: {gold}"], { gold = money(addon.Wallet.Balance(myName)) }))
     local entries = ShopView.Entries(view)
     local y, rowIndex, headerIndex = 0, 0, 0
     for _, entry in ipairs(entries) do
@@ -234,7 +234,7 @@ function ShopView.Buy(itemID)
     local count, reason = Items.Buy(itemID, addon.Utility.Me(), addon.Utility.Now())
     if count then
         ShopView.ShowStatus("shop", "|cff66ff66" .. Format(Text["Bought {item} for {gold}. You have {n}."],
-            { item = item.name, gold = money(item.price), n = count }) .. "|r")
+            { item = item.name, gold = addon.Model.MoneyWords(item.price), n = count }) .. "|r")
         addon.Api.PlaySound(addon.Api.SoundKitFor({ "LOOTWINDOWCOINSOUND", "IG_MAINMENU_OPTION_CHECKBOX_ON" }))
         addon.Events.Fire("ITEMS_CHANGED")
     else

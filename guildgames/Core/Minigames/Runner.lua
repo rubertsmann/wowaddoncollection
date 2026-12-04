@@ -7,8 +7,9 @@ local addonName, addon = ...
 -- are jumped over, flying ones (bats, birds, dragonkin, ...) come at head height and are ducked under. Every monster has
 -- the same box. One collision ends the run; the speed rises steadily up to a cap and the gaps shrink with it.
 --
--- Free play: no stake. A finished run pays 1g per full 100 m into the money pool, at most DAILY_CAP_GOLD per server day.
--- The run is booked when it ends; a run cut short by /reload or logout pays nothing and is not counted.
+-- Free play: no stake and no AzeCoin per run; the distance goes on the guild board "dash" (Boards), whose top 3 are paid.
+-- The run is booked when it ends; a run cut short by /reload or logout is not counted. (Runs before AzeCoin paid 1 gold
+-- per 100 m, at most DAILY_CAP_GOLD a day: their recent entries still carry `g`.)
 --
 -- Coordinates: pixels of the play area, x to the right from its left edge, y up from the ground line.
 
@@ -33,8 +34,7 @@ Runner.JUMP_BUFFER = 0.12             -- a jump pressed this shortly before land
 Runner.START_SPEED, Runner.MAXIMUM_SPEED, Runner.ACCELERATION = 260, 620, 6
 Runner.PIXELS_PER_METER = 40
 Runner.MILESTONE_METERS = 100
-Runner.GOLD_PER_MILESTONE = 1
-Runner.DAILY_CAP_GOLD = 50
+Runner.DAILY_CAP_GOLD = 50            -- bound of the `g` of runs from before AzeCoin (they paid gold)
 Runner.MAXIMUM_METERS = 1000000
 Runner.MAXIMUM_RECENT = 10
 Runner.MAXIMUM_RUNS = 1000000000
@@ -42,7 +42,6 @@ Runner.FLYER_CHANCE = 0.25            -- once flyers are allowed
 Runner.FLYERS_FROM_METERS = 150
 Runner.PAIR_CHANCE = 0.15             -- two ground monsters side by side, once fast enough
 Runner.PAIR_FROM_SPEED = 380
-local SECONDS_PER_DAY = 86400
 
 -- creature type ids and beast families (enUS/deDE, lower case) that fly
 local FLYING_TYPES = { [2] = true }   -- dragonkin
@@ -85,7 +84,7 @@ Runner.FALLBACK_POOL = {
 ---@field crashedInto RunnerObstacle|nil
 ---@field shield integer hits a Dash Shield still absorbs
 ---@field graceLeft number seconds without crashes after a shield absorbed a hit
----@field startMeters integer meters a Head Start skipped (no gold for them)
+---@field startMeters integer meters a Head Start skipped (they do not count on the guild board)
 ---@field item boolean an item was used in this run (the run is marked on the boards)
 ---@field events table[]
 ---@field carry number simulation time not stepped yet
@@ -370,29 +369,6 @@ function Runner.State()
     return state
 end
 
----@param now integer
----@return integer
-local function dayOf(now) return math.floor((tonumber(now) or 0) / SECONDS_PER_DAY) end
-
--- Gold already paid today and what is left of the daily cap.
----@param now integer
----@return integer paid
----@return integer left
-function Runner.PaidToday(now)
-    local state = Runner.State()
-    local paid = state.day == dayOf(now) and state.paid or 0
-    return paid, math.max(0, Runner.DAILY_CAP_GOLD - paid)
-end
-
--- Gold a run of `meters` pays when `paidToday` gold was already paid today.
----@param meters integer
----@param paidToday integer
----@return integer gold
-function Runner.Payout(meters, paidToday)
-    local earned = math.floor(math.max(0, meters) / Runner.MILESTONE_METERS) * Runner.GOLD_PER_MILESTONE
-    return math.max(0, math.min(earned, Runner.DAILY_CAP_GOLD - math.max(0, paidToday)))
-end
-
 -- keeps the MAXIMUM_WEEKS newest week keys
 ---@param weeks table<string, integer>
 local function pruneWeeks(weeks)
@@ -404,41 +380,29 @@ end
 
 ---@class RunnerResult
 ---@field meters integer
----@field gold integer paid into the pool
----@field capped boolean the daily cap cut the payout
 ---@field best boolean a new personal best
----@field paidToday integer after this run
 
--- Books a finished run: the payout (daily cap), best, weekly best, recent runs; refreshes my guild section. Nothing is
--- stored while the saved data is read-only.
+-- Books a finished run: best, weekly best, recent runs, the guild board; refreshes my guild section. Nothing is stored
+-- while the saved data is read-only.
 ---@param run RunnerRun
 ---@param myName string|nil
 ---@param now integer
 ---@return RunnerResult
 function Runner.Finish(run, myName, now)
     local meters = math.min(Runner.Meters(run), Runner.MAXIMUM_METERS)
-    local result = { meters = meters, gold = 0, capped = false, best = false, paidToday = 0 }
+    local result = { meters = meters, best = false }
     if addon.Store.db.readonly then return result end
     local state = Runner.State()
-    local day = dayOf(now)
-    if state.day ~= day then state.day, state.paid = day, 0 end
-    local paidMeters = math.max(0, meters - (run.startMeters or 0))
-    local gold = Runner.Payout(paidMeters, state.paid)
-    result.capped = gold < math.floor(paidMeters / Runner.MILESTONE_METERS) * Runner.GOLD_PER_MILESTONE
-    if gold > 0 and addon.Wallet.Earn(myName, gold * addon.Games.COPPER_PER_GOLD, "runner", now, meters .. " m") then
-        state.paid = state.paid + gold
-        result.gold = gold
-    end
-    result.paidToday = state.paid
     result.best = meters > state.b
     if result.best then state.b, state.bi = meters, run.item and 1 or nil end
     state.n = math.min(Runner.MAXIMUM_RUNS, state.n + 1)
     local periodKey = addon.Games.PeriodKey(now)
     if meters > (state.weeks[periodKey] or 0) then state.weeks[periodKey] = meters end
     pruneWeeks(state.weeks)
-    table.insert(state.recent, 1, { d = meters, g = result.gold, t = now, it = run.item and 1 or nil })
+    table.insert(state.recent, 1, { d = meters, g = 0, t = now, it = run.item and 1 or nil })
     for index = #state.recent, Runner.MAXIMUM_RECENT + 1, -1 do state.recent[index] = nil end
     Runner.Publish(myName, now)
+    addon.Boards.Submit(myName, "dash", meters - (run.startMeters or 0), now)
     return result
 end
 
@@ -513,46 +477,10 @@ function Runner.SanitizePersisted(savedVariables)
     return repaired
 end
 
------------------------------------------------------------------- leaderboard
+------------------------------------------------------------------ feed
 
----@class RunnerBoardRow
----@field rank integer
----@field name string escaped
----@field nameRaw string
----@field meters integer best in the scope
----@field runs integer all-time runs
----@field mine boolean
----@field item boolean the all-time best used an item
-
--- Best distances of every player with a distance section (`field`: "runner", the default, or "lanes" for Survivor
--- Dash), in `scope` ("week": this week's best, "all": all-time best).
----@param records table<string, GameRecord>
----@param scope "week"|"all"
----@param periodKey string
----@param myName string|nil
----@param field? "runner"|"lanes"
----@return RunnerBoardRow[]
-function Runner.BoardRows(records, scope, periodKey, myName, field)
-    local rows = {}
-    for playerName, gameRecord in pairs(records or {}) do
-        local section = type(gameRecord) == "table" and gameRecord[field or "runner"]
-        if type(section) == "table" then
-            local meters = scope == "week" and (type(section.weeks) == "table" and section.weeks[periodKey]) or section.b
-            if type(meters) == "number" and meters > 0 then
-                rows[#rows + 1] = { name = addon.Utility.Escape(playerName), nameRaw = playerName, meters = meters,
-                    runs = tonumber(section.n) or 0, mine = playerName == myName, item = scope == "all" and section.bi == 1 }
-            end
-        end
-    end
-    table.sort(rows, function(left, right)
-        if left.meters ~= right.meters then return left.meters > right.meters end
-        return left.nameRaw < right.nameRaw
-    end)
-    for index, row in ipairs(rows) do row.rank = index end
-    return rows
-end
-
--- The newest runs of every player, merged, newest first (at most `limit`, default 15). `field` as in BoardRows; `copper`
+-- The newest runs of every player, merged, newest first (at most `limit`, default 15). `field`: "runner" (the default)
+-- or "lanes" (Survivor Dash); `copper`
 -- is the gold paid (a runner entry stores whole gold, a Survivor Dash entry copper).
 ---@param records table<string, GameRecord>
 ---@param myName string|nil
@@ -562,7 +490,7 @@ end
 function Runner.FeedRows(records, myName, limit, field)
     local rows = {}
     field = field or "runner"
-    local copperPerUnit = field == "runner" and addon.Games.COPPER_PER_GOLD or 1
+    local copperPerUnit = field == "runner" and addon.Games.COIN or 1
     for playerName, gameRecord in pairs(records or {}) do
         local section = type(gameRecord) == "table" and gameRecord[field]
         for _, entry in ipairs(type(section) == "table" and type(section.recent) == "table" and section.recent or {}) do

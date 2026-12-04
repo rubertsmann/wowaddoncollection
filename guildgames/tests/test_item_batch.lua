@@ -74,7 +74,8 @@ return {
         assert(AzeCaught.Throw(target({ health = 0.05 }), 10, 100, NOW))
         local result = AzeCaught.OnDeath(GUID, ME, 101, NOW + 1, sequence(0))
         harness.truthy(result.caught)
-        harness.equal(result.reward, math.floor(AzeCaught.Reward(result.chance) * 1.10 + 0.5))
+        harness.equal(result.reward, addon.Games.WholeCoins(AzeCaught.Reward(result.chance) * 1.10 + 5000))
+        harness.equal(result.reward % 10000, 0, "whole AzeCoin")
         Items.Equip("charmLure")
         harness.equal(AzeCaught.CharmRewardFactor("normal"), 1); harness.equal(AzeCaught.CharmRewardFactor("rare"), 1.25)
         harness.equal(AzeCaught.CharmRewardFactor("rareelite"), 1.25)
@@ -216,7 +217,8 @@ return {
         harness.equal(start.milestones, 2)
         start.distance = 450 * Runner.PIXELS_PER_METER
         local result = Runner.Finish(start, ME, NOW)
-        harness.equal(result.meters, 450); harness.equal(result.gold, 2, "250 paid meters")
+        harness.equal(result.meters, 450)
+        harness.equal(addon.Games.Mine(ME).boards.dash[addon.Boards.DayKey(NOW)], 250, "the head start does not count on the board")
         local state = Runner.State()
         harness.equal(state.recent[1].it, 1); harness.equal(state.bi, 1)
         -- a plain run is not marked
@@ -229,7 +231,6 @@ return {
         harness.equal(section.recent[2].it, 1)
         local records = { [ME] = { runner = section } }
         harness.equal(Runner.FeedRows(records, ME)[2].item, true)
-        harness.equal(Runner.BoardRows(records, "all", "x", ME)[1].item, false)
         section.recent[1].it = "yes"
         harness.equal(Runner.SanitizeSection(section, math.huge).recent[1].it, nil)
     end,

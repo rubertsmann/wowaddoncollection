@@ -55,7 +55,6 @@ RunnerView.state = { run = nil, input = { jump = false, duck = false }, scroll =
 local widgets = {}
 RunnerView.widgets = widgets
 
-local money = addon.Model.MoneyText
 
 ------------------------------------------------------------------ background
 
@@ -191,9 +190,7 @@ end
 ---@return string
 local function statsText()
     local state = Runner.State()
-    local paid = Runner.PaidToday(addon.Utility.Now())
-    return Format(Text["Best: {meters} m   Gold today: {gold}/{cap}"],
-        { meters = state.b, gold = paid, cap = Runner.DAILY_CAP_GOLD })
+    return addon.Model.BoardStatsLine("dash", state.b, addon.Utility.Me(), addon.Utility.Now())
 end
 
 -- the item toggles beside the Start button, in this order
@@ -238,9 +235,8 @@ local function propagate(handled) addon.UIHelpers.PropagateKeys(widgets.area, ha
 ---@param result RunnerResult
 ---@param crashedName string|nil
 local function showResult(result, crashedName)
-    local lines = { Format(Text["{meters} m: +{gold}"], { meters = result.meters, gold = money(result.gold * addon.Games.COPPER_PER_GOLD) }) }
+    local lines = { Format(Text["{meters} m"], { meters = result.meters }) }
     if result.best and result.meters > 0 then lines[#lines + 1] = "|cffffd200" .. Text["New best!"] .. "|r" end
-    if result.capped then lines[#lines + 1] = "|cff999999" .. Text["Today's gold limit is reached; runs still count for the board."] .. "|r" end
     if crashedName then lines[#lines + 1] = "|cff999999" .. Format(Text["Stopped by {name}"], { name = addon.Utility.Escape(crashedName) }) .. "|r" end
     if result.item then lines[#lines + 1] = "|cff999999" .. Text["An item was used: the run is marked on the board."] .. "|r" end
     widgets.resultText:SetText(table.concat(lines, "\n"))
@@ -259,10 +255,10 @@ local function finish(run)
     state.lastResult = result
     widgets.runnerView.Play("hurt", { restart = true })
     addon.Animate.Flash("runnerCrash", widgets.crashFlash, 0.35, 0.35)
-    addon.Api.PlaySoundNamed(result.gold > 0 and { "LOOT_WINDOW_COIN_SOUND" } or { "IG_MAINMENU_OPTION_CHECKBOX_OFF" })
+    addon.Api.PlaySoundNamed(result.best and { "LOOT_WINDOW_COIN_SOUND" } or { "IG_MAINMENU_OPTION_CHECKBOX_OFF" })
     showResult(result, crashed and crashed.n)
     widgets.startButton:SetText(Text["Run again"])
-    addon.Log.Debug("games.runner", "a run ended", { meters = result.meters, gold = result.gold, best = result.best })
+    addon.Log.Debug("games.runner", "a run ended", { meters = result.meters, best = result.best })
     addon.GamesTab.SetBusy(false)
     addon.Events.Fire("GAMES_CHANGED"); addon.Events.Fire("CAUGHT_CHANGED")
     RunnerView.Refresh()

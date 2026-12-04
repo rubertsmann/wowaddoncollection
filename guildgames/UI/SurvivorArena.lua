@@ -553,7 +553,7 @@ local function paintBomb()
     if not run then return end
     button.blocked = nil
     if run.stake > Items.BOMB_MAXIMUM_STAKE then
-        button.blocked = Format(Text["Only in runs with a stake of at most {gold}."], { gold = addon.Model.MoneyText(Items.BOMB_MAXIMUM_STAKE) })
+        button.blocked = Format(Text["Only in runs with a stake of at most {gold}."], { gold = addon.Model.MoneyWords(Items.BOMB_MAXIMUM_STAKE) })
     elseif run.bombed then
         button.blocked = Text["Used in this run."]
     end
