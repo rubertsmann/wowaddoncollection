@@ -228,4 +228,12 @@ return {
         local feed = Runner.FeedRows(records, nil)
         harness.equal(#feed, 2); harness.equal(feed[1].nameRaw, "B-R")
     end,
+
+    ["runner: the speed rises to its cap over two minutes"] = function(harness)
+        local Runner = fresh(harness).Runner
+        local function speedAt(seconds) return math.min(Runner.MAXIMUM_SPEED, Runner.START_SPEED + Runner.ACCELERATION * seconds) end
+        harness.equal(speedAt(60), 440, "half way after one minute")
+        harness.equal(speedAt(120), Runner.MAXIMUM_SPEED, "the cap after two minutes")
+        harness.truthy(speedAt(119) < Runner.MAXIMUM_SPEED, "not before")
+    end,
 }

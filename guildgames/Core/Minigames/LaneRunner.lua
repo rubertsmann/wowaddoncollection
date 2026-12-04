@@ -43,7 +43,10 @@ LaneRunner.COIN_SPACING = 2
 LaneRunner.DAILY_CAP_COPPER = 50 * 10000  -- bound of the `g` of runs from before AzeCoin (coins paid gold)
 LaneRunner.MILESTONE_METERS = 100
 LaneRunner.START_GAP = 40               -- free track before the first row
-LaneRunner.GAP_START, LaneRunner.GAP_END, LaneRunner.GAP_SHRINK_METERS = 26, 14, 4000
+-- the row gap in meters: GAP_START -> GAP_STAKED up to the longest staked distance, then slowly on to GAP_END (only the
+-- guild board counts there)
+LaneRunner.GAP_START, LaneRunner.GAP_STAKED, LaneRunner.GAP_END = 26, 20, 14
+LaneRunner.GAP_STAKED_METERS, LaneRunner.GAP_END_METERS = 2000, 10000
 LaneRunner.LOOKAHEAD = 140              -- the course is generated this far ahead of the runner
 LaneRunner.BEHIND = 12                  -- objects this far behind the runner are dropped
 LaneRunner.MAXIMUM_METERS = 1000000
@@ -208,12 +211,18 @@ local function coinArc(course, lane, z)
     end
 end
 
--- The gap before the next row: shrinks with the distance, never shorter than switching two lanes at the top speed.
+-- The gap before the next row: shrinks with the distance (slowly past the staked distances), never shorter than
+-- switching two lanes at the top speed.
 ---@param z number
 ---@return number
 function LaneRunner.Gap(z)
-    local share = addon.Utility.Clamp(z / LaneRunner.GAP_SHRINK_METERS, 0, 1)
-    return LaneRunner.GAP_START + (LaneRunner.GAP_END - LaneRunner.GAP_START) * share
+    local Clamp = addon.Utility.Clamp
+    if z <= LaneRunner.GAP_STAKED_METERS then
+        local share = Clamp(z / LaneRunner.GAP_STAKED_METERS, 0, 1)
+        return LaneRunner.GAP_START + (LaneRunner.GAP_STAKED - LaneRunner.GAP_START) * share
+    end
+    local share = Clamp((z - LaneRunner.GAP_STAKED_METERS) / (LaneRunner.GAP_END_METERS - LaneRunner.GAP_STAKED_METERS), 0, 1)
+    return LaneRunner.GAP_STAKED + (LaneRunner.GAP_END - LaneRunner.GAP_STAKED) * share
 end
 
 local PASSABLE = { open = true, coins = true, low = true, high = true, ramp = true }

@@ -471,4 +471,14 @@ return {
             harness.truthy(run.coins > 0, "coins collected")
         end
     end,
+
+    ["lanes: the row gap shrinks as before up to the longest staked distance, slowly after"] = function(harness)
+        local LaneRunner = fresh(harness).LaneRunner
+        local function near(value, expected, label) harness.truthy(math.abs(value - expected) < 1e-9, label .. ": " .. value) end
+        local longest = 0
+        for _, target in ipairs(LaneRunner.TARGETS) do longest = math.max(longest, target.meters) end
+        harness.equal(LaneRunner.GAP_STAKED_METERS, longest, "unchanged up to every staked distance")
+        near(LaneRunner.Gap(0), 26, "start"); near(LaneRunner.Gap(1000), 23, "1000 m (as before)"); near(LaneRunner.Gap(2000), 20, "2000 m (as before)")
+        near(LaneRunner.Gap(6000), 17, "6000 m"); near(LaneRunner.Gap(10000), 14, "10000 m"); near(LaneRunner.Gap(50000), 14, "never below the end")
+    end,
 }

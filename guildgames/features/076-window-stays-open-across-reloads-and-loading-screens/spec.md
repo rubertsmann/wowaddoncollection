@@ -2,7 +2,7 @@
 
 - Status: verifying
 - Created: 2026-12-05
-- Target version: next GuildGames release (UI only)
+- Target version: 1.2.0
 - Owner: claude
 - Links: [log](log.md) | [verify](verify.md) | [doc](doc.md)
 

@@ -33,4 +33,5 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 060 | Saved data per character | done | GuildGames 0.19.0 (protocol 1.10, schema 4) | e6865a5 | [060-saved-data-per-character](060-saved-data-per-character/spec.md) |
 | 066 | Guild-only sync | verifying | 1.0.0 (protocol 2.0, hard cut; released 2026-12-03) | - | [066-guild-only-sync](066-guild-only-sync/spec.md) |
 | 071 | AzeCoin and guild game boards | verifying | 1.1.0 | - | [071-azecoin-and-guild-game-boards](071-azecoin-and-guild-game-boards/spec.md) |
-| 076 | Window stays open across reloads and loading screens | verifying | next (UI only) | 272b14b | [076-window-stays-open-across-reloads-and-loading-screens](076-window-stays-open-across-reloads-and-loading-screens/spec.md) |
+| 076 | Window stays open across reloads and loading screens | verifying | 1.2.0 (UI only) | 272b14b | [076-window-stays-open-across-reloads-and-loading-screens](076-window-stays-open-across-reloads-and-loading-screens/spec.md) |
+| 077 | Gentler Survivor frenzy (and gentler late Dash runs) | verifying | 1.2.0 (balance only) | - | [077-gentler-survivor-frenzy](077-gentler-survivor-frenzy/spec.md) |

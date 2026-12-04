@@ -379,14 +379,21 @@ end
 local function emit(run, event) run.events[#run.events + 1] = event end
 
 Survivor.FRENZY_FROM = 240     -- seconds: from here monsters grow stronger every minute, so every run ends
-Survivor.FRENZY_GROWTH = 2.5   -- health and damage multiplier per minute of frenzy
+Survivor.FRENZY_GROWTH = 2.5   -- health and damage multiplier per minute of frenzy, until FRENZY_GENTLE_FROM
+-- the endless payout stops rising here: later minutes only count on the guild board, so the frenzy grows slowly and
+-- long runs still tell players apart
+Survivor.FRENZY_GENTLE_FROM = Survivor.MILESTONE_SECONDS * (Survivor.ENDLESS_MAXIMUM_PERCENT - 100) / Survivor.ENDLESS_STEP_PERCENT
+Survivor.FRENZY_GENTLE_GROWTH = 1.25
 
--- The frenzy multiplier at `time`: 1 until FRENZY_FROM, then FRENZY_GROWTH per minute (continuous).
+-- The frenzy multiplier at `time`: 1 until FRENZY_FROM, then FRENZY_GROWTH per minute, from FRENZY_GENTLE_FROM on
+-- FRENZY_GENTLE_GROWTH per minute (continuous).
 ---@param time number
 ---@return number
 function Survivor.Frenzy(time)
     if time <= Survivor.FRENZY_FROM then return 1 end
-    return Survivor.FRENZY_GROWTH ^ ((time - Survivor.FRENZY_FROM) / 60)
+    local steepMinutes = (math.min(time, Survivor.FRENZY_GENTLE_FROM) - Survivor.FRENZY_FROM) / 60
+    local gentleMinutes = math.max(0, time - Survivor.FRENZY_GENTLE_FROM) / 60
+    return Survivor.FRENZY_GROWTH ^ steepMinutes * Survivor.FRENZY_GENTLE_GROWTH ^ gentleMinutes
 end
 
 -- seconds between spawns and enemy health factor at `time`

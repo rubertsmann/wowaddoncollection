@@ -351,9 +351,13 @@ return {
         harness.equal(Survivor.DefenseStats(leeching).leech, 3)
     end,
 
-    ["survivor frenzy: every run ends; 200 seeded runs with three card strategies, none past 8:00"] = function(harness)
+    ["survivor frenzy: steep until the payout caps at 6:00, gentle after; 200 seeded runs with three card strategies all end"] = function(harness)
         local Survivor = fresh(harness).Survivor
-        harness.equal(Survivor.Frenzy(240), 1); harness.truthy(Survivor.Frenzy(300) > 2.49 and Survivor.Frenzy(300) < 2.51)
+        local function near(value, expected, label) harness.truthy(math.abs(value - expected) < 1e-9, label .. ": " .. value) end
+        harness.equal(Survivor.FRENZY_GENTLE_FROM, 360, "the minute the endless payout stops rising")
+        harness.equal(Survivor.EndlessPercent(360), Survivor.ENDLESS_MAXIMUM_PERCENT)
+        near(Survivor.Frenzy(240), 1, "4:00"); near(Survivor.Frenzy(300), 2.5, "5:00 (as before)"); near(Survivor.Frenzy(360), 6.25, "6:00 (as before)")
+        near(Survivor.Frenzy(420), 6.25 * 1.25, "7:00"); near(Survivor.Frenzy(600), 6.25 * 1.25 ^ 4, "10:00")
         local strategies = {
             first = function() return 1 end,
             last = function(run) return #run.choices end,
@@ -363,14 +367,17 @@ return {
         for _, pick in pairs(strategies) do
             for seed = 1, 200 do
                 local run = Survivor.NewRun("Me-R", 100, Survivor.ENDLESS, seeded(seed * 7919 + 13))
-                while not run.finished and run.time <= 480 do
+                while not run.finished and run.time <= 1800 do
                     Survivor.Advance(run, 0.25)
                     while run.choices do assert(Survivor.Choose(run, pick(run))) end
                 end
                 longest = math.max(longest, run.time)
             end
         end
-        harness.truthy(longest <= 480, "the longest run lasted " .. longest .. " s")
+        harness.truthy(longest <= 1800, "the longest run lasted " .. longest .. " s")
+        -- the bots never reach 6:00, so the end of a strong run is pinned by the curve: no build outlasts 1000x the start
+        local _, healthAt20 = Survivor.Difficulty(1200)
+        harness.truthy(healthAt20 > 1000 and (1 + 1200 / 90) * Survivor.Frenzy(1200) > 1000, "monsters at 20:00: health x" .. healthAt20)
     end,
 }
 

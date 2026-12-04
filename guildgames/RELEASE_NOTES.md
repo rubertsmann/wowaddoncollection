@@ -1,3 +1,20 @@
+# GuildGames 1.2.0
+
+Long runs get harder much more slowly, so the guild boards show who really lasts longest:
+
+- Survivor: from 6:00 on (where the payout stops rising) the monsters grow far less each minute, so a strong tower no
+  longer collapses within seconds. Every run still ends.
+- Survivor Dash: after 2000 m the obstacles come closer much more slowly.
+- Companion Dash: the speed now rises over two minutes instead of one.
+
+Stakes and payouts are unchanged: everything up to 6:00 in Survivor and up to 2000 m in Survivor Dash plays exactly as
+before.
+
+The main window now stays open through loading screens, /reload and logout: if it was open, it opens again; if you
+closed it, it stays closed.
+
+Everyone in the guild should update, so long runs on the boards are compared on the same rules.
+
 # GuildGames 1.1.1
 
 Fixes a Lua error ("a secret string value") that could pop up in combat or in a dungeon when the game printed a system

@@ -37,12 +37,13 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   Closing the window pauses the run.
   **Endless** mode has no end time: 1:00 pays x1.05 and every further minute 5% more, up to x1.3 at 6:00, and
   **Cash out** takes it at any time. If the tower falls, the last minute reached is still paid; before 1:00 the stake is lost.
-  From 4:00 the monsters grow much stronger every minute, so every run ends.
+  From 4:00 the monsters grow much stronger every minute (x2.5); from 6:00, where the payout stops rising, only x1.25 a
+  minute, so long runs still tell players apart on the guild board, and every run still ends.
   With a companion, your companion stands in the tower's place and attacks whenever a weapon fires. The guild board
   counts the longest time your tower survived (the game has no waves).
 - **Companion Dash:** your companion runs through a scrolling landscape; the monsters you have found or caught come at
   it. Click the top half of the play area to jump (hold for a higher jump), hold the bottom half to duck under flying
-  monsters (Space / Up and Down work too). The speed keeps rising; one hit ends the run. No stake and no pay per
+  monsters (Space / Up and Down work too). The speed keeps rising for two minutes; one hit ends the run. No stake and no pay per
   run: the guild board counts your longest run (today and this week) and shows the recent runs. Needs an active
   companion.
 - **Survivor Dash:** your companion runs away from the camera on a three-lane track. A/D (or Left/Right) switch lanes,

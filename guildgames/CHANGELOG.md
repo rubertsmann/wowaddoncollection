@@ -1,6 +1,7 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 (2026-12-05, protocol 2.1, schema 4, LibGuildSync MINOR 9)
+- Gentler long runs (feature 077, balance only, payouts unchanged): Survivor monsters grow x1.25 a minute after 6:00 instead of x2.5 (unchanged up to 6:00, where the endless payout stops rising); Survivor Dash obstacles come closer more slowly after 2000 m (unchanged up to the longest staked distance); Companion Dash reaches its top speed after 2 minutes instead of 1. The guild boards now separate long runs better.
 - The full window stays open across loading screens, /reload and logout: open before, it opens again once the world has loaded; closed by you, it stays closed (feature 076, UI only).
 
 ## 1.1.1 (2026-12-04, protocol 2.1, schema 4, LibGuildSync MINOR 9)
