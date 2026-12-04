@@ -504,6 +504,7 @@ local function build()
     mainFrame:SetFrameStrata("MEDIUM")
     mainFrame:Hide()
     table.insert(UISpecialFrames, frameName)
+    parts.window = mainFrame
 
     parts.backdrop = softPlate(mainFrame, 18)
     parts.backdropAlpha = BACKDROP_IDLE; parts.backdrop:SetAlpha(BACKDROP_IDLE)
@@ -575,6 +576,7 @@ local function build()
         if parts.memberBuildsButton then parts.memberBuildsButton:SetShown(addon.Model.IsBuildViewer(addon.Utility.Me())) end
         addon.Events.Fire("WINDOW_OPENED"); UI.Refresh()
     end)
+    mainFrame:SetScript("OnHide", function() UI.NoteFullHidden() end)
     mainFrame:SetScript("OnUpdate", function(_, elapsedSeconds) updateHover(elapsedSeconds) end)
 
     addon.Log.Protected("window.games", "building the games failed", addon.GamesTab.Build, stage, sidebarContent, header)
@@ -616,6 +618,7 @@ local function showFull(left, top)
         placeWindow(left, top, tonumber(mainFrame:GetScale()) or 1)
         savePlacement()
     end
+    settings().windowOpen = true
     if fullShown() then return end
     UI.closing = false
     mainFrame:SetAlpha(0)
@@ -667,6 +670,36 @@ function UI.IsShown() return fullShown() or addon.PetView.IsShown() end
 -- Redraws the leaderboards (GamesTab defers it while a game animates).
 function UI.Refresh()
     if mainFrame and mainFrame:IsShown() and addon.GamesTab then addon.GamesTab.Refresh() end
+end
+
+------------------------------------------------------------------ open again after a loading screen or reload
+
+---@type boolean true from PLAYER_LEAVING_WORLD until the world has loaded again
+UI.leavingWorld = false
+
+-- The full window was hidden: by the player it counts as closed; by the client while the world is left (loading
+-- screen, /reload, logout) it stays remembered as open.
+function UI.NoteFullHidden()
+    if not UI.leavingWorld then settings().windowOpen = nil end
+end
+
+function UI.OnWorldLeft() UI.leavingWorld = true end
+
+-- After login, /reload and every loading screen: the full window opens again if it was open (the pet view reopens itself).
+function UI.OnWorldEntered()
+    UI.leavingWorld = false
+    if not addon.db or not settings().windowOpen or fullShown() then return end
+    if addon.PetView.Settings().mode == "minimal" then return end
+    UI.ShowFull()
+end
+
+do
+    local worldFrame = CreateFrame("Frame")
+    for _, gameEvent in ipairs({ "PLAYER_LEAVING_WORLD", "PLAYER_ENTERING_WORLD" }) do pcall(worldFrame.RegisterEvent, worldFrame, gameEvent) end
+    worldFrame:SetScript("OnEvent", function(_, gameEvent)
+        if gameEvent == "PLAYER_LEAVING_WORLD" then UI.OnWorldLeft(); return end
+        addon.Log.Protected("window.reopen", "opening the window again failed", UI.OnWorldEntered)
+    end)
 end
 
 ------------------------------------------------------------------ minimap button

@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- The full window stays open across loading screens, /reload and logout: open before, it opens again once the world has loaded; closed by you, it stays closed (feature 076, UI only).
+
 ## 1.1.1 (2026-12-04, protocol 2.1, schema 4, LibGuildSync MINOR 9)
 - Fixed (B014): no more Lua error "a secret string value" from the guild sync library when a system chat line arrives in combat or an instance; the unused handling of "No player named ... is currently playing" is gone (LibGuildSync MINOR 8 -> 9).
 

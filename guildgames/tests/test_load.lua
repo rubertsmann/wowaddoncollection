@@ -101,6 +101,29 @@ return {
                     "four stat icons in the training menu")
                 local okFull, fullError = pcall(addon.UI.SetMode, "full")
                 harness.truthy(okFull, "building the window failed: " .. tostring(fullError))
+                -- the full window comes back after a loading screen, /reload or logout when it was open, not when the
+                -- player closed it (the stub frames run no OnHide script: NoteFullHidden stands in for it)
+                do
+                    local UI, window = addon.UI, addon.UI.parts.window
+                    harness.equal(addon.db.ui.windowOpen, true, "opening the full window remembers it as open")
+                    UI.OnWorldLeft(); window:Hide(); UI.NoteFullHidden()
+                    harness.equal(addon.db.ui.windowOpen, true, "the client closing it while the world is left keeps it open")
+                    UI.OnWorldEntered()
+                    harness.truthy(window:IsShown(), "open again once the world has loaded")
+                    local realShowFull, opened = UI.ShowFull, 0
+                    UI.ShowFull = function() opened = opened + 1; realShowFull() end
+                    UI.OnWorldEntered()
+                    harness.equal(opened, 0, "already open: not opened (faded in) a second time")
+                    window:Hide(); UI.NoteFullHidden()
+                    harness.equal(addon.db.ui.windowOpen, nil, "closed by the player (Escape): remembered as closed")
+                    UI.OnWorldLeft(); UI.OnWorldEntered()
+                    harness.truthy(not window:IsShown(), "closed by the player: stays closed after a loading screen")
+                    addon.db.ui.windowOpen = true; addon.db.ui.petView.mode = "minimal"
+                    UI.OnWorldEntered()
+                    harness.equal(opened, 0, "the pet view is the chosen mode: the full window is not opened as well")
+                    UI.ShowFull = realShowFull
+                    addon.db.ui.petView.mode = "full"; UI.ShowFull()
+                end
                 harness.truthy(addon.GamesTab.widgets.flipButton, "the coin flip was not built (see Log: window.games)")
                 harness.truthy(addon.SlotMachine.widgets.spinButton, "the slot machine was not built (see Log: games.slots)")
                 addon.GamesTab.ReadStake = function() return 10000 end   -- the stub boxes hold no text

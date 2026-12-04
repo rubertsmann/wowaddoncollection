@@ -16,7 +16,7 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   others are greyed out; a click anywhere else closes them. The heart at the top right pulses on a gain and turns dark below 0. The icon at
   the top left switches to the full window and back, at the same screen spot. Hover anything for the details. Options
   > AddOns > GuildGames AZEcaught set the start view (minimal or full), the opacity (20-100%, full while hovered), the
-  size (50-200%), a position lock and hiding in combat (on by default). The view stays open across reloads. Every few
+  size (50-200%), a position lock and hiding in combat (on by default). The view stays open across reloads, and so does the full window: open before a loading screen, /reload or logout, it opens again once the world has loaded. Every few
   minutes an awake companion does something on its own: a roar, a dance, a wave, a swing, whatever its model can do.
 - **Coin flip:** enter a stake in AzeCoin (1 to 100 000), choose Heads or Tails, then **Flip**. A win
   nets the stake and a loss costs it. The guild board counts your longest win streak.
