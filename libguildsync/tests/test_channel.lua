@@ -291,67 +291,27 @@ return {
         end)
     end,
 
-    ["channel: the game's 'no player named' notice after an addon whisper is hidden from chat and logged"] = function(harness)
+    ["channel: system chat lines are left alone, also when the client hands one over as a secret"] = function(harness)
         local lib = harness.library()
-        local savedFormat = ERR_CHAT_PLAYER_NOT_FOUND_S
-        ERR_CHAT_PLAYER_NOT_FOUND_S = "No player named '%s' is currently playing."
-        local ok, errorMessage = pcall(withChat, 0, function(calls)
-            local sender, _, db = newChannel(harness, lib, "PShare", "A-R", { ["B-R"] = true })
-            lib.Channel.Initialize(sender)
-            sender.Send({ t = "HELLO" }, "WHISPER", "B-R")
-            sender._pump(10)
-            local shownName = calls[#calls].target
-            local notice = ERR_CHAT_PLAYER_NOT_FOUND_S:format(shownName)
-            harness.equal(lib.Channel.FilterSystemMessage(nil, "CHAT_MSG_SYSTEM", notice), true, "our whisper's notice is hidden")
-            harness.equal(lib.Channel.FilterSystemMessage(nil, "CHAT_MSG_SYSTEM", ERR_CHAT_PLAYER_NOT_FOUND_S:format("Z-R")), false,
-                "a name we did not whisper stays visible (a whisper the player typed)")
-            harness.equal(lib.Channel.FilterSystemMessage(nil, "CHAT_MSG_SYSTEM", "B-R has come online."), false, "other system lines stay")
-            local sentBefore = #calls
-            lib.Channel.OnSystemMessage(notice)
-            harness.equal(#calls, sentBefore, "nothing is sent in response")
-            local logged = 0
-            for _, line in ipairs(db.debug) do if line:find("DEBUG", 1, true) and line:find("offline", 1, true) then logged = logged + 1 end end
-            harness.equal(logged, 1, "one debug line")
-            harness.clock = harness.clock + lib.Channel.WHISPER_ERROR_SECONDS + 1
-            harness.equal(lib.Channel.FilterSystemMessage(nil, "CHAT_MSG_SYSTEM", notice), false, "an old whisper no longer hides the notice")
-        end)
-        ERR_CHAT_PLAYER_NOT_FOUND_S = savedFormat
-        if not ok then error(errorMessage, 0) end
-    end,
-
-    ["channel: a member logging in and out all the time gives one log line per interval and no sends"] = function(harness)
-        local lib = harness.library()
-        local savedFormat = ERR_CHAT_PLAYER_NOT_FOUND_S
-        ERR_CHAT_PLAYER_NOT_FOUND_S = "No player named '%s' is currently playing."
-        local ok, errorMessage = pcall(withChat, 0, function(calls)
-            local sender, _, db = newChannel(harness, lib, "PShare", "A-R", { ["B-R"] = true })
-            lib.Channel.Initialize(sender)
-            local function countLines()
-                local count, last = 0, nil
-                for _, line in ipairs(db.debug) do if line:find("offline", 1, true) then count, last = count + 1, line end end
-                return count, last
+        local savedMatch, savedFind, savedGsub = string.match, string.find, string.gsub
+        local secret = "No player named 'B-R' is currently playing."
+        local touched = false
+        local function guard(original)
+            return function(text, ...)
+                if text == secret then touched = true; error("attempt to index local 'text' (a secret string value)") end
+                return original(text, ...)
             end
-            for _ = 1, 50 do
-                sender.Send({ t = "HELLO" }, "WHISPER", "B-R")
-                sender._pump(10)
-                local sentBefore = #calls
-                local notice = ERR_CHAT_PLAYER_NOT_FOUND_S:format(calls[#calls].target)
-                harness.equal(lib.Channel.FilterSystemMessage(nil, "CHAT_MSG_SYSTEM", notice), true)
-                lib.Channel.OnSystemMessage(notice)
-                harness.equal(#calls, sentBefore, "the notice triggers no send")
-                harness.clock = harness.clock + 5
-            end
-            harness.equal(countLines(), 1, "250 s of notices: one log line")
-            harness.clock = harness.clock + lib.Channel.OFFLINE_NOTICE_LOG_SECONDS
-            sender.Send({ t = "HELLO" }, "WHISPER", "B-R")
-            sender._pump(10)
-            lib.Channel.OnSystemMessage(ERR_CHAT_PLAYER_NOT_FOUND_S:format(calls[#calls].target))
-            local count, last = countLines()
-            harness.equal(count, 2, "a new line after the interval")
-            harness.truthy(last:find("hiddenSinceLastEntry=49", 1, true), "it counts the skipped notices: " .. tostring(last))
+        end
+        string.match, string.find, string.gsub = guard(savedMatch), guard(savedFind), guard(savedGsub)
+        local ok, errorMessage = pcall(withChat, 0, function()
+            local sender = newChannel(harness, lib, "PShare", "A-R", { ["B-R"] = true })
+            lib.Channel.Initialize(sender)
+            harness.equal(lib.Channel.FilterSystemMessage(nil, "CHAT_MSG_SYSTEM", secret), false, "the line stays visible")
+            lib.Channel.OnSystemMessage(secret)
         end)
-        ERR_CHAT_PLAYER_NOT_FOUND_S = savedFormat
+        string.match, string.find, string.gsub = savedMatch, savedFind, savedGsub
         if not ok then error(errorMessage, 0) end
+        harness.equal(touched, false, "the line is never read")
     end,
 
     ["guild: the roster records who is online; unknown names are nil"] = function(harness)

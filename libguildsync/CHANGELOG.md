@@ -1,5 +1,13 @@
 # Changelog
 
+## MINOR 9 (2026-12-04, ProfessionShare 2.5.2, GuildGames 1.1.1)
+- Removed the "no player named X is currently playing" handling of MINOR 7 (hide the notice after an addon whisper, log
+  it instead): both addons sync on GUILD only and never whisper. It read every system chat line, and a line the client
+  hands over as a secret (combat, instances) raised "attempt to index local 'text' (a secret string value)" (B014 of
+  GuildGames). The library no longer hooks CHAT_MSG_SYSTEM; `Channel.FilterSystemMessage` / `Channel.OnSystemMessage`
+  stay as no-ops for the hooks an older copy added. Gone: `Channel.NotFoundName`, `channel.whisperedAt`,
+  `offlineNotices`, `WHISPER_ERROR_SECONDS`, `OFFLINE_NOTICE_LOG_SECONDS`. Test: `tests/test_channel.lua`.
+
 ## MINOR 8 (2026-12-03, ProfessionShare 2.0.0, GuildGames 1.0.0)
 - Option `guildOnly` (Channel option and Sync environment field, off by default): every request, retry, answer and
   login reply goes on GUILD; requests carry only the canonical name (no `via`, no asked-name copies, no realm

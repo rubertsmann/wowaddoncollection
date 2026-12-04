@@ -8,7 +8,7 @@
 -- The channel's functions are called with a dot (channel.Send(message, "GUILD")), and its state is plain fields
 -- (channel.queue, channel.roster, channel.sync, ...), so an addon can expose the channel as its own module.
 local lib = LibStub("LibGuildSync-1.0")
-local Channel = lib:Module("Channel", 8)
+local Channel = lib:Module("Channel", 9)
 if not Channel then return end
 
 ---@class QueuedChunk
@@ -64,11 +64,6 @@ Channel.HELLO_INTERVAL_SECONDS = 30
 Channel.STALE_BUFFER_SECONDS = 60
 -- a member heard from this recently counts as online even if the (older) roster says otherwise
 Channel.RECENTLY_HEARD_SECONDS = 120
--- the game's "no player named X is currently playing" this soon after an addon whisper to X answers that whisper
-Channel.WHISPER_ERROR_SECONDS = 10
--- such notices are logged at most once per recipient in this interval (a member who logs in and out all the time)
-Channel.OFFLINE_NOTICE_LOG_SECONDS = 300
-
 ---@class ChannelShared
 ---@field tokens number send tokens available to every channel together
 ---@field channels table[] every initialized channel, in Init order
@@ -217,68 +212,14 @@ function Channel.RecipientOffline(channel, target)
     return not (heardAt and lib.Utility.Now() - heardAt < Channel.RECENTLY_HEARD_SECONDS)
 end
 
------------------------------------------------------------------- offline notices
+------------------------------------------------------------------ system chat lines
 
--- A member who logs out seconds after logging in (a bank character) gets addon whispers that were queued meanwhile, and
--- the game answers each with "no player named X is currently playing" in the chat. The send call reports success, and no
--- event says the whisper failed: that chat line is the only answer. It is hidden from the chat frames and logged instead,
--- but only for a name this client whispered in the last WHISPER_ERROR_SECONDS, so the notice for a whisper the player
--- typed to anyone else stays visible.
-
--- the player name in the game's "no player named X" notice, or nil for every other system line
----@param text any
----@return string|nil
-function Channel.NotFoundName(text)
-    local format = ERR_CHAT_PLAYER_NOT_FOUND_S
-    if type(text) ~= "string" or type(format) ~= "string" then return nil end
-    local shared = Channel.shared
-    if shared.notFoundFormat ~= format then
-        local escaped = format:gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0")
-        shared.notFoundFormat, shared.notFoundPattern = format, "^" .. escaped:gsub("%%s", "(.+)", 1) .. "$"
-    end
-    return text:match(shared.notFoundPattern)
-end
-
--- the channels that whispered `playerName` in the last WHISPER_ERROR_SECONDS
----@param playerName string
----@param now integer
----@return table[]
-local function channelsThatWhispered(playerName, now)
-    local found = {}
-    for _, channel in ipairs(Channel.shared.channels) do
-        local whisperedAt = channel.whisperedAt and channel.whisperedAt[playerName]
-        if whisperedAt and now - whisperedAt <= Channel.WHISPER_ERROR_SECONDS then found[#found + 1] = channel end
-    end
-    return found
-end
-
--- Chat filter for CHAT_MSG_SYSTEM (called once per chat frame, so it changes nothing): true hides the line.
+-- An older copy of the library added a CHAT_MSG_SYSTEM chat filter and event frame that call these two through the module
+-- table; both addons sync on GUILD only and never whisper, so there is no notice to hide or log. Kept as no-ops so those
+-- hooks do nothing (and never touch the line, which the client may hand over as a secret).
 ---@return boolean hide
-function Channel.FilterSystemMessage(_, _, text)
-    local playerName = Channel.NotFoundName(text)
-    if not playerName then return false end
-    return #channelsThatWhispered(playerName, lib.Utility.Now()) > 0
-end
-
--- CHAT_MSG_SYSTEM, once per line: a notice that answers our whisper goes to the debug log of every channel that sent one,
--- once per recipient and OFFLINE_NOTICE_LOG_SECONDS with the number of notices hidden since. Nothing is sent in reply.
----@param text any
-function Channel.OnSystemMessage(text)
-    local playerName = Channel.NotFoundName(text)
-    if not playerName then return end
-    local now = lib.Utility.Now()
-    for _, channel in ipairs(channelsThatWhispered(playerName, now)) do
-        channel.offlineNotices = channel.offlineNotices or {}
-        local notice = channel.offlineNotices[playerName]
-        if notice and now - notice.loggedAt < Channel.OFFLINE_NOTICE_LOG_SECONDS then
-            notice.hidden = notice.hidden + 1
-        else
-            channel.options.log.Debug("communication.send", "an addon whisper reached a member who had gone offline; the game's notice was hidden",
-                { target = playerName, hiddenSinceLastEntry = notice and notice.hidden or 0 })
-            channel.offlineNotices[playerName] = { loggedAt = now, hidden = 0 }
-        end
-    end
-end
+function Channel.FilterSystemMessage() return false end
+function Channel.OnSystemMessage() end
 
 -- Refills the shared token bucket for `elapsedSeconds`.
 ---@param elapsedSeconds number
@@ -307,13 +248,6 @@ function Channel.SendChunk(channel, queuedChunk)
         else
             traceEntry.st, traceEntry.why = "failed", reason
         end
-    end
-    if delivered and queuedChunk.channel == "WHISPER" then
-        -- a channel built by an older copy of the library has no such table
-        channel.whisperedAt = channel.whisperedAt or {}
-        local now = lib.Utility.Now()
-        channel.whisperedAt[resolvedTarget] = now
-        channel.whisperedAt[queuedChunk.target] = now
     end
     if not delivered then
         channel.sendFailures = channel.sendFailures + 1
@@ -879,16 +813,6 @@ function Channel.Initialize(channel)
     if not shared.ticker and C_Timer and C_Timer.NewTicker then
         shared.ticker = C_Timer.NewTicker(60, function() Channel.EveryMinute() end)
     end
-    -- both call through the module table, so an upgraded copy's code runs
-    if not shared.systemFilterAdded and ChatFrame_AddMessageEventFilter then
-        shared.systemFilterAdded = true
-        ChatFrame_AddMessageEventFilter("CHAT_MSG_SYSTEM", function(...) return Channel.FilterSystemMessage(...) end)
-    end
-    if not shared.systemFrame and CreateFrame then
-        shared.systemFrame = CreateFrame("Frame")
-        shared.systemFrame:RegisterEvent("CHAT_MSG_SYSTEM")
-        shared.systemFrame:SetScript("OnEvent", function(_, _, text) Channel.OnSystemMessage(text) end)
-    end
 end
 
 -- A channel for one addon prefix. Every function is bound to the channel and called with a dot.
@@ -898,7 +822,7 @@ function Channel.New(options)
     local channel = { options = options, active = false, ready = false, queue = {}, buffers = {}, lastHello = 0, helloDueAt = nil,
         messageCounter = 0, salt = 0, roster = {}, hints = lib.Guard.NewHints(), rejected = 0, chunksSent = 0, chunksReceived = 0,
         sendFailures = 0, identityWarned = false, canonicalNameVersion = nil, lastEcho = nil, sync = nil, seen = {},
-        lastRejectionTraced = {}, peerVersions = {}, lastHeardAt = {}, whisperedAt = {}, offlineNotices = {}, InterpretResult = Channel.InterpretResult }
+        lastRejectionTraced = {}, peerVersions = {}, lastHeardAt = {}, InterpretResult = Channel.InterpretResult }
     function channel.VersionTag() return Channel.VersionTag(channel) end
     function channel.PeerVersions() return Channel.PeerVersions(channel) end
     function channel.Me() return options.me() end

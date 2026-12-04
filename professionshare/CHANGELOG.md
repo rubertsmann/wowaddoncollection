@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.5.2 (2026-12-04, protocol 3.2, schema 9, LibGuildSync MINOR 9)
+- Fixed (B014 of GuildGames): no more Lua error "a secret string value" from the guild sync library when a system chat line arrives in combat or an instance; the unused handling of "No player named ... is currently playing" is gone (LibGuildSync MINOR 8 -> 9).
+
 Until 0.7.3 the addon was called **TalentShare**; the entries below that version keep the old name.
 
 ## 2.5.1 (2026-12-04, protocol 3.2, schema 9, LibGuildSync MINOR 8)

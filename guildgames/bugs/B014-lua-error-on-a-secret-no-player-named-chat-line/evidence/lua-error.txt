@@ -1,0 +1,10 @@
+Message: ...face/AddOns/GuildGames/Libs/LibGuildSync/Channel.lua:239: attempt to index local 'text' (a secret string value, while execution tainted by 'GuildGames')
+Count: 1
+Stack:
+[Interface/AddOns/GuildGames/Libs/LibGuildSync/Channel.lua]:239: in function 'NotFoundName'
+[Interface/AddOns/GuildGames/Libs/LibGuildSync/Channel.lua]:267: in function 'OnSystemMessage'
+[Interface/AddOns/GuildGames/Libs/LibGuildSync/Channel.lua]:890: in function <...face/AddOns/GuildGames/Libs/LibGuildSync/Channel.lua:890>
+Locals:
+text=<secret string>
+format="Momentan ist kein Spieler mit dem Namen '%s' online."   (deDE client)
+Channel.LIBRARY_MINOR=8

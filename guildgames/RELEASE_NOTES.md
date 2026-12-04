@@ -1,3 +1,8 @@
+# GuildGames 1.1.1
+
+Fixes a Lua error ("a secret string value") that could pop up in combat or in a dungeon when the game printed a system
+message in chat. The addon no longer looks at system chat messages at all. Updating is recommended.
+
 # GuildGames 1.1.0
 
 Gold is now AzeCoin: one simple number, shown with a coin icon. Your old balance carries over (1 gold = 1 AzeCoin), and

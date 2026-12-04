@@ -1,3 +1,8 @@
+# ProfessionShare 2.5.2
+
+Fixes a Lua error ("a secret string value") that could pop up in combat or in a dungeon when the game printed a system
+message in chat. The addon no longer looks at system chat messages at all. Updating is recommended.
+
 # ProfessionShare 2.5.1
 
 Updating the addon no longer forgets your guild's data. Until now, every new version threw away the recipes, recipe
