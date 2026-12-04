@@ -1,3 +1,19 @@
+# ProfessionShare 2.5.0
+
+With Auctionator installed, the Recipes table can now show what crafting costs and what it earns. Four new columns
+show, for one craft: Craft cost (the materials at their auction house price, or the vendor price when there is none),
+Best cost (each material either bought or crafted from its own materials, whichever is cheaper, as deep as your
+guild's recipes go), and Flip and Best flip (the crafted item's auction house price minus each cost, green for a
+profit, red for a loss). Click a column title to sort, for example by Best flip to find the most profitable crafts.
+
+What you already have in your bags and bank is not counted: the columns show market prices only. The auction house
+cut is not subtracted, and recipes that make several items at once show too little profit.
+
+You can switch all of this off in the settings (/ps options, Recipe list, "Craft prices in the Recipes table"); the
+columns then disappear and nothing is calculated. Each column can also be hidden on its own.
+
+Updating is optional; this version works with all others.
+
 # ProfessionShare 2.4.0
 
 Sharing is now your choice. The first time you open the ProfessionShare window, it asks whether you want to share your

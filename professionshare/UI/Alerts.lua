@@ -552,6 +552,11 @@ local function buildOptionsPanel()
     ------------------------------------------------ Recipe list
     addSection(Text["Recipe list"], Text["Columns shown in the Recipes table. Click a column title in the window to sort by it."])
     local RecipeTable = addon.RecipeTable
+    if RecipeTable.AuctionPricesAvailable() then
+        addCheck(Text["Craft prices in the Recipes table"], function() return RecipeTable.CraftPricesSetting(interfaceSettings()) end,
+            function(value) RecipeTable.SetCraftPrices(interfaceSettings(), value); addon.UI.Refresh() end,
+            Text["Adds the columns Craft cost (the mats of one craft at their AH price, else the vendor price), Best cost (each mat bought or crafted from its own mats, whichever is cheaper), Flip and Best flip (AH price of the item minus that cost). What you hold is not counted. Off: nothing is worked out and the columns are gone."])
+    end
     local gridTop = nextTop
     for columnIndex, columnKey in ipairs(RecipeTable.OPTIONAL_KEYS) do
         local columnButton = CreateFrame("CheckButton", nil, content, "UICheckButtonTemplate")
@@ -565,7 +570,11 @@ local function buildOptionsPanel()
             RecipeTable.SetColumn(interfaceSettings(), columnKey, self:GetChecked() and true or false)
             addon.UI.Refresh()
         end)
-        refreshers[#refreshers + 1] = function() columnButton:SetChecked(RecipeTable.ColumnShown(interfaceSettings(), columnKey)) end
+        refreshers[#refreshers + 1] = function()
+            local available = RecipeTable.Available(interfaceSettings(), columnKey)   -- craft price columns only with their option
+            columnButton:SetShown(available); labelText:SetShown(available)
+            columnButton:SetChecked(RecipeTable.ColumnShown(interfaceSettings(), columnKey))
+        end
     end
     nextTop = gridTop - math.ceil(#RecipeTable.OPTIONAL_KEYS / 2) * 28 - 6
     local sortLabelText = content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -580,7 +589,7 @@ local function buildOptionsPanel()
     end
     sortKeyButton:SetScript("OnClick", function()
         local recipeSort = RecipeTable.GetSort(interfaceSettings())
-        local nextKey = nextChoice(RecipeTable.SortKeys(), recipeSort.key)
+        local nextKey = nextChoice(RecipeTable.SortKeys(interfaceSettings()), recipeSort.key)
         RecipeTable.SetSort(interfaceSettings(), nextKey, RecipeTable.Column(nextKey).numeric)   -- numbers highest first, text A-Z
         refreshPanel(); addon.UI.Refresh()
     end)

@@ -2,6 +2,13 @@
 
 Until 0.7.3 the addon was called **TalentShare**; the entries below that version keep the old name.
 
+## 2.5.0 (2026-12-04, protocol 3.2, schema 9, LibGuildSync MINOR 8)
+- **Craft cost and flip columns** (feature 075, UI only; protocol and schema unchanged): with Auctionator the Recipes
+  table shows Craft cost (mats of one craft at AH price, else vendor price), Best cost (each mat bought or crafted
+  from its own mats, whichever is cheaper), Flip and Best flip (item AH price minus each cost). Held items are not
+  counted. New option "Craft prices in the Recipes table" (on by default): off, nothing is worked out and the columns
+  are gone.
+
 ## 2.4.0 (2026-12-04, protocol 3.2, schema 9, LibGuildSync MINOR 8)
 - **Opt-in sharing and Privacy settings** (feature 074; protocol and schema unchanged): on the first window open a
   question asks "share my data" or "only read" (sharing asks once more to confirm that shared data cannot be deleted).

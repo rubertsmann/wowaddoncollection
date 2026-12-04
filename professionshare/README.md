@@ -41,6 +41,10 @@ shared crafting-order board.
   **Auctionator**, each line shows what the missing part costs, the hover compares "Buy" with "From its reagents", and
   under the list icon rows show what your choice costs, the reagents' value, the item's value and the difference
   (hover one for what it means). The table has **AH price** and **Vendor price** columns for the crafted item.
+* **Craft cost and flip** – with **Auctionator**, the Recipes table also shows for one craft: **Craft cost** (the mats at
+  their AH price, else the vendor price), **Best cost** (each mat bought or crafted from its own mats, whichever is
+  cheaper), and **Flip** / **Best flip** (the item's AH price minus that cost, green + or red -). What you hold is not
+  counted. Switch it all off in `/ps options` > Recipe list > "Craft prices in the Recipes table".
 * Hover a recipe icon in any list to see the recipe; click it to whisper the crafter/requester with the link typed in.
 * **Notifications** – new orders for your professions (and claims/completions of your own orders) show as a number on the
   minimap button, plus a sound and a chat line; screen message and taskbar flash optional. `/ps options` to configure;

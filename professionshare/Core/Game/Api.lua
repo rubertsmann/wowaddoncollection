@@ -534,6 +534,18 @@ function Api.AuctionPrice(itemID)
     return nil
 end
 
+-- What a merchant asks for one item, as Auctionator stored it when a merchant window showed the item; nil when unknown.
+---@param itemID integer
+---@return integer|nil copper
+function Api.VendorPrice(itemID)
+    local auctionator = type(Auctionator) == "table" and Auctionator.API
+    local api = type(auctionator) == "table" and auctionator.v1
+    if type(api) ~= "table" or type(api.GetVendorPriceByItemID) ~= "function" or type(itemID) ~= "number" then return nil end
+    local ok, price = pcall(api.GetVendorPriceByItemID, addonName, itemID)
+    if ok and type(price) == "number" and price > 0 and price < 2 ^ 40 then return math.floor(price) end
+    return nil
+end
+
 -- Auctionator's price API is there (the compose view then shows prices).
 ---@return boolean
 function Api.HasAuctionPrices()

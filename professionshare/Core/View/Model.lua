@@ -282,6 +282,7 @@ end
 ---@field text? fun(itemID: integer): string|nil effect/tooltip text
 ---@field itemDetails? fun(itemID: integer): integer|nil, integer|nil, integer|nil, integer|nil quality, item level, required level, vendor price
 ---@field auctionPrice? fun(itemID: integer): integer|nil the crafted item's auction price in copper (Auctionator)
+---@field matPrice? fun(itemID: integer): integer|nil, integer|nil a mat's AH and vendor price in copper; given = craft costs are worked out
 ---@field effect? fun(recipeID: integer): string|nil effect text of a recipe without an item, e.g. an enchant
 
 ---@class RecipeRow
@@ -300,19 +301,31 @@ end
 ---@field requiredLevel integer|nil
 ---@field vendorPrice integer|nil copper a vendor pays for one crafted item
 ---@field auctionPrice integer|nil copper: one crafted item at the auction house (Auctionator)
+---@field craftCost integer|nil copper: the recipe's mats for one craft at their buy price
+---@field bestCost integer|nil copper: the mats for one craft, each bought or crafted, whichever is cheaper
+---@field flip integer|nil copper: auctionPrice - craftCost
+---@field bestFlip integer|nil copper: auctionPrice - bestCost
 ---@field skill integer|nil profession skill the recipe needs
 ---@field learned boolean false: nobody in scope knows it (a "Not learned" row)
 
--- Fills the item columns of a row from its crafted item (quality, levels, vendor and auction price).
+-- Fills the item columns of a row from its crafted item (quality, levels, vendor and auction price) and, with `costs`,
+-- the craft costs and flips.
 ---@param recipeRow RecipeRow
 ---@param catalogEntry CatalogEntry|nil
 ---@param lookups RecipeLookups
-local function fillItemColumns(recipeRow, catalogEntry, lookups)
+---@param costs? CraftCosts
+local function fillItemColumns(recipeRow, catalogEntry, lookups, costs)
     if lookups.itemDetails and catalogEntry and catalogEntry.produces then
         recipeRow.quality, recipeRow.itemLevel, recipeRow.requiredLevel, recipeRow.vendorPrice = lookups.itemDetails(catalogEntry.produces)
     end
     if lookups.auctionPrice and catalogEntry and catalogEntry.produces then
         recipeRow.auctionPrice = lookups.auctionPrice(catalogEntry.produces)
+    end
+    if costs then
+        recipeRow.craftCost, recipeRow.bestCost = costs.plain(recipeRow.recipeID), costs.best(recipeRow.recipeID)
+        local itemPrice = recipeRow.auctionPrice
+        recipeRow.flip = itemPrice and recipeRow.craftCost and itemPrice - recipeRow.craftCost or nil
+        recipeRow.bestFlip = itemPrice and recipeRow.bestCost and itemPrice - recipeRow.bestCost or nil
     end
 end
 
@@ -324,7 +337,8 @@ end
 ---@param lookups RecipeLookups
 ---@param rowByRecipe table<integer, RecipeRow>
 ---@param recipeRows RecipeRow[]
-local function addNotLearnedRows(store, state, lookups, rowByRecipe, recipeRows)
+---@param costs? CraftCosts
+local function addNotLearnedRows(store, state, lookups, rowByRecipe, recipeRows, costs)
     local RecipeIndex, Discovery = addon.RecipeIndex, addon.Discovery
     if not RecipeIndex or not Discovery then return end
     local myProfessions
@@ -347,7 +361,7 @@ local function addNotLearnedRows(store, state, lookups, rowByRecipe, recipeRows)
                 learned = false, skill = skillToLearn[recipeID] }
             recipeRow.category, recipeRow.group = recipeCategory(store, recipeID, lookups.class)
             recipeRow.categoryLabel = lookups.label and lookups.label(recipeRow.category) or ""
-            fillItemColumns(recipeRow, catalogEntry, lookups)
+            fillItemColumns(recipeRow, catalogEntry, lookups, costs)
             rowByRecipe[recipeID] = recipeRow
             recipeRows[#recipeRows + 1] = recipeRow
         end
@@ -366,6 +380,7 @@ function Model.BuildRecipeRows(store, state, itemNameFunction, lookups)
     local searchWords = Model.SearchWords(state.text)
     local selectedCategories = type(state.categories) == "table" and next(state.categories) and state.categories or nil
     local rowByRecipe, recipeRows = {}, {}
+    local costs = lookups.matPrice and Model.CraftCosts(store, lookups.matPrice) or nil
     for _, characterRecord in pairs(store.db.chars) do
         for professionKey, profession in pairs(characterRecord.professions or {}) do
             local canonicalKey = addon.Names.ProfessionKey(professionKey, profession)
@@ -381,7 +396,7 @@ function Model.BuildRecipeRows(store, state, itemNameFunction, lookups)
                             recipeRow.category, recipeRow.group = recipeCategory(store, recipeID, lookups.class)
                             recipeRow.categoryLabel = lookups.label and lookups.label(recipeRow.category) or ""
                             recipeRow.skill = catalogEntry and catalogEntry.minSkill
-                            fillItemColumns(recipeRow, catalogEntry, lookups)
+                            fillItemColumns(recipeRow, catalogEntry, lookups, costs)
                             rowByRecipe[recipeID] = recipeRow
                             recipeRows[#recipeRows + 1] = recipeRow
                         end
@@ -391,7 +406,7 @@ function Model.BuildRecipeRows(store, state, itemNameFunction, lookups)
             end
         end
     end
-    if state.notLearned then addNotLearnedRows(store, state, lookups, rowByRecipe, recipeRows) end
+    if state.notLearned then addNotLearnedRows(store, state, lookups, rowByRecipe, recipeRows, costs) end
     local keptRows = {}
     for _, recipeRow in ipairs(recipeRows) do
         local keep = not selectedCategories or selectedCategories[recipeRow.category] == true
@@ -1156,6 +1171,14 @@ function Model.MoneyText(copper)
     return table.concat(parts, " ")
 end
 
+-- "+1g 2s" in green from 0 up, "-3s" in red below 0
+---@param copper integer
+---@return string
+function Model.SignedMoneyText(copper)
+    copper = math.floor(tonumber(copper) or 0)
+    return (copper >= 0 and "|cff33ff33+" or "|cffff5555-") .. Model.MoneyText(math.abs(copper)) .. "|r"
+end
+
 -- The three sections of the compose window from the entries and the selection. With `priceOf` (copper per item, nil
 -- without a price) every line gets `value`: what goes into the mail for "Items to send" lines, what the order needs
 -- for the others; the view sums the mail's value.
@@ -1347,6 +1370,110 @@ function Model.ReagentTree(store, recipeID, quantity, opened, options)
         tree.itemValue = itemPrice and itemPrice * quantity or nil
     end
     return tree
+end
+
+------------------------------------------------------------------ craft costs (Recipes table)
+
+local MAX_REAGENT_COUNT = 1000
+
+-- A recipe's reagents when every one has an item id and a whole count in 1..MAX_REAGENT_COUNT, else nil (catalog
+-- entries come from peers).
+---@param catalogEntry CatalogEntry|nil
+---@return { itemID: integer, count: integer }[]|nil
+local function pricedReagents(catalogEntry)
+    local reagents = catalogEntry and catalogEntry.reagents
+    if type(reagents) ~= "table" or #reagents == 0 then return nil end
+    for _, reagent in ipairs(reagents) do
+        local count = type(reagent) == "table" and reagent.count
+        if type(reagent) ~= "table" or type(reagent.itemID) ~= "number" or type(count) ~= "number"
+            or count < 1 or count > MAX_REAGENT_COUNT or count ~= math.floor(count) then
+            return nil
+        end
+    end
+    return reagents
+end
+
+---@class CraftCosts
+---@field plain fun(recipeID: integer): integer|nil copper: the mats of one craft at their buy price (AH, else vendor)
+---@field best fun(recipeID: integer): integer|nil copper: the mats of one craft, each at its cheapest way to get it
+---@field bestItem fun(itemID: integer): integer|nil copper: the cheapest way to get one item
+
+-- Craft costs for one table refresh; held items never count. `matPrice(itemID)` gives the AH and the vendor price.
+-- Every price is asked once and every item's best cost worked out once (cached), whatever the number of recipes.
+-- best: the cheapest of buying (AH or vendor) and of every guild catalog recipe that makes the item, each of its mats
+-- again at its best, at most COMPOSE_MAX_DEPTH levels below the recipe. An item already being worked out higher up (a
+-- loop, or a recipe that uses its own item) and an item at the depth limit count with their buy price only. A cached
+-- value may come from such a cut-short path: it is then higher than the true best, never lower than a real way.
+---@param store table
+---@param matPrice fun(itemID: integer): integer|nil, integer|nil
+---@return CraftCosts
+function Model.CraftCosts(store, matPrice)
+    local index = producerIndex(store)
+    local ahPrices, vendorPrices, bestOf, inProgress = {}, {}, {}, {}
+    local function pricesOf(itemID)
+        if ahPrices[itemID] == nil then
+            local ah, vendor = matPrice(itemID)
+            ahPrices[itemID] = type(ah) == "number" and ah or false
+            vendorPrices[itemID] = type(vendor) == "number" and vendor or false
+        end
+        return ahPrices[itemID] or nil, vendorPrices[itemID] or nil
+    end
+    local function plainPrice(itemID)
+        local ah, vendor = pricesOf(itemID)
+        return ah or vendor
+    end
+    local function buyPrice(itemID)
+        local ah, vendor = pricesOf(itemID)
+        if ah and vendor then return math.min(ah, vendor) end
+        return ah or vendor
+    end
+    local bestItem
+    local function recipeBest(catalogEntry, depth)
+        local reagents = pricedReagents(catalogEntry)
+        if not reagents then return nil end
+        local total = 0
+        for _, reagent in ipairs(reagents) do
+            local unit = bestItem(reagent.itemID, depth)
+            if not unit then return nil end
+            total = total + unit * reagent.count
+        end
+        return total
+    end
+    bestItem = function(itemID, depth)
+        if bestOf[itemID] ~= nil then return bestOf[itemID] or nil end
+        if inProgress[itemID] or depth >= COMPOSE_MAX_DEPTH then return buyPrice(itemID) end
+        inProgress[itemID] = true
+        local best = buyPrice(itemID)
+        for _, recipeID in ipairs(index[itemID] or {}) do
+            local crafted = recipeBest(store.GetRecipe(recipeID), depth + 1)
+            if crafted and (not best or crafted < best) then best = crafted end
+        end
+        inProgress[itemID] = nil
+        bestOf[itemID] = best or false
+        return best
+    end
+    local costs = {}
+    function costs.plain(recipeID)
+        local reagents = pricedReagents(recipeDetails(store, recipeID))
+        if not reagents then return nil end
+        local total = 0
+        for _, reagent in ipairs(reagents) do
+            local unit = plainPrice(reagent.itemID)
+            if not unit then return nil end
+            total = total + unit * reagent.count
+        end
+        return total
+    end
+    function costs.best(recipeID)
+        local catalogEntry = recipeDetails(store, recipeID)
+        local produces = catalogEntry and type(catalogEntry.produces) == "number" and catalogEntry.produces or nil
+        if produces then inProgress[produces] = true end
+        local total = recipeBest(catalogEntry, 1)
+        if produces then inProgress[produces] = nil end
+        return total
+    end
+    function costs.bestItem(itemID) return type(itemID) == "number" and bestItem(itemID, 0) or nil end
+    return costs
 end
 
 ------------------------------------------------------------------ recipe items board

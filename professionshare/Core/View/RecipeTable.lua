@@ -10,13 +10,42 @@ addon.RecipeTable = RecipeTable
 
 local Text = addon.Text
 
----@alias RecipeColumnKey "name"|"itemLevel"|"requiredLevel"|"profession"|"skill"|"category"|"auctionPrice"|"vendorPrice"
+---@alias RecipeColumnKey "name"|"itemLevel"|"requiredLevel"|"profession"|"skill"|"category"|"auctionPrice"|"vendorPrice"|"craftCost"|"bestCost"|"flip"|"bestFlip"
 ---@alias RecipeColumn TableColumn
 ---@alias RecipeSort TableSort
 ---@alias RecipeCell TableCell
 
+-- Auctionator's prices can be read (Api loads after this file; tests replace it)
+---@return boolean
+function RecipeTable.AuctionPricesAvailable()
+    return addon.Api ~= nil and addon.Api.HasAuctionPrices() == true
+end
+
+-- The craft price option (`ui.craftPrices`, account-wide, on unless switched off) and Auctionator prices: only then are
+-- craft costs worked out and their columns in the table.
+---@param interfaceSettings table|nil
+---@return boolean
+function RecipeTable.CraftPricesOn(interfaceSettings)
+    if not RecipeTable.AuctionPricesAvailable() then return false end
+    return not (type(interfaceSettings) == "table" and interfaceSettings.craftPrices == false)
+end
+
+---@param interfaceSettings table|nil
+---@return boolean the option as stored (on unless switched off), whether Auctionator is there or not
+function RecipeTable.CraftPricesSetting(interfaceSettings)
+    return not (type(interfaceSettings) == "table" and interfaceSettings.craftPrices == false)
+end
+
+---@param interfaceSettings table|nil
+---@param on boolean
+function RecipeTable.SetCraftPrices(interfaceSettings, on)
+    if type(interfaceSettings) ~= "table" then return end
+    if on then interfaceSettings.craftPrices = nil else interfaceSettings.craftPrices = false end
+end
+
 -- columns, settings, layout and sort come from ColumnTable; "name" is always shown, the others are optional
 do
+    local function craftPrices(interfaceSettings) return RecipeTable.CraftPricesOn(interfaceSettings) end
     local definition = addon.ColumnTable.New({
         columns = {
             { key = "name", width = nil, numeric = false, justify = "LEFT", field = "name", label = function() return Text["Name"] end },
@@ -27,6 +56,10 @@ do
             { key = "category", width = 104, numeric = false, justify = "LEFT", field = "categoryLabel", label = function() return Text["Category"] end },
             { key = "auctionPrice", width = 80, numeric = true, justify = "RIGHT", field = "auctionPrice", label = function() return Text["AH price"] end },
             { key = "vendorPrice", width = 72, numeric = true, justify = "RIGHT", field = "vendorPrice", label = function() return Text["Vendor price"] end },
+            { key = "craftCost", width = 80, numeric = true, justify = "RIGHT", field = "craftCost", label = function() return Text["Craft cost"] end, available = craftPrices },
+            { key = "bestCost", width = 80, numeric = true, justify = "RIGHT", field = "bestCost", label = function() return Text["Best cost"] end, available = craftPrices },
+            { key = "flip", width = 84, numeric = true, justify = "RIGHT", field = "flip", label = function() return Text["Flip"] end, available = craftPrices },
+            { key = "bestFlip", width = 84, numeric = true, justify = "RIGHT", field = "bestFlip", label = function() return Text["Best flip"] end, available = craftPrices },
         },
         columnsSetting = "recipeColumns", sortSetting = "recipeSort",
         defaultSort = { key = "itemLevel", descending = true }, idField = "recipeID",

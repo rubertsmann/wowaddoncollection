@@ -51,3 +51,4 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 072 | Guild profession levels table | done | 2.3.0 (UI only; protocol and schema unchanged) | - | [072-guild-profession-levels-table](072-guild-profession-levels-table/spec.md) |
 | 073 | Trainers table | done | 2.3.0 (UI only; protocol and schema unchanged; bug B012 fixed before release) | - | [073-trainers-table](073-trainers-table/spec.md) |
 | 074 | Opt-in data sharing and privacy settings | verifying | 2.4.0 (protocol and schema unchanged; in-game rows partly open) | - | [074-opt-in-data-sharing-and-privacy-settings](074-opt-in-data-sharing-and-privacy-settings/spec.md) |
+| 075 | Craft cost and flip columns | verifying | 2.5.0 (UI only; protocol and schema unchanged) | - | [075-craft-cost-and-flip-columns](075-craft-cost-and-flip-columns/spec.md) |

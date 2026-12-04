@@ -16,6 +16,7 @@ addon.ColumnTable = ColumnTable
 ---@field field string the row field the column shows and sorts by
 ---@field label fun(): string the column title in the viewer's language
 ---@field hidden? boolean hidden until the player turns it on
+---@field available? fun(interfaceSettings: table|nil): boolean false: the column is not in the table, not offered and not a sort key
 
 ---@class TableSort
 ---@field key string
@@ -71,13 +72,34 @@ function ColumnTable.New(definition)
         return column and column.label() or tostring(columnKey)
     end
 
+    -- the column exists and its `available` check (if any) passes
+    ---@param interfaceSettings table|nil
+    ---@param columnKey any
+    ---@return boolean
+    function columnTable.Available(interfaceSettings, columnKey)
+        local column = columnByKey[columnKey]
+        if not column then return false end
+        return column.available == nil or column.available(interfaceSettings) == true
+    end
+
+    -- the optional columns the player can switch on and off now, in display order
+    ---@param interfaceSettings table|nil
+    ---@return string[]
+    function columnTable.MenuKeys(interfaceSettings)
+        local menuKeys = {}
+        for _, columnKey in ipairs(columnTable.OPTIONAL_KEYS) do
+            if columnTable.Available(interfaceSettings, columnKey) then menuKeys[#menuKeys + 1] = columnKey end
+        end
+        return menuKeys
+    end
+
     ---@param interfaceSettings table|nil
     ---@param columnKey string
     ---@return boolean
     function columnTable.ColumnShown(interfaceSettings, columnKey)
         if columnKey == nameKey then return true end
         local column = columnByKey[columnKey]
-        if not column then return false end
+        if not column or not columnTable.Available(interfaceSettings, columnKey) then return false end
         local storedColumns = type(interfaceSettings) == "table" and type(interfaceSettings[definition.columnsSetting]) == "table"
             and interfaceSettings[definition.columnsSetting] or nil
         local storedValue = storedColumns and storedColumns[columnKey]
@@ -110,7 +132,7 @@ function ColumnTable.New(definition)
     function columnTable.GetSort(interfaceSettings)
         local storedSort = type(interfaceSettings) == "table" and type(interfaceSettings[definition.sortSetting]) == "table"
             and interfaceSettings[definition.sortSetting] or nil
-        if not storedSort or not columnByKey[storedSort.key] or type(storedSort.descending) ~= "boolean" then
+        if not storedSort or not columnTable.Available(interfaceSettings, storedSort.key) or type(storedSort.descending) ~= "boolean" then
             return { key = definition.defaultSort.key, descending = definition.defaultSort.descending }
         end
         return { key = storedSort.key, descending = storedSort.descending }
@@ -135,11 +157,14 @@ function ColumnTable.New(definition)
         else columnTable.SetSort(interfaceSettings, columnKey, column.numeric) end
     end
 
-    -- the sortable keys in the order the options panel cycles through them
+    -- the sortable keys in the order the options panel cycles through them (available columns only)
+    ---@param interfaceSettings? table|nil
     ---@return string[]
-    function columnTable.SortKeys()
+    function columnTable.SortKeys(interfaceSettings)
         local sortKeys = {}
-        for _, column in ipairs(definition.columns) do sortKeys[#sortKeys + 1] = column.key end
+        for _, column in ipairs(definition.columns) do
+            if columnTable.Available(interfaceSettings, column.key) then sortKeys[#sortKeys + 1] = column.key end
+        end
         return sortKeys
     end
 

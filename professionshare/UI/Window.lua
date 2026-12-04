@@ -149,6 +149,11 @@ local itemLookups = {
     auctionPrice = function(itemID) return addon.Api.AuctionPrice(itemID) end, -- nil without Auctionator
     effect = function(recipeID) return recipeEffectText(recipeID) end,          -- enchant effect text (search)
 }
+-- the same with craft costs (only while the craft price option is on and Auctionator is loaded)
+---@type RecipeLookups
+local craftPriceLookups = setmetatable({
+    matPrice = function(itemID) return addon.Api.AuctionPrice(itemID), addon.Api.VendorPrice(itemID) end,
+}, { __index = itemLookups })
 ---@type RecipeCell[] the Recipes table's current column positions
 local recipeCells = {}
 ---@type boolean item data arrived since the last Recipes redraw (redrawn debounced by the tab's OnUpdate)
@@ -350,7 +355,8 @@ local function refreshRecipes()
     local shownOptionCount = (windowState.mineOnly and 1 or 0) + (windowState.notLearned and 1 or 0)
     setDropdownText(mainFrame.showButton, shownOptionCount > 0
         and Format(Text["Show ({n})"], { n = shownOptionCount }) or Text["Show"])
-    local recipeRows = addon.Model.BuildRecipeRows(addon.Store, filter, addon.Api.ItemName, itemLookups)
+    local lookups = addon.RecipeTable.CraftPricesOn(interfaceSettings()) and craftPriceLookups or itemLookups
+    local recipeRows = addon.Model.BuildRecipeRows(addon.Store, filter, addon.Api.ItemName, lookups)
     RecipeTable.Sort(recipeRows, RecipeTable.GetSort(interfaceSettings()))
     itemInfoArrived = false
     recipeList:UpdateLayout()   -- the column choice may have changed in the options (and with it the table width)
@@ -422,7 +428,7 @@ refreshReagentTree = function(recipeID)
         if tree.itemValue then shownRows.item = addon.Model.MoneyText(tree.itemValue) end
         if tree.reagentValue and tree.itemValue then
             local difference = tree.itemValue - tree.reagentValue
-            shownRows.difference = (difference >= 0 and "|cff33ff33+" or "|cffff5555-") .. addon.Model.MoneyText(math.abs(difference)) .. "|r"
+            shownRows.difference = addon.Model.SignedMoneyText(difference)
             detailPanel.costRows.difference.icon:SetTexture(difference >= 0 and COST_ICONS.gain or COST_ICONS.loss)
         end
         detailPanel.costRows.buy.unpriced = tree.unpriced
@@ -1576,6 +1582,7 @@ local function buildRecipesTab(recipesTab)
     end)
     mainFrame.recipeHeader = recipeHeader
     local function numberText(value) return value and tostring(value) or "" end
+    local function flipText(copper) return copper and addon.Model.SignedMoneyText(copper) or "" end
     recipeList = createScrollList(recipesTab, Table.CreateTableRow, function(row, recipeRow)
         Table.LayoutRow(row, recipeCells)
         row.icon:SetTexture(recipeRow.icon or QUESTION_MARK_ICON)
@@ -1592,6 +1599,10 @@ local function buildRecipesTab(recipesTab)
         Table.SetCell(row, "category", "|cffaaaaaa" .. addon.Utility.Escape(recipeRow.categoryLabel or "") .. "|r")
         Table.SetCell(row, "auctionPrice", recipeRow.auctionPrice and addon.Model.MoneyText(recipeRow.auctionPrice) or "")
         Table.SetCell(row, "vendorPrice", recipeRow.vendorPrice and addon.Model.MoneyText(recipeRow.vendorPrice) or "")
+        Table.SetCell(row, "craftCost", recipeRow.craftCost and addon.Model.MoneyText(recipeRow.craftCost) or "")
+        Table.SetCell(row, "bestCost", recipeRow.bestCost and addon.Model.MoneyText(recipeRow.bestCost) or "")
+        Table.SetCell(row, "flip", flipText(recipeRow.flip))
+        Table.SetCell(row, "bestFlip", flipText(recipeRow.bestFlip))
         row.selectionHighlight:SetShown(recipeRow.recipeID == windowState.selectedRecipe)
         row:SetScript("OnClick", function()
             windowState.selectedRecipe = recipeRow.recipeID
