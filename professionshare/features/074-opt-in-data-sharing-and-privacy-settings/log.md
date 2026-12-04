@@ -30,7 +30,7 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 ## 2026-12-04 11:05 | VERIFY | In-game report "cannot see the data" checked
 - Did: read the dev SavedVariables (ProfessionShare-Dev.lua, written 11:00) and its backup, and the live ProfessionShare.lua
 - Result: not caused by 074. The dev DB has only ever held my own character (the backup from before the session too), because the dev build syncs only with other dev clients (prefix PShareDev) and none are online. The live DB holds 8 members. The log shows the question answered "only read" at 10:46:25, then the switch true/false/true at 10:47, with no errors.
-- Evidence: dev db chars(1) "Drakk Nuk" now and in .bak; log lines privacy.share 10:46:25-10:47:47; live db chars(8)
+- Evidence: dev db chars(1), only my own character, now and in .bak; log lines privacy.share 10:46:25-10:47:47; live db chars(8)
 - Next: implement the send-path audit fixes
 
 ## 2026-12-04 11:15 | BUILD | Send-path audit fixes (T6)
