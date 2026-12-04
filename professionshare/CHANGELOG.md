@@ -2,6 +2,13 @@
 
 Until 0.7.3 the addon was called **TalentShare**; the entries below that version keep the old name.
 
+## 2.5.1 (2026-12-04, protocol 3.2, schema 9, LibGuildSync MINOR 8)
+- Fixed (B013): an update no longer drops the guild data other members sent. Since 0.4.2 every version change dropped
+  it, and it came back only from members online with a compatible build (not from 1.x members after the 2.0 cut, nor
+  from members who have not chosen to share since 2.4.0). Now it is dropped only when `Store.PEER_DATA_EPOCH` is raised
+  (stored `peerEpoch`; a save without it counts as current, so this update keeps the data too). Protocol and schema
+  unchanged.
+
 ## 2.5.0 (2026-12-04, protocol 3.2, schema 9, LibGuildSync MINOR 8)
 - **Craft cost and flip columns** (feature 075, UI only; protocol and schema unchanged): with Auctionator the Recipes
   table shows Craft cost (mats of one craft at AH price, else vendor price), Best cost (each mat bought or crafted

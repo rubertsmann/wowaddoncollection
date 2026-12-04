@@ -172,8 +172,23 @@ function Store.Clean()
     return removed
 end
 
--- After an update (or a switch to another version) everything that came from other members is dropped, because an older
--- build may have stored it under other name keys or other rules, and mixed state broke the UI until /ps clean. Kept: my
+-- Raise by one when guild data stored by older builds can no longer be used as it is (other name keys, other record
+-- rules that SanitizePersisted and CanonicalizeStoredNames cannot repair): the next login then drops it once. An addon
+-- update alone keeps it, because a record only comes back while its owner is online with a compatible build.
+Store.PEER_DATA_EPOCH = 1
+
+-- At login. Data saved before the epoch existed counts as current. Returns the removed counts when the stored epoch
+-- differs (older, newer or garbage), else nil.
+---@param myName string|nil
+---@return table|nil removed
+function Store.ApplyPeerDataEpoch(myName)
+    local storedEpoch = Store.db.peerEpoch
+    Store.db.peerEpoch = Store.PEER_DATA_EPOCH
+    if storedEpoch == nil or storedEpoch == Store.PEER_DATA_EPOCH then return nil end
+    return Store.ResetPeerData(myName)
+end
+
+-- Everything that came from other members is dropped (see PEER_DATA_EPOCH). Kept: my
 -- own character record and offers (re-scanning needs a profession window per profession), the catalog entries of my own
 -- recipes, the orders (the only copy of an order may be mine; CanonicalizeStoredNames has given them the current keys),
 -- UI settings. Everything dropped is fetched again from online members. Tables are emptied IN PLACE.

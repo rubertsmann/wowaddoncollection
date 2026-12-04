@@ -216,11 +216,11 @@ function onGameEvent.PLAYER_LOGIN()
     addon.Store.db.me = addon.Api.GetPlayerInformation().name
     addon.Store.CanonicalizeStoredNames()     -- names stored by older builds (or under another realm spelling) get their canonical key
     addon.Communication.canonicalNameVersion = addon.Utility.realmAliasVersion
-    -- first login with another version than the data was saved with: drop what other members sent (Store.ResetPeerData)
+    -- guild data other members sent is kept across updates; it is dropped only when Store.PEER_DATA_EPOCH changed
     local baseVersion = (addon.BASE_VERSION:gsub("%-dev$", ""))
-    if not addon.db.readonly and addon.db.version ~= baseVersion then
-        local removed = addon.Store.ResetPeerData(addon.Store.db.me)
-        if (removed.chars + removed.offers + removed.catalog) > 0 then
+    if not addon.db.readonly then
+        local removed = addon.Store.ApplyPeerDataEpoch(addon.Store.db.me)
+        if removed and (removed.chars + removed.offers + removed.catalog) > 0 then
             addon.Log.Information("events.versionReset", "a new version dropped guild data; it is fetched again",
                 { fromVersion = addon.db.version, toVersion = baseVersion, chars = removed.chars, offers = removed.offers,
                   catalog = removed.catalog })
@@ -228,8 +228,10 @@ function onGameEvent.PLAYER_LOGIN()
                 addon.Print((addon.Text["version %s: guild data is fetched again (your own recipes and orders are kept)"]):format(baseVersion))
             end)
         end
-        addon.db.version = baseVersion
-        addon.Locale.version = addon.Locale.version + 1   -- invalidates the name caches
+        if addon.db.version ~= baseVersion then
+            addon.db.version = baseVersion
+            addon.Locale.version = addon.Locale.version + 1   -- invalidates the name caches
+        end
     end
     addon.Communication.ready = true   -- the current character is known now; Communication.Start refuses to run before this
     addon.Communication.Start()

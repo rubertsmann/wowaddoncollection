@@ -1,3 +1,11 @@
+# ProfessionShare 2.5.1
+
+Updating the addon no longer forgets your guild's data. Until now, every new version threw away the recipes, recipe
+items, keys, reputation and cooldowns other members had shared with you, and each member only came back once they
+were online again. From this version on, that data stays when you update. Your own recipes and orders were always kept.
+
+Data that earlier updates already removed comes back as those members log in. Everyone should update.
+
 # ProfessionShare 2.5.0
 
 With Auctionator installed, the Recipes table can now show what crafting costs and what it earns. Four new columns

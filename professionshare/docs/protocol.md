@@ -73,6 +73,12 @@ Display: every peer-originated string leaves `Core/View/Model.lua` escaped (`|` 
 - **Downgrade guard:** if the saved `schema` is newer than this build, the file is **not touched**: `Store.Init` returns the
   original table (so the game writes it back unchanged), the session runs on a throwaway database (`readonly`), and the
   user gets one notice. A non-table or corrupt marker starts an empty database.
+- **Guild data reset ("version reset"):** what other members sent (their records, the catalog entries only they know,
+  `hidden`, the trace) is dropped at login only when the saved `peerEpoch` differs from `Store.PEER_DATA_EPOCH`
+  (`Store.ApplyPeerDataEpoch`). An addon update alone keeps it (from 2.5.1; 0.4.2 to 2.5.0 dropped it on every version
+  change, and a record only comes back while its owner is online with a compatible build). A save without `peerEpoch`
+  counts as current. Raise the epoch only when stored peer data from older builds cannot be repaired by
+  `SanitizePersisted` / `CanonicalizeStoredNames`.
 - Rules for changes: changing the stored shape -> bump `Store.SCHEMA` and add a migration + test; changing the wire ->
   decide major/minor first and write it in the feature's `spec.md` Decisions.
 
