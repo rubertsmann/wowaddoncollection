@@ -74,6 +74,15 @@ shared crafting-order board.
     Thorium Brotherhood, Timbermaw, Cenarion Circle, Zandalar, Brood of Nozdormu, home cities, goblin towns,
     battlegrounds): one row per member and faction, sortable by standing, filtered by a faction dropdown and the
     search box. Click a name to whisper that member. Hover a row to see what each standing unlocks (static hints, `Core/Data/FactionHints.lua`).
+  * **Professions** – every guild member's professions with their skill (rank / max), known recipes and, optionally,
+    character level: one row per member and profession. Every column header sorts (e.g. Profession, then Skill, to see who
+    has how much of what); a "Players" and a "Professions" checkbox menu filter the rows (nothing checked = all), and the
+    search box matches member and profession. Click the icon to whisper that member.
+  * **Trainers** – every profession trainer guild members have visited: one row per trainer and profession with where
+    it stands, how many recipes it teaches and the skill range, who found it first and when. Sortable by every column,
+    filtered by a "Professions" checkbox menu and the search box (trainer, profession, place). Select a row for the
+    recipes it teaches; hover for the list with the skill each one needs. A trainer is recorded when a member opens
+    its training window.
   * **Cooldowns** – a grid of the timegated crafts (Transmute, Mooncloth, Salt Shaker), one action-button-sized tile per
     craft (or, with the switch, one per crafter). Each tile shows the cooldown sweep and time left of the best crafter,
     a "ready / all" badge, and glows while someone online can craft it now. Hover for every crafter with their time

@@ -1,3 +1,19 @@
+# ProfessionShare 2.3.0
+
+Misc Items has two new lists.
+
+"Professions" shows every guild member's professions with their skill, the skill cap and how many recipes they know.
+Click any column header to sort, for example by profession and then by skill to see who is furthest along. Use the
+"Players" and "Professions" menus to pick any number of members or professions; with nothing picked, everything is
+shown. The level of each character can be switched on in the "Columns" menu.
+
+"Trainers" lists every profession trainer someone in your guild has visited: which profession they teach, where they
+stand, how many recipes they teach and for which skill, and who found them first. Pick professions in the menu to
+narrow the list, select a trainer to see the recipes they teach, or hover a row for the list with the skill each
+recipe needs. A trainer is added as soon as a guild member opens their training window.
+
+Nothing changes in what is shared with your guild, so you can update whenever you like.
+
 # ProfessionShare 2.2.0
 
 Select any recipe in the Recipes tab to see where it can be learned: the trainers and vendors that teach or sell it,

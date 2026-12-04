@@ -1,6 +1,6 @@
 local addonName, addon = ...
 
--- The Misc Items tab: its modes (Recipe items, Keys, Attunements, Reputation, Cooldowns) and one column table per table mode
+-- The Misc Items tab: its modes (Recipe items, Keys, Attunements, Reputation, Professions, Cooldowns, Found recipes, Trainers) and one column table per table mode
 -- (ColumnTable); the Cooldowns mode is a grid (UI/CooldownGrid.lua), not a table. Pure.
 -- Shown columns, sort and the chosen mode are kept in the SavedVariables `ui` table (local, never sent), one settings
 -- key per mode, so each mode remembers its own column choice.
@@ -11,10 +11,10 @@ addon.MiscTables = MiscTables
 local Text = addon.Text
 local ColumnTable = addon.ColumnTable
 
----@alias MiscMode "offers"|"keys"|"attunements"|"reputation"|"cooldowns"|"found"
+---@alias MiscMode "offers"|"keys"|"attunements"|"reputation"|"professions"|"cooldowns"|"found"|"trainers"
 
 ---@type MiscMode[] dropdown order
-MiscTables.MODES = { "offers", "keys", "attunements", "reputation", "cooldowns", "found" }
+MiscTables.MODES = { "offers", "keys", "attunements", "reputation", "professions", "cooldowns", "found", "trainers" }
 MiscTables.DEFAULT_MODE = "offers"
 
 ---@param mode MiscMode
@@ -23,8 +23,10 @@ function MiscTables.ModeLabel(mode)
     if mode == "keys" then return Text["Keys"] end
     if mode == "attunements" then return Text["Attunements"] end
     if mode == "reputation" then return Text["Reputation"] end
+    if mode == "professions" then return Text["Professions"] end
     if mode == "cooldowns" then return Text["Cooldowns"] end
     if mode == "found" then return Text["Found recipes"] end
+    if mode == "trainers" then return Text["Trainers"] end
     return Text["Recipe items"]
 end
 
@@ -85,6 +87,22 @@ MiscTables.tables = {
         columnsSetting = "reputationColumns", sortSetting = "reputationSort",
         defaultSort = { key = "standing", descending = true }, idField = "key",
     }),
+    -- one row per member and profession: who has how much of what
+    professions = ColumnTable.New({
+        columns = {
+            { key = "name", width = nil, numeric = false, justify = "LEFT", field = "playerName", label = function() return Text["Player"] end },
+            { key = "profession", width = 130, numeric = false, justify = "LEFT", field = "profession",
+                label = function() return Text["Profession"] end },
+            { key = "rank", width = 60, numeric = true, justify = "RIGHT", field = "rank", label = function() return Text["Skill"] end },
+            { key = "max", width = 50, numeric = true, justify = "RIGHT", field = "max", label = function() return Text["Max"] end },
+            { key = "recipes", width = 70, numeric = true, justify = "RIGHT", field = "recipeCount",
+                label = function() return Text["Recipes"] end },
+            { key = "level", width = 50, numeric = true, justify = "RIGHT", field = "level",
+                label = function() return Text["Level"] end, hidden = true },
+        },
+        columnsSetting = "professionLevelColumns", sortSetting = "professionLevelSort",
+        defaultSort = { key = "rank", descending = true }, idField = "key",
+    }),
     -- one row per found fact (where a recipe is learned), newest first
     found = ColumnTable.New({
         columns = {
@@ -98,6 +116,23 @@ MiscTables.tables = {
         },
         columnsSetting = "foundColumns", sortSetting = "foundSort",
         defaultSort = { key = "at", descending = true }, idField = "key",
+    }),
+    -- one row per trainer npc and profession: who teaches what and where
+    trainers = ColumnTable.New({
+        columns = {
+            { key = "name", width = nil, numeric = false, justify = "LEFT", field = "name", label = function() return Text["Trainer"] end },
+            { key = "profession", width = 110, numeric = false, justify = "LEFT", field = "profession",
+                label = function() return Text["Profession"] end },
+            { key = "place", width = 170, numeric = false, justify = "LEFT", field = "place", label = function() return Text["Where"] end },
+            { key = "recipes", width = 60, numeric = true, justify = "RIGHT", field = "recipeCount",
+                label = function() return Text["Recipes"] end },
+            { key = "skill", width = 70, numeric = true, justify = "RIGHT", field = "skillMin", label = function() return Text["Skill"] end },
+            { key = "finder", width = 100, numeric = false, justify = "LEFT", field = "finder", label = function() return Text["Found by"] end },
+            { key = "at", width = 70, numeric = true, justify = "RIGHT", field = "at", label = function() return Text["When"] end,
+                hidden = true },
+        },
+        columnsSetting = "trainerColumns", sortSetting = "trainerSort",
+        defaultSort = { key = "profession", descending = false }, idField = "key",
     }),
 }
 

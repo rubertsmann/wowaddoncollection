@@ -1675,6 +1675,114 @@ function Model.ReputationFactions(lookups)
     return factionChoices
 end
 
+---@class ProfessionLevelViewRow
+---@field key string "<owner>#<canonical profession key>"
+---@field who string the stored player key
+---@field playerName string short name, escaped
+---@field professionKey integer|string canonical profession key (Names.ProfessionKey)
+---@field profession string display name, viewer's language, escaped
+---@field rank integer
+---@field max integer
+---@field recipeCount integer
+---@field level integer|nil character level
+---@field mine boolean
+
+---@class ProfessionLevelFilterState
+---@field text? string search words
+---@field me? string
+---@field players? table<string, boolean> player keys to show (none of them present: no player filter)
+---@field professions? table<integer|string, boolean> canonical profession keys to show (none present: no filter)
+
+-- Calls visit(owner, characterRecord, canonicalKey, profession) for every stored profession of every character.
+---@param store table
+---@param visit fun(owner: string, characterRecord: table, canonicalKey: integer|string, profession: table)
+local function eachStoredProfession(store, visit)
+    for owner, characterRecord in pairs(store.db.chars) do
+        if type(characterRecord.professions) == "table" then
+            for professionKey, profession in pairs(characterRecord.professions) do
+                if type(profession) == "table" then
+                    visit(owner, characterRecord, addon.Names.ProfessionKey(professionKey, profession), profession)
+                end
+            end
+        end
+    end
+end
+
+-- The part of a filter set that names something still present; nil when nothing of it is (then the filter is off, so a
+-- choice of a pruned member or a dropped profession never hides every row).
+---@param wanted table|nil
+---@param present table
+---@return table|nil
+local function liveFilter(wanted, present)
+    if type(wanted) ~= "table" then return nil end
+    local live
+    for key in pairs(wanted) do
+        if present[key] then live = live or {}; live[key] = true end
+    end
+    return live
+end
+
+-- One row per character and profession with the skill rank, its cap and the number of known recipes. Player names come
+-- from peers and are escaped; profession names from Names.Profession (viewer's language). The search matches every word
+-- in player and profession.
+---@param store table
+---@param state ProfessionLevelFilterState
+---@return ProfessionLevelViewRow[]
+function Model.BuildProfessionLevelRows(store, state)
+    local presentPlayers, presentProfessions = {}, {}
+    eachStoredProfession(store, function(owner, _, canonicalKey)
+        presentPlayers[owner], presentProfessions[canonicalKey] = true, true
+    end)
+    local players, professions = liveFilter(state.players, presentPlayers), liveFilter(state.professions, presentProfessions)
+    local searchWords = Model.SearchWords(state.text)
+    local professionNames = {}
+    local levelRows = {}
+    eachStoredProfession(store, function(owner, characterRecord, canonicalKey, profession)
+        if (players and not players[owner]) or (professions and not professions[canonicalKey]) then return end
+        professionNames[canonicalKey] = professionNames[canonicalKey] or escape(addon.Names.Profession(canonicalKey, profession))
+        local playerName = escape(addon.Utility.ShortName(owner) or owner)
+        if not Model.MatchesWords(searchWords, { playerName, professionNames[canonicalKey] }) then return end
+        levelRows[#levelRows + 1] = { key = owner .. "#" .. tostring(canonicalKey), who = owner, playerName = playerName,
+            professionKey = canonicalKey, profession = professionNames[canonicalKey],
+            rank = tonumber(profession.rank) or 0, max = tonumber(profession.max) or 0,
+            recipeCount = type(profession.recipes) == "table" and addon.Utility.Count(profession.recipes) or 0,
+            level = tonumber(characterRecord.level), mine = owner == state.me }
+    end)
+    return levelRows
+end
+
+---@class ProfessionLevelChoice
+---@field key string|integer player key or canonical profession key
+---@field name string escaped
+---@field count integer rows behind the choice
+
+-- The players and professions present in the stored characters, each sorted by name (the two filter dropdowns).
+---@param store table
+---@return { players: ProfessionLevelChoice[], professions: ProfessionLevelChoice[] }
+function Model.ProfessionLevelChoices(store)
+    local playerByKey, professionByKey = {}, {}
+    local playerChoices, professionChoices = {}, {}
+    eachStoredProfession(store, function(owner, _, canonicalKey, profession)
+        local playerChoice = playerByKey[owner]
+        if not playerChoice then
+            playerChoice = { key = owner, name = escape(addon.Utility.ShortName(owner) or owner), count = 0 }
+            playerByKey[owner] = playerChoice
+            playerChoices[#playerChoices + 1] = playerChoice
+        end
+        playerChoice.count = playerChoice.count + 1
+        local professionChoice = professionByKey[canonicalKey]
+        if not professionChoice then
+            professionChoice = { key = canonicalKey, name = escape(addon.Names.Profession(canonicalKey, profession)), count = 0 }
+            professionByKey[canonicalKey] = professionChoice
+            professionChoices[#professionChoices + 1] = professionChoice
+        end
+        professionChoice.count = professionChoice.count + 1
+    end)
+    table.sort(playerChoices, byNameThenKey)
+    table.sort(professionChoices, byNameThenKey)
+    return { players = playerChoices, professions = professionChoices }
+end
+
 ---@class FactionHintLine
 ---@field standing integer
 ---@field label string standing label, viewer's language
@@ -2121,4 +2229,189 @@ function Model.FoundRecipeRows(store, text, itemNameFunction, mapNameFunction, t
         if keep then rows[#rows + 1] = row end
     end
     return rows
+end
+
+---@class TrainerViewRow
+---@field key string "<npcID>#<profession key or ?>"
+---@field npcID integer
+---@field name string npc name as a finder's client showed it (escaped), else "#<npcID>"
+---@field professionKey integer|string profession skill line, "?" when the recipe index does not know a recipe
+---@field profession string display name (viewer's language), escaped; "?" for the unknown group
+---@field place string zone and coordinates, escaped; "" when unknown
+---@field recipes table<integer, integer|false> recipe id -> skill to learn (false: unknown)
+---@field recipeCount integer
+---@field skillMin integer|nil
+---@field skillMax integer|nil
+---@field skillText string "50-120", "95" or "-"
+---@field finder string first finder's short name, escaped; "" for a dataset trainer
+---@field finderRaw string|nil
+---@field at integer|nil server time of the first fact
+---@field mine boolean
+
+---@class TrainerFilterState
+---@field text? string
+---@field me? string
+---@field professions? table<integer, boolean> profession keys to show (none of them present: no filter)
+
+-- The profession a recipe belongs to by the recipe index (skill line -> profession), or "?"
+---@param recipeID integer
+---@return integer|string
+local function trainerProfessionKey(recipeID)
+    local indexEntry = addon.RecipeIndex and addon.RecipeIndex.Get(recipeID)
+    return indexEntry and indexEntry.s and addon.RecipeIndex.Profession(indexEntry.s) or "?"
+end
+
+-- Every trainer teaching (npcID, recipeID, skill, finder, at, place) from the shipped dataset and the found records,
+-- grouped per npc and profession, before any filter.
+---@param mapNameFunction? fun(mapID: integer): string|nil
+---@param me? string
+---@return TrainerViewRow[]
+local function collectTrainerRows(mapNameFunction, me)
+    local rowByKey, trainerRows = {}, {}
+    local function add(npcID, recipeID, skill, finder, at, place)
+        local professionKey = trainerProfessionKey(recipeID)
+        local key = npcID .. "#" .. tostring(professionKey)
+        local trainerRow = rowByKey[key]
+        if not trainerRow then
+            trainerRow = { key = key, npcID = npcID, professionKey = professionKey,
+                profession = professionKey == "?" and "?" or escape(addon.Names.Profession(professionKey)),
+                recipes = {}, recipeCount = 0, finder = "", mine = false }
+            rowByKey[key] = trainerRow
+            trainerRows[#trainerRows + 1] = trainerRow
+        end
+        if trainerRow.recipes[recipeID] == nil then trainerRow.recipeCount = trainerRow.recipeCount + 1 end
+        trainerRow.recipes[recipeID] = skill or trainerRow.recipes[recipeID] or false
+        if not trainerRow.placeSource and place then trainerRow.placeSource = place end
+        if finder and (trainerRow.at == nil or at < trainerRow.at or (at == trainerRow.at and finder < trainerRow.finderRaw)) then
+            trainerRow.finderRaw, trainerRow.at = finder, at
+        end
+    end
+    local dataset = addon.RecipeDataset or { recipes = {} }
+    for recipeID, entry in pairs(dataset.recipes or {}) do
+        for _, sourceText in ipairs(entry.s or {}) do
+            local npcID = tonumber(sourceText:match("^t:(%d+)$"))
+            if npcID then add(npcID, recipeID, entry.l, nil, nil, addon.Discovery.Place(npcID)) end
+        end
+    end
+    for finder, record in pairs(addon.Store.db.found) do
+        for factKey, fact in pairs(record.f) do
+            local recipeID, kind, npcID = addon.Discovery.ParseKey(factKey)
+            if recipeID and kind == "t" and npcID then
+                add(npcID, recipeID, fact.l, finder, fact.at or 0, addon.Discovery.Place(npcID, record.p and record.p[npcID]))
+            end
+        end
+    end
+    -- A trainer teaches one profession: what the index does not know (a skill rank such as Journeyman) belongs to the
+    -- trainer's known profession. Only a trainer with no known profession (or, oddly, several) keeps a "?" row.
+    local knownRowsByNpc = {}
+    for _, trainerRow in ipairs(trainerRows) do
+        if trainerRow.professionKey ~= "?" then
+            knownRowsByNpc[trainerRow.npcID] = knownRowsByNpc[trainerRow.npcID] or {}
+            table.insert(knownRowsByNpc[trainerRow.npcID], trainerRow)
+        end
+    end
+    local mergedRows = {}
+    for _, trainerRow in ipairs(trainerRows) do
+        local knownRows = trainerRow.professionKey == "?" and knownRowsByNpc[trainerRow.npcID]
+        if knownRows and #knownRows == 1 then
+            local target = knownRows[1]
+            for recipeID, skill in pairs(trainerRow.recipes) do
+                if target.recipes[recipeID] == nil then target.recipeCount = target.recipeCount + 1 end
+                target.recipes[recipeID] = skill or target.recipes[recipeID] or false
+            end
+            target.placeSource = target.placeSource or trainerRow.placeSource
+            if trainerRow.finderRaw and (target.at == nil or trainerRow.at < target.at
+                or (trainerRow.at == target.at and trainerRow.finderRaw < target.finderRaw)) then
+                target.finderRaw, target.at = trainerRow.finderRaw, trainerRow.at
+            end
+        else
+            mergedRows[#mergedRows + 1] = trainerRow
+        end
+    end
+    trainerRows = mergedRows
+    for _, trainerRow in ipairs(trainerRows) do
+        local place = trainerRow.placeSource
+        trainerRow.placeSource = nil
+        trainerRow.name = place and place.n and escape(place.n) or ("#" .. trainerRow.npcID)
+        trainerRow.place = Model.PlaceText(place, mapNameFunction)
+        for _, skill in pairs(trainerRow.recipes) do
+            if skill then
+                trainerRow.skillMin = math.min(trainerRow.skillMin or skill, skill)
+                trainerRow.skillMax = math.max(trainerRow.skillMax or skill, skill)
+            end
+        end
+        if not trainerRow.skillMin then trainerRow.skillText = "-"
+        elseif trainerRow.skillMin == trainerRow.skillMax then trainerRow.skillText = tostring(trainerRow.skillMin)
+        else trainerRow.skillText = trainerRow.skillMin .. "-" .. trainerRow.skillMax end
+        if trainerRow.finderRaw then
+            trainerRow.finder = escape(addon.Utility.ShortName(trainerRow.finderRaw) or trainerRow.finderRaw)
+            trainerRow.mine = trainerRow.finderRaw == me
+        end
+    end
+    return trainerRows
+end
+
+-- One row per trainer npc and profession: who teaches what and where. Npc names are the finder's client's (escaped);
+-- the search matches every word in trainer, profession and place.
+---@param store StoreModule
+---@param state TrainerFilterState
+---@param mapNameFunction? fun(mapID: integer): string|nil
+---@return TrainerViewRow[]
+function Model.BuildTrainerRows(store, state, mapNameFunction)
+    local allRows = collectTrainerRows(mapNameFunction, state.me)
+    local present = {}
+    for _, trainerRow in ipairs(allRows) do present[trainerRow.professionKey] = true end
+    local professions = liveFilter(state.professions, present)
+    local searchWords = Model.SearchWords(state.text)
+    local trainerRows = {}
+    for _, trainerRow in ipairs(allRows) do
+        if (not professions or professions[trainerRow.professionKey])
+            and Model.MatchesWords(searchWords, { trainerRow.name, trainerRow.profession, trainerRow.place }) then
+            trainerRows[#trainerRows + 1] = trainerRow
+        end
+    end
+    return trainerRows
+end
+
+---@class TrainerRecipeLine
+---@field recipeID integer
+---@field name string escaped
+---@field l integer|nil skill to learn
+
+-- The recipes a trainer row teaches, lowest skill first (unknown skill last), then by name.
+---@param store StoreModule
+---@param trainerRow TrainerViewRow
+---@return TrainerRecipeLine[]
+function Model.TrainerRecipes(store, trainerRow)
+    local recipeLines = {}
+    for recipeID, skill in pairs(trainerRow.recipes or {}) do
+        recipeLines[#recipeLines + 1] = { recipeID = recipeID, name = recipeName(store, recipeID), l = skill or nil }
+    end
+    table.sort(recipeLines, function(left, right)
+        if (left.l or math.huge) ~= (right.l or math.huge) then return (left.l or math.huge) < (right.l or math.huge) end
+        if left.name ~= right.name then return left.name < right.name end
+        return left.recipeID < right.recipeID
+    end)
+    return recipeLines
+end
+
+-- The professions some known trainer teaches, by name, with how many trainers (the Trainers filter menu). The "?" group
+-- is no choice.
+---@param store StoreModule
+---@return ProfessionLevelChoice[]
+function Model.TrainerProfessionChoices(store)
+    local choiceByKey, choices = {}, {}
+    for _, trainerRow in ipairs(collectTrainerRows(nil, nil)) do
+        if trainerRow.professionKey ~= "?" then
+            local choice = choiceByKey[trainerRow.professionKey]
+            if not choice then
+                choice = { key = trainerRow.professionKey, name = trainerRow.profession, count = 0 }
+                choiceByKey[trainerRow.professionKey] = choice
+                choices[#choices + 1] = choice
+            end
+            choice.count = choice.count + 1
+        end
+    end
+    table.sort(choices, byNameThenKey)
+    return choices
 end

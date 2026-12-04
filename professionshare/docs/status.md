@@ -28,6 +28,11 @@ game; the rest accepted by the user (its verify.md).
 every selected recipe, loot reader (creature, object, fishing), drops in `found.d`, dataset tool merges drops: offline
 suite green; in-game and two-member checks open, released on the user's request (its verify.md).
 
+**2.3.0:** 072 guild profession levels table (UI only): Misc Items "Professions" mode, sortable, player and
+profession checkbox filters: offline suite green; checked in game by the user (its verify.md).
+073 trainers table (UI only): Misc Items "Trainers" mode from the found trainer facts, profession filter: offline suite
+green; checked in game by the user, B012 fixed on the way (its verify.md).
+
 **Bugs:** `bugs/INDEX.md` (B003: the cooldowns grid is sometimes confusing; what exactly is open).
 
 Never run: two real members syncing over a full evening (the original soak test).

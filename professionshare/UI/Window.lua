@@ -32,6 +32,15 @@ local function timeAgo(timestamp) return Widgets.TimeAgo(timestamp, Text) end
 ---@return table
 local function createDialogFrame(frameName) return Widgets.CreateDialogFrame(frameName, addon.Log) end
 local QUESTION_MARK_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
+-- profession icons by skill line id (the Professions mode of Misc Items; other members' icons are not readable)
+local PROFESSION_ICONS = {
+    [171] = "Interface\\Icons\\Trade_Alchemy", [164] = "Interface\\Icons\\Trade_BlackSmithing",
+    [333] = "Interface\\Icons\\Trade_Engraving", [202] = "Interface\\Icons\\Trade_Engineering",
+    [182] = "Interface\\Icons\\Trade_Herbalism", [165] = "Interface\\Icons\\Trade_LeatherWorking",
+    [186] = "Interface\\Icons\\Trade_Mining", [393] = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01",
+    [197] = "Interface\\Icons\\Trade_Tailoring", [185] = "Interface\\Icons\\INV_Misc_Food_15",
+    [129] = "Interface\\Icons\\Spell_Holy_SealOfSacrifice", [356] = "Interface\\Icons\\Trade_Fishing",
+}
 ---@type { count: integer, showIcon: boolean, hideNumber: boolean } unseen orders shown by UI.SetNotice
 local noticeState = { count = 0, showIcon = false, hideNumber = false, drops = 0 }
 
@@ -56,6 +65,11 @@ local windowState = {
     selectedAttunement = nil,      -- Misc Items, Attunements mode: attunement key
     selectedReputation = nil,      -- Misc Items, Reputation mode: row key (owner#factionID)
     selectedFound = nil,           -- Misc Items, Found recipes mode: row key (finder#fact key)
+    selectedProfessionLevel = nil, -- Misc Items, Professions mode: row key (owner#profession key)
+    professionLevelPlayers = {},   -- Misc Items, Professions mode: checked player keys (none = everybody)
+    professionLevelProfessions = {}, -- Misc Items, Professions mode: checked profession keys (none = every profession)
+    selectedTrainer = nil,         -- Misc Items, Trainers mode: row key (npcID#profession key)
+    trainerProfessions = {},       -- Misc Items, Trainers mode: checked profession keys (none = every profession)
     reputationFaction = nil,       -- Misc Items, Reputation mode: faction filter (nil = all)
     debugFilterIndex = 1,
     debugView = "trace",           -- "trace" (message log) | "names" (name check table)
@@ -631,6 +645,8 @@ local function selectedMiscKey(mode)
     if mode == "attunements" then return windowState.selectedAttunement end
     if mode == "reputation" then return windowState.selectedReputation end
     if mode == "found" then return windowState.selectedFound end
+    if mode == "professions" then return windowState.selectedProfessionLevel end
+    if mode == "trainers" then return windowState.selectedTrainer end
     return windowState.selectedOffer
 end
 
@@ -641,6 +657,8 @@ local function selectMiscRow(mode, rowKey)
     elseif mode == "attunements" then windowState.selectedAttunement = rowKey
     elseif mode == "reputation" then windowState.selectedReputation = rowKey
     elseif mode == "found" then windowState.selectedFound = rowKey
+    elseif mode == "professions" then windowState.selectedProfessionLevel = rowKey
+    elseif mode == "trainers" then windowState.selectedTrainer = rowKey
     else windowState.selectedOffer = rowKey end
 end
 
@@ -686,6 +704,20 @@ local function standingText(standing, text) return "|cff" .. (STANDING_COLOR[sta
 ---@param selectedRow table|nil
 ---@return string
 local function miscDetailText(mode, selectedRow)
+    if mode == "trainers" then
+        if not selectedRow then return Text["Select a trainer to see what it teaches."] end
+        local recipeTexts = {}
+        for index, recipeLine in ipairs(addon.Model.TrainerRecipes(addon.Store, selectedRow)) do
+            recipeTexts[index] = recipeLine.l and ("%s |cffaaaaaa(%d)|r"):format(recipeLine.name, recipeLine.l) or recipeLine.name
+        end
+        return Format(Text["{name}: {list}"], { name = selectedRow.name, list = table.concat(recipeTexts, ", ") })
+    end
+    if mode == "professions" then
+        if not selectedRow then return Text["Click a column header to sort. The two menus filter players and professions."] end
+        return Format(Text["{player}: {profession} {rank}/{max}, {recipes}"], { player = selectedRow.playerName,
+            profession = selectedRow.profession, rank = selectedRow.rank, max = selectedRow.max,
+            recipes = Plural(selectedRow.recipeCount, Text["{n} recipe"], Text["{n} recipes"]) })
+    end
     if mode == "found" then
         if not selectedRow then return Text["Select a row to see every known way to learn the recipe."] end
         local sourceLines = addon.Model.RecipeSourceLines(addon.Store, selectedRow.recipeID, addon.Api.ItemName, addon.Api.MapName)
@@ -738,6 +770,12 @@ local function miscEmptyText(mode)
     if mode == "attunements" then return Text["Nothing to show."] end
     if mode == "found" then
         return Text["No recipe sources found yet. Trainers, vendors and recipe items are read automatically when a guild member meets them."]
+    end
+    if mode == "trainers" then
+        return Text["No trainers found yet. A trainer is recorded when a guild member opens its training window."]
+    end
+    if mode == "professions" then
+        return Text["No professions known yet. Guild members with the addon share them automatically."]
     end
     if mode == "reputation" then
         return Text["No reputation known yet. Guild members on version 1.4.0 or newer share their standings automatically."]
@@ -797,6 +835,9 @@ local function refreshOffers()
         setDropdownText(mainFrame.miscModeButton, addon.MiscTables.ModeLabel(mode))
         mainFrame.myProfessionsOnlyButton:SetShown(false)
         if mainFrame.reputationFactionButton then mainFrame.reputationFactionButton:SetShown(false) end
+        mainFrame.professionLevelPlayerButton:SetShown(false)
+        mainFrame.professionLevelProfessionButton:SetShown(false)
+        mainFrame.trainerProfessionButton:SetShown(false)
         for _, offerButton in ipairs({ mainFrame.dibsButton, mainFrame.hideOfferButton, mainFrame.whisperOwnerButton,
             mainFrame.whisperHolderButton }) do
             offerButton:SetShown(false)
@@ -812,6 +853,14 @@ local function refreshOffers()
     elseif mode == "attunements" then miscRows = addon.Model.BuildAttunementRows(filterState, addon.Api.ItemClass)
     elseif mode == "found" then
         miscRows = addon.Model.FoundRecipeRows(addon.Store, windowState.offerText, addon.Api.ItemName, addon.Api.MapName, timeAgo)
+    elseif mode == "trainers" then
+        miscRows = addon.Model.BuildTrainerRows(addon.Store, { text = windowState.offerText, me = me(),
+            professions = windowState.trainerProfessions }, addon.Api.MapName)
+        for _, trainerRow in ipairs(miscRows) do trainerRow.icon = PROFESSION_ICONS[trainerRow.professionKey] end
+    elseif mode == "professions" then
+        miscRows = addon.Model.BuildProfessionLevelRows(addon.Store, { text = windowState.offerText, me = me(),
+            players = windowState.professionLevelPlayers, professions = windowState.professionLevelProfessions })
+        for _, levelRow in ipairs(miscRows) do levelRow.icon = PROFESSION_ICONS[levelRow.professionKey] end
     elseif mode == "reputation" then
         miscRows = addon.Model.BuildReputationRows({ text = windowState.offerText, me = me(), faction = windowState.reputationFaction },
             reputationLookups())
@@ -829,9 +878,29 @@ local function refreshOffers()
         setDropdownText(mainFrame.reputationFactionButton, selectedFaction
             and addon.Model.FactionName(selectedFaction, reputationLookups()) or Text["All factions"])
     end
+    local isProfessions = mode == "professions"
+    mainFrame.professionLevelPlayerButton:SetShown(isProfessions)
+    mainFrame.professionLevelProfessionButton:SetShown(isProfessions)
+    if isProfessions then
+        local function filterLabel(label, checked)
+            local checkedCount = addon.Utility.Count(checked)
+            return checkedCount > 0 and ("%s (%d)"):format(label, checkedCount) or label
+        end
+        setDropdownText(mainFrame.professionLevelPlayerButton, filterLabel(Text["Players"], windowState.professionLevelPlayers))
+        setDropdownText(mainFrame.professionLevelProfessionButton,
+            filterLabel(Text["Professions"], windowState.professionLevelProfessions))
+    end
+    mainFrame.trainerProfessionButton:SetShown(mode == "trainers")
+    if mode == "trainers" then
+        local checkedCount = addon.Utility.Count(windowState.trainerProfessions)
+        setDropdownText(mainFrame.trainerProfessionButton,
+            checkedCount > 0 and ("%s (%d)"):format(Text["Professions"], checkedCount) or Text["Professions"])
+    end
     mainFrame.offerSearchHint:SetText(isOffers and Text["search item, owner or profession"]
         or mode == "keys" and Text["search key, dungeon or member"]
         or mode == "reputation" and Text["search faction, member or standing"]
+        or mode == "professions" and Text["search member or profession"]
+        or mode == "trainers" and Text["search trainer, profession or place"]
         or mode == "found" and Text["search recipe, source or member"] or Text["search raid or member"])
     miscList:UpdateLayout()   -- another mode has other columns
     miscList:SetData(miscRows)
@@ -839,6 +908,9 @@ local function refreshOffers()
     elseif mode == "attunements" then mainFrame.offerCountText:SetText("")
     elseif mode == "found" then mainFrame.offerCountText:SetText(Plural(#miscRows, Text["{n} source"], Text["{n} sources"]))
     elseif mode == "reputation" then mainFrame.offerCountText:SetText(Plural(#miscRows, Text["{n} standing"], Text["{n} standings"]))
+    elseif mode == "trainers" then mainFrame.offerCountText:SetText(Plural(#miscRows, Text["{n} trainer"], Text["{n} trainers"]))
+    elseif mode == "professions" then
+        mainFrame.offerCountText:SetText(Plural(#miscRows, Text["{n} profession"], Text["{n} professions"]))
     else mainFrame.offerCountText:SetText(Plural(#miscRows, Text["{n} offer"], Text["{n} offers"])) end
     local selectedRow = selectedMiscRow()
     for _, offerButton in ipairs({ mainFrame.dibsButton, mainFrame.hideOfferButton, mainFrame.whisperOwnerButton }) do
@@ -2159,6 +2231,58 @@ local function buildAvailableTab(availableTab)
     factionDropdown:Hide()
     mainFrame.reputationFactionButton = factionDropdown
 
+    -- Checkbox filter menus (Professions mode: players and professions; Trainers mode: professions); nothing checked in
+    -- one means no filter there
+    ---@param checkedField "professionLevelPlayers"|"professionLevelProfessions"|"trainerProfessions"
+    ---@param choicesOf fun(): ProfessionLevelChoice[]
+    ---@param label string
+    ---@param withCount boolean show how many rows a choice has
+    ---@param width number narrow: the Columns menu sits at the right edge of the narrowest window
+    local function createCheckboxFilter(checkedField, choicesOf, label, withCount, width)
+        local function toggle(choiceKey)
+            windowState[checkedField][choiceKey] = (not windowState[checkedField][choiceKey]) or nil
+            refreshOffers()
+        end
+        local filterDropdown = createMenuDropdown(availableTab, "WowStyle1FilterDropdownTemplate", width)
+        if filterDropdown then
+            filterDropdown:SetupMenu(function(_, rootMenu)
+                if rootMenu.SetScrollMode then rootMenu:SetScrollMode(420) end
+                local choices = choicesOf()
+                if #choices == 0 then rootMenu:CreateTitle(Text["Nothing to show."]); return end
+                rootMenu:CreateButton(Text["Show all"], function()
+                    windowState[checkedField] = {}
+                    refreshOffers()
+                end)
+                local function isChecked(choiceKey) return windowState[checkedField][choiceKey] == true end
+                for _, choice in ipairs(choices) do
+                    local choiceLabel = withCount and ("%s (%d)"):format(choice.name, choice.count) or choice.name
+                    rootMenu:CreateCheckbox(choiceLabel, isChecked, toggle, choice.key)
+                end
+            end)
+        else   -- no menus: one choice at a time, then everything again
+            filterDropdown = createButton(availableTab, label, width, 22, function()
+                local choices = choicesOf()
+                local currentKey = next(windowState[checkedField])
+                local nextPosition = 1
+                for position, choice in ipairs(choices) do if choice.key == currentKey then nextPosition = position + 1 end end
+                windowState[checkedField] = {}
+                if choices[nextPosition] then windowState[checkedField][choices[nextPosition].key] = true end
+                refreshOffers()
+            end)
+        end
+        filterDropdown:Hide()
+        return filterDropdown
+    end
+    mainFrame.professionLevelPlayerButton = createCheckboxFilter("professionLevelPlayers",
+        function() return addon.Model.ProfessionLevelChoices(addon.Store).players end, Text["Players"], false, 90)
+    mainFrame.professionLevelPlayerButton:SetPoint("LEFT", offerSearchBox, "RIGHT", 8, 0)
+    mainFrame.professionLevelProfessionButton = createCheckboxFilter("professionLevelProfessions",
+        function() return addon.Model.ProfessionLevelChoices(addon.Store).professions end, Text["Professions"], true, 110)
+    mainFrame.professionLevelProfessionButton:SetPoint("LEFT", mainFrame.professionLevelPlayerButton, "RIGHT", 4, 0)
+    mainFrame.trainerProfessionButton = createCheckboxFilter("trainerProfessions",
+        function() return addon.Model.TrainerProfessionChoices(addon.Store) end, Text["Professions"], true, 120)
+    mainFrame.trainerProfessionButton:SetPoint("LEFT", offerSearchBox, "RIGHT", 8, 0)
+
     -- columns of the shown mode: a checkbox menu (the name column is always shown)
     local columnsDropdown = createMenuDropdown(availableTab, "WowStyle1FilterDropdownTemplate", 100)
     if columnsDropdown then
@@ -2320,6 +2444,62 @@ local function buildAvailableTab(availableTab)
         -- the player's name whispers too (my own name selects the row like any other cell)
         Table.SetCellClick(row, "player", canWhisper and function() whisper(reputationRow.who) end or nil)
     end
+    ---@param row table
+    ---@param levelRow ProfessionLevelViewRow
+    local function fillProfessionLevelRow(row, levelRow)
+        row.label:SetText(levelRow.mine and ("|cff33ff99" .. levelRow.playerName .. "|r *") or levelRow.playerName)
+        Table.SetCell(row, "profession", levelRow.profession)
+        local isCapped = levelRow.max > 0 and levelRow.rank >= levelRow.max
+        Table.SetCell(row, "rank", isCapped and ("|cff33ff99" .. levelRow.rank .. "|r") or tostring(levelRow.rank))
+        Table.SetCell(row, "max", "|cffaaaaaa" .. levelRow.max .. "|r")
+        Table.SetCell(row, "recipes", tostring(levelRow.recipeCount))
+        Table.SetCell(row, "level", "|cffaaaaaa" .. (levelRow.level and tostring(levelRow.level) or "-") .. "|r")
+        local canWhisper = not levelRow.mine
+        local function showLevelTooltip(owner)
+            GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+            GameTooltip:SetText(levelRow.playerName, 1, 0.82, 0)
+            GameTooltip:AddLine(("%s %d/%d"):format(levelRow.profession, levelRow.rank, levelRow.max), 1, 1, 1)
+            GameTooltip:AddLine(Plural(levelRow.recipeCount, Text["{n} recipe"], Text["{n} recipes"]), 0.8, 0.8, 0.8)
+            if canWhisper then
+                GameTooltip:AddLine(Format(Text["Click the icon: whisper {name}"], { name = levelRow.playerName }), 0.6, 0.8, 1, true)
+            end
+            GameTooltip:Show()
+        end
+        row:SetScript("OnEnter", showLevelTooltip)
+        row.onIconEnter = showLevelTooltip
+        row.onIconClick = canWhisper and function() whisper(levelRow.who) end or nil
+    end
+    local MAXIMUM_TOOLTIP_RECIPES = 20
+    ---@param row table
+    ---@param trainerRow TrainerViewRow
+    local function fillTrainerRow(row, trainerRow)
+        row.label:SetText(trainerRow.name)
+        Table.SetCell(row, "profession", "|cffaaaaaa" .. trainerRow.profession .. "|r")
+        Table.SetCell(row, "place", "|cff999999" .. trainerRow.place .. "|r")
+        Table.SetCell(row, "recipes", tostring(trainerRow.recipeCount))
+        Table.SetCell(row, "skill", trainerRow.skillText)
+        Table.SetCell(row, "finder", trainerRow.mine and ("|cff33ff99" .. trainerRow.finder .. "|r") or trainerRow.finder)
+        Table.SetCell(row, "at", "|cff999999" .. (trainerRow.at and timeAgo(trainerRow.at) or "") .. "|r")
+        local function showTrainerTooltip(owner)
+            GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+            GameTooltip:SetText(trainerRow.name, 1, 0.82, 0)
+            GameTooltip:AddLine(trainerRow.profession, 1, 1, 1)
+            if trainerRow.place ~= "" then GameTooltip:AddLine(trainerRow.place, 0.8, 0.8, 0.8) end
+            GameTooltip:AddLine(TOOLTIP_SPACER)
+            local recipeLines = addon.Model.TrainerRecipes(addon.Store, trainerRow)
+            for index, recipeLine in ipairs(recipeLines) do
+                if index > MAXIMUM_TOOLTIP_RECIPES then
+                    GameTooltip:AddLine(Format(Text["+{n} more"], { n = #recipeLines - MAXIMUM_TOOLTIP_RECIPES }), 0.6, 0.6, 0.6)
+                    break
+                end
+                GameTooltip:AddDoubleLine(recipeLine.name, recipeLine.l and tostring(recipeLine.l) or "-", 1, 1, 1, 0.7, 0.7, 0.7)
+            end
+            GameTooltip:Show()
+        end
+        row:SetScript("OnEnter", showTrainerTooltip)
+        row.onIconEnter = showTrainerTooltip
+        row.onIconClick = nil
+    end
     miscList = createScrollList(availableTab, Table.CreateTableRow, function(row, miscRow)
         local mode = miscRow.miscMode or currentMiscMode
         Table.LayoutRow(row, miscCells)
@@ -2331,6 +2511,8 @@ local function buildAvailableTab(availableTab)
         elseif mode == "attunements" then fillAttunementRow(row, miscRow)
         elseif mode == "reputation" then fillReputationRow(row, miscRow)
         elseif mode == "found" then fillFoundRow(row, miscRow)
+        elseif mode == "professions" then fillProfessionLevelRow(row, miscRow)
+        elseif mode == "trainers" then fillTrainerRow(row, miscRow)
         else fillOfferRow(row, miscRow) end
     end)
     miscList:SetPoint("TOPLEFT", 0, -58); miscList:SetPoint("BOTTOMRIGHT", 0, 112)

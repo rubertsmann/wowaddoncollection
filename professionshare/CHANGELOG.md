@@ -2,6 +2,14 @@
 
 Until 0.7.3 the addon was called **TalentShare**; the entries below that version keep the old name.
 
+## 2.3.0 (2026-12-04, protocol 3.2, schema 9, LibGuildSync MINOR 8)
+- **Professions in Misc Items** (feature 072, UI only; protocol and schema unchanged): a "Professions" mode lists every
+  member's professions with skill, max, recipe count and (optional column) character level, sortable by every column,
+  filtered by "Players" and "Professions" checkbox menus and the search box.
+- **Trainers in Misc Items** (feature 073, UI only; protocol and schema unchanged): a "Trainers" mode lists every trainer
+  guild members have found (and any the dataset names) per profession, with place, recipes taught, skill range, first
+  finder and time; sortable, "Professions" checkbox filter, recipe list on select and in the tooltip.
+
 ## 2.2.0 (2026-12-04, protocol 3.2, schema 9, LibGuildSync MINOR 8)
 - **Recipe sources and drops** (feature 070, protocol 3.2, schema unchanged): the Recipes detail panel shows "Learn it
   from" for every selected recipe (not only "Not learned" ones), as many lines as fit and "+n more sources", all in the
