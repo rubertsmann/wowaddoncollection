@@ -2,6 +2,17 @@
 
 Until 0.7.3 the addon was called **TalentShare**; the entries below that version keep the old name.
 
+## 2.4.0 (2026-12-04, protocol 3.2, schema 9, LibGuildSync MINOR 8)
+- **Opt-in sharing and Privacy settings** (feature 074; protocol and schema unchanged): on the first window open a
+  question asks "share my data" or "only read" (sharing asks once more to confirm that shared data cannot be deleted).
+  Until a choice is made, and in "only read", HELLO announces none of my records, pulls of them and catalog requests are
+  not answered, recipe drops are neither sent nor answered, and orders, order chat, order mails and dibs are refused.
+  New settings section "Privacy": the main switch plus switches for reputation, keys and attunements, craft cooldowns,
+  found recipe places, recipe drops (moved here from "Recipe drops") and developer diagnostics. Existing installs count
+  as not chosen: they ask on the next window open.
+  Every send passes one last privacy check (scheduled answers included); a reader relays the others' orders but not
+  its own, and records no order mails or pickups.
+
 ## 2.3.0 (2026-12-04, protocol 3.2, schema 9, LibGuildSync MINOR 8)
 - **Professions in Misc Items** (feature 072, UI only; protocol and schema unchanged): a "Professions" mode lists every
   member's professions with skill, max, recipe count and (optional column) character level, sortable by every column,

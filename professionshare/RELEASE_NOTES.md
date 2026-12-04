@@ -1,3 +1,22 @@
+# ProfessionShare 2.4.0
+
+Sharing is now your choice. The first time you open the ProfessionShare window, it asks whether you want to share your
+data with your guild mates or only read theirs. Until you answer, nothing of yours is sent.
+
+"Share my data" works as before: your professions, recipes, keys, reputation, cooldowns and found recipe places reach
+your guild. Before you share, the addon reminds you that data your guild mates have received stays with them and
+cannot be deleted later; turning sharing off only stops new data.
+
+"Only read" shows everything your guild shares, but sends nothing of yours. In this mode you cannot place, claim or
+chat on orders, send order mails or call dibs.
+
+The settings (/ps options) have a new "Privacy" section. Switch sharing on or off there, and while sharing, choose
+what to keep to yourself: reputation, dungeon keys and raid attunements, craft cooldowns, where you found recipes,
+recipe drops, and the diagnostics sent to the addon developer.
+
+If you used ProfessionShare before, you will be asked once too: until you answer, your guild mates stop getting
+updates from you. Updating is recommended for everyone; older versions keep working with this one.
+
 # ProfessionShare 2.3.0
 
 Misc Items has two new lists.

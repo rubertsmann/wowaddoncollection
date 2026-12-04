@@ -79,6 +79,10 @@ end
 ---@param pickup MailPickup
 local function handlePickup(pickup)
     if not addon.orders then return end
+    if not addon.Privacy.Sharing(addon.db and addon.db.ui) then   -- only read: the order stays as the guild knows it
+        addon.Log.Information("mail.pickup", "a tagged mail was taken out but not recorded: I only read", { tag = pickup.tag })
+        return
+    end
     local order, closed = addon.MailQueue.ApplyPickup(addon.orders, pickup, addon.Utility.Me())
     if not order then
         addon.Log.Information("mail.pickup", "a tagged mail was taken out but is for no order of mine", { tag = pickup.tag })

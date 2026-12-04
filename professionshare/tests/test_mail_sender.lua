@@ -100,6 +100,7 @@ local function setup(harness, options)
     local state = world(options)
     local addon = harness.addon()
     addon.Store.db.me = "Me-R"
+    addon.Privacy.Set(addon.db.ui, "share", not (options and options.onlyRead))
     addon.Store.PutCatalog({
         [100] = { name = "Copper Thing", produces = 5000, reagents = { { itemID = 2840, count = 2 }, { itemID = 2589, count = 1 } } },
         [200] = { name = "Other Thing", produces = 6000, reagents = { { itemID = 2589, count = 1 } } },
@@ -244,6 +245,16 @@ return {
             addon.MailSender.Remove(job.id)
             harness.equal(#addon.MailSender.Queue():List(), 1, "the removed job is hidden, the finished one shown")
             harness.equal(#addon.MailSender.Queue():Open(), 0)
+        end)
+    end,
+
+    ["mail sender: a member who only reads records no mail on the order"] = function(harness)
+        run(harness, { onlyRead = true, bags = { [1] = { itemID = 2840, count = 2 }, [2] = { itemID = 5000, count = 1 } } }, function(state, addon, board)
+            local job = queueJob(addon, board, 100, 1, "mats", "Crafter-R")
+            addon.MailSender.OnMailShow()
+            addon.MailSender.FillJob(job.id)
+            state.send(nil, addon.MailSender)
+            harness.equal(board:Get(job.orderID).ml, nil, "the order stays as the guild knows it")
         end)
     end,
 

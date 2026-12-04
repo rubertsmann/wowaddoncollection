@@ -22,7 +22,11 @@ local GREEN, RED, GREY, GOLD = { 0.2, 1, 0.6 }, { 1, 0.33, 0.33 }, { 0.6, 0.6, 0
 local function interfaceSettings() return addon.db and addon.db.ui end
 ---@param settingKey string
 ---@return boolean
-local function setting(settingKey) return RecipeDrops.Get(interfaceSettings(), settingKey) end
+local function setting(settingKey)
+    -- my drops go out and I answer others' only while I share my data at all (Privacy)
+    if settingKey == "share" and not addon.Privacy.Sharing(interfaceSettings()) then return false end
+    return RecipeDrops.Get(interfaceSettings(), settingKey)
+end
 ---@return number
 local function now() return addon.Utility.Now() end
 

@@ -257,6 +257,78 @@ local function nextChoice(choices, currentValue, field)
     return field and choices[1][field] or choices[1]
 end
 
+------------------------------------------------------------------ sharing (opt-in, Privacy)
+
+local SHARE_QUESTION = addon.FRAME_PREFIX .. "ShareQuestion"
+local SHARE_CONFIRM = addon.FRAME_PREFIX .. "ShareConfirm"
+
+-- the change goes out with the next HELLO: my revisions, or none while I do not share
+local function announcePrivacyChange()
+    if addon.Communication and addon.Communication.RequestHelloSoon then addon.Communication.RequestHelloSoon() end
+    if optionsPanel and optionsPanel.refresh then optionsPanel.refresh() end
+    if addon.UI and addon.UI.Refresh then addon.UI.Refresh() end
+end
+
+---@param value boolean
+function Alerts.SetSharing(value)
+    if not addon.db then return end
+    local wasSharing = addon.Privacy.Sharing(addon.db.ui)
+    addon.Privacy.Set(addon.db.ui, "share", value)
+    addon.Log.Information("privacy.share", "the sharing choice was made", { share = value, before = wasSharing })
+    if value then
+        addon.Print(Text["You share your data with your guild. Change it any time in the settings (Privacy)."])
+    else
+        addon.Print(Text["Only read: you see what your guild shares, but nothing of yours is sent. Change it any time in the settings (Privacy)."])
+    end
+    announcePrivacyChange()
+end
+
+---@param settingKey string
+---@param value boolean
+function Alerts.SetPrivacy(settingKey, value)
+    if addon.db and addon.Privacy.Set(addon.db.ui, settingKey, value) then announcePrivacyChange() end
+end
+
+local function defineSharingDialogs()
+    if type(StaticPopupDialogs) ~= "table" or StaticPopupDialogs[SHARE_QUESTION] then return end
+    StaticPopupDialogs[SHARE_QUESTION] = {
+        text = addon.TITLE .. "\n\n" .. Text["Do you want to share your data with your guild mates, or do you only want to read theirs?"]
+            .. "\n\n" .. Text["Shared: your professions, recipes, keys, reputation, cooldowns and found recipe places; orders and dibs need it."]
+            .. "\n" .. Text["Only read: you see everything your guild shares; nothing of yours is sent."],
+        button1 = Text["Share my data"], button2 = Text["Only read"],
+        OnAccept = function() Alerts.ConfirmSharing() end,
+        OnCancel = function(_, _, reason) if reason == "clicked" then Alerts.SetSharing(false) end end,
+        timeout = 0, whileDead = true, hideOnEscape = false, preferredIndex = 3,
+    }
+    StaticPopupDialogs[SHARE_CONFIRM] = {
+        text = Text["Share your data with your guild?"] .. "\n\n"
+            .. Text["Data you have shared stays with the guild mates who received it. It cannot be deleted later: turning sharing off only stops new data."],
+        button1 = Text["Share"], button2 = CANCEL or Text["Cancel"],
+        OnAccept = function() Alerts.SetSharing(true) end,
+        timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+    }
+end
+
+-- Asks once to confirm that shared data cannot be taken back, then shares.
+function Alerts.ConfirmSharing()
+    defineSharingDialogs()
+    if StaticPopup_Show and StaticPopupDialogs and StaticPopupDialogs[SHARE_CONFIRM] then
+        StaticPopup_Show(SHARE_CONFIRM)
+    else
+        Alerts.SetSharing(true)
+    end
+end
+
+-- The question on opening the window, until the player has answered it.
+function Alerts.AskSharingIfNeeded()
+    if not addon.db or addon.Privacy.Asked(addon.db.ui) then return end
+    defineSharingDialogs()
+    if StaticPopup_Show and StaticPopupDialogs and StaticPopupDialogs[SHARE_QUESTION] then
+        if StaticPopup_Visible and (StaticPopup_Visible(SHARE_QUESTION) or StaticPopup_Visible(SHARE_CONFIRM)) then return end
+        StaticPopup_Show(SHARE_QUESTION)
+    end
+end
+
 -- One page with every switch of the addon, grouped by feature (General, Order notifications, Recipe drops, Recipe list).
 -- The sections are taller than the game's settings area, so the page scrolls. Every control reads its value again when
 -- the page is shown and after any click (refreshPanel).
@@ -339,6 +411,35 @@ local function buildOptionsPanel()
     addCheck(Text["Show the minimap button"], function() return addon.UI.MinimapButtonShown() end,
         function(shown) addon.UI.SetMinimapButtonShown(shown) end, Text["Hidden: open the window with the slash command."])
 
+    ------------------------------------------------ Privacy
+    addSection(Text["Privacy"], Text["What of yours ProfessionShare sends to your guild. Data you have shared stays with the guild mates who received it: it cannot be deleted later."])
+    local function sharing() return addon.Privacy.Sharing(addon.db and addon.db.ui) end
+    addCheck(Text["Share my data with my guild"], sharing, function(value)
+        if value then Alerts.ConfirmSharing() else Alerts.SetSharing(false) end
+    end, Text["Off (only read): you see what your guild shares, but nothing of yours is sent, and you cannot place, claim or chat on orders or set dibs."])
+    ---@param settingKey string
+    ---@param label string
+    ---@param tooltipText? string
+    local function addPrivacyCheck(settingKey, label, tooltipText)
+        local checkButton = addCheck(label, function() return addon.Privacy.Get(addon.db and addon.db.ui, settingKey) end,
+            function(value) Alerts.SetPrivacy(settingKey, value) end, tooltipText)
+        checkButton:SetPoint("TOPLEFT", 36, nextTop + 28)
+        refreshers[#refreshers + 1] = function() checkButton:SetEnabled(sharing()) end
+        return checkButton
+    end
+    addPrivacyCheck("rep", Text["Share my reputation standings"])
+    addPrivacyCheck("access", Text["Share my dungeon keys and raid attunements"])
+    addPrivacyCheck("cds", Text["Share my craft cooldowns"])
+    addPrivacyCheck("found", Text["Share where I found recipes"])
+    local dropShareCheck = addCheck(Text["Share my recipe drops and answer those of others"],
+        function() return addon.RecipeDrops.Get(interfaceSettings(), "share") end,
+        function(value) addon.RecipeDrops.Set(interfaceSettings(), "share", value) end,
+        Text["Off: your drops are not announced and you do not answer when a member's recipe drops."])
+    dropShareCheck:SetPoint("TOPLEFT", 36, nextTop + 28)
+    refreshers[#refreshers + 1] = function() dropShareCheck:SetEnabled(sharing()) end
+    addPrivacyCheck("diagnostics", Text["Send diagnostics to the addon developer"],
+        Text["Which spells opened your profession windows. It helps the developer recognise professions; only the developer's client keeps it."])
+
     ------------------------------------------------ Sync
     addSection(Text["Sync"])
     addCheck(Text["Show the sync status button"], function() return addon.SyncStatusButton.Shown() end,
@@ -419,8 +520,6 @@ local function buildOptionsPanel()
         return addCheck(label, function() return RecipeDrops.Get(interfaceSettings(), settingKey) end,
             function(value) RecipeDrops.Set(interfaceSettings(), settingKey, value) end, tooltipText)
     end
-    addDropCheck("share", Text["Share my recipe drops and answer those of others"],
-        Text["Off: your drops are not announced and you do not answer when a member's recipe drops."])
     addDropCheck("chat", Text["Chat message for a recipe drop"])
     addDropCheck("icon", Text["Minimap button shows a letter when a recipe I can learn drops"])
     local bagScanButton = newButton(260, 24); bagScanButton:SetPoint("TOPLEFT", 20, nextTop - 4)
@@ -428,7 +527,8 @@ local function buildOptionsPanel()
     bagScanButton:SetScript("OnClick", function() addon.Drops.AnnounceBags() end)
     addTooltip(bagScanButton, Text["Announce the recipes in my bags now"],
         Text["Treats every tradeable recipe in your bags as if it had just dropped: guild members who can learn one are told, and its tooltip shows who answered. For testing; members get the alert as for a real drop."])
-    refreshers[#refreshers + 1] = function() bagScanButton:SetEnabled(RecipeDrops.Get(interfaceSettings(), "share")) end
+    refreshers[#refreshers + 1] = function() bagScanButton:SetEnabled(RecipeDrops.Get(interfaceSettings(), "share")
+        and addon.Privacy.Sharing(interfaceSettings())) end
     nextTop = nextTop - 34
 
     ------------------------------------------------ Mailbox

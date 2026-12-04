@@ -238,7 +238,7 @@ end
 ---@param mode "item"|"mats"
 local function markMailed(mode)
     local order, myName = currentOrder(), me()
-    if not order or not myName then return end
+    if not order or not myName or not addon.UI.RequireSharing() then return end
     local itemRecipient, matsRecipient = addon.Model.MarkMailTargets(addon.orders, order, myName)
     local recipient = mode == "item" and itemRecipient or matsRecipient
     if not recipient then return end
@@ -254,7 +254,7 @@ OrderWindow.MarkMailed = markMailed
 -- requester's mailbox panel stops planning reagents for it
 local function confirmMatsComplete()
     local order, myName = currentOrder(), me()
-    if not order or not myName then return end
+    if not order or not myName or not addon.UI.RequireSharing() then return end
     local requester = addon.Model.MatsCompleteTarget(addon.orders, order, myName)
     if not requester then return end
     if not addon.orders:RecordPickup(order.id, { m = "mats", b = myName, r = requester }) then return end
@@ -267,7 +267,7 @@ OrderWindow.ConfirmMatsComplete = confirmMatsComplete
 local function sendChatMessage()
     local order = currentOrder()
     local text = frame.chatInput:GetText() or ""
-    if not order or not me() then return end
+    if not order or not me() or not addon.UI.RequireSharing() then return end
     local message = addon.orders:AddMessage(order.id, me(), text)
     if not message then return end
     frame.chatInput:SetText("")

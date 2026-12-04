@@ -50,3 +50,4 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 070 | Recipe sources in the detail panel and drop sources | verifying | 2.2.0 (protocol 3.2, schema unchanged; in-game rows open, released on request) | - | [070-recipe-sources-in-the-detail-panel-and-drop-sources](070-recipe-sources-in-the-detail-panel-and-drop-sources/spec.md) |
 | 072 | Guild profession levels table | done | 2.3.0 (UI only; protocol and schema unchanged) | - | [072-guild-profession-levels-table](072-guild-profession-levels-table/spec.md) |
 | 073 | Trainers table | done | 2.3.0 (UI only; protocol and schema unchanged; bug B012 fixed before release) | - | [073-trainers-table](073-trainers-table/spec.md) |
+| 074 | Opt-in data sharing and privacy settings | verifying | 2.4.0 (protocol and schema unchanged; in-game rows partly open) | - | [074-opt-in-data-sharing-and-privacy-settings](074-opt-in-data-sharing-and-privacy-settings/spec.md) |

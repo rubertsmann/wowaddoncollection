@@ -94,8 +94,14 @@ shared crafting-order board.
   up to 3 names with their skill, green = can learn it now, red = skill too low, "..." when more. Each client decides
   from its own item tooltip, so it works for Forever's own recipes and in every client language. Bind-on-pickup recipes
   are not announced. `/ps drops` shows the switches, `/ps drops share|chat|icon on|off` sets them.
+* **Privacy (opt-in sharing)** – the first time the window opens, ProfessionShare asks whether to share your data with
+  the guild or only read theirs; until then nothing of yours is sent. "Only read" shows everything the guild shares but
+  sends none of your records, recipe drops or drop answers, and orders, order chat and dibs are refused. While sharing,
+  reputation, keys and attunements, craft cooldowns, found recipe places, recipe drops and developer diagnostics each
+  have their own switch (settings, Privacy). Data you already shared stays with the members who received it: it cannot
+  be deleted, turning sharing off only stops new data.
 * **Settings** – Interface -> AddOns -> ProfessionShare (or `/ps options`): every switch grouped by feature (General,
-  Order notifications, Recipe drops, Recipe list).
+  Privacy, Sync, Order notifications, Recipe drops, Recipe list).
 * **Feedback tab** – send feedback, a feature request or a bug report to the addon developer (choose the type, a short
   template appears; bug reports attach version, sync state and recent log lines unless unticked). Only the developer's
   client fetches the messages; you get no status in the addon. The tab appears only in the developer's guild.

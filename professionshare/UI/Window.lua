@@ -1150,6 +1150,14 @@ local function showRecipeTooltip(owner, recipeID, clickHint)
     GameTooltip:Show()
 end
 
+-- Orders, order chat, mails for orders and dibs need sharing: in "only read" they are refused with a chat line.
+---@return boolean sharing
+function UI.RequireSharing()
+    if addon.Privacy.Sharing(addon.db and addon.db.ui) then return true end
+    addon.Print(Text["Only read: turn on sharing in the settings (Privacy) to place, claim or chat on orders and to set dibs."])
+    return false
+end
+
 ---@param order Order|nil the changed order (nil when nothing changed)
 local function afterOrderChange(order)
     if order then addon.Communication.BroadcastOrder(order) end
@@ -1762,7 +1770,7 @@ local function buildRecipesTab(recipesTab)
     if detailPanel.noteBox.SetMaxBytes then detailPanel.noteBox:SetMaxBytes(80) end
     detailPanel.requestButton = createButton(detailFrame, Text["Request"], 70, 22, function()
         local recipeID = windowState.selectedRecipe
-        if not recipeID then return end
+        if not recipeID or not UI.RequireSharing() then return end
         local quantity = tonumber(detailPanel.quantityBox:GetText()) or 1
         if quantity < 1 then quantity = 1 end
         local catalogEntry = addon.Store.GetRecipe(recipeID)
@@ -1926,6 +1934,7 @@ end
 ---@param actionName string
 ---@param orderID string
 local function runOrderAction(actionName, orderID)
+    if not UI.RequireSharing() then return end
     local changedOrder
     if actionName == "claim" then changedOrder = addon.orders:Claim(orderID, me())
     elseif actionName == "withdraw" then changedOrder = addon.orders:Withdraw(orderID, me())
@@ -2534,7 +2543,7 @@ local function buildAvailableTab(availableTab)
     mainFrame.offerDetailText:SetJustifyV("TOP"); mainFrame.offerDetailText:SetWordWrap(true)
     mainFrame.dibsButton = createButton(availableTab, Text["Dibs"], 140, 24, function()
         local selectedRow = selectedOfferRow()
-        if not selectedRow then return end
+        if not selectedRow or not UI.RequireSharing() then return end
         local dibState, refusal = addon.Offers.ToggleDib(me(), selectedRow.owner, selectedRow.itemID, addon.Utility.Now())
         addon.Log.Information("window.dibs", "the Dibs button was used",
             { owner = selectedRow.owner, itemID = selectedRow.itemID, result = dibState, refusal = refusal })
@@ -2711,7 +2720,8 @@ local function chooseFeedbackType(feedbackType)
     local feedbackBox = mainFrame.feedbackBox
     if isUntouchedFeedbackText(feedbackBox:GetText() or "") then feedbackBox:SetText(feedbackTemplate(feedbackType)) end
     feedbackState.type = feedbackType
-    feedbackState.attach = feedbackType == "bug"
+    -- the report snapshot (version, sync state, log lines) is diagnostics: ticked only while those are shared
+    feedbackState.attach = feedbackType == "bug" and addon.Privacy.Shares(addon.db and addon.db.ui, "diagnostics")
     mainFrame.feedbackAttachCheck:SetChecked(feedbackState.attach)
     feedbackState.sentNotice = nil
     refreshFeedback()
@@ -2779,8 +2789,8 @@ local function buildMailTab(mailTab)
                 local mailQueue = MailSender.Queue()
                 if not mailQueue then return end
                 if key == "up" then mailQueue:MoveUp(mailRow.id) addon.Events.Fire("DATA_CHANGED", "mail")
-                elseif key == "fill" then MailSender.FillJob(mailRow.id)
-                elseif key == "done" then MailSender.Done(mailRow.id)
+                elseif key == "fill" then if UI.RequireSharing() then MailSender.FillJob(mailRow.id) end
+                elseif key == "done" then if UI.RequireSharing() then MailSender.Done(mailRow.id) end
                 elseif key == "delete" then
                     MailSender.Remove(mailRow.id)
                     if windowState.selectedMailJob == mailRow.id then windowState.selectedMailJob = nil end
@@ -3165,6 +3175,7 @@ local function buildMainFrame()
         -- my name is only known after login: decide on every open
         mainFrame.memberBuildsButton:SetShown(addon.Model.IsBuildViewer(me()))
         addon.Events.Fire("WINDOW_OPENED"); UI.Refresh()
+        if addon.Alerts and addon.Alerts.AskSharingIfNeeded then addon.Alerts.AskSharingIfNeeded() end
     end)
 
     local titleText = createFontString(mainFrame, "GameFontNormalLarge"); titleText:SetPoint("TOP", 0, -6); titleText:SetText(addon.TITLE)

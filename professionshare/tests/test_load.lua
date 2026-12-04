@@ -142,6 +142,13 @@ return {
                 harness.truthy(pcall(addon.OrderWindow.Open, buyOrderA.id, "chat"))
                 harness.equal(addon.Notify.ChatUnread(addon.orders:Get(buyOrderA.id), addon.Utility.Me(), addon.db.ui.chatSeen), 0,
                     "showing the chat marks it read")
+                -- before the sharing question is answered the client only reads: order actions are refused
+                harness.equal(addon.Privacy.Asked(addon.db.ui), false, "a fresh install has not chosen yet")
+                harness.truthy(pcall(addon.OrderWindow.Open, buyOrderA.id, "overview"))
+                harness.truthy(pcall(addon.OrderWindow.RunAction, "withdraw"))
+                harness.equal(addon.orders:Get(buyOrderA.id).claims[addon.Utility.Me()].state, "claimed", "only read: withdraw refused")
+                harness.truthy(pcall(addon.Alerts.SetSharing, true))
+                harness.equal(addon.Privacy.Sharing(addon.db.ui), true, "the choice is stored")
                 -- the order window's action row: withdraw and claim again, whisper; the crafter list renders
                 harness.truthy(pcall(addon.OrderWindow.Open, buyOrderA.id, "overview"))
                 local okW, errW = pcall(addon.OrderWindow.RunAction, "withdraw")

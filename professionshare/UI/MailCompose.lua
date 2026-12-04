@@ -55,7 +55,7 @@ end
 
 local function onMainClick()
     local MailSender = addon.MailSender
-    if not state.jobID then return end
+    if not state.jobID or not addon.UI.RequireSharing() then return end
     if formIsMine() and MailSender.state == "ready" then
         state.sending = true
         local sent, reason = MailSender.Send()

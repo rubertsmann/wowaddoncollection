@@ -45,6 +45,7 @@ local addonName, addon = ...
 ---@field me string|fun(): string|nil my canonical name, or a function returning it
 ---@field windowSpells? fun(): string|nil my HELLO.wsp
 ---@field onWindowSpells? fun(sender: string, decoded: table) a peer's HELLO.wsp, decoded
+---@field shares? fun(kindName: string): boolean whether a kind of my data may go out (Privacy.Shares); absent = all
 
 ---@class SyncModule
 local Sync = {}
@@ -101,6 +102,52 @@ local function canonicalOrder(order)
     return copy
 end
 Sync.CanonicalOrder = canonicalOrder
+
+-- Whether my records of `kindName` may be announced and sent (the player's privacy choice).
+---@param environment ProfessionShareSyncEnvironment
+---@param kindName string
+---@return boolean
+local function shared(environment, kindName)
+    return environment.shares == nil or environment.shares(kindName) == true
+end
+
+-- the kind of my data each outgoing message carries (Privacy.Shares); a type not listed carries none of mine (HELLO,
+-- the pull requests WANT*, WANTCAT) or is decided per order (OPUSH)
+local MESSAGE_KIND = { SNAP = "char", CATALOG = "char", OFFERS = "offers", ACCESS = "access", REP = "rep", CDS = "cds",
+    FOUND = "found", FEEDBACK = "feedback", ORDER = "orders", OMSG = "orders", DROP = "drops", DROPA = "drops" }
+
+---@param environment ProfessionShareSyncEnvironment
+---@return string|nil
+local function myName(environment)
+    if type(environment.me) == "function" then return environment.me() end
+    return environment.me
+end
+
+-- The last check before a message leaves, so a send scheduled before the player stopped sharing is held back too.
+-- Returns the message to send, or nil. An OPUSH while my orders are not shared keeps only the orders I take no part
+-- in (I still relay the others' orders); none left -> nil.
+---@param environment ProfessionShareSyncEnvironment
+---@param message table
+---@return table|nil
+function Sync.PrivacyFilter(environment, message)
+    if environment.shares == nil or type(message) ~= "table" then return message end
+    local kindName = MESSAGE_KIND[message.t]
+    if kindName then return shared(environment, kindName) and message or nil end
+    if message.t == "OPUSH" and type(message.orders) == "table" and not shared(environment, "orders") then
+        local me, kept = myName(environment), {}
+        for _, order in ipairs(message.orders) do
+            if not addon.Orders.Involves(order, me) then kept[#kept + 1] = order end
+        end
+        if #kept == 0 then return nil end
+        if #kept < #message.orders then
+            local copy = {}
+            for key, value in pairs(message) do copy[key] = value end
+            copy.orders = kept
+            return copy
+        end
+    end
+    return message
+end
 
 ------------------------------------------------------------------ catalog on request
 
@@ -179,6 +226,10 @@ local function onCatalogRequest(sync, message)
         end
     end
     dropFromCatalogRequests(sync, askedIDs)
+    if not shared(environment, "char") then   -- an answer would tell which recipes I know
+        sync:_note("ignored", "catalog: I do not share my data")
+        return
+    end
     local myRecord = store.GetCharacter(sync:_me())
     local alreadyScheduled = {}
     for _, pendingSend in ipairs(scheduled(sync, "CATALOG")) do
@@ -275,7 +326,7 @@ local function characterKind(environment)
             local characterRecord = store.GetCharacter(playerName)
             return characterRecord and characterRecord.rev or 0
         end,
-        myRecord = function(myName) return store.GetCharacter(myName) end,
+        myRecord = function(myName) return shared(environment, "char") and store.GetCharacter(myName) or nil end,
         answer = function(_, record) return { t = "SNAP", char = record } end,
         sanitize = store.SanitizeCharacter,   -- allow-list copy: only validated fields of the record are ever stored
         store = function(sync, characterRecord)
@@ -289,7 +340,8 @@ end
 
 -- The offers record (protocol 2.1): optional in HELLO (orev), pulled with WANTO, answered with OFFERS.
 ---@return RecordKind
-local function offersKind()
+---@param environment ProfessionShareSyncEnvironment
+local function offersKind(environment)
     local Offers = addon.Offers
     return {
         name = "offers", label = "offers", helloField = "orev", absentNote = "offers: peer has none",
@@ -299,7 +351,7 @@ local function offersKind()
             local offerRecord = Offers.Get(playerName)
             return offerRecord and offerRecord.rev or 0
         end,
-        myRecord = function(myName) return Offers.Get(myName) end,
+        myRecord = function(myName) return shared(environment, "offers") and Offers.Get(myName) or nil end,
         sanitize = Offers.Sanitize,
         store = function(_, offerRecord)
             local dibs = {}   -- dib keys name other players: stored under their canonical names too
@@ -316,7 +368,8 @@ end
 -- The access record (protocol 2.4): keys and attunements. Registered last, so its pulls queue behind the other records;
 -- it changes once or twice in a character's life, so after the first exchange only `arev` travels.
 ---@return RecordKind
-local function accessKind()
+---@param environment ProfessionShareSyncEnvironment
+local function accessKind(environment)
     local Access = addon.Access
     return {
         name = "access", label = "access", helloField = "arev", absentNote = "access: peer has none",
@@ -326,7 +379,7 @@ local function accessKind()
             local accessRecord = Access.Get(playerName)
             return accessRecord and accessRecord.rev or 0
         end,
-        myRecord = function(myName) return Access.Get(myName) end,
+        myRecord = function(myName) return shared(environment, "access") and Access.Get(myName) or nil end,
         sanitize = Access.Sanitize,
         store = function(_, accessRecord) return Access.Put(accessRecord) end,
     }
@@ -335,7 +388,8 @@ end
 -- The reputation record (protocol 2.6): faction standings. A level change is announced at once, progress at most every
 -- Reputation.PROGRESS_INTERVAL, so `rrev` changes seldom and the record is pulled only after a change.
 ---@return RecordKind
-local function reputationKind()
+---@param environment ProfessionShareSyncEnvironment
+local function reputationKind(environment)
     local Reputation = addon.Reputation
     return {
         name = "rep", label = "rep", helloField = "rrev", absentNote = "rep: peer has none",
@@ -345,7 +399,7 @@ local function reputationKind()
             local reputationRecord = Reputation.Get(playerName)
             return reputationRecord and reputationRecord.rev or 0
         end,
-        myRecord = function(myName) return Reputation.Get(myName) end,
+        myRecord = function(myName) return shared(environment, "rep") and Reputation.Get(myName) or nil end,
         sanitize = Reputation.Sanitize,
         store = function(_, reputationRecord) return Reputation.Put(reputationRecord) end,
     }
@@ -354,7 +408,8 @@ end
 -- The found record (protocol 3.1): where a member found recipes. Only facts nobody had are in it, so it stays small; the
 -- facts the receiver's dataset already holds are dropped when it is stored (Discovery.Put).
 ---@return RecordKind
-local function foundKind()
+---@param environment ProfessionShareSyncEnvironment
+local function foundKind(environment)
     local Discovery = addon.Discovery
     return {
         name = "found", label = "found", helloField = "drev", absentNote = "found: peer has none",
@@ -364,7 +419,7 @@ local function foundKind()
             local record = Discovery.Get(playerName)
             return record and record.rev or 0
         end,
-        myRecord = function(myName) return Discovery.Get(myName) end,
+        myRecord = function(myName) return shared(environment, "found") and Discovery.Get(myName) or nil end,
         sanitize = Discovery.Sanitize,
         store = function(_, record) return Discovery.Put(record) end,
     }
@@ -373,7 +428,8 @@ end
 -- The craft cooldown record (protocol 2.8): ready times in the owner's clock. The answer carries the owner's server time
 -- (`at`); the receiver keeps the time left and adds it to its own clock (CraftCooldowns.FromWire).
 ---@return RecordKind
-local function cooldownKind()
+---@param environment ProfessionShareSyncEnvironment
+local function cooldownKind(environment)
     local CraftCooldowns = addon.CraftCooldowns
     return {
         name = "cds", label = "cds", helloField = "crev", absentNote = "cds: peer has none",
@@ -383,7 +439,7 @@ local function cooldownKind()
             local cooldownRecord = CraftCooldowns.Get(playerName)
             return cooldownRecord and cooldownRecord.rev or 0
         end,
-        myRecord = function(myName) return CraftCooldowns.Get(myName) end,
+        myRecord = function(myName) return shared(environment, "cds") and CraftCooldowns.Get(myName) or nil end,
         sanitize = CraftCooldowns.Sanitize,
         store = function(sync, cooldownRecord, message)
             return CraftCooldowns.Put(CraftCooldowns.FromWire(cooldownRecord, message.at, sync.environment.now()))
@@ -398,7 +454,8 @@ end
 -- for everyone else every announced revision counts as held, and the answer, which reaches every member on GUILD, is not
 -- stored.
 ---@return RecordKind
-local function feedbackKind()
+---@param environment ProfessionShareSyncEnvironment
+local function feedbackKind(environment)
     local Feedback = addon.Feedback
     return {
         name = "feedback", label = "feedback", helloField = "frev",
@@ -409,7 +466,7 @@ local function feedbackKind()
             local feedbackRecord = Feedback.Get(playerName)
             return feedbackRecord and feedbackRecord.rev or 0
         end,
-        myRecord = function(myName) return Feedback.Get(myName) end,
+        myRecord = function(myName) return shared(environment, "feedback") and Feedback.Get(myName) or nil end,
         sanitize = Feedback.Sanitize,
         store = function(sync, feedbackRecord) return Feedback.Put(feedbackRecord, sync:_me()) end,
         -- answering means a reader asked: my messages in this record count as delivered (shown to me only)
@@ -650,14 +707,25 @@ function Sync.New(environment)
     environment.log = environment.log or addon.Log
     environment.trace = environment.trace or addon.Trace
     environment.guildOnly = true
+    local send = environment.send
+    environment.send = function(message, chatChannel, target)
+        local allowed = Sync.PrivacyFilter(environment, message)
+        if not allowed then
+            if environment.log and environment.log.Debug then
+                environment.log.Debug("sync.privacy", "a message of mine was held back (not shared)", { type = message.t })
+            end
+            return
+        end
+        return send(allowed, chatChannel, target)
+    end
     local sync = library.Sync.New(environment)
     sync.wanted = sync:AddRecordKind(characterKind(environment))
-    sync.wantedOffers = sync:AddRecordKind(offersKind())
-    sync.wantedAccess = sync:AddRecordKind(accessKind())
-    sync.wantedReputation = sync:AddRecordKind(reputationKind())
-    sync.wantedCooldowns = sync:AddRecordKind(cooldownKind())
-    sync.wantedFeedback = sync:AddRecordKind(feedbackKind())
-    sync.wantedFound = sync:AddRecordKind(foundKind())
+    sync.wantedOffers = sync:AddRecordKind(offersKind(environment))
+    sync.wantedAccess = sync:AddRecordKind(accessKind(environment))
+    sync.wantedReputation = sync:AddRecordKind(reputationKind(environment))
+    sync.wantedCooldowns = sync:AddRecordKind(cooldownKind(environment))
+    sync.wantedFeedback = sync:AddRecordKind(feedbackKind(environment))
+    sync.wantedFound = sync:AddRecordKind(foundKind(environment))
     sync:AddHelloHook(ordersHelloHook(environment))
     sync:AddHelloHook(windowSpellsHelloHook(environment))
     sync:AddHandler("OPUSH", onOrderPush)

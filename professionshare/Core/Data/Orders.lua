@@ -357,6 +357,25 @@ function Orders:Merge(incomingOrder)
     return changed or messagesChanged or eventsChanged or mailsChanged or pickupsChanged or orderVersion(stored) ~= versionBefore
 end
 
+-- Whether `playerName` takes part in the order: requester, crafter (any claim), closer, or author of a chat message,
+-- history entry, mail or pickup on it.
+---@param order Order
+---@param playerName string|nil
+---@return boolean
+function Orders.Involves(order, playerName)
+    if type(order) ~= "table" or not playerName then return false end
+    if order.requester == playerName or order.closedBy == playerName then return true end
+    if type(order.claims) == "table" and order.claims[playerName] ~= nil then return true end
+    for _, listField in ipairs({ "msgs", "ev", "ml", "rcv" }) do
+        if type(order[listField]) == "table" then
+            for _, entry in ipairs(order[listField]) do
+                if type(entry) == "table" and entry.b == playerName then return true end
+            end
+        end
+    end
+    return false
+end
+
 -- A copy of the order without its chat (ORDER broadcasts: the chat travels as OMSG and with OPUSH).
 ---@param order Order
 ---@return Order

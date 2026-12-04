@@ -498,6 +498,10 @@ end
 local function recordMail(job, delivered, complete, byHand)
     local orderBoard, myName = addon.orders, addon.Utility.Me()
     if not (orderBoard and myName) then return end
+    if not addon.Privacy.Sharing(addon.db and addon.db.ui) then   -- only read: the order stays as the guild knows it
+        addon.Log.Information("mail.order", "the mail was not recorded on its order: I only read", { orderID = job.orderID })
+        return
+    end
     local mail = orderBoard:RecordMail(job.orderID, addon.MailQueue.MailEntry(job, myName, delivered, complete, byHand))
     if not mail then return end
     addon.Log.Information("mail.order", "the mail was recorded on its order", { orderID = job.orderID, mode = job.mode, complete = complete, byHand = byHand })

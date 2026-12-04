@@ -33,6 +33,9 @@ profession checkbox filters: offline suite green; checked in game by the user (i
 073 trainers table (UI only): Misc Items "Trainers" mode from the found trainer facts, profession filter: offline suite
 green; checked in game by the user, B012 fixed on the way (its verify.md).
 
+**2.4.0:** 074 opt-in sharing and Privacy settings (protocol and schema unchanged): first-open question, "only
+read" mode, per-kind switches: offline suite green (523); in-game and two-member checks open (its verify.md).
+
 **Bugs:** `bugs/INDEX.md` (B003: the cooldowns grid is sometimes confusing; what exactly is open).
 
 Never run: two real members syncing over a full evening (the original soak test).

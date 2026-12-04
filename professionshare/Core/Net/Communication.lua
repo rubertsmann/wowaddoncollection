@@ -44,7 +44,11 @@ local Communication = library.Channel.New({
             me = me,   -- a function: read at use time
             onChange = function(kind) addon.Events.Fire("DATA_CHANGED", kind) end,
             onRecipeDrop = function(sender, itemID) if addon.Drops then addon.Drops.OnDrop(sender, itemID) end end,
-            windowSpells = function() return addon.ProfessionSpells.Encode(addon.db and addon.db.windowSpells) end,
+            windowSpells = function()
+                if not addon.Privacy.Shares(addon.db and addon.db.ui, "diagnostics") then return nil end
+                return addon.ProfessionSpells.Encode(addon.db and addon.db.windowSpells)
+            end,
+            shares = function(kindName) return addon.Privacy.Shares(addon.db and addon.db.ui, kindName) end,
             onWindowSpells = function(sender, decoded)
                 if not (addon.db and addon.Feedback.IsReader(me())) then return end
                 if addon.ProfessionSpells.AddReport(addon.db.windowSpellReports, decoded, sender, addon.Utility.Now()) then
@@ -73,21 +77,25 @@ local Communication = library.Channel.New({
 })
 addon.Communication = Communication
 
+-- orders, order chat and recipe drops are mine to send only while I share my data (Privacy)
+---@return boolean
+local function sharing() return addon.Privacy.Sharing(addon.db and addon.db.ui) end
+
 ---@param order Order
 function Communication.BroadcastOrder(order)
-    if Communication.active then Communication.sync:BroadcastOrder(order) end
+    if Communication.active and sharing() then Communication.sync:BroadcastOrder(order) end
 end
 
 ---@param orderID string
 ---@param chatMessage OrderMessage
 function Communication.BroadcastOrderMessage(orderID, chatMessage)
-    if Communication.active then Communication.sync:BroadcastOrderMessage(orderID, chatMessage) end
+    if Communication.active and sharing() then Communication.sync:BroadcastOrderMessage(orderID, chatMessage) end
 end
 
 ---@param itemID integer
 ---@return boolean sent
 function Communication.BroadcastDrop(itemID)
-    if not Communication.active then return false end
+    if not (Communication.active and sharing()) then return false end
     Communication.sync:BroadcastDrop(itemID)
     return true
 end
@@ -97,7 +105,7 @@ end
 ---@param status "g"|"r"
 ---@param rank integer
 function Communication.AnswerDrop(target, itemID, status, rank)
-    if Communication.active then Communication.sync:AnswerDrop(target, itemID, status, rank) end
+    if Communication.active and sharing() then Communication.sync:AnswerDrop(target, itemID, status, rank) end
 end
 
 ------------------------------------------------------------------ slash commands

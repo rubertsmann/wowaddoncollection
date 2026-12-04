@@ -56,6 +56,7 @@ local function setup(harness, options)
     local state = world(options)
     local addon = harness.addon()
     addon.Store.db.me = "Req-R"
+    addon.Privacy.Set(addon.db.ui, "share", not (options and options.onlyRead))
     local board = addon.Orders.New(function() return harness.clock end, addon.db.orders)
     addon.orders = board
     assert(loadfile("Core/Game/MailReceiver.lua"))("ProfessionShare", addon)
@@ -167,6 +168,20 @@ return {
         copy.rcv = { { m = "item", b = "Req-R", r = "Crafter-R", t = harness.clock, c = true }, { m = "gold", b = "Req-R", r = "X-R", t = 1 } }
         harness.equal(#addon.Orders.Sanitize(copy).rcv, 1, "bad entries dropped")
         harness.equal(addon.Orders.Sanitize(copy).rcv[1].c, nil, "pickups carry no complete flag")
+    end,
+
+    ["mail receiver: a member who only reads records no pickup"] = function(harness)
+        run(harness, { onlyRead = true }, function(state, addon, board)
+            local order = claimedOrder(board, harness)
+            state.inbox = { { sender = "Crafter", subject = addon.MailQueue.TaggedSubject("ProfessionShare: 2x Thing", addon.MailQueue.Tag(order.id, "item")),
+                items = { { 5000, 2 } } } }
+            addon.MailReceiver.OnMailShow()
+            AutoLootMailItem(1)
+            state.deliver()
+            addon.MailReceiver.Scan()
+            harness.equal(order.rcv, nil, "the order stays as the guild knows it")
+            addon.MailReceiver.OnMailClosed()
+        end)
     end,
 
     ["mail receiver: taking the items of a tagged mail records the pickup once the server removed them"] = function(harness)
