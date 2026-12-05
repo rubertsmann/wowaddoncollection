@@ -1,3 +1,8 @@
+# ProfessionShare 2.5.3
+
+The guild sync is more reliable during combat and in dungeons: when the game blocks an update notice, it is sent again
+shortly after instead of being lost, so guild members see your new recipes and changes sooner. Updating is recommended.
+
 # ProfessionShare 2.5.2
 
 Fixes a Lua error ("a secret string value") that could pop up in combat or in a dungeon when the game printed a system

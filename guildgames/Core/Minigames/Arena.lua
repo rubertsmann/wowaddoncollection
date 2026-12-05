@@ -331,15 +331,38 @@ function Arena.SanitizeVersion(value)
     return value
 end
 
--- Fights need both players on exactly the same addon version. Returns true, or false and the opponent's version (nil
--- when unknown).
+-- The build `name` announced in a HELLO this session (the tag "<version>/<library MINOR>" without the MINOR), or nil
+-- when none was seen or the tag is not a plain version.
+---@param name string
+---@return string|nil
+function Arena.LiveVersionOf(name)
+    local peerVersions = addon.Communication.peerVersions
+    local entry = type(peerVersions) == "table" and peerVersions[name]
+    if type(entry) ~= "table" or type(entry.ver) ~= "string" then return nil end
+    return Arena.SanitizeVersion(entry.ver:match("^([^/]*)"))
+end
+
+-- Fights need both players on exactly the same addon version. The build the opponent announced this session counts
+-- first (their record lags behind after an update until its new revision arrived), else their record's version.
+-- Returns true, or false and the opponent's version (nil when unknown). Only for my own decision to challenge: whether
+-- a fight is void is decided from the records alone (Arena.Fights), the same on every client.
 ---@param records table<string, table>|nil
 ---@param opponent string
 ---@return boolean
 ---@return string|nil theirs
 function Arena.SameVersion(records, opponent)
-    local theirs = Arena.VersionOf(records, opponent)
+    local theirs = Arena.LiveVersionOf(opponent) or Arena.VersionOf(records, opponent)
     return theirs ~= nil and theirs == addon.VERSION, theirs
+end
+
+-- The record-only check for what others decide from the records too (accepting, betting): a fight between two record
+-- versions is void on every client, so an answer or a bet on the live build alone could be voided and refunded.
+---@param records table<string, table>|nil
+---@param name string
+---@return boolean
+local function sameRecordVersion(records, name)
+    local theirs = Arena.VersionOf(records, name)
+    return theirs ~= nil and theirs == addon.VERSION
 end
 
 -- Whether my stored record needs my arena section written again: it has none, or it carries another version than this
@@ -715,9 +738,12 @@ function Arena.Fights(records, myName, now)
                 fight.state = now > challenge.at + Arena.CHALLENGE_TTL + Arena.ANSWER_GRACE and "expired"
                     or now > challenge.at + Arena.CHALLENGE_TTL and "lapsed" or "pending"
             end
-            -- both players must run the same version; a fight between different versions is void (stakes come back)
+            -- both players must run the same version; a fight between different versions is void (stakes come back).
+            -- Only once the challenged player answered: the answer comes in the same record as their current version,
+            -- while before it an old copy of their record (they updated, the new revision is still on its way) would
+            -- void a challenge they can accept.
             local versionA, versionB = Arena.VersionOf(records, name, myName), Arena.VersionOf(records, challenge.to, myName)
-            if versionA and versionB and versionA ~= versionB and fight.state ~= "declined" and fight.state ~= "expired"
+            if (fight.answerAt or fight.counter) and versionA and versionB and versionA ~= versionB and fight.state ~= "declined" and fight.state ~= "expired"
                 and fight.state ~= "withdrawn" and fight.state ~= "rejected" then
                 fight.state = "version"
             end
@@ -905,7 +931,7 @@ function Arena.Answer(records, myName, id, accept, now, uids, wager)
         addon.AzeCaught.Journal("INFORMATION", "arena.decline", "a challenge was declined", { id = id })
         return true
     end
-    if not Arena.SameVersion(records, fight.a) then return nil, "version" end
+    if not sameRecordVersion(records, fight.a) then return nil, "version" end
     if Arena.Busy(Arena.Fights(records, myName, now), myName, true) then return nil, "busy" end
     local team, teamRefusal = Arena.Team(uids)
     if not team then return nil, teamRefusal end
@@ -963,7 +989,7 @@ function Arena.Bet(records, myName, id, side, stake, now)
     if not fight then return nil, "unknown" end
     if fight.state ~= "open" then return nil, "closed" end
     if fight.a == myName or fight.b == myName then return nil, "own" end
-    if not Arena.SameVersion(records, fight.a) then return nil, "version" end
+    if not sameRecordVersion(records, fight.a) then return nil, "version" end
     local state = Arena.State()
     if state.bt[id] then return nil, "twice" end
     if side ~= "a" and side ~= "b" then return nil, "side" end

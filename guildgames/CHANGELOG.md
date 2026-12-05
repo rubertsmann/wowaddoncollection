@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 (2026-12-05, protocol 2.1, schema 4, LibGuildSync MINOR 10)
+- Fixed (B015): the fight dropdown no longer greys out a guild member as "other version" when they already run your version but their synced data from before the update has not arrived yet. It now uses the version their client announces this session first, then their synced data. A waiting challenge is only void for "other version" once the other player answered (no early refund from old data). Accepting and betting still compare the synced data, which every client sees the same.
+- A sync announcement the game blocks (lockdown in combat or instances) is sent again 30 s later instead of being lost, so others learn about your changes and your version sooner (LibGuildSync MINOR 9 -> 10).
+
 ## 1.2.0 (2026-12-05, protocol 2.1, schema 4, LibGuildSync MINOR 9)
 - Gentler long runs (feature 077, balance only, payouts unchanged): Survivor monsters grow x1.25 a minute after 6:00 instead of x2.5 (unchanged up to 6:00, where the endless payout stops rising); Survivor Dash obstacles come closer more slowly after 2000 m (unchanged up to the longest staked distance); Companion Dash reaches its top speed after 2 minutes instead of 1. The guild boards now separate long runs better.
 - The full window stays open across loading screens, /reload and logout: open before, it opens again once the world has loaded; closed by you, it stays closed (feature 076, UI only).

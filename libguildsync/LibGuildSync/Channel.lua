@@ -8,7 +8,7 @@
 -- The channel's functions are called with a dot (channel.Send(message, "GUILD")), and its state is plain fields
 -- (channel.queue, channel.roster, channel.sync, ...), so an addon can expose the channel as its own module.
 local lib = LibStub("LibGuildSync-1.0")
-local Channel = lib:Module("Channel", 9)
+local Channel = lib:Module("Channel", 10)
 if not Channel then return end
 
 ---@class QueuedChunk
@@ -254,6 +254,11 @@ function Channel.SendChunk(channel, queuedChunk)
         channel.lastSendFailureAt = lib.Utility.Now()
         log.Error("communication.send", "the client refused an addon message",
             { reason = reason, channel = queuedChunk.channel, target = resolvedTarget, messageType = traceEntry and traceEntry.mt })
+        -- a lost HELLO would leave the guild on my old revision (and build) until my next change: one more when the
+        -- interval is over (SendDueHello), which also carries every change since
+        if traceEntry and traceEntry.mt == "HELLO" and not channel.helloDueAt then
+            channel.helloDueAt = lib.Utility.Now() + Channel.HELLO_INTERVAL_SECONDS
+        end
     end
     channel.chunksSent = channel.chunksSent + 1
     return true

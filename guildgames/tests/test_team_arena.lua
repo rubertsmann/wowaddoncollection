@@ -161,6 +161,33 @@ return {
         harness.equal(A.Arena.State().w + A.Arena.State().l, 0, "no result")
     end,
 
+    ["team arena: the live build from HELLO decides over a stale record; a stale record alone never voids a waiting challenge"] = function(harness)
+        local players = { ["A-R"] = player(harness, "A-R", 100), ["B-R"] = player(harness, "B-R", 200) }
+        local A, B = players["A-R"], players["B-R"]
+        local startA, startB = A.Wallet.Balance("A-R"), B.Wallet.Balance("B-R")
+        local stale = recordsFor(players, "A-R")
+        stale["B-R"].arena.ver = "0.0.1"   -- B updated, A still holds B's record from the old build
+        A.Communication.peerVersions = { ["B-R"] = { ver = A.VERSION .. "/9", t = NOW } }
+        local same, theirs = A.Arena.SameVersion(stale, "B-R")
+        harness.equal(same, true, "the live build wins over the stale record"); harness.equal(theirs, A.VERSION)
+        harness.equal(A.Arena.Candidates(stale, "A-R", NOW)[1].reason, nil, "B can be picked in the dropdown")
+        local id = assert(A.Arena.Challenge(stale, "A-R", "B-R", 10000, NOW, A.team))
+        harness.equal(A.Arena.Fights(stale, "A-R", NOW + 1)[id].state, "pending", "not void before B answered")
+        for _ = 1, 2 do A.Arena.Settle(stale, "A-R", NOW + 2) end
+        harness.equal(A.Wallet.Balance("A-R"), startA - 10000, "no refund for a stale record")
+        -- B accepts: its record now carries its build, and the fight runs
+        assert(B.Arena.Answer(recordsFor(players, "B-R"), "B-R", id, true, NOW + 5, B.team, 10000))
+        harness.equal(A.Arena.Fights(recordsFor(players, "A-R"), "A-R", NOW + 6)[id].state, "open")
+        harness.equal(B.Wallet.Balance("B-R"), startB - 10000)
+        -- the other way round: the record says my build, the live build says another one
+        local fresh = recordsFor(players, "A-R")
+        A.Communication.peerVersions = { ["B-R"] = { ver = "9.9.9/9", t = NOW } }
+        same, theirs = A.Arena.SameVersion(fresh, "B-R")
+        harness.equal(same, false); harness.equal(theirs, "9.9.9")
+        A.Communication.peerVersions = { ["B-R"] = { ver = "garbage tag!", t = NOW } }
+        harness.equal(select(2, A.Arena.SameVersion(fresh, "B-R")), A.VERSION, "a bad live tag falls back to the record")
+    end,
+
     ["team arena: peer teams with 2, 4 or bad fighters are dropped; one-against-one leftovers are refunded once"] = function(harness)
         local addon = harness.addon({ now = NOW })
         local Arena = addon.Arena

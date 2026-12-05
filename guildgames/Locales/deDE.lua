@@ -115,7 +115,7 @@ addon.Locale.Register("deDE", {
         ["Leaderboard"] = "Bestenliste",
         ["Member builds"] = "Versionen der Mitglieder",
         ["my build: {build}"] = "meine Version: {build}",
-        ["live = their HELLO this session, record = the version their synced record carries (fights compare this one)"] = "live = ihr HELLO in dieser Sitzung, Eintrag = die Version in ihrem abgeglichenen Eintrag (Kämpfe vergleichen diese)",
+        ["live = their HELLO this session, record = the version their synced record carries (the fight dropdown uses live first)"] = "live = ihr HELLO in dieser Sitzung, Eintrag = die Version in ihrem abgeglichenen Eintrag (die Kampfauswahl nimmt zuerst live)",
         ["no other members known yet"] = "noch keine anderen Mitglieder bekannt",
         ["live {live}, record {record}"] = "live {live}, Eintrag {record}",
         ["record {ago}"] = "Eintrag {ago}",

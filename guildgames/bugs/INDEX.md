@@ -13,3 +13,4 @@ One row per bug. Status: reported, confirmed, fixing, verifying, fixed, wontfix,
 | B008 | Final Trap gift seemed to cost 9999 gold | S1 | fixed | 0.18.0 | 0.19.0 | [B008-final-trap-gift-seemed-to-cost-9999-gold](B008-final-trap-gift-seemed-to-cost-9999-gold/bug.md) |
 | B009 | Open arena fights wiped after a character switch | S1 | verifying | 0.18.1 | 0.19.0 | [B009-open-arena-fights-wiped-after-a-character-switch](B009-open-arena-fights-wiped-after-a-character-switch/bug.md) |
 | B014 | Lua error on a secret no-player-named chat line | S1 | verifying | 1.1.0 | 1.1.1 | [B014-lua-error-on-a-secret-no-player-named-chat-line](B014-lua-error-on-a-secret-no-player-named-chat-line/bug.md) |
+| B015 | Arena dropdown shows another version for a member on the same build | S2 | verifying | live 1.1.1 | 1.2.1 | [B015-arena-dropdown-shows-another-version-for-a-member-on-the-same-build](B015-arena-dropdown-shows-another-version-for-a-member-on-the-same-build/bug.md) |

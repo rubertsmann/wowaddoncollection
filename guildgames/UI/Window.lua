@@ -475,7 +475,7 @@ local function buildMemberBuildsButton()
         GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
         GameTooltip:SetText(Text["Member builds"], 1, 1, 1)
         GameTooltip:AddLine(Format(Text["my build: {build}"], { build = Communication and Channel.VersionTag(Communication) or addon.VERSION }), 0.7, 0.7, 0.7)
-        GameTooltip:AddLine(Text["live = their HELLO this session, record = the version their synced record carries (fights compare this one)"], 0.6, 0.6, 0.6, true)
+        GameTooltip:AddLine(Text["live = their HELLO this session, record = the version their synced record carries (the fight dropdown uses live first)"], 0.6, 0.6, 0.6, true)
         if #rows == 0 then GameTooltip:AddLine(Text["no other members known yet"], 0.6, 0.6, 0.6) end
         for rowIndex = 1, math.min(#rows, MEMBER_BUILDS_TOOLTIP_ROWS) do
             local row = rows[rowIndex]

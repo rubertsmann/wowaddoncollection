@@ -1,3 +1,15 @@
+# GuildGames 1.2.1
+
+Arena fights: a guild member who already runs your version is no longer greyed out as "other version" in the fight
+list just because their game data from before the update has not reached you yet. The list now goes by the version
+their addon reports while you are both online, so you can challenge them right away. A waiting challenge is also no
+longer cancelled early because of such old data.
+
+The guild sync is also more reliable during combat and in dungeons: when the game blocks an update notice, it is sent
+again shortly after instead of being lost, so others see your changes sooner.
+
+Both players still need the same version to fight, so please update when you can.
+
 # GuildGames 1.2.0
 
 Long runs get harder much more slowly, so the guild boards show who really lasts longest:

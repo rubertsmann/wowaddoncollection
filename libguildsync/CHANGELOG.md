@@ -1,5 +1,11 @@
 # Changelog
 
+## MINOR 10 (2026-12-05, ProfessionShare 2.5.3, GuildGames 1.2.1)
+- A HELLO the client refuses (e.g. AddOnMessageLockdown) schedules the next one for the end of the HELLO interval
+  (`channel.helloDueAt`, sent by `SendDueHello`) instead of being lost until the next change; other refused messages
+  are unchanged (B015 of GuildGames: a member's new revision and build stayed unknown after a blocked HELLO). Test:
+  `tests/test_channel.lua`.
+
 ## MINOR 9 (2026-12-04, ProfessionShare 2.5.2, GuildGames 1.1.1)
 - Removed the "no player named X is currently playing" handling of MINOR 7 (hide the notice after an addon whisper, log
   it instead): both addons sync on GUILD only and never whisper. It read every system chat line, and a line the client

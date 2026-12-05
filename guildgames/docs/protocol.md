@@ -64,6 +64,11 @@ protocol, so ProfessionShare and GuildGames never read each other's messages.
   drain|focus|barrier|strike`). A bad `arena` section is dropped alone. Every client computes a fight from the two
   snapshots and the id (`Arena.Fight`, deterministic) and settles only its own pool; an answer counts only from the
   challenged player within 24 h of the challenge. Written by `Games.SetSection("arena")`; 1.1 peers drop it.
+  Same version (`ver`, the writer's build): a fight is void (`version`, stakes back) when the two records' `ver` differ,
+  checked only once the challenged player's answer or counter is visible (it arrives in the same record as their current
+  `ver`; an older copy of their record must not void a waiting challenge). Accepting and betting compare the records'
+  `ver` too (what every client voids by). Only my own choice to challenge (the dropdown, `Arena.Challenge`) takes the
+  build the opponent announced in a HELLO this session first (`Arena.SameVersion`), then their record.
 - **Arena counter offers (protocol 1.3, feature 032):** `co[id] = {wg, at, f}` in the challenged player's arena section:
   a counter offer (wager 0..1000g, the time, the counter's fighter) instead of an `an` answer; it counts when made within
   24 h of the challenge and before a stop. The challenger answers it in its own `ch[id]` with `ca` (accepted at) or

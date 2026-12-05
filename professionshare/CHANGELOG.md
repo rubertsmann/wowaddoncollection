@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.5.3 (2026-12-05, protocol 3.2, schema 9, LibGuildSync MINOR 10)
+- A sync announcement the game blocks (lockdown in combat or instances) is sent again 30 s later instead of being lost, so guild members learn about your changes sooner (LibGuildSync MINOR 9 -> 10, B015 of GuildGames).
+
 ## 2.5.2 (2026-12-04, protocol 3.2, schema 9, LibGuildSync MINOR 9)
 - Fixed (B014 of GuildGames): no more Lua error "a secret string value" from the guild sync library when a system chat line arrives in combat or an instance; the unused handling of "No player named ... is currently playing" is gone (LibGuildSync MINOR 8 -> 9).
 

@@ -203,6 +203,22 @@ return {
         end)
     end,
 
+    ["channel: a HELLO the client refuses (lockdown) is sent again once the interval is over"] = function(harness)
+        local lib = harness.library()
+        withChat(11, function()   -- 11 = AddOnMessageLockdown
+            local channel, received = newChannel(harness, lib, "GGames", "A-R", {})
+            channel.Send({ t = "HELLO" }, "GUILD")
+            lib.Channel.SendQueued(channel)
+            harness.equal(channel.helloDueAt, harness.clock + lib.Channel.HELLO_INTERVAL_SECONDS, "a new HELLO is due")
+            channel.SendDueHello(harness.clock + lib.Channel.HELLO_INTERVAL_SECONDS)
+            harness.equal(received.hello, 1, "and goes out then")
+            channel.Send({ t = "WANTG", names = { "B-R" } }, "GUILD")
+            channel.helloDueAt = nil
+            lib.Channel.SendQueued(channel)
+            harness.equal(channel.helloDueAt, nil, "other refused messages schedule no HELLO")
+        end)
+    end,
+
     ["channel: not in a guild -> not started, sends are ignored"] = function(harness)
         local lib = harness.library()
         local log, trace = harness.logAndTrace(lib)

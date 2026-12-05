@@ -658,7 +658,7 @@ ArenaView.TeamLine = teamLine
 ---@return string
 function ArenaView.VersionText(name)
     return Format(Text["{name} runs {theirs}, you run {mine}: both need the same version."],
-        { name = short(name), theirs = addon.Arena.VersionOf(records(), name) or "?", mine = addon.VERSION })
+        { name = short(name), theirs = select(2, addon.Arena.SameVersion(records(), name)) or "?", mine = addon.VERSION })
 end
 
 -- dev build: one icon per fake event in a row just below the Fights page (each is the /ggd arena command of its word;
