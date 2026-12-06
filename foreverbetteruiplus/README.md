@@ -41,5 +41,7 @@ minimap, buffs, debuffs, objective tracker, micro menu, bags bar, XP/reputation 
 
 ## Dev
 - `luajit tests/run.lua`: offline tests for `Logic.lua` and `Elements.lua`.
-- `powershell tools/deploy.ps1`: links this folder into the Forever AddOns folder as `ForeverBetterUIPlus`.
-- `powershell tools/package.ps1`: builds `dist/ForeverBetterUIPlus-<version>.zip`.
+- `python tools/pipeline/deploy.py foreverbetteruiplus [--watch]` (repo root): copies the shipped files into the Forever
+  AddOns folder as `ForeverBetterUIPlus` (re-run, or keep `--watch` running, before `/reload`).
+- `python tools/pipeline/build.py foreverbetteruiplus`: builds the reproducible `dist/ForeverBetterUIPlus-<version>.zip`
+  (files: `ship` in `tools/pipeline.json`).

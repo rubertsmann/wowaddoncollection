@@ -32,6 +32,8 @@ checks every entry, so a finished item is one whose tests pass.
 5. `guildgames/tests/test_items.lua`: one test that uses the item (buy, use, its effect, one refusal).
 6. `guildgames/README.md` item list and `guildgames/CHANGELOG.md` `## Unreleased`: one line.
 7. Run `luajit tests/run.lua` in `guildgames/` (LuaJIT: `%LOCALAPPDATA%\Programs\LuaJIT\bin`). Done = `N passed, 0 failed`.
+8. For an in-game look, `python tools/pipeline/deploy.py guildgames` from the repo root (the dev install is a copy;
+   `addon-pipeline` skill), then `/reload` in game.
 
 A plain new entry of an existing kind is a CHANGELOG line. A new kind, a new group or an effect on arena fights is a
 feature: use the `feature-workflow` skill (spec, log, verify) around these steps.

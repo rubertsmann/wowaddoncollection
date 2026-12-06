@@ -1,0 +1,14 @@
+{
+    "name": "ProfessionShare",
+    "ship": ["ProfessionShare.toc", "Core", "Locales", "UI", "Libs", "README.md"],
+    "savedVariables": "ProfessionShareDB",
+    "embeds": [
+        { "from": "../libguildsync/LibGuildSync", "to": "Libs/LibGuildSync" }
+    ],
+    "dev": {
+        "savedVariables": "ProfessionShareDevDB"
+    },
+    "companions": {
+        "probe": { "from": "dev/ProfessionShareProbe", "folder": "ProfessionShareProbe" }
+    }
+}

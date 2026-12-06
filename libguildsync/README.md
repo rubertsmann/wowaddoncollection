@@ -9,9 +9,10 @@ GuildGames; both set `guildOnly` (ProfessionShare 2.0.0, GuildGames 1.0.0), so n
   `Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua`, `Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua`,
   `Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua`, `Libs\LibGuildSync\LibGuildSync.xml`. The three in the middle are the
   standard minimap-button libraries `Widgets.CreateMinimapButton` uses.
-- In a working copy, `Libs\LibGuildSync` is a directory junction to `..\libguildsync\LibGuildSync`, created by each
-  addon's `tools/deploy.ps1` and git-ignored. The addon's `tools/package.ps1` copies the real files into its zip and
-  checks that every file listed in `LibGuildSync.xml` is there.
+- In a working copy, `Libs\LibGuildSync` is a directory junction to `..\libguildsync\LibGuildSync`, created by
+  `tools/pipeline/deploy.py <addon>` and git-ignored (the addon's tests load it). An addon embeds it with an `embeds` entry
+  in its `tools/pipeline.json`: `build.py` and `deploy.py` copy the real files and check that every file listed in
+  `LibGuildSync.xml` is there.
 - Upgrade rule: `Core.lua` registers `LibGuildSync-1.0` with `MINOR`, and every other file registers its module through
   `lib:Module(name, MINOR)`. A newer copy upgrades each module table in place, so instances made earlier run the new
   code. An equal or older copy is skipped file by file. **Bump MINOR in every file on any change**

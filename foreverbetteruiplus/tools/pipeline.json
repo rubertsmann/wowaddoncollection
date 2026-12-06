@@ -1,0 +1,5 @@
+{
+    "name": "ForeverBetterUIPlus",
+    "ship": ["ForeverBetterUIPlus.toc", "Logic.lua", "Elements.lua", "Log.lua", "Fader.lua", "EditModeProbe.lua", "Options.lua", "Commands.lua", "README.md"],
+    "savedVariables": "ForeverBetterUIPlusDB"
+}

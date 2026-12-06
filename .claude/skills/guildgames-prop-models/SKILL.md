@@ -43,8 +43,8 @@ A part: `{ file = id, fit = {...}, long = "along"|"across", turn = radians, x = 
 ## 2. Review in game (the user runs it; you read the results)
 1. Add the candidates to `PROP_CANDIDATES` as `{ id, "name (use)" }` (5 per row in the grid).
 2. Offline suite: `cd guildgames; luajit tests/run.lua` (LuaJIT in `%LOCALAPPDATA%\Programs\LuaJIT\bin`) must show `0 failed`.
-3. Ask the user to `/reload` and run the commands below. A Lua-only change needs `/reload` only (the dev install is a
-   junction); a TOC change needs `tools/deploy.ps1` and a client restart.
+3. Copy it into the game with `python tools/pipeline/deploy.py guildgames` (repo root; the dev install is a copy, see
+   `addon-pipeline`), then ask the user to `/reload` and run the commands below. A TOC change needs a client restart.
    | Command | Shows |
    |---|---|
    | `/ggd lane props` | grid of candidates at yaw 0 as the game camera sees them; a click turns a cell a quarter; journals `lane L7` lines (file, drawn or "not drawn", box, size) after 6 s; the last cell checks placement |
@@ -79,7 +79,7 @@ A part: `{ file = id, fit = {...}, long = "along"|"across", turn = radians, x = 
 
 ## Rules
 - Only model ids from the client (below 210000). No new files in the addon.
-- Never run `tools/package.ps1` for a model review (it replaces the release zip).
+- Never run `tools/pipeline/build.py` into `dist/` for a model review (that is the release zip; `addon-pipeline`).
 - Code comments name the model, never a feature id, date or "user said" (`tests/test_comments.lua`).
 - A new kind of prop user (another minigame) goes through `ModelView.NewScene`, not its own ModelScene
   (`tests/test_model_view.lua` checks it).

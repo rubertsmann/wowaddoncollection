@@ -23,7 +23,10 @@ feature id; the feature's verify.md row says "moved to B<NNN>").
 ```
 
 Ids `B001`, `B002`, ... are unique across the monorepo (the script scans every `<addon>/bugs`). `bugs/` is dev-only:
-it must be in each addon's `.pkgmeta` ignore list; `tools/package.ps1` ships an allow-list, so it never ships.
+it must be in each addon's `.pkgmeta` ignore list; `tools/pipeline/build.py` ships the `ship` allow-list of
+`tools/pipeline.json`, so it never ships. Before asking for an in-game check, deploy the fix
+(`python tools/pipeline/deploy.py <addon>`: the game runs a copy, so an un-deployed fix is not in it). A broken build,
+deploy or dev copy is a bug too; the pipeline itself is described in the `addon-pipeline` skill.
 
 ## Statuses (INDEX.md and the `Status:` line in bug.md, keep both in sync)
 `reported` -> `confirmed` (reproduced or root cause shown in code) -> `fixing` -> `verifying` (fix built, OFFLINE green,

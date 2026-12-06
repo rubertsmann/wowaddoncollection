@@ -1,4 +1,4 @@
-# Uploads an addon's release zip (built by <addon>/tools/package.ps1) to CurseForge. Last step of a release:
+# Uploads an addon's release zip (built by tools/pipeline/build.py) to CurseForge. Last step of a release:
 # tests, commit, tag, push, package, upload.
 #
 # Settings (public, committed): <addon>/tools/curseforge.json  { "projectId": 123, "gameVersions": ["1.60.1"],
@@ -10,9 +10,9 @@
 # Changelog: the newest section of <addon>/RELEASE_NOTES.md ("# <Name> <version>"), else of CHANGELOG.md ("## <version>").
 #
 # Usage (from the repo root):
-#   powershell -File tools/upload-curseforge.ps1 -Addon professionshare -DryRun   # checks, uploads nothing
-#   powershell -File tools/upload-curseforge.ps1 -Addon professionshare           # uploads (-ReleaseType beta|alpha)
-#   powershell -File tools/upload-curseforge.ps1 -ListGameVersions                # names for curseforge.json
+#   powershell -File tools/pipeline/upload-curseforge.ps1 -Addon professionshare -DryRun   # checks, uploads nothing
+#   powershell -File tools/pipeline/upload-curseforge.ps1 -Addon professionshare           # uploads (-ReleaseType beta|alpha)
+#   powershell -File tools/pipeline/upload-curseforge.ps1 -ListGameVersions                # names for curseforge.json
 param(
     [string]$Addon,
     [ValidateSet("release", "beta", "alpha")][string]$ReleaseType = "release",
@@ -23,7 +23,7 @@ $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Net.Http
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$root = Split-Path -Parent $PSScriptRoot
+$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)   # tools/pipeline -> the repo root
 $api = "https://wow.curseforge.com/api"
 
 function Get-Token {
@@ -63,7 +63,7 @@ if (-not $toc) { throw "no live .toc in $addonDir" }
 $name = $toc.BaseName
 $version = (Select-String -Path $toc.FullName -Pattern '^## Version:\s*(.+)$').Matches[0].Groups[1].Value.Trim()
 $zip = Join-Path $addonDir "dist\$name-$version.zip"
-if (-not (Test-Path $zip)) { throw "missing ${zip}: run $Addon/tools/package.ps1 first" }
+if (-not (Test-Path $zip)) { throw "missing ${zip}: run python tools/pipeline/build.py $Addon first" }
 
 # the section of the notes that belongs to this version, from its heading to the next heading of the same level
 function Get-Section($path, $heading, $prefix) {

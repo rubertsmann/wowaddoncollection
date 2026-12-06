@@ -8,7 +8,7 @@ local Events = {}
 addon.Events = Events
 
 -- Events.lua loads after every module it depends on. If one is missing, the TOC in use is out of date: typically the
--- generated ProfessionShare-Dev.toc after a new file was added to ProfessionShare.toc (tools/deploy.ps1 regenerates it). Without
+-- generated ProfessionShare-Dev.toc after a new file was added to ProfessionShare.toc (tools/pipeline/deploy.py regenerates it). Without
 -- this the player only sees a chain of "attempt to index a nil value" errors from the files that needed the module.
 do
     local missingModules = {}
@@ -17,7 +17,7 @@ do
         if not addon[moduleName] then missingModules[#missingModules + 1] = moduleName end
     end
     if #missingModules > 0 then
-        addon.Print("not loaded: " .. table.concat(missingModules, ", ") .. ". The TOC is out of date. Dev build: run tools/deploy.ps1 (it regenerates ProfessionShare-Dev.toc), then restart the game (/reload does not re-read the TOC).")
+        addon.Print("not loaded: " .. table.concat(missingModules, ", ") .. ". The TOC is out of date. Dev build: run python tools/pipeline/deploy.py professionshare (it regenerates ProfessionShare-Dev.toc), then restart the game (/reload does not re-read the TOC).")
     end
 end
 

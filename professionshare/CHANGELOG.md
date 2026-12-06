@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- Developer tooling only: builds and the dev install now use the shared Python pipeline (`tools/pipeline/build.py`,
+  `tools/pipeline/deploy.py`, settings in `tools/pipeline.json`); `tools/package.ps1` and `tools/deploy.ps1` are gone. The
+  dev install is a copy (re-run deploy, or `--watch`, before `/reload`). The "TOC is out of date" message names the new command.
+
 ## 2.5.3 (2026-12-05, protocol 3.2, schema 9, LibGuildSync MINOR 10)
 - A sync announcement the game blocks (lockdown in combat or instances) is sent again 30 s later instead of being lost, so guild members learn about your changes sooner (LibGuildSync MINOR 9 -> 10, B015 of GuildGames).
 

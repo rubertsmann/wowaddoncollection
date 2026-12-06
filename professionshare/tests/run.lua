@@ -17,7 +17,7 @@ local LIBRARY_FOLDER, LIBRARY_MAJOR = "Libs/LibGuildSync/", "LibGuildSync-1.0"
 ---@return string[]
 local function libraryFiles()
     local handle = assert(io.open(LIBRARY_FOLDER .. "LibGuildSync.xml", "rb"),
-        "Libs/LibGuildSync is missing: run powershell tools/deploy.ps1 (it links ../libguildsync/LibGuildSync)")
+        "Libs/LibGuildSync is missing: run python tools/pipeline/deploy.py <addon> --repo-only from the repo root (it links ../libguildsync/LibGuildSync)")
     local xml = handle:read("*a"); handle:close()
     local files = {}
     for fileName in xml:gmatch('<Script%s+file="([^"]+)"') do files[#files + 1] = LIBRARY_FOLDER .. fileName end

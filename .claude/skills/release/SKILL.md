@@ -6,7 +6,8 @@ description: Release an addon of the wowaddons monorepo (ProfessionShare, GuildG
 # Releasing an addon
 
 Monorepo `wowaddons/` (remote `wowaddoncollection`, branch `master`). Each addon is a folder
-(`professionshare`, `guildgames`); `libguildsync` is a library embedded through the `Libs/LibGuildSync` links and has no
+(`professionshare`, `guildgames`, ...) built and deployed by the shared pipeline (`addon-pipeline` skill,
+`tools/pipeline/`); a brand-new addon is created with that skill first and then released here like any other; `libguildsync` is a library embedded through the `Libs/LibGuildSync` links and has no
 release of its own. A request to release counts as the request to commit, tag, push and upload that release; nothing
 else (unrelated working-tree changes) goes into it unless the user says so.
 
@@ -23,10 +24,11 @@ else (unrelated working-tree changes) goes into it unless the user says so.
 1. **Version, all places** (they must agree):
    - `<addon>/<Name>.toc` `## Version: X.Y.Z`
    - `<addon>/Core/Base/Init.lua` `fallbackVersion = "X.Y.Z"`
-   - `<addon>/<Name>-Dev.toc`: generated and gitignored, never edit it by hand. Run `powershell -File
-     <addon>/tools/deploy.ps1` after the TOC bump: it regenerates the repo copy (`## Version: X.Y.Z-dev`) AND the copy in
-     the game's `AddOns\<Name>-Dev` folder, which the dev client reads (a skipped deploy leaves the dev build reporting an
-     old version, e.g. 0.11.1-dev on a 0.13.0 repo). Check both files say `X.Y.Z-dev`; the game needs a restart.
+   - `<addon>/<Name>-Dev.toc`: generated and gitignored, never edit it by hand. Run `python tools/pipeline/deploy.py
+     <addon>` (repo root) after the TOC bump: it regenerates the repo copy (`## Version: X.Y.Z-dev`) AND copies the dev
+     build into the game's `AddOns\<Name>-Dev` folder, which the dev client reads (a skipped deploy leaves the dev build
+     reporting an old version, e.g. 0.11.1-dev on a 0.13.0 repo). Check both files say `X.Y.Z-dev`; the game needs a
+     restart. An addon without a `dev` section in `tools/pipeline.json` has no dev TOC (deploy copies it under its own name).
 2. **Developer changelog:** `## Unreleased` -> `## X.Y.Z (YYYY-MM-DD, protocol P, schema S[, LibGuildSync MINOR M])`
    (date from the system, never guessed).
 3. **Player notes:** a new section at the TOP of `<addon>/RELEASE_NOTES.md`: `# <Name> X.Y.Z`, then plain English
@@ -38,12 +40,14 @@ else (unrelated working-tree changes) goes into it unless the user says so.
 5. **Commit** only the release files plus the reviewed changes: `release(<addon>): X.Y.Z (<short summary>)`, trailer
    `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Stage paths explicitly (never `git add -A`).
 6. **Tag** (lightweight, prefixed): `git tag <addon>/vX.Y.Z`, then `git push origin master <addon>/vX.Y.Z`.
-7. **Zip:** `powershell -File <addon>/tools/package.ps1` on the release commit -> `<addon>/dist/<Name>-X.Y.Z.zip`.
-   Check: one top-level `<Name>/` folder, TOC says `X.Y.Z`, no `tests/`, `features/`, `bugs/`, `-Dev.toc` entries, LibGuildSync
-   files present (the link is followed). NEVER run package.ps1 on unreleased work: it overwrites the zip of the
-   current TOC version.
+7. **Zip:** `python tools/pipeline/build.py <addon>` on the release commit -> `<addon>/dist/<Name>-X.Y.Z.zip`
+   (reproducible; it refuses uncommitted shipped files and checks TOC/XML file lists, no dev TOC, live SavedVariables,
+   embeds as real files). Then `python tools/pipeline/build.py <addon> --check` and quote its `reproducible:` line and
+   sha256. Still look: one top-level `<Name>/` folder, TOC says `X.Y.Z`, no `tests/`, `features/`, `bugs/` entries.
+   Never build in `dist/` from unreleased work, and never pass `--force` to replace a released zip without the
+   user's request (test builds: `--allow-dirty --out <scratch>`).
 8. **CurseForge:** from the repo root
-   `powershell -File tools/upload-curseforge.ps1 -Addon <addon> -DryRun`, check project, file, game version and notes,
+   `powershell -File tools/pipeline/upload-curseforge.ps1 -Addon <addon> -DryRun`, check project, file, game version and notes,
    then the same without `-DryRun`. Report the file id it prints. Settings: `<addon>/tools/curseforge.json`
    (ProfessionShare 1809735, GuildGames 1815339; game version `1.60.1` = WoW Forever). Token: `.cursforge-token` /
    `.curseforge-token` in the repo root (gitignored) or `$env:CF_API_TOKEN`; never read, print or commit it.
@@ -51,7 +55,7 @@ else (unrelated working-tree changes) goes into it unless the user says so.
    or ask). Skip this step only when the user says "no CurseForge".
 
 ## Report
-Commit hash and subject, tag pushed, zip path and the checks done, test lines, CurseForge file id (or why skipped),
+Commit hash and subject, tag pushed, zip path, sha256 and the checks done, test lines, CurseForge file id (or why skipped),
 and what was NOT verified (in-game behaviour unless the user confirmed it). Mention other addons with unreleased work.
 
 ## Never

@@ -7,6 +7,9 @@ description: Plan, document and verify a new feature for any addon in the wowadd
 
 **Monorepo:** git root is `wowaddons/`; every addon folder has its own `features/` (paths below are relative to the addon folder). Feature ids are unique across all addons (the scaffold script scans every `<addon>/features`). Run the script from the root with `-Root <addon>`. The project quick reference at the bottom is ProfessionShare's; for GuildGames read `guildgames/README.md` (tests `luajit tests/run.lua`, `/gg`, `/ggd`), `guildgames/docs/protocol.md` and `guildgames/docs/coding-conventions.md` (one helper per job; a feature that shows a 3D creature uses `UI/ModelView.lua` views, never its own model frame: `tests/test_model_view.lua` fails otherwise).
 
+A whole new addon is not a feature folder of another addon: create it with the `addon-pipeline` skill (scaffold,
+build, deploy), then plan its functionality here in its own `<addon>/features/`.
+
 Bugs (the code does something other than its spec/doc says, errors, or stays silent) are tracked with the sister
 skill `bug-workflow` in `<addon>/bugs/`, not here. A bug found while verifying a feature: open it there and write
 "moved to bug B<NNN>" in the feature's verify.md row.
@@ -40,7 +43,7 @@ Statuses (INDEX.md and the `Status:` line in spec.md, keep both in sync): `plann
 - Design: files touched (exact paths), new modules, data shape changes, message shape changes. Keep logic in the **pure modules** (Util, Store, Orders, Codec, Sync, Model) so it is testable offline; WoW calls only in `Core/Game/Api.lua`.
 - Tasks as checkboxes `T1..Tn`, each small, independently finishable and verifiable, with its own test/verify line and a complexity `S/M/L`.
 - Run the **cross-cutting checklist** (spec.md has it; answer every line, "n/a" with a reason is fine):
-  protocol version, SavedVariables schema + migration, trust model, localization (no display strings stored/sent), TOC load order, packaging (`.pkgmeta`, `tools/package.ps1`), tests, docs.
+  protocol version, SavedVariables schema + migration, trust model, localization (no display strings stored/sent), TOC load order, packaging (`.pkgmeta`, `ship`/`embeds` in `tools/pipeline.json`, see `addon-pipeline`), tests, docs.
 - Review Focus: the 3-5 failure modes a happy-path test would miss, each mapped to a task/test (e.g. empty scan, garbage message, mixed-language peers).
 - Do not start Phase 2 until the user has not objected to the plan or has answered the open questions. If the user already said "implement everything", proceed and log the assumption.
 
@@ -92,4 +95,4 @@ Read `features/INDEX.md`, then the feature's `log.md` (last 3 entries), `spec.md
 - Report outcomes faithfully: failing tests, skipped steps and unverified rows are written down, not smoothed over.
 
 ## Project quick reference
-Lua 5.1 addon for WoW Forever (interface 16001). Tests: `luajit tests/run.lua` (LuaJIT at `%LOCALAPPDATA%\Programs\LuaJIT\bin`). Deploy: `powershell tools/deploy.ps1`. Package: `powershell tools/package.ps1`. In game: `/ps version|scan|dump|comm|hello|chars|debug`. Pure modules vs client-only modules, wire protocol and trust model: see `.claude/skills/review-professionshare/SKILL.md`.
+Lua 5.1 addon for WoW Forever (interface 16001). Tests: `luajit tests/run.lua` (LuaJIT at `%LOCALAPPDATA%\Programs\LuaJIT\bin`). Deploy (repo root): `python tools/pipeline/deploy.py professionshare` (a copy: re-deploy or `--watch` before `/reload`). Test zip: `python tools/pipeline/build.py professionshare --allow-dirty --out <scratch>` (the `dist/` zip is the release skill's). Details: `addon-pipeline` skill. In game: `/ps version|scan|dump|comm|hello|chars|debug`. Pure modules vs client-only modules, wire protocol and trust model: see `.claude/skills/review-professionshare/SKILL.md`.

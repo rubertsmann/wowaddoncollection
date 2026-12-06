@@ -40,4 +40,7 @@ Draw your own sheets with the same layout. Each must be a power-of-two size, 32-
 
 ## Dev
 - `luajit tests/run.lua`: offline tests for `Logic.lua`.
-- `powershell tools/deploy.ps1`: links this folder into the Forever AddOns folder as `FpvCigarette`.
+- `python tools/pipeline/deploy.py fpvcigarette [--watch]` (repo root): copies the shipped files into the Forever AddOns
+  folder as `FpvCigarette` (re-run, or keep `--watch` running, before `/reload`).
+- `python tools/pipeline/build.py fpvcigarette`: builds the reproducible `dist/FpvCigarette-<version>.zip` (files: `ship`
+  in `tools/pipeline.json`).

@@ -35,7 +35,7 @@
 - [ ] Trust model: peer data validated by allow-list; peer strings escaped before display:
 - [ ] Localization: only IDs stored/sent; UI text through `ns.L`; notes limited in bytes (UTF-8 safe):
 - [ ] Load order: TOC updated, new file position justified:
-- [ ] Packaging: `.pkgmeta` / `tools/package.ps1` still include/exclude correctly:
+- [ ] Packaging: `.pkgmeta` / `tools/pipeline.json` (`ship`, `embeds`, `dev.replace`) still include/exclude correctly:
 - [ ] Tests: new `tests/test_<slug>.lua`, adversarial cases listed:
 - [ ] Docs: README, CHANGELOG, docs/status.md, doc.md:
 

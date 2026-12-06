@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: {{TITLE}}
+## Notes: {{NOTES}}
+## Version: 0.1.0
+## SavedVariables: {{NAME}}DB
+## IconTexture: Interface\Icons\INV_Misc_QuestionMark
+
+Core\Base\Init.lua
+Core\Commands.lua

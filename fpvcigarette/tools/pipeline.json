@@ -1,0 +1,5 @@
+{
+    "name": "FpvCigarette",
+    "ship": ["FpvCigarette.toc", "Geometry.lua", "Log.lua", "Logic.lua", "Overlay.lua", "Displays.lua", "Dancer.lua", "Commands.lua", "Textures", "README.md"],
+    "savedVariables": "FpvCigaretteDB"
+}
