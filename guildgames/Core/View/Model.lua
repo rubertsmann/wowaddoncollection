@@ -839,6 +839,109 @@ function Model.RewardList(kind, icon)
     return addon.Locale.Format(addon.Text["{first} / {second} / {third} AzeCoin"], values)
 end
 
+------------------------------------------------------------------ challenges
+
+---@class ChallengeViewRow
+---@field id string
+---@field name string
+---@field description string
+---@field kind "goal"|"best"
+---@field progressText string "14 / 20" (goal) or "best 4 (#3)" (best-of)
+---@field fill number 0..1, the progress bar
+---@field rewardText string
+---@field podiumText? string goal tasks: what the top 3 past the target get after the week
+---@field done boolean a completed goal task
+
+---@param rewards integer[]
+---@return string "60 / 40 / 25" with the coin icon
+local function podiumText(rewards)
+    local Coins = addon.Games.Coins
+    return addon.Locale.Format("{first} / {second} / {third}", { first = Coins(rewards[1]), second = Coins(rewards[2]),
+        third = Coins(rewards[3]) }) .. Model.COIN_MARKUP
+end
+
+---@param entry ChallengeEntry
+---@return string what the task pays: one amount (goal) or the three podium amounts
+local function challengeRewardText(entry)
+    if entry.kind == "goal" then return Model.MoneyWords(entry.reward) end
+    return podiumText(entry.rewards)
+end
+
+-- This week's tasks for my panel, in their order: progress, bar fill, reward, done. A best-of task shows my best and
+-- my place among the members' synced records (mine counts with the value I have now, synced or not).
+---@param myName string|nil
+---@param now integer
+---@param records table<string, GameRecord>
+---@return ChallengeViewRow[]
+function Model.ChallengeRows(myName, now, records)
+    local Text, Format, Challenges = addon.Text, addon.Locale.Format, addon.Challenges
+    local weekKey = addon.Games.PeriodKey(now)
+    local week = Challenges.Week(weekKey)
+    local rows = {}
+    for _, id in ipairs(week.tasks) do
+        local entry = Challenges.BY_ID[id]
+        if entry then
+            local value = week.progress[id] or 0
+            local row = { id = id, name = entry.name, description = entry.description, kind = entry.kind,
+                rewardText = challengeRewardText(entry), done = week.done[id] == true }
+            local rank = 1
+            for _, other in ipairs(Challenges.Ranking(records, id, weekKey, myName)) do
+                if not other.mine and other.value > value then rank = rank + 1 end
+            end
+            if entry.kind == "goal" then
+                row.progressText = Format("{value} / {target}", { value = value, target = entry.target })
+                if value >= entry.target then row.progressText = row.progressText .. Format(" (#{rank})", { rank = rank }) end
+                row.fill = row.done and 1 or math.min(1, value / entry.target)
+                row.podiumText = Format(Text["Past the target, the top 3 get {rewards} after the week."],
+                    { rewards = podiumText(entry.rewards) })
+            else
+                row.progressText = value > 0 and Format(Text["best {value} (#{rank})"], { value = value, rank = rank })
+                    or Text["no entry yet"]
+                row.fill = value > 0 and math.max(0, (4 - math.min(rank, 4)) / 3) or 0
+            end
+            rows[#rows + 1] = row
+        end
+    end
+    return rows
+end
+
+-- Time left in the challenge week (it ends Monday 00:00 UTC): "2d 4h", under a day "2h 5m".
+---@param now integer
+---@return string
+function Model.ChallengeTimeLeft(now)
+    local Format, Text = addon.Locale.Format, addon.Text
+    local WEEK = 7 * 86400
+    local left = WEEK - (now - 4 * 86400) % WEEK   -- 1970-01-05 was a Monday
+    local days, hours, minutes = math.floor(left / 86400), math.floor(left % 86400 / 3600), math.floor(left % 3600 / 60)
+    if days > 0 then return Format(Text["{days}d {hours}h"], { days = days, hours = hours }) end
+    return Format(Text["{hours}h {minutes}m"], { hours = hours, minutes = minutes })
+end
+
+---@class ChallengeProgressRow : ChallengeRow
+---@field text string the value as text ("14 / 20" for goal tasks)
+---@field done boolean a goal task the member completed
+
+-- Every member's value on challenge `id` in `weekKey` (from their synced records), highest first, mine marked.
+---@param records table<string, GameRecord>
+---@param id string
+---@param weekKey string
+---@param myName string|nil
+---@return ChallengeProgressRow[]
+function Model.ChallengeProgressRows(records, id, weekKey, myName)
+    local Format, Challenges = addon.Locale.Format, addon.Challenges
+    local entry = Challenges.BY_ID[id]
+    local rows = Challenges.Ranking(records, id, weekKey, myName)
+    for _, row in ipairs(rows) do
+        if entry.kind == "goal" then
+            row.text = Format("{value} / {target}", { value = row.value, target = entry.target })
+            row.done = row.value >= entry.target
+        else
+            row.text, row.done = tostring(row.value), false
+        end
+    end
+    return rows
+end
+
 ---@class BoardViewRow : BoardRow
 ---@field board string
 ---@field text string the value as text
@@ -935,6 +1038,15 @@ local function ledgerText(entry)
             return Format(line, { board = Text[kind.name], rank = rank })
         end
         return Text["Guild board"]
+    end
+    if entry.k == "challenge" then
+        -- note: "<id> <weekKey>" (a goal task) or "<id> <weekKey> #<rank>" (a podium)
+        local id, rank = note:match("^(%a[%w_]*) %S+ #(%d+)$")
+        if not id then id = note:match("^(%a[%w_]*) %S+$") end
+        local challenge = id and addon.Challenges.BY_ID[id]
+        if not challenge then return Text["Challenge"] end
+        if rank then return Format(Text["Challenge {name}: place {rank}"], { name = challenge.name, rank = rank }) end
+        return Format(Text["Challenge {name} done"], { name = challenge.name })
     end
     if entry.k == "shop" then
         local item = addon.Items.Get(note)

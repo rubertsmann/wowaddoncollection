@@ -152,5 +152,6 @@ local ok = addon.Log.Protected("caught.start", "starting AZEcaught failed", addo
    load time.
 2. A pure module also goes into `Harness.PURE_FILES` in tests/run.lua (same order) and into the missing-modules list in
    `Core/Game/Events.lua`.
-3. Run `powershell tools/deploy.ps1` (regenerates GuildGames-Dev.toc; tests/test_load.lua fails while it is stale), then
+3. Run `python tools/pipeline/deploy.py guildgames` from the repo root (regenerates GuildGames-Dev.toc; tests/test_load.lua
+   fails while it is stale), then
    restart the game: `/reload` does not re-read the TOC.

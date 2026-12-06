@@ -45,6 +45,7 @@ function Options.Refresh()
     widgets.preview:SetSize(settings.size, settings.size)
     widgets.preview:SetAlpha(settings.shown and 1 or 0.3)
     Options.RefreshPetView()
+    Options.RefreshChallenges()
 end
 
 ---@param parent table
@@ -150,6 +151,38 @@ function Options.BuildPetView(frame, y)
     show:SetPoint("TOPLEFT", 20, y - 192)
 end
 
+-- Turns one challenge announcement on or off (db.ui.challenges through Challenges.Settings).
+---@param key "chat"|"banner"|"sound"
+function Options.ToggleChallenge(key)
+    local settings = addon.Challenges.Settings()
+    settings[key] = not settings[key]
+    Options.RefreshChallenges()
+end
+
+-- The challenge section: my guild chat line, the banner and its sound, each on or off.
+---@param frame table
+---@param y number
+function Options.BuildChallenges(frame, y)
+    local Widgets = addon.UI.Widgets
+    local title = Widgets.CreateFontString(frame, "GameFontNormalLarge", "LEFT")
+    title:SetPoint("TOPLEFT", 16, y); title:SetText(Text["Challenges"])
+    widgets.challengeButtons = {}
+    for index, key in ipairs({ "chat", "banner", "sound" }) do
+        local button = Widgets.CreateButton(frame, "", 180, 24, function() Options.ToggleChallenge(key) end)
+        button:SetPoint("TOPLEFT", 20 + (index - 1) * 190, y - 30)
+        widgets.challengeButtons[key] = button
+    end
+end
+
+function Options.RefreshChallenges()
+    local buttons = widgets.challengeButtons
+    if not buttons then return end
+    local settings = addon.Challenges.Settings()
+    buttons.chat:SetLabel(settings.chat and Text["Guild chat line: on"] or Text["Guild chat line: off"])
+    buttons.banner:SetLabel(settings.banner and Text["Banner: on"] or Text["Banner: off"])
+    buttons.sound:SetLabel(settings.sound and Text["Sound: on"] or Text["Sound: off"])
+end
+
 -- Labels and slider positions of the pet view section.
 function Options.RefreshPetView()
     if not (widgets.startButton and widgets.lockButton and widgets.combatButton) then return end
@@ -210,6 +243,7 @@ function Options.Build()
     end)
     widgets.preview = preview
     Options.BuildPetView(frame, -260)
+    Options.BuildChallenges(frame, -496)
     frame:SetScript("OnShow", function() Options.Refresh() end)
     -- the refresh hooks the options window calls (Settings: OnRefresh, older interface options: refresh)
     frame.OnRefresh = function() Options.Refresh() end

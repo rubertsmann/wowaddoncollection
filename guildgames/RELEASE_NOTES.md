@@ -1,3 +1,23 @@
+# GuildGames 1.3.0
+
+New: **Challenges**, the seventh icon in the GuildGames window. Every week (from Monday) the whole guild gets the same
+four tasks out in the open world: kill certain enemies, talk to different NPCs, walk on foot, or chain kills into a
+multikill. Only solo play counts; nothing counts while you are in a party, raid, dungeon or follower group.
+
+- Goal tasks (like "Kill 20 spiders or scorpids") pay AzeCoin the moment you reach the target, and keep counting
+  after that. When the week ends, the three members furthest past the target get 60 / 40 / 25 AzeCoin on top.
+- Best-of tasks (highest multikill, longest walk) pay the week's top three 60 / 40 / 25.
+- Once a week you can start the **active challenge**: "3, 2, 1, Go!", then five minutes to score as much as you can
+  (kills, NPCs, yards or the best multikill). The week's top three win 150 / 100 / 60. Joining a group ends your run.
+- While a multikill is going, a bar under the count shows how long you have for the next kill.
+- Finished challenges show a banner with a sound, also for other members. A line in guild chat is optional and off by
+  default (Options > AddOns > GuildGames AZEcaught > Challenges).
+- Click a task or the run card to see everyone's progress.
+
+Your AzeCoin balance and the wallet moved to a new bar at the bottom of the window.
+
+Members on older versions simply do not see your challenge progress; everyone who wants to take part should update.
+
 # GuildGames 1.2.1
 
 Arena fights: a guild member who already runs your version is no longer greyed out as "other version" in the fight

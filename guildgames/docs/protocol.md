@@ -1,6 +1,6 @@
 # GuildGames wire protocol and stored data
 
-Protocol **2.1**, schema **4** (2.1 since AzeCoin and the guild boards, additive: the optional `boards` record section; 2.0 since the guild-only sync, GuildGames 1.0.0: every message on GUILD, WHISPER rejected, 1.x peers cannot sync; it carries every record section of 1.10. 1.10 since the Survivor Dash sections; 1.9 since the survivor `tower` section; 1.6 to 1.8 arena changes (see `Core/Base/Init.lua`); 1.5 since the item marks; 1.4 since the runner section; 1.3 since arena counter offers; 1.2 since the companion arena, 0.3.0; 1.1 since 0.2.0; 0.1.0 was protocol 1.0, schema 1). Source of truth in code: `Core/Base/Init.lua` (versions, prefix), `Core/Net/Sync.lua`
+Protocol **2.2**, schema **4** (2.2 since the challenges, additive: the optional `challenges` record section; 2.1 since AzeCoin and the guild boards, additive: the optional `boards` record section; 2.0 since the guild-only sync, GuildGames 1.0.0: every message on GUILD, WHISPER rejected, 1.x peers cannot sync; it carries every record section of 1.10. 1.10 since the Survivor Dash sections; 1.9 since the survivor `tower` section; 1.6 to 1.8 arena changes (see `Core/Base/Init.lua`); 1.5 since the item marks; 1.4 since the runner section; 1.3 since arena counter offers; 1.2 since the companion arena, 0.3.0; 1.1 since 0.2.0; 0.1.0 was protocol 1.0, schema 1). Source of truth in code: `Core/Base/Init.lua` (versions, prefix), `Core/Net/Sync.lua`
 (messages), `Core/Data/Games.lua` (record, validation), `Core/Data/Store.lua` (schema). The transport, chunk header, compatibility
 rules, guild gate and record-pull engine are LibGuildSync-1.0's (`Libs/LibGuildSync`, documented in the libguildsync repo).
 Tests: `tests/test_games_sync.lua`, `tests/test_games.lua`, `tests/test_store_and_locale.lua`.
@@ -187,3 +187,24 @@ protocol, so ProfessionShare and GuildGames never read each other's messages.
 - **Arena matched stake:** an accept with its own wager `wg` makes both fighters stake `min(challenger wg, accept wg)`;
   the pot uses that on both sides. Whoever paid more gets the difference back on their own client once (settled key
   `x:<fightID>`, notice `refund` with `why = "matched"`). Both fighters already need the same version.
+
+## Challenges (protocol 2.2, feature 078, additive)
+- **Record section `challenges` (optional):** `challenges = { [weekKey] = { [taskID] = value, run = { id, s, f } } }`,
+  `weekKey` an ISO week `YYYY-Www`, at most 3 weeks, none after the week of `now + 1 day`. `taskID` is a weekly pool id
+  (`Core/Data/Challenges.lua`); `value` an integer 1..the entry's `maximum` (a goal task's count, which goes on past its
+  target, a best-of task's best). `run` is my active run of that week: `id` an active pool id, `s` score 0..its maximum, `f` 1 when
+  finished, 0 while running. An unknown week key, unknown id, bad value or bad run is skipped alone; a week with more
+  than 16 ids is dropped; a non-table section drops only the section. 2.1 peers drop the unknown field and keep the
+  record. Written by `Games.SetSection("challenges")` at most every 30 s while progress changes, at once on a
+  completion, a run start and a run end.
+- **Rotation:** pure: every client on the same pools picks the same 4 weekly tasks and 1 active challenge from the week
+  key (position from 2026-W50, pools append-only, retired entries skipped). A client freezes the set the first time it
+  sees a week (`caught.challenges.weeks`), so peers on different versions still rank every id they share.
+- **Payout (local only):** goal tasks pay their reward when they reach the target (ledger kind `challenge`, note
+  `<id> <weekKey>`); best-of tasks (60/40/25), goal tasks at or past their target (60/40/25 among the members at the
+  target) and the run (150/100/60) are ranked like a weekly board 10 min after the week ended (note
+  `<id> <weekKey> #<rank>`). Paid marks: `caught.challenges.paid["<id>:<weekKey>"] = day`, a goal's podium
+  `"<id>+:<weekKey>"` (30 days). Solo only: nothing
+  counts while in a party, raid, instance or follower group. Trust model as for the boards.
+- **Announcements:** other members' completions are read from their synced records (no new message type), up to ~2 min
+  late; the first sight of a member's record is a silent baseline.

@@ -49,4 +49,50 @@ return {
         end
         harness.equal(Model.CommonRefusalText(nil, "Me-R"), nil)
     end,
+
+    ["games model: challenge rows show goal progress, the best-of rank and done tasks"] = function(harness)
+        local W50 = 1796601600
+        local addon = harness.addon({ now = W50 + 3600 })
+        local Model, Challenges = addon.Model, addon.Challenges
+        local week = Challenges.Week("2026-W50")
+        week.progress.bugs20 = 14
+        week.progress.multikill = 4
+        week.progress.talk15, week.done.talk15 = 18, true
+        local records = { ["A-R"] = { challenges = { ["2026-W50"] = { multikill = 9, talk15 = 25 } } },
+            ["B-R"] = { challenges = { ["2026-W50"] = { multikill = 6 } } },
+            ["C-R"] = { challenges = { ["2026-W50"] = { multikill = 2 } } } }
+        local rows = Model.ChallengeRows("Me-R", W50 + 3600, records)
+        harness.equal(#rows, 4)
+        local byId = {}
+        for _, row in ipairs(rows) do byId[row.id] = row end
+        harness.equal(byId.bugs20.progressText, "14 / 20"); harness.equal(byId.bugs20.fill, 0.7); harness.equal(byId.bugs20.done, false)
+        harness.equal(byId.multikill.progressText, "best 4 (#3)")
+        harness.equal(byId.talk15.done, true); harness.equal(byId.talk15.fill, 1)
+        harness.equal(byId.talk15.progressText, "18 / 15 (#2)", "past the target: the count and my place")
+        harness.truthy(byId.talk15.podiumText:find("60", 1, true), "the podium for the top 3 past the target")
+        harness.equal(byId.beasts50.progressText, "0 / 50")
+        harness.truthy(byId.bugs20.rewardText ~= "" and byId.multikill.rewardText ~= "", "rewards shown")
+    end,
+
+    ["games model: the week's time left reads in days and hours, then hours and minutes"] = function(harness)
+        local W50 = 1796601600
+        local Model = harness.addon({ now = W50 }).Model
+        harness.equal(Model.ChallengeTimeLeft(W50 + 4 * 86400 + 20 * 3600), "2d 4h")
+        harness.equal(Model.ChallengeTimeLeft(W50 + 7 * 86400 - 2 * 3600 - 300), "2h 5m")
+    end,
+
+    ["games model: challenge progress rows list every member, mine marked, goal tasks as value / target"] = function(harness)
+        local W50 = 1796601600
+        local addon = harness.addon({ now = W50 + 3600 })
+        local records = { ["A-R"] = { challenges = { ["2026-W50"] = { bugs20 = 20 } } },
+            ["Me-R"] = { challenges = { ["2026-W50"] = { bugs20 = 14 } } },
+            ["Far-R"] = { challenges = { ["2026-W50"] = { bugs20 = 33 } } },
+            ["Evil|cff-R"] = { challenges = { ["2026-W50"] = { bugs20 = 3 } } } }
+        local rows = addon.Model.ChallengeProgressRows(records, "bugs20", "2026-W50", "Me-R")
+        harness.equal(#rows, 4)
+        harness.equal(rows[1].nameRaw, "Far-R"); harness.equal(rows[1].text, "33 / 20"); harness.equal(rows[1].done, true)
+        harness.equal(rows[2].nameRaw, "A-R"); harness.equal(rows[2].text, "20 / 20"); harness.equal(rows[2].done, true)
+        harness.equal(rows[3].mine, true); harness.equal(rows[3].text, "14 / 20"); harness.equal(rows[3].done, false)
+        harness.equal(rows[4].name, "Evil||cff-R")
+    end,
 }

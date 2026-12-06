@@ -7,7 +7,7 @@ real gold. Stakes are bookkeeping.
 WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved here with TalentShare 0.7.0.
 
 ## Use
-- `/gg` opens the window. The buttons at the top left choose the game: AZEcaught (your companion) first, then the coin flip, slots, survivor, Companion Dash and Survivor Dash. They are locked while a game animates.
+- `/gg` opens the window. The buttons at the top left choose the game: AZEcaught (your companion) first, then the coin flip, slots, survivor, Companion Dash, Survivor Dash and Challenges. They are locked while a game animates.
 - **Minimal view:** `/gg` and the minimap button open, by default, a small view with only your AZEcaught companion and
   no text. The round pet sits in the middle, with four round care buttons around its lower half: feed, water, pet and
   sleep. The ring around each button fills clockwise with that need (half a ring = 50%) and is green, yellow or red by
@@ -128,6 +128,16 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
     (1 AzeCoin per started 8 trained points, energy and 10 minutes of play time per point) and gain XP and arena levels. The Arena view has the Guild
     and Fights pages. A decided fight shows "watch!": its result, the pot and the bets are paid only after you watched
     the replay in the Arena view (`/gg arena`), or on their own an hour after the fight.
+- **Challenges (world events):** every week (Monday 00:00 UTC) brings 4 tasks out in the world and one timed run, the
+  same for every member. Tasks count kills of enemies that fought you (some only beasts, undead, spiders or scorpids,
+  elites, rares), NPCs you talk to (each once a week) and yards walked on foot; they count **only while you are not in
+  a group**. A goal task pays its reward once when you reach the target (up to 60 AzeCoin) and keeps counting:
+  after the week the top 3 of everyone who reached the target get 60 / 40 / 25 on top. Best-of tasks (highest
+  multikill, longest walk) pay the week's top 3 (60 / 40 / 25). The **active challenge** is a 5-minute run you start once a week from the
+  Challenges panel ("3, 2, 1, Go!"); joining a group ends it, a /reload does not; the week's top 3 scores win
+  150 / 100 / 60. Click a task (or the run card) to see every member's progress. Completions show a banner with a
+  sound; if you turn it on, yours also post one line to guild chat (out of combat; off by default). All three are on
+  the options page (Options > AddOns > GuildGames AZEcaught > Challenges).
 - **Guild boards:** six boards, one per game: Companion Dash (longest run), Survivor (longest survival), Survivor Dash
   (longest run), Coin flip (longest win streak), Slots (highest multiplier) and TLevel (highest companion TLevel). Each
   has a **Today** board (UTC day) and a **This week** board (Monday 00:00 UTC); switch them above the board. Free plays
@@ -138,7 +148,7 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   board rewards, minus food, water and the shop. After the update every old gold balance counts 1 gold = 1 AzeCoin
   (the part below 1 AzeCoin is dropped once). **Click the pool amount** for the wallet history: the last 60 bookings
   (catches, care, shop, training, arena, guild board rewards, daily limit cuts) and each game's last 20 plays, newest
-  first. You cannot stake more than the balance. It is shown next to the game switch.
+  first. You cannot stake more than the balance. It is shown in the bar at the bottom of the window.
 - **Per character:** the money pool, items, companions, arena fights, the gift, the guild board payouts and both Dash
   games belong to the character that earned them; switching characters never moves AzeCoin or items. The rope icon,
   reminder and verbose settings are shared by the account. After updating from 0.18 or older, the first character you
@@ -150,7 +160,8 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   playing at the limit, but a win pays nothing more that day; the guild boards still count. A stake of
   0 is free play: nothing is won or lost, but the play counts on the guild board. The coin flip and slots wait while a Survivor run
   with a stake is open.
-- **Window:** the icons at the top left switch the game (hover for the name). Drag the handle in the bottom-left
+- **Window:** the icons at the top left switch the game (hover for the name); the AzeCoin balance sits in the bar at
+  the bottom. Drag the handle in the bottom-left
   corner (or the header) to move the window; drag the grip in the bottom-right corner to scale it, double-click it to
   reset the size. Position and size are saved.
 - `/gg version | comm | hello | debug [n] | trace [n] [problems] | clean [confirm] | locale [code|auto]`
@@ -170,11 +181,14 @@ send budget for every addon that embeds it, the guild-only gate, record pulls wi
 [docs/protocol.md](docs/protocol.md).
 
 ## Development
-- Tests: `luajit tests/run.lua` (needs `Libs/LibGuildSync`, created by deploy).
-- Deploy: `powershell tools/deploy.ps1`. It links `AddOns\GuildGames-Dev` to this repo and `Libs\LibGuildSync` to
-  `..\libguildsync\LibGuildSync`, and generates `GuildGames-Dev.toc`. The dev build uses `/ggd`, `GuildGamesDevDB` and
-  prefix `GGamesDev`.
-- Package: `powershell tools/package.ps1` builds `dist/GuildGames-<version>.zip` with the library as real files.
+- Tests: `luajit tests/run.lua` (needs `Libs/LibGuildSync`, created by deploy; `--repo-only` makes just that link).
+- Deploy (from the repo root): `python tools/pipeline/deploy.py guildgames [--watch]`. It copies the dev build into
+  `AddOns\GuildGames-Dev` (generated `GuildGames-Dev.toc`, Bindings.xml with the dev names from `tools/pipeline.json`),
+  links `Libs\LibGuildSync` to `..\libguildsync\LibGuildSync` for the tests and writes the git-ignored repo copy of the
+  dev TOC. The game runs the copy: re-run (or keep `--watch` running) before `/reload`. The dev build uses `/ggd`,
+  `GuildGamesDevDB` and prefix `GGamesDev`. `--live [--force]` also installs the dist zip as `AddOns\GuildGames`.
+- Package: `python tools/pipeline/build.py guildgames` builds the reproducible `dist/GuildGames-<version>.zip` (the files
+  in `ship` of `tools/pipeline.json`, the library as real files). See [tools/pipeline](../tools/pipeline/README.md).
 - Dev only, AZEcaught: `/ggd caught setup [items|boost]` (one start state: a test companion if none, 3000 AzeCoin, 3 of
   every shop item, the window on the Shop tab; `items` only the items, `boost` also starts Delicious Meat),
   `/ggd caught add` (target or a test NPC as caught), `time <minutes>` (fast-forward play time),
@@ -187,5 +201,9 @@ send budget for every addon that embeds it, the guild-only gate, record pulls wi
   on both sides of the selected open fight), `latebet` (a fake bet after the selected fight's fight time),
   `members` (a fake member that can be challenged and answers like the dummy, plus one for every greyed reason), `expire` / `reveal` (fake fights past their time
   to live / past the one hour reveal), `clear` (all of it gone).
+- Dev only, Challenges: `/ggd ch state` (week, tasks, run, paid marks, record in sync, what the client reads),
+  `week [YYYY-Www|+n]` (a week's set, shown only), `reset week|run` (dev database only), `run short <s>` (runs last
+  10-300 s this session), `peer <taskID>|run` (a simulated member completes: banner test), `pay` (payout now),
+  `v [<step> ok|fail [note]]` (the in-game validation record of feature 083, saved in the dev SavedVariables).
 - Dev only: `/ggd anim` (animation probe), `/ggd anim speed 0.25`, `/ggd game sim <n>` (fake leaderboard players that are
   never stored or sent). Offline: `luajit tools/coinflip.lua [H|T] [flips]`.

@@ -176,4 +176,13 @@ return {
         local broken = { boards = "x" }
         harness.equal(Boards.SanitizePersisted(broken), true); harness.equal(type(broken.boards.paid), "table")
     end,
+    ["boards: RankRows ranks by any value getter, skips nil and 0"] = function(harness)
+        local Boards = fresh(harness).Boards
+        local list = { ["B-R"] = { x = 5 }, ["A-R"] = { x = 5 }, ["C-R"] = { x = 0 }, ["D-R"] = {} }
+        local rows = Boards.RankRows(list, function(gameRecord) return gameRecord.x end, "B-R")
+        harness.equal(#rows, 2)
+        harness.equal(rows[1].nameRaw, "A-R"); harness.equal(rows[2].nameRaw, "B-R")
+        harness.equal(rows[1].rank, 1); harness.equal(rows[2].rank, 2)
+        harness.equal(rows[2].mine, true); harness.equal(rows[1].mine, false)
+    end,
 }

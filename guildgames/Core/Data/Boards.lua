@@ -235,18 +235,15 @@ end
 ---@field value integer
 ---@field mine boolean
 
--- Every member's best on `boardID` in `periodKey`, highest first (ties: name).
+-- Every member with a positive value (`valueOf(gameRecord)`), highest first (ties: name).
 ---@param records table<string, GameRecord>
----@param boardID string
----@param periodKey string
+---@param valueOf fun(gameRecord: table): number|nil
 ---@param myName string|nil
 ---@return BoardRow[]
-function Boards.Ranking(records, boardID, periodKey, myName)
+function Boards.RankRows(records, valueOf, myName)
     local rows = {}
     for playerName, gameRecord in pairs(records or {}) do
-        local boards = type(gameRecord) == "table" and gameRecord.boards
-        local board = type(boards) == "table" and boards[boardID]
-        local value = type(board) == "table" and board[periodKey]
+        local value = type(gameRecord) == "table" and valueOf(gameRecord) or nil
         if type(value) == "number" and value > 0 then
             rows[#rows + 1] = { name = addon.Utility.Escape(playerName), nameRaw = playerName, value = value, mine = playerName == myName }
         end
@@ -257,6 +254,19 @@ function Boards.Ranking(records, boardID, periodKey, myName)
     end)
     for index, row in ipairs(rows) do row.rank = index end
     return rows
+end
+
+-- Every member's best on `boardID` in `periodKey`, highest first (ties: name).
+---@param records table<string, GameRecord>
+---@param boardID string
+---@param periodKey string
+---@param myName string|nil
+---@return BoardRow[]
+function Boards.Ranking(records, boardID, periodKey, myName)
+    return Boards.RankRows(records, function(gameRecord)
+        local board = type(gameRecord.boards) == "table" and gameRecord.boards[boardID]
+        return type(board) == "table" and board[periodKey] or nil
+    end, myName)
 end
 
 -- The reward of `rank` in a period of `kind` (0 below the podium).

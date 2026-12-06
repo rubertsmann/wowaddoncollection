@@ -5,13 +5,14 @@ local addonName, addon = ...
 -- The build flag and every name derived from it (PREFIX "GGames"/"GGamesDev", /gg or /ggd, SavedVariables, frames) come
 -- from LibGuildSync-1.0 Addon.Setup (LibGuildSync/Addon.lua). The fallback version only matters for the offline tests.
 LibStub("LibGuildSync-1.0").Addon.Setup(addon, addonName,
-    { name = "GuildGames", prefix = "GGames", command = "gg", fallbackVersion = "1.2.1", color = "ffcc33" })
+    { name = "GuildGames", prefix = "GGames", command = "gg", fallbackVersion = "1.3.0", color = "ffcc33" })
 
 -- Wire protocol (docs/protocol.md): MAJOR must match exactly between peers, MINOR may differ (additive changes only).
 ---@type integer
 addon.PROTOCOL_MAJOR = 2   -- 2: guild-only sync (every message on GUILD, WHISPER rejected); 1.x peers cannot sync
 ---@type integer
-addon.PROTOCOL_MINOR = 1   -- 2.1 adds the optional `boards` section (guild boards); 2.0 peers drop it
+addon.PROTOCOL_MINOR = 2   -- 2.1 adds the optional `boards` section (guild boards), 2.2 the optional `challenges`
+                           -- section; older peers drop the sections they do not know
 ---@type integer alias: the major is what the payload "v" field carries
 addon.PROTOCOL = addon.PROTOCOL_MAJOR
 

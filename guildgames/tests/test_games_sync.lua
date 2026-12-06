@@ -202,4 +202,16 @@ return {
             end
         end
     end,
+
+    ["games sync: a 2.2 challenges section survives Games.Sanitize; a bad one is dropped and the record stays"] = function(harness)
+        local addon = harness.addon({ now = 1796601600 + 3600 })
+        local base = { name = "A-R", rev = 5, total = { won = 0, lost = 0, wins = 0, losses = 0 }, weeks = {}, recent = {} }
+        base.challenges = { ["2026-W50"] = { beasts50 = 3, run = { id = "rush_kills", s = 2, f = 1 } } }
+        local clean = addon.Games.Sanitize(base)
+        harness.truthy(clean, "record kept")
+        harness.equal(clean.challenges["2026-W50"].beasts50, 3); harness.equal(clean.challenges["2026-W50"].run.s, 2)
+        base.challenges = "garbage"
+        clean = addon.Games.Sanitize(base)
+        harness.truthy(clean, "record kept without the section"); harness.equal(clean.challenges, nil)
+    end,
 }

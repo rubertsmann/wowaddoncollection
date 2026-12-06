@@ -87,6 +87,7 @@ local function setup(harness, options)
         TimeAgo = function() return "1m" end,
     } }
     addon.AzeCaughtPanel = { Build = function() end, Refresh = function() end }   -- not loaded here (tests/test_load.lua builds it)
+    addon.ChallengesView = { Build = function() end, Refresh = function() world.challengeRefreshes = (world.challengeRefreshes or 0) + 1 end }
     for _, path in ipairs({ "UI/Helpers.lua", "UI/Animate.lua", "UI/GamesTab.lua", "UI/SlotMachine.lua", "UI/ModelView.lua", "UI/SurvivorArena.lua", "UI/RunnerView.lua", "UI/LaneRunnerView.lua" }) do assert(loadfile(path))("GuildGames", addon) end
     world.restore = function() for key, value in pairs(saved) do _G[key] = value end end
     return addon, world
@@ -726,6 +727,29 @@ return {
             _G.InCombatLockdown = savedLockdown
             View.state.run = nil
             if not ok then error(problem, 0) end
+        end)
+    end,
+
+    ["games ui: the Challenges game shows this week's run ranking in the sidebar, without day/week buttons"] = function(harness)
+        withSetup(harness, nil, function(addon, world)
+            local GamesTab = addon.GamesTab
+            GamesTab.Build(newWidget(world, "Frame"))
+            local weekKey = addon.Games.PeriodKey(addon.Utility.Now())
+            local active = addon.Challenges.Week(weekKey).active
+            addon.Games.AllRecords = function()
+                return { ["A-R"] = { challenges = { [weekKey] = { run = { id = active, s = 30, f = 0 } } } },
+                    ["Me-R"] = { challenges = { [weekKey] = { run = { id = active, s = 12, f = 1 } } } } }
+            end
+            GamesTab.SelectGame("challenges")
+            local rows = GamesTab.widgets.leaderboardList.entries
+            harness.equal(#rows, 2)
+            harness.equal(rows[1].nameRaw, "A-R"); harness.equal(rows[1].text, "30 (running)")
+            harness.equal(rows[1].reward, addon.Challenges.BY_ID[active].rewards[1])
+            harness.equal(rows[2].mine, true); harness.equal(rows[2].text, "12")
+            harness.equal(GamesTab.widgets.dayButton.shown, false)
+            harness.truthy((world.challengeRefreshes or 0) >= 1, "the panel was refreshed")
+            GamesTab.SelectGame("coin")
+            harness.equal(GamesTab.widgets.dayButton.shown, true)
         end)
     end,
 }

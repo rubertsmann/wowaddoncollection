@@ -28,16 +28,19 @@ local GAME_ICONS = { coin = "Interface\\Icons\\INV_Misc_Coin_01",
     survivor = "Interface\\Icons\\Spell_Holy_DivineIntervention",
     caught = "Interface\\Icons\\Ability_Hunter_BeastTaming",
     runner = "Interface\\Icons\\Ability_Rogue_Sprint",
-    lanes = "Interface\\Icons\\Spell_Nature_Swiftness" }
+    lanes = "Interface\\Icons\\Spell_Nature_Swiftness",
+    challenges = "Interface\\Icons\\INV_Misc_Note_02" }
 GamesTab.GAME_ICONS = GAME_ICONS
 -- the game switch: AZEcaught first (its own panel with its own guild view; not a casino game, so not in Games.ORDER),
--- then the casino games (Games.ORDER, each with a casino leaderboard), then the two runners (distance boards)
+-- then the casino games (Games.ORDER, each with a casino leaderboard), then the two runners (distance boards), then
+-- the weekly challenges
 ---@return string[]
 local function switchOrder()
     local order = { "caught" }
     for _, gameKey in ipairs(addon.Games.ORDER) do order[#order + 1] = gameKey end
     order[#order + 1] = "runner"
     order[#order + 1] = "lanes"
+    order[#order + 1] = "challenges"
     return order
 end
 GamesTab.SwitchOrder = switchOrder
@@ -516,7 +519,7 @@ local function boardLabels(gameKey)
     return { feed = Text["Recent flips"] }
 end
 
--- The money pool in the header, next to the game switch.
+-- The money pool in the bottom bar.
 function GamesTab.RefreshBalance()
     if not widgets.balanceText then return end
     local balance = addon.Wallet.Balance(addon.Utility.Me())
@@ -535,6 +538,12 @@ function GamesTab.Refresh()
     local now = addon.Utility.Now()
     local records = addon.Games.AllRecords()
     local myName = addon.Utility.Me()
+    widgets.dayButton:SetShown(gameKey ~= "challenges"); widgets.weekButton:SetShown(gameKey ~= "challenges")
+    if gameKey == "challenges" then
+        GamesTab.RefreshChallengeBoard(records, now, myName)
+        addon.ChallengesView.Refresh()
+        return
+    end
     local boardID = addon.Model.BOARD_OF_GAME[gameKey]
     local rows = addon.Model.BoardRows(records, boardID, scope, now, myName)
     widgets.leaderboardList:SetData(rows)
@@ -553,6 +562,27 @@ function GamesTab.Refresh()
         widgets.feedTitle:SetText(boardLabels(gameKey).feed)
         widgets.feedList:SetData(addon.Model.BuildFlipFeedRows(records, myName, 15, gameKey))
     end
+end
+
+-- The sidebar for the Challenges panel: this week's active challenge ranking (podium rewards), no feed.
+---@param records table<string, GameRecord>
+---@param now integer
+---@param myName string|nil
+function GamesTab.RefreshChallengeBoard(records, now, myName)
+    local Challenges = addon.Challenges
+    local weekKey = addon.Games.PeriodKey(now)
+    local active = Challenges.BY_ID[Challenges.Week(weekKey).active]
+    local rows = active and Challenges.Ranking(records, active.id, weekKey, myName) or {}
+    for _, row in ipairs(rows) do
+        row.text = row.running and Format(Text["{value} (running)"], { value = row.value }) or tostring(row.value)
+        row.reward = active.rewards[row.rank] or 0
+    end
+    widgets.leaderboardList:SetData(rows)
+    widgets.winnerText:SetText(active and Format(Text["This week's run: {name}"], { name = active.name }) or "")
+    widgets.emptyText:SetText(Text["Nobody has run this week's challenge yet."])
+    widgets.emptyText:SetShown(#rows == 0)
+    widgets.netHeader:SetText(Text["Score"]); widgets.playsHeader:SetText(Text["Reward"])
+    widgets.feedTitle:SetText(""); widgets.feedList:SetData({})
 end
 
 -- The board's rows slide in from the right one after another (when the sidebar opens or the board changes).
@@ -793,24 +823,26 @@ function GamesTab.ToggleWallet(show)
     wallet:SetShown(show)
 end
 
--- Builds the games into `stage`, the leaderboard into `sidebar` and the game switch into `header`
--- (UI/Window.lua; the last two default to `stage`).
+-- Builds the games into `stage`, the leaderboard into `sidebar`, the game switch into `header` and the AzeCoin balance
+-- into `bottomBar` (UI/Window.lua; sidebar and header default to `stage`, the bar to the header).
 ---@param stage table
 ---@param sidebar? table
 ---@param header? table
-function GamesTab.Build(stage, sidebar, header)
+---@param bottomBar? table
+function GamesTab.Build(stage, sidebar, header, bottomBar)
     local Widgets = addon.UI.Widgets
     local state = GamesTab.state
     sidebar, header = sidebar or stage, header or stage
+    bottomBar = bottomBar or header
     state.scope = settings().gamesScope == "week" and "week" or "day"
     state.game = (addon.Games.KINDS[settings().gameKey or ""] or settings().gameKey == "caught" or settings().gameKey == "runner"
-        or settings().gameKey == "lanes") and settings().gameKey or "coin"
+        or settings().gameKey == "lanes" or settings().gameKey == "challenges") and settings().gameKey or "coin"
 
     -- game switch (header) and one panel per game (stage)
     widgets.gameButtons, widgets.panels = {}, {}
     -- the switch shows one icon per game; the name is its tooltip
     local gameLabels = { coin = Text["Coin flip"], slots = Text["Slots"], survivor = Text["Survivor"], caught = Text["AZEcaught"],
-        runner = Text["Companion Dash"], lanes = Text["Survivor Dash"] }
+        runner = Text["Companion Dash"], lanes = Text["Survivor Dash"], challenges = Text["Challenges"] }
     local previousButton
     for _, gameKey in ipairs(switchOrder()) do
         local key = gameKey
@@ -839,12 +871,13 @@ function GamesTab.Build(stage, sidebar, header)
     addon.Log.Protected("caught.ui", "building the AZEcaught panel failed", addon.AzeCaughtPanel.Build, widgets.panels.caught)
     addon.Log.Protected("games.runner", "building the runner failed", addon.RunnerView.Build, widgets.panels.runner)
     addon.Log.Protected("games.lanes", "building Survivor Dash failed", addon.LaneRunnerView.Build, widgets.panels.lanes)
-    -- the money pool, right of the game switch
-    widgets.balanceText = Widgets.CreateFontString(header, "GameFontHighlightSmall", "LEFT")
-    widgets.balanceText:SetPoint("LEFT", previousButton, "RIGHT", 8, 0)
-    widgets.balanceText:SetWidth(110)
+    addon.Log.Protected("games.challenges", "building the challenges failed", addon.ChallengesView.Build, widgets.panels.challenges)
+    -- the money pool, in the bottom bar
+    widgets.balanceText = Widgets.CreateFontString(bottomBar, "GameFontHighlightSmall", "CENTER")
+    widgets.balanceText:SetPoint("CENTER", bottomBar, "CENTER", 0, 0)
+    widgets.balanceText:SetWidth(200)
     -- hover the pool: where the balance comes from and the daily win limit in detail
-    widgets.balanceHover = CreateFrame("Frame", nil, header)
+    widgets.balanceHover = CreateFrame("Frame", nil, bottomBar)
     widgets.balanceHover:SetPoint("TOPLEFT", widgets.balanceText, "TOPLEFT", -2, 4)
     widgets.balanceHover:SetPoint("BOTTOMRIGHT", widgets.balanceText, "BOTTOMRIGHT", 2, -4)
     widgets.balanceHover:EnableMouse(true)

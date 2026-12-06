@@ -12,11 +12,11 @@ addon.Events = Events
 do
     local missingModules = {}
     for _, moduleName in ipairs({ "Utility", "Log", "Trace", "Locale", "Codec", "Guard", "Store", "Api", "Games", "CoinFlip", "Slots",
-        "Survivor", "Runner", "LaneRunner", "Wallet", "AzeCaught", "Model", "Sync", "Communication", "Catcher" }) do
+        "Survivor", "Runner", "LaneRunner", "Wallet", "Challenges", "AzeCaught", "Model", "Sync", "Communication", "Catcher", "ChallengeTracker" }) do
         if not addon[moduleName] then missingModules[#missingModules + 1] = moduleName end
     end
     if #missingModules > 0 then
-        addon.Print("not loaded: " .. table.concat(missingModules, ", ") .. ". The TOC is out of date. Dev build: run tools/deploy.ps1 (it regenerates GuildGames-Dev.toc), then restart the game (/reload does not re-read the TOC).")
+        addon.Print("not loaded: " .. table.concat(missingModules, ", ") .. ". The TOC is out of date. Dev build: run python tools/pipeline/deploy.py guildgames (it regenerates GuildGames-Dev.toc), then restart the game (/reload does not re-read the TOC).")
     end
 end
 
@@ -77,6 +77,7 @@ function onGameEvent.PLAYER_LOGIN()
         addon.Events.Fire("GAMES_CHANGED")
     end
     addon.Log.Protected("caught.start", "starting AZEcaught failed", addon.Catcher.Start)
+    addon.Log.Protected("challenge.start", "starting the challenges failed", addon.ChallengeTracker.Start)
     addon.Communication.canonicalNameVersion = addon.Utility.realmAliasVersion
     addon.Communication.ready = true   -- the current character is known now; Start refuses to run before this
     addon.Communication.Start()

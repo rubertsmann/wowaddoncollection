@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.0 (2026-12-06, protocol 2.2, schema 4, LibGuildSync MINOR 10)
+- New: **Challenges** (world events), the seventh game. Each week 4 tasks out in the world (kill counts with creature
+  filters, distinct NPCs talked to, yards on foot; goal tasks pay up to 60 AzeCoin once at their target and keep
+  counting, and after the week the top 3 of everyone who reached the target get 60 / 40 / 25 on top; best-of tasks pay
+  the week's top 3) and one active 5-minute run (start once a week, top 3 win 150 / 100 / 60). Only solo play counts. Progress
+  syncs to the guild (protocol 2.2, optional `challenges` section; 2.1 members ignore it). Completions show a banner and
+  a sound; a line in guild chat (out of combat) is optional and off by default; three toggles on the options page. While a
+  multikill counts, "Multikill x3" with a draining countdown shows how long the next kill has to keep it going; a broken chain fades out.
+- The AzeCoin balance and its wallet moved from the header to a new bar at the bottom of the window (300 x 420 now).
+- Developer tooling only: builds and the dev install now use the shared Python pipeline (`tools/pipeline/build.py`,
+  `tools/pipeline/deploy.py`, settings in `tools/pipeline.json`); `tools/package.ps1` and `tools/deploy.ps1` are gone. The
+  dev install is a copy (re-run deploy, or `--watch`, before `/reload`). The "TOC is out of date" message names the new command.
+
 ## 1.2.1 (2026-12-05, protocol 2.1, schema 4, LibGuildSync MINOR 10)
 - Fixed (B015): the fight dropdown no longer greys out a guild member as "other version" when they already run your version but their synced data from before the update has not arrived yet. It now uses the version their client announces this session first, then their synced data. A waiting challenge is only void for "other version" once the other player answered (no early refund from old data). Accepting and betting still compare the synced data, which every client sees the same.
 - A sync announcement the game blocks (lockdown in combat or instances) is sent again 30 s later instead of being lost, so others learn about your changes and your version sooner (LibGuildSync MINOR 9 -> 10).

@@ -1949,6 +1949,7 @@ function AzeCaught.SanitizePersisted(holder, me)
     caught.throwHintDone = caught.throwHintDone == true or nil
     if addon.Wallet.SanitizePersisted(caught) then dropped = dropped + 1 end
     if addon.Boards.SanitizePersisted(caught) then dropped = dropped + 1 end
+    if addon.Challenges.SanitizePersisted(caught) then dropped = dropped + 1 end
     if addon.Arena.SanitizePersisted(caught, me) then dropped = dropped + 1 end
     if addon.Items.SanitizePersisted(caught) then dropped = dropped + 1 end
     return dropped

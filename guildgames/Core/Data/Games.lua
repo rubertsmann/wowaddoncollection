@@ -46,6 +46,8 @@ local addonName, addon = ...
 ---@field dash? GameSection Survivor Dash staked runs (protocol 1.10, percent payouts like `tower`)
 ---@field boards? table guild boards { [boardId] = { [periodKey] = best } } (protocol 2.1), sanitized by
 ---  Boards.SanitizeSection.
+---@field challenges? table challenges { [weekKey] = { [taskId] = value, run = { id, s, f } } } (protocol 2.2), sanitized by
+---  Challenges.SanitizeSection; 2.1 peers drop it
 
 ---@class FlipResult
 ---@field outcome "H"|"T"
@@ -315,6 +317,15 @@ function Games.Sanitize(gameRecord)
             addon.AzeCaught.Journal("WARNING", "sanitize", "a boards section was invalid and dropped", { owner = gameRecord.name })
         end
     end
+    -- challenges (protocol 2.2): dropped alone too
+    if gameRecord.challenges ~= nil then
+        local section = addon.Challenges.SanitizeSection(gameRecord.challenges, horizon)
+        if section then
+            clean.challenges = section
+        else
+            addon.AzeCaught.Journal("WARNING", "sanitize", "a challenges section was invalid and dropped", { owner = gameRecord.name })
+        end
+    end
     -- Survivor Dash distances: dropped alone too
     if gameRecord.lanes ~= nil then
         local section = addon.LaneRunner.SanitizeSection(gameRecord.lanes, horizon)
@@ -525,12 +536,13 @@ function Games.RecordPlay(myName, gameKey, stake, net, now, usedItem)
     return true, nil, addon.Wallet.BookCasino(myName, net, now, gameKey)
 end
 
-local NON_PLAY_SECTIONS = { caught = true, arena = true, runner = true, lanes = true, boards = true }
+local NON_PLAY_SECTIONS = { caught = true, arena = true, runner = true, lanes = true, boards = true, challenges = true }
 
--- Replaces one non-play section of my record ("caught", "arena", "runner", "lanes" or "boards") and commits a new rev.
+-- Replaces one non-play section of my record ("caught", "arena", "runner", "lanes", "boards" or "challenges") and
+-- commits a new rev.
 -- Returns true when stored.
 ---@param myName string
----@param key "caught"|"arena"|"runner"|"lanes"|"boards"
+---@param key "caught"|"arena"|"runner"|"lanes"|"boards"|"challenges"
 ---@param section table
 ---@param now integer
 ---@return boolean

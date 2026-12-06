@@ -16,6 +16,7 @@ local Widgets = LibStub("LibGuildSync-1.0").Widgets
 
 local STAGE_WIDTH, STAGE_HEIGHT = 300, 376
 local HEADER_HEIGHT = 24
+local BOTTOM_BAR_HEIGHT = 20   -- the bottom row: move handle, builds button, the bar (AzeCoin balance), grip
 local SIDEBAR_WIDTH, SIDEBAR_HEIGHT = 350, 400
 local BACKDROP_IDLE, BACKDROP_HOVER = 0.10, 0.55
 local SIDEBAR_IDLE, SIDEBAR_HOVER = 0.35, 0.72
@@ -267,6 +268,28 @@ local function updateHover(elapsedSeconds)
     if parts.mover then parts.mover:SetAlpha(parts.mover.dragging and 1 or parts.headerAlpha) end
 end
 
+------------------------------------------------------------------ layout
+
+-- Where the window's controls sit, in x (unscaled, 0..width), per row: the header (minimal-view switch, one icon per
+-- game, leaderboard and close buttons) and the bottom row (move handle, builds button, the bar, scale grip). The build
+-- code places its controls with these numbers; tests/test_load.lua checks that no two of one row overlap.
+---@param gameCount integer
+---@return { width: number, height: number, stageHeight: number, header: table[], bottom: table[] }
+function UI.Layout(gameCount)
+    local header = { { name = "switch", left = 2, right = 22 } }
+    for index = 1, gameCount do
+        local left = 26 + (index - 1) * 29
+        header[#header + 1] = { name = "game" .. index, left = left, right = left + 26 }
+    end
+    -- the flat buttons grow to fit their label: 24 (arrow) and 29 ("x") wide, measured in wow-ui-sim
+    header[#header + 1] = { name = "sidebar", left = STAGE_WIDTH - 59, right = STAGE_WIDTH - 35 }
+    header[#header + 1] = { name = "close", left = STAGE_WIDTH - 31, right = STAGE_WIDTH - 2 }
+    local bottom = { { name = "move", left = 2, right = 18 }, { name = "builds", left = 22, right = 36 },
+        { name = "bar", left = 40, right = STAGE_WIDTH - 22 }, { name = "grip", left = STAGE_WIDTH - 18, right = STAGE_WIDTH - 2 } }
+    return { width = STAGE_WIDTH, height = STAGE_HEIGHT + HEADER_HEIGHT + BOTTOM_BAR_HEIGHT, stageHeight = STAGE_HEIGHT,
+        header = header, bottom = bottom }
+end
+
 ------------------------------------------------------------------ position and scale (the grip in the bottom right)
 
 UI.MINIMUM_SCALE, UI.MAXIMUM_SCALE = 0.6, 1.8
@@ -305,7 +328,7 @@ end
 ---@return number
 function UI.ScaleForCorner(left, top, cursorX, cursorY)
     local byWidth = (cursorX - left) / STAGE_WIDTH
-    local byHeight = (top - cursorY) / (STAGE_HEIGHT + HEADER_HEIGHT)
+    local byHeight = (top - cursorY) / (STAGE_HEIGHT + HEADER_HEIGHT + BOTTOM_BAR_HEIGHT)
     return math.max(UI.MINIMUM_SCALE, math.min(UI.MAXIMUM_SCALE, math.max(byWidth, byHeight)))
 end
 
@@ -497,7 +520,7 @@ end
 local function build()
     local frameName = addon.FRAME_PREFIX .. "Frame"
     mainFrame = CreateFrame("Frame", frameName, UIParent)
-    mainFrame:SetSize(STAGE_WIDTH, STAGE_HEIGHT + HEADER_HEIGHT)
+    mainFrame:SetSize(STAGE_WIDTH, STAGE_HEIGHT + HEADER_HEIGHT + BOTTOM_BAR_HEIGHT)
     -- the development window is offset so both can be open
     mainFrame:SetPoint("CENTER", addon.IS_DEVELOPMENT_BUILD and -140 or -180, addon.IS_DEVELOPMENT_BUILD and -40 or 0)
     mainFrame:SetMovable(true); mainFrame:SetClampedToScreen(true)
@@ -555,9 +578,16 @@ local function build()
     parts.sidebarButton:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 
     local stage = CreateFrame("Frame", nil, mainFrame)
-    stage:SetPoint("TOPLEFT", 0, -HEADER_HEIGHT - 4); stage:SetPoint("BOTTOMRIGHT")
+    stage:SetPoint("TOPLEFT", 0, -HEADER_HEIGHT - 4); stage:SetPoint("BOTTOMRIGHT", 0, BOTTOM_BAR_HEIGHT)
     parts.stage = stage
     mainFrame.content = stage
+
+    -- the bottom bar: between the builds button and the grip (UI.Layout "bar"); the AzeCoin balance sits in it
+    local bar = UI.Layout(0).bottom[3]
+    local bottomBar = CreateFrame("Frame", nil, mainFrame)
+    bottomBar:SetPoint("BOTTOMLEFT", mainFrame, "BOTTOMLEFT", bar.left, 0)
+    bottomBar:SetSize(bar.right - bar.left, BOTTOM_BAR_HEIGHT)
+    parts.bottomBar = bottomBar
 
     -- the leaderboard sidebar, outside the window's right edge
     local sidebar = CreateFrame("Frame", nil, mainFrame)
@@ -579,7 +609,7 @@ local function build()
     mainFrame:SetScript("OnHide", function() UI.NoteFullHidden() end)
     mainFrame:SetScript("OnUpdate", function(_, elapsedSeconds) updateHover(elapsedSeconds) end)
 
-    addon.Log.Protected("window.games", "building the games failed", addon.GamesTab.Build, stage, sidebarContent, header)
+    addon.Log.Protected("window.games", "building the games failed", addon.GamesTab.Build, stage, sidebarContent, header, bottomBar)
     addon.Log.Protected("window.grip", "building the window grip failed", buildGrip)
     addon.Log.Protected("window.builds", "building the member builds button failed", buildMemberBuildsButton)
     -- the saved position and scale (a bad saved value is ignored)

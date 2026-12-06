@@ -35,3 +35,6 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 071 | AzeCoin and guild game boards | verifying | 1.1.0 | - | [071-azecoin-and-guild-game-boards](071-azecoin-and-guild-game-boards/spec.md) |
 | 076 | Window stays open across reloads and loading screens | verifying | 1.2.0 (UI only) | 272b14b | [076-window-stays-open-across-reloads-and-loading-screens](076-window-stays-open-across-reloads-and-loading-screens/spec.md) |
 | 077 | Gentler Survivor frenzy (and gentler late Dash runs) | verifying | 1.2.0 (balance only) | f5e1a4e | [077-gentler-survivor-frenzy](077-gentler-survivor-frenzy/spec.md) |
+| 078 | World event challenges (weekly tasks and active challenge) | verifying | 1.3.0 (protocol 2.2, schema unchanged; validation continues on live) | - | [078-world-event-challenges-weekly-tasks-and-active-challenge](078-world-event-challenges-weekly-tasks-and-active-challenge/spec.md) |
+| 080 | Challenge probe evaluation and cleanup | done | 1.3.0 (dev-only probe removed) | - | [080-challenge-probe-evaluation-and-cleanup](080-challenge-probe-evaluation-and-cleanup/spec.md) |
+| 083 | Challenges in-game validation and release gate | done | 1.3.0 (dev-only helpers, release gate test) | - | [083-challenges-in-game-validation-and-release-gate](083-challenges-in-game-validation-and-release-gate/spec.md) |

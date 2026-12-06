@@ -83,7 +83,8 @@ return {
                 harness.equal(addon.IS_DEVELOPMENT_BUILD, development)
                 harness.equal(addon.PREFIX, development and "GGamesDev" or "GGames")
                 harness.equal(addon.SAVED_VARIABLES_NAME, development and "GuildGamesDevDB" or "GuildGamesDB")
-                harness.equal(addon.PROTOCOL_MAJOR, 2); harness.equal(addon.PROTOCOL_MINOR, 1); harness.equal(addon.Store.SCHEMA, 4)
+                harness.equal(addon.PROTOCOL_MAJOR, 2); harness.equal(addon.PROTOCOL_MINOR, 2); harness.equal(addon.Store.SCHEMA, 4)
+                harness.equal(type(addon.SlashCommands.ch), development and "function" or "nil", "the challenge dev commands exist only in the dev build")
                 -- the key binding's globals carry this build's names (live + dev installed together)
                 local binding = addon.Catcher.BindingNames(development)
                 harness.equal(binding.name, development and "AZECAUGHT_THROW_DEV" or "AZECAUGHT_THROW")
@@ -416,6 +417,14 @@ return {
                     harness.truthy(pcall(addon.SlashCommands.caught, command), "/gg caught " .. command)
                 end
                 harness.equal(addon.AzeCaught.IconSettings().size, 26, "reset at the end")
+                -- the challenge toggles: the guild chat line is opt-in (default off), banner and sound default on
+                for _, key in ipairs({ "chat", "banner", "sound" }) do
+                    local default = key ~= "chat"
+                    harness.equal(addon.Challenges.Settings()[key], default, key .. " default")
+                    Options.ToggleChallenge(key); harness.equal(addon.Challenges.Settings()[key], not default, key .. " toggled")
+                    Options.ToggleChallenge(key); harness.equal(addon.Challenges.Settings()[key], default, key .. " back")
+                end
+                harness.truthy(Options.widgets.challengeButtons and Options.widgets.challengeButtons.sound, "the challenge toggles were built")
                 -- the game shows the page without an OnShow when the frame was never hidden: its refresh hook fills it
                 local page = Options.widgets.frame
                 local savedSize, sizeText = Options.widgets.values.size, ""
@@ -935,28 +944,28 @@ return {
     end,
 
     -- live and dev installed together -> "Binding AZECAUGHT_THROW was attempted to be loaded more than
-    -- once". Bindings.xml carries the live names once each (deploy.ps1 swaps them for the dev copy) and the code
+    -- once". Bindings.xml carries the live names once each (tools/pipeline.json dev.replace swaps them for the dev copy) and the code
     -- defines the binding's globals with the names of its own build.
-    ["load: the key binding has its own names per build (Bindings.xml, deploy.ps1, Catcher.BindingNames)"] = function(harness)
+    ["load: the key binding has its own names per build (Bindings.xml, tools/pipeline.json, Catcher.BindingNames)"] = function(harness)
         local handle = assert(io.open("Bindings.xml", "rb")); local xml = handle:read("*a"); handle:close()
         local function count(text, plain) local n, from = 0, 1
             while true do local at = text:find(plain, from, true); if not at then return n end; n, from = n + 1, at + 1 end end
-        handle = assert(io.open("tools/deploy.ps1", "rb")); local deploy = handle:read("*a"); handle:close()
+        handle = assert(io.open("tools/pipeline.json", "rb")); local deploy = handle:read("*a"); handle:close()
         local live = { header = "GUILDGAMES", name = "AZECAUGHT_THROW", func = "GuildGamesAzeCaughtThrow" }
         local dev = { header = "GUILDGAMESDEV", name = "AZECAUGHT_THROW_DEV", func = "GuildGamesDevAzeCaughtThrow" }
         harness.equal(count(xml, '"' .. live.name .. '"'), 1); harness.equal(count(xml, '"' .. live.header .. '"'), 1)
         harness.equal(count(xml, "then " .. live.func .. "() end"), 1, "the binding calls the function")
-        for _, value in pairs(dev) do harness.truthy(deploy:find(value, 1, true), "deploy.ps1 writes the dev name " .. value) end
+        for _, value in pairs(dev) do harness.truthy(deploy:find(value, 1, true), "tools/pipeline.json dev.replace writes the dev name " .. value) end
         harness.truthy(live.name ~= dev.name and live.header ~= dev.header and live.func ~= dev.func)
     end,
 
-    -- the generated GuildGames-Dev.toc (tools/deploy.ps1) goes stale when the live TOC gains a file
+    -- the generated GuildGames-Dev.toc (tools/pipeline/deploy.py) goes stale when the live TOC gains a file
     ["load: the generated GuildGames-Dev.toc (when present) lists the same files as GuildGames.toc"] = function(harness)
         local handle = io.open("GuildGames-Dev.toc", "rb")
         if not handle then return end
         handle:close()
         harness.equal(table.concat(tocFiles("GuildGames-Dev.toc"), "\n"), table.concat(tocFiles("GuildGames.toc"), "\n"),
-            "GuildGames-Dev.toc is stale: run powershell tools/deploy.ps1, then restart the game")
+            "GuildGames-Dev.toc is stale: run python tools/pipeline/deploy.py guildgames, then restart the game")
     end,
 
     -- RF5: outside a guild (or before the roster) nothing is sent and nothing fails
@@ -1030,6 +1039,89 @@ return {
         harness.equal(snapshot.dead, nil); harness.equal(snapshot.name, nil); harness.equal(snapshot.level, nil)
         harness.equal(snapshot.classification, "normal")
         harness.equal(snapshot.hostile, nil, "a secret attackability is unknown")
+    end,
+
+    ["load: challenge reads (group, position, movement, npc id, guild chat) survive secrets and missing functions"] = function(harness)
+        local addon = harness.addon({ now = 1796601600 })
+        local secret = setmetatable({}, { __index = function() error("indexed a secret") end,
+            __lt = function() error("compared a secret") end, __eq = function() error("compared a secret") end })
+        local state = { group = { [1] = false, [2] = false }, inInstance = false, mounted = false, combat = false, sent = {} }
+        local saved = {}
+        local globals = { issecretvalue = function(value) return value == secret end,
+            LE_PARTY_CATEGORY_HOME = 1, LE_PARTY_CATEGORY_INSTANCE = 2,
+            IsInGroup = function(category) return state.group[category] end,
+            IsInInstance = function() return state.inInstance, state.inInstance and "party" or "none" end,
+            UnitPosition = function() return -2765, 2623.4, 0, 1 end,
+            IsMounted = function() return state.mounted end, UnitOnTaxi = function() return false end,
+            IsFlying = function() return false end, IsSwimming = function() return false end,
+            UnitIsDeadOrGhost = function() return false end, UnitInVehicle = nil,
+            UnitGUID = function(unit) return unit == "npc" and "Creature-0-22111-1-3585812-7737-DB9E490DBA" or "Player-1-0A" end,
+            InCombatLockdown = function() return state.combat end,
+            SendChatMessage = function(text, channel) state.sent[#state.sent + 1] = channel .. ":" .. text end }
+        for key, value in pairs(globals) do saved[key] = rawget(_G, key); rawset(_G, key, value) end
+        local ok, result = pcall(function()
+            assert(loadfile("Core/Game/Api.lua"))("GuildGames", addon)
+            local Api, checks = addon.Api, {}
+            checks.solo = Api.IsGrouped()
+            state.group[2] = true; checks.instanceGroup = Api.IsGrouped()
+            state.group[2] = false; state.group[1] = secret; checks.secretGroup = Api.IsGrouped()
+            state.group[1] = false
+            checks.x, checks.y, checks.map = Api.PlayerPosition()
+            state.inInstance = true; checks.instanceX = Api.PlayerPosition(); state.inInstance = false
+            checks.onFoot = Api.MovementState().onFoot
+            state.mounted = true; checks.mountedOnFoot = Api.MovementState().onFoot
+            state.mounted = secret; checks.secretOnFoot = Api.MovementState().onFoot; state.mounted = false
+            state.mounted = nil; checks.nilOnFoot = Api.MovementState().onFoot; state.mounted = false
+            checks.npc = Api.NpcID("npc"); checks.player = Api.NpcID("target")
+            checks.chat = Api.SendGuildChat("hi")
+            state.combat = true; checks.combatChat = Api.SendGuildChat("later"); checks.inCombat = Api.InCombat()
+            return checks
+        end)
+        for key in pairs(globals) do rawset(_G, key, saved[key]) end
+        harness.truthy(ok, "a challenge read raised: " .. tostring(result))
+        harness.equal(result.solo, false); harness.equal(result.instanceGroup, true)
+        harness.equal(result.secretGroup, true, "an unknown group state never counts as solo")
+        harness.equal(result.x, 2623.4); harness.equal(result.y, -2765); harness.equal(result.map, 1)
+        harness.equal(result.instanceX, nil, "no position inside instances")
+        harness.equal(result.onFoot, true, "a missing UnitInVehicle does not block counting")
+        harness.equal(result.mountedOnFoot, false); harness.equal(result.secretOnFoot, false)
+        harness.equal(result.nilOnFoot, true, "a plain nil is 'no' on this client, only a secret is unknown")
+        harness.equal(result.npc, 7737); harness.equal(result.player, nil)
+        harness.equal(result.chat, true); harness.equal(result.combatChat, false); harness.equal(result.inCombat, true)
+        harness.equal(#state.sent, 1); harness.equal(state.sent[1], "GUILD:hi")
+    end,
+
+    ["load: the window layout has no overlapping controls; seven games fit; the bottom bar holds the balance"] = function(harness)
+        withStubs(function()
+            local addon = {}
+            for _, file in ipairs(tocFiles("GuildGames.toc")) do
+                if not file:match("^Libs/") or isMinimapLibrary(file) then assert(loadfile(file), file)("GuildGames", addon) end
+            end
+            local UI = addon.UI
+            local order = addon.GamesTab.SwitchOrder()
+            harness.equal(#order, 7); harness.equal(order[7], "challenges")
+            local layout = UI.Layout(#order)
+            harness.equal(layout.width, 300); harness.equal(layout.height, 420)
+            harness.equal(layout.stageHeight, 376)
+            for _, rowName in ipairs({ "header", "bottom" }) do
+                local rects = layout[rowName]
+                for index, rect in ipairs(rects) do
+                    harness.truthy(rect.left >= 0 and rect.right <= layout.width and rect.left < rect.right, rowName .. " " .. rect.name)
+                    for other = index + 1, #rects do
+                        local second = rects[other]
+                        harness.truthy(rect.right <= second.left or second.right <= rect.left,
+                            ("%s: %s (%d-%d) overlaps %s (%d-%d)"):format(rowName, rect.name, rect.left, rect.right, second.name, second.left, second.right))
+                    end
+                end
+            end
+            local byName = {}
+            for _, rect in ipairs(layout.header) do byName[rect.name] = rect end
+            for _, rect in ipairs(layout.bottom) do byName[rect.name] = rect end
+            harness.equal(byName["game7"].right, 226); harness.equal(byName.sidebar.left, 241)
+            harness.equal(byName.bar.left, 40); harness.equal(byName.bar.right, 278)
+            harness.equal(UI.ScaleForCorner(0, 420, 300, 0), 1)
+            harness.equal(UI.ScaleForCorner(0, 420, 150, 210), UI.MINIMUM_SCALE)
+        end)
     end,
 
     -- UnitCanAttack answers 1/nil on this client: nil is "cannot attack", not unknown

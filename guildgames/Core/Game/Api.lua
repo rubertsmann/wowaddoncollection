@@ -442,3 +442,77 @@ function Api.UnitStats(unit)
     }
     return stats
 end
+
+------------------------------------------------------------------ challenges
+
+-- A yes/no read: true/false (a plain nil is false on this client), nil when the client hides it or the call raised,
+-- false when the function is missing.
+---@param name string a global function name
+---@param ... any
+---@return boolean|nil
+local function flag(name, ...)
+    local func = rawget(_G, name)
+    if type(func) ~= "function" then return false end
+    local ok, value = pcall(func, ...)
+    if not ok then return nil end
+    local isSecret = rawget(_G, "issecretvalue")
+    if isSecret and isSecret(value) then return nil end
+    return value and true or false
+end
+
+-- True in a party, raid, instance or follower group. An unknown answer counts as grouped (nothing counts then).
+---@return boolean
+function Api.IsGrouped()
+    local home, instance = rawget(_G, "LE_PARTY_CATEGORY_HOME"), rawget(_G, "LE_PARTY_CATEGORY_INSTANCE")
+    if not home and not instance then return flag("IsInGroup") ~= false end
+    for _, category in ipairs({ home, instance }) do
+        if flag("IsInGroup", category) ~= false then return true end
+    end
+    return false
+end
+
+-- My world position in yards (x, y) and the instance map id, or nil inside instances and when the client hides it.
+---@return number|nil x
+---@return number|nil y
+---@return integer|nil mapID
+function Api.PlayerPosition()
+    local kind = Api.InInstance()
+    if kind ~= nil and kind ~= "none" or not UnitPosition then return nil end
+    local ok, y, x, _, mapID = pcall(UnitPosition, "player")
+    if not ok then return nil end
+    x, y, mapID = NotSecret(x), NotSecret(y), NotSecret(mapID)
+    if type(x) ~= "number" or type(y) ~= "number" then return nil end
+    return x, y, type(mapID) == "number" and mapID or nil
+end
+
+-- Whether I move on foot: not mounted, on a taxi, in a vehicle, flying, swimming, dead or a ghost. An unreadable state
+-- counts as not on foot; a missing function counts as not in that state.
+---@return { onFoot: boolean }
+function Api.MovementState()
+    for _, check in ipairs({ { "IsMounted" }, { "UnitOnTaxi", "player" }, { "UnitInVehicle", "player" }, { "IsFlying" },
+        { "IsSwimming" }, { "UnitIsDeadOrGhost", "player" } }) do
+        if flag(check[1], check[2]) ~= false then return { onFoot = false } end
+    end
+    return { onFoot = true }
+end
+
+-- The NPC id of a creature or vehicle unit (players, pets and objects: nil).
+---@param unit string
+---@return integer|nil
+function Api.NpcID(unit)
+    local guid = Api.UnitGuid(unit)
+    if not guid or not (guid:match("^Creature%-") or guid:match("^Vehicle%-")) then return nil end
+    return addon.AzeCaught.NpcIDFromGuid(guid)
+end
+
+-- True in combat (an unknown answer counts as in combat).
+---@return boolean
+function Api.InCombat() return flag("InCombatLockdown") ~= false end
+
+-- One line to guild chat, refused in combat. Returns true when it was handed to the client.
+---@param text string
+---@return boolean
+function Api.SendGuildChat(text)
+    if Api.InCombat() or not SendChatMessage then return false end
+    return (pcall(SendChatMessage, text, "GUILD"))
+end
