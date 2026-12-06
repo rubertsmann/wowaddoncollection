@@ -62,11 +62,12 @@ return {
         harness.truthy(Discovery.Sanitize(Discovery.Get("Me-R")), "a full record is still valid")
         local tooMany = { name = "X-R", rev = 1, f = {}, d = {} }
         for index = 1, Discovery.MAXIMUM_DROPS + 1 do tooMany.d[index .. ":1:c:1"] = { at = 1 } end
-        harness.equal(Discovery.Sanitize(tooMany), nil)
+        harness.equal(addon.Utility.Count(Discovery.Sanitize(tooMany).d), Discovery.MAXIMUM_DROPS, "too many: cut")
         harness.equal(Discovery.Sanitize({ name = "X-R", rev = 1, f = {}, d = { ["1:1:c:1"] = { at = 1, n = "a|cffff" } } }), nil,
             "| in a name")
         harness.equal(Discovery.Sanitize({ name = "X-R", rev = 1, f = {}, d = { ["1:1:c:1"] = { at = 1, y = -1 } } }), nil)
-        harness.equal(Discovery.Sanitize({ name = "X-R", rev = 1, f = {}, d = { ["1:1:q:1"] = { at = 1 } } }), nil, "unknown source")
+        harness.equal(next(Discovery.Sanitize({ name = "X-R", rev = 1, f = {}, d = { ["1:1:q:1"] = { at = 1 } } }).d), nil,
+            "unknown source skipped")
         harness.equal(Discovery.Sanitize({ name = "X-R", rev = 1, f = {}, d = "x" }), nil)
         local clean = Discovery.Sanitize({ name = "X-R", rev = 1, f = {} })
         harness.truthy(clean and clean.d and next(clean.d) == nil, "a record without drops gets an empty d")

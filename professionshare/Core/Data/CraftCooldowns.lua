@@ -81,31 +81,33 @@ local function database() return addon.Store.db end
 
 ------------------------------------------------------------------ validation (network and persisted data)
 
--- Returns a CLEAN COPY of a cooldown record or nil. A malformed entry rejects the whole record; a well-formed entry for a
--- group this build does not know (a newer peer) is skipped.
+-- Returns a CLEAN COPY of a cooldown record or nil, and how many entries were skipped. A malformed entry rejects the
+-- whole record; a well-formed entry for a group this build does not know (a newer peer) is skipped, and groups over the
+-- limit are cut (lowest keys kept).
 ---@param cooldownRecord any
 ---@return CraftCooldownRecord|nil
+---@return integer skippedCount
 function CraftCooldowns.Sanitize(cooldownRecord)
     local Utility = addon.Utility
-    if type(cooldownRecord) ~= "table" or not Utility.IsSafeName(cooldownRecord.name) then return nil end
+    if type(cooldownRecord) ~= "table" or not Utility.IsSafeName(cooldownRecord.name) then return nil, 0 end
     local revision = Utility.SafeInteger(cooldownRecord.rev, 0, addon.Store.Horizon())
-    if not revision or type(cooldownRecord.c) ~= "table" then return nil end
-    if cooldownRecord.e ~= nil and type(cooldownRecord.e) ~= "table" then return nil end
-    local readyTimes, estimates, groupCount = {}, {}, 0
-    for groupKey, readyAt in pairs(cooldownRecord.c) do
-        groupCount = groupCount + 1
-        if groupCount > MAXIMUM_GROUPS or type(groupKey) ~= "string" or #groupKey > 24 then return nil end
-        if not Utility.SafeInteger(readyAt, 0, MAXIMUM_TIME) then return nil end
-        if groupByKey[groupKey] then readyTimes[groupKey] = readyAt end
-    end
-    for groupKey, isEstimate in pairs(cooldownRecord.e or {}) do
+    if not revision then return nil, 0 end
+    if cooldownRecord.e ~= nil and type(cooldownRecord.e) ~= "table" then return nil, 0 end
+    local readyTimes, skippedCount = Utility.ReadTolerant(cooldownRecord.c, MAXIMUM_GROUPS, function(groupKey, readyAt)
+        if type(groupKey) ~= "string" or #groupKey > 24 or not Utility.SafeInteger(readyAt, 0, MAXIMUM_TIME) then return nil end
+        return groupByKey[groupKey] and readyAt or Utility.SKIP
+    end)
+    if not readyTimes then return nil, 0 end
+    -- the estimate flags follow the groups kept above; their own skips are not counted again
+    local estimates = Utility.ReadTolerant(cooldownRecord.e or {}, MAXIMUM_GROUPS, function(groupKey, isEstimate)
         if isEstimate ~= true then return nil end
-        if readyTimes[groupKey] then estimates[groupKey] = true end
-    end
+        return readyTimes[groupKey] and true or Utility.SKIP
+    end)
+    if not estimates then return nil, 0 end
     local clean = { name = cooldownRecord.name, rev = revision, c = readyTimes, e = estimates }
     local seen = Utility.SafeInteger(cooldownRecord.seen, 0, MAXIMUM_TIME)
     if seen then clean.seen = seen end
-    return clean
+    return clean, skippedCount
 end
 
 -- A peer's record as received (owner's clock) -> the same record in MY clock. `sentAt` is the owner's server time when it

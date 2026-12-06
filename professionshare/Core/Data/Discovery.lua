@@ -177,41 +177,65 @@ function Discovery.SanitizeDrop(drop)
     return { at = lootedAt, m = drop.m, x = drop.x, y = drop.y, n = drop.n, loc = drop.loc }
 end
 
--- Returns a CLEAN COPY of a found record or nil. Too many facts or places, or a malformed one, reject the record.
+-- Whether a key that ParseKey / ParseDropKey refuses is still well-formed, only with a fact kind or drop source this
+-- build does not know (a newer peer sends it): then the entry is skipped, not the record.
+---@param key string
+---@return boolean
+local function isUnknownFactKey(key)
+    if #key > 40 then return false end
+    local recipeText, kind = key:match("^(%d+):(%a+)$")
+    if not recipeText then recipeText, kind = key:match("^(%d+):(%a+):%d+$") end
+    local recipeID = tonumber(recipeText)
+    return recipeID ~= nil and recipeID >= 1 and recipeID <= MAXIMUM_ID and #kind <= 16 and not Discovery.KINDS[kind]
+end
+
+---@param key string
+---@return boolean
+local function isUnknownDropKey(key)
+    if #key > 60 then return false end
+    local recipeText, itemText, from = key:match("^(%d+):(%d+):(%a+):%d+$")
+    local recipeID, itemID = tonumber(recipeText), tonumber(itemText)
+    return recipeID ~= nil and recipeID >= 1 and recipeID <= MAXIMUM_ID and itemID >= 1 and itemID <= MAXIMUM_ID
+        and #from <= 16 and not Discovery.DROP_FROM[from]
+end
+
+-- newest first, then by key: the same entries survive a cut on every client (the author keeps the newest too)
+local function newestFirst(leftKey, left, rightKey, right)
+    if left.at ~= right.at then return left.at > right.at end
+    return leftKey < rightKey
+end
+
+-- Returns a CLEAN COPY of a found record or nil, and how many entries were skipped. A malformed fact, place or drop
+-- rejects the record; a well-formed fact kind or drop source this build does not know is skipped, and entries over a
+-- limit are cut (the newest facts and drops, the lowest npc ids kept).
 ---@param record any
 ---@return DiscoveryRecord|nil
+---@return integer skippedCount
 function Discovery.Sanitize(record)
     local Utility = addon.Utility
-    if type(record) ~= "table" or not Utility.IsSafeName(record.name) then return nil end
+    if type(record) ~= "table" or not Utility.IsSafeName(record.name) then return nil, 0 end
     local revision = Utility.SafeInteger(record.rev, 0, addon.Store.Horizon())
-    if not revision or type(record.f) ~= "table" then return nil end
-    if record.p ~= nil and type(record.p) ~= "table" then return nil end
-    if record.d ~= nil and type(record.d) ~= "table" then return nil end
-    local facts, factCount = {}, 0
-    for key, fact in pairs(record.f) do
-        factCount = factCount + 1
-        if factCount > Discovery.MAXIMUM_FACTS or not Discovery.ParseKey(key) then return nil end
-        local cleanFact = Discovery.SanitizeFact(fact)
-        if not cleanFact then return nil end
-        facts[key] = cleanFact
-    end
-    local places, placeCount = {}, 0
-    for npcID, place in pairs(record.p or {}) do
-        placeCount = placeCount + 1
-        if placeCount > Discovery.MAXIMUM_PLACES or not Utility.SafeInteger(npcID, 1, MAXIMUM_ID) then return nil end
-        local cleanPlace = Discovery.SanitizePlace(place)
-        if not cleanPlace then return nil end
-        places[npcID] = cleanPlace
-    end
-    local drops, dropCount = {}, 0
-    for key, drop in pairs(record.d or {}) do
-        dropCount = dropCount + 1
-        if dropCount > Discovery.MAXIMUM_DROPS or not Discovery.ParseDropKey(key) then return nil end
-        local cleanDrop = Discovery.SanitizeDrop(drop)
-        if not cleanDrop then return nil end
-        drops[key] = cleanDrop
-    end
-    return { name = record.name, rev = revision, f = facts, p = places, d = drops }
+    if not revision or type(record.f) ~= "table" then return nil, 0 end
+    if record.p ~= nil and type(record.p) ~= "table" then return nil, 0 end
+    if record.d ~= nil and type(record.d) ~= "table" then return nil, 0 end
+    local facts, factsSkipped = Utility.ReadTolerant(record.f, Discovery.MAXIMUM_FACTS, function(key, fact)
+        if Discovery.ParseKey(key) then return Discovery.SanitizeFact(fact) end
+        if type(key) == "string" and isUnknownFactKey(key) and type(fact) == "table" then return Utility.SKIP end
+        return nil
+    end, newestFirst)
+    if not facts then return nil, 0 end
+    local places, placesSkipped = Utility.ReadTolerant(record.p or {}, Discovery.MAXIMUM_PLACES, function(npcID, place)
+        if not Utility.SafeInteger(npcID, 1, MAXIMUM_ID) then return nil end
+        return Discovery.SanitizePlace(place)
+    end)
+    if not places then return nil, 0 end
+    local drops, dropsSkipped = Utility.ReadTolerant(record.d or {}, Discovery.MAXIMUM_DROPS, function(key, drop)
+        if Discovery.ParseDropKey(key) then return Discovery.SanitizeDrop(drop) end
+        if type(key) == "string" and isUnknownDropKey(key) and type(drop) == "table" then return Utility.SKIP end
+        return nil
+    end, newestFirst)
+    if not drops then return nil, 0 end
+    return { name = record.name, rev = revision, f = facts, p = places, d = drops }, factsSkipped + placesSkipped + dropsSkipped
 end
 
 ------------------------------------------------------------------ what is known

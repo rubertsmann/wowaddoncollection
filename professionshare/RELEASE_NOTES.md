@@ -1,3 +1,13 @@
+# ProfessionShare 2.5.4
+
+Guild data is kept more reliably between different addon versions. Until now, if a guild member's data held a single
+value your version did not know (for example from a newer version of the addon), or more entries than your version
+expected, all of that member's data was thrown away. Now only the unknown part is left out and you keep the rest.
+Orders work the same way: an order closed in a way your version does not know counts as done.
+
+Nothing changes in what you send, and this version syncs with everyone on 2.5.x. Updating is recommended, so that
+future versions can add new things without you losing data.
+
 # ProfessionShare 2.5.3
 
 The guild sync is more reliable during combat and in dungeons: when the game blocks an update notice, it is sent again

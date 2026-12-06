@@ -62,8 +62,11 @@ local Orders = {}
 addon.Orders = Orders
 Orders.__index = Orders
 
-local MAXIMUM_CLAIMS, MAXIMUM_NOTE_BYTES, MAXIMUM_ID_BYTES = 50, 80, 80
--- chat and history per order: the newest MAXIMUM_ENTRIES of each are kept; longer incoming lists are not read at all
+-- Claims are read up to MAXIMUM_CLAIMS and never cut below it: Orders.Version sums every claim's time, so a client
+-- that kept fewer claims would compute a lower version and be sent the order again after every HELLO.
+local MAXIMUM_CLAIMS, MAXIMUM_NOTE_BYTES, MAXIMUM_ID_BYTES = 500, 80, 80
+-- chat and history per order: the newest MAXIMUM_ENTRIES of each are kept; of a longer incoming list only the last
+-- MAXIMUM_INCOMING_ENTRIES are read (lists are sent oldest first)
 local MAXIMUM_ENTRIES, MAXIMUM_INCOMING_ENTRIES, MAXIMUM_MESSAGE_BYTES = 30, 120, 160
 Orders.MAXIMUM_ENTRIES, Orders.MAXIMUM_MESSAGE_BYTES = MAXIMUM_ENTRIES, MAXIMUM_MESSAGE_BYTES
 ---@type table<string, boolean>
@@ -174,15 +177,17 @@ local function normalizeEntries(entries, keyOf)
 end
 
 -- Allow-list copy of a chat or history list. A bad entry is dropped, never the whole order (the rest of the order is
--- still good); a list that is not a table, or one too long to read, counts as empty.
+-- still good); a list that is not a table counts as empty.
 ---@param list any
 ---@param kind "msgs"|"ev"|"ml"|"rcv"
 ---@return table[]|nil
 local function sanitizeEntries(list, kind)
-    if type(list) ~= "table" or #list > MAXIMUM_INCOMING_ENTRIES then return nil end
+    if type(list) ~= "table" then return nil end
     local Utility, horizon = addon.Utility, addon.Store.Horizon()
     local clean = {}
-    for _, entry in ipairs(list) do
+    local lastIndex = #list
+    for index = math.max(1, lastIndex - MAXIMUM_INCOMING_ENTRIES + 1), lastIndex do
+        local entry = list[index]
         if type(entry) == "table" and Utility.IsSafeName(entry.b) and Utility.SafeInteger(entry.t, 0, horizon) then
             if kind == "msgs" then
                 local text = Utility.CleanString(entry.x, MAXIMUM_MESSAGE_BYTES)
@@ -259,9 +264,12 @@ end
 -- Allow-list copy of an order (remote or persisted): known fields only, finite bounded numbers, safe names, UTF-8 note
 -- without control characters. Timestamps may not lie in the future (a far-future createdAt would never be pruned, a
 -- tiny closedAt would win every merge). NOTE: whether a member may change THIS order is not checked: guild members
--- are trusted (README "Trust model").
+-- are trusted (README "Trust model"). Values a newer build may add: a `closed` value this build does not know counts as
+-- "done" (closedAt and closedBy kept); a claim state it does not know is kept as an inert claim (shown nowhere, but its
+-- time still counts in Orders.Version). Returns the order and how many such values were met.
 ---@param order any
 ---@return Order|nil
+---@return integer unknownCount
 local function sanitize(order)
     local Utility = addon.Utility
     if type(order) ~= "table" then return nil end
@@ -287,25 +295,27 @@ local function sanitize(order)
             languageCode = order.loc
         end
     end
-    if order.closed ~= nil and order.closed ~= "done" and order.closed ~= "cancelled" then return nil end
-    if order.closed and not Utility.SafeInteger(order.closedAt, 0, horizon) then return nil end
+    local closed, unknownCount = order.closed, 0
+    if closed ~= nil then
+        if not Utility.IsToken(closed) then return nil end
+        if closed ~= "done" and closed ~= "cancelled" then closed, unknownCount = "done", 1 end
+    end
+    if closed and not Utility.SafeInteger(order.closedAt, 0, horizon) then return nil end
     if order.closedBy ~= nil and not Utility.IsSafeName(order.closedBy) then return nil end
-    if type(order.claims) ~= "table" then return nil end
-    local claims, claimCount = {}, 0
-    for crafter, claim in pairs(order.claims) do
-        claimCount = claimCount + 1
-        if claimCount > MAXIMUM_CLAIMS then return nil end
+    local claims, claimsCut = Utility.ReadTolerant(order.claims, MAXIMUM_CLAIMS, function(crafter, claim)
         if not Utility.IsSafeName(crafter) or type(claim) ~= "table" or not Utility.SafeInteger(claim.t, 0, horizon)
-            or (claim.state ~= "claimed" and claim.state ~= "withdrawn") then
+            or not Utility.IsToken(claim.state) then
             return nil
         end
-        claims[crafter] = { state = claim.state, t = claim.t }
-    end
+        if claim.state ~= "claimed" and claim.state ~= "withdrawn" then unknownCount = unknownCount + 1 end
+        return { state = claim.state, t = claim.t }
+    end)
+    if not claims then return nil end
     return { id = order.id, requester = order.requester, recipeID = order.recipeID, qty = order.qty, note = note or "",
-        createdAt = order.createdAt, closed = order.closed, closedAt = order.closed and order.closedAt or nil,
+        createdAt = order.createdAt, closed = closed, closedAt = closed and order.closedAt or nil,
         closedBy = order.closedBy, claims = claims, name = recipeName, loc = recipeName and languageCode or nil,
         msgs = sanitizeEntries(order.msgs, "msgs"), ev = sanitizeEntries(order.ev, "ev"), ml = sanitizeEntries(order.ml, "ml"),
-        rcv = sanitizeEntries(order.rcv, "rcv") }
+        rcv = sanitizeEntries(order.rcv, "rcv") }, unknownCount + claimsCut
 end
 Orders.Sanitize = sanitize
 

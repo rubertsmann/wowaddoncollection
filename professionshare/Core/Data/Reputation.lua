@@ -48,24 +48,25 @@ function Reputation.SanitizeStanding(standing)
     return { s = level, v = progress, m = size }
 end
 
--- Returns a CLEAN COPY of a reputation record or nil. A malformed entry rejects the whole record; a well-formed entry for
--- a faction this build does not list (a newer peer tracks more factions) is skipped.
+-- Returns a CLEAN COPY of a reputation record or nil, and how many entries were skipped. A malformed entry rejects the
+-- whole record; a well-formed entry for a faction this build does not list (a newer peer tracks more factions) is
+-- skipped, and factions over the limit are cut (lowest ids kept).
 ---@param reputationRecord any
 ---@return ReputationRecord|nil
+---@return integer skippedCount
 function Reputation.Sanitize(reputationRecord)
     local Utility = addon.Utility
-    if type(reputationRecord) ~= "table" or not Utility.IsSafeName(reputationRecord.name) then return nil end
+    if type(reputationRecord) ~= "table" or not Utility.IsSafeName(reputationRecord.name) then return nil, 0 end
     local revision = Utility.SafeInteger(reputationRecord.rev, 0, addon.Store.Horizon())
-    if not revision or type(reputationRecord.f) ~= "table" then return nil end
-    local factions, factionCount = {}, 0
-    for factionID, standing in pairs(reputationRecord.f) do
-        factionCount = factionCount + 1
-        if factionCount > MAXIMUM_FACTIONS or not Utility.SafeInteger(factionID, 1, MAXIMUM_FACTION_ID) then return nil end
+    if not revision then return nil, 0 end
+    local factions, skippedCount = Utility.ReadTolerant(reputationRecord.f, MAXIMUM_FACTIONS, function(factionID, standing)
+        if not Utility.SafeInteger(factionID, 1, MAXIMUM_FACTION_ID) then return nil end
         local cleanStanding = Reputation.SanitizeStanding(standing)
         if not cleanStanding then return nil end
-        if addon.FactionHints.Faction(factionID) then factions[factionID] = cleanStanding end
-    end
-    return { name = reputationRecord.name, rev = revision, f = factions }
+        return addon.FactionHints.Faction(factionID) and cleanStanding or Utility.SKIP
+    end)
+    if not factions then return nil, 0 end
+    return { name = reputationRecord.name, rev = revision, f = factions }, skippedCount
 end
 
 ------------------------------------------------------------------ store access

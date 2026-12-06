@@ -110,24 +110,24 @@ return {
         harness.equal(Access.Get("Me-R").keys[11078], nil); harness.truthy(Access.Get("Me-R").keys[7146])
     end,
 
-    ["access (RF1): sanitize rejects bad records whole and copies good ones"] = function(harness)
+    ["access (RF1): sanitize rejects malformed records whole, skips unknown values, copies good ones"] = function(harness)
         local addon = fresh(harness)
         local S = addon.Access.Sanitize
         local good = { name = "A-R", rev = BIG, keys = { [7146] = { bag = true, keyring = true } }, att = { mc = true, ony = false } }
         local clean = S(good)
         harness.truthy(clean and clean ~= good); harness.truthy(clean.keys[7146].keyring); harness.equal(clean.att.ony, false)
         harness.truthy(S({ name = "A-R", rev = BIG, keys = {} }), "att is optional")
-        harness.equal(S({ name = "A-R", rev = BIG, keys = { [7146] = { vault = true } } }), nil, "unknown location")
+        harness.equal(next(S({ name = "A-R", rev = BIG, keys = { [7146] = { vault = true } } }).keys), nil, "unknown location skipped")
         harness.equal(S({ name = "A-R", rev = BIG, keys = { [7146] = { bag = 1 } } }), nil, "location value must be true")
         harness.equal(S({ name = "A-R", rev = BIG, keys = { [7146] = {} } }), nil, "empty locations")
         harness.equal(S({ name = "A-R", rev = BIG, keys = {}, att = { mc = "yes" } }), nil, "non-boolean attunement")
-        harness.equal(S({ name = "A-R", rev = BIG, keys = {}, att = { aq40 = true } }), nil, "unknown attunement key")
+        harness.equal(S({ name = "A-R", rev = BIG, keys = {}, att = { aq40 = true } }).att.aq40, nil, "unknown attunement key skipped")
         harness.equal(S({ name = "A-R", rev = BIG + 10 * 86400, keys = {} }), nil, "revision from the future")
         harness.equal(S({ name = "|cffA-R", rev = BIG, keys = {} }), nil, "unsafe name")
         harness.equal(S({ name = "A-R", rev = BIG, keys = { [-1] = { bag = true } } }), nil, "bad item id")
         local many = {}
         for id = 1, 61 do many[id] = { bag = true } end
-        harness.equal(S({ name = "A-R", rev = BIG, keys = many }), nil, "too many keys")
+        harness.equal(addon.Utility.Count(S({ name = "A-R", rev = BIG, keys = many }).keys), 60, "too many keys: cut")
     end,
 
     ["access: a newer record replaces, an older or equal one does not"] = function(harness)

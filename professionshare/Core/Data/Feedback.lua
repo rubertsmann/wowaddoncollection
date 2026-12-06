@@ -94,30 +94,45 @@ local function cleanLog(log)
     return log
 end
 
--- Returns a CLEAN COPY of a feedback record or nil. A single bad entry rejects the whole record.
+-- Returns a CLEAN COPY of a feedback record or nil, and how many entries were skipped. A malformed item rejects the
+-- whole record; an item of a kind this build does not know (a newer peer) is skipped. Over a limit, the newest items
+-- and the logs of the newest items are kept, like the author keeps them. Items come out oldest first.
 ---@param feedbackRecord any
 ---@return FeedbackRecord|nil
+---@return integer skippedCount
 function Feedback.Sanitize(feedbackRecord)
     local Utility = addon.Utility
-    if type(feedbackRecord) ~= "table" or not Utility.IsSafeName(feedbackRecord.name) then return nil end
+    if type(feedbackRecord) ~= "table" or not Utility.IsSafeName(feedbackRecord.name) then return nil, 0 end
     local horizon = addon.Store.Horizon()
     local revision = Utility.SafeInteger(feedbackRecord.rev, 0, horizon)
-    if not revision or type(feedbackRecord.items) ~= "table" then return nil end
-    local itemCount = Utility.Count(feedbackRecord.items)
-    if itemCount > Feedback.MAXIMUM_ITEMS or #feedbackRecord.items ~= itemCount then return nil end
-    local items, seenTimes, logCount = {}, {}, 0
-    for index, item in ipairs(feedbackRecord.items) do
-        if type(item) ~= "table" then return nil end
+    if not revision then return nil, 0 end
+    local seenTimes = {}
+    local itemsByIndex, skippedCount = Utility.ReadTolerant(feedbackRecord.items, Feedback.MAXIMUM_ITEMS, function(index, item)
+        if not Utility.SafeInteger(index, 1, Feedback.MAXIMUM_ITEMS * Utility.READ_CEILING_FACTOR) or type(item) ~= "table" then
+            return nil
+        end
         local sentAt = Utility.SafeInteger(item.t, 1, horizon)
         local text = Utility.CleanString(item.text, Feedback.MAXIMUM_TEXT_BYTES)
         local log = cleanLog(item.log)
-        if not sentAt or seenTimes[sentAt] or not TYPE_KNOWN[item.k] or not text or text == "" or log == false then return nil end
-        if log then logCount = logCount + 1 end
+        if not sentAt or seenTimes[sentAt] or not Utility.IsToken(item.k) or not text or text == "" or log == false then
+            return nil
+        end
         seenTimes[sentAt] = true
-        items[index] = { t = sentAt, k = item.k, text = text, log = log }
+        if not TYPE_KNOWN[item.k] then return Utility.SKIP end
+        return { t = sentAt, k = item.k, text = text, log = log }
+    end, function(_, left, _, right) return left.t > right.t end)
+    if not itemsByIndex then return nil, 0 end
+    local items = {}
+    for _, item in pairs(itemsByIndex) do items[#items + 1] = item end
+    table.sort(items, function(left, right) return left.t < right.t end)
+    local logCount = 0
+    for index = #items, 1, -1 do
+        if items[index].log then
+            logCount = logCount + 1
+            if logCount > Feedback.MAXIMUM_LOGS then items[index].log = nil; skippedCount = skippedCount + 1 end
+        end
     end
-    if logCount > Feedback.MAXIMUM_LOGS then return nil end
-    return { name = feedbackRecord.name, rev = revision, items = items }
+    return { name = feedbackRecord.name, rev = revision, items = items }, skippedCount
 end
 
 ------------------------------------------------------------------ store access

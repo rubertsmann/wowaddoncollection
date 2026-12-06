@@ -64,7 +64,9 @@ return {
         local long = {}
         for index = 1, 121 do long[index] = { b = "Ann-R", t = index, x = "x" } end
         copy.msgs = long
-        harness.equal(addon.Orders.Sanitize(copy).msgs, nil, "a list too long is not read")
+        local read = addon.Orders.Sanitize(copy).msgs
+        harness.equal(#read, addon.Orders.MAXIMUM_ENTRIES, "a list too long: its newest part is read")
+        harness.equal(read[#read].t, 121)
     end,
 
     ["order chat: AddMessage trims, cuts long text, refuses empty text and unknown orders"] = function(harness)

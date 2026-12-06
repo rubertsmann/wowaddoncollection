@@ -87,52 +87,60 @@ local function database() return addon.Store.db end
 
 ------------------------------------------------------------------ validation (network and persisted data)
 
+-- what a record is read with: more places than this build lists, so a newer peer's are skipped, not cut
+local MAXIMUM_LOCATIONS = 32
+
 ---@param items any
 ---@return table<integer, table<string, integer>>|nil
+---@return integer skippedCount
 local function sanitizeItems(items)
     local Utility = addon.Utility
-    if type(items) ~= "table" then return nil end
-    local cleanItems, itemCount = {}, 0
-    for itemID, countByLocation in pairs(items) do
-        itemCount = itemCount + 1
-        if itemCount > MAXIMUM_ITEMS or not Utility.SafeInteger(itemID, 1, MAXIMUM_ID) or type(countByLocation) ~= "table" then return nil end
-        local cleanCounts, locationCount = {}, 0
-        for location, count in pairs(countByLocation) do
-            locationCount = locationCount + 1
-            if locationCount > #Offers.LOCATION_ORDER or not Offers.IsLocation(location)
-                or not Utility.SafeInteger(count, 1, MAXIMUM_COUNT) then return nil end
-            cleanCounts[location] = count
-        end
-        if locationCount == 0 then return nil end
-        cleanItems[itemID] = cleanCounts
+    local skippedCount, emptiedItems = 0, 0
+    local function readCount(location, count)
+        if not Utility.IsToken(location) or not Utility.SafeInteger(count, 1, MAXIMUM_COUNT) then return nil end
+        return Offers.IsLocation(location) and count or Utility.SKIP
     end
-    return cleanItems
+    local cleanItems, itemsSkipped = Utility.ReadTolerant(items, MAXIMUM_ITEMS, function(itemID, countByLocation)
+        if not Utility.SafeInteger(itemID, 1, MAXIMUM_ID) or type(countByLocation) ~= "table" or next(countByLocation) == nil then
+            return nil
+        end
+        local cleanCounts, countsSkipped = Utility.ReadTolerant(countByLocation, MAXIMUM_LOCATIONS, readCount)
+        if not cleanCounts then return nil end
+        skippedCount = skippedCount + countsSkipped
+        if next(cleanCounts) == nil then emptiedItems = emptiedItems + 1 return Utility.SKIP end
+        return cleanCounts
+    end)
+    if not cleanItems then return nil, 0 end
+    -- an item skipped because all its places are unknown is counted once, with its places
+    return cleanItems, skippedCount + itemsSkipped - emptiedItems
 end
 
--- Returns a CLEAN COPY of an offers record or nil. A single bad entry rejects the whole record.
+-- Returns a CLEAN COPY of an offers record or nil, and how many entries were skipped. A malformed entry rejects the
+-- whole record; a well-formed location this build does not know (a newer peer) is skipped, and items or dibs over the
+-- limit are cut (lowest item ids and dib keys kept).
 ---@param offerRecord any
 ---@return OfferRecord|nil
+---@return integer skippedCount
 function Offers.Sanitize(offerRecord)
     local Utility = addon.Utility
-    if type(offerRecord) ~= "table" or not Utility.IsSafeName(offerRecord.name) then return nil end
+    if type(offerRecord) ~= "table" or not Utility.IsSafeName(offerRecord.name) then return nil, 0 end
     local revision = Utility.SafeInteger(offerRecord.rev, 0, addon.Store.Horizon())
-    if not revision then return nil end
-    local items = sanitizeItems(offerRecord.items)
-    if not items then return nil end
-    local dibs, dibCount = {}, 0
+    if not revision then return nil, 0 end
+    local items, itemsSkipped = sanitizeItems(offerRecord.items)
+    if not items then return nil, 0 end
+    local dibs, dibsSkipped = {}, 0
     if offerRecord.dibs ~= nil then
-        if type(offerRecord.dibs) ~= "table" then return nil end
-        for offerKey, dib in pairs(offerRecord.dibs) do
-            dibCount = dibCount + 1
+        dibs, dibsSkipped = Utility.ReadTolerant(offerRecord.dibs, MAXIMUM_DIBS, function(offerKey, dib)
             local owner = Offers.ParseKey(offerKey)
-            if dibCount > MAXIMUM_DIBS or not owner or owner == offerRecord.name or type(dib) ~= "table" or type(dib.on) ~= "boolean"
+            if not owner or owner == offerRecord.name or type(dib) ~= "table" or type(dib.on) ~= "boolean"
                 or not Utility.SafeInteger(dib.t, 0, addon.Store.Horizon()) then
                 return nil
             end
-            dibs[offerKey] = { on = dib.on, t = dib.t }
-        end
+            return { on = dib.on, t = dib.t }
+        end)
+        if not dibs then return nil, 0 end
     end
-    return { name = offerRecord.name, rev = revision, items = items, dibs = dibs }
+    return { name = offerRecord.name, rev = revision, items = items, dibs = dibs }, itemsSkipped + dibsSkipped
 end
 
 ------------------------------------------------------------------ store access

@@ -329,8 +329,12 @@ return {
             rec(function(r) r.professions.Cooking.recipes[1e15] = true end), rec(function(r) r.professions.Cooking.recipes[0] = true end),
             rec(function(r) r.professions.Cooking.recipes[2] = "yes" end), rec(function(r) r.professions["Coo|king"] = r.professions.Cooking end),
             rec(function(r) r.professions.Cooking.id = 1e9 end), rec(function(r) r.professions.Cooking.name = "x\n" end),
-            rec(function(r) for i = 1, 17 do r.professions["P" .. i] = { rank = 1, max = 1, recipes = {} } end end),
         }
+        local many = rec(function(r) for i = 1, 17 do r.professions["P" .. i] = { rank = 1, max = 1, recipes = {} } end end)
+        local cutRecord = S.SanitizeCharacter(many)
+        local professionCount = 0
+        for _ in pairs(cutRecord.professions) do professionCount = professionCount + 1 end
+        harness.equal(professionCount, 16, "17 professions: cut to 16")
         for i, r in ipairs(bad) do harness.equal(S.ValidateCharacter(r), false, "record " .. i .. " accepted") end
         harness.equal(S.ValidateCharacter(harness.character("Bob-R", 50, { 1, 2, 3 })), true)
         harness.equal(S.ValidateCharacter(harness.character("Bob-R", harness.clock + 3600, { 1 })), true)      -- small skew is fine

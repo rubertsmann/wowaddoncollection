@@ -145,7 +145,7 @@ return {
         harness.truthy(Discovery.Sanitize(Discovery.Get("Me-R")), "a full record is still valid")
         local tooMany = { name = "X-R", rev = 1, f = {} }
         for index = 1, Discovery.MAXIMUM_FACTS + 1 do tooMany.f[index .. ":g"] = { at = 1 } end
-        harness.equal(Discovery.Sanitize(tooMany), nil)
+        harness.equal(addon.Utility.Count(Discovery.Sanitize(tooMany).f), Discovery.MAXIMUM_FACTS, "too many: cut")
         harness.equal(Discovery.Sanitize({ name = "X-R", rev = 1, f = { ["1:t:2"] = { at = 1, x = 101 } } }), nil, "x over 100")
         harness.equal(Discovery.Sanitize({ name = "X-R", rev = 1, f = { ["1:t:2"] = { at = BIG * 2 } } }), nil, "time from the future")
         harness.equal(Discovery.Sanitize({ name = "X-R", rev = 1, f = {}, p = { [2] = { n = "a|cff" } } }), nil, "| in an npc name")

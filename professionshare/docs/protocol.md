@@ -31,6 +31,23 @@ Tests: `tests/test_hardening.lua`.
 - **Major** (`addon.PROTOCOL_MAJOR`): any breaking change: chunk header, serializer, compression/encoding, meaning or required
   fields of an existing message. Peers with a different major never exchange data. Bump it deliberately and say so in the
   CHANGELOG.
+- **Policy since 2.5.3 (protocol 3.2): stay inside major 3.** Players update slowly, so a feature that needs a major bump
+  is redesigned until it fits a minor, or deferred. Every wire change must keep syncing with every 3.x peer: a peer
+  without the feature misses only that feature. Watch for allow-list sanitizers that reject the whole record on one
+  unknown entry: a new key or value there breaks older peers (add it as a new optional field instead, as section 23 did,
+  and make new code skip unknown entries rather than reject). Do not raise `Store.PEER_DATA_EPOCH` for a feature.
+- **Tolerant record checks (from the build after 2.5.3, protocol stays 3.2; feature 079).** Every record check (char,
+  offers, access, rep, found, cds, feedback, orders) separates three cases: *malformed* (wrong type, out of range, unsafe
+  string, bad time, unsafe name) rejects the record as before; *well-formed but unknown* (a location, attunement, fact
+  kind, drop source, feedback kind or claim state this build does not list; a short word, `Utility.IsToken`) skips that
+  entry; *over a count limit* cuts the record to the limit in a fixed order (lowest ids / keys, newest `at` / `t` for
+  facts, drops and feedback), so every client keeps the same entries. Reading stops after 10x a limit (hostile input).
+  The same rules apply to SavedVariables on load. A record that lost entries leaves one `sys` trace note with the count.
+  So from that build on, a later minor may add such a value or raise such a limit; peers on 2.5.3 or older still
+  reject the whole record (they must update first, or the new value goes into a new optional field).
+  Orders: an unknown `closed` value counts as `done` (closedAt, closedBy kept); a claim with an unknown state is kept as
+  an inert claim (shown nowhere, counted in `Orders.Version`). Order limits take part in the order versions, so they
+  are never cut below what is read (claims: up to 500) and must not be raised in a minor (chat and history keep 30).
 - **Minor** (`addon.PROTOCOL_MINOR`): additive only: new optional fields, new message types. Receivers ignore unknown fields
   and unknown message types (already the behaviour: `Sync` drops unknown `t`, the sanitizers copy known fields only).
   Never remove, retype or repurpose a field inside a major.
@@ -90,7 +107,8 @@ Additive minor change: a 2.0 peer ignores everything below (unknown HELLO field 
 - `OFFERS {offers = rec}` (by whisper until 2.11, on GUILD since 3.0): `rec = { name, rev, items = { [itemID] = { [loc] = count } }, dibs = { ["Owner-Realm:itemID"] = { on, t } } }`.
   `loc` is one of `bag bank reagent mail auction gbank1..gbank8`. The author is the only writer (`rec.name` must equal the
   sender), so a dib can only be set or removed by the dibbing player; a newer `rev` replaces the whole record.
-- `Offers.Sanitize` (allow-list, one bad entry rejects the record): <= 300 items, <= 200 dibs, counts 1..9999, `rev`/`t` in
+- `Offers.Sanitize` (allow-list; malformed rejects the record, an unknown location is skipped and over-limit is cut,
+  section 2): <= 300 items, <= 200 dibs, counts 1..9999, `rev`/`t` in
   `[0, now + 1 day]`, dib keys parse to a safe owner name + item id, no dib on the author's own items.
 - Display safety: item names/icons/profession come from the viewer's client (`C_Item.GetItemInfoInstant`: only class Recipe is shown);
   owner and dibber names are escaped in `Core/View/Model.lua`.
@@ -171,8 +189,8 @@ Additive minor change: a 2.3 peer ignores `arev` and drops `WANTA`/`ACCESS` as u
   only writer (`rec.name` must equal the sender); a newer `rev` replaces the whole record.
 - Traffic: the record changes when a key is looted or an attunement quest is handed in, so after the first exchange only
   the number `arev` rides in each HELLO.
-- `Access.Sanitize` (allow-list, one bad entry rejects the record): <= 60 keys, item ids 1..2^31-1, location values must be
-  `true`, attunement keys from the list only, values boolean, `rev` in `[0, now + 1 day]`.
+- `Access.Sanitize` (allow-list; malformed rejects the record, an unknown location or attunement is skipped and
+  over-limit is cut, section 2): <= 60 keys, item ids 1..2^31-1, location values must be `true`, attunement values boolean, `rev` in `[0, now + 1 day]`.
 - Display safety: key names, icons and classes come from the viewer's client; only ids this client takes for a key
   (class Key 13 or the curated `Access.KEYS`, minus `Access.DENY`) are shown. Holder names are escaped in `Core/View/Model.lua`.
 - Stored: `access[name]` (schema 6, migration 5 -> 6 creates the table); re-validated on every load, dropped for members
@@ -187,7 +205,8 @@ Additive minor change: a 2.4 peer ignores `frev` and drops `WANTF`/`FEEDBACK` as
 - `WANTF {names, via?}` / `FEEDBACK {feedback = rec}`: same engine as `WANTA`/`ACCESS` (record kind `feedback`,
   registered last). `rec = { name, rev, items = { { t, k, text, log? } } }`, oldest first. `t` = send time (unique in
   the record), `k` one of `feedback feature bug`, `text` <= 300 bytes UTF-8 without control characters, `log` (bug
-  snapshot) <= 1200 bytes, lines joined by a line feed, at most 3 items with a `log`, at most 10 items.
+  snapshot) <= 1200 bytes, lines joined by a line feed, at most 3 items with a `log`, at most 10 items. From the build
+  after 2.5.3 an item of an unknown kind is skipped and extra items or logs are cut (newest kept), section 2.
 - No relay: a message reaches the developer when the sender and the developer are online at the same time.
 - Not a secret: the record is a normal addon message, readable by anyone's own code on the wire.
 - Display safety: text and snapshot are escaped (`Utility.Escape`) in the list, tooltip, detail panel and export window.
@@ -275,7 +294,8 @@ Additive minor change: a 2.8 peer drops `OMSG` as an unknown message type, ignor
   status changes (`k` one of `claim withdraw done cancel`), each oldest first. Merge = union, one entry per `b`+`t`
   (`k`+`b`+`t` for events), the newest 30 of each kept; ties sort by key and text, so every client keeps the same set.
   Validation: names safe, times in `[0, now + 1 day]`, text UTF-8 <= 160 bytes without control characters and not
-  blank; a bad entry is dropped (never the whole order), a list longer than 120 is not read.
+  blank; a bad entry is dropped (never the whole order), a list longer than 120 is not read (from the build after
+  2.5.3: its last 120 entries are read).
 - **`Orders.Version` unchanged** (2.8 peers compute the same number). The chat and the history have their own number
   `ExtraVersion` = sum of the entry times.
 - **`HELLO` field `xdig`:** `{ [orderID] = ExtraVersion }` for those of the newest 100 orders that have chat or events
@@ -374,7 +394,8 @@ Additive minor change: a 3.0 peer ignores `drev` and drops `WANTD` / `FOUND` as 
   update only new knowledge travels. A new fact asks for a HELLO soon (coalesced, at most one per 30 s).
 - `Discovery.Sanitize` (allow-list): <= 500 facts and <= 100 places, keys by pattern, ids 1..2^31-1, `at` and `rev` in
   `[0, now + 1 day]`, `l` 0..1000, `m` 1..1000000, `x`/`y` 0..100, `n` a safe name (no `|`, <= 64 bytes), `loc` letters;
-  anything malformed rejects the record. The author keeps the newest 500 facts.
+  anything malformed rejects the record. The author keeps the newest 500 facts. From the build after 2.5.3 a fact of an
+  unknown kind is skipped and over-limit facts / places are cut (newest facts, lowest npc ids), section 2.
 - Display safety: npc names come from the finder's client and are escaped in `Core/View/Model.lua`; recipe, item and map
   names come from the viewer's client (the recipe index, `RecipeIndex.lua`, is read from the client and never sent).
 - Stored: `found[name]` (new top-level key, no migration); re-validated on every load, kept when the finder leaves the
@@ -393,6 +414,7 @@ Additive minor change: the found record gets an optional field `d`; nothing else
   A new kind inside `f` was rejected for this reason: a 3.1 `ParseKey` refuses an unknown kind and with it the record.
 - `Discovery.Sanitize` (allow-list): `d` a table of <= 200 drops, keys by pattern (`f` only with id 0, `c`/`o` ids
   1..2^31-1), `at` in `[0, now + 1 day]`, `m` 1..1000000, `x`/`y` 0..100, `n` a safe name, `loc` letters; anything
-  malformed rejects the record. The author keeps the newest 200 drops; only drops nobody has (dataset source
+  malformed rejects the record (from the build after 2.5.3 an unknown source is skipped and over-limit drops are cut,
+  newest kept, section 2). The author keeps the newest 200 drops; only drops nobody has (dataset source
   `"d:<itemID>:<c|o|f>:<id>"`, any held record) are recorded; the dataset's drops are pruned on load and on receipt.
 - Tests: `tests/test_recipe_drop_sources.lua`, `tests/test_load.lua` (loot reader with fakes), `tests/test_recipe_dataset.lua`.

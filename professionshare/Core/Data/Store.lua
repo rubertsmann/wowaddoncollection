@@ -630,43 +630,58 @@ function Store.ValidateProfessionMetadata(profession)
     return true
 end
 
--- Returns a CLEAN COPY of a character record (only known fields, bounded, finite, UTF-8, no control characters) or nil.
--- `rev` must not lie in the future (it decides which snapshot wins; +inf or a far-future value would freeze a record).
+local MAXIMUM_PROFESSIONS, MAXIMUM_RECIPES = 16, 2000
+
+-- Returns a CLEAN COPY of a character record (only known fields, bounded, finite, UTF-8, no control characters) or nil,
+-- and how many entries were cut. `rev` must not lie in the future (it decides which snapshot wins; +inf or a far-future
+-- value would freeze a record). Over a limit the record is cut, the same way on every client: the professions with the
+-- lowest keys, and the lowest recipe ids walking those professions in key order.
 ---@param characterRecord any
 ---@return CharacterRecord|nil
+---@return integer skippedCount
 function Store.SanitizeCharacter(characterRecord)
     local Utility = addon.Utility
-    if type(characterRecord) ~= "table" then return nil end
-    if not Utility.IsSafeName(characterRecord.name) then return nil end
+    if type(characterRecord) ~= "table" then return nil, 0 end
+    if not Utility.IsSafeName(characterRecord.name) then return nil, 0 end
     local revision = Utility.SafeInteger(characterRecord.rev, 0, Store.Horizon())
     local level = Utility.SafeInteger(characterRecord.level, 1, 100)
-    if not revision or not level then return nil end
+    if not revision or not level then return nil, 0 end
     local className = characterRecord.class
-    if className ~= nil and (Utility.CleanString(className, 20) == nil or className:find("|", 1, true)) then return nil end
-    if type(characterRecord.professions) ~= "table" then return nil end
+    if className ~= nil and (Utility.CleanString(className, 20) == nil or className:find("|", 1, true)) then return nil, 0 end
     local clean = { name = characterRecord.name, class = className, level = level, rev = revision }
-    local cleanProfessions, totalRecipes, professionCount = {}, 0, 0
-    for professionKey, profession in pairs(characterRecord.professions) do
-        professionCount = professionCount + 1
-        if professionCount > 16 then return nil end
-        if type(professionKey) ~= "string" or professionKey == "" or not Utility.CleanString(professionKey, 60)
-            or professionKey:find("|", 1, true) or type(profession) ~= "table" or not Store.ValidateProfessionMetadata(profession) then
-            return nil
-        end
-        local rank, maximumRank = Utility.SafeInteger(profession.rank, 0, 1000), Utility.SafeInteger(profession.max, 0, 1000)
-        if not rank or not maximumRank or rank > maximumRank or type(profession.recipes) ~= "table" then return nil end
-        local recipes = {}
-        for recipeID, known in pairs(profession.recipes) do
-            if not Utility.SafeInteger(recipeID, 1, MAXIMUM_ID) or known ~= true then return nil end
-            totalRecipes = totalRecipes + 1
-            if totalRecipes > 2000 then return nil end
-            recipes[recipeID] = true
-        end
-        cleanProfessions[professionKey] = { id = profession.id, loc = profession.loc, name = profession.name, rank = rank,
-            max = maximumRank, recipes = recipes }
+    local function readRecipe(recipeID, known)
+        if not Utility.SafeInteger(recipeID, 1, MAXIMUM_ID) or known ~= true then return nil end
+        return true
     end
-    clean.professions = cleanProfessions
-    return clean
+    -- one read budget for all professions together, so a hostile record with many professions costs bounded time
+    local recipesCut, recipeReadBudget = 0, MAXIMUM_RECIPES * Utility.READ_CEILING_FACTOR
+    local professions, professionsCut = Utility.ReadTolerant(characterRecord.professions, MAXIMUM_PROFESSIONS,
+        function(professionKey, profession)
+            if type(professionKey) ~= "string" or professionKey == "" or not Utility.CleanString(professionKey, 60)
+                or professionKey:find("|", 1, true) or type(profession) ~= "table" or not Store.ValidateProfessionMetadata(profession) then
+                return nil
+            end
+            local rank, maximumRank = Utility.SafeInteger(profession.rank, 0, 1000), Utility.SafeInteger(profession.max, 0, 1000)
+            if not rank or not maximumRank or rank > maximumRank then return nil end
+            local recipes, cut = {}, 1
+            if recipeReadBudget > 0 then recipes, cut = Utility.ReadTolerant(profession.recipes, MAXIMUM_RECIPES, readRecipe) end
+            if not recipes then return nil end
+            recipesCut = recipesCut + cut
+            recipeReadBudget = recipeReadBudget - Utility.Count(recipes) - cut
+            return { id = profession.id, loc = profession.loc, name = profession.name, rank = rank, max = maximumRank,
+                recipes = recipes }
+        end)
+    if not professions then return nil, 0 end
+    local recipeBudget = MAXIMUM_RECIPES
+    for _, professionKey in ipairs(Utility.SortedKeys(professions)) do
+        local recipes = professions[professionKey].recipes
+        for _, recipeID in ipairs(Utility.SortedKeys(recipes)) do
+            if recipeBudget > 0 then recipeBudget = recipeBudget - 1
+            else recipes[recipeID] = nil; recipesCut = recipesCut + 1 end
+        end
+    end
+    clean.professions = professions
+    return clean, professionsCut + recipesCut
 end
 
 ---@param characterRecord any

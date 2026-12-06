@@ -312,6 +312,22 @@ local function onCatalog(sync, message, sender)
         waitingCount, rejectedCount))
 end
 
+-- A record check that tells the trace when it skipped entries (values a newer build added, entries over a limit): one
+-- note per record, with the count, so a version gap shows in /ps trace and the export report.
+---@param label string
+---@param sanitize fun(record: any): table|nil, integer
+---@return fun(record: any): table|nil
+local function notingSkips(label, sanitize)
+    return function(record)
+        local clean, skippedCount = sanitize(record)
+        if clean and (skippedCount or 0) > 0 then
+            addon.Trace.System("info", label .. ": skipped entries this build does not read",
+                ("%s: %d skipped"):format(tostring(clean.name), skippedCount))
+        end
+        return clean
+    end
+end
+
 -- The character record: required in every HELLO (rev 0 = none yet), pulled with WANT, answered with SNAP. Catalog
 -- entries of its recipes are asked for separately (WANTCAT) when I have none.
 ---@param environment ProfessionShareSyncEnvironment
@@ -328,7 +344,7 @@ local function characterKind(environment)
         end,
         myRecord = function(myName) return shared(environment, "char") and store.GetCharacter(myName) or nil end,
         answer = function(_, record) return { t = "SNAP", char = record } end,
-        sanitize = store.SanitizeCharacter,   -- allow-list copy: only validated fields of the record are ever stored
+        sanitize = notingSkips("char", store.SanitizeCharacter),   -- allow-list copy: only validated fields of the record are ever stored
         store = function(sync, characterRecord)
             if not store.PutCharacter(characterRecord) then return false end
             storeWaitingCatalog(sync, characterRecord.name, characterRecord)
@@ -352,7 +368,7 @@ local function offersKind(environment)
             return offerRecord and offerRecord.rev or 0
         end,
         myRecord = function(myName) return shared(environment, "offers") and Offers.Get(myName) or nil end,
-        sanitize = Offers.Sanitize,
+        sanitize = notingSkips("offers", Offers.Sanitize),
         store = function(_, offerRecord)
             local dibs = {}   -- dib keys name other players: stored under their canonical names too
             for offerKey, dib in pairs(offerRecord.dibs) do
@@ -380,7 +396,7 @@ local function accessKind(environment)
             return accessRecord and accessRecord.rev or 0
         end,
         myRecord = function(myName) return shared(environment, "access") and Access.Get(myName) or nil end,
-        sanitize = Access.Sanitize,
+        sanitize = notingSkips("access", Access.Sanitize),
         store = function(_, accessRecord) return Access.Put(accessRecord) end,
     }
 end
@@ -400,7 +416,7 @@ local function reputationKind(environment)
             return reputationRecord and reputationRecord.rev or 0
         end,
         myRecord = function(myName) return shared(environment, "rep") and Reputation.Get(myName) or nil end,
-        sanitize = Reputation.Sanitize,
+        sanitize = notingSkips("rep", Reputation.Sanitize),
         store = function(_, reputationRecord) return Reputation.Put(reputationRecord) end,
     }
 end
@@ -420,7 +436,7 @@ local function foundKind(environment)
             return record and record.rev or 0
         end,
         myRecord = function(myName) return shared(environment, "found") and Discovery.Get(myName) or nil end,
-        sanitize = Discovery.Sanitize,
+        sanitize = notingSkips("found", Discovery.Sanitize),
         store = function(_, record) return Discovery.Put(record) end,
     }
 end
@@ -440,7 +456,7 @@ local function cooldownKind(environment)
             return cooldownRecord and cooldownRecord.rev or 0
         end,
         myRecord = function(myName) return shared(environment, "cds") and CraftCooldowns.Get(myName) or nil end,
-        sanitize = CraftCooldowns.Sanitize,
+        sanitize = notingSkips("cds", CraftCooldowns.Sanitize),
         store = function(sync, cooldownRecord, message)
             return CraftCooldowns.Put(CraftCooldowns.FromWire(cooldownRecord, message.at, sync.environment.now()))
         end,
@@ -467,7 +483,7 @@ local function feedbackKind(environment)
             return feedbackRecord and feedbackRecord.rev or 0
         end,
         myRecord = function(myName) return shared(environment, "feedback") and Feedback.Get(myName) or nil end,
-        sanitize = Feedback.Sanitize,
+        sanitize = notingSkips("feedback", Feedback.Sanitize),
         store = function(sync, feedbackRecord) return Feedback.Put(feedbackRecord, sync:_me()) end,
         -- answering means a reader asked: my messages in this record count as delivered (shown to me only)
         answer = function(_, feedbackRecord)

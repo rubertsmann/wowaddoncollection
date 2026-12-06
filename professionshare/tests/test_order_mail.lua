@@ -79,7 +79,7 @@ return {
         for index = 1, 121 do tooLong[index] = { m = "item", b = "Crafter-R", r = "Req-R", t = index } end
         copy.ml = tooLong
         clean = addon.Orders.Sanitize(copy)
-        harness.truthy(clean); harness.equal(clean.ml, nil, "a list too long is not read")
+        harness.truthy(clean); harness.equal(clean.ml[#clean.ml].t, 121, "a list too long: its newest part is read")
         harness.equal(board:RecordMail("no-such-order", itemEntry("Crafter-R", "Req-R", true)), nil)
     end,
 

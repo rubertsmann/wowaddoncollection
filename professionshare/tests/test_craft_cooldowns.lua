@@ -108,7 +108,8 @@ return {
         end
         local many = { name = "A-R", rev = 1, c = {} }
         for index = 1, 500 do many.c["g" .. index] = 0 end
-        harness.equal(C.Sanitize(many), nil, "500 groups rejected")
+        local cut = C.Sanitize(many)
+        harness.truthy(cut and next(cut.c) == nil, "500 unknown groups: skipped, record kept")
         local newer = C.Sanitize({ name = "A-R", rev = 1, c = { transmute = 0, futurecraft = 99 }, e = { futurecraft = true } })
         harness.truthy(newer, "a group from a newer build does not reject the record")
         harness.equal(newer.c.futurecraft, nil); harness.equal(newer.e.futurecraft, nil); harness.equal(newer.c.transmute, 0)

@@ -90,7 +90,7 @@ return {
         harness.equal(table.concat(withLog, ","), "log 3,log 4,log 5")
     end,
 
-    ["feedback: hostile records are dropped whole"] = function(harness)
+    ["feedback: malformed records are dropped whole, unknown kinds and extra items are not"] = function(harness)
         local addon = fresh(harness)
         local Sanitize = addon.Feedback.Sanitize
         local function record(items) return { name = "A-R", rev = BIG, items = items } end
@@ -98,23 +98,27 @@ return {
         local tooMany = {}
         for index = 1, 11 do tooMany[index] = { t = BIG - index, k = "bug", text = "x" } end
         for label, bad in pairs({
-            tooMany = record(tooMany),
             longText = record({ { t = BIG, k = "bug", text = string.rep("a", 301) } }),
-            badType = record({ { t = BIG, k = "rant", text = "x" } }),
+            badType = record({ { t = BIG, k = "ra|nt", text = "x" } }),
             control = record({ { t = BIG, k = "bug", text = "a\nb" } }),
             notUtf8 = record({ { t = BIG, k = "bug", text = "\255\254" } }),
             sameTime = record({ { t = BIG, k = "bug", text = "x" }, { t = BIG, k = "bug", text = "y" } }),
             future = record({ { t = BIG * 2, k = "bug", text = "x" } }),
             longLog = record({ { t = BIG, k = "bug", text = "x", log = string.rep("a", 1201) } }),
             badLog = record({ { t = BIG, k = "bug", text = "x", log = "a\1b" } }),
-            fourLogs = record({ { t = 1, k = "bug", text = "x", log = "l" }, { t = 2, k = "bug", text = "x", log = "l" },
-                { t = 3, k = "bug", text = "x", log = "l" }, { t = 4, k = "bug", text = "x", log = "l" } }),
-            holes = record({ [1] = { t = 1, k = "bug", text = "x" }, [3] = { t = 3, k = "bug", text = "x" } }),
+            stringIndex = record({ x = { t = 1, k = "bug", text = "x" } }),
             badName = { name = "A|r", rev = BIG, items = {} },
             notTable = { name = "A-R", rev = BIG, items = "x" },
         }) do
             harness.equal(Sanitize(bad), nil, label)
         end
+        harness.equal(#Sanitize(record(tooMany)).items, 10, "too many: the newest kept")
+        harness.equal(#Sanitize(record({ { t = BIG, k = "rant", text = "x" } })).items, 0, "unknown kind skipped")
+        local fourLogs = Sanitize(record({ { t = 1, k = "bug", text = "x", log = "l" }, { t = 2, k = "bug", text = "x", log = "l" },
+            { t = 3, k = "bug", text = "x", log = "l" }, { t = 4, k = "bug", text = "x", log = "l" } }))
+        harness.equal(fourLogs.items[1].log, nil, "four logs: the oldest log cut"); harness.equal(fourLogs.items[4].log, "l")
+        local holes = Sanitize(record({ [1] = { t = 1, k = "bug", text = "x" }, [3] = { t = 3, k = "bug", text = "x" } }))
+        harness.equal(#holes.items, 2, "holes: the items there are read")
         local clean = Sanitize(record({ { t = BIG, k = "bug", text = "x", log = "line 1\nline 2", extra = "dropped" } }))
         harness.equal(clean.items[1].extra, nil); harness.equal(clean.items[1].log, "line 1\nline 2")
     end,

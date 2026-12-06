@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 2.5.4 (2026-12-06, protocol 3.2, schema 9, LibGuildSync MINOR 10)
+- **Tolerant record checks** (feature 079; protocol 3.2 and schema 9 unchanged, nothing sent changes): a guild
+  member's record (recipes, offers, keys, reputation, discoveries, cooldowns, feedback) or order is no longer dropped
+  whole because it holds one value this build does not know or more entries than its limit. The unknown entry is
+  skipped (an unknown order state counts as done), the rest is cut to the limit the same way on every client, and
+  `/ps trace` notes it. Broken data is still rejected. This lets later versions add values without older clients (from
+  this one on) losing data.
 - Developer tooling only: builds and the dev install now use the shared Python pipeline (`tools/pipeline/build.py`,
   `tools/pipeline/deploy.py`, settings in `tools/pipeline.json`); `tools/package.ps1` and `tools/deploy.ps1` are gone. The
   dev install is a copy (re-run deploy, or `--watch`, before `/reload`). The "TOC is out of date" message names the new command.

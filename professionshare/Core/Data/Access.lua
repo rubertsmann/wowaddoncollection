@@ -29,6 +29,8 @@ local Access = {}
 addon.Access = Access
 
 local MAXIMUM_ID, MAXIMUM_KEYS = 2147483647, 60
+-- what a record is read with: more places and attunements than this build lists, so a newer peer's are skipped, not cut
+local MAXIMUM_LOCATIONS, MAXIMUM_ATTUNEMENTS = 16, 64
 
 ---@type integer item class of keys
 Access.KEY_CLASS = 13
@@ -118,37 +120,43 @@ local function database() return addon.Store.db end
 
 ------------------------------------------------------------------ validation (network and persisted data)
 
--- Returns a CLEAN COPY of an access record or nil. A single bad entry rejects the whole record.
+-- Returns a CLEAN COPY of an access record or nil, and how many entries were skipped. A malformed entry rejects the
+-- whole record; a well-formed location or attunement this build does not know (a newer peer) is skipped, and keys over
+-- the limit are cut (lowest item ids kept).
 ---@param accessRecord any
 ---@return AccessRecord|nil
+---@return integer skippedCount
 function Access.Sanitize(accessRecord)
     local Utility = addon.Utility
-    if type(accessRecord) ~= "table" or not Utility.IsSafeName(accessRecord.name) then return nil end
+    if type(accessRecord) ~= "table" or not Utility.IsSafeName(accessRecord.name) then return nil, 0 end
     local revision = Utility.SafeInteger(accessRecord.rev, 0, addon.Store.Horizon())
-    if not revision then return nil end
-    if type(accessRecord.keys) ~= "table" then return nil end
-    local keys, keyCount = {}, 0
-    for itemID, locations in pairs(accessRecord.keys) do
-        keyCount = keyCount + 1
-        if keyCount > MAXIMUM_KEYS or not Utility.SafeInteger(itemID, 1, MAXIMUM_ID) or type(locations) ~= "table" then return nil end
-        local cleanLocations, locationCount = {}, 0
-        for location, held in pairs(locations) do
-            locationCount = locationCount + 1
-            if locationCount > #Access.LOCATION_ORDER or not Access.IsLocation(location) or held ~= true then return nil end
-            cleanLocations[location] = true
-        end
-        if locationCount == 0 then return nil end
-        keys[itemID] = cleanLocations
+    if not revision then return nil, 0 end
+    local skippedCount, emptiedKeys = 0, 0
+    local function readLocation(location, held)
+        if not Utility.IsToken(location) or held ~= true then return nil end
+        return Access.IsLocation(location) or Utility.SKIP
     end
-    local attunements = {}
+    local keys, keysSkipped = Utility.ReadTolerant(accessRecord.keys, MAXIMUM_KEYS, function(itemID, locations)
+        if not Utility.SafeInteger(itemID, 1, MAXIMUM_ID) or type(locations) ~= "table" or next(locations) == nil then return nil end
+        local cleanLocations, locationsSkipped = Utility.ReadTolerant(locations, MAXIMUM_LOCATIONS, readLocation)
+        if not cleanLocations then return nil end
+        skippedCount = skippedCount + locationsSkipped
+        if next(cleanLocations) == nil then emptiedKeys = emptiedKeys + 1 return Utility.SKIP end
+        return cleanLocations
+    end)
+    if not keys then return nil, 0 end
+    local attunements, attunementsSkipped = {}, 0
     if accessRecord.att ~= nil then
-        if type(accessRecord.att) ~= "table" then return nil end
-        for attunementKey, held in pairs(accessRecord.att) do
-            if not attunementByKey[attunementKey] or type(held) ~= "boolean" then return nil end
-            attunements[attunementKey] = held
-        end
+        attunements, attunementsSkipped = Utility.ReadTolerant(accessRecord.att, MAXIMUM_ATTUNEMENTS, function(attunementKey, held)
+            if not Utility.IsToken(attunementKey) or type(held) ~= "boolean" then return nil end
+            if not attunementByKey[attunementKey] then return Utility.SKIP end
+            return held
+        end)
+        if not attunements then return nil, 0 end
     end
-    return { name = accessRecord.name, rev = revision, keys = keys, att = attunements }
+    -- a key skipped because all its places are unknown is counted once, with its places
+    return { name = accessRecord.name, rev = revision, keys = keys, att = attunements },
+        skippedCount + attunementsSkipped + keysSkipped - emptiedKeys
 end
 
 ------------------------------------------------------------------ store access

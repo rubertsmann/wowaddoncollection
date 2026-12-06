@@ -641,7 +641,10 @@ function Model.OrderHistory(order)
     for _, event in ipairs(order.ev or {}) do add(event.t, event.k, event.b) end
     for _, mail in ipairs(order.ml or {}) do add(mail.t, "mail", mail.b, mail) end
     for _, pickup in ipairs(order.rcv or {}) do add(pickup.t, "pickup", pickup.b, pickup) end
-    for crafter, claim in pairs(order.claims or {}) do add(claim.t, claim.state == "claimed" and "claim" or "withdraw", crafter) end
+    for crafter, claim in pairs(order.claims or {}) do   -- a claim state this build does not know is not shown
+        if claim.state == "claimed" then add(claim.t, "claim", crafter)
+        elseif claim.state == "withdrawn" then add(claim.t, "withdraw", crafter) end
+    end
     if order.closed then add(order.closedAt, order.closed == "done" and "done" or "cancel", order.closedBy or order.requester) end
     table.sort(historyRows, function(left, right)
         if left.t ~= right.t then return left.t < right.t end

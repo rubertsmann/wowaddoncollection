@@ -100,7 +100,7 @@ return {
         harness.truthy(addon.Offers.Sanitize(addon.Offers.Get("Me-R")), "own record must pass the peers' validation")
     end,
 
-    ["offers: Sanitize copies only known fields and rejects hostile records whole (RF3)"] = function(harness)
+    ["offers: Sanitize copies only known fields and rejects malformed records whole (RF3)"] = function(harness)
         local addon = fresh(harness)
         local O = addon.Offers
         local good = { name = "A-R", rev = BIG, items = { [6661] = { bag = 1 } }, dibs = { ["B-R:77"] = { on = true, t = BIG } }, evil = "x" }
@@ -123,8 +123,9 @@ return {
         bad(function(r) r.items[3] = { bag = 0 } end, "count 0")
         bad(function(r) r.items[3] = { bag = 10000 } end, "count too big")
         bad(function(r) r.items[3] = { bag = 1 / 0 } end, "count inf")
-        bad(function(r) r.items[3] = { vault = 1 } end, "unknown location")
-        bad(function(r) r.items[3] = { gbank9 = 1 } end, "gbank tab 9")
+        bad(function(r) r.items[3] = { ["vault|x"] = 1 } end, "unsafe location")
+        local skipped = O.Sanitize({ name = "A-R", rev = BIG, items = { [3] = { vault = 1, gbank9 = 1 }, [4] = { bag = 1, gbank9 = 2 } } })
+        harness.equal(skipped.items[3], nil, "unknown locations skipped"); harness.equal(skipped.items[4].gbank9, nil)
         bad(function(r) r.items[3] = {} end, "item without location")
         bad(function(r) r.items[3] = "bag" end, "location list not a table")
         bad(function(r) r.dibs["A-R:77"] = { on = true, t = BIG } end, "dib on own item")
@@ -133,8 +134,12 @@ return {
         bad(function(r) r.dibs["B-R:77"].on = "yes" end, "dib flag not boolean")
         bad(function(r) r.dibs["B-R:77"].t = BIG * 2 end, "dib from the future")
         bad(function(r) r.dibs = 5 end, "dibs not a table")
-        bad(function(r) local many = {}; for i = 1, 301 do many[i] = { bag = 1 } end; r.items = many end, "too many items")
-        bad(function(r) local many = {}; for i = 1, 201 do many["B-R:" .. i] = { on = true, t = BIG } end; r.dibs = many end, "too many dibs")
+        local manyItems, manyDibs = {}, {}
+        for i = 1, 301 do manyItems[i] = { bag = 1 } end
+        for i = 1, 201 do manyDibs["B-R:" .. i] = { on = true, t = BIG } end
+        local cut = O.Sanitize({ name = "A-R", rev = BIG, items = manyItems, dibs = manyDibs })
+        harness.equal(addon.Utility.Count(cut.items), 300, "too many items: cut")
+        harness.equal(addon.Utility.Count(cut.dibs), 200, "too many dibs: cut")
     end,
 
     ["offers: dib toggles on and off, t only grows, you cannot dib your own or a missing item"] = function(harness)

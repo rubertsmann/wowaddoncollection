@@ -114,7 +114,7 @@ return {
         harness.equal(R.Sanitize({ name = "A-R", rev = BIG }), nil, "no faction map")
         local many = {}
         for id = 1, 65 do many[id] = { s = 4, v = 0, m = 3000 } end
-        harness.equal(R.Sanitize({ name = "A-R", rev = BIG, f = many }), nil, "too many factions")
+        harness.truthy(R.Sanitize({ name = "A-R", rev = BIG, f = many }), "too many factions: kept, unknown ones skipped")
     end,
 
     ["reputation (RF2): a faction this build does not list is skipped, the record kept"] = function(harness)
