@@ -423,10 +423,9 @@ function Api.ItemTooltipLines(itemID)
     return Api.HyperlinkTooltipLines("item:" .. itemID)
 end
 
--- the lines a hidden tooltip shows for `hyperlink`, with the left text colour; nil when the client has no tooltip for it
----@param hyperlink string
----@return TooltipLine[]|nil
-local function scanTooltip(hyperlink)
+-- the hidden tooltip, created on first use; nil when the client cannot create it
+---@return table|nil
+local function hiddenTooltip()
     if not CreateFrame then return nil end
     if not scanningTooltip then
         scanningTooltip = tryCall("CreateFrame(GameTooltip)", CreateFrame, "GameTooltip", addon.FRAME_PREFIX .. "ScanTip", UIParent,
@@ -436,6 +435,14 @@ local function scanTooltip(hyperlink)
             return nil
         end
     end
+    return scanningTooltip
+end
+
+-- the lines a hidden tooltip shows for `hyperlink`, with the left text colour; nil when the client has no tooltip for it
+---@param hyperlink string
+---@return TooltipLine[]|nil
+local function scanTooltip(hyperlink)
+    if not hiddenTooltip() then return nil end
     scanningTooltip:SetOwner(UIParent, "ANCHOR_NONE")
     scanningTooltip:ClearLines()
     if not pcall(scanningTooltip.SetHyperlink, scanningTooltip, hyperlink) then return nil end
@@ -1493,4 +1500,141 @@ function Api.MapName(mapID)
     if type(mapID) ~= "number" or not (C_Map and C_Map.GetMapInfo) then return nil end
     local mapInfo = tryCall("C_Map.GetMapInfo", C_Map.GetMapInfo, mapID)
     return type(mapInfo) == "table" and type(mapInfo.name) == "string" and mapInfo.name or nil
+end
+
+------------------------------------------------------------------ lockboxes (Core/Data/Lockboxes.lua, BoxJobs.lua)
+
+Api.PICK_LOCK_SPELL_ID = 1804
+
+-- the Lockpicking skill line's name in the client languages this addon knows (the skill list gives no ids on classic)
+local LOCKPICKING_NAMES = { Lockpicking = true, Schlossknacken = true, Crochetage = true, ["Forzar cerraduras"] = true,
+    ["Scassinare"] = true, ["Arrombamento"] = true }
+
+-- My Lockpicking skill from the skill list, or nil when this client shows no such line (not a rogue, or another API).
+---@return integer|nil
+function Api.LockpickingSkill()
+    if type(GetNumSkillLines) ~= "function" or type(GetSkillLineInfo) ~= "function" then return nil end
+    for index = 1, math.min(tryCall("GetNumSkillLines", GetNumSkillLines) or 0, 100) do
+        local name, isHeader, _, rank = tryCall("GetSkillLineInfo", GetSkillLineInfo, index)
+        if not isHeader and type(name) == "string" and LOCKPICKING_NAMES[name] and type(rank) == "number" and rank > 0 then
+            return math.floor(rank)
+        end
+    end
+    return nil
+end
+
+-- the localized name of Pick Lock (for the secure macro), nil when the client does not know the spell
+---@return string|nil
+function Api.PickLockName() return Api.SpellName(Api.PICK_LOCK_SPELL_ID) end
+
+-- the left text of every tooltip line of one bag slot; nil when empty or unreadable
+---@param bagID integer
+---@param slot integer
+---@return string[]|nil
+function Api.BagSlotTooltipLines(bagID, slot)
+    if C_TooltipInfo and C_TooltipInfo.GetBagItem then
+        local tooltipData = tryCall("C_TooltipInfo.GetBagItem", C_TooltipInfo.GetBagItem, bagID, slot)
+        if type(tooltipData) == "table" and type(tooltipData.lines) == "table" then
+            local lines = {}
+            for _, line in ipairs(tooltipData.lines) do lines[#lines + 1] = tostring(line.leftText or "") end
+            return lines
+        end
+    end
+    if not hiddenTooltip() then return nil end
+    scanningTooltip:SetOwner(UIParent, "ANCHOR_NONE")
+    scanningTooltip:ClearLines()
+    if not pcall(scanningTooltip.SetBagItem, scanningTooltip, bagID, slot) then return nil end
+    local lines = {}
+    for lineIndex = 1, scanningTooltip:NumLines() or 0 do
+        local left = _G[addon.FRAME_PREFIX .. "ScanTipTextLeft" .. lineIndex]
+        lines[#lines + 1] = left and left:GetText() or ""
+    end
+    scanningTooltip:Hide()
+    return #lines > 0 and lines or nil
+end
+
+-- "Requires Lockpicking (225)" from the client's own ITEM_MIN_SKILL text, as a pattern; nil when unknown
+---@return string|nil
+local function skillRequirementPattern()
+    if type(ITEM_MIN_SKILL) ~= "string" then return nil end
+    local escaped = ITEM_MIN_SKILL:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
+    return "^" .. escaped:gsub("%%%%s", "(.-)"):gsub("%%%%d", "(%%d+)") .. "$"
+end
+
+local MISCELLANEOUS_CLASS = 15
+
+---@class BagLockbox
+---@field bag integer
+---@field slot integer
+---@field itemID integer
+---@field locked boolean the tooltip shows the "Locked" line
+---@field skill integer|nil the Lockpicking skill its tooltip asks for
+
+-- Every lockbox in my bags (Lockboxes.IsLockbox, or a tooltip asking for Lockpicking), in bag order. A skill read from
+-- a tooltip is handed to Lockboxes.Learn.
+---@return BagLockbox[]
+function Api.BagLockboxes()
+    local found, pattern = {}, skillRequirementPattern()
+    local lockedText = type(LOCKED) == "string" and LOCKED or "Locked"
+    for _, bagID in ipairs({ 0, 1, 2, 3, 4 }) do
+        for slot = 1, containerSlotCount(bagID) do
+            local itemID = containerItem(bagID, slot)
+            -- tooltips are read only for known boxes and Miscellaneous items (where an unknown box would be)
+            if itemID and (addon.Lockboxes.IsLockbox(itemID) or Api.ItemClass(itemID) == MISCELLANEOUS_CLASS) then
+                local lines = Api.BagSlotTooltipLines(bagID, slot) or {}
+                local locked, skill = false, nil
+                for _, line in ipairs(lines) do
+                    if line == lockedText then locked = true end
+                    local skillName, value = nil, nil
+                    if pattern then skillName, value = line:match(pattern) end
+                    if skillName and LOCKPICKING_NAMES[skillName] then skill = tonumber(value) end
+                end
+                if skill then addon.Lockboxes.Learn(itemID, skill) end
+                if addon.Lockboxes.IsLockbox(itemID) then
+                    found[#found + 1] = { bag = bagID, slot = slot, itemID = itemID, locked = locked, skill = skill }
+                end
+            end
+        end
+    end
+    return found
+end
+
+-- free slots in my bags
+---@return integer
+function Api.FreeBagSlots()
+    local free = 0
+    for _, bagID in ipairs({ 0, 1, 2, 3, 4 }) do
+        for slot = 1, containerSlotCount(bagID) do
+            if not containerItem(bagID, slot) then free = free + 1 end
+        end
+    end
+    return free
+end
+
+-- my money in copper
+---@return integer
+function Api.Money() return tonumber(type(GetMoney) == "function" and tryCall("GetMoney", GetMoney)) or 0 end
+
+---@class LootContents
+---@field items table<integer, integer> itemID -> count in the loot window
+---@field fromWorld boolean a slot comes from a creature or an object (not a container from the bags)
+
+-- What the open loot window holds; money is not read here (BoxOpener measures it with GetMoney).
+---@return LootContents
+function Api.LootContents()
+    local contents = { items = {}, fromWorld = false }
+    if type(GetNumLootItems) ~= "function" then return contents end
+    for slot = 1, math.min(tryCall("GetNumLootItems", GetNumLootItems) or 0, 50) do
+        local link = type(GetLootSlotLink) == "function" and tryCall("GetLootSlotLink", GetLootSlotLink, slot)
+        local itemID = type(link) == "string" and tonumber(link:match("item:(%d+)"))
+        if itemID then
+            local _, _, quantity = tryCall("GetLootSlotInfo", GetLootSlotInfo, slot)
+            contents.items[itemID] = (contents.items[itemID] or 0) + math.max(1, tonumber(quantity) or 1)
+        end
+        local guid = type(GetLootSourceInfo) == "function" and tryCall("GetLootSourceInfo", GetLootSourceInfo, slot)
+        if type(guid) == "string" and (guid:find("^Creature") or guid:find("^GameObject") or guid:find("^Vehicle")) then
+            contents.fromWorld = true
+        end
+    end
+    return contents
 end

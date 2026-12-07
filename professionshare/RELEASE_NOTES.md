@@ -1,3 +1,17 @@
+# ProfessionShare 2.6.0
+
+Lockboxes can now go to a guild rogue straight from the mailbox. The panel next to the mailbox has two new tabs on its
+right edge: your order mails, and Lockboxes. Under Lockboxes > Sending you see the lockboxes in your bags, click the
+ones to send, pick a rogue (the addon shows which rogues can open them), and send the mail.
+
+Rogues find their side under Lockboxes > Opening: the boxes are taken out of the mail for you, one button picks the
+lock and opens each box, and everything a box held, including gold, is written down for both of you. When all boxes
+are open, a return mail with the loot is ready to send. Boxes you cannot open go back with one click. A small red
+number on the tabs tells a rogue how many jobs are waiting; it can be switched off in the options, where you also
+decide what happens to boxes that stay unopened for too long. Type /ps boxes to see your lockbox jobs anywhere.
+
+Both of you need this version for lockbox jobs. Everything else keeps syncing with players on 2.5.x.
+
 # ProfessionShare 2.5.4
 
 Guild data is kept more reliably between different addon versions. Until now, if a guild member's data held a single

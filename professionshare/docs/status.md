@@ -38,6 +38,10 @@ read" mode, per-kind switches: offline suite green (523); in-game and two-member
 
 **2.5.0:** 075 craft cost and flip columns (UI only): offline suite green (543); in-game check open (its verify.md).
 
+**2.6.0:** 084 lockbox sending to rogues (protocol 3.3, schema 10): built, offline suite green
+(607); the in-game and two-member checklist (box ids and skills, Pick Lock on a bag slot, loot reading, auto-take) is
+open in its verify.md.
+
 **Bugs:** `bugs/INDEX.md` (B003: the cooldowns grid is sometimes confusing; what exactly is open).
 
 Never run: two real members syncing over a full evening (the original soak test).

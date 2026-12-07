@@ -13,7 +13,7 @@ local Text = addon.Text
 local library = LibStub("LibGuildSync-1.0")
 
 ---@type table<string, boolean> small single-chunk control messages that jump the queue
-local PRIORITY_TYPES = { ORDER = true, OMSG = true, WANT = true, WANTO = true, WANTA = true, WANTR = true, WANTC = true, WANTF = true, WANTD = true,
+local PRIORITY_TYPES = { ORDER = true, OMSG = true, BOX = true, WANT = true, WANTO = true, WANTA = true, WANTR = true, WANTC = true, WANTF = true, WANTD = true,
     WANTCAT = true, HELLO = true, DROP = true, DROPA = true }
 -- record answers: a newer one replaces one that is still waiting (it would be outdated on arrival)
 ---@type table<string, boolean>
@@ -41,6 +41,7 @@ local Communication = library.Channel.New({
             random = math.random,
             store = addon.Store,
             orders = addon.orders,
+            boxJobs = addon.boxJobs,
             me = me,   -- a function: read at use time
             onChange = function(kind) addon.Events.Fire("DATA_CHANGED", kind) end,
             onRecipeDrop = function(sender, itemID) if addon.Drops then addon.Drops.OnDrop(sender, itemID) end end,
@@ -73,7 +74,10 @@ local Communication = library.Channel.New({
     end,
     canonicalizeStored = function() return addon.Store.CanonicalizeStoredNames() end,
     onRoster = function(roster) addon.Store.Prune(roster, addon.Store.db.me) end,
-    onMinute = function(now) if addon.orders then addon.orders:Prune(now) end end,
+    onMinute = function(now)
+        if addon.orders then addon.orders:Prune(now) end
+        if addon.boxJobs then addon.boxJobs:Prune(now) end
+    end,
 })
 addon.Communication = Communication
 
@@ -84,6 +88,11 @@ local function sharing() return addon.Privacy.Sharing(addon.db and addon.db.ui) 
 ---@param order Order
 function Communication.BroadcastOrder(order)
     if Communication.active and sharing() then Communication.sync:BroadcastOrder(order) end
+end
+
+---@param job BoxJob
+function Communication.BroadcastBoxJob(job)
+    if Communication.active and sharing() then Communication.sync:BroadcastBoxJob(job) end
 end
 
 ---@param orderID string

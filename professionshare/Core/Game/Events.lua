@@ -207,6 +207,7 @@ function onGameEvent.ADDON_LOADED(loadedAddonName)
     addon.dbStatus = status
     addon.Locale.SetInterfaceLanguage(addon.db.ui.locale)   -- /ps locale <code> override for testing translations; nil = game client language
     addon.orders = addon.Orders.New(addon.Utility.Now, addon.db.orders)
+    addon.boxJobs = addon.BoxJobs.New(addon.Utility.Now, addon.db.boxJobs)
     if addon.IS_DEVELOPMENT_BUILD and addon.DevProbe then addon.DevProbe.RestoreFakeMembers() end   -- fake members stay through the prune
     addon.Communication.Init()
     addon.Log.Information("events.load", "addon loaded", { version = addon.VERSION, build = addon.BUILD, store = status })
@@ -344,7 +345,10 @@ onGameEvent.ADDON_ACTION_BLOCKED = logBlockedAction("blocked")
 onGameEvent.ADDON_ACTION_FORBIDDEN = logBlockedAction("forbidden")
 
 -- recipe item locations (events that do not exist on this client are skipped by registerGameEvent)
-function onGameEvent.BAG_UPDATE_DELAYED() scheduleItemScan(1.5) end
+function onGameEvent.BAG_UPDATE_DELAYED()
+    scheduleItemScan(1.5)
+    if addon.LockboxPanel and addon.Api.open.mail then addon.LockboxPanel.Refresh() end
+end
 ---@param location "bank"|"mail"|"gbank"|"auction"
 ---@param isOpen boolean
 ---@return function
@@ -398,6 +402,9 @@ end
 if addon.MailReceiver then addon.MailReceiver.Register() end
 if addon.MailSender then
     addon.MailSender.Register(function(gameEvent, handler) onGameEvent[gameEvent] = handler end)
+end
+if addon.BoxOpener then
+    addon.BoxOpener.Register(function(gameEvent, handler) onGameEvent[gameEvent] = handler end)
 end
 function onGameEvent.PLAYERBANKSLOTS_CHANGED() scheduleItemScan(1.5) end
 function onGameEvent.PLAYERBANKBAGSLOTS_CHANGED() scheduleItemScan(1.5) end

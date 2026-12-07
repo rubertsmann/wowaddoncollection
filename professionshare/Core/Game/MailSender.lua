@@ -55,7 +55,23 @@ end
 function MailSender.Planned()
     local mailQueue = MailSender.Queue()
     if mailQueue and addon.orders then mailQueue:Sync(addon.Store, addon.orders, addon.Utility.Me()) end
+    if mailQueue and addon.boxJobs then MailSender.PlanBoxReturns(mailQueue) end
     return mailQueue
+end
+
+-- My return mails as a rogue (MailQueue:SyncBoxes under the timeout setting); a job "auto" gives up gets its
+-- `unopened` event, and the guild is told.
+---@param mailQueue MailQueue
+function MailSender.PlanBoxReturns(mailQueue)
+    local myName = addon.Utility.Me()
+    if not myName then return end
+    local mode, days = addon.BoxJobs.TimeoutSetting(addon.db and addon.db.ui)
+    local _, gaveUp = mailQueue:SyncBoxes(addon.boxJobs, myName, mode, days, addon.Utility.Now(), addon.Text["Lockbox loot"])
+    for _, boxJobID in ipairs(gaveUp) do
+        if addon.boxJobs:AddEvent(boxJobID, "unopened", myName) and addon.Communication.BroadcastBoxJob then
+            addon.Communication.BroadcastBoxJob(addon.boxJobs:Get(boxJobID))
+        end
+    end
 end
 
 ------------------------------------------------------------------ client helpers
@@ -338,6 +354,10 @@ end
 ---@param job MailJob
 ---@return string
 local function subjectFor(job)
+    if job.mode == "box" or job.mode == "boxret" then
+        local label = job.mode == "box" and addon.Text["Lockboxes"] or addon.Text["Lockbox loot"]
+        return addon.MailQueue.TaggedSubject("ProfessionShare: " .. label, addon.MailQueue.Tag(job.orderID, job.mode))
+    end
     local text = addon.Locale.Format(addon.Text["ProfessionShare: {qty}x {name}"], { qty = job.qty, name = addon.Model.MailJobRecipeName(addon.Store, job) })
     return addon.MailQueue.TaggedSubject(text, addon.MailQueue.Tag(job.orderID, job.mode))
 end
@@ -346,6 +366,10 @@ end
 ---@return string
 local function bodyFor(job)
     local Text, Format = addon.Text, addon.Locale.Format
+    if job.mode == "box" then
+        return Format(Text["{n} lockboxes to open. Please send the contents back. Prepared with ProfessionShare."], { n = job.qty })
+    end
+    if job.mode == "boxret" then return Text["The contents of your lockboxes. Prepared with ProfessionShare."] end
     if job.mode == "mats" then
         return Format(Text["Reagents for the order {qty}x {name}. Prepared with ProfessionShare."], { qty = job.qty, name = addon.Model.MailJobRecipeName(addon.Store, job) })
     end
@@ -496,6 +520,7 @@ end
 ---@param complete boolean
 ---@param byHand boolean
 local function recordMail(job, delivered, complete, byHand)
+    if job.mode == "box" or job.mode == "boxret" then return MailSender.RecordBoxMail(job, delivered, complete) end
     local orderBoard, myName = addon.orders, addon.Utility.Me()
     if not (orderBoard and myName) then return end
     if not addon.Privacy.Sharing(addon.db and addon.db.ui) then   -- only read: the order stays as the guild knows it
@@ -510,6 +535,32 @@ local function recordMail(job, delivered, complete, byHand)
     if addon.Events then addon.Events.Fire("DATA_CHANGED", "orders") end
 end
 MailSender.RecordMail = recordMail
+
+-- A lockbox mail went out: the boxes to the rogue create the lockbox job (with the id its tag was made from) from what
+-- the mail carried; the rogue's complete return mail writes `returned`. The guild is told.
+---@param job MailJob
+---@param delivered table<integer, integer>
+---@param complete boolean
+function MailSender.RecordBoxMail(job, delivered, complete)
+    local boxBoard, myName = addon.boxJobs, addon.Utility.Me()
+    if not (boxBoard and myName) then return end
+    if not addon.Privacy.Sharing(addon.db and addon.db.ui) then
+        addon.Log.Information("mail.box", "the lockbox mail was not recorded: I only read", { job = job.orderID })
+        return
+    end
+    local boxJob
+    if job.mode == "box" then
+        if not next(delivered) then return end
+        boxJob = boxBoard:Get(job.orderID) or boxBoard:Create(myName, job.recipient, delivered, job.orderID)
+    elseif complete then
+        boxJob = boxBoard:Get(job.orderID)
+        if boxJob and not addon.BoxJobs.LastEvent(boxJob, "returned") then boxBoard:AddEvent(boxJob.id, "returned", myName) end
+    end
+    if not boxJob then return end
+    addon.Log.Information("mail.box", "a lockbox mail was recorded", { job = boxJob.id, mode = job.mode, complete = complete })
+    if addon.Communication.BroadcastBoxJob then addon.Communication.BroadcastBoxJob(boxJob) end
+    if addon.Events then addon.Events.Fire("DATA_CHANGED", "boxes") end
+end
 
 -- "This mail went out": the items attached for this job are taken off it (what is still missing stays as the reduced
 -- need). Nothing of this job attached: the job is removed. Returns true when the job remains.

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.6.0 (2026-12-07, protocol 3.3, schema 10, LibGuildSync MINOR 10)
+- **Lockboxes to rogues** (feature 084; protocol 3.3 additive, schema 10): the mailbox panel has side tabs, Order mails
+  and Lockboxes. Lockboxes > Sending shows the lockboxes in your bags as icons (click to include, up to 12), a guild
+  rogue who can open them (rogues now share their Lockpicking skill), Create mail and Send. Lockboxes > Opening is the
+  rogue's side: the mailbox takes the boxes out by itself, one button picks and opens each box, what every box held
+  (items and copper) is logged on the job for both of you, and after the last box a return mail with the loot is
+  prepared; boxes that cannot be opened go back with Return. Job rows show a red (outgoing) or green (incoming) arrow
+  and the boxes or the loot as item slots; a red count on the Opening and Lockboxes tabs shows the jobs waiting for a
+  rogue. Options > Mailbox: the count, auto-take, and what happens to boxes not opened in time. `/ps boxes` lists the
+  jobs and opens their history. Older versions ignore all of it. Dev build: `/psd fake box`, `boxtest`, `boxprobe`.
+
 ## 2.5.4 (2026-12-06, protocol 3.2, schema 9, LibGuildSync MINOR 10)
 - **Tolerant record checks** (feature 079; protocol 3.2 and schema 9 unchanged, nothing sent changes): a guild
   member's record (recipes, offers, keys, reputation, discoveries, cooldowns, feedback) or order is no longer dropped

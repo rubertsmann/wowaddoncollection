@@ -418,3 +418,26 @@ Additive minor change: the found record gets an optional field `d`; nothing else
   newest kept, section 2). The author keeps the newest 200 drops; only drops nobody has (dataset source
   `"d:<itemID>:<c|o|f>:<id>"`, any held record) are recorded; the dataset's drops are pruned on load and on receipt.
 - Tests: `tests/test_recipe_drop_sources.lua`, `tests/test_load.lua` (loot reader with fakes), `tests/test_recipe_dataset.lua`.
+
+## 24. Lockbox jobs (protocol 3.3, schema 10; feature 084)
+Additive minor change: two new message types, two new HELLO fields and one new character field. A 3.2 peer drops the
+unknown types ("unknown message type") and its allow-list copies leave out `bdig`, `bdigFrom` and `lp`.
+- Job (`BoxJobs.lua`, stored as `boxJobs[id]`): `{ id, s, r, t, bx, ev?, lt? }`. `id` "Sender-Realm:createdAt:random"
+  (<= 80 bytes), `s` the sender, `r` the rogue (`s ~= r`), `t` created, `bx` flat `{ itemID, count, ... }` with 1..12
+  boxes. `ev` = `{ k, b, t }` with `k` in `sent done cancel` (author `s`) or `taken unopened returned` (author `r`);
+  `lt` = `{ b, t, x, i?, c? }`, one opened box by the rogue: `x` a box item id of `bx`, `i` flat items (<= 16 pairs,
+  counts <= 10000), `c` copper (<= 10^8). An entry whose `b` is not its kind's author is dropped on read; the fixed part
+  (`s r t bx`) of a held job never changes; `ev` keeps the newest 30, `lt` the newest 24.
+- State, newest wins: `cancel` -> cancelled, `done` -> done, `returned` -> returned, `unopened` -> unopened; else all
+  boxes logged -> opened, some -> opening, `taken` -> taken, else sent.
+- `BOX {job}` one job changed (live, priority queue). `HELLO.bdig = { [id] = version }` of the sender's newest 50 jobs,
+  `bdigFrom` the creation time of the oldest one covered when more are held. A member holding jobs the digest lacks or
+  has older pushes them as `BPUSH {jobs}` (<= 10 per message) after 1-6 s; a BOX/BPUSH someone else sent first removes
+  the job from a scheduled push. `version = t + sum(ev.t) + sum(lt.t)`.
+- Privacy: BOX counts as the "orders" kind; while orders are not shared, a BPUSH keeps only jobs the player is not in.
+- Character record: `lp` = Lockpicking skill 1..400, kept only when `class == "ROGUE"`; a bad value is left out, the
+  record stays.
+- Mail tags: `MailQueue.Tag(job.id, "box")` on the boxes to the rogue, `MailQueue.Tag(job.id, "boxret")` on the return mail.
+- Stored: schema 10 adds an empty `boxJobs` (migration 9 -> 10); re-validated on every load; names canonicalized like
+  orders; emptied by `/ps clean`; closed jobs pruned 30 days after their last entry, any job after 90 days.
+- Tests: `tests/test_box_jobs.lua`, `tests/test_box_sync.lua`, `tests/test_lockboxes.lua`.

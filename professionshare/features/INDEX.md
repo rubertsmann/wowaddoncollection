@@ -53,3 +53,4 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 074 | Opt-in data sharing and privacy settings | verifying | 2.4.0 (protocol and schema unchanged; in-game rows partly open) | - | [074-opt-in-data-sharing-and-privacy-settings](074-opt-in-data-sharing-and-privacy-settings/spec.md) |
 | 075 | Craft cost and flip columns | verifying | 2.5.0 (UI only; protocol and schema unchanged) | - | [075-craft-cost-and-flip-columns](075-craft-cost-and-flip-columns/spec.md) |
 | 079 | Tolerant record checks | verifying | 2.5.4 (protocol 3.2 and schema unchanged; receive side only; two-client check open) | - | [079-tolerant-record-checks](079-tolerant-record-checks/spec.md) |
+| 084 | Lockbox sending to rogues | verifying | 2.6.0 (protocol 3.3 additive, schema 10) | - | [084-lockbox-sending-to-rogues](084-lockbox-sending-to-rogues/spec.md) |

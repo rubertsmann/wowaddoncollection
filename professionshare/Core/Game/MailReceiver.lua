@@ -6,6 +6,9 @@ local addonName, addon = ...
 -- functions that take items (TakeInboxItem, AutoLootMailItem, also used by "Open all" and other mail addons) mark the
 -- mail's tag; what a marked tag lost between two readings was taken. A mail that is returned or expires is never
 -- marked, so it does not count. Every client call is guarded: a missing or failing inbox API only turns this off.
+-- Lockbox mails (BoxJobs): a tagged mail of a lockbox job writes `taken` (the rogue) or `done` (the sender's return
+-- mail); lockboxes taken from an untagged mail become a job of mine (MailQueue.AdoptBoxPickup). At a rogue's mailbox the
+-- tagged lockbox mails for me are taken into the bags by themselves, one item at a time, while a bag slot is free.
 ---@class MailReceiverModule
 local MailReceiver = {}
 addon.MailReceiver = MailReceiver
@@ -76,13 +79,43 @@ local function readInbox()
     return mails
 end
 
+---@param boxJob BoxJob
+local function boxJobChanged(boxJob)
+    if addon.Communication and addon.Communication.BroadcastBoxJob then addon.Communication.BroadcastBoxJob(boxJob) end
+    if addon.Events then addon.Events.Fire("DATA_CHANGED", "boxes") end
+end
+
+-- A lockbox mail was taken out: its job, or a new job for lockboxes from an untagged mail. true when it was one.
+---@param pickup MailPickup
+---@return boolean handled
+local function handleBoxPickup(pickup)
+    local boxBoard, myName = addon.boxJobs, addon.Utility.Me()
+    if not (boxBoard and myName) then return false end
+    if pickup.tag:sub(1, #addon.MailQueue.UNTAGGED_BOX_PREFIX) == addon.MailQueue.UNTAGGED_BOX_PREFIX then
+        local playerInformation = addon.Api.GetPlayerInformation()
+        if playerInformation.class ~= "ROGUE" then return true end
+        local adopted = addon.MailQueue.AdoptBoxPickup(boxBoard, pickup, myName)
+        if adopted then
+            addon.Log.Information("mail.pickup", "lockboxes from an untagged mail became a lockbox job", { job = adopted.id })
+            boxJobChanged(adopted)
+        end
+        return true
+    end
+    local boxJob, changed = addon.MailQueue.ApplyBoxPickup(boxBoard, pickup, myName)
+    if not boxJob then return false end
+    addon.Log.Information("mail.pickup", "a lockbox mail was taken out", { job = boxJob.id, changed = changed })
+    if changed then boxJobChanged(boxJob) end
+    return true
+end
+
 ---@param pickup MailPickup
 local function handlePickup(pickup)
-    if not addon.orders then return end
     if not addon.Privacy.Sharing(addon.db and addon.db.ui) then   -- only read: the order stays as the guild knows it
         addon.Log.Information("mail.pickup", "a tagged mail was taken out but not recorded: I only read", { tag = pickup.tag })
         return
     end
+    if handleBoxPickup(pickup) then return end
+    if not addon.orders then return end
     local order, closed = addon.MailQueue.ApplyPickup(addon.orders, pickup, addon.Utility.Me())
     if not order then
         addon.Log.Information("mail.pickup", "a tagged mail was taken out but is for no order of mine", { tag = pickup.tag })
@@ -103,19 +136,73 @@ function MailReceiver.Scan()
         if now - takenAt > TAKE_WINDOW_SECONDS then taking[tag] = nil end
     end
     local totals = addon.MailQueue.InboxTotals(mails)
+    for key, total in pairs(addon.MailQueue.UntaggedBoxTotals(mails)) do totals[key] = total end
     for _, pickup in ipairs(addon.MailQueue.Pickups(lastTotals, totals, taking)) do
         taking[pickup.tag] = nil
         handlePickup(pickup)
     end
     lastTotals = totals
+    MailReceiver.AutoTakeBoxes(mails)
+end
+
+------------------------------------------------------------------ auto-take of lockbox mails (the rogue)
+
+local TAKE_STEP_SECONDS = 0.5
+local autoTaking = false
+---@type boolean the "bags full" message was shown during this visit
+local toldBagsFull = false
+
+-- The first attachment of a tagged lockbox mail for me (a job of mine as the rogue, not taken yet): mail and attachment
+-- index, or nil.
+---@param mails InboxMail[]
+---@return integer|nil mailIndex
+---@return integer|nil attachIndex
+local function nextBoxAttachment(mails)
+    local boxBoard, myName = addon.boxJobs, addon.Utility.Me()
+    if not (boxBoard and myName) then return nil end
+    for mailIndex, mail in ipairs(mails) do
+        local tag = not mail.returned and addon.MailQueue.ParseTag(mail.subject)
+        local boxJob, mode = nil, nil
+        if tag then boxJob, mode = boxBoard:FindByTag(tag) end
+        if boxJob and mode == "box" and boxJob.r == myName and next(mail.items) then
+            for attachIndex = 1, tonumber(global("ATTACHMENTS_MAX_RECEIVE")) or DEFAULT_ATTACHMENTS do
+                if attachment(mailIndex, attachIndex) then return mailIndex, attachIndex end
+            end
+        end
+    end
+    return nil
+end
+
+-- Takes the next lockbox of a tagged mail for me, then waits for the inbox to update before the next one. Stops with
+-- one message when the bags are full; the mail keeps what was not taken (no `taken` event for it).
+---@param mails InboxMail[]
+function MailReceiver.AutoTakeBoxes(mails)
+    if autoTaking or lastTotals == nil then return end
+    if addon.db and addon.db.ui and addon.db.ui.boxAutoTake == false then return end
+    local mailIndex, attachIndex = nextBoxAttachment(mails)
+    if not mailIndex then return end
+    if addon.Api.FreeBagSlots() < 1 then
+        if not toldBagsFull then
+            toldBagsFull = true
+            addon.Print(addon.Text["Lockbox mail: your bags are full. Make room and open the mailbox again to take the rest."])
+        end
+        return
+    end
+    local takeItem = global("TakeInboxItem")
+    if type(takeItem) ~= "function" then return end
+    autoTaking = true
+    local ok = pcall(takeItem, mailIndex, attachIndex)
+    if not ok then addon.Log.Information("mail.autotake", "taking a lockbox from a mail failed", { mail = mailIndex }) end
+    local after = global("C_Timer") and C_Timer.After
+    -- the inbox update of this take may come while the step still waits: the next step reads the inbox itself
+    if after then after(TAKE_STEP_SECONDS, function() autoTaking = false; MailReceiver.Scan() end) else autoTaking = false end
 end
 
 -- post-hook of the take functions: the mail at `mailIndex` is still listed at this point
 ---@param mailIndex any
 function MailReceiver.OnTake(mailIndex)
     if lastTotals == nil or type(mailIndex) ~= "number" then return end
-    local mail = readMail(mailIndex)
-    local tag = mail and not mail.returned and addon.MailQueue.ParseTag(mail.subject)
+    local tag = addon.MailQueue.TakeKey(readMail(mailIndex))
     if not tag then return end
     taking[tag] = clock()
     local after = global("C_Timer") and C_Timer.After
@@ -123,7 +210,7 @@ function MailReceiver.OnTake(mailIndex)
 end
 
 function MailReceiver.OnMailShow()
-    taking, lastTotals = {}, {}
+    taking, lastTotals, autoTaking, toldBagsFull = {}, {}, false, false
     MailReceiver.Scan()
 end
 

@@ -8,7 +8,7 @@ local addonName, addon = ...
 -- a removed job stays hidden, so planning does not bring it back.
 -- Pure: Core/Game/MailSender.lua reads the bags and the mailbox and executes the plan made here.
 
----@alias MailMode "mats"|"item"
+---@alias MailMode "mats"|"item"|"box"|"boxret" box: lockboxes to a rogue, boxret: the rogue's return mail (BoxJobs)
 ---@alias MailJobClosed "sent"|"finished"|"confirmed"|"removed"
 
 ---@class MailJob
@@ -367,6 +367,205 @@ function MailQueue.FlatItems(itemMap)
     return #items > 0 and items or nil
 end
 
+------------------------------------------------------------------ lockbox mails (BoxJobs)
+-- A lockbox mail is a queue job like an order mail: `orderID` holds the lockbox job's id, `recipeID` the first item's
+-- id, `qty` the number of boxes (or items). The lockbox job itself is created only once the mail went out.
+
+---@param items table<integer, integer>
+---@return integer firstItemID
+---@return integer total
+local function firstAndTotal(items)
+    local itemIDs, total = addon.Utility.SortedKeys(items), 0
+    for _, itemID in ipairs(itemIDs) do total = total + items[itemID] end
+    return itemIDs[1], total
+end
+
+-- A new lockbox job id for `sender` (the job is stored only after the mail went out).
+---@param sender string
+---@param now integer
+---@return string
+function MailQueue.NewBoxJobID(sender, now) return sender .. ":" .. now .. ":" .. math.random(1000, 9999) end
+
+-- The queue job that mails `boxes` ({ [itemID] = count }, 1..12 boxes) to `rogue` for the lockbox job `boxJobID`;
+-- nil when invalid.
+---@param boxJobID string
+---@param rogue string
+---@param boxes table<integer, integer>
+---@param label string
+---@param now integer
+---@return MailJob|nil
+function MailQueue.BoxMailJob(boxJobID, rogue, boxes, label, now)
+    local rogueName = canonical(rogue)
+    if not rogueName or type(boxes) ~= "table" or next(boxes) == nil then return nil end
+    local firstItemID, total = firstAndTotal(boxes)
+    if total > addon.Lockboxes.MAXIMUM_BOXES then return nil end
+    local items = {}
+    for itemID, count in pairs(boxes) do items[itemID] = count end
+    return { id = boxJobID .. ":box", orderID = boxJobID, mode = "box", recipient = rogueName, recipeID = firstItemID,
+        qty = total, label = label, items = items, createdAt = now }
+end
+
+-- The rogue's return mail for a lockbox job: `items` back to the job's sender; nil when there is nothing to return.
+---@param boxJob BoxJob
+---@param items table<integer, integer>
+---@param label string
+---@return MailJob|nil
+function MailQueue.ReturnMailJob(boxJob, items, label)
+    if type(items) ~= "table" or next(items) == nil then return nil end
+    local firstItemID, total = firstAndTotal(items)
+    local copy = {}
+    for itemID, count in pairs(items) do copy[itemID] = count end
+    return { id = boxJob.id .. ":boxret", orderID = boxJob.id, mode = "boxret", recipient = boxJob.s, recipeID = firstItemID,
+        qty = math.min(total, 99), label = label, items = copy, createdAt = boxJob.t, auto = true }
+end
+
+---@alias BoxTimeoutMode "off"|"recommend"|"auto"
+
+-- Brings my return mails up to date with my lockbox jobs as the rogue: a job whose boxes are all opened gets its
+-- return mail; with `timeoutMode` "auto" a job past `timeoutDays` gets one too (unopened boxes plus the loot so far),
+-- and its id is returned in `gaveUp` so the caller writes the `unopened` event. A return mail whose job closed, or is
+-- gone, leaves the queue once it is closed itself. Returns whether the queue changed and the job ids given up.
+---@param boxBoard BoxJobBoard
+---@param myName string
+---@param timeoutMode BoxTimeoutMode
+---@param timeoutDays integer
+---@param now integer
+---@param label string
+---@return boolean changed
+---@return string[] gaveUp
+function MailQueue:SyncBoxes(boxBoard, myName, timeoutMode, timeoutDays, now, label)
+    local changed, gaveUp = false, {}
+    if not (boxBoard and myName) then return false, gaveUp end
+    local BoxJobs = addon.BoxJobs
+    for index = #self.jobs, 1, -1 do
+        local job = self.jobs[index]
+        if job.mode == "boxret" then
+            local boxJob = boxBoard:Get(job.orderID)
+            local state = boxJob and BoxJobs.State(boxJob)
+            if (not boxJob or state == "done" or state == "cancelled") and job.closed then
+                table.remove(self.jobs, index); changed = true
+            end
+        end
+    end
+    for _, boxJob in ipairs(boxBoard:List(myName, false)) do
+        if boxJob.r == myName and not self:Get(boxJob.id .. ":boxret") then
+            local state = BoxJobs.State(boxJob)
+            local withUnopened
+            if state == "opened" then withUnopened = false
+            elseif state == "unopened" then withUnopened = true
+            elseif timeoutMode == "auto" and BoxJobs.TimedOut(boxJob, now, timeoutDays) then
+                withUnopened = true
+                gaveUp[#gaveUp + 1] = boxJob.id
+            end
+            if withUnopened ~= nil then
+                local returnJob = MailQueue.ReturnMailJob(boxJob, (BoxJobs.ReturnPlan(boxJob, withUnopened)), label)
+                if returnJob and self:Add(returnJob) then changed = true end
+            end
+        end
+    end
+    return changed, gaveUp
+end
+
+-- My jobs as the rogue the "Recommend" setting offers to send back: past the timeout, boxes still waiting, no return
+-- mail queued yet.
+---@param boxBoard BoxJobBoard
+---@param myName string
+---@param timeoutDays integer
+---@param now integer
+---@return BoxJob[]
+function MailQueue:TimedOutBoxJobs(boxBoard, myName, timeoutDays, now)
+    local found = {}
+    if not (boxBoard and myName) then return found end
+    for _, boxJob in ipairs(boxBoard:List(myName, false)) do
+        if boxJob.r == myName and not self:Get(boxJob.id .. ":boxret") and addon.BoxJobs.TimedOut(boxJob, now, timeoutDays) then
+            found[#found + 1] = boxJob
+        end
+    end
+    return found
+end
+
+-- A mail of a lockbox job was taken out of my mailbox: the rogue taking the boxes writes `taken` (once), the sender
+-- taking the return mail writes `done`. Returns the job (nil: not mine or unknown) and whether it changed.
+---@param boxBoard BoxJobBoard
+---@param pickup MailPickup
+---@param myName string|nil
+---@return BoxJob|nil
+---@return boolean changed
+function MailQueue.ApplyBoxPickup(boxBoard, pickup, myName)
+    if not (boxBoard and myName) or type(pickup) ~= "table" then return nil, false end
+    local boxJob, mode = boxBoard:FindByTag(pickup.tag)
+    if not boxJob then return nil, false end
+    local BoxJobs = addon.BoxJobs
+    if mode == "box" and boxJob.r == myName then
+        if BoxJobs.LastEvent(boxJob, "taken") then return boxJob, false end
+        return boxJob, boxBoard:AddEvent(boxJob.id, "taken", myName) ~= nil
+    end
+    if mode == "boxret" and boxJob.s == myName then
+        if BoxJobs.LastEvent(boxJob, "done") then return boxJob, false end
+        return boxJob, boxBoard:AddEvent(boxJob.id, "done", myName) ~= nil
+    end
+    return nil, false
+end
+
+-- The prefix of the inbox key of an untagged mail with lockboxes (MailQueue.Pickups treats it like a tag).
+MailQueue.UNTAGGED_BOX_PREFIX = "~"
+
+-- What untagged mails with lockboxes still carry (lockboxes only), summed by sender, under the key
+-- UNTAGGED_BOX_PREFIX .. sender; returned mails and mails with a tag left out. Merge into InboxTotals' result.
+---@param mails InboxMail[]
+---@return table<string, InboxTotal>
+function MailQueue.UntaggedBoxTotals(mails)
+    local totals = {}
+    for _, mail in ipairs(mails or {}) do
+        if not mail.returned and not MailQueue.ParseTag(mail.subject) and type(mail.sender) == "string" and mail.sender ~= "" then
+            local tag = MailQueue.UNTAGGED_BOX_PREFIX .. mail.sender
+            for itemID, count in pairs(mail.items or {}) do
+                if addon.Lockboxes.IsLockbox(itemID) then
+                    local key = tag .. "\0" .. mail.sender
+                    local total = totals[key] or { tag = tag, sender = mail.sender, items = {} }
+                    total.items[itemID] = (total.items[itemID] or 0) + count
+                    totals[key] = total
+                end
+            end
+        end
+    end
+    return totals
+end
+
+-- The inbox key a take of `mail` marks: its tag, or for an untagged mail with lockboxes the untagged key; nil when
+-- neither.
+---@param mail InboxMail|nil
+---@return string|nil
+function MailQueue.TakeKey(mail)
+    if type(mail) ~= "table" or mail.returned then return nil end
+    local tag = MailQueue.ParseTag(mail.subject)
+    if tag then return tag end
+    for itemID in pairs(mail.items or {}) do
+        if addon.Lockboxes.IsLockbox(itemID) and type(mail.sender) == "string" and mail.sender ~= "" then
+            return MailQueue.UNTAGGED_BOX_PREFIX .. mail.sender
+        end
+    end
+    return nil
+end
+
+-- I took lockboxes out of an untagged mail: they become a lockbox job of mine (BoxJobs:Adopt) with the mail's sender.
+-- nil when the pickup holds no lockbox or the sender is me.
+---@param boxBoard BoxJobBoard
+---@param pickup MailPickup
+---@param myName string|nil
+---@return BoxJob|nil
+function MailQueue.AdoptBoxPickup(boxBoard, pickup, myName)
+    if not (boxBoard and myName) or type(pickup) ~= "table" then return nil end
+    local sender = canonical(pickup.sender)
+    if not sender or sender == myName then return nil end
+    local boxes, total = {}, 0
+    for itemID, count in pairs(pickup.items or {}) do
+        if addon.Lockboxes.IsLockbox(itemID) then boxes[itemID] = count; total = total + count end
+    end
+    if total == 0 or total > addon.Lockboxes.MAXIMUM_BOXES then return nil end
+    return boxBoard:Adopt(sender, myName, boxes)
+end
+
 ------------------------------------------------------------------ mail tags (pickup tracking)
 -- A queued mail's subject ends with "[#xxxxxx]": a code of the order id and the mail kind, the same on every client, so
 -- the recipient's client finds the order when the items are taken out (Core/Game/MailReceiver.lua).
@@ -590,7 +789,7 @@ local function sanitizeJob(job)
     local Utility = addon.Utility
     if type(job) ~= "table" then return nil end
     if not Utility.CleanString(job.id, 120) or not Utility.CleanString(job.orderID, 100) then return nil end
-    if job.mode ~= "mats" and job.mode ~= "item" then return nil end
+    if job.mode ~= "mats" and job.mode ~= "item" and job.mode ~= "box" and job.mode ~= "boxret" then return nil end
     if not Utility.IsSafeName(job.recipient) then return nil end
     if not Utility.SafeInteger(job.recipeID, 1, 2147483647) or not Utility.SafeInteger(job.qty, 1, 99) then return nil end
     local label = job.label

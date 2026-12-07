@@ -205,7 +205,7 @@ return {
             rep = { ["A-R"] = { name = "A-R", rev = BIG - 5, f = { [59] = { s = 6, v = 1, m = 12000 } } } },
             feedback = {}, feedbackState = {}, feedbackDelivered = {} }
         local out, status = addon.Store.Init(sv)
-        harness.equal(status, "migrated"); harness.equal(out.schema, 9)
+        harness.equal(status, "migrated"); harness.equal(out.schema, addon.Store.SCHEMA)
         harness.truthy(out.rep["A-R"]); harness.equal(type(out.cds), "table")
         local out2 = addon.Store.Init({ schema = 9, cds = {
             ["A-R"] = { name = "A-R", rev = BIG - 5, c = { transmute = BIG + 5 }, e = {}, seen = BIG - 5 },

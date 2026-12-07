@@ -6,6 +6,7 @@ local addonName, addon = ...
 --   chars[playerName]  = CharacterRecord
 --   catalog[recipeID]  = CatalogEntry
 --   orders[orderID]    = Order (see Orders.lua)
+--   boxJobs[jobID]     = BoxJob: lockboxes mailed to a guild rogue (see BoxJobs.lua)
 --   offers[playerName] = OfferRecord: recipe items on offer + that character's dibs (see Offers.lua)
 --   hidden[offerKey]   = owner's revision when the viewer hid that offer
 --   access[playerName] = AccessRecord: dungeon keys and raid attunements of that character (see Access.lua)
@@ -34,6 +35,7 @@ local addonName, addon = ...
 ---@field class? string class file name ("MAGE")
 ---@field level integer
 ---@field rev integer revision: the newer one wins
+---@field lp? integer Lockpicking skill (rogues only, protocol 3.3)
 ---@field professions table<string, ProfessionEntry> by profession key (name or skill line id as text)
 
 ---@class ReagentEntry
@@ -75,7 +77,8 @@ addon.Store = Store
 --   7  1.3.0           + feedback, feedbackState, feedbackDelivered (messages for the developer); additive, schema 6 data is kept
 --   8  1.4.0           + rep (faction standings); additive, schema 7 data is kept
 --   9  1.4.0           + cds (craft cooldowns); additive, schema 8 data is kept
-Store.SCHEMA = 9
+--   10 2.6.0           + boxJobs (lockboxes mailed to rogues); additive, schema 9 data is kept
+Store.SCHEMA = 10
 
 local SECONDS_PER_DAY = 86400
 local MAXIMUM_ID = 2147483647              -- recipe / item / spell ids fit a signed 32-bit integer
@@ -96,7 +99,7 @@ end
 local function withAllTables(savedVariables)
     savedVariables = savedVariables or {}
     savedVariables.schema = Store.SCHEMA
-    for _, key in ipairs({ "chars", "catalog", "orders", "offers", "hidden", "access", "rep", "cds", "found", "feedback", "feedbackState", "feedbackDelivered", "debug", "ui", "mailQueue" }) do
+    for _, key in ipairs({ "chars", "catalog", "orders", "boxJobs", "offers", "hidden", "access", "rep", "cds", "found", "feedback", "feedbackState", "feedbackDelivered", "debug", "ui", "mailQueue" }) do
         if type(savedVariables[key]) ~= "table" then savedVariables[key] = {} end
     end
     -- network trace ring (Core/Debug/Trace.lua)
@@ -163,7 +166,7 @@ end
 ---@return StoreCounts
 function Store.Clean()
     local removed = Store.Counts()
-    for _, key in ipairs({ "chars", "catalog", "orders", "offers", "hidden", "access", "rep", "cds", "found", "profNames", "debug", "trace", "itemText" }) do
+    for _, key in ipairs({ "chars", "catalog", "orders", "boxJobs", "offers", "hidden", "access", "rep", "cds", "found", "profNames", "debug", "trace", "itemText" }) do
         addon.Utility.Wipe(Store.db[key])
     end
     Store.db.recipeIndex = nil   -- read again from the client after the next login
@@ -253,6 +256,8 @@ function Store.SanitizePersisted(savedVariables)
     -- recipe discovery (Core/Data/Discovery.lua, RecipeIndex.lua); loaded after Store, so they may be missing in partial loads
     if addon.Discovery then droppedCount = droppedCount + addon.Discovery.SanitizePersisted(savedVariables) end
     if addon.RecipeIndex then droppedCount = droppedCount + addon.RecipeIndex.SanitizePersisted(savedVariables) end
+    -- lockbox jobs (Core/Data/BoxJobs.lua); loaded after Store, so it may be missing in partial loads
+    if addon.BoxJobs then droppedCount = droppedCount + addon.BoxJobs.SanitizePersisted(savedVariables) end
     -- the local mail queue (Core/Data/MailQueue.lua); loaded after Store, so it may be missing in partial loads
     if addon.MailQueue then droppedCount = droppedCount + addon.MailQueue.SanitizePersisted(savedVariables) end
     local professionNamesByLanguage = {}
@@ -309,6 +314,9 @@ local MIGRATIONS = {
     end,
     [8] = function(savedVariables)   -- additive: craft cooldowns
         if type(savedVariables.cds) ~= "table" then savedVariables.cds = {} end
+    end,
+    [9] = function(savedVariables)   -- additive: lockbox jobs
+        if type(savedVariables.boxJobs) ~= "table" then savedVariables.boxJobs = {} end
     end,
 }
 
@@ -549,6 +557,12 @@ function Store.CanonicalizeStoredNames()
         end
         order.claims = claims
     end
+    for _, job in pairs(database.boxJobs or {}) do
+        job.s, job.r = canonical(job.s), canonical(job.r)
+        for _, list in ipairs({ job.ev or {}, job.lt or {} }) do
+            for _, entry in ipairs(list) do entry.b = canonical(entry.b) end
+        end
+    end
     return changedCount
 end
 
@@ -649,6 +663,10 @@ function Store.SanitizeCharacter(characterRecord)
     local className = characterRecord.class
     if className ~= nil and (Utility.CleanString(className, 20) == nil or className:find("|", 1, true)) then return nil, 0 end
     local clean = { name = characterRecord.name, class = className, level = level, rev = revision }
+    -- Lockpicking skill: a rogue's only; a value of another class or out of range is left out, never the whole record
+    if characterRecord.lp ~= nil and className == "ROGUE" then
+        clean.lp = Utility.SafeInteger(characterRecord.lp, 1, addon.Lockboxes and addon.Lockboxes.MAXIMUM_SKILL or 400)
+    end
     local function readRecipe(recipeID, known)
         if not Utility.SafeInteger(recipeID, 1, MAXIMUM_ID) or known ~= true then return nil end
         return true

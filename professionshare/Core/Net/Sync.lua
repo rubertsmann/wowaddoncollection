@@ -32,6 +32,9 @@ local addonName, addon = ...
 --                               kept by the developer's client (ProfessionSpells)
 --   DROP {item}                 a recipe item dropped into my bags
 --   DROPA {item, s, r, to}      a member's answer to the recipe drop of `to`; everyone else ignores it
+--   HELLO.bdig, bdigFrom?       versions of my newest 50 lockbox jobs (protocol 3.3, BoxJobs.lua), like odig/odigFrom
+--   BPUSH {jobs}                lockbox jobs a member lacks (<= 10 per message)
+--   BOX {job}                   one lockbox job changed
 -- A peer can only author its OWN record (SNAP char.name / OFFERS name must equal the sender). Every player name from the
 -- wire is compared and stored in canonical form (Utility.CanonicalName), so differently spelled realms meet on one key.
 
@@ -41,7 +44,8 @@ local addonName, addon = ...
 ---@field random fun(): number in [0, 1)
 ---@field store StoreModule
 ---@field orders OrderBoard
----@field onChange fun(kind: "chars"|"offers"|"orders"|"access"|"rep"|"cds"|"feedback")
+---@field boxJobs? BoxJobBoard lockbox jobs (protocol 3.3); absent = none sent or kept
+---@field onChange fun(kind: "chars"|"offers"|"orders"|"boxes"|"access"|"rep"|"cds"|"feedback")
 ---@field me string|fun(): string|nil my canonical name, or a function returning it
 ---@field windowSpells? fun(): string|nil my HELLO.wsp
 ---@field onWindowSpells? fun(sender: string, decoded: table) a peer's HELLO.wsp, decoded
@@ -53,6 +57,7 @@ addon.Sync = Sync
 
 local library = LibStub("LibGuildSync-1.0")
 local ORDERS_PER_PUSH = 10
+local BOX_JOBS_PER_PUSH = 10
 local MAXIMUM_PUSH_BYTES = 8000
 -- catalog on request: ids per WANTCAT, entries per CATALOG, the same id is asked at most once per CATALOG_ASK_SECONDS
 Sync.CATALOG_IDS_PER_REQUEST = 100
@@ -103,6 +108,34 @@ local function canonicalOrder(order)
 end
 Sync.CanonicalOrder = canonicalOrder
 
+-- a lockbox job with every player name in canonical form (a shallow copy; BoxJobs.Merge validates it)
+---@param job any
+---@return any
+local function canonicalBoxJob(job)
+    if type(job) ~= "table" then return job end
+    local copy = {}
+    for key, value in pairs(job) do copy[key] = value end
+    if type(job.s) == "string" then copy.s = canonical(job.s) end
+    if type(job.r) == "string" then copy.r = canonical(job.r) end
+    for _, listField in ipairs({ "ev", "lt" }) do
+        if type(job[listField]) == "table" then
+            local entries = {}
+            for index, entry in ipairs(job[listField]) do
+                if type(entry) == "table" and type(entry.b) == "string" then
+                    local entryCopy = {}
+                    for key, value in pairs(entry) do entryCopy[key] = value end
+                    entryCopy.b = canonical(entry.b)
+                    entry = entryCopy
+                end
+                entries[index] = entry
+            end
+            copy[listField] = entries
+        end
+    end
+    return copy
+end
+Sync.CanonicalBoxJob = canonicalBoxJob
+
 -- Whether my records of `kindName` may be announced and sent (the player's privacy choice).
 ---@param environment ProfessionShareSyncEnvironment
 ---@param kindName string
@@ -114,7 +147,10 @@ end
 -- the kind of my data each outgoing message carries (Privacy.Shares); a type not listed carries none of mine (HELLO,
 -- the pull requests WANT*, WANTCAT) or is decided per order (OPUSH)
 local MESSAGE_KIND = { SNAP = "char", CATALOG = "char", OFFERS = "offers", ACCESS = "access", REP = "rep", CDS = "cds",
-    FOUND = "found", FEEDBACK = "feedback", ORDER = "orders", OMSG = "orders", DROP = "drops", DROPA = "drops" }
+    FOUND = "found", FEEDBACK = "feedback", ORDER = "orders", OMSG = "orders", BOX = "orders", DROP = "drops", DROPA = "drops" }
+-- pushes that carry many members' records: while my orders are not shared, only the records I take no part in go out
+local PUSH_LISTS = { OPUSH = { field = "orders", involves = function(order, me) return addon.Orders.Involves(order, me) end },
+    BPUSH = { field = "jobs", involves = function(job, me) return addon.BoxJobs.Involves(job, me) end } }
 
 ---@param environment ProfessionShareSyncEnvironment
 ---@return string|nil
@@ -133,16 +169,17 @@ function Sync.PrivacyFilter(environment, message)
     if environment.shares == nil or type(message) ~= "table" then return message end
     local kindName = MESSAGE_KIND[message.t]
     if kindName then return shared(environment, kindName) and message or nil end
-    if message.t == "OPUSH" and type(message.orders) == "table" and not shared(environment, "orders") then
+    local push = PUSH_LISTS[message.t]
+    if push and type(message[push.field]) == "table" and not shared(environment, "orders") then
         local me, kept = myName(environment), {}
-        for _, order in ipairs(message.orders) do
-            if not addon.Orders.Involves(order, me) then kept[#kept + 1] = order end
+        for _, record in ipairs(message[push.field]) do
+            if not push.involves(record, me) then kept[#kept + 1] = record end
         end
         if #kept == 0 then return nil end
-        if #kept < #message.orders then
+        if #kept < #message[push.field] then
             local copy = {}
             for key, value in pairs(message) do copy[key] = value end
-            copy.orders = kept
+            copy[push.field] = kept
             return copy
         end
     end
@@ -634,6 +671,95 @@ local function windowSpellsHelloHook(environment)
     }
 end
 
+-- A lockbox job arrived (BOX or BPUSH from anyone): it leaves every scheduled BPUSH of mine that holds the same job at
+-- the same or an older version; a push left empty is not sent. Returns how many jobs were removed.
+---@param pending table[]
+---@param received any the job as it arrived (unvalidated)
+---@return integer removedCount
+function Sync.SuppressPushedBoxJobs(pending, received)
+    local job = addon.BoxJobs.Sanitize(canonicalBoxJob(received))
+    if not job then return 0 end
+    local removedCount = 0
+    for _, pendingSend in ipairs(pending) do
+        local message = pendingSend.message
+        if not pendingSend.cancelled and message and message.t == "BPUSH" then
+            local kept = {}
+            for _, held in ipairs(message.jobs) do
+                if held.id == job.id and addon.BoxJobs.Version(job) >= addon.BoxJobs.Version(held) then removedCount = removedCount + 1
+                else kept[#kept + 1] = held end
+            end
+            message.jobs = kept
+            if #kept == 0 then pendingSend.cancelled = true end
+        end
+    end
+    return removedCount
+end
+
+-- HELLO.bdig: the digest of my newest lockbox jobs (bdigFrom: where it starts when it is cut). A member that lacks some
+-- gets them pushed on GUILD (BPUSH, at most 10 jobs per message) after a random 1-6 s; a job already in one of my
+-- scheduled pushes is not added again. A peer before 3.3 sends no bdig and is never pushed jobs.
+---@param environment ProfessionShareSyncEnvironment
+---@return SyncHelloHook
+local function boxJobsHelloHook(environment)
+    return {
+        build = function(_, message)
+            if environment.boxJobs then message.bdig, message.bdigFrom = environment.boxJobs:Digest() end
+        end,
+        handle = function(sync, message, _, notes)
+            if not environment.boxJobs or type(message.bdig) ~= "table" then return end
+            local coveredFrom = addon.Utility.SafeInteger(message.bdigFrom, 0, sync:_horizon())
+            local scheduledJobs = {}
+            for _, pendingSend in ipairs(sync.pending) do
+                local pushMessage = pendingSend.message
+                if not pendingSend.cancelled and pushMessage and pushMessage.t == "BPUSH" then
+                    for _, job in ipairs(pushMessage.jobs) do scheduledJobs[job.id] = job end
+                end
+            end
+            local missingJobs = {}
+            for _, job in ipairs(environment.boxJobs:Missing(message.bdig, 40, coveredFrom)) do
+                if scheduledJobs[job.id] ~= job then missingJobs[#missingJobs + 1] = job end
+            end
+            for first = 1, #missingJobs, BOX_JOBS_PER_PUSH do
+                local batch = {}
+                for index = first, math.min(#missingJobs, first + BOX_JOBS_PER_PUSH - 1) do batch[#batch + 1] = missingJobs[index] end
+                sync:_later(1 + environment.random() * 5, { t = "BPUSH", jobs = batch }, "GUILD")
+            end
+            if #missingJobs > 0 then notes[#notes + 1] = ("lockboxes: peer lacks %d -> BPUSH"):format(#missingJobs) end
+        end,
+    }
+end
+
+---@param sync table
+---@param message table
+local function onBoxJobPush(sync, message)
+    local environment = sync.environment
+    if not environment.boxJobs then sync:_note("ignored", "no lockbox board") return end
+    if type(message.jobs) ~= "table" then error("bad jobs") end
+    local changedCount, suppressedCount = 0, 0
+    for index, job in ipairs(message.jobs) do
+        if index > BOX_JOBS_PER_PUSH then break end
+        if environment.boxJobs:Merge(canonicalBoxJob(job)) then changedCount = changedCount + 1 end
+        suppressedCount = suppressedCount + Sync.SuppressPushedBoxJobs(sync.pending, job)
+    end
+    if changedCount > 0 then environment.onChange("boxes") end
+    sync:_note(changedCount > 0 and "ok" or "ignored", ("%d of %d lockbox jobs changed%s"):format(changedCount,
+        math.min(#message.jobs, BOX_JOBS_PER_PUSH), suppressedCount > 0 and ("; %d left my own push"):format(suppressedCount) or ""))
+end
+
+---@param sync table
+---@param message table
+local function onBoxJob(sync, message)
+    local environment = sync.environment
+    if not environment.boxJobs then sync:_note("ignored", "no lockbox board") return end
+    Sync.SuppressPushedBoxJobs(sync.pending, message.job)
+    if environment.boxJobs:Merge(canonicalBoxJob(message.job)) then
+        environment.onChange("boxes")
+        sync:_note("ok", "merged")
+    else
+        sync:_note("ignored", addon.BoxJobs.Sanitize(message.job) and "no change" or "invalid job")
+    end
+end
+
 ---@param sync table
 ---@param message table
 local function onOrderPush(sync, message)
@@ -744,6 +870,9 @@ function Sync.New(environment)
     sync.wantedFound = sync:AddRecordKind(foundKind(environment))
     sync:AddHelloHook(ordersHelloHook(environment))
     sync:AddHelloHook(windowSpellsHelloHook(environment))
+    sync:AddHelloHook(boxJobsHelloHook(environment))
+    sync:AddHandler("BPUSH", onBoxJobPush)
+    sync:AddHandler("BOX", onBoxJob)
     sync:AddHandler("OPUSH", onOrderPush)
     sync:AddHandler("ORDER", onOrder)
     sync:AddHandler("OMSG", onOrderMessage)
@@ -757,6 +886,8 @@ function Sync.New(environment)
     ---@param orderID string
     ---@param chatMessage OrderMessage
     function sync:BroadcastOrderMessage(orderID, chatMessage) self:_send({ t = "OMSG", id = orderID, m = chatMessage }, "GUILD") end
+    ---@param job BoxJob
+    function sync:BroadcastBoxJob(job) self:_send({ t = "BOX", job = job }, "GUILD") end
     ---@param itemID integer
     function sync:BroadcastDrop(itemID) self:_send({ t = "DROP", item = itemID }, "GUILD") end
     ---@param target string the looter

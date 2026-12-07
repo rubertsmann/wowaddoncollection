@@ -419,6 +419,7 @@ function DevProbe.RemoveFakeData()
     end
     if addon.UI and addon.UI.SetDropNotice then addon.UI.SetDropNotice(#alerts) end
     for _, removedOrder in ipairs(DevProbe.RemoveFakeOrders(fakeNames)) do removed[#removed + 1] = removedOrder end
+    for _, removedJob in ipairs(DevProbe.RemoveFakeBoxJobs(fakeNames)) do removed[#removed + 1] = removedJob end
     addon.Events.Fire("DATA_CHANGED", "orders")
     for fakeName in pairs(fakeNames) do addon.Store.keptNames[fakeName] = nil end
     addon.Utility.Wipe(devTable("devFake"))
@@ -700,6 +701,113 @@ function DevProbe.RemoveFakeOrders(fakeNames)
     end
     addon.Utility.Wipe(fakeOrders)
     return removed
+end
+
+------------------------------------------------------------------ lockbox jobs (Members section, Probes)
+
+-- the lockbox jobs (and their return mails) of fake members; nothing else
+---@param fakeNames table<string, boolean>
+---@return string[] removed
+function DevProbe.RemoveFakeBoxJobs(fakeNames)
+    local removed, jobs = {}, addon.Store.db and addon.Store.db.boxJobs or {}
+    for jobID, job in pairs(jobs) do
+        if fakeNames[job.s] or fakeNames[job.r] then jobs[jobID] = nil; removed[#removed + 1] = "lockbox job " .. jobID end
+    end
+    local mailQueue = addon.MailSender and addon.MailSender.Queue()
+    if mailQueue then
+        for index = #mailQueue:List(), 1, -1 do
+            local job = mailQueue:List()[index]
+            if (job.mode == "box" or job.mode == "boxret") and not jobs[job.orderID] then mailQueue:Remove(job.id) end
+        end
+    end
+    if #removed > 0 then addon.Events.Fire("DATA_CHANGED", "boxes") end
+    return removed
+end
+
+-- A fake rogue (Lockpicking from arguments[1], default 300), and a lockbox job between me and them. As a rogue myself
+-- the job comes from a fake sender to me, taken, for the lockboxes in my bags (or Iron Lockboxes): opening one of them
+-- logs it on this job. Otherwise I sent boxes to the fake rogue, who opened one. Local only: not sent to the guild.
+---@param arguments integer[]
+---@return table result
+function DevProbe.AddFakeBoxJob(arguments)
+    local myName = addon.Utility.Me()
+    if not (addon.boxJobs and myName) then return recordCheck("box", { ok = false, why = "not loaded" }) end
+    local rogueName = fakeMember("Rogue")
+    addon.Store.PutCharacter({ name = rogueName, class = "ROGUE", level = 60, rev = addon.Utility.Now(), lp = arguments[1] or 300,
+        professions = {} })
+    local boxes = {}
+    for _, box in ipairs(addon.Api.BagLockboxes()) do boxes[box.itemID] = (boxes[box.itemID] or 0) + 1 end
+    if not next(boxes) then boxes = { [4634] = 2 } end
+    local job
+    if addon.Api.GetPlayerInformation().class == "ROGUE" then
+        job = addon.boxJobs:Create(fakeMember("Sender"), myName, boxes)
+        if job then addon.boxJobs:AddEvent(job.id, "taken", myName) end
+    else
+        job = addon.boxJobs:Create(myName, rogueName, boxes)
+        if job then
+            addon.boxJobs:AddEvent(job.id, "taken", rogueName)
+            addon.boxJobs:RecordLoot(job.id, rogueName, job.bx[1], { [858] = 1 }, 1234)
+        end
+    end
+    addon.Events.Fire("DATA_CHANGED", "chars"); addon.Events.Fire("DATA_CHANGED", "boxes")
+    addon.Print(("fake lockbox job: %s. Open a mailbox to see the lockbox panel, /ps boxes for the history. Not sent to the guild.")
+        :format(job and addon.BoxRows.ItemsText(job.bx, addon.Api.ItemName) or "not created"))
+    return recordCheck("box", { ok = job ~= nil, job = job and job.id })
+end
+
+-- Without a rogue who can open lockboxes: the items given (containers that open without a key, such as clams or
+-- pouches) count as lockboxes for this session, and a job from a fake sender to me (any class), taken, waits for those
+-- in my bags. Opening one (right-click, or the panel's Open button on a rogue) runs the real loot logging, and after the
+-- last one the mailbox panel plans the return mail. Pick Lock itself is not covered. Local only.
+---@param arguments integer[] item ids
+---@return table result
+function DevProbe.AddFakeBoxTest(arguments)
+    local myName = addon.Utility.Me()
+    if not (addon.boxJobs and myName) then return recordCheck("boxtest", { ok = false, why = "not loaded" }) end
+    if #arguments == 0 then
+        addon.Print("fake boxtest: give the item id of a container you can open, e.g. /psd fake boxtest 5523 (Small Barnacled Clam); /psd mailprobe bags lists your items with ids")
+        return recordCheck("boxtest", { ok = false, why = "no item id" })
+    end
+    local boxes = {}
+    for _, itemID in ipairs(arguments) do
+        if addon.Lockboxes.Learn(itemID, 1) then
+            local count = math.min(addon.Api.BagCount(itemID), addon.Lockboxes.MAXIMUM_BOXES)
+            if count > 0 then boxes[itemID] = count end
+        end
+    end
+    if not next(boxes) then
+        addon.Print("fake boxtest: none of these items is in your bags")
+        return recordCheck("boxtest", { ok = false, why = "not in bags" })
+    end
+    local job = addon.boxJobs:Create(fakeMember("Sender"), myName, boxes)
+    if job then addon.boxJobs:AddEvent(job.id, "taken", myName) end
+    addon.Events.Fire("DATA_CHANGED", "boxes")
+    addon.Print(("fake boxtest: %s count as lockboxes until /reload; a job from a fake sender waits for them. Open them (right-click, or the panel's Open button on a rogue at a mailbox), then /ps boxes. /psd fake remove deletes the job.")
+        :format(job and addon.BoxRows.ItemsText(job.bx, addon.Api.ItemName) or "nothing"))
+    return recordCheck("boxtest", { ok = job ~= nil, job = job and job.id })
+end
+
+-- What this client tells an addon about lockboxes: the Lockpicking skill line, the Pick Lock spell, every lockbox in
+-- the bags with its tooltip requirement and LOCKED line, the bag space and the loot API.
+---@return table result
+function DevProbe.BoxProbe()
+    local Api = addon.Api
+    local result = { ok = true, skill = Api.LockpickingSkill(), pickLock = Api.PickLockName(), freeSlots = Api.FreeBagSlots(),
+        boxes = {}, api = {} }
+    for _, name in ipairs({ "GetSkillLineInfo", "GetNumSkillLines", "GetLootSlotInfo", "GetLootSlotLink", "GetLootSlotType",
+        "GetLootSourceInfo", "TakeInboxItem", "AutoLootMailItem", "UseContainerItem", "GetMoney" }) do
+        result.api[name] = type(rawget(_G, name)) == "function"
+    end
+    result.api.containerUse = C_Container ~= nil and type(C_Container.UseContainerItem) == "function"
+    addon.Print(("box probe: Lockpicking %s, Pick Lock %s, %d free bag slots"):format(tostring(result.skill),
+        tostring(result.pickLock), result.freeSlots))
+    for _, box in ipairs(Api.BagLockboxes()) do
+        result.boxes[#result.boxes + 1] = box
+        addon.Print(("  bag %d slot %d: %s (%d) needs %s, %s"):format(box.bag, box.slot, Api.ItemName(box.itemID) or "?",
+            box.itemID, tostring(box.skill), box.locked and "locked" or "unlocked"))
+    end
+    for name, present in pairs(result.api) do if not present then addon.Print("  missing API: " .. name) end end
+    return recordCheck("boxprobe", result)
 end
 
 ------------------------------------------------------------------ fake members (Members section)
@@ -1531,6 +1639,9 @@ DevProbe.ENTRIES = {
     { key = "keyscan", section = "Probes", label = "All keys in the item data", run = function(arguments) DevProbe.KeyScan(arguments[1]) end },
     { key = "items", section = "Probes", label = "Item probe (catalog)", run = function(arguments) DevProbe.Run(arguments) end },
     { key = "mail", section = "Probes", label = "Mail API check (more: /psd mailprobe)", run = function() addon.MailProbe.CheckApi() end },
+    { key = "box", section = "Members", label = "Lockbox job with a fake rogue or sender (n = their Lockpicking)", run = function(arguments) DevProbe.AddFakeBoxJob(arguments) end },
+    { key = "boxtest", section = "Members", label = "Open containers as test lockboxes, no rogue needed (n = item ids)", run = function(arguments) DevProbe.AddFakeBoxTest(arguments) end },
+    { key = "boxprobe", section = "Probes", label = "Lockboxes: skill line, Pick Lock, boxes in the bags, loot API", run = function() DevProbe.BoxProbe() end },
     { key = "remove", section = "Cleanup", label = "Remove all fake data", run = function() DevProbe.RemoveFakeData() end },
 }
 for _, setup in ipairs(DevProbe.SETUPS) do

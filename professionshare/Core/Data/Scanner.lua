@@ -13,7 +13,7 @@ Scanner.lastScanSummary = "not scanned yet"
 local function signature(characterRecord)
     if not characterRecord then return "" end
     local professionKeys = addon.Utility.SortedKeys(characterRecord.professions)
-    local parts = { tostring(characterRecord.class), tostring(characterRecord.level) }
+    local parts = { tostring(characterRecord.class), tostring(characterRecord.level), tostring(characterRecord.lp) }
     for _, professionKey in ipairs(professionKeys) do
         local profession = characterRecord.professions[professionKey]
         local recipeCount, recipeIDSum, recipeIDSquareSum = 0, 0, 0
@@ -58,6 +58,12 @@ function Scanner.Refresh(now)
     local previousRecord = Store.GetCharacter(playerInformation.name)
     local characterRecord = previousRecord and addon.Utility.DeepCopy(previousRecord) or { name = playerInformation.name, professions = {} }
     characterRecord.class, characterRecord.level = playerInformation.class, playerInformation.level
+    -- a rogue's Lockpicking skill (lockbox jobs: the rogue dropdown); an unreadable skill keeps the last one
+    if characterRecord.class == "ROGUE" then
+        characterRecord.lp = Api.LockpickingSkill and Api.LockpickingSkill() or characterRecord.lp
+    else
+        characterRecord.lp = nil
+    end
     characterRecord.professions = characterRecord.professions or {}
     local clientLanguageCode = addon.Locale.clientCode
 

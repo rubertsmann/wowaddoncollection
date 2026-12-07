@@ -5,7 +5,7 @@ local addonName, addon = ...
 -- sent (greyed until their order closes), in a scroll area of fixed height. Per mail: Create mail (the compose view,
 -- UI/MailCompose.lua, laid over the list: choose the items, create the mail, send it), Finished and Remove. A
 -- multiselect dropdown picks what is listed (db.ui.mailPanelFilter). The title bar collapses the panel; the options
--- page decides whether it starts collapsed.
+-- page decides whether it starts collapsed. Side tabs (UI/MailTabs.lua) switch this panel with the lockbox view.
 ---@class MailPanelModule
 local MailPanel = {}
 addon.MailPanel = MailPanel
@@ -267,6 +267,9 @@ end
 ---@return table|nil the panel frame (the compose window sits next to it)
 function MailPanel.Frame() return panel end
 
+-- the full height of the panel, which the lockbox view matches
+MailPanel.HEIGHT = PANEL_HEIGHT
+
 function MailPanel.Refresh()
     local MailSender = addon.MailSender
     local isOpen = MailSender and MailSender.MailboxOpen() or false
@@ -274,10 +277,16 @@ function MailPanel.Refresh()
     wasOpen = isOpen
     if not isOpen then
         if panel then panel:Hide() end
+        if addon.MailTabs then addon.MailTabs.Refresh() end
         return
     end
     build()
     if not panel then return end
+    if addon.MailTabs and addon.MailTabs.View() ~= "orders" then
+        panel:Hide()
+        addon.MailTabs.Refresh()
+        return
+    end
     local state = uiState()
     local mailQueue = MailSender.Planned()
     local jobs = mailQueue and mailQueue:List() or {}
@@ -323,6 +332,7 @@ function MailPanel.Refresh()
     panel:SetHeight(collapsed and 28 or PANEL_HEIGHT)
     panel:Show()
     if addon.MailCompose then addon.MailCompose.Refresh() end
+    if addon.MailTabs then addon.MailTabs.Refresh() end
 end
 
 if addon.Events then addon.Events.On("DATA_CHANGED", function() MailPanel.Refresh() end) end
