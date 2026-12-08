@@ -425,8 +425,9 @@ unknown types ("unknown message type") and its allow-list copies leave out `bdig
 - Job (`BoxJobs.lua`, stored as `boxJobs[id]`): `{ id, s, r, t, bx, ev?, lt? }`. `id` "Sender-Realm:createdAt:random"
   (<= 80 bytes), `s` the sender, `r` the rogue (`s ~= r`), `t` created, `bx` flat `{ itemID, count, ... }` with 1..12
   boxes. `ev` = `{ k, b, t }` with `k` in `sent done cancel` (author `s`) or `taken unopened returned` (author `r`);
-  `lt` = `{ b, t, x, i?, c? }`, one opened box by the rogue: `x` a box item id of `bx`, `i` flat items (<= 16 pairs,
-  counts <= 10000), `c` copper (<= 10^8). An entry whose `b` is not its kind's author is dropped on read; the fixed part
+  `lt` = `{ b, t, x, i?, c? }`, one box of `bx` (`x` its item id) unlocked by the rogue; since 2.7.0 written without
+  `i`/`c`. 2.6.0 opened the box and sent what it held: `i` flat items (<= 16 pairs, counts <= 10000), `c` copper
+  (<= 10^8); still accepted. An entry whose `b` is not its kind's author is dropped on read; the fixed part
   (`s r t bx`) of a held job never changes; `ev` keeps the newest 30, `lt` the newest 24.
 - State, newest wins: `cancel` -> cancelled, `done` -> done, `returned` -> returned, `unopened` -> unopened; else all
   boxes logged -> opened, some -> opening, `taken` -> taken, else sent.

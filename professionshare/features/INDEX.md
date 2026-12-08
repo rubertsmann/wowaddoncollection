@@ -54,3 +54,4 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 075 | Craft cost and flip columns | verifying | 2.5.0 (UI only; protocol and schema unchanged) | - | [075-craft-cost-and-flip-columns](075-craft-cost-and-flip-columns/spec.md) |
 | 079 | Tolerant record checks | verifying | 2.5.4 (protocol 3.2 and schema unchanged; receive side only; two-client check open) | - | [079-tolerant-record-checks](079-tolerant-record-checks/spec.md) |
 | 084 | Lockbox sending to rogues | verifying | 2.6.0 (protocol 3.3 additive, schema 10) | - | [084-lockbox-sending-to-rogues](084-lockbox-sending-to-rogues/spec.md) |
+| 089 | Lockboxes: unlock and send back | verifying | 2.7.0 (protocol 3.3 and schema 10 unchanged; replaces 084 opening; in-game checks open) | - | [089-lockboxes-unlock-and-send-back](089-lockboxes-unlock-and-send-back/spec.md) |

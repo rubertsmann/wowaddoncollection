@@ -1,7 +1,7 @@
 local addonName, addon = ...
 
 -- One lockbox job in a small window: sender, rogue, boxes, state, and the history as message-style rows (who, when,
--- what: each opened box with its items and copper). Opened from the lockbox panel (Details) or with /ps boxes, which
+-- what: each unlocked box). Opened from the lockbox panel (Details) or with /ps boxes, which
 -- without an id shows my newest job and lists the others in the chat.
 ---@class BoxWindowModule
 local BoxWindow = {}
@@ -46,10 +46,8 @@ function BoxWindow.Refresh()
     local BoxRows, now = addon.BoxRows, addon.Utility.Now()
     local short = function(name) return addon.Utility.ShortName(name) or name end
     frame.title:SetText(Text["Lockbox job"])
-    local _, copper = addon.BoxJobs.ReturnPlan(boxJob, false)
     frame.header:SetText(Format(Text["From {sender} to {rogue}: {boxes}"], { sender = short(boxJob.s), rogue = short(boxJob.r),
-        boxes = BoxRows.ItemsText(boxJob.bx, itemName) }) .. "\n" .. Text["State"] .. ": " .. BoxRows.StateText(boxJob)
-        .. "\n" .. Text["Gold found"] .. ": " .. BoxRows.MoneyText(copper))
+        boxes = BoxRows.ItemsText(boxJob.bx, itemName) }) .. "\n" .. Text["State"] .. ": " .. BoxRows.StateText(boxJob))
     local history = BoxRows.History(boxJob, itemName)
     for index, entry in ipairs(history) do
         local row = frame.rows[index]

@@ -1,7 +1,7 @@
 local addonName, addon = ...
 
 -- Lockboxes a rogue opens with Pick Lock, by item id, with the Lockpicking skill each needs. The ids and skills are
--- the classic values; a skill read from the item's own tooltip in the client (Api.LockboxSkill) wins over this list.
+-- the classic values; a skill read from the item's own tooltip in the client (Api.BagLockboxes) wins over this list.
 -- Pure: no WoW calls.
 
 ---@class LockboxesModule

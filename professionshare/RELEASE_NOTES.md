@@ -1,3 +1,18 @@
+# ProfessionShare 2.7.0
+
+Lockboxes got simpler for rogues. A rogue no longer opens your boxes and sends the loot back: they unlock them and mail
+the boxes back to you, and you open them yourself, so everything inside stays yours from the start.
+
+Rogues find their side under Lockboxes > Unlocking. Every mail of boxes sent to you is listed with its boxes (grey
+ones are still locked), and each mail has its own button: Unlock picks the lock of the next box (one click per box),
+then Create mail puts the unlocked boxes into a mail back to their owner, then Send. At the mailbox the mail back is
+usually filled for you as soon as the last box is unlocked. Boxes you unlock by hand count too.
+
+When you send lockboxes, the rogue is now picked from a list instead of clicking through names one by one.
+
+Updating is recommended for rogues and everyone who sends them lockboxes. Players still on 2.6.0 keep working with
+you; they just see the rogue's progress as "Opening".
+
 # ProfessionShare 2.6.0
 
 Lockboxes can now go to a guild rogue straight from the mailbox. The panel next to the mailbox has two new tabs on its

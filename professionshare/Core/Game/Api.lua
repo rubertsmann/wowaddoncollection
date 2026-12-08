@@ -1610,31 +1610,3 @@ function Api.FreeBagSlots()
     end
     return free
 end
-
--- my money in copper
----@return integer
-function Api.Money() return tonumber(type(GetMoney) == "function" and tryCall("GetMoney", GetMoney)) or 0 end
-
----@class LootContents
----@field items table<integer, integer> itemID -> count in the loot window
----@field fromWorld boolean a slot comes from a creature or an object (not a container from the bags)
-
--- What the open loot window holds; money is not read here (BoxOpener measures it with GetMoney).
----@return LootContents
-function Api.LootContents()
-    local contents = { items = {}, fromWorld = false }
-    if type(GetNumLootItems) ~= "function" then return contents end
-    for slot = 1, math.min(tryCall("GetNumLootItems", GetNumLootItems) or 0, 50) do
-        local link = type(GetLootSlotLink) == "function" and tryCall("GetLootSlotLink", GetLootSlotLink, slot)
-        local itemID = type(link) == "string" and tonumber(link:match("item:(%d+)"))
-        if itemID then
-            local _, _, quantity = tryCall("GetLootSlotInfo", GetLootSlotInfo, slot)
-            contents.items[itemID] = (contents.items[itemID] or 0) + math.max(1, tonumber(quantity) or 1)
-        end
-        local guid = type(GetLootSourceInfo) == "function" and tryCall("GetLootSourceInfo", GetLootSourceInfo, slot)
-        if type(guid) == "string" and (guid:find("^Creature") or guid:find("^GameObject") or guid:find("^Vehicle")) then
-            contents.fromWorld = true
-        end
-    end
-    return contents
-end

@@ -47,10 +47,10 @@ end
 ---@return string
 function BoxRows.StateText(job)
     local Text = addon.Text
-    local state, opened, total = addon.BoxJobs.State(job)
-    if state == "opening" then return addon.Locale.Format(Text["Opening {opened}/{total}"], { opened = opened, total = total }) end
-    local labels = { sent = Text["Sent"], taken = Text["Taken by the rogue"], opened = Text["All opened, return mail next"],
-        unopened = Text["Coming back unopened"], returned = Text["Returned"], done = Text["Done"], cancelled = Text["Cancelled"] }
+    local state, unlocked, total = addon.BoxJobs.State(job)
+    if state == "unlocking" then return addon.Locale.Format(Text["Unlocking {unlocked}/{total}"], { unlocked = unlocked, total = total }) end
+    local labels = { sent = Text["Sent"], taken = Text["Taken by the rogue"], unlocked = Text["All unlocked, return mail next"],
+        unopened = Text["Coming back, not all unlocked"], returned = Text["Returned"], done = Text["Done"], cancelled = Text["Cancelled"] }
     return labels[state] or state
 end
 
@@ -69,8 +69,23 @@ function BoxRows.Slots(items, isFlat)
     return slots
 end
 
--- what comes back once the rogue is done: these states show the loot (and, for unopened, the boxes) instead of the boxes
-local COMING_BACK = { opened = true, unopened = true, returned = true, done = true }
+-- The job's boxes as slots in item id order, each kind split into the unlocked ones and those still locked
+-- (`locked` set): { itemID, count, locked }.
+---@param job BoxJob
+---@return { itemID: integer, count: integer, locked: boolean }[]
+function BoxRows.BoxSlots(job)
+    local lockedLeft = addon.BoxJobs.Remaining(job)
+    local slots = {}
+    for _, slot in ipairs(BoxRows.Slots(job.bx, true)) do
+        local locked = math.min(lockedLeft[slot.itemID] or 0, slot.count)
+        if slot.count > locked then slots[#slots + 1] = { itemID = slot.itemID, count = slot.count - locked, locked = false } end
+        if locked > 0 then slots[#slots + 1] = { itemID = slot.itemID, count = locked, locked = true } end
+    end
+    return slots
+end
+
+-- once the rogue is done the boxes travel back to the sender
+local COMING_BACK = { unlocked = true, unopened = true, returned = true, done = true }
 
 ---@class BoxJobRow
 ---@field id string
@@ -81,10 +96,9 @@ local COMING_BACK = { opened = true, unopened = true, returned = true, done = tr
 ---@field closed boolean
 ---@field noProgress boolean the sender's flag: nothing happened for NO_PROGRESS_DAYS while boxes wait
 ---@field canCancel boolean the sender may cancel (no progress, still waiting)
----@field canReturnUnopened boolean the rogue may send back the boxes not opened yet
----@field direction "in"|"out" what moves, seen from me: the boxes to the rogue, then the loot back to the sender
----@field slots { itemID: integer, count: integer }[] the boxes on the way out, or what comes back
----@field copper integer the copper found (0 while nothing comes back)
+---@field canReturnUnopened boolean the rogue may send the boxes back before all are unlocked
+---@field direction "in"|"out" which way the boxes move, seen from me: to the rogue, then back to the sender
+---@field slots { itemID: integer, count: integer, locked: boolean }[] the job's boxes, unlocked and still locked
 
 -- One row per job I take part in, in BoxJobs:List order.
 ---@param jobs BoxJob[]
@@ -97,17 +111,12 @@ function BoxRows.Build(jobs, me, now, itemName)
     for _, job in ipairs(jobs or {}) do
         local isSender = job.s == me
         local state = BoxJobs.State(job)
-        local waiting = state == "sent" or state == "taken" or state == "opening"
+        local waiting = state == "sent" or state == "taken" or state == "unlocking"
         local noProgress = isSender and BoxJobs.TimedOut(job, now, BoxRows.NO_PROGRESS_DAYS)
         local isComingBack = COMING_BACK[state] == true
-        local slots, copper = BoxRows.Slots(job.bx, true), 0
-        if isComingBack then
-            local items, found = BoxJobs.ReturnPlan(job, state == "unopened")
-            slots, copper = BoxRows.Slots(items, false), found or 0
-        end
         local isOutgoing = (isSender and not isComingBack) or (not isSender and isComingBack)
         rows[#rows + 1] = { id = job.id, isSender = isSender, other = isSender and job.r or job.s,
-            direction = isOutgoing and "out" or "in", slots = slots, copper = copper,
+            direction = isOutgoing and "out" or "in", slots = BoxRows.BoxSlots(job),
             stateText = BoxRows.StateText(job), boxesText = BoxRows.ItemsText(job.bx, itemName),
             closed = BoxJobs.IsClosed(job), noProgress = noProgress, canCancel = isSender and noProgress,
             canReturnUnopened = (not isSender) and waiting and next(BoxJobs.Remaining(job)) ~= nil and state ~= "sent" }
@@ -115,28 +124,53 @@ function BoxRows.Build(jobs, me, now, itemName)
     return rows
 end
 
+---@class BoxRogueAction
+---@field kind "unlock"|"fill"|"filling"|"send"
+---@field left? integer boxes still locked (unlock)
+
+-- The one action a job row offers me as its rogue: Unlock while a taken mail's boxes are locked, then Create mail
+-- (fill the return mail), then Send. `returnMail` is the job's queued return mail (nil: not planned), `form` what the
+-- Send Mail form holds of it. nil when there is nothing to do (boxes still in the mailbox, return mail sent, closed).
+---@param job BoxJob
+---@param returnMail MailJob|nil
+---@param form "ready"|"filling"|nil
+---@return BoxRogueAction|nil
+function BoxRows.RogueAction(job, returnMail, form)
+    local state = addon.BoxJobs.State(job)
+    if state == "taken" or state == "unlocking" then return { kind = "unlock", left = addon.BoxJobs.LockedCount(job) } end
+    if (state ~= "unlocked" and state ~= "unopened") or not returnMail or returnMail.closed then return nil end
+    if form == "ready" then return { kind = "send" } end
+    if form == "filling" then return { kind = "filling" } end
+    return { kind = "fill" }
+end
+
 ---@class BoxHistoryRow
 ---@field who string
 ---@field t integer
 ---@field text string
 
--- The job's history, oldest first: every event and every opened box (box name, items, copper).
+-- The job's history, oldest first: every event and every unlocked box (a box opened by a client before 2.7.0 with
+-- its items and copper).
 ---@param job BoxJob
 ---@param itemName fun(itemID: integer): string|nil
 ---@return BoxHistoryRow[]
 function BoxRows.History(job, itemName)
     local Text, Format = addon.Text, addon.Locale.Format
     local labels = { sent = Text["sent the lockboxes"], taken = Text["took the lockboxes out of the mail"],
-        unopened = Text["sends the unopened lockboxes back"], returned = Text["sent the contents back"],
+        unopened = Text["sends the lockboxes back, not all unlocked"], returned = Text["sent the lockboxes back"],
         done = Text["took the return mail"], cancel = Text["cancelled the job"] }
     local rows = {}
     for _, event in ipairs(job.ev or {}) do rows[#rows + 1] = { who = event.b, t = event.t, text = labels[event.k] or event.k } end
     for _, loot in ipairs(job.lt or {}) do
-        local held = BoxRows.ItemsText(loot.i, itemName)
-        if loot.c then held = (held ~= "" and (held .. ", ") or "") .. BoxRows.MoneyText(loot.c) end
-        if held == "" then held = Text["nothing"] end
-        rows[#rows + 1] = { who = loot.b, t = loot.t,
-            text = Format(Text["opened {box}: {contents}"], { box = nameOf(loot.x, itemName), contents = held }) }
+        local text
+        if loot.i or loot.c then
+            local held = BoxRows.ItemsText(loot.i, itemName)
+            if loot.c then held = (held ~= "" and (held .. ", ") or "") .. BoxRows.MoneyText(loot.c) end
+            text = Format(Text["opened {box}: {contents}"], { box = nameOf(loot.x, itemName), contents = held })
+        else
+            text = Format(Text["unlocked {box}"], { box = nameOf(loot.x, itemName) })
+        end
+        rows[#rows + 1] = { who = loot.b, t = loot.t, text = text }
     end
     table.sort(rows, function(left, right)
         if left.t ~= right.t then return left.t < right.t end
@@ -146,9 +180,9 @@ function BoxRows.History(job, itemName)
 end
 
 -- what still waits for me as the rogue: boxes in the mail or the bags, or a return mail to send
-local ROGUE_TODO = { sent = true, taken = true, opening = true, opened = true, unopened = true }
+local ROGUE_TODO = { sent = true, taken = true, unlocking = true, unlocked = true, unopened = true }
 
--- The rogue's notification count: my jobs as the rogue that wait for me (boxes to take or open, a return to send).
+-- The rogue's notification count: my jobs as the rogue that wait for me (boxes to take or unlock, a return to send).
 ---@param jobs BoxJob[]
 ---@param me string
 ---@return integer

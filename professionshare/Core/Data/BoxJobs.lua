@@ -1,10 +1,11 @@
 local addonName, addon = ...
 
--- Lockbox jobs: lockboxes one member mailed to a guild rogue, as a merge-able record like an order (message arrival
--- order never matters). The fixed part (id, sender, rogue, created, boxes) is set by the id; the history (ev) and the
--- loot of each opened box (lt) are lists that merge as unions. Each entry kind has one author: the sender writes
--- sent, done and cancel; the rogue writes taken, unopened, returned and every loot entry. An entry by anyone else is
--- dropped on read. The field names are the wire and saved-data format and stay as they are.
+-- Lockbox jobs: lockboxes one member mailed to a guild rogue, who unlocks them and mails them back; a merge-able record
+-- like an order (message arrival order never matters). The fixed part (id, sender, rogue, created, boxes) is set by the
+-- id; the history (ev) and the box entries (lt: one per unlocked box) are lists that merge as unions. Each entry kind
+-- has one author: the sender writes sent, done and cancel; the rogue writes taken, unopened, returned and every box
+-- entry. An entry by anyone else is dropped on read. The field names are the wire and saved-data format and stay as
+-- they are (a box entry may still carry `i` and `c`: clients before 2.7.0 opened the boxes and logged what they held).
 -- Pure: no WoW calls.
 
 ---@class BoxEvent
@@ -12,12 +13,13 @@ local addonName, addon = ...
 ---@field b string who
 ---@field t integer server time
 
+-- one box of the job unlocked by the rogue
 ---@class BoxLoot
 ---@field b string the rogue
 ---@field t integer server time
----@field x integer the opened box's item id
----@field i? integer[] flat item list { itemID, count, ... }
----@field c? integer copper
+---@field x integer the box's item id
+---@field i? integer[] what the opened box held { itemID, count, ... } (written by clients before 2.7.0 only)
+---@field c? integer copper the opened box held (clients before 2.7.0 only)
 
 ---@class BoxJob
 ---@field id string "Sender-Realm:createdAt:random"
@@ -28,7 +30,7 @@ local addonName, addon = ...
 ---@field ev? BoxEvent[] oldest first
 ---@field lt? BoxLoot[] oldest first
 
----@alias BoxJobState "sent"|"taken"|"opening"|"opened"|"unopened"|"returned"|"done"|"cancelled"
+---@alias BoxJobState "sent"|"taken"|"unlocking"|"unlocked"|"unopened"|"returned"|"done"|"cancelled"
 
 ---@class BoxJobBoard
 ---@field db table<string, BoxJob>
@@ -174,7 +176,7 @@ local function readEvents(list, job)
     return normalize(clean, eventKey, MAXIMUM_EVENTS), dropped
 end
 
--- Allow-list copy of the loot list: entries by the rogue, for a box the job holds, with bounded items and copper.
+-- Allow-list copy of the box entries: by the rogue, for a box the job holds; items and copper (older clients) bounded.
 ---@param list any
 ---@param job { s: string, r: string, bx: integer[] }
 ---@return BoxLoot[]|nil
@@ -332,19 +334,16 @@ function BoxJobs:AddEvent(jobID, kind, who)
     return event
 end
 
--- Logs one opened box by the rogue: what it held (`items` = { [itemID] = count }) and its copper. nil when the job is
--- unknown, `who` is not its rogue, or the job holds no such box.
+-- Logs one box of the job unlocked by the rogue. nil when the job is unknown, `who` is not its rogue, or the job
+-- holds no such box.
 ---@param jobID string
 ---@param who string
 ---@param boxItemID integer
----@param items table<integer, integer>|nil
----@param copper integer|nil
 ---@return BoxLoot|nil
-function BoxJobs:RecordLoot(jobID, who, boxItemID, items, copper)
+function BoxJobs:RecordUnlock(jobID, who, boxItemID)
     local job = self.db[jobID]
     if not job or job.r ~= who then return nil end
-    local entry = { b = who, t = nextTime(job, who, self.now()), x = boxItemID, i = flatOf(items),
-        c = type(copper) == "number" and copper > 0 and math.floor(copper) or nil }
+    local entry = { b = who, t = nextTime(job, who, self.now()), x = boxItemID }
     local clean = readLoot({ entry }, job)
     if not clean then return nil end
     job.lt = mergeLists(job.lt, clean, lootKey, MAXIMUM_LOOT_ENTRIES)
@@ -365,25 +364,25 @@ local function lastEvent(job, kind)
 end
 BoxJobs.LastEvent = lastEvent
 
--- boxes in the job and boxes opened (logged), each { [itemID] = count }
+-- boxes in the job and boxes unlocked
 ---@param job BoxJob
 ---@return integer total
----@return integer opened
+---@return integer unlocked
 function BoxJobs.Counts(job)
-    local total, opened = 0, 0
+    local total, unlocked = 0, 0
     for index = 2, #job.bx, 2 do total = total + job.bx[index] end
     local boxes = itemMap(job.bx)
-    local openedByItem = {}
+    local unlockedByItem = {}
     for _, loot in ipairs(job.lt or {}) do
-        if (openedByItem[loot.x] or 0) < (boxes[loot.x] or 0) then
-            openedByItem[loot.x] = (openedByItem[loot.x] or 0) + 1
-            opened = opened + 1
+        if (unlockedByItem[loot.x] or 0) < (boxes[loot.x] or 0) then
+            unlockedByItem[loot.x] = (unlockedByItem[loot.x] or 0) + 1
+            unlocked = unlocked + 1
         end
     end
-    return total, opened
+    return total, unlocked
 end
 
--- the boxes not opened yet: { [itemID] = count }
+-- the boxes still locked: { [itemID] = count }
 ---@param job BoxJob
 ---@return table<integer, integer>
 function BoxJobs.Remaining(job)
@@ -395,30 +394,30 @@ function BoxJobs.Remaining(job)
     return remaining
 end
 
--- The job's state: a closing event wins (cancel, then done, then returned, then unopened); else how far the opening
--- got; else whether the rogue took the mail. Returns the state, the boxes opened and the boxes in all.
+-- The job's state: a closing event wins (cancel, then done, then returned, then unopened); else how far the
+-- unlocking got; else whether the rogue took the mail. Returns the state, the boxes unlocked and the boxes in all.
 ---@param job BoxJob
 ---@return BoxJobState state
----@return integer opened
+---@return integer unlocked
 ---@return integer total
 function BoxJobs.State(job)
-    local total, opened = BoxJobs.Counts(job)
+    local total, unlocked = BoxJobs.Counts(job)
     local state
     if lastEvent(job, "cancel") then state = "cancelled"
     elseif lastEvent(job, "done") then state = "done"
     elseif lastEvent(job, "returned") then state = "returned"
     elseif lastEvent(job, "unopened") then state = "unopened"
-    elseif opened >= total then state = "opened"
-    elseif opened > 0 then state = "opening"
+    elseif unlocked >= total then state = "unlocked"
+    elseif unlocked > 0 then state = "unlocking"
     elseif lastEvent(job, "taken") then state = "taken"
     else state = "sent" end
-    return state, opened, total
+    return state, unlocked, total
 end
 
 ---@type table<string, boolean>
 local CLOSED = { cancelled = true, done = true }
 ---@type table<string, boolean>
-local WAITING = { sent = true, taken = true, opening = true }
+local WAITING = { sent = true, taken = true, unlocking = true }
 
 ---@param job BoxJob
 ---@return boolean
@@ -435,7 +434,7 @@ function BoxJobs.LastActivity(job)
     return newest
 end
 
--- Whether the job still waits for boxes to be opened (sent, taken, opening) and nothing happened on it for `days`.
+-- Whether the job still waits for boxes to be unlocked (sent, taken, unlocking) and nothing happened on it for `days`.
 ---@param job BoxJob
 ---@param now integer
 ---@param days integer
@@ -445,43 +444,72 @@ function BoxJobs.TimedOut(job, now, days)
     return now - BoxJobs.LastActivity(job) >= days * SECONDS_PER_DAY
 end
 
--- What the return mail carries: the summed loot of the job's entries and, with `withUnopened`, the boxes not opened
--- yet; and the summed copper (an addon cannot attach money: the rogue sends it by hand).
+-- What the return mail carries: the job's boxes, unlocked or not ({ [itemID] = count }).
 ---@param job BoxJob
----@param withUnopened boolean
----@return table<integer, integer> items
----@return integer copper
-function BoxJobs.ReturnPlan(job, withUnopened)
-    local items, copper = {}, 0
-    for _, loot in ipairs(job.lt or {}) do
-        for itemID, count in pairs(itemMap(loot.i)) do items[itemID] = (items[itemID] or 0) + count end
-        copper = copper + (loot.c or 0)
-    end
-    if withUnopened then
-        for itemID, count in pairs(BoxJobs.Remaining(job)) do items[itemID] = (items[itemID] or 0) + count end
-    end
-    return items, copper
-end
+---@return table<integer, integer>
+function BoxJobs.ReturnPlan(job) return itemMap(job.bx) end
 
--- The job the loot of one opened box of `boxItemID` belongs to: among my (the rogue's) jobs that I took and still
--- open, the one I took first that has such a box left unopened. nil when none.
+-- the states in which the job's boxes are in the rogue's bags
+---@type table<string, boolean>
+local HELD = { taken = true, unlocking = true, unlocked = true, unopened = true }
+
+-- Whether `job` is mine as the rogue, taken, and still has a box of `boxItemID` locked.
+---@param job BoxJob
 ---@param me string
 ---@param boxItemID integer
+---@return boolean
+local function waitsForBox(job, me, boxItemID)
+    if job.r ~= me or not lastEvent(job, "taken") then return false end
+    local state = BoxJobs.State(job)
+    return (state == "taken" or state == "unlocking") and (BoxJobs.Remaining(job)[boxItemID] or 0) > 0
+end
+
+-- The job one unlocked box of `boxItemID` belongs to: `preferredJobID` (the row the rogue clicked) when it still waits
+-- for such a box, else among my jobs the one I took first that does. nil when none.
+---@param me string
+---@param boxItemID integer
+---@param preferredJobID? string
 ---@return BoxJob|nil
-function BoxJobs:MatchLoot(me, boxItemID)
+function BoxJobs:MatchBox(me, boxItemID, preferredJobID)
+    local preferred = preferredJobID and self.db[preferredJobID]
+    if preferred and waitsForBox(preferred, me, boxItemID) then return preferred end
     local best, bestTaken
     for _, job in pairs(self.db) do
-        if job.r == me then
-            local state = BoxJobs.State(job)
-            local taken = lastEvent(job, "taken")
-            if taken and (state == "taken" or state == "opening") and (BoxJobs.Remaining(job)[boxItemID] or 0) > 0 then
-                if not best or taken.t < bestTaken or (taken.t == bestTaken and job.id < best.id) then
-                    best, bestTaken = job, taken.t
-                end
-            end
+        if waitsForBox(job, me, boxItemID) then
+            local taken = lastEvent(job, "taken").t
+            if not best or taken < bestTaken or (taken == bestTaken and job.id < best.id) then best, bestTaken = job, taken end
         end
     end
     return best
+end
+
+-- Brings my jobs as the rogue up to date with the unlocked boxes in my bags (`unlockedCounts` = { [itemID] = count }):
+-- each unlocked box beyond those already logged on a job whose boxes I hold is logged on `preferredJobID` (the row
+-- whose button cast Pick Lock) or else the job I took first that still waits for one (MatchBox). Boxes unlocked by
+-- hand count alike. Returns the jobs that changed.
+---@param me string
+---@param unlockedCounts table<integer, integer>
+---@param preferredJobID? string
+---@return BoxJob[]
+function BoxJobs:RecordUnlocked(me, unlockedCounts, preferredJobID)
+    local logged = {}
+    for _, job in pairs(self.db) do
+        if job.r == me and HELD[(BoxJobs.State(job))] then
+            local locked = BoxJobs.Remaining(job)
+            for itemID, count in pairs(itemMap(job.bx)) do
+                logged[itemID] = (logged[itemID] or 0) + count - (locked[itemID] or 0)
+            end
+        end
+    end
+    local changed, seen = {}, {}
+    for itemID, count in pairs(unlockedCounts or {}) do
+        for _ = 1, math.min(count - (logged[itemID] or 0), addon.Lockboxes.MAXIMUM_BOXES) do
+            local job = self:MatchBox(me, itemID, preferredJobID)
+            if not job or not self:RecordUnlock(job.id, me, itemID) then break end
+            if not seen[job.id] then seen[job.id] = true; changed[#changed + 1] = job end
+        end
+    end
+    return changed
 end
 
 -- The job and mail kind ("box": the boxes to the rogue, "boxret": the return mail) a mail tag stands for; nil when
@@ -500,7 +528,7 @@ function BoxJobs:FindByTag(tag)
 end
 
 ---@type table<BoxJobState, integer>
-local STATE_RANK = { sent = 1, taken = 2, opening = 3, opened = 4, unopened = 5, returned = 6, done = 7, cancelled = 8 }
+local STATE_RANK = { sent = 1, taken = 2, unlocking = 3, unlocked = 4, unopened = 5, returned = 6, done = 7, cancelled = 8 }
 
 -- The jobs `who` takes part in (nil: all), open ones first by state, newest first; closed ones only with `showClosed`.
 ---@param who string|nil
@@ -522,46 +550,35 @@ function BoxJobs:List(who, showClosed)
     return selected
 end
 
------------------------------------------------------------------- opening boxes (the rogue's client)
+------------------------------------------------------------------ unlocking boxes (the rogue's client)
 
 ---@class BoxStep
----@field kind "pick"|"open"
 ---@field bag integer
 ---@field slot integer
 ---@field itemID integer
 
--- The next step of the rogue's opening button: among the lockboxes in my bags (Api.BagLockboxes, bag order) that a
--- job of mine is waiting for (MatchLoot), an unlocked one is opened first, else the first locked one is picked. nil
--- when no box in the bags belongs to a job.
+-- The next box of a job row's unlock button: the first locked lockbox in my bags (Api.BagLockboxes, bag order) of a
+-- kind the job `jobID` (mine, taken) still has locked. nil when none.
 ---@param bagBoxes { bag: integer, slot: integer, itemID: integer, locked: boolean }[]
 ---@param me string
+---@param jobID string
 ---@return BoxStep|nil
-function BoxJobs:NextStep(bagBoxes, me)
-    local waiting, firstLocked = {}, nil
+function BoxJobs:NextStep(bagBoxes, me, jobID)
+    local job = self.db[jobID]
+    if not job then return nil end
     for _, box in ipairs(bagBoxes or {}) do
-        if waiting[box.itemID] == nil then waiting[box.itemID] = self:MatchLoot(me, box.itemID) ~= nil end
-        if waiting[box.itemID] then
-            if not box.locked then return { kind = "open", bag = box.bag, slot = box.slot, itemID = box.itemID } end
-            firstLocked = firstLocked or box
-        end
+        if box.locked and waitsForBox(job, me, box.itemID) then return { bag = box.bag, slot = box.slot, itemID = box.itemID } end
     end
-    if firstLocked then return { kind = "pick", bag = firstLocked.bag, slot = firstLocked.slot, itemID = firstLocked.itemID } end
     return nil
 end
 
-BoxJobs.ARM_SECONDS = 3
-
--- Whether a loot window is an opened lockbox: a box was used at most ARM_SECONDS before it opened, no loot slot
--- came from a creature or an object, and the bags hold one box of that kind fewer when the window closes.
----@param armed { itemID: integer, at: number, count: integer }|nil the box use (client clock, bag count then)
----@param openedAt number client clock when the loot window opened
----@param fromWorld boolean
----@param countAfter integer the bag count of that box when the window closed
----@return boolean
-function BoxJobs.IsBoxLoot(armed, openedAt, fromWorld, countAfter)
-    if type(armed) ~= "table" or fromWorld then return false end
-    if openedAt < armed.at or openedAt - armed.at > BoxJobs.ARM_SECONDS then return false end
-    return countAfter < armed.count
+-- How many boxes of the job are still locked.
+---@param job BoxJob
+---@return integer
+function BoxJobs.LockedCount(job)
+    local count = 0
+    for _, left in pairs(BoxJobs.Remaining(job)) do count = count + left end
+    return count
 end
 
 ------------------------------------------------------------------ the timeout setting (db.ui, this client only)
@@ -569,7 +586,7 @@ end
 BoxJobs.TIMEOUT_MODES = { "off", "recommend", "auto" }
 BoxJobs.DEFAULT_TIMEOUT_DAYS = 7
 
--- What to do with jobs whose boxes stay unopened: "off" (only the sender's "no progress" flag), "recommend" (a send
+-- What to do with jobs whose boxes stay locked: "off" (only the sender's "no progress" flag), "recommend" (a send
 -- back row at the rogue's mailbox, the default) or "auto" (the return mail is planned by itself); and after how many
 -- days (1..30, default 7).
 ---@param ui table|nil db.ui

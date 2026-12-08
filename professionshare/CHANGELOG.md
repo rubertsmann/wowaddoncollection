@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.7.0 (2026-12-08, protocol 3.3, schema 10, LibGuildSync MINOR 10)
+- **Lockboxes: unlock and send back** (feature 089; protocol 3.3 and schema 10 unchanged): the rogue no longer opens the
+  boxes and takes out the loot. Lockboxes > Unlocking (was Opening) lists every mail of boxes with its boxes (grey =
+  still locked) and one button per mail: **Unlock (n)** picks the lock of the mail's next box, then **Create mail**
+  fills the mail back with the boxes (at the mailbox usually by itself, unlocked boxes first), then **Send**. Boxes
+  picked by hand count too. The sender opens the boxes. The loot and gold reading is
+  gone. A sender on 2.6.0 sees the rogue's progress as "Opening k/n".
+- Lockboxes > Sending: the rogue is picked from a dropdown of all guild rogues instead of a button that cycles through
+  them.
+
 ## 2.6.0 (2026-12-07, protocol 3.3, schema 10, LibGuildSync MINOR 10)
 - **Lockboxes to rogues** (feature 084; protocol 3.3 additive, schema 10): the mailbox panel has side tabs, Order mails
   and Lockboxes. Lockboxes > Sending shows the lockboxes in your bags as icons (click to include, up to 12), a guild

@@ -80,3 +80,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: released as 2.6.0 on the user's request with the in-game checklist still open (status stays verifying)
 - Evidence: user message "move the notification checkbox to the seettings appart from that everything looks fine - cleanup commit release push"; `luajit tests/run.lua` -> 609 passed, 0 failed
 - Next: user runs the in-game checklist in verify.md on 2.6.0 (rogue with Pick Lock for steps 1 and 5)
+
+## 2026-12-08 23:22 | NOTE | Opening and loot logging replaced by 089
+- Did: the rogue's side (R7 Open step, R8 loot entries, R9 loot return mail, BoxOpener) is replaced by feature 089: the rogue only unlocks the boxes and mails them back
+- Result: R7-R9 rows of this verify.md no longer apply; checks continue in 089's verify.md
+- Evidence: features/089-lockboxes-unlock-and-send-back/spec.md
+- Next: run the remaining 084 rows (sending, auto-take, timeout) together with 089's checklist

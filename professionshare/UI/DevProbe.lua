@@ -725,8 +725,8 @@ function DevProbe.RemoveFakeBoxJobs(fakeNames)
 end
 
 -- A fake rogue (Lockpicking from arguments[1], default 300), and a lockbox job between me and them. As a rogue myself
--- the job comes from a fake sender to me, taken, for the lockboxes in my bags (or Iron Lockboxes): opening one of them
--- logs it on this job. Otherwise I sent boxes to the fake rogue, who opened one. Local only: not sent to the guild.
+-- the job comes from a fake sender to me, taken, for the lockboxes in my bags (or Iron Lockboxes): unlocking one of
+-- them logs it on this job. Otherwise I sent boxes to the fake rogue, who unlocked one. Local only: not sent to the guild.
 ---@param arguments integer[]
 ---@return table result
 function DevProbe.AddFakeBoxJob(arguments)
@@ -746,7 +746,7 @@ function DevProbe.AddFakeBoxJob(arguments)
         job = addon.boxJobs:Create(myName, rogueName, boxes)
         if job then
             addon.boxJobs:AddEvent(job.id, "taken", rogueName)
-            addon.boxJobs:RecordLoot(job.id, rogueName, job.bx[1], { [858] = 1 }, 1234)
+            addon.boxJobs:RecordUnlock(job.id, rogueName, job.bx[1])
         end
     end
     addon.Events.Fire("DATA_CHANGED", "chars"); addon.Events.Fire("DATA_CHANGED", "boxes")
@@ -755,10 +755,10 @@ function DevProbe.AddFakeBoxJob(arguments)
     return recordCheck("box", { ok = job ~= nil, job = job and job.id })
 end
 
--- Without a rogue who can open lockboxes: the items given (containers that open without a key, such as clams or
--- pouches) count as lockboxes for this session, and a job from a fake sender to me (any class), taken, waits for those
--- in my bags. Opening one (right-click, or the panel's Open button on a rogue) runs the real loot logging, and after the
--- last one the mailbox panel plans the return mail. Pick Lock itself is not covered. Local only.
+-- Without a rogue who can pick locks: the items given (containers without a lock, such as clams or pouches) count as
+-- lockboxes for this session, and a job from a fake sender to me (any class), taken, waits for those in my bags. They
+-- show no "Locked" line, so the unlock check logs them as unlocked at once and the return mail is planned (and filled
+-- at an open mailbox). Pick Lock itself is not covered. Local only.
 ---@param arguments integer[] item ids
 ---@return table result
 function DevProbe.AddFakeBoxTest(arguments)
@@ -782,23 +782,22 @@ function DevProbe.AddFakeBoxTest(arguments)
     local job = addon.boxJobs:Create(fakeMember("Sender"), myName, boxes)
     if job then addon.boxJobs:AddEvent(job.id, "taken", myName) end
     addon.Events.Fire("DATA_CHANGED", "boxes")
-    addon.Print(("fake boxtest: %s count as lockboxes until /reload; a job from a fake sender waits for them. Open them (right-click, or the panel's Open button on a rogue at a mailbox), then /ps boxes. /psd fake remove deletes the job.")
+    if job and addon.BoxUnlocker then addon.BoxUnlocker.Check() end
+    addon.Print(("fake boxtest: %s count as unlocked lockboxes until /reload, on a job from a fake sender. At a mailbox the return mail is filled; /ps boxes shows the history. /psd fake remove deletes the job.")
         :format(job and addon.BoxRows.ItemsText(job.bx, addon.Api.ItemName) or "nothing"))
     return recordCheck("boxtest", { ok = job ~= nil, job = job and job.id })
 end
 
 -- What this client tells an addon about lockboxes: the Lockpicking skill line, the Pick Lock spell, every lockbox in
--- the bags with its tooltip requirement and LOCKED line, the bag space and the loot API.
+-- the bags with its tooltip requirement and LOCKED line, the bag space and the mail API.
 ---@return table result
 function DevProbe.BoxProbe()
     local Api = addon.Api
     local result = { ok = true, skill = Api.LockpickingSkill(), pickLock = Api.PickLockName(), freeSlots = Api.FreeBagSlots(),
         boxes = {}, api = {} }
-    for _, name in ipairs({ "GetSkillLineInfo", "GetNumSkillLines", "GetLootSlotInfo", "GetLootSlotLink", "GetLootSlotType",
-        "GetLootSourceInfo", "TakeInboxItem", "AutoLootMailItem", "UseContainerItem", "GetMoney" }) do
+    for _, name in ipairs({ "GetSkillLineInfo", "GetNumSkillLines", "TakeInboxItem", "AutoLootMailItem" }) do
         result.api[name] = type(rawget(_G, name)) == "function"
     end
-    result.api.containerUse = C_Container ~= nil and type(C_Container.UseContainerItem) == "function"
     addon.Print(("box probe: Lockpicking %s, Pick Lock %s, %d free bag slots"):format(tostring(result.skill),
         tostring(result.pickLock), result.freeSlots))
     for _, box in ipairs(Api.BagLockboxes()) do
@@ -1640,8 +1639,8 @@ DevProbe.ENTRIES = {
     { key = "items", section = "Probes", label = "Item probe (catalog)", run = function(arguments) DevProbe.Run(arguments) end },
     { key = "mail", section = "Probes", label = "Mail API check (more: /psd mailprobe)", run = function() addon.MailProbe.CheckApi() end },
     { key = "box", section = "Members", label = "Lockbox job with a fake rogue or sender (n = their Lockpicking)", run = function(arguments) DevProbe.AddFakeBoxJob(arguments) end },
-    { key = "boxtest", section = "Members", label = "Open containers as test lockboxes, no rogue needed (n = item ids)", run = function(arguments) DevProbe.AddFakeBoxTest(arguments) end },
-    { key = "boxprobe", section = "Probes", label = "Lockboxes: skill line, Pick Lock, boxes in the bags, loot API", run = function() DevProbe.BoxProbe() end },
+    { key = "boxtest", section = "Members", label = "Containers as unlocked test lockboxes, no rogue needed (n = item ids)", run = function(arguments) DevProbe.AddFakeBoxTest(arguments) end },
+    { key = "boxprobe", section = "Probes", label = "Lockboxes: skill line, Pick Lock, boxes in the bags, mail API", run = function() DevProbe.BoxProbe() end },
     { key = "remove", section = "Cleanup", label = "Remove all fake data", run = function() DevProbe.RemoveFakeData() end },
 }
 for _, setup in ipairs(DevProbe.SETUPS) do

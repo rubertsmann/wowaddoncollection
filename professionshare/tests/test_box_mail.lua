@@ -70,52 +70,51 @@ return {
         harness.equal(addon.MailQueue.AdoptBoxPickup(boxes, { tag = "~Sam-R", sender = "Sam-R", items = { [2589] = 1 } }, "Rog-R"), nil)
     end,
 
-    ["box mail: a job with every box opened gets its return mail with the loot"] = function(harness)
+    ["box mail: a job with every box unlocked gets its return mail with the boxes"] = function(harness)
         local addon, boxes, queue = setup(harness)
         local job = boxes:Create("Sam-R", "Rog-R", { [4634] = 2 })
         boxes:AddEvent(job.id, "taken", "Rog-R")
-        boxes:RecordLoot(job.id, "Rog-R", 4634, { [858] = 1 }, 50)
-        harness.equal((queue:SyncBoxes(boxes, "Rog-R", "recommend", 7, harness.clock, "Lockboxes")), false, "one box still closed")
-        boxes:RecordLoot(job.id, "Rog-R", 4634, { [858] = 2, [2589] = 1 }, 25)
+        boxes:RecordUnlock(job.id, "Rog-R", 4634)
+        harness.equal((queue:SyncBoxes(boxes, "Rog-R", "recommend", 7, harness.clock, "Lockboxes")), false, "one box still locked")
+        boxes:RecordUnlock(job.id, "Rog-R", 4634)
         local changed, gaveUp = queue:SyncBoxes(boxes, "Rog-R", "recommend", 7, harness.clock, "Lockboxes")
         harness.truthy(changed); harness.equal(#gaveUp, 0)
         local returnJob = queue:Get(job.id .. ":boxret")
-        harness.equal(returnJob.recipient, "Sam-R"); harness.equal(returnJob.items[858], 3); harness.equal(returnJob.items[2589], 1)
-        harness.equal(returnJob.items[4634], nil)
+        harness.equal(returnJob.recipient, "Sam-R"); harness.equal(returnJob.items[4634], 2); harness.equal(returnJob.qty, 2)
         harness.equal((queue:SyncBoxes(boxes, "Rog-R", "recommend", 7, harness.clock, "Lockboxes")), false, "planned once")
     end,
 
-    ["box mail: returning unopened boxes plans them with the loot so far"] = function(harness)
+    ["box mail: giving up plans every box of the job, the unlocked and the locked ones"] = function(harness)
         local addon, boxes, queue = setup(harness)
         local job = boxes:Create("Sam-R", "Rog-R", { [4634] = 1, [4638] = 1 })
         boxes:AddEvent(job.id, "taken", "Rog-R")
-        boxes:RecordLoot(job.id, "Rog-R", 4634, { [858] = 1 }, 10)
+        boxes:RecordUnlock(job.id, "Rog-R", 4634)
         boxes:AddEvent(job.id, "unopened", "Rog-R")
         queue:SyncBoxes(boxes, "Rog-R", "off", 7, harness.clock, "Lockboxes")
         local returnJob = queue:Get(job.id .. ":boxret")
-        harness.equal(returnJob.items[4638], 1); harness.equal(returnJob.items[858], 1)
+        harness.equal(returnJob.items[4638], 1); harness.equal(returnJob.items[4634], 1)
     end,
 
-    ["box mail: timeout: recommend lists the job, auto plans the return and reports it given up, off does neither"] = function(harness)
+    ["box mail: timeout: auto plans the return and reports it given up, off does neither"] = function(harness)
         local addon, boxes, queue = setup(harness)
         local job = boxes:Create("Sam-R", "Rog-R", { [4634] = 1 })
         boxes:AddEvent(job.id, "taken", "Rog-R")
         local later = harness.clock + 7 * DAY
-        harness.equal(#queue:TimedOutBoxJobs(boxes, "Rog-R", 7, later - 1), 0)
-        harness.equal(#queue:TimedOutBoxJobs(boxes, "Rog-R", 7, later), 1)
+        harness.equal(addon.BoxJobs.TimedOut(job, later - 1, 7), false)
+        harness.equal(addon.BoxJobs.TimedOut(job, later, 7), true)
         harness.equal((queue:SyncBoxes(boxes, "Rog-R", "recommend", 7, later, "Lockboxes")), false)
         harness.equal((queue:SyncBoxes(boxes, "Rog-R", "off", 7, later, "Lockboxes")), false)
         local changed, gaveUp = queue:SyncBoxes(boxes, "Rog-R", "auto", 7, later, "Lockboxes")
         harness.truthy(changed); harness.equal(gaveUp[1], job.id)
         harness.equal(queue:Get(job.id .. ":boxret").items[4634], 1)
-        harness.equal(#queue:TimedOutBoxJobs(boxes, "Rog-R", 7, later), 0, "a planned return is not offered again")
+        harness.equal((queue:SyncBoxes(boxes, "Rog-R", "auto", 7, later, "Lockboxes")), false, "planned once")
     end,
 
     ["box mail: a sent return mail leaves the queue once its job is done"] = function(harness)
         local addon, boxes, queue = setup(harness)
         local job = boxes:Create("Sam-R", "Rog-R", { [4634] = 1 })
         boxes:AddEvent(job.id, "taken", "Rog-R")
-        boxes:RecordLoot(job.id, "Rog-R", 4634, { [858] = 1 })
+        boxes:RecordUnlock(job.id, "Rog-R", 4634)
         queue:SyncBoxes(boxes, "Rog-R", "recommend", 7, harness.clock, "Lockboxes")
         queue:Close(job.id .. ":boxret", "sent")
         boxes:AddEvent(job.id, "returned", "Rog-R")
@@ -138,5 +137,16 @@ return {
         mode, days = addon.BoxJobs.TimeoutSetting(ui)
         harness.equal(mode, "auto"); harness.equal(days, 3)
         harness.equal((addon.BoxJobs.TimeoutSetting({ boxTimeoutMode = "x", boxTimeoutDays = 0 })), "recommend")
+    end,
+
+    ["box mail: a return mail attaches unlocked boxes before locked ones of the same kind"] = function(harness)
+        local addon = harness.addon()
+        local job = { items = { [4634] = 1 } }
+        local stacks = { { bag = 0, slot = 1, itemID = 4634, count = 1, sealed = true },
+            { bag = 2, slot = 5, itemID = 4634, count = 1 } }
+        local plan = addon.MailQueue.Plan(job, stacks, 4, 12)
+        harness.equal(#plan.actions, 1); harness.equal(plan.actions[1].bag, 2); harness.equal(plan.actions[1].slot, 5)
+        plan = addon.MailQueue.Plan({ items = { [4634] = 2 } }, stacks, 4, 12)
+        harness.equal(#plan.actions, 2); harness.equal(plan.actions[2].bag, 0)
     end,
 }

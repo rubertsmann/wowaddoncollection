@@ -393,6 +393,7 @@ function onGameEvent.MAIL_SHOW(...)
     mailboxOpened(...)
     if addon.MailSender then addon.MailSender.OnMailShow() end
     if addon.MailReceiver then addon.MailReceiver.OnMailShow() end
+    if addon.BoxUnlocker then addon.BoxUnlocker.OnMailShow() end
 end
 function onGameEvent.MAIL_CLOSED(...)
     mailboxClosed(...)
@@ -402,9 +403,6 @@ end
 if addon.MailReceiver then addon.MailReceiver.Register() end
 if addon.MailSender then
     addon.MailSender.Register(function(gameEvent, handler) onGameEvent[gameEvent] = handler end)
-end
-if addon.BoxOpener then
-    addon.BoxOpener.Register(function(gameEvent, handler) onGameEvent[gameEvent] = handler end)
 end
 function onGameEvent.PLAYERBANKSLOTS_CHANGED() scheduleItemScan(1.5) end
 function onGameEvent.PLAYERBANKBAGSLOTS_CHANGED() scheduleItemScan(1.5) end
@@ -426,6 +424,7 @@ function onGameEvent.BAG_UPDATE_COOLDOWN() scheduleCooldownRead(2) end
 function onGameEvent.UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
     if unit ~= "player" then return end
     if type(spellID) == "number" and GetTime then lastPlayerCast = { spellID = spellID, at = GetTime() } end
+    if addon.BoxUnlocker then addon.BoxUnlocker.OnSpellCast(unit, nil, spellID) end
     local group = addon.CraftCooldowns.GroupOfCast(spellID)
     if group then
         addon.Log.Information("events.cooldownCast", "a timegated craft was cast", { group = group.key, spellID = spellID })

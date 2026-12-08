@@ -56,11 +56,11 @@ return {
         pump(bus)
         harness.truthy(rog.boxJobs:Get(job.id)); harness.equal(rog.changes.boxes, 1)
         rog.boxJobs:AddEvent(job.id, "taken", "Rog-R")
-        rog.boxJobs:RecordLoot(job.id, "Rog-R", 4634, { [858] = 1 }, 40)
+        rog.boxJobs:RecordUnlock(job.id, "Rog-R", 4634)
         rog.sync:BroadcastBoxJob(rog.boxJobs:Get(job.id))
         pump(bus)
         local state, opened = sam.addon.BoxJobs.State(sam.boxJobs:Get(job.id))
-        harness.equal(state, "opening"); harness.equal(opened, 1)
+        harness.equal(state, "unlocking"); harness.equal(opened, 1)
     end,
 
     ["box sync: a member who missed changes gets them after its HELLO (bdig -> BPUSH)"] = function(harness)

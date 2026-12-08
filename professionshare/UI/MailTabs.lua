@@ -25,7 +25,7 @@ local function views()
         { key = "orders", icon = "Interface\\Icons\\INV_Letter_15", title = Text["Order mails"],
           body = Text["The mails your orders need."] },
         { key = "boxes", itemIcon = 4632, icon = "Interface\\Icons\\INV_Box_01", title = Text["Lockboxes"],
-          body = Text["Send lockboxes to a guild rogue, open them, and follow your lockbox jobs."] },
+          body = Text["Send lockboxes to a guild rogue to unlock, unlock them, and follow your lockbox jobs."] },
     }
 end
 

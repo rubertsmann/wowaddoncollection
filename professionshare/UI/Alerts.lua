@@ -540,18 +540,18 @@ local function buildOptionsPanel()
     addCheck(Text["Take lockbox mails out by themselves (rogues)"],
         function() local settings = interfaceSettings(); return not (settings and settings.boxAutoTake == false) end,
         function(value) local settings = interfaceSettings(); if settings then if value then settings.boxAutoTake = nil else settings.boxAutoTake = false end end end,
-        Text["On: at the mailbox, lockboxes a guild mate sent you for opening go into your bags one by one, while a bag slot is free."])
+        Text["On: at the mailbox, lockboxes a guild mate sent you to unlock go into your bags one by one, while a bag slot is free."])
     addCheck(Text["Notify me: count on the tabs"],
         function() return addon.BoxRows.NotifyOn(interfaceSettings()) end,
         function(value) local settings = interfaceSettings(); if settings then addon.BoxRows.SetNotify(settings, value) end end,
-        Text["On: the Lockboxes tab and the Opening tab show how many lockbox jobs wait for you (boxes to take or open, a return mail to send)."])
+        Text["On: the Lockboxes tab and the Unlocking tab show how many lockbox jobs wait for you (boxes to take or unlock, a return mail to send)."])
     local BoxJobs = addon.BoxJobs
     local timeoutLabels = { off = Text["never"], recommend = Text["offer Send back"], auto = Text["send back by themselves"] }
     local timeoutModeButton = newButton(180, 22); timeoutModeButton:SetPoint("TOPLEFT", 20, nextTop)
     local timeoutDaysButton = newButton(90, 22); timeoutDaysButton:SetPoint("LEFT", timeoutModeButton, "RIGHT", 4, 0)
     local timeoutText = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     timeoutText:SetPoint("LEFT", timeoutDaysButton, "RIGHT", 8, 0); timeoutText:SetWidth(280); timeoutText:SetJustifyH("LEFT")
-    timeoutText:SetText(Text["Lockboxes you did not open in time (rogues)"])
+    timeoutText:SetText(Text["Lockboxes you did not unlock in time (rogues)"])
     local TIMEOUT_DAY_CHOICES = { 3, 5, 7, 10, 14, 30 }
     timeoutModeButton:SetScript("OnClick", function()
         local mode, days = BoxJobs.TimeoutSetting(interfaceSettings())
@@ -565,7 +565,7 @@ local function buildOptionsPanel()
         if settings then BoxJobs.SetTimeout(settings, mode, nextChoice(TIMEOUT_DAY_CHOICES, days)) end
         refreshPanel()
     end)
-    addTooltip(timeoutModeButton, Text["Lockboxes you did not open in time (rogues)"],
+    addTooltip(timeoutModeButton, Text["Lockboxes you did not unlock in time (rogues)"],
         Text["Never: nothing happens. Offer Send back: the lockbox panel offers to send the boxes back. Send back by themselves: the return mail is prepared and the sender is told; you still press Send."])
     refreshers[#refreshers + 1] = function()
         local mode, days = BoxJobs.TimeoutSetting(interfaceSettings())

@@ -42,6 +42,10 @@ read" mode, per-kind switches: offline suite green (523); in-game and two-member
 (607); the in-game and two-member checklist (box ids and skills, Pick Lock on a bag slot, loot reading, auto-take) is
 open in its verify.md.
 
+**2.7.0:** 089 lockboxes: unlock and send back (protocol and schema unchanged): the rogue unlocks the boxes and
+mails them back, no opening or loot logging; offline suite green (614), emulator scenes clean; in-game checks open
+(its verify.md).
+
 **Bugs:** `bugs/INDEX.md` (B003: the cooldowns grid is sometimes confusing; what exactly is open).
 
 Never run: two real members syncing over a full evening (the original soak test).

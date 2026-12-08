@@ -30,8 +30,9 @@ local addonName, addon = ...
 ---@field slot integer
 ---@field itemID integer
 ---@field count integer
----@field locked? boolean
+---@field locked? boolean in use (on the cursor, in a trade)
 ---@field bound? boolean
+---@field sealed? boolean a lockbox still locked: an unlocked box of the same kind is attached first
 
 ---@class MailAction
 ---@field kind "whole"|"split" whole: pick up the stack; split: split `count` into a free bag slot, attach that
@@ -421,9 +422,9 @@ end
 
 ---@alias BoxTimeoutMode "off"|"recommend"|"auto"
 
--- Brings my return mails up to date with my lockbox jobs as the rogue: a job whose boxes are all opened gets its
--- return mail; with `timeoutMode` "auto" a job past `timeoutDays` gets one too (unopened boxes plus the loot so far),
--- and its id is returned in `gaveUp` so the caller writes the `unopened` event. A return mail whose job closed, or is
+-- Brings my return mails up to date with my lockbox jobs as the rogue: a job whose boxes are all unlocked, or that I
+-- gave up on (unopened), gets its return mail with the job's boxes; with `timeoutMode` "auto" a job past `timeoutDays`
+-- gets one too, and its id is returned in `gaveUp` so the caller writes the `unopened` event. A return mail whose job closed, or is
 -- gone, leaves the queue once it is closed itself. Returns whether the queue changed and the job ids given up.
 ---@param boxBoard BoxJobBoard
 ---@param myName string
@@ -450,38 +451,18 @@ function MailQueue:SyncBoxes(boxBoard, myName, timeoutMode, timeoutDays, now, la
     for _, boxJob in ipairs(boxBoard:List(myName, false)) do
         if boxJob.r == myName and not self:Get(boxJob.id .. ":boxret") then
             local state = BoxJobs.State(boxJob)
-            local withUnopened
-            if state == "opened" then withUnopened = false
-            elseif state == "unopened" then withUnopened = true
-            elseif timeoutMode == "auto" and BoxJobs.TimedOut(boxJob, now, timeoutDays) then
-                withUnopened = true
+            local returnsNow = state == "unlocked" or state == "unopened"
+            if not returnsNow and timeoutMode == "auto" and BoxJobs.TimedOut(boxJob, now, timeoutDays) then
+                returnsNow = true
                 gaveUp[#gaveUp + 1] = boxJob.id
             end
-            if withUnopened ~= nil then
-                local returnJob = MailQueue.ReturnMailJob(boxJob, (BoxJobs.ReturnPlan(boxJob, withUnopened)), label)
+            if returnsNow then
+                local returnJob = MailQueue.ReturnMailJob(boxJob, BoxJobs.ReturnPlan(boxJob), label)
                 if returnJob and self:Add(returnJob) then changed = true end
             end
         end
     end
     return changed, gaveUp
-end
-
--- My jobs as the rogue the "Recommend" setting offers to send back: past the timeout, boxes still waiting, no return
--- mail queued yet.
----@param boxBoard BoxJobBoard
----@param myName string
----@param timeoutDays integer
----@param now integer
----@return BoxJob[]
-function MailQueue:TimedOutBoxJobs(boxBoard, myName, timeoutDays, now)
-    local found = {}
-    if not (boxBoard and myName) then return found end
-    for _, boxJob in ipairs(boxBoard:List(myName, false)) do
-        if boxJob.r == myName and not self:Get(boxJob.id .. ":boxret") and addon.BoxJobs.TimedOut(boxJob, now, timeoutDays) then
-            found[#found + 1] = boxJob
-        end
-    end
-    return found
 end
 
 -- A mail of a lockbox job was taken out of my mailbox: the rogue taking the boxes writes `taken` (once), the sender
@@ -718,8 +699,9 @@ local function sortedItemIDs(itemMap)
     return itemIDs
 end
 
--- How to fill one mail for `job` from the bags: whole stacks that fit the remaining need first (biggest first), then
--- the rest split from a bigger stack into a free bag slot. Stops at `attachmentLimit` actions.
+-- How to fill one mail for `job` from the bags: whole stacks that fit the remaining need first (unlocked lockboxes
+-- before locked ones, then biggest first), then the rest split from a bigger stack into a free bag slot. Stops at
+-- `attachmentLimit` actions.
 ---@param job MailJob
 ---@param bagStacks BagStack[]
 ---@param freeBagSlots integer
@@ -741,6 +723,7 @@ function MailQueue.Plan(job, bagStacks, freeBagSlots, attachmentLimit)
             end
         end
         table.sort(usable, function(left, right)
+            if (left.sealed == true) ~= (right.sealed == true) then return right.sealed == true end
             if left.count ~= right.count then return left.count > right.count end
             if left.bag ~= right.bag then return left.bag < right.bag end
             return left.slot < right.slot

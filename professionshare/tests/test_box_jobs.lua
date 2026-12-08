@@ -1,5 +1,5 @@
--- BoxJobs: lockbox jobs (create, events, loot, merge, author checks, state, FIFO loot matching, return plan, timeout,
--- digests, prune) and their place in the store (schema 10, the rogue's Lockpicking skill)
+-- BoxJobs: lockbox jobs (create, events, unlocked boxes, merge, author checks, state, FIFO box matching, unlock
+-- reconciling with the bags, return plan, timeout, digests, prune) and their place in the store (schema 10, the rogue's Lockpicking skill)
 
 local DAY = 86400
 
@@ -24,7 +24,7 @@ local function copy(value)
 end
 
 return {
-    ["box jobs: create holds the boxes and a sent event; state goes sent -> taken -> opening -> opened"] = function(harness)
+    ["box jobs: create holds the boxes and a sent event; state goes sent -> taken -> unlocking -> unlocked"] = function(harness)
         local addon, jobs = board(harness)
         local job = jobs:Create("Sam-R", "Rog-R", { [4634] = 2, [4633] = 1 })
         harness.truthy(job)
@@ -33,12 +33,13 @@ return {
         harness.clock = harness.clock + 5
         jobs:AddEvent(job.id, "taken", "Rog-R")
         harness.equal((addon.BoxJobs.State(job)), "taken")
-        jobs:RecordLoot(job.id, "Rog-R", 4634, { [858] = 1 }, 250)
-        local state, opened, total = addon.BoxJobs.State(job)
-        harness.equal(state, "opening"); harness.equal(opened, 1); harness.equal(total, 3)
-        jobs:RecordLoot(job.id, "Rog-R", 4634, nil, 100)
-        jobs:RecordLoot(job.id, "Rog-R", 4633, { [858] = 2 }, nil)
-        harness.equal((addon.BoxJobs.State(job)), "opened")
+        jobs:RecordUnlock(job.id, "Rog-R", 4634)
+        local state, unlocked, total = addon.BoxJobs.State(job)
+        harness.equal(state, "unlocking"); harness.equal(unlocked, 1); harness.equal(total, 3)
+        jobs:RecordUnlock(job.id, "Rog-R", 4634)
+        jobs:RecordUnlock(job.id, "Rog-R", 4633)
+        harness.equal((addon.BoxJobs.State(job)), "unlocked")
+        harness.equal(job.lt[1].i, nil); harness.equal(job.lt[1].c, nil)
     end,
 
     ["box jobs: closing events win: returned, then done; cancel beats everything"] = function(harness)
@@ -54,15 +55,15 @@ return {
         harness.equal((addon.BoxJobs.State(other)), "cancelled")
     end,
 
-    ["box jobs: each event kind has one author; the rogue cannot cancel, the sender cannot log loot"] = function(harness)
+    ["box jobs: each event kind has one author; the rogue cannot cancel, the sender cannot log an unlock"] = function(harness)
         local _, jobs = board(harness)
         local job = jobs:Create("Sam-R", "Rog-R", { [4634] = 1 })
         harness.equal(jobs:AddEvent(job.id, "cancel", "Rog-R"), nil)
         harness.equal(jobs:AddEvent(job.id, "taken", "Sam-R"), nil)
         harness.equal(jobs:AddEvent(job.id, "bogus", "Sam-R"), nil)
-        harness.equal(jobs:RecordLoot(job.id, "Sam-R", 4634, { [858] = 1 }), nil)
-        harness.equal(jobs:RecordLoot(job.id, "Rog-R", 4632, { [858] = 1 }), nil)   -- a box the job does not hold
-        harness.truthy(jobs:RecordLoot(job.id, "Rog-R", 4634, { [858] = 1 }))
+        harness.equal(jobs:RecordUnlock(job.id, "Sam-R", 4634), nil)
+        harness.equal(jobs:RecordUnlock(job.id, "Rog-R", 4632), nil)   -- a box the job does not hold
+        harness.truthy(jobs:RecordUnlock(job.id, "Rog-R", 4634))
     end,
 
     ["box jobs: a forged job keeps only entries by their author (RF3)"] = function(harness)
@@ -98,7 +99,7 @@ return {
         local job = takenJob(harness, a)
         harness.truthy(b:Merge(copy(job))); harness.equal(b:Merge(copy(job)), false)
         harness.clock = harness.clock + 1
-        a:RecordLoot(job.id, "Rog-R", 4634, { [858] = 1 }, 5)
+        a:RecordUnlock(job.id, "Rog-R", 4634)
         b:AddEvent(job.id, "cancel", "Sam-R")
         a:Merge(copy(b:Get(job.id))); b:Merge(copy(a:Get(job.id)))
         harness.equal(a.Version(a:Get(job.id)), b.Version(b:Get(job.id)))
@@ -114,7 +115,7 @@ return {
         harness.equal(jobs:Get(job.id).r, "Rog-R")
     end,
 
-    ["box jobs: two jobs with the same box go FIFO by taken time, opened out of order (RF1)"] = function(harness)
+    ["box jobs: two jobs with the same box go FIFO by taken time, unlocked out of order"] = function(harness)
         local _, jobs = board(harness)
         local first = jobs:Create("Sam-R", "Rog-R", { [4634] = 1 })
         local second = jobs:Create("Ann-R", "Rog-R", { [4634] = 2 })
@@ -122,23 +123,23 @@ return {
         jobs:AddEvent(second.id, "taken", "Rog-R")     -- the later job's mail was taken first
         harness.clock = harness.clock + 5
         jobs:AddEvent(first.id, "taken", "Rog-R")
-        harness.equal(jobs:MatchLoot("Rog-R", 4634).id, second.id)
-        jobs:RecordLoot(second.id, "Rog-R", 4634, { [858] = 1 })
-        jobs:RecordLoot(jobs:MatchLoot("Rog-R", 4634).id, "Rog-R", 4634, nil, 3)
-        harness.equal(jobs:MatchLoot("Rog-R", 4634).id, first.id)
-        jobs:RecordLoot(first.id, "Rog-R", 4634, nil, 3)
-        harness.equal(jobs:MatchLoot("Rog-R", 4634), nil)
-        harness.equal(jobs:MatchLoot("Rog-R", 4633), nil)   -- no job holds that box
-        harness.equal(jobs:MatchLoot("Ann-R", 4634), nil)   -- not the rogue
+        harness.equal(jobs:MatchBox("Rog-R", 4634).id, second.id)
+        jobs:RecordUnlock(second.id, "Rog-R", 4634)
+        jobs:RecordUnlock(jobs:MatchBox("Rog-R", 4634).id, "Rog-R", 4634)
+        harness.equal(jobs:MatchBox("Rog-R", 4634).id, first.id)
+        jobs:RecordUnlock(first.id, "Rog-R", 4634)
+        harness.equal(jobs:MatchBox("Rog-R", 4634), nil)
+        harness.equal(jobs:MatchBox("Rog-R", 4633), nil)   -- no job holds that box
+        harness.equal(jobs:MatchBox("Ann-R", 4634), nil)   -- not the rogue
     end,
 
-    ["box jobs: a job not taken yet, or closed, gets no loot"] = function(harness)
+    ["box jobs: a job not taken yet, or closed, gets no unlocked box"] = function(harness)
         local _, jobs = board(harness)
         local notTaken = jobs:Create("Sam-R", "Rog-R", { [4634] = 1 })
-        harness.equal(jobs:MatchLoot("Rog-R", 4634), nil)
+        harness.equal(jobs:MatchBox("Rog-R", 4634), nil)
         jobs:AddEvent(notTaken.id, "taken", "Rog-R")
         jobs:AddEvent(notTaken.id, "unopened", "Rog-R")
-        harness.equal(jobs:MatchLoot("Rog-R", 4634), nil)
+        harness.equal(jobs:MatchBox("Rog-R", 4634), nil)
     end,
 
     ["box jobs: an untagged mail becomes a job of the rogue with only a taken event"] = function(harness)
@@ -146,19 +147,26 @@ return {
         local job = jobs:Adopt("Sam-R", "Rog-R", { [4634] = 1 })
         harness.truthy(job)
         harness.equal(job.ev[1].k, "taken"); harness.equal((addon.BoxJobs.State(job)), "taken")
-        harness.equal(jobs:MatchLoot("Rog-R", 4634).id, job.id)
+        harness.equal(jobs:MatchBox("Rog-R", 4634).id, job.id)
     end,
 
-    ["box jobs: the return plan sums the loot; with unopened boxes it adds what is left"] = function(harness)
+    ["box jobs: the return plan is the job's boxes, unlocked or not"] = function(harness)
         local addon, jobs = board(harness)
         local job = takenJob(harness, jobs)
-        jobs:RecordLoot(job.id, "Rog-R", 4634, { [858] = 1, [2589] = 3 }, 120)
-        jobs:RecordLoot(job.id, "Rog-R", 4634, { [858] = 2 }, 30)
-        local items, copper = addon.BoxJobs.ReturnPlan(job, false)
-        harness.equal(items[858], 3); harness.equal(items[2589], 3); harness.equal(items[4633], nil); harness.equal(copper, 150)
-        items = addon.BoxJobs.ReturnPlan(job, true)
-        harness.equal(items[4633], 1); harness.equal(items[4634], nil)
-        harness.equal(addon.BoxJobs.Remaining(job)[4633], 1)
+        jobs:RecordUnlock(job.id, "Rog-R", 4634)
+        local items = addon.BoxJobs.ReturnPlan(job)
+        harness.equal(items[4634], 2); harness.equal(items[4633], 1)
+        harness.equal(addon.BoxJobs.Remaining(job)[4634], 1); harness.equal(addon.BoxJobs.Remaining(job)[4633], 1)
+    end,
+
+    ["box jobs: a box entry from a client before 2.7.0 (items, copper) still merges and counts as one box done"] = function(harness)
+        local addon, jobs = board(harness)
+        local job = takenJob(harness, jobs)
+        local older = copy(job)
+        older.lt = { { b = "Rog-R", t = harness.clock + 1, x = 4634, i = { 858, 2 }, c = 250 } }
+        harness.truthy(jobs:Merge(older))
+        local _, unlocked = addon.BoxJobs.State(jobs:Get(job.id))
+        harness.equal(unlocked, 1); harness.equal(jobs:Get(job.id).lt[1].c, 250)
     end,
 
     ["box jobs: timed out after `days` without an entry, only while boxes wait (boundary day)"] = function(harness)
@@ -168,25 +176,26 @@ return {
         harness.equal(addon.BoxJobs.TimedOut(job, last + 7 * DAY - 1, 7), false)
         harness.equal(addon.BoxJobs.TimedOut(job, last + 7 * DAY, 7), true)
         harness.clock = last + 3 * DAY
-        jobs:RecordLoot(job.id, "Rog-R", 4634, nil, 1)    -- partly opened: the clock starts again
+        jobs:RecordUnlock(job.id, "Rog-R", 4634)    -- partly unlocked: the clock starts again
         harness.equal(addon.BoxJobs.TimedOut(job, last + 7 * DAY, 7), false)
         jobs:AddEvent(job.id, "unopened", "Rog-R")
         harness.equal(addon.BoxJobs.TimedOut(job, last + 100 * DAY, 7), false)
         harness.equal(addon.BoxJobs.TimedOut(job, last + 100 * DAY, 0), false)
     end,
 
-    ["box jobs: history and loot lists stay bounded"] = function(harness)
+    ["box jobs: history and box lists stay bounded"] = function(harness)
         local addon, jobs = board(harness)
         local job = jobs:Create("Sam-R", "Rog-R", { [4634] = 12 })
         for _ = 1, 40 do jobs:AddEvent(job.id, "taken", "Rog-R") end
         harness.equal(#job.ev, 30)
-        for _ = 1, 30 do jobs:RecordLoot(job.id, "Rog-R", 4634, { [858] = 1 }) end
+        for _ = 1, 30 do jobs:RecordUnlock(job.id, "Rog-R", 4634) end
         harness.equal(#job.lt, addon.BoxJobs.MAXIMUM_LOOT_ENTRIES)
-        local _, opened, total = addon.BoxJobs.State(job)
-        harness.equal(opened, 12); harness.equal(total, 12)
-        local loot = {}
-        for index = 1, 17 do loot[#loot + 1] = index; loot[#loot + 1] = 1 end
-        harness.equal(jobs:RecordLoot(job.id, "Rog-R", 4634, nil, 1e12), nil)   -- copper over the limit
+        local _, unlocked, total = addon.BoxJobs.State(job)
+        harness.equal(unlocked, 12); harness.equal(total, 12)
+        local forged = copy(job)
+        forged.lt = { { b = "Rog-R", t = harness.clock + 1, x = 4634, c = 1e12 } }   -- copper over the limit
+        jobs:Merge(forged)
+        for _, entry in ipairs(jobs:Get(job.id).lt) do harness.equal(entry.c, nil) end
     end,
 
     ["box jobs: digest and missing find what a peer lacks; older jobs past its range are not compared"] = function(harness)
@@ -237,30 +246,61 @@ return {
         harness.truthy(clean); harness.equal(clean.lp, nil)
     end,
 
-    ["box jobs: the opening button opens an unlocked box first, else picks the first locked one of a job"] = function(harness)
-        local _, jobs = board(harness)
+    ["box jobs: a row's unlock button picks the first locked box of its own job, never an unlocked one"] = function(harness)
+        local addon, jobs = board(harness)
         local job = jobs:Create("Sam-R", "Rog-R", { [4634] = 2 })
-        jobs:AddEvent(job.id, "taken", "Rog-R")
-        local bag = { { bag = 0, slot = 1, itemID = 4637, locked = false },   -- my own box, no job
-            { bag = 0, slot = 2, itemID = 4634, locked = true }, { bag = 1, slot = 3, itemID = 4634, locked = false } }
-        local step = jobs:NextStep(bag, "Rog-R")
-        harness.equal(step.kind, "open"); harness.equal(step.bag, 1); harness.equal(step.slot, 3)
-        bag[3] = nil
-        step = jobs:NextStep(bag, "Rog-R")
-        harness.equal(step.kind, "pick"); harness.equal(step.slot, 2)
-        harness.equal(jobs:NextStep({ bag[1] }, "Rog-R"), nil)
-        harness.equal(jobs:NextStep(bag, "Sam-R"), nil)
+        local other = jobs:Create("Ann-R", "Rog-R", { [4637] = 1 })
+        harness.equal(jobs:NextStep({ { bag = 0, slot = 2, itemID = 4634, locked = true } }, "Rog-R", job.id), nil, "not taken yet")
+        jobs:AddEvent(job.id, "taken", "Rog-R"); jobs:AddEvent(other.id, "taken", "Rog-R")
+        local bag = { { bag = 0, slot = 1, itemID = 4637, locked = true },   -- the other job's box
+            { bag = 1, slot = 3, itemID = 4634, locked = false }, { bag = 0, slot = 2, itemID = 4634, locked = true } }
+        local step = jobs:NextStep(bag, "Rog-R", job.id)
+        harness.equal(step.bag, 0); harness.equal(step.slot, 2); harness.equal(step.itemID, 4634)
+        harness.equal(jobs:NextStep(bag, "Rog-R", other.id).itemID, 4637)
+        harness.equal(addon.BoxJobs.LockedCount(job), 2)
+        harness.equal(jobs:NextStep({ bag[1], bag[2] }, "Rog-R", job.id), nil)
+        harness.equal(jobs:NextStep(bag, "Sam-R", job.id), nil, "not the rogue")
+        harness.equal(jobs:NextStep(bag, "Rog-R", "unknown"), nil)
     end,
 
-    ["box jobs: a loot window counts as a box only right after a box use, not from the world, and when a box is gone (RF2)"] = function(harness)
-        local addon = harness.addon()
-        local IsBoxLoot = addon.BoxJobs.IsBoxLoot
-        local armed = { itemID = 4634, at = 100, count = 2 }
-        harness.equal(IsBoxLoot(armed, 101, false, 1), true)
-        harness.equal(IsBoxLoot(armed, 104, false, 1), false, "too late: another loot window")
-        harness.equal(IsBoxLoot(armed, 99, false, 1), false, "before the use")
-        harness.equal(IsBoxLoot(armed, 101, true, 1), false, "a corpse or chest")
-        harness.equal(IsBoxLoot(armed, 101, false, 2), false, "the box is still there")
-        harness.equal(IsBoxLoot(nil, 101, false, 1), false, "nothing armed")
+    ["box jobs: a box unlocked from a row goes to that row's job, not to an older one with the same box"] = function(harness)
+        local addon, jobs = board(harness)
+        local older = jobs:Create("Sam-R", "Rog-R", { [4634] = 1 })
+        local newer = jobs:Create("Ann-R", "Rog-R", { [4634] = 1 })
+        jobs:AddEvent(older.id, "taken", "Rog-R")
+        harness.clock = harness.clock + 5; jobs:AddEvent(newer.id, "taken", "Rog-R")
+        jobs:RecordUnlocked("Rog-R", { [4634] = 1 }, newer.id)
+        harness.equal((addon.BoxJobs.State(newer)), "unlocked"); harness.equal((addon.BoxJobs.State(older)), "taken")
+        jobs:RecordUnlocked("Rog-R", { [4634] = 2 }, newer.id)   -- the row's job is done: the next goes FIFO
+        harness.equal((addon.BoxJobs.State(older)), "unlocked")
+    end,
+
+    ["box jobs: unlocked boxes in the bags are logged once, oldest taken job first, and only beyond what is logged"] = function(harness)
+        local addon, jobs = board(harness)
+        local first = jobs:Create("Sam-R", "Rog-R", { [4634] = 1, [4633] = 1 })
+        local second = jobs:Create("Ann-R", "Rog-R", { [4634] = 2 })
+        harness.clock = harness.clock + 5; jobs:AddEvent(first.id, "taken", "Rog-R")
+        harness.clock = harness.clock + 5; jobs:AddEvent(second.id, "taken", "Rog-R")
+        local changed = jobs:RecordUnlocked("Rog-R", { [4634] = 2 })
+        harness.equal(#changed, 2)
+        harness.equal(select(2, addon.BoxJobs.State(first)), 1); harness.equal(select(2, addon.BoxJobs.State(second)), 1)
+        harness.equal(#jobs:RecordUnlocked("Rog-R", { [4634] = 2 }), 0, "the same bags again: nothing new")
+        jobs:RecordUnlocked("Rog-R", { [4634] = 9, [4633] = 1 })   -- more than the jobs hold: the rest is mine
+        harness.equal((addon.BoxJobs.State(first)), "unlocked"); harness.equal((addon.BoxJobs.State(second)), "unlocked")
+        harness.equal(#second.lt, 2)
+        harness.equal(#jobs:RecordUnlocked("Sam-R", { [4634] = 1 }), 0, "not the rogue")
+    end,
+
+    ["box jobs: boxes of a job sent back leave the count, so a new job's unlocked box is logged"] = function(harness)
+        local addon, jobs = board(harness)
+        local old = takenJob(harness, jobs)
+        jobs:RecordUnlocked("Rog-R", { [4634] = 2, [4633] = 1 })
+        harness.equal((addon.BoxJobs.State(old)), "unlocked")
+        local new = jobs:Create("Ann-R", "Rog-R", { [4634] = 1 })
+        jobs:AddEvent(new.id, "taken", "Rog-R")
+        harness.equal(#jobs:RecordUnlocked("Rog-R", { [4634] = 2 }), 0, "the old job's boxes are still in the bags")
+        jobs:AddEvent(old.id, "returned", "Rog-R")
+        jobs:RecordUnlocked("Rog-R", { [4634] = 1 })
+        harness.equal((addon.BoxJobs.State(new)), "unlocked")
     end,
 }

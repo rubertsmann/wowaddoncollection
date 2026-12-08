@@ -66,7 +66,7 @@ function MailSender.PlanBoxReturns(mailQueue)
     local myName = addon.Utility.Me()
     if not myName then return end
     local mode, days = addon.BoxJobs.TimeoutSetting(addon.db and addon.db.ui)
-    local _, gaveUp = mailQueue:SyncBoxes(addon.boxJobs, myName, mode, days, addon.Utility.Now(), addon.Text["Lockbox loot"])
+    local _, gaveUp = mailQueue:SyncBoxes(addon.boxJobs, myName, mode, days, addon.Utility.Now(), addon.Text["Unlocked lockboxes"])
     for _, boxJobID in ipairs(gaveUp) do
         if addon.boxJobs:AddEvent(boxJobID, "unopened", myName) and addon.Communication.BroadcastBoxJob then
             addon.Communication.BroadcastBoxJob(addon.boxJobs:Get(boxJobID))
@@ -355,7 +355,7 @@ end
 ---@return string
 local function subjectFor(job)
     if job.mode == "box" or job.mode == "boxret" then
-        local label = job.mode == "box" and addon.Text["Lockboxes"] or addon.Text["Lockbox loot"]
+        local label = job.mode == "box" and addon.Text["Lockboxes"] or addon.Text["Unlocked lockboxes"]
         return addon.MailQueue.TaggedSubject("ProfessionShare: " .. label, addon.MailQueue.Tag(job.orderID, job.mode))
     end
     local text = addon.Locale.Format(addon.Text["ProfessionShare: {qty}x {name}"], { qty = job.qty, name = addon.Model.MailJobRecipeName(addon.Store, job) })
@@ -367,9 +367,9 @@ end
 local function bodyFor(job)
     local Text, Format = addon.Text, addon.Locale.Format
     if job.mode == "box" then
-        return Format(Text["{n} lockboxes to open. Please send the contents back. Prepared with ProfessionShare."], { n = job.qty })
+        return Format(Text["{n} lockboxes to unlock. Please send them back unlocked. Prepared with ProfessionShare."], { n = job.qty })
     end
-    if job.mode == "boxret" then return Text["The contents of your lockboxes. Prepared with ProfessionShare."] end
+    if job.mode == "boxret" then return Text["Your lockboxes, unlocked. Prepared with ProfessionShare."] end
     if job.mode == "mats" then
         return Format(Text["Reagents for the order {qty}x {name}. Prepared with ProfessionShare."], { qty = job.qty, name = addon.Model.MailJobRecipeName(addon.Store, job) })
     end
@@ -378,6 +378,16 @@ end
 
 ---@type boolean the last fill request found nothing in the bags for its mail
 MailSender.waitingForItems = false
+
+-- marks the lockboxes still locked, so a return mail takes the unlocked ones first
+---@param stacks BagStack[]
+local function markSealedBoxes(stacks)
+    local sealed = {}
+    for _, box in ipairs(addon.Api.BagLockboxes()) do
+        if box.locked then sealed[box.bag .. ":" .. box.slot] = true end
+    end
+    for _, bagStack in ipairs(stacks) do bagStack.sealed = sealed[bagStack.bag .. ":" .. bagStack.slot] end
+end
 
 -- Fills the form for `jobID` (nil: the first job that has something in the bags to attach). A form holding another
 -- queued mail's items is emptied first (they go back to the bags, then the fill starts); a form with items the player
@@ -411,6 +421,9 @@ function MailSender.FillJob(jobID, items)
     local stacks, emptySlots = MailSender.ReadBags()
     local job, plan
     local candidates = jobID and { (mailQueue:Get(jobID)) } or mailQueue:Open()
+    for _, candidate in ipairs(candidates) do
+        if candidate.mode == "boxret" then markSealedBoxes(stacks) break end
+    end
     for _, candidate in ipairs(candidates) do
         local candidatePlan = addon.MailQueue.Plan(items and { items = items } or candidate, stacks, #emptySlots, freeAttachmentCount())
         if #candidatePlan.actions > 0 then job, plan = candidate, candidatePlan break end

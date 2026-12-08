@@ -1,16 +1,14 @@
 local addonName, addon = ...
 
 -- The lockbox view of the mailbox panel (its Lockboxes side tab, UI/MailTabs.lua), in the order panel's place, with
--- two sub-tabs: Sending (open at every mailbox visit) and Opening (the rogue's work). The Opening sub-tab and the side
--- tab carry a count of the jobs waiting for me as the rogue, unless that is switched off in Options > Mailbox.
---   Send lockboxes: the lockboxes in my bags as icons (click one to include it, up to 12 boxes; grey = left out,
---   coloured = included), a rogue (the button cycles
---   through the guild's rogues: who can open every chosen box first, online first; unknown skill "?"; too low greyed),
---   Create mail (fills the Send Mail form, tagged) and Send. The lockbox job exists once the mail went out.
---   Rogue: one secure button walks my boxes (Pick lock: <box>, then Open: <box>, one click per step, out of combat),
---   the return mails (Create mail, Send) and the jobs past the timeout ("Send back (timed out)").
---   My jobs: state, boxes, the other member; Details (UI/BoxWindow.lua), Cancel (sender, no progress), Return unopened
---   (rogue).
+-- two sub-tabs: Sending (open at every mailbox visit) and Unlocking (the rogue's work), whose tab and the side tab
+-- carry a count of the jobs waiting for me as the rogue, unless that is switched off in Options > Mailbox.
+--   Sending: the lockboxes in my bags as icons (click to include, up to 12; grey = left out), a rogue (a dropdown of the
+--   guild's rogues, who can open every chosen box first), Create mail and Send; the job exists once the mail went out.
+--   Unlocking: every mail of boxes sent to me with its boxes (grey = still locked) and one secure button per row that
+--   walks that mail: Unlock (Pick Lock on its next locked box, one click per box, out of combat), then Create mail (the
+--   mail back with the boxes), then Send. Details (UI/BoxWindow.lua), Cancel (sender, no progress), Return (rogue,
+--   gives up).
 ---@class LockboxPanelModule
 local LockboxPanel = {}
 addon.LockboxPanel = LockboxPanel
@@ -19,12 +17,12 @@ local Text, Format = addon.Text, addon.Locale.Format
 local Widgets = LibStub("LibGuildSync-1.0").Widgets
 
 local PANEL_WIDTH, LINE_HEIGHT, ROW_HEIGHT = 420, 18, 32
-local ARROW_SIZE, LABEL_WIDTH, SLOT_SIZE, SLOT_GAP, BUTTON_WIDTH = 16, 104, 26, 3, 62
+local ARROW_SIZE, LABEL_WIDTH, SLOT_SIZE, SLOT_GAP, BUTTON_WIDTH, ACTION_WIDTH = 16, 104, 26, 3, 62, 80
 -- a frameless arrow pointing right; flipped for incoming, tinted red or green
 local ARROW = "Interface\\ChatFrame\\ChatFrameExpandArrow"
 local ICON_SIZE, ICON_GAP = 36, 6
 local ICONS_PER_ROW = math.floor((PANEL_WIDTH - 24 + ICON_GAP) / (ICON_SIZE + ICON_GAP))
-local MAXIMUM_BOX_KINDS, MAXIMUM_JOB_ROWS, MAXIMUM_RETURN_ROWS = 2 * ICONS_PER_ROW, 6, 4
+local MAXIMUM_BOX_KINDS, MAXIMUM_JOB_ROWS = 2 * ICONS_PER_ROW, 6
 local FALLBACK_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 
 ---@type table|nil
@@ -33,10 +31,8 @@ local panel
 local selected = {}
 ---@type string|nil the chosen rogue
 local chosenRogue
----@type "sending"|"opening" the sub-tab shown; back to sending when the mailbox closes
+---@type "sending"|"unlocking" the sub-tab shown; back to sending when the mailbox closes
 local subTab = "sending"
----@type { kind: string, bag: integer, slot: integer, itemID: integer }|nil the step the secure button was set up for
-local currentStep
 
 ---@param itemID integer
 ---@return string
@@ -141,28 +137,94 @@ end
 
 ------------------------------------------------------------------ rogue
 
--- The secure button's macro for `step` (out of combat only): Pick Lock on the bag slot, or use the box.
----@param step BoxStep|nil
-local function setUpStepButton(step)
-    local button = panel and panel.stepButton
+-- What the Send Mail form holds of the mail `mailJobID`: "ready", "filling" or nil.
+---@param mailJobID string
+---@return "ready"|"filling"|nil
+local function formHolds(mailJobID)
+    local MailSender = addon.MailSender
+    if not (MailSender.current and MailSender.current.jobID == mailJobID) then return nil end
+    if MailSender.state == "ready" then return "ready" end
+    if MailSender.state == "filling" then return "filling" end
+    return nil
+end
+
+-- Sets up the secure button of job row `index` for `action` (BoxRows.RogueAction; nil hides it). Out of combat only:
+-- a secure button's attributes and visibility are locked in combat. Unlock casts Pick Lock on the job's next locked
+-- box in the bags (a macro: a protected action needs the click); Create mail and Send run in PostClick.
+---@param index integer
+---@param boxJob BoxJob|nil
+---@param action BoxRogueAction|nil
+---@param bagBoxes BagLockbox[]
+local function setUpActionButton(index, boxJob, action, bagBoxes)
+    local button = panel and panel.actionButtons[index]
     if not button or addon.SecureDock.InCombat() then return end
-    currentStep = step
-    local pickLock = addon.Api.PickLockName()
-    if step and step.kind == "pick" and pickLock then
-        button:SetAttribute("type", "macro")
-        button:SetAttribute("macrotext", ("/cast %s\n/use %d %d"):format(pickLock, step.bag, step.slot))
-        Widgets.SetButtonLabel(button, Format(Text["Pick lock: {box}"], { box = itemName(step.itemID) }))
-        button:Enable()
-    elseif step and step.kind == "open" then
-        button:SetAttribute("type", "macro")
-        button:SetAttribute("macrotext", ("/use %d %d"):format(step.bag, step.slot))
-        Widgets.SetButtonLabel(button, Format(Text["Open: {box}"], { box = itemName(step.itemID) }))
-        button:Enable()
+    button.jobID, button.action = boxJob and boxJob.id, action
+    button:SetAttribute("type", nil)
+    if not (boxJob and action) then button:Hide() return end
+    button:Show()
+    local enabled, tipBody = true, nil
+    if action.kind == "unlock" then
+        local step = addon.boxJobs:NextStep(bagBoxes, addon.Utility.Me(), boxJob.id)
+        local pickLock = addon.Api.PickLockName()
+        Widgets.SetButtonLabel(button, Format(Text["Unlock ({n})"], { n = action.left }))
+        if step and pickLock then
+            button:SetAttribute("type", "macro")
+            button:SetAttribute("macrotext", ("/cast %s\n/use %d %d"):format(pickLock, step.bag, step.slot))
+            tipBody = Format(Text["Pick Lock on {box}. One click per box; when all are unlocked this button creates the mail back."],
+                { box = itemName(step.itemID) })
+        else
+            enabled = false
+            tipBody = Text["None of this mail's locked boxes is in your bags (still in the mailbox, or you cannot pick locks)."]
+        end
+    elseif action.kind == "send" then
+        Widgets.SetButtonLabel(button, Text["Send"])
+        tipBody = Text["Sends the unlocked boxes back to their owner."]
     else
-        button:SetAttribute("type", nil)
-        Widgets.SetButtonLabel(button, Text["No lockboxes to open"])
-        button:Disable()
+        Widgets.SetButtonLabel(button, Text["Create mail"])
+        enabled = action.kind == "fill"
+        tipBody = Text["Fills the Send Mail form with the boxes, back to their owner."]
     end
+    button:SetEnabled(enabled)
+    button.tipBody = tipBody
+end
+
+---@param index integer
+---@return table|nil
+local function createActionButton(index)
+    local ok, button = pcall(CreateFrame, "Button", nil, addon.SecureDock.Holder(), "SecureActionButtonTemplate,UIPanelButtonTemplate")
+    if not (ok and button) then
+        addon.Log.Error("lockbox.actionButton", "the secure row button could not be created", { error = tostring(button) })
+        return nil
+    end
+    button:SetSize(ACTION_WIDTH - 2, 20)
+    button:RegisterForClicks("AnyDown")   -- on Forever a secure action runs on the press
+    button:HookScript("PreClick", function(self)
+        if self.action and self.action.kind == "unlock" and self.jobID then addon.BoxUnlocker.Expect(self.jobID) end
+    end)
+    button:HookScript("PostClick", function(self)
+        local action, jobID = self.action, self.jobID
+        if not (action and jobID) then return end
+        if action.kind == "fill" then
+            addon.MailSender.FillJob(jobID .. ":boxret")
+        elseif action.kind == "send" then
+            if addon.UI.RequireSharing() then addon.MailSender.Send() end
+        elseif C_Timer then
+            C_Timer.After(1.5, function() LockboxPanel.Refresh() end)
+        end
+    end)
+    button:SetScript("OnEnter", function(self)
+        if not (GameTooltip and self.tipBody) then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(Text["Lockboxes"])
+        GameTooltip:AddLine(self.tipBody, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    addon.SecureDock.Register(button, panel, function(self)
+        local row = panel.jobRows[index]
+        if row then self:SetAllPoints(row.buttons[1]) end
+    end)
+    return button
 end
 
 ------------------------------------------------------------------ building
@@ -268,6 +330,9 @@ local function rowSlot(row, index)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.itemID) else GameTooltip:SetHyperlink("item:" .. self.itemID) end
         if self.itemCount and self.itemCount > 1 then GameTooltip:AddLine(self.itemCount .. "x", 1, 1, 1) end
+        if self.isLocked ~= nil then
+            GameTooltip:AddLine(self.isLocked and Text["Still locked"] or Text["Unlocked"], self.isLocked and 1 or 0.2, self.isLocked and 0.4 or 1, 0.2)
+        end
         GameTooltip:Show()
     end)
     slot:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -280,8 +345,8 @@ end
 ---@field text string second line: the state
 ---@field direction "in"|"out"
 ---@field arrowTip string
----@field slots { itemID: integer, count: integer }[]
----@field buttons { label: string, onClick: function, enabled?: boolean }[]
+---@field slots { itemID: integer, count: integer, locked?: boolean }[] a locked box shows grey
+---@field buttons { label: string, onClick?: function, enabled?: boolean, secure?: boolean }[] right to left; `secure` keeps the place of the row's secure action button
 
 ---@param row table
 ---@param spec LockboxRowSpec
@@ -297,6 +362,7 @@ local function fillRow(row, spec)
     row.arrow.tooltip = spec.arrowTip
     -- as many slots as fit between the label and the buttons; "+n" for the rest
     local room = (PANEL_WIDTH - 24) - (ARROW_SIZE + 4 + LABEL_WIDTH + 6) - #buttons * BUTTON_WIDTH
+        - ((buttons[1] and buttons[1].secure) and (ACTION_WIDTH - BUTTON_WIDTH) or 0)
     local fits = math.max(0, math.floor((room + SLOT_GAP) / (SLOT_SIZE + SLOT_GAP)))
     local slots = spec.slots or {}
     local shown = #slots > fits and math.max(0, fits - 1) or #slots
@@ -305,8 +371,10 @@ local function fillRow(row, spec)
         local slot = row.slots[index]
         if entry and index <= shown then
             slot = rowSlot(row, index)
-            slot.itemID, slot.itemCount = entry.itemID, entry.count
+            slot.itemID, slot.itemCount, slot.isLocked = entry.itemID, entry.count, entry.locked
             slot.icon:SetTexture(addon.Api.ItemIcon(entry.itemID) or FALLBACK_ICON)
+            slot.icon:SetDesaturated(entry.locked == true)
+            slot.icon:SetAlpha(entry.locked and 0.6 or 1)
             slot.count:SetText(entry.count > 1 and tostring(entry.count) or "")
             slot:ClearAllPoints()
             slot:SetPoint("LEFT", ARROW_SIZE + 4 + LABEL_WIDTH + 6 + (index - 1) * (SLOT_SIZE + SLOT_GAP), 0)
@@ -321,7 +389,8 @@ local function fillRow(row, spec)
     for index, button in ipairs(row.buttons) do
         local spec = buttons[index]
         row.actions[index] = spec and spec.onClick or nil
-        button:SetShown(spec ~= nil)
+        button:SetShown(spec ~= nil and not spec.secure)
+        button.minimumWidth = (spec and spec.secure) and (ACTION_WIDTH - 2) or 60
         if spec then
             Widgets.SetButtonLabel(button, spec.label)
             button:SetEnabled(spec.enabled ~= false)
@@ -330,12 +399,60 @@ local function fillRow(row, spec)
     row:Show()
 end
 
----@param pool table[]
----@param index integer
+-- the rogues for the chosen boxes, as the dropdown lists them
+---@return LockboxRogue[]
+local function rankedRogues()
+    local _, itemIDs = boxesToSend(bagBoxCounts())
+    return rogues(itemIDs)
+end
+
+---@param name string
+local function chooseRogue(name)
+    chosenRogue = name
+    LockboxPanel.Refresh()
+end
+
+-- The rogue picker: a dropdown of every guild rogue (who can open the chosen boxes first, online first; grey: skill too
+-- low; "?": skill not known yet). A cycle button on clients without menu dropdowns.
 ---@return table
-local function pooledRow(pool, index)
-    if not pool[index] then pool[index] = createRow(panel) end
-    return pool[index]
+local function createRogueDropdown()
+    local tip = Text["Green: online. Grey: their Lockpicking skill is too low for a chosen box. ?: skill not known yet."]
+    local ok, dropdown = pcall(CreateFrame, "DropdownButton", nil, panel, "WowStyle1DropdownTemplate")
+    if ok and type(dropdown) == "table" and dropdown.SetupMenu then
+        dropdown:SetWidth(200)
+        dropdown:SetupMenu(function(_, rootMenu)
+            local function isChosen(name) return name == chosenRogue end
+            for _, rogue in ipairs(rankedRogues()) do
+                local entry = rootMenu:CreateRadio(rogueLabel(rogue), isChosen, chooseRogue, rogue.name)
+                if entry and entry.SetTooltip and GameTooltip_SetTitle and GameTooltip_AddNormalLine then
+                    entry:SetTooltip(function(tooltip)
+                        GameTooltip_SetTitle(tooltip, addon.Utility.ShortName(rogue.name) or rogue.name)
+                        GameTooltip_AddNormalLine(tooltip, rogue.canOpen == false
+                            and Format(Text["{name} needs Lockpicking {skill} for these boxes."], { name = addon.Utility.ShortName(rogue.name) or rogue.name, skill = rogue.needed })
+                            or tip)
+                    end)
+                end
+            end
+        end)
+        return dropdown
+    end
+    addon.Log.Debug("lockbox.rogueDropdown", "the client has no menu dropdown; a cycle button is used")
+    local button = Widgets.CreateButton(panel, "", 200, 20, function()
+        local ranked = rankedRogues()
+        if #ranked == 0 then return end
+        local nextIndex = 1
+        for index, rogue in ipairs(ranked) do if rogue.name == chosenRogue then nextIndex = index % #ranked + 1 end end
+        chooseRogue(ranked[nextIndex].name)
+    end)
+    addTooltip(button, Text["Rogue"], Text["Click to pick the next rogue. Green: online. Grey: their Lockpicking skill is too low for a chosen box. ?: skill not known yet."])
+    return button
+end
+
+---@param label string
+local function setRogueLabel(label)
+    local dropdown = panel.rogueButton
+    if dropdown.OverrideText then dropdown:OverrideText(label)
+    else Widgets.SetButtonLabel(dropdown, label) end
 end
 
 local function build()
@@ -348,8 +465,8 @@ local function build()
     panel.title:SetPoint("TOP", 0, -6)
     panel.title:SetText(Text["Lockboxes"])
     panel.subTabs = {}
-    for index, key in ipairs({ "sending", "opening" }) do
-        local label = key == "sending" and Text["Sending"] or Text["Opening"]
+    for index, key in ipairs({ "sending", "unlocking" }) do
+        local label = key == "sending" and Text["Sending"] or Text["Unlocking"]
         local button = Widgets.CreateButton(panel, label, 120, 22, function()
             subTab = key
             LockboxPanel.Refresh()
@@ -366,46 +483,25 @@ local function build()
     -- a gold bar under the sub-tab shown
     panel.subTabMarker = panel:CreateTexture(nil, "OVERLAY")
     panel.subTabMarker:SetColorTexture(1, 0.82, 0, 0.95); panel.subTabMarker:SetSize(112, 3)
-    panel.stepTop = 0   -- where the opening button sits; set by each refresh, read by the dock's anchor
     panel.lines = {}
     for index = 1, MAXIMUM_JOB_ROWS + 8 do
         panel.lines[index] = Widgets.CreateFontString(panel, "GameFontHighlightSmall")
         panel.lines[index]:SetJustifyH("LEFT"); panel.lines[index]:SetWidth(PANEL_WIDTH - 24)
     end
     panel.boxButtons = {}
-    panel.rogueButton = Widgets.CreateButton(panel, "", 200, 20, function()
-        local _, itemIDs = boxesToSend(bagBoxCounts())
-        local ranked = rogues(itemIDs)
-        if #ranked == 0 then return end
-        local nextIndex = 1
-        for index, rogue in ipairs(ranked) do if rogue.name == chosenRogue then nextIndex = index % #ranked + 1 end end
-        chosenRogue = ranked[nextIndex].name
-        LockboxPanel.Refresh()
-    end)
-    addTooltip(panel.rogueButton, Text["Rogue"], Text["Click to pick the next rogue. Green: online. Grey: their Lockpicking skill is too low for a chosen box. ?: skill not known yet."])
+    panel.rogueButton = createRogueDropdown()
     panel.createButton = Widgets.CreateButton(panel, Text["Create mail"], 96, 20, createBoxMail)
     panel.sendButton = Widgets.CreateButton(panel, Text["Send"], 70, 20, function()
         if addon.UI.RequireSharing() then addon.MailSender.Send() end
     end)
     addTooltip(panel.sendButton, Text["Send"], Text["Sends the filled lockbox mail. The lockbox job starts once the mail went out."])
-    -- the rogue's opening button: secure (Pick Lock on a bag slot is a protected action)
-    local ok, stepButton = pcall(CreateFrame, "Button", nil, addon.SecureDock.Holder(), "SecureActionButtonTemplate,UIPanelButtonTemplate")
-    if ok and stepButton then
-        stepButton:SetSize(240, 22)
-        stepButton:RegisterForClicks("AnyDown")   -- on Forever a secure action runs on the press
-        stepButton:HookScript("PreClick", function()
-            if currentStep and currentStep.kind == "open" and addon.BoxOpener then addon.BoxOpener.Arm(currentStep.itemID) end
-        end)
-        stepButton:HookScript("PostClick", function()
-            if C_Timer then C_Timer.After(1.5, function() LockboxPanel.Refresh() end) end
-        end)
-        addTooltip(stepButton, Text["Open lockboxes"], Text["One click per step: Pick Lock on the next lockbox of a lockbox job, then open it. What it held is logged on its job. Not in combat."])
-        panel.stepButton = stepButton
-        addon.SecureDock.Register(stepButton, panel, function(button) button:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -panel.stepTop) end)
-    else
-        addon.Log.Error("lockbox.stepButton", "the secure opening button could not be created", { error = tostring(stepButton) })
+    -- the job rows exist from the start: each holds the place of its secure action button (Pick Lock is protected)
+    panel.jobRows, panel.actionButtons = {}, {}
+    for index = 1, MAXIMUM_JOB_ROWS do
+        panel.jobRows[index] = createRow(panel)
+        panel.jobRows[index]:Hide()
+        panel.actionButtons[index] = createActionButton(index)
     end
-    panel.returnRows, panel.jobRows = {}, {}
 end
 
 ------------------------------------------------------------------ refresh
@@ -450,15 +546,13 @@ function LockboxPanel.Refresh()
         else
             button:UnlockHighlight()
         end
-        local count = key == "opening" and todo or 0
+        local count = key == "unlocking" and todo or 0
         button.badge:SetShown(count > 0)
         button.badge.text:SetText(count > 99 and "99+" or tostring(count))
     end
     local isSending = subTab == "sending"
     for _, button in ipairs(panel.boxButtons) do button:Hide() end
     for _, widget in ipairs({ panel.rogueButton, panel.createButton, panel.sendButton }) do widget:SetShown(isSending) end
-    for _, row in ipairs(panel.returnRows) do row:Hide() end
-    if panel.stepButton and not addon.SecureDock.InCombat() and isSending then panel.stepButton:Hide() end
 
     if isSending then
         -- send lockboxes: one icon per kind in my bags
@@ -491,8 +585,8 @@ function LockboxPanel.Refresh()
         for _, rogue in ipairs(ranked) do if rogue.name == chosenRogue then chosen = rogue end end
         if not chosen then chosen = ranked[1]; chosenRogue = chosen and chosen.name end
         panel.rogueButton:ClearAllPoints(); panel.rogueButton:SetPoint("TOPLEFT", 12, -top - 2)
-        Widgets.SetButtonLabel(panel.rogueButton, chosen and (Text["Rogue"] .. ": " .. rogueLabel(chosen)) or Text["No rogue known"])
-        panel.rogueButton:SetEnabled(#ranked > 1)
+        setRogueLabel(chosen and (Text["Rogue"] .. ": " .. rogueLabel(chosen)) or Text["No rogue known"])
+        panel.rogueButton:SetEnabled(#ranked > 0)
         panel.createButton:ClearAllPoints(); panel.createButton:SetPoint("LEFT", panel.rogueButton, "RIGHT", 6, 0)
         panel.createButton:SetEnabled(#itemIDs > 0 and chosen ~= nil and chosen.canOpen ~= false
             and MailSender.state ~= "filling" and MailSender.state ~= "sending")
@@ -505,97 +599,53 @@ function LockboxPanel.Refresh()
         end
     else
         if not isRogue then
-            top, lineIndex = line(top, lineIndex, "|cff808080" .. Text["Only rogues open lockboxes. Your rogue sees here what waits for them."] .. "|r")
+            top, lineIndex = line(top, lineIndex, "|cff808080" .. Text["Only rogues unlock lockboxes. Your rogue sees here what waits for them."] .. "|r")
         end
-        -- the rogue: opening button, return mails, timed-out jobs
-        panel.stepTop = top + 2
-        if panel.stepButton then
-            if isRogue then
-                if not addon.SecureDock.InCombat() then
-                    panel.stepButton:ClearAllPoints(); panel.stepButton:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -panel.stepTop)
-                    panel.stepButton:Show()
-                end
-                setUpStepButton(addon.boxJobs:NextStep(addon.Api.BagLockboxes(), myName))
-                top = top + 28
-            elseif not addon.SecureDock.InCombat() then
-                panel.stepButton:Hide()
-            end
-        end
-        local mailQueue = MailSender.Planned()
-        local returnIndex = 0
-        for _, job in ipairs(mailQueue and mailQueue:Open() or {}) do
-            if job.mode == "boxret" and returnIndex < MAXIMUM_RETURN_ROWS then
-                returnIndex = returnIndex + 1
-                local boxJob = addon.boxJobs:Get(job.orderID)
-                local copper
-                if boxJob then _, copper = addon.BoxJobs.ReturnPlan(boxJob, false) end
-                local recipient = addon.Utility.ShortName(job.recipient) or job.recipient
-                local text = Text["Return mail"]
-                if copper and copper > 0 then text = text .. " |cffffd100+" .. addon.BoxRows.MoneyText(copper) .. "|r" end
-                local row = pooledRow(panel.returnRows, returnIndex)
-                row:ClearAllPoints(); row:SetPoint("TOPLEFT", 12, -top)
-                fillRow(row, { name = recipient, text = text, direction = "out", slots = addon.BoxRows.Slots(job.items, false),
-                    arrowTip = Format(Text["Outgoing: from you to {name}"], { name = recipient }), buttons = {
-                    { label = Text["Send"], enabled = boxMailReady() and MailSender.current and MailSender.current.jobID == job.id,
-                      onClick = function() if addon.UI.RequireSharing() then MailSender.Send() end end },
-                    { label = Text["Create mail"], enabled = MailSender.state ~= "filling" and MailSender.state ~= "sending",
-                      onClick = function() MailSender.FillJob(job.id) end },
-                } })
-                row.text:SetText(text)
-                if copper and copper > 0 then
-                    row:EnableMouse(true)
-                    addTooltip(row, Text["Gold"], Text["An addon cannot put gold into a mail. Type the amount into the mail's money field and send it with the mailbox's own Send button."])
-                end
-                top = top + ROW_HEIGHT
-            end
-        end
-        local mode, days = addon.BoxJobs.TimeoutSetting(addon.db and addon.db.ui)
-        if mode == "recommend" and mailQueue then
-            for _, boxJob in ipairs(mailQueue:TimedOutBoxJobs(addon.boxJobs, myName, days, now)) do
-                if returnIndex < MAXIMUM_RETURN_ROWS then
-                    returnIndex = returnIndex + 1
-                    local row = pooledRow(panel.returnRows, returnIndex)
-                    row:ClearAllPoints(); row:SetPoint("TOPLEFT", 12, -top)
-                    local sender = addon.Utility.ShortName(boxJob.s) or boxJob.s
-                    fillRow(row, { name = sender, text = "|cffffd100" .. Text["Timed out"] .. "|r", direction = "out",
-                        slots = addon.BoxRows.Slots(boxJob.bx, true), arrowTip = Format(Text["Outgoing: from you to {name}"], { name = sender }),
-                        buttons = { { label = Text["Send back"], onClick = function() LockboxPanel.ReturnUnopened(boxJob.id) end } } })
-                    top = top + ROW_HEIGHT
-                end
-            end
-        end
-        for index = returnIndex + 1, #panel.returnRows do panel.returnRows[index]:Hide() end
+        MailSender.Planned()   -- the return mails of jobs whose boxes are all unlocked
     end
-
-    -- my jobs
+    -- my jobs; as the rogue each row has its action button
+    local mailQueue = MailSender.Queue()
+    local bagBoxes = isSending and {} or addon.Api.BagLockboxes()
+    local timeoutMode, timeoutDays = addon.BoxJobs.TimeoutSetting(addon.db and addon.db.ui)
     local rows = {}
     for _, view in ipairs(addon.BoxRows.Build(addon.boxJobs:List(myName, false), myName, now, itemName)) do
         if view.isSender == isSending then rows[#rows + 1] = view end
     end
     local heading = isSending and Text["Lockboxes I sent"] or Text["Lockboxes sent to me"]
     if #rows > 0 then top, lineIndex = line(top + 4, lineIndex, "|cffffd100" .. heading .. "|r") end
-    for index = 1, math.max(#rows, #panel.jobRows) do
+    for index = 1, MAXIMUM_JOB_ROWS do
         local view = rows[index]
-        if view and index <= MAXIMUM_JOB_ROWS then
-            local row = pooledRow(panel.jobRows, index)
+        local row = panel.jobRows[index]
+        local boxJob, action
+        if view then
             row:ClearAllPoints(); row:SetPoint("TOPLEFT", 12, -top)
             local other = addon.Utility.ShortName(view.other) or view.other
             local text = view.stateText
-            if view.copper > 0 then text = text .. " |cffffd100+" .. addon.BoxRows.MoneyText(view.copper) .. "|r" end
             if view.noProgress then text = "|cffff7777" .. Text["No progress"] .. "|r" end
-            local buttons = { { label = Text["Details"], onClick = function() addon.BoxWindow.Show(view.id) end } }
-            if view.canCancel then
-                buttons[#buttons + 1] = { label = Text["Cancel"], onClick = function() LockboxPanel.Cancel(view.id) end }
+            local buttons = {}
+            if not isSending then
+                boxJob = addon.boxJobs:Get(view.id)
+                local returnMail = mailQueue and mailQueue:Get(view.id .. ":boxret")
+                action = boxJob and addon.BoxRows.RogueAction(boxJob, returnMail, formHolds(view.id .. ":boxret"))
+                buttons[1] = { label = "", secure = true }
+                if boxJob and timeoutMode ~= "off" and addon.BoxJobs.TimedOut(boxJob, now, timeoutDays) then
+                    text = "|cffffd100" .. Text["Timed out"] .. "|r"
+                end
             end
             if view.canReturnUnopened then
                 buttons[#buttons + 1] = { label = Text["Return"], onClick = function() LockboxPanel.ReturnUnopened(view.id) end }
             end
+            if view.canCancel then
+                buttons[#buttons + 1] = { label = Text["Cancel"], onClick = function() LockboxPanel.Cancel(view.id) end }
+            end
+            buttons[#buttons + 1] = { label = Text["Details"], onClick = function() addon.BoxWindow.Show(view.id) end }
             fillRow(row, { name = other, text = text, direction = view.direction, slots = view.slots, buttons = buttons,
                 arrowTip = Format(view.direction == "out" and Text["Outgoing: from you to {name}"] or Text["Incoming: from {name} to you"], { name = other }) })
             top = top + ROW_HEIGHT
-        elseif panel.jobRows[index] then
-            panel.jobRows[index]:Hide()
+        else
+            row:Hide()
         end
+        setUpActionButton(index, boxJob, action, bagBoxes)
     end
 
     -- in the order panel's place, at least as tall
@@ -609,10 +659,10 @@ end
 ---@return table|nil
 function LockboxPanel.Frame() return panel end
 
--- Shows the Sending or Opening sub-tab.
----@param key "sending"|"opening"
+-- Shows the Sending or Unlocking sub-tab.
+---@param key "sending"|"unlocking"
 function LockboxPanel.ShowSubTab(key)
-    subTab = key == "opening" and "opening" or "sending"
+    subTab = key == "unlocking" and "unlocking" or "sending"
     LockboxPanel.Refresh()
 end
 
@@ -626,7 +676,7 @@ end
 
 ------------------------------------------------------------------ actions
 
--- The rogue gives up on the boxes not opened yet: `unopened` is written and the return mail is planned.
+-- The rogue gives up on the boxes still locked: `unopened` is written and the return mail is planned.
 ---@param boxJobID string
 function LockboxPanel.ReturnUnopened(boxJobID)
     if not addon.UI.RequireSharing() then return end
