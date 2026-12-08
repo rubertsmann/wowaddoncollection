@@ -61,7 +61,7 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
     nameplate. Throw the rope (click the icon, bind "AZEcaught: throw rope" in the key bindings, or `/gg catch` in a
     macro) and kill it within 3 seconds for a chance to catch it. Your very first catch always succeeds. One throw per
     enemy. Catching does not work in dungeons and raids: a throw there says so on screen and in chat. The enemy must be your
-    own kill (not tagged by someone else) and fighting you: until it does, the icon is greyed out. After a failed throw or the enemy's death the icon goes away. The icon's ring turns from red to green as the chance grows and pulses at the best moment; until your first
+    own kill (not tagged by someone else) and fighting you: until it does, the icon is greyed out. After a failed throw or the enemy's death the icon goes away. The icon's ring stays plain until you throw, then fades from green to red as the chance falls (its tooltip names the best chance); until your first
     throw a red arrow points at it. Kill too slowly and the rope snaps. Move, resize or hide the icon in Options >
     AddOns > GuildGames AZEcaught (or `/gg caught icon on|off|x|y|size|reset`). There, **At the target frame** puts the
     rope icon and the catch items next to the target frame, for your target only, instead of on the nameplates
@@ -73,7 +73,7 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
     world boss. The **Final Trap** (2500 AzeCoin, one owned at most) catches any enemy, world bosses too, also one that is not
     fighting you, but never an NPC of your own faction. `/gg gift` gives one Final Trap, once per character.
     - **Charms** (75 AzeCoin each, owned once): one charm slot in the Inventory (Equip / Take off, free). **Lucky Charm**
-      (catch rewards +10%), **Steady Hand** (the best moment starts at 13% health instead of 10%), **Second Chance** (when the
+      (catch rewards +10%), **Steady Hand** (the best moment lasts 1.5 seconds after the throw instead of 1 second), **Second Chance** (when the
       rope slips off because the enemy died too late, you can throw once more at it), **Rare Lure** (elite and rare catches pay +25%).
     - **Care** (1 AzeCoin each): **Feast** (hunger and thirst to full), **Squeaky Toy** (affection to full), **Care Elixir**
       (hunger, thirst and affection don't drop for 4 hours).
@@ -87,8 +87,8 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
     Catches with items pay the normal reward (a trap: that of a best-moment catch). While you own catch items, a small
     bag sits next to your target's rope icon (also at full health): click it for a row of your catch items, click one
     to use it (a trap on the target), click anywhere else to close it. A refused trap is kept.
-  - The chance rises from 20% at 35% health to 90% at 10% health and below; elite, rare, rare elite and boss NPCs
-    subtract 5, 10, 15 and 25 points. A catch pays a reward into the money pool (whole AzeCoin): the riskier the catch, the more.
+  - The chance depends on how fast the enemy dies after the throw: 90% within 1 second, falling evenly to 20% at the end
+    of the 3 seconds (the health does not count); elite, rare, rare elite and boss NPCs subtract 5, 10, 15 and 25 points. A catch pays a reward into the money pool (whole AzeCoin): the riskier the catch, the more.
   - The collection has two sections: **Caught** (no limit; duplicates count) and **Seen** (every enemy you fought with
     its highest level and how often you met it, the 100 seen most recently). The preview and the hover panel show
     the history: seen, killed, caught x/y, first and last seen. Select a caught one and press **Make companion** (it asks first: stats are reset).
@@ -135,7 +135,11 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   after the week the top 3 of everyone who reached the target get 60 / 40 / 25 on top. Best-of tasks (highest
   multikill, longest walk) pay the week's top 3 (60 / 40 / 25). The **active challenge** is a 5-minute run you start once a week from the
   Challenges panel ("3, 2, 1, Go!"); joining a group ends it, a /reload does not; the week's top 3 scores win
-  150 / 100 / 60. Click a task (or the run card) to see every member's progress. Completions show a banner with a
+  150 / 100 / 60. The best-of task **Perfect circle** has its own Start on its row: after "3, 2, 1, Go!" the spot
+  you stand on is the centre; walk out at least 25 yards (the display turns green), then walk a loop around it on foot
+  while the display shows your radius, how far off you are and the loop so far. Stop (or 60 seconds) ends the attempt;
+  one full loop is needed, the roundest circle of the week wins (a tie goes to the bigger circle), and you can try as
+  often as you like. A mount, a group, a loading screen or a zone change aborts it. Click a task (or the run card) to see every member's progress. Completions show a banner with a
   sound; if you turn it on, yours also post one line to guild chat (out of combat; off by default). All three are on
   the options page (Options > AddOns > GuildGames AZEcaught > Challenges).
 - **Guild boards:** six boards, one per game: Companion Dash (longest run), Survivor (longest survival), Survivor Dash
@@ -203,7 +207,8 @@ send budget for every addon that embeds it, the guild-only gate, record pulls wi
   to live / past the one hour reveal), `clear` (all of it gone).
 - Dev only, Challenges: `/ggd ch state` (week, tasks, run, paid marks, record in sync, what the client reads),
   `week [YYYY-Www|+n]` (a week's set, shown only), `reset week|run` (dev database only), `run short <s>` (runs last
-  10-300 s this session), `peer <taskID>|run` (a simulated member completes: banner test), `pay` (payout now),
+  10-300 s this session), `circle` (the perfect circle replaces this week's last task, dev database only),
+  `peer <taskID>|run` (a simulated member completes: banner test), `pay` (payout now),
   `v [<step> ok|fail [note]]` (the in-game validation record of feature 083, saved in the dev SavedVariables).
 - Dev only: `/ggd anim` (animation probe), `/ggd anim speed 0.25`, `/ggd game sim <n>` (fake leaderboard players that are
   never stored or sent). Offline: `luajit tools/coinflip.lua [H|T] [flips]`.

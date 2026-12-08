@@ -153,7 +153,7 @@ return {
         harness.truthy(ok and result.caught and result.trap == "trap", "full health, no fight")
         harness.equal(Items.Count("trap"), 1)
         harness.equal(AzeCaught.State().collection[4711].caught, 1)
-        harness.equal(addon.Wallet.Balance(ME) - before, AzeCaught.Reward(AzeCaught.Chance(AzeCaught.BEST_HEALTH, "normal").chance))
+        harness.equal(addon.Wallet.Balance(ME) - before, AzeCaught.Reward(AzeCaught.Chance(0, "normal").chance))
         harness.truthy(result.companion, "the first catch became the companion")
         harness.equal(select(2, use("trap")), "rolled", "a trapped NPC cannot be trapped again")
         harness.equal(select(2, AzeCaught.Throw(target({ health = 0.2 }), 10, 105, NOW)), "rolled", "nor roped")
@@ -204,7 +204,7 @@ return {
         local ok, result = use("trapFinal", { cls = "worldboss", fighting = false, faction = "Horde" })
         harness.truthy(ok and result.caught and result.trap == "trapFinal", "a world boss, not fighting, other faction")
         harness.equal(Items.Count("trapFinal"), 0)
-        harness.equal(result.reward, addon.AzeCaught.Reward(addon.AzeCaught.Chance(addon.AzeCaught.BEST_HEALTH, "worldboss").chance))
+        harness.equal(result.reward, addon.AzeCaught.Reward(addon.AzeCaught.Chance(0, "worldboss").chance))
     end,
 
     ["items: the gift gives one Final Trap once per account, not while one is owned, not read-only"] = function(harness)

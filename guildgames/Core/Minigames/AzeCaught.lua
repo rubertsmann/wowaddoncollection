@@ -15,13 +15,14 @@ local library = LibStub("LibGuildSync-1.0")
 
 ------------------------------------------------------------------ constants (tunable; tests pin the important ones)
 
-AzeCaught.THROW_HEALTH = 0.35            -- the rope icon shows at or below this health fraction
+AzeCaught.THROW_HEALTH = 0.35            -- the rope icon shows at or below this health fraction (when the client tells it)
 AzeCaught.CATCH_WINDOW = 3               -- seconds from the throw in which the death must happen
 AzeCaught.THROW_COOLDOWN = 3             -- seconds between throws
--- the catch chance: linear from CHANCE_AT_THROW_HEALTH (icon appears) to CHANCE_AT_BEST at BEST_HEALTH,
--- flat below; rarer NPCs subtract RARITY_MALUS points; never below MINIMUM_CHANCE. The level does not matter.
-AzeCaught.BEST_HEALTH = 0.10
-AzeCaught.CHANCE_AT_THROW_HEALTH = 0.20
+-- the catch chance, by the seconds from the throw to the death: CHANCE_AT_BEST up to BEST_TIME, then linear down to
+-- CHANCE_AT_WINDOW_END at CATCH_WINDOW; rarer NPCs subtract RARITY_MALUS points; never below MINIMUM_CHANCE. The
+-- health does not count (this client hides it), nor the level.
+AzeCaught.BEST_TIME = 1.0
+AzeCaught.CHANCE_AT_WINDOW_END = 0.20
 AzeCaught.CHANCE_AT_BEST = 0.90
 AzeCaught.MINIMUM_CHANCE = 0.05
 AzeCaught.RARITY_MALUS = { normal = 0, elite = 0.05, rare = 0.10, rareelite = 0.15, worldboss = 0.25 }
@@ -256,35 +257,35 @@ end
 
 ---@class ChanceBreakdown
 ---@field chance number
----@field health number health fraction at the throw
----@field healthChance number the chance from the health alone
+---@field elapsed number seconds from the throw to the death
+---@field timeChance number the chance from the time alone
 ---@field malus number subtracted for the rarity
 ---@field classification string
----@field best boolean at or below BEST_HEALTH: the best moment this NPC can have
+---@field best boolean within the best time: the best chance this NPC can have
 
--- The catch chance: CHANCE_AT_THROW_HEALTH at THROW_HEALTH rising linearly to CHANCE_AT_BEST at BEST_HEALTH, flat below, minus the rarity
--- malus, at least MINIMUM_CHANCE. A hidden health counts as THROW_HEALTH (the worst case). An equipped "best" charm
--- moves BEST_HEALTH up.
----@param healthFraction number|nil
+-- The catch chance for a death `elapsedSeconds` after the throw: CHANCE_AT_BEST up to the best time, then linear down to
+-- CHANCE_AT_WINDOW_END at CATCH_WINDOW (and after it), minus the rarity malus, at least MINIMUM_CHANCE. An unknown time
+-- counts as CATCH_WINDOW (the worst case), a negative one as 0. An equipped "best" charm makes the best time longer.
+---@param elapsedSeconds number|nil
 ---@param classification string|nil
 ---@return ChanceBreakdown
-function AzeCaught.Chance(healthFraction, classification)
-    local health = tonumber(healthFraction)
-    if not health or health ~= health then health = AzeCaught.THROW_HEALTH end
-    health = clamp(health, 0, 1)
-    local bestHealth = AzeCaught.BestHealth()
-    local progress = clamp((AzeCaught.THROW_HEALTH - health) / (AzeCaught.THROW_HEALTH - bestHealth), 0, 1)
-    local healthChance = AzeCaught.CHANCE_AT_THROW_HEALTH + (AzeCaught.CHANCE_AT_BEST - AzeCaught.CHANCE_AT_THROW_HEALTH) * progress
+function AzeCaught.Chance(elapsedSeconds, classification)
+    local elapsed = tonumber(elapsedSeconds)
+    if not elapsed or elapsed ~= elapsed then elapsed = AzeCaught.CATCH_WINDOW end
+    elapsed = clamp(elapsed, 0, AzeCaught.CATCH_WINDOW)
+    local bestTime = AzeCaught.BestTime()
+    local progress = clamp((elapsed - bestTime) / (AzeCaught.CATCH_WINDOW - bestTime), 0, 1)
+    local timeChance = AzeCaught.CHANCE_AT_BEST - (AzeCaught.CHANCE_AT_BEST - AzeCaught.CHANCE_AT_WINDOW_END) * progress
     local rarity = AzeCaught.Classification(classification)
     local malus = AzeCaught.RARITY_MALUS[rarity]
-    return { chance = math.max(AzeCaught.MINIMUM_CHANCE, healthChance - malus), health = health, healthChance = healthChance,
-        malus = malus, classification = rarity, best = health <= bestHealth }
+    return { chance = math.max(AzeCaught.MINIMUM_CHANCE, timeChance - malus), elapsed = elapsed, timeChance = timeChance,
+        malus = malus, classification = rarity, best = elapsed <= bestTime }
 end
 
--- The health fraction at which the best moment starts: BEST_HEALTH, or the equipped "best" charm's value.
+-- Seconds after the throw in which a death is the best moment: BEST_TIME, or the equipped "best" charm's value.
 ---@return number
-function AzeCaught.BestHealth()
-    return math.min(addon.Items.CharmValue("best") or AzeCaught.BEST_HEALTH, AzeCaught.THROW_HEALTH - 0.01)
+function AzeCaught.BestTime()
+    return math.min(addon.Items.CharmValue("best") or AzeCaught.BEST_TIME, AzeCaught.CATCH_WINDOW - 0.1)
 end
 
 -- The factor the equipped charm puts on the reward of catching an NPC of `classification` (1 without one).
@@ -298,15 +299,15 @@ function AzeCaught.CharmRewardFactor(classification)
     return factor
 end
 
--- How good a moment to throw is, for the icon ring: 0 at MINIMUM_CHANCE (red), 1 at CHANCE_AT_BEST (green). Second
--- value: the best moment (the ring pulses). nil when the client hides the health.
----@param healthFraction number|nil
+-- How good the chance is `elapsedSeconds` after the throw, for the icon ring: 0 at MINIMUM_CHANCE (red), 1 at
+-- CHANCE_AT_BEST (green). Second value: still the best moment. nil when the time is unknown.
+---@param elapsedSeconds number|nil
 ---@param classification string|nil
 ---@return number|nil quality
 ---@return boolean best
-function AzeCaught.ThrowQuality(healthFraction, classification)
-    if type(healthFraction) ~= "number" or healthFraction ~= healthFraction then return nil, false end
-    local breakdown = AzeCaught.Chance(healthFraction, classification)
+function AzeCaught.ThrowQuality(elapsedSeconds, classification)
+    if type(elapsedSeconds) ~= "number" or elapsedSeconds ~= elapsedSeconds then return nil, false end
+    local breakdown = AzeCaught.Chance(elapsedSeconds, classification)
     local quality = (breakdown.chance - AzeCaught.MINIMUM_CHANCE) / (AzeCaught.CHANCE_AT_BEST - AzeCaught.MINIMUM_CHANCE)
     return clamp(quality, 0, 1), breakdown.best
 end
@@ -606,10 +607,13 @@ function AzeCaught.Throw(target, playerLevel, clockSeconds, now)
     local entry = AzeCaught.NoteFound({ npc = npcID, name = target.name, level = target.level,
         classification = target.classification, display = target.display, guid = target.guid }, now)
     if entry and not addon.Store.db.readonly then entry.thr = bump(entry.thr) end
+    -- the name for the chat lines: the unit's, else the one the collection learned (the client may hide it in combat)
+    local name = type(target.name) == "string" and target.name ~= "" and target.name
+        or (entry and entry.n ~= "?" and entry.n ~= "" and entry.n) or nil
     AzeCaught.lastThrowAt = clockSeconds
     AzeCaught.thrown[target.guid] = clockSeconds
     AzeCaught.throws[target.guid] = { at = clockSeconds, npc = npcID, health = health, playerLevel = playerLevel,
-        level = target.level, classification = AzeCaught.Classification(target.classification), name = target.name,
+        level = target.level, classification = AzeCaught.Classification(target.classification), name = name,
         boosted = addon.Items.CatchBoosted(now) or nil, second = AzeCaught.again[target.guid] and true or nil,
         map = addon.Utility.SafeInteger(target.map, 1, AzeCaught.MAXIMUM_ID),
         display = addon.Utility.SafeInteger(target.display, 1, AzeCaught.MAXIMUM_ID) }
@@ -688,6 +692,7 @@ end
 ---@field caught boolean
 ---@field npc integer
 ---@field chance number
+---@field elapsed? number seconds from the throw to the death (rolls only)
 ---@field roll number
 ---@field reward integer copper paid (0 when not caught)
 ---@field forced boolean
@@ -765,7 +770,7 @@ function AzeCaught.OnDeath(guid, myName, clockSeconds, now, randomFunction)
             { npc = throw.npc, guid = guid, elapsed = round1(elapsed), window = AzeCaught.CATCH_WINDOW })
         return nil, "late"
     end
-    local breakdown = AzeCaught.Chance(throw.health, throw.classification)
+    local breakdown = AzeCaught.Chance(elapsed, throw.classification)
     local roll = randomFunction()
     local forced = AzeCaught.forceNextCatch
     AzeCaught.forceNextCatch = false
@@ -774,12 +779,13 @@ function AzeCaught.OnDeath(guid, myName, clockSeconds, now, randomFunction)
     local first = not caughtState.firstCatchDone and not addon.Store.db.readonly
     local boosted = (throw.boosted or addon.Items.CatchBoosted(now)) and roll >= breakdown.chance or nil
     local caught = forced or first or boosted or roll < breakdown.chance
-    local result = { caught = caught, npc = throw.npc, chance = breakdown.chance, roll = roll, reward = 0, forced = forced,
-        first = first, boosted = boosted, second = throw.second }
+    local result = { caught = caught, npc = throw.npc, chance = breakdown.chance, elapsed = breakdown.elapsed, roll = roll,
+        reward = 0, forced = forced, first = first, boosted = boosted, second = throw.second }
     AzeCaught.Journal("INFORMATION", "roll", caught and "the catch roll succeeded" or "the catch roll failed",
         { npc = throw.npc, guid = guid, elapsed = round1(elapsed), chance = ("%.4f"):format(breakdown.chance),
-          roll = ("%.4f"):format(roll), hp = round1(breakdown.health * 100),
-          healthChance = ("%.4f"):format(breakdown.healthChance), class = breakdown.classification, malus = breakdown.malus,
+          roll = ("%.4f"):format(roll), hp = throw.health ~= AzeCaught.THROW_HEALTH and round1(throw.health * 100) or "threshold",
+          timeChance = ("%.4f"):format(breakdown.timeChance), class = breakdown.classification, malus = breakdown.malus,
+          bestTime = AzeCaught.BestTime(),
           forced = forced or nil, first = first or nil, boosted = boosted, second = throw.second })
     if not caught then return result end
     recordCatch(throw.npc, breakdown.chance, myName, now, result, throw.map, throw.display)
@@ -818,7 +824,7 @@ function AzeCaught.TrapCatch(target, item, myName, clockSeconds, now)
     AzeCaught.rolled[target.guid] = clockSeconds
     AzeCaught.thrown[target.guid] = clockSeconds
     local classification = AzeCaught.Classification(target.classification)
-    local chance = AzeCaught.Chance(AzeCaught.BEST_HEALTH, classification).chance
+    local chance = AzeCaught.Chance(0, classification).chance
     local result = { caught = true, npc = npcID, chance = chance, roll = 0, reward = 0, forced = false, first = false,
         trap = item.id }
     recordCatch(npcID, chance, myName, now, result, addon.Utility.SafeInteger(target.map, 1, AzeCaught.MAXIMUM_ID), target.display)

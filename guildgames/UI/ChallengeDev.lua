@@ -14,7 +14,7 @@ local Challenges, Api = addon.Challenges, addon.Api
 local me, now = addon.Utility.Me, addon.Utility.Now
 
 local NOTE_BYTES = 200
-local USAGE = "usage: ch state | week [<YYYY-Www> | +n] | reset week|run | run short [seconds] | peer <taskID>|run | pay"
+local USAGE = "usage: ch state | week [<YYYY-Www> | +n] | reset week|run | run short [seconds] | circle | peer <taskID>|run | pay"
     .. " | v [<step> ok|fail [note]]"
 
 -- The validation steps (the full text is in the feature's spec); /ggd ch v lists them with their result.
@@ -100,6 +100,17 @@ function commands.run(rest)
     if word ~= "short" then say(USAGE) return end
     Challenges.devRunSeconds = tonumber(seconds) and addon.Utility.Clamp(math.floor(tonumber(seconds)), 10, 300) or nil
     say(Challenges.devRunSeconds and ("runs last %d s this session"):format(Challenges.devRunSeconds) or "runs last their normal length")
+end
+
+-- /ggd ch circle: this week's last task becomes the perfect circle (dev database only), to try it before its week.
+function commands.circle()
+    local weekKey = addon.Games.PeriodKey(now())
+    local week = Challenges.Week(weekKey)
+    if Challenges.InWeek(now(), "circle") then say("circle is already a task of " .. weekKey) return end
+    local replaced = week.tasks[#week.tasks]
+    week.tasks[#week.tasks] = "circle"
+    changed()
+    say(("circle replaces %s in %s (dev database only)"):format(replaced, weekKey))
 end
 
 Dev.simulatedCount = 0

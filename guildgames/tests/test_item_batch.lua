@@ -80,10 +80,11 @@ return {
         harness.equal(AzeCaught.CharmRewardFactor("normal"), 1); harness.equal(AzeCaught.CharmRewardFactor("rare"), 1.25)
         harness.equal(AzeCaught.CharmRewardFactor("rareelite"), 1.25)
         -- the best moment
-        harness.equal(AzeCaught.Chance(0.12, "normal").best, false)
+        harness.equal(AzeCaught.Chance(1.4, "normal").best, false)
         Items.Equip("charmSteady")
-        harness.equal(AzeCaught.Chance(0.12, "normal").best, true, "Steady Hand: 12% health is already the best moment")
-        harness.truthy(math.abs(AzeCaught.Chance(0.13, "normal").chance - AzeCaught.CHANCE_AT_BEST) < 1e-9)
+        harness.equal(AzeCaught.Chance(1.4, "normal").best, true, "Steady Hand: 1.4 s after the throw is still the best moment")
+        harness.truthy(math.abs(AzeCaught.Chance(1.5, "normal").chance - AzeCaught.CHANCE_AT_BEST) < 1e-9)
+        harness.truthy(math.abs(AzeCaught.Chance(3, "normal").chance - AzeCaught.CHANCE_AT_WINDOW_END) < 1e-9, "the window's end stays 20%")
         -- without Second Chance a rope that slipped off ends the NPC: no second throw
         local other = "Creature-0-1-2-3-4712-0000ABCDEF"
         assert(AzeCaught.Throw(target({ guid = other, health = 0.3 }), 10, 200, NOW + 10))

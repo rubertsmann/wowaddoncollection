@@ -39,37 +39,52 @@ local function journalHas(addon, text)
 end
 
 return {
-    -- at 10% health the catch chance is 90%, with a slight malus for elite and rare NPCs
-    ["azecaught: the chance rises linearly from 20% at 35% health to 90% at 10%, flat below; hidden health is the worst case"] = function(harness)
+    -- the catch chance follows the time from the throw to the death: a quick finish is the best moment
+    ["azecaught: the chance falls linearly from 90% (killed within 1 s of the throw) to 20% at the window's end"] = function(harness)
         local AzeCaught = fresh(harness).AzeCaught
         local function near(actual, expected, message) harness.truthy(math.abs(actual - expected) < 1e-9, (message or "") .. " " .. actual) end
-        near(AzeCaught.Chance(0.35, "normal").chance, 0.20, "35%")
-        near(AzeCaught.Chance(0.20, "normal").chance, 0.62, "20%")
-        near(AzeCaught.Chance(0.10, "normal").chance, 0.90, "10%")
-        near(AzeCaught.Chance(0.05, "normal").chance, 0.90, "5%: flat")
-        near(AzeCaught.Chance(0, "normal").chance, 0.90, "0%")
-        near(AzeCaught.Chance(0.9, "normal").chance, 0.20, "above the icon threshold: the threshold value")
-        near(AzeCaught.Chance(nil, "normal").chance, 0.20, "hidden health"); near(AzeCaught.Chance(0 / 0, "normal").chance, 0.20, "NaN")
-        harness.equal(AzeCaught.Chance(0.1, "normal").best, true); harness.equal(AzeCaught.Chance(0.11, "normal").best, false)
-        local previous = -1
-        for step = 35, 0, -1 do
-            local chance = AzeCaught.Chance(step / 100, "normal").chance
-            harness.truthy(chance >= previous, "rises as health falls"); previous = chance
+        near(AzeCaught.Chance(0, "normal").chance, 0.90, "at once")
+        near(AzeCaught.Chance(1, "normal").chance, 0.90, "1 s: still the best moment")
+        near(AzeCaught.Chance(2, "normal").chance, 0.55, "2 s: half way")
+        near(AzeCaught.Chance(3, "normal").chance, 0.20, "3 s: the window's end")
+        near(AzeCaught.Chance(9, "normal").chance, 0.20, "after the window: the end value")
+        near(AzeCaught.Chance(-1, "normal").chance, 0.90, "a clock that went back counts as at once")
+        near(AzeCaught.Chance(nil, "normal").chance, 0.20, "unknown time: worst case"); near(AzeCaught.Chance(0 / 0, "normal").chance, 0.20, "NaN")
+        harness.equal(AzeCaught.Chance(1, "normal").best, true); harness.equal(AzeCaught.Chance(1.01, "normal").best, false)
+        local previous = 2
+        for step = 0, 30 do
+            local chance = AzeCaught.Chance(step / 10, "normal").chance
+            harness.truthy(chance <= previous, "falls as time passes"); previous = chance
         end
+    end,
+
+    -- the client hides NPC health everywhere: the chance must not depend on it
+    ["azecaught: the roll uses the time to the death, not the health (hidden health no longer means 20%)"] = function(harness)
+        local AzeCaught = fresh(harness).AzeCaught
+        AzeCaught.State().firstCatchDone = true
+        AzeCaught.Throw({ guid = GUID, health = nil }, 10, 100, NOW)
+        local quick = assert(AzeCaught.OnDeath(GUID, "Me-R", 100.5, NOW, constant(0.999)))
+        harness.truthy(math.abs(quick.chance - 0.90) < 1e-9, "killed 0.5 s after the throw: " .. quick.chance)
+        harness.truthy(math.abs(quick.elapsed - 0.5) < 1e-9, "the result carries the time")
+        AzeCaught.lastThrowAt = nil
+        local slowGuid = "Creature-0-1-2-3-4711-0000ABCDEE"
+        AzeCaught.Throw({ guid = slowGuid, health = 0.01 }, 10, 200, NOW)
+        local slow = assert(AzeCaught.OnDeath(slowGuid, "Me-R", 202.8, NOW, constant(0.999)))
+        harness.truthy(slow.chance < 0.30, "1% health but killed after 2.8 s: low chance " .. slow.chance)
     end,
 
     ["azecaught: rarity subtracts points (elite 5, rare 10, rare elite 15, boss 25), never below 5%; level does not matter"] = function(harness)
         local AzeCaught = fresh(harness).AzeCaught
         local function near(actual, expected, message) harness.truthy(math.abs(actual - expected) < 1e-9, (message or "") .. " " .. actual) end
-        near(AzeCaught.Chance(0.1, "elite").chance, 0.85, "elite"); near(AzeCaught.Chance(0.1, "rare").chance, 0.80, "rare")
-        near(AzeCaught.Chance(0.1, "rareelite").chance, 0.75, "rare elite"); near(AzeCaught.Chance(0.1, "worldboss").chance, 0.65, "boss")
-        near(AzeCaught.Chance(0.35, "worldboss").chance, AzeCaught.MINIMUM_CHANCE, "floor")
-        near(AzeCaught.Chance(0.1, "trivial").chance, 0.90, "unknown classes count as normal")
-        near(AzeCaught.Chance(0.1, "normal", 60, 10).chance, 0.90, "extra level arguments are ignored")
+        near(AzeCaught.Chance(0, "elite").chance, 0.85, "elite"); near(AzeCaught.Chance(0, "rare").chance, 0.80, "rare")
+        near(AzeCaught.Chance(0, "rareelite").chance, 0.75, "rare elite"); near(AzeCaught.Chance(0, "worldboss").chance, 0.65, "boss")
+        near(AzeCaught.Chance(AzeCaught.CATCH_WINDOW, "worldboss").chance, AzeCaught.MINIMUM_CHANCE, "floor")
+        near(AzeCaught.Chance(0, "trivial").chance, 0.90, "unknown classes count as normal")
+        near(AzeCaught.Chance(0, "normal", 60, 10).chance, 0.90, "extra level arguments are ignored")
         -- the reward follows the risk: CATCH_REWARD at the best chance, more for a riskier catch, capped
         harness.equal(AzeCaught.Reward(0.9), AzeCaught.CATCH_REWARD)
         harness.equal(AzeCaught.Reward(0.2), math.floor(AzeCaught.CATCH_REWARD * 4.5 + 0.5))
-        harness.truthy(AzeCaught.Reward(AzeCaught.Chance(0.1, "worldboss").chance) > AzeCaught.Reward(0.9))
+        harness.truthy(AzeCaught.Reward(AzeCaught.Chance(0, "worldboss").chance) > AzeCaught.Reward(0.9))
         harness.equal(AzeCaught.Reward(0), AzeCaught.Reward(AzeCaught.MINIMUM_CHANCE), "never divides by zero")
         harness.truthy(AzeCaught.Reward(AzeCaught.MINIMUM_CHANCE) <= AzeCaught.MAXIMUM_REWARD)
     end,
@@ -144,7 +159,7 @@ return {
         local result = assert(AzeCaught.OnDeath(GUID, "Me-R", 101, NOW, constant(0.01)))
         harness.equal(result.caught, true)
         harness.equal(AzeCaught.State().collection[4711].caught, 1)
-        harness.equal(result.reward, AzeCaught.Reward(AzeCaught.Chance(0.01, "rare").chance))
+        harness.equal(result.reward, AzeCaught.Reward(AzeCaught.Chance(1, "rare").chance))
         harness.equal(addon.Wallet.Balance("Me-R"), before + result.reward)
         harness.truthy(journalHas(addon, "an NPC was caught")); harness.truthy(journalHas(addon, "money was paid into the pool"))
     end,
@@ -445,14 +460,14 @@ return {
         harness.equal(addon.Model.CompanionWinner({}, "2026-W46", "Me-R"), nil)
     end,
 
-    -- secret values (combat, instances): health hidden -> the throw is allowed and rolls as if at THROW_HEALTH
-    ["azecaught: a throw at a unit whose health is hidden rolls at the threshold (worst case) and says so"] = function(harness)
+    -- secret values (combat, instances): health hidden -> the throw is allowed; the chance comes from the time anyway
+    ["azecaught: a throw at a unit whose health is hidden is allowed and rolls by the time to the death"] = function(harness)
         local addon = fresh(harness)
         local AzeCaught = addon.AzeCaught
         harness.truthy(AzeCaught.Throw({ guid = GUID, health = nil, name = nil, level = nil }, 10, 100, NOW))
         harness.truthy(journalHas(addon, "hp=hidden"))
         local result = assert(AzeCaught.OnDeath(GUID, "Me-R", 101, NOW, constant(0.999)))
-        harness.equal(result.chance, AzeCaught.Chance(AzeCaught.THROW_HEALTH, "normal", 10, 10).chance)
+        harness.equal(result.chance, AzeCaught.Chance(1, "normal").chance)
         harness.equal(AzeCaught.State().collection[4711].n, "?", "a hidden name is stored as ? and learned later")
         AzeCaught.NoteFound({ npc = 4711, name = "Wolf" }, NOW)
         harness.equal(AzeCaught.State().collection[4711].n, "Wolf")
@@ -813,21 +828,21 @@ return {
         harness.equal(next(AzeCaught.thrown), nil, "the memory is bounded")
     end,
 
-    -- the icon ring goes from red to green with the catch chance and pulses at the best moment
-    ["azecaught: throw quality follows the chance (rarity included); best at 10% health; nil when health is hidden"] = function(harness)
+    -- the icon ring shows the catch chance: green right after the throw, red at the window's end
+    ["azecaught: throw quality follows the chance (rarity included); best within 1 s of the throw; nil when unknown"] = function(harness)
         local AzeCaught = fresh(harness).AzeCaught
         local function near(actual, expected, message) harness.truthy(math.abs(actual - expected) < 1e-9, (message or "") .. " " .. actual) end
-        local quality, best = AzeCaught.ThrowQuality(0.1, "normal")
+        local quality, best = AzeCaught.ThrowQuality(0, "normal")
         near(quality, 1, "90% is full green"); harness.equal(best, true)
-        quality, best = AzeCaught.ThrowQuality(AzeCaught.THROW_HEALTH, "normal")
-        near(quality, (0.20 - 0.05) / 0.85, "20% at the threshold"); harness.equal(best, false)
-        near(AzeCaught.ThrowQuality(AzeCaught.THROW_HEALTH, "worldboss"), 0, "the minimum chance is red")
-        harness.truthy(AzeCaught.ThrowQuality(0.1, "elite") < 1, "the malus shows in the colour")
+        quality, best = AzeCaught.ThrowQuality(AzeCaught.CATCH_WINDOW, "normal")
+        near(quality, (0.20 - 0.05) / 0.85, "20% at the window's end"); harness.equal(best, false)
+        near(AzeCaught.ThrowQuality(AzeCaught.CATCH_WINDOW, "worldboss"), 0, "the minimum chance is red")
+        harness.truthy(AzeCaught.ThrowQuality(0, "elite") < 1, "the malus shows in the colour")
         harness.equal(AzeCaught.ThrowQuality(nil), nil)
-        local previous = -1
-        for step = 35, 0, -1 do
-            local value = AzeCaught.ThrowQuality(step / 100, "rare")
-            harness.truthy(value >= previous, "rises as health falls"); previous = value
+        local previous = 2
+        for step = 0, 30 do
+            local value = AzeCaught.ThrowQuality(step / 10, "rare")
+            harness.truthy(value <= previous, "falls as time passes"); previous = value
         end
         local r, g = AzeCaught.QualityColor(0); harness.truthy(r > 0.9 and g < 0.3, "red")
         r, g = AzeCaught.QualityColor(1); harness.truthy(g > 0.9 and r < 0.4, "green")

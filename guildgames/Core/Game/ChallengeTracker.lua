@@ -2,7 +2,7 @@ local addonName, addon = ...
 
 -- The client side of Challenges (Core/Data/Challenges.lua): reads what happens in the world and forwards it. Kills come
 -- from Catcher.CheckKill (ENEMY_KILLED, the kills AZEcaught counts), NPC dialogs from their open events, the distance on
--- foot from a position sample every 0.5 s. Also the active run's countdown, the run end on a group join, the record
+-- foot from a position sample every 0.5 s, a circle attempt from its own sample every 0.1 s while it runs. Also the active run's countdown, the run end on a group join, the record
 -- writes, the weekly payout and my guild chat line. WoW reads go through Core/Game/Api.lua; the counting rules stay pure.
 -- It loads before Core/Game/Events.lua, so it subscribes in Start (PLAYER_LOGIN), not at load.
 ---@class ChallengeTrackerModule
@@ -23,6 +23,8 @@ local PEER_QUIET = 120       -- seconds after login in which other members' reco
 Tracker.foot = {}            -- FootStep's last sample
 Tracker.afterLoading = true  -- the next position sample follows a loading screen
 Tracker.countdown = nil      -- { started = clock } while "3, 2, 1" runs
+Tracker.circle = nil         -- my circle attempt: { started, shown } in its countdown, then { attempt = CircleAttempt }
+Tracker.circleResult = nil   -- the last attempt's end: { value?, reason?, best, text, clock }
 Tracker.chatQueue = {}
 Tracker.lastChat = -math.huge
 Tracker.seen = {}            -- PeerCompletions' memory
@@ -108,9 +110,10 @@ function Tracker.OnDialog()
     if npcID then handle(Challenges.Note(me(), "npcTalk", 1, { npc = npcID }, now(), Api.Clock(), Api.IsGrouped())) end
 end
 
--- My group changed: a group stops the countdown and the run.
+-- My group changed: a group stops the countdown, the run and a circle attempt.
 function Tracker.OnGroupChanged()
     if not Api.IsGrouped() then return end
+    if Tracker.circle then Tracker.AbortCircle("group") end
     if Tracker.countdown then
         Tracker.countdown = nil
         addon.Print(Text["Challenge start cancelled: you joined a group."])
@@ -134,9 +137,10 @@ end
 
 -- Starts "3, 2, 1" before this week's run. Refused while grouped or when the week's run is on or used.
 ---@return boolean ok
----@return "grouped"|"running"|"done"|"countdown"|nil reason
+---@return "grouped"|"running"|"done"|"countdown"|"circle"|nil reason
 function Tracker.BeginCountdown()
     if Tracker.countdown then return false, "countdown" end
+    if Tracker.circle then addon.Print(Text["Your circle attempt is already on."]) return false, "circle" end
     local ok, reason = Challenges.CanStart(now(), Api.IsGrouped())
     if not ok then
         local refusal = { grouped = Text["Leave your group to start the challenge: it counts only solo."],
@@ -166,6 +170,158 @@ local function countdownTick()
     else
         addon.Events.Fire("CHALLENGE_COUNTDOWN", nil)
     end
+end
+
+------------------------------------------------------------------ the perfect circle
+
+local CIRCLE_REFUSALS = {
+    absent = Text["The perfect circle is not one of this week's tasks."],
+    grouped = Text["Leave your group to start the challenge: it counts only solo."],
+    position = Text["Your position is hidden here: walk a circle outdoors."],
+    foot = Text["Get off your mount and walk: the circle counts only on foot."],
+    run = Text["Not during your challenge run."],
+    circle = Text["Your circle attempt is already on."],
+}
+local CIRCLE_ABORTS = {
+    position = Text["Circle aborted: your position is hidden here."],
+    map = Text["Circle aborted: you changed the zone."],
+    foot = Text["Circle aborted: only on foot."],
+    jump = Text["Circle aborted: you were moved too far at once."],
+    group = Text["Circle aborted: you joined a group."],
+    loading = Text["Circle aborted: a loading screen."],
+    stopped = Text["Circle aborted before it began."],
+}
+local CIRCLE_MISSES = {
+    none = Text["No circle: you never walked around the spot."],
+    loop = Text["No circle: the loop was not closed."],
+    small = Text["No circle: walk at least 2 yards from the spot."],
+}
+
+local function circleChanged() addon.Events.Fire("CIRCLE_CHANGED") end
+
+local function stopCircleTicker()
+    local ticker = Tracker.circleTicker
+    if type(ticker) == "table" and ticker.Cancel then ticker:Cancel() end
+    Tracker.circleTicker = nil
+end
+
+-- Whether I may start a circle attempt now: only in a week with the task, solo, outdoors on foot, not during the active
+-- run or its countdown and not during another attempt.
+---@return boolean ok
+---@return "absent"|"grouped"|"position"|"foot"|"run"|"circle"|nil reason
+function Tracker.CanStartCircle()
+    if Tracker.circle then return false, "circle" end
+    if not Challenges.InWeek(now(), "circle") then return false, "absent" end
+    if Api.IsGrouped() then return false, "grouped" end
+    if Tracker.countdown or Challenges.Running() then return false, "run" end
+    if not Api.PlayerPosition() then return false, "position" end
+    if not Api.MovementState().onFoot then return false, "foot" end
+    return true, nil
+end
+
+-- Starts "3, 2, 1" before a circle attempt; the spot where I stand at "Go!" is the centre.
+---@return boolean ok
+---@return string|nil reason
+function Tracker.BeginCircle()
+    local ok, reason = Tracker.CanStartCircle()
+    if not ok then
+        addon.Print(CIRCLE_REFUSALS[reason])
+        return false, reason
+    end
+    Tracker.circle = { started = Api.Clock(), shown = Challenges.COUNTDOWN }
+    Tracker.circleResult = nil
+    addon.Events.Fire("CHALLENGE_COUNTDOWN", Challenges.COUNTDOWN)
+    if C_Timer and C_Timer.NewTicker then
+        stopCircleTicker()
+        Tracker.circleTicker = C_Timer.NewTicker(addon.Circle.SAMPLE, function()
+            addon.Log.Protected("challenge.circle", "the circle sample failed", Tracker.CircleTick)
+        end)
+    end
+    circleChanged()
+    return true, nil
+end
+
+---@param result { value: integer|nil, reason: string|nil, best: boolean, text: string }
+local function endCircle(result)
+    stopCircleTicker()
+    local during = Tracker.circle
+    Tracker.circle = nil
+    if during and not during.attempt then addon.Events.Fire("CHALLENGE_COUNTDOWN", nil) end
+    result.clock = Api.Clock()
+    Tracker.circleResult = result
+    addon.AzeCaught.Journal("INFORMATION", "challenge.circle", "a circle attempt ended",
+        { value = result.value, reason = result.reason, best = result.best })
+    circleChanged()
+end
+
+-- Ends the attempt without a score (`reason` one of CIRCLE_ABORTS).
+---@param reason string
+function Tracker.AbortCircle(reason)
+    if not Tracker.circle then return end
+    local text = CIRCLE_ABORTS[reason] or CIRCLE_ABORTS.stopped
+    addon.Print(text)
+    endCircle({ reason = reason, best = false, text = text })
+end
+
+-- Scores the attempt; a value above my best is recorded and published at once.
+function Tracker.FinishCircle()
+    local during = Tracker.circle
+    if not during or not during.attempt then Tracker.AbortCircle("stopped") return end
+    local value, reason = addon.Circle.Finish(during.attempt)
+    if not value then
+        addon.Print(CIRCLE_MISSES[reason])
+        endCircle({ reason = reason, best = false, text = CIRCLE_MISSES[reason] })
+        return
+    end
+    local week = Challenges.Week(addon.Games.PeriodKey(now()))
+    local old = week and week.progress.circle or 0
+    handle(Challenges.Note(me(), "circle", value, nil, now(), Api.Clock(), Api.IsGrouped()))
+    local best = (week and week.progress.circle or 0) > old
+    if best then Tracker.Publish(true) end
+    local text = Challenges.ValueText("circle", value)
+    text = best and Format(Text["Circle: {value}, a new best!"], { value = text }) or Format(Text["Circle: {value}"], { value = text })
+    addon.Print(text)
+    endCircle({ value = value, best = best, text = text })
+end
+
+-- The Stop button: scores a running attempt, cancels one still in its countdown.
+function Tracker.StopCircle()
+    if not Tracker.circle then return end
+    if Tracker.circle.attempt then Tracker.FinishCircle() else Tracker.AbortCircle("stopped") end
+end
+
+-- One 0.1 s step of the attempt: the countdown, then a position sample, the end at Circle.TIME.
+function Tracker.CircleTick()
+    local during = Tracker.circle
+    if not during then stopCircleTicker() return end
+    if Api.IsGrouped() then Tracker.AbortCircle("group") return end
+    local clock = Api.Clock()
+    local x, y, mapID = Api.PlayerPosition()
+    local onFoot = Api.MovementState().onFoot
+    if not during.attempt then
+        local left = Challenges.COUNTDOWN - math.floor(clock - during.started)
+        if left > 0 then
+            if left ~= during.shown then during.shown = left; addon.Events.Fire("CHALLENGE_COUNTDOWN", left) end
+            return
+        end
+        if not x then Tracker.AbortCircle("position") return end
+        if not onFoot then Tracker.AbortCircle("foot") return end
+        during.attempt = addon.Circle.New({ x = x, y = y, map = mapID }, clock)
+        addon.Events.Fire("CHALLENGE_COUNTDOWN", 0)
+        circleChanged()
+        return
+    end
+    local reason = addon.Circle.Step(during.attempt, { x = x, y = y, map = mapID, clock = clock, onFoot = onFoot })
+    if reason then Tracker.AbortCircle(reason) return end
+    if clock - during.attempt.started >= addon.Circle.TIME then Tracker.FinishCircle() return end
+    circleChanged()
+end
+
+-- What the live display shows: the attempt's state, or nil when none runs.
+---@return CircleLive|nil
+function Tracker.CircleLive()
+    local during = Tracker.circle
+    return during and during.attempt and addon.Circle.Live(during.attempt, Api.Clock()) or nil
 end
 
 ------------------------------------------------------------------ payout and other members
@@ -215,7 +371,10 @@ end
 local onEvent = {}
 for _, eventName in ipairs(DIALOG_EVENTS) do onEvent[eventName] = Tracker.OnDialog end
 for _, eventName in ipairs(GROUP_EVENTS) do onEvent[eventName] = Tracker.OnGroupChanged end
-function onEvent.PLAYER_ENTERING_WORLD() Tracker.afterLoading = true end
+function onEvent.PLAYER_ENTERING_WORLD()
+    Tracker.afterLoading = true
+    if Tracker.circle then Tracker.AbortCircle("loading") end
+end
 function onEvent.PLAYER_REGEN_ENABLED() Tracker.FlushChat() end
 
 -- Subscribes and starts the sampler (PLAYER_LOGIN). A run left running by a logout ends now when its time is up or I

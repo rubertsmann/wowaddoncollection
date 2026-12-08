@@ -43,7 +43,13 @@ local function setup(harness, now)
     }
     addon.Api = { Clock = function() return world.clock end, PlaySound = function() world.sounds = world.sounds + 1 end,
         PlaySoundNamed = function() world.sounds = world.sounds + 1 end, IsGrouped = function() return false end }
-    addon.ChallengeTracker = { BeginCountdown = function() world.countdowns = world.countdowns + 1 return true end }
+    addon.ChallengeTracker = { BeginCountdown = function() world.countdowns = world.countdowns + 1 return true end,
+        circles = 0, CircleLive = function() return world.live end }
+    function addon.ChallengeTracker.BeginCircle()
+        addon.ChallengeTracker.circles = addon.ChallengeTracker.circles + 1
+        addon.ChallengeTracker.circle = {}
+        return true
+    end
     addon.UI = { Widgets = {
         ROW_HEIGHT = 20,
         CreateFontString = function() return newWidget(world, "FontString") end,
@@ -235,6 +241,54 @@ return {
             harness.equal(Banner.widgets.multikill.alpha, 1)
             harness.equal(Banner.widgets.multikill.shown, true)
             harness.truthy(Banner.widgets.multikillText.text:find("Multikill x1", 1, true), Banner.widgets.multikillText.text)
+        end)
+    end,
+    ["challenges ui: the circle row has its own Start; other rows do not"] = function(harness)
+        withSetup(harness, W50 + 3 * 7 * 86400 + 3600, function(addon, world)
+            local View, Tracker = addon.ChallengesView, addon.ChallengeTracker
+            View.Build(newWidget(world, "Frame"))
+            View.Refresh()
+            local circleRow
+            for _, row in ipairs(View.widgets.taskRows) do
+                if row.taskID == "circle" then circleRow = row else harness.equal(row.circleButton.shown, false, row.taskID) end
+            end
+            harness.truthy(circleRow, "2026-W53 shows the circle")
+            harness.equal(circleRow.circleButton.shown, true); harness.equal(circleRow.circleButton.enabled, true)
+            circleRow.circleButton.scripts.OnClick()
+            harness.equal(Tracker.circles, 1)
+            harness.equal(circleRow.circleButton.enabled, false, "no second start while one runs")
+            addon.Challenges.Week("2026-W53").progress.circle = addon.Circle.Encode(0.9937, 6.1)
+            Tracker.circle = nil
+            addon.Events.Fire("CIRCLE_CHANGED")
+            harness.equal(circleRow.circleButton.enabled, true)
+            harness.truthy(circleRow.progress.text:find("99.37% (6.1 yd)", 1, true), circleRow.progress.text)
+        end)
+    end,
+
+    ["challenges ui: the circle display names the walk out, then the loop and the shape"] = function(harness)
+        withSetup(harness, nil, function(addon, world)
+            local Banner = addon.ChallengeBanner
+            local title, detail, fraction, good = Banner.CircleLines({ phase = 1, distance = 1.24, reached = false, degrees = 0, left = 58.2 })
+            harness.equal(title, "Walk out: 1.2 / 25.0 yd"); harness.equal(fraction, 0); harness.equal(good, false)
+            harness.equal(detail, "Walk away from the spot. 59 s left")
+            title, detail, fraction, good = Banner.CircleLines({ phase = 2, distance = 6.3, reached = true, radius = 6.0,
+                offNow = 0.05, deviation = 0.012, degrees = 180.7, left = 40 })
+            harness.equal(title, "Loop 180 of 360 degrees, 40 s left")
+            harness.equal(detail, "Radius 6.0 yd, off now +5.0%, average off 1.2%")
+            harness.equal(fraction, 180.7 / 360); harness.equal(good, false)
+            world.live = { phase = 2, distance = 6, reached = true, radius = 6, offNow = 0, deviation = 0, degrees = 400, left = 5 }
+            addon.ChallengeTracker.circle = {}
+            addon.Events.Fire("CIRCLE_CHANGED")
+            harness.equal(Banner.widgets.circle.shown, true)
+            world.live = nil
+            addon.ChallengeTracker.circle = nil
+            addon.ChallengeTracker.circleResult = { text = "Circle: 99.00% (6.0 yd)", value = 1, clock = world.clock }
+            addon.Events.Fire("CIRCLE_CHANGED")
+            harness.equal(Banner.widgets.circleTitle.text, "Circle: 99.00% (6.0 yd)")
+            harness.equal(Banner.widgets.circleStop.shown, false)
+            world.clock = world.clock + 7
+            Banner.RefreshCircle()
+            harness.equal(Banner.widgets.circle.shown, false, "the result goes after a few seconds")
         end)
     end,
 }

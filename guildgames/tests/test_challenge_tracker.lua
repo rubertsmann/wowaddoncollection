@@ -82,6 +82,35 @@ local function killThroughCatcher(addon, npcID, details)
     return counted
 end
 
+local W53 = W50 + 3 * 7 * 86400 + 3600   -- 2026-W53 holds the circle task
+
+-- runs a circle attempt in 0.1 s ticks: `steps` is a list of { x, y } positions (or a function changing `world`)
+local function circleTicks(harness, addon, world, steps)
+    for _, step in ipairs(steps) do
+        world.clock = world.clock + 0.1
+        if type(step) == "function" then step(world) else world.x, world.y = step[1], step[2] end
+        addon.ChallengeTracker.CircleTick()
+    end
+end
+
+-- 3 s of countdown standing at (0, 0)
+local function countdown(harness, addon, world)
+    local wait = {}
+    for index = 1, 31 do wait[index] = { 0, 0 } end
+    circleTicks(harness, addon, world, wait)
+end
+
+-- walk out to 30 yd, then `turns` loops of radius 30 around (0, 0)
+local function circlePath(turns)
+    local points = {}
+    for index = 1, 10 do points[#points + 1] = { index * 3, 0 } end
+    for index = 1, math.floor(turns * 50) do
+        local angle = 2 * math.pi * index / 50
+        points[#points + 1] = { 30 * math.cos(angle), 30 * math.sin(angle) }
+    end
+    return points
+end
+
 return {
     ["tracker: a kill counted by AZEcaught reaches the challenges with its creature details"] = function(harness)
         local addon, world = setup(harness)
@@ -225,5 +254,114 @@ return {
         world.grouped = true
         killThroughCatcher(addon, 4713, { type = 1 })
         harness.equal(#world.firedNames("CHALLENGE_MULTIKILL"), 2, "a grouped kill shows nothing")
+    end,
+    ["tracker: a circle attempt after its countdown scores, is stored and published; the ticker stops"] = function(harness)
+        local addon, world = setup(harness)
+        harness.clock = W53
+        local tickers = {}
+        local saved = rawget(_G, "C_Timer")
+        rawset(_G, "C_Timer", { NewTicker = function(seconds)
+            local ticker = { seconds = seconds, cancelled = false }
+            function ticker:Cancel() self.cancelled = true end
+            tickers[#tickers + 1] = ticker
+            return ticker
+        end })
+        local ok, errorMessage = pcall(function()
+            local Tracker = addon.ChallengeTracker
+            harness.equal(Tracker.BeginCircle(), true)
+            harness.equal(#tickers, 1); harness.equal(tickers[1].seconds, 0.1)
+            harness.equal((Tracker.BeginCircle()), false, "one attempt at a time")
+            harness.equal((Tracker.BeginCountdown()), false, "no run during an attempt")
+            countdown(harness, addon, world)
+            harness.truthy(Tracker.circle.attempt, "the attempt began at Go")
+            circleTicks(harness, addon, world, circlePath(1.1))
+            harness.truthy(Tracker.CircleLive().degrees >= 360)
+            Tracker.StopCircle()
+            harness.equal(Tracker.circle, nil)
+            harness.equal(tickers[1].cancelled, true)
+            local value = addon.Challenges.Week("2026-W53").progress.circle
+            local roundness, radius = addon.Circle.Decode(value)
+            harness.truthy(roundness > 0.99, "roundness " .. tostring(roundness))
+            harness.truthy(math.abs(radius - 30) < 0.5, "radius " .. tostring(radius))
+            harness.equal(Tracker.circleResult.best, true)
+            harness.equal(addon.Games.Get(ME).challenges["2026-W53"].circle, value)
+        end)
+        rawset(_G, "C_Timer", saved)
+        assert(ok, errorMessage)
+    end,
+
+    ["tracker: a circle ends by itself after its time"] = function(harness)
+        local addon, world = setup(harness)
+        harness.clock = W53
+        local Tracker = addon.ChallengeTracker
+        Tracker.BeginCircle()
+        countdown(harness, addon, world)
+        circleTicks(harness, addon, world, circlePath(1.1))
+        local wait = {}
+        for index = 1, 10 * addon.Circle.TIME do wait[index] = function() end end
+        circleTicks(harness, addon, world, wait)
+        harness.equal(Tracker.circle, nil)
+        harness.truthy(addon.Challenges.Week("2026-W53").progress.circle, "scored at the time limit")
+    end,
+
+    ["tracker: a circle is refused outside its week, grouped, mounted, indoors and during the run"] = function(harness)
+        local addon, world = setup(harness)
+        local Tracker = addon.ChallengeTracker
+        harness.equal(select(2, Tracker.BeginCircle()), "absent")
+        harness.clock = W53
+        world.grouped = true
+        harness.equal(select(2, Tracker.BeginCircle()), "grouped")
+        world.grouped = false
+        world.onFoot = false
+        harness.equal(select(2, Tracker.BeginCircle()), "foot")
+        world.onFoot = true
+        local position = addon.Api.PlayerPosition
+        addon.Api.PlayerPosition = function() return nil end
+        harness.equal(select(2, Tracker.BeginCircle()), "position")
+        addon.Api.PlayerPosition = position
+        addon.Challenges.Start(ME, addon.Utility.Now(), false)
+        harness.equal(select(2, Tracker.BeginCircle()), "run")
+        harness.equal(Tracker.circle, nil)
+    end,
+
+    ["tracker: a group, a loading screen, a mount or a teleport aborts a circle and stores nothing"] = function(harness)
+        local cases = {
+            group = function(world) world.grouped = true; world.fire("GROUP_JOINED") end,
+            loading = function(world) world.fire("PLAYER_ENTERING_WORLD") end,
+            foot = function(world) world.onFoot = false end,
+            jump = function(world) world.x = 400 end,
+            map = function(world) world.map = 2 end,
+        }
+        for reason, cause in pairs(cases) do
+            local addon, world = setup(harness)
+            harness.clock = W53
+            local Tracker = addon.ChallengeTracker
+            Tracker.BeginCircle()
+            countdown(harness, addon, world)
+            circleTicks(harness, addon, world, circlePath(0.8))
+            cause(world)
+            if Tracker.circle then circleTicks(harness, addon, world, { function() end }) end
+            harness.equal(Tracker.circle, nil, reason .. " ends the attempt")
+            harness.equal(Tracker.circleResult.reason, reason)
+            harness.equal(addon.Challenges.Week("2026-W53").progress.circle, nil, reason .. " stores nothing")
+        end
+    end,
+
+    ["tracker: Stop during the countdown cancels; a half circle is no circle"] = function(harness)
+        local addon, world = setup(harness)
+        harness.clock = W53
+        local Tracker = addon.ChallengeTracker
+        Tracker.BeginCircle()
+        circleTicks(harness, addon, world, { { 0, 0 } })
+        Tracker.StopCircle()
+        harness.equal(Tracker.circleResult.reason, "stopped")
+        local shown = world.firedNames("CHALLENGE_COUNTDOWN")
+        harness.equal(shown[#shown][1], nil, "the countdown display is cleared")
+        Tracker.BeginCircle()
+        countdown(harness, addon, world)
+        circleTicks(harness, addon, world, circlePath(0.5))
+        Tracker.StopCircle()
+        harness.equal(Tracker.circleResult.reason, "loop")
+        harness.equal(addon.Challenges.Week("2026-W53").progress.circle, nil)
     end,
 }

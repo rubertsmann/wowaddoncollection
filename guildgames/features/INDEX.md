@@ -38,3 +38,6 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 078 | World event challenges (weekly tasks and active challenge) | verifying | 1.3.0 (protocol 2.2, schema unchanged; validation continues on live) | 8ae50e8 | [078-world-event-challenges-weekly-tasks-and-active-challenge](078-world-event-challenges-weekly-tasks-and-active-challenge/spec.md) |
 | 080 | Challenge probe evaluation and cleanup | done | 1.3.0 (dev-only probe removed) | 8ae50e8 | [080-challenge-probe-evaluation-and-cleanup](080-challenge-probe-evaluation-and-cleanup/spec.md) |
 | 083 | Challenges in-game validation and release gate | done | 1.3.0 (dev-only helpers, release gate test) | 8ae50e8 | [083-challenges-in-game-validation-and-release-gate](083-challenges-in-game-validation-and-release-gate/spec.md) |
+| 086 | Endtrap (catch in dungeons) | in-progress (dungeon data run next) | next minor (items local) | - | [086-endtrap-catch-in-dungeons](086-endtrap-catch-in-dungeons/spec.md) |
+| 087 | Catch chance by kill speed | verifying (in-game pass, commit next) | - | - | [087-catch-chance-by-kill-speed](087-catch-chance-by-kill-speed/spec.md) |
+| 088 | Perfect circle weekly task | verifying (25 yd recheck in game) | next minor (pool shift from 2026-W53) | - | [088-perfect-circle-weekly-task](088-perfect-circle-weekly-task/spec.md) |

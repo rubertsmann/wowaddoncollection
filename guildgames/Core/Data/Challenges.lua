@@ -32,7 +32,7 @@ Challenges.COUNTDOWN = 3             -- seconds of "3, 2, 1" before an active ru
 Challenges.PUBLISH_GAP = 30          -- seconds between two record writes while progress changes
 
 ---@type table<string, true> metrics a pool entry may use
-Challenges.METRICS = { kills = true, multikill = true, npcTalk = true, footDistance = true }
+Challenges.METRICS = { kills = true, multikill = true, npcTalk = true, footDistance = true, circle = true }
 
 -- Creature family names (lower case) per filter. UnitCreatureFamily returns the client's localized name, so each list
 -- holds enUS and deDE. This client knows families only for tameable beasts: wasps, silithids and ravagers have none.
@@ -42,7 +42,7 @@ Challenges.FAMILIES = {
 
 ---@class ChallengeEntry
 ---@field id string
----@field metric "kills"|"multikill"|"npcTalk"|"footDistance"
+---@field metric "kills"|"multikill"|"npcTalk"|"footDistance"|"circle"
 ---@field kind "goal"|"best"|"run"
 ---@field target? integer goal tasks: the count that pays `reward` and the threshold to be ranked
 ---@field maximum integer highest valid value
@@ -97,6 +97,8 @@ Challenges.WEEKLY = {
     { id = "walk5000", metric = "footDistance", kind = "goal", target = 5000, maximum = FOOT_MAXIMUM, reward = 50 * COIN,
         rewards = BEST_REWARDS,
         name = Text["Walk 5000 yards on foot"], description = Text["On foot outdoors: not mounted, flying, swimming or on a taxi."] },
+    { id = "circle", metric = "circle", kind = "best", maximum = addon.Circle.MAXIMUM, rewards = BEST_REWARDS,
+        name = Text["Perfect circle"], description = Text["Mark a spot, walk out and walk a circle around it on foot: the roundest wins."] },
 }
 
 ---@type ChallengeEntry[] active pool, in rotation order (append only)
@@ -389,7 +391,8 @@ function Challenges.FootStep(foot, sample)
     return yards, false
 end
 
--- What one event changes in one scope: the kill chain length, whether the NPC is new, the whole yards and the stretch.
+-- What one event changes in one scope: the kill chain length, whether the NPC is new, the whole yards and the stretch,
+-- a circle attempt's value.
 ---@param scopeKey string
 ---@param holder { talked: table<integer, true>, talkedCount: integer }
 ---@param metric string
@@ -418,6 +421,8 @@ local function scopeStep(scopeKey, holder, metric, amount, details, clock)
         step.yards = math.floor(carry)
         session.carry[scopeKey] = carry - step.yards
         step.stretch = math.floor(stretch)
+    elseif metric == "circle" then
+        step.circle = math.floor(amount)
     end
     return step
 end
@@ -437,6 +442,8 @@ local function nextValue(entry, old, metric, details, step)
     elseif entry.metric == "footDistance" and metric == "footDistance" then
         if entry.stretch then value = step.stretch > old and step.stretch or nil
         elseif step.yards > 0 then value = old + step.yards end
+    elseif entry.metric == "circle" and metric == "circle" then
+        value = step.circle > old and step.circle or nil
     end
     if not value then return nil end
     return math.min(value, entry.maximum)
@@ -461,12 +468,12 @@ end
 ---@field week string
 ---@field value integer
 
--- One tracked event: `metric` "kills" (details { type, family, cls }), "npcTalk" (details { npc }) or "footDistance"
--- (amount = yards, details { broken }). Counts for the current week's tasks and, while a run is on, for the run.
+-- One tracked event: `metric` "kills" (details { type, family, cls }), "npcTalk" (details { npc }), "footDistance"
+-- (amount = yards, details { broken }) or "circle" (amount = a finished attempt's value, kept when it beats the best). Counts for the current week's tasks and, while a run is on, for the run.
 -- Nothing counts while grouped (and a grouped event breaks every chain and stretch). Returns the completions and
 -- whether any value changed.
 ---@param myName string|nil
----@param metric "kills"|"npcTalk"|"footDistance"
+---@param metric "kills"|"npcTalk"|"footDistance"|"circle"
 ---@param amount number
 ---@param details table|nil
 ---@param now integer server time
@@ -533,6 +540,32 @@ function Challenges.MultikillState(clock)
     local chain = scopeKey and Challenges.session.chains[scopeKey]
     if not chain or clock - chain.last > Challenges.CHAIN_WINDOW then return nil end
     return { count = chain.count, left = Challenges.CHAIN_WINDOW - (clock - chain.last), window = Challenges.CHAIN_WINDOW, best = best }
+end
+
+-- true when this week's tasks hold `id`.
+---@param now integer
+---@param id string
+---@return boolean
+function Challenges.InWeek(now, id)
+    local week = Challenges.Week(addon.Games.PeriodKey(now))
+    for _, taskID in ipairs(week and week.tasks or {}) do if taskID == id then return true end end
+    return false
+end
+
+-- A task's value as text: a circle's roundness and radius ("99.37% (6.1 yd)"), any other value as its number.
+---@param id string
+---@param value integer
+---@return string
+function Challenges.ValueText(id, value)
+    local entry = Challenges.BY_ID[id]
+    if entry and entry.metric == "circle" then
+        local roundness, radius = addon.Circle.Decode(value)
+        if roundness then
+            return addon.Locale.Format(Text["{percent}% ({radius} yd)"],
+                { percent = ("%.2f"):format(roundness * 100), radius = ("%.1f"):format(radius) })
+        end
+    end
+    return tostring(value)
 end
 
 ------------------------------------------------------------------ the active run

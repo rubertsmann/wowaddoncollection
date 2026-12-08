@@ -1,7 +1,7 @@
 local addonName, addon = ...
 
 -- The Challenges panel (seventh game of the full window): this week's tasks with their progress and reward, the time
--- left in the week, and the active challenge card with its Start button. A click on a task opens an overlay with every
+-- left in the week, and the active challenge card with its Start button. The perfect circle's row has its own Start. A click on a task opens an overlay with every
 -- member's progress on it. The texts come from Core/View/Model.lua; the counting is Core/Data/Challenges.lua.
 ---@class ChallengesViewModule
 local View = {}
@@ -18,7 +18,7 @@ local DONE_COLOR = { 0.35, 0.85, 0.35 }
 local CHECK_ICON = "Interface\\RaidFrame\\ReadyCheck-Ready"
 
 View.widgets = {}
-View.state = { progressID = nil }
+View.state = { progressID = nil, circleOn = false }
 local widgets = View.widgets
 
 ---@return integer now, string weekKey
@@ -54,6 +54,12 @@ local function createTaskRow(parent, index)
     row.check = row:CreateTexture(nil, "OVERLAY")
     row.check:SetSize(16, 16); row.check:SetPoint("LEFT", row.barBack, "RIGHT", 8, 0)
     addon.UIHelpers.SetTextureOr(row.check, CHECK_ICON, DONE_COLOR)
+    row.circleButton = Widgets.CreateButton(row, Text["Start"], 70, 18, function()
+        addon.ChallengeTracker.BeginCircle()
+        View.Refresh()
+    end)
+    row.circleButton:SetPoint("BOTTOMRIGHT", -6, 2)
+    row.circleButton:Hide()
     row:SetScript("OnMouseUp", function(self) if self.taskID then View.OpenProgress(self.taskID) end end)
     row:SetScript("OnEnter", function(self)
         self.background:SetColorTexture(1, 1, 1, 0.1)
@@ -88,6 +94,8 @@ local function fillTaskRow(row, entry)
     row.barFill:SetWidth(math.max(1, BAR_WIDTH * entry.fill))
     row.barFill:SetShown(entry.fill > 0)
     row.check:SetShown(entry.done)
+    row.circleButton:SetShown(entry.id == "circle")
+    row.circleButton:SetEnabled(entry.id == "circle" and not addon.ChallengeTracker.circle)
 end
 
 ------------------------------------------------------------------ the active challenge card
@@ -239,6 +247,7 @@ end
 function View.Refresh()
     if not widgets.panel then return end
     local now, weekKey = currentWeek()
+    View.state.circleOn = addon.ChallengeTracker.circle ~= nil
     local records = addon.Games.AllRecords()
     widgets.timeLeft:SetText(Format(Text["{time} left"], { time = addon.Model.ChallengeTimeLeft(now) }))
     local rows = addon.Model.ChallengeRows(addon.Utility.Me(), now, records)
@@ -258,3 +267,10 @@ function View.Refresh()
 end
 
 addon.Events.On("CHALLENGES_CHANGED", function() View.Refresh() end)
+-- a circle attempt began or ended (the event also comes with every live sample: those redraw nothing here)
+addon.Events.On("CIRCLE_CHANGED", function()
+    local on = addon.ChallengeTracker.circle ~= nil
+    if on == View.state.circleOn then return end
+    View.state.circleOn = on
+    View.Refresh()
+end)

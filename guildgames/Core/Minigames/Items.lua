@@ -48,7 +48,7 @@ Items.CLASS_RANK = { normal = 1, elite = 2, rare = 3, rareelite = 3, worldboss =
 ---@field otherFaction? boolean trap: never an NPC of my own faction
 ---@field stack? integer most a player can own (default MAXIMUM_STACK)
 ---@field charm? "reward"|"best"|"second"|"lure" charm: what the equipped charm changes
----@field value? number charm: its strength (reward/lure factor, best-moment health, extra throws)
+---@field value? number charm: its strength (reward/lure factor, best-moment seconds, extra throws)
 ---@field fills? string[] care: the needs it fills to full
 ---@field stat? "atk"|"def"|"spd"|"vit" arenaBuff: the fighter stat it raises
 ---@field factor? number arenaBuff: the stat multiplier
@@ -76,9 +76,9 @@ Items.CATALOG = {
     { id = "charmLuck", group = "charms", kind = "charm", charm = "reward", value = 1.10, stack = 1, price = 75 * COIN,
       icon = "Interface\\Icons\\INV_Misc_Rune_07", name = Text["Lucky Charm"],
       effect = Text["Equipped: catch rewards +10%."] },
-    { id = "charmSteady", group = "charms", kind = "charm", charm = "best", value = 0.13, stack = 1, price = 75 * COIN,
+    { id = "charmSteady", group = "charms", kind = "charm", charm = "best", value = 1.5, stack = 1, price = 75 * COIN,
       icon = "Interface\\Icons\\INV_Misc_Rune_01", name = Text["Steady Hand"],
-      effect = Text["Equipped: the best moment starts at 13% health instead of 10%."] },
+      effect = Text["Equipped: the best moment lasts 1.5 seconds after the throw instead of 1 second."] },
     { id = "charmSecond", group = "charms", kind = "charm", charm = "second", value = 1, stack = 1, price = 75 * COIN,
       icon = "Interface\\Icons\\INV_Misc_Rune_05", name = Text["Second Chance"],
       effect = Text["Equipped: when the rope slips off (the enemy died too late), you can throw once more at it."] },

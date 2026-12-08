@@ -1,3 +1,21 @@
+# GuildGames 1.4.0
+
+New weekly task: **Perfect circle**. Press Start on its row in the Challenges panel. After "3, 2, 1, Go!" the spot
+you stand on is marked. Walk out at least 25 yards (the display turns green), then walk a loop around the spot on foot.
+The live display shows your radius and how far off a perfect circle you are. Stop (or 60 seconds) ends the attempt,
+and you can try as often as you like. The roundest circle of the week wins 60 / 40 / 25 AzeCoin. It first shows up in
+the week starting December 28. Mounting, joining a group or a loading screen ends the attempt.
+
+Catching works differently now. The game hides an enemy's health, so every throw used to have the same 20% chance.
+Now the chance depends on how fast the enemy dies after you throw the rope: 90% if it dies within 1 second, falling to
+20% at the end of the 3 seconds. Fast finishers catch more often. The rope ring stays plain until you throw, then
+shows the chance falling, and a slipped catch tells you how long the kill took. **Steady Hand** now keeps the best
+chance for 1.5 seconds instead of 1.
+
+The catch message no longer says "You caught ?!": it names the creature.
+
+Everyone should update: the weekly tasks from December 28 on are only the same for members on this version.
+
 # GuildGames 1.3.0
 
 New: **Challenges**, the seventh icon in the GuildGames window. Every week (from Monday) the whole guild gets the same

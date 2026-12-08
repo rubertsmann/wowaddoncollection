@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.4.0 (2026-12-08, protocol 2.2, schema 4, LibGuildSync MINOR 10)
+- New: weekly task **Perfect circle** (best-of, 60 / 40 / 25): start it from its row, walk out from the marked spot,
+  then walk a loop of at least 25 yards radius around it on foot with a live display of your radius and deviation; the roundest circle of the week
+  wins. Appended to the weekly pool, so the weeks from 2026-W53 on change: W53 is now Perfect circle, spiders or
+  scorpids, beasts, multikill (was spiders or scorpids, beasts, multikill, talk to NPCs); 2026-W50 to W52 are unchanged.
+- Changed: the catch chance now depends on how fast the enemy dies after the rope is thrown (90% within 1 second,
+  falling to 20% at the end of the 3 seconds) instead of its health, which the game hides: every throw rolled at 20%
+  before. Fast finishers (burst and crit builds) catch more often. The rope ring stays plain until the throw and then
+  shows the chance falling while the rope is out; a slipped catch says how long the kill took.
+- Changed: **Steady Hand** now makes the best moment last 1.5 seconds after the throw instead of 1 second (it had no
+  effect while the health was hidden).
+- Fixed: the catch line named the creature "?" ("You caught ?!"); it now uses the name seen at the throw or in your
+  collection.
+
 ## 1.3.0 (2026-12-06, protocol 2.2, schema 4, LibGuildSync MINOR 10)
 - New: **Challenges** (world events), the seventh game. Each week 4 tasks out in the world (kill counts with creature
   filters, distinct NPCs talked to, yards on foot; goal tasks pay up to 60 AzeCoin once at their target and keep

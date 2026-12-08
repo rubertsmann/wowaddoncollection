@@ -55,8 +55,9 @@ return {
         harness.equal(joined(Challenges.WeekSet("2026-W50").tasks), "bugs20 beasts50 multikill talk15")
         harness.equal(joined(Challenges.WeekSet("2026-W51").tasks), "elites10 walk2000 longwalk kills100")
         harness.equal(joined(Challenges.WeekSet("2026-W52").tasks), "undead30 humans40 rares3 walk5000")
-        harness.equal(joined(Challenges.WeekSet("2026-W53").tasks), "bugs20 beasts50 multikill talk15")
-        harness.equal(joined(Challenges.WeekSet("2026-W49").tasks), "undead30 humans40 rares3 walk5000")
+        harness.equal(joined(Challenges.WeekSet("2026-W53").tasks), "circle bugs20 beasts50 multikill")
+        harness.equal(joined(Challenges.WeekSet("2027-W01").tasks), "talk15 elites10 walk2000 longwalk")
+        harness.equal(joined(Challenges.WeekSet("2026-W49").tasks), "humans40 rares3 walk5000 circle")
         harness.equal(Challenges.WeekSet("2026-W50").active, "rush_kills")
         harness.equal(Challenges.WeekSet("2026-W51").active, "rush_talk")
         harness.equal(Challenges.WeekSet("2026-W52").active, "rush_walk")
@@ -69,6 +70,37 @@ return {
         local Challenges = fresh(harness).Challenges
         Challenges.BY_ID.talk15.retired = true
         harness.equal(joined(Challenges.WeekSet("2026-W50").tasks), "bugs20 beasts50 multikill elites10")
+    end,
+
+    ["challenges: a circle attempt keeps the best value only; grouped and readonly store nothing"] = function(harness)
+        local addon = fresh(harness, W50 + 3 * WEEK + 3600)   -- 2026-W53 holds circle
+        local Challenges, Circle, now = addon.Challenges, addon.Circle, addon.Utility.Now()
+        harness.equal(Challenges.InWeek(now, "circle"), true)
+        harness.equal(Challenges.InWeek(W50 + 3600, "circle"), false)
+        local good, better = Circle.Encode(0.91, 6), Circle.Encode(0.97, 3)
+        local _, changed = Challenges.Note(ME, "circle", good, nil, now, 0, false)
+        harness.equal(changed, true)
+        Challenges.Note(ME, "circle", Circle.Encode(0.5, 20), nil, now, 1, false)
+        harness.equal(Challenges.Week("2026-W53").progress.circle, good, "a worse attempt keeps the best")
+        Challenges.Note(ME, "circle", better, nil, now, 2, true)
+        harness.equal(Challenges.Week("2026-W53").progress.circle, good, "grouped stores nothing")
+        addon.Store.db.readonly = true
+        Challenges.Note(ME, "circle", better, nil, now, 3, false)
+        harness.equal(Challenges.Week("2026-W53").progress.circle, good, "readonly stores nothing")
+        addon.Store.db.readonly = false
+        Challenges.Note(ME, "circle", better, nil, now, 4, false)
+        harness.equal(Challenges.Week("2026-W53").progress.circle, better)
+        harness.equal(Challenges.Week("2026-W53").progress.multikill, nil, "a circle is no kill")
+        Challenges.Note(ME, "footDistance", 30, {}, now, 5, false)
+        harness.equal(Challenges.Week("2026-W53").progress.circle, better, "walking is no circle")
+        harness.equal(Challenges.ValueText("circle", better), "97.00% (3.0 yd)")
+        harness.equal(Challenges.ValueText("multikill", 7), "7")
+        local clean = Challenges.SanitizeSection({ ["2026-W53"] = { circle = Circle.MAXIMUM + 1, multikill = 3 } }, now)
+        harness.equal(clean["2026-W53"].circle, nil, "a value above the maximum is dropped")
+        clean = Challenges.SanitizeSection({ ["2026-W53"] = { circle = better } }, now)
+        harness.equal(clean["2026-W53"].circle, better)
+        Challenges.Publish(ME, now, true)
+        harness.equal(addon.Games.Get(ME).challenges["2026-W53"].circle, better)
     end,
 
     ["challenges: pools are valid"] = function(harness)

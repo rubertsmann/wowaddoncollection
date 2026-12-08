@@ -65,6 +65,17 @@ local function devSetup(harness)
 end
 
 return {
+    ["challenge dev: /ggd ch circle makes the circle a task of this week; the tracker then starts it"] = function(harness)
+        local addon, world = devSetup(harness)
+        harness.equal((addon.ChallengeTracker.BeginCircle()), false, "not a task of 2026-W50 yet")
+        harness.truthy(world.run("circle"):find("circle replaces talk15 in 2026-W50", 1, true))
+        harness.equal(table.concat(addon.Challenges.Week("2026-W50").tasks, " "), "bugs20 beasts50 multikill circle")
+        harness.truthy(world.run("circle"):find("already", 1, true))
+        harness.equal((addon.ChallengeTracker.BeginCircle()), true)
+        addon.ChallengeTracker.StopCircle()
+        harness.equal(addon.ChallengeTracker.circleResult.reason, "stopped")
+    end,
+
     ["challenge dev: /ggd ch state prints the week, the run and what the client reads now"] = function(harness)
         local _, world = devSetup(harness)
         local text = world.run("state")

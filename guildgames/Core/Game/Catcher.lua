@@ -32,8 +32,6 @@ local ARROW_TEXTURE = "Interface\\Buttons\\UI-MicroStream-Red"            -- a r
 local ARROW_FALLBACK = "Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up"
 local ARROW_SIZE = 30
 local SNAP_SOUNDS = { "IG_QUEST_LOG_ABANDON_QUEST", "IG_MAINMENU_OPTION_CHECKBOX_OFF" }
-local BEST_SOUNDS = { "MAP_PING", "IG_MAINMENU_OPTION_CHECKBOX_ON" }
-local MAXIMUM_PINGED = 200
 local PUBLISH_MINIMUM_GAP = 30     -- seconds between published updates of my companion
 local PUBLISH_EVERY = 300          -- and at least this often while a companion is active
 local MAXIMUM_NOTED = 500
@@ -50,8 +48,6 @@ Catcher.anchorFailures = 0
 Catcher.lastZones = {}
 Catcher.started = false
 Catcher.dumps = {}          -- full unit dumps taken at the throw, by GUID (logged on a catch; the dead unit is often gone)
-Catcher.pinged = {}         -- GUIDs whose ring turned "best" (the ping plays once per NPC)
-Catcher.pingedCount = 0
 Catcher.hintPrinted = false -- the chat line that goes with the first red arrow (once per session)
 Catcher.forceHint = false   -- dev: show the arrow regardless (/ggd caught hint)
 
@@ -218,7 +214,7 @@ function Catcher.CheckDeath(unit)
     local guid = Api.UnitGuid(unit)
     if not guid or not AzeCaught.throws[guid] then return end
     local dead = Api.IsDead(unit)
-    local snapshot = dead == nil and Api.UnitSnapshot(unit) or nil
+    local snapshot = Api.UnitSnapshot(unit)
     if dead == nil and snapshot and snapshot.health == 0 then dead = true end
     if dead then
         AzeCaught.Journal("DEBUG", "death.seen", "a thrown-at NPC was seen dead", { guid = guid, unit = unit })
@@ -384,7 +380,9 @@ end
 ---@param guid string|nil
 ---@param name string|nil
 function Catcher.OnDeath(guid, name)
-    if not guid or not AzeCaught.throws[guid] then return end
+    local throw = guid and AzeCaught.throws[guid]
+    if not throw then return end
+    name = name or throw.name or Catcher.KnownName(throw.npc)
     local result, reason = AzeCaught.OnDeath(guid, me(), Api.Clock(), now(), Api.Random)
     local npcName = addon.Utility.ChatSafe(name or "?")
     if result and result.caught then
@@ -399,14 +397,23 @@ function Catcher.OnDeath(guid, name)
         Api.PlaySound(Api.SoundKitFor({ "UI_EPICLOOT_TOAST", "LOOTWINDOWCOINSOUND", "IG_QUEST_LIST_COMPLETE" }))
         addon.Events.Fire("CAUGHT_CHANGED")
     elseif result then
-        addon.Print(Format(Text["{name} slipped out of the rope ({percent}% chance)."],
-            { name = npcName, percent = ("%.1f"):format(result.chance * 100) }))
+        addon.Print(Format(Text["{name} slipped out of the rope ({percent}% chance, killed {seconds} s after the throw)."],
+            { name = npcName, percent = ("%.1f"):format(result.chance * 100), seconds = ("%.1f"):format(result.elapsed or 0) }))
         Catcher.PlayFailEffect("escape", Catcher.UnitFor(guid))
     elseif reason == "late" then
         Catcher.OnTooSlow(guid, name, true)
         return
     end
     Catcher.RefreshIcons()
+end
+
+-- The name the collection learned for NPC `npcID`, or nil.
+---@param npcID integer|nil
+---@return string|nil
+function Catcher.KnownName(npcID)
+    local entry = npcID and AzeCaught.State().collection[npcID]
+    local known = entry and entry.n
+    return type(known) == "string" and known ~= "" and known ~= "?" and known or nil
 end
 
 -- The catch window ended before the NPC died: the rope snaps where the icon was, the icon goes with a small burst (the
@@ -509,14 +516,14 @@ local function iconFor(unit)
             texture:AddMaskTexture(mask)
         end)
     end
-    -- the glow behind the ring: gold and steady while a throw is armed, pulsing at the best moment
+    -- the glow behind the ring: gold and steady while a throw is armed
     local glow = button:CreateTexture(nil, "BACKGROUND", nil, -1); glow:SetPoint("CENTER")
     glow:SetColorTexture(1, 1, 1, 1)
     pcall(glow.SetBlendMode, glow, "ADD")
     round(glow)
     glow:Hide()
     button.glow = glow
-    -- the ring: red -> yellow -> green with the catch chance
+    -- the ring: plain before the throw, then green -> yellow -> red as the catch chance falls
     local border = button:CreateTexture(nil, "BACKGROUND"); border:SetPoint("TOPLEFT", -3, 3); border:SetPoint("BOTTOMRIGHT", 3, -3)
     border:SetColorTexture(0.05, 0.05, 0.05, 0.9)
     round(border)
@@ -535,7 +542,11 @@ local function iconFor(unit)
     button.arrow, button.arrowGlow = arrow, arrowGlow
     button.animationTime = 0
     button:SetScript("OnUpdate", function(self, elapsedSeconds)
-        if self.armedAt then Catcher.ShakeIcon(self, Catcher.ShakeAmplitude(AzeCaught.CATCH_WINDOW - (Api.Clock() - self.armedAt))) end
+        if self.armedAt then
+            local elapsed = Api.Clock() - self.armedAt
+            Catcher.ShakeIcon(self, Catcher.ShakeAmplitude(AzeCaught.CATCH_WINDOW - elapsed))
+            Catcher.ColorRing(self, elapsed)
+        end
         if not self.pulsing and not self.hinting then return end
         self.animationTime = self.animationTime + (tonumber(elapsedSeconds) or 0)
         local wave = 0.5 + 0.5 * math.sin(self.animationTime * 6)
@@ -563,8 +574,12 @@ local function iconFor(unit)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(Text["Throw the rope"])
         if self.notFighting then GameTooltip:AddLine(Text["It is not fighting you: attack it first."], 1, 0.3, 0.3, true) end
-        if self.chance then
+        if self.chance and self.armedAt then
             GameTooltip:AddLine(Format(Text["Catch chance now: {percent}%"], { percent = math.floor(self.chance * 100 + 0.5) }),
+                AzeCaught.QualityColor(self.quality))
+        elseif self.chance then
+            GameTooltip:AddLine(Format(Text["Catch chance: {percent}% if it dies within {seconds} s of the throw, less the longer it takes."],
+                { percent = math.floor(self.chance * 100 + 0.5), seconds = ("%g"):format(AzeCaught.BestTime()) }),
                 AzeCaught.QualityColor(self.quality))
         end
         GameTooltip:AddLine(Format(Text["Kill it within {seconds} seconds for a chance to catch it."], { seconds = AzeCaught.CATCH_WINDOW }), 1, 1, 1, true)
@@ -789,8 +804,21 @@ function Catcher.UpdateCatchItems(unit)
     if unit == "target" or (guid and Api.UnitGuid(unit) == guid) then addon.CatchItems.Update() end
 end
 
--- The ring colour (the chance), the glow (armed: gold; best moment: pulsing in the ring colour, with a ping once per NPC)
--- and the first-throw arrow of one icon.
+-- The ring of an armed icon in the colour of the chance for a death `elapsed` seconds after the throw; keeps
+-- button.quality and button.chance for the tooltip.
+---@param button table
+---@param elapsed number
+function Catcher.ColorRing(button, elapsed)
+    local quality = AzeCaught.ThrowQuality(elapsed, button.classification)
+    button.quality = quality
+    button.chance = AzeCaught.Chance(elapsed, button.classification).chance
+    local red, green, blue = AzeCaught.QualityColor(quality)
+    button.border:SetColorTexture(red, green, blue, 1)
+    return red, green, blue
+end
+
+-- The ring (plain before the throw, then the colour of the falling chance while the rope is out), the glow (armed:
+-- gold) and the first-throw arrow of one icon.
 ---@param button table
 ---@param snapshot UnitSnapshot
 function Catcher.StyleIcon(button, snapshot)
@@ -808,25 +836,21 @@ function Catcher.StyleIcon(button, snapshot)
     button.notFighting = snapshot.fighting == false and not armed
     pcall(button.texture.SetDesaturated, button.texture, button.notFighting)
     button:SetAlpha(button.notFighting and 0.5 or 1)
-    local quality, best = AzeCaught.ThrowQuality(snapshot.health, snapshot.classification)
-    button.quality = quality
-    button.chance = quality and AzeCaught.Chance(snapshot.health, snapshot.classification).chance or nil
-    local red, green, blue = AzeCaught.QualityColor(quality)
-    button.border:SetColorTexture(red, green, blue, 1)
-    button.pulsing = best and not armed
+    button.classification = snapshot.classification
+    if armed then
+        Catcher.ColorRing(button, Api.Clock() - throw.at)
+    else
+        -- plain until the throw: the colour means "the clock runs"; the tooltip names the best chance
+        button.quality, button.chance = nil, AzeCaught.Chance(0, snapshot.classification).chance
+        button.border:SetColorTexture(0.05, 0.05, 0.05, 0.9)
+    end
+    button.pulsing = false
     if armed then
         local glowSize = (button.iconSize or ICON_SIZE) + 12
         button.glow:SetSize(glowSize, glowSize); button.glow:SetVertexColor(1, 0.82, 0.2, 1); button.glow:SetAlpha(0.8)
         button.glow:Show()
-    elseif best then
-        button.glow:SetVertexColor(red, green, blue, 1); button.glow:Show()
     else
         button.glow:Hide()
-    end
-    if best and not Catcher.pinged[snapshot.guid] then
-        if Catcher.pingedCount >= MAXIMUM_PINGED then Catcher.pinged, Catcher.pingedCount = {}, 0 end
-        Catcher.pinged[snapshot.guid], Catcher.pingedCount = true, Catcher.pingedCount + 1
-        Api.PlaySoundNamed(BEST_SOUNDS)
     end
     local hinting = (Catcher.forceHint or AzeCaught.NeedsThrowHint()) and not armed
     button.hinting = hinting
@@ -1219,11 +1243,15 @@ end
 function commands.chance()
     local snapshot = Api.UnitSnapshot("target")
     if not snapshot or not snapshot.npc then printLine("chance: target an NPC") return end
-    local breakdown = AzeCaught.Chance(snapshot.health, snapshot.classification)
+    local throw = AzeCaught.throws[snapshot.guid]
+    local elapsed = throw and (Api.Clock() - throw.at) or 0
+    local breakdown = AzeCaught.Chance(elapsed, snapshot.classification)
     local healthKnown = type(snapshot.health) == "number"
-    printLine(("chance %.1f%% = health %.1f%% (hp %s) - rarity %.1f (%s), at least %.0f%%%s; icon %s; reward %s; rolled %s"):format(
-        breakdown.chance * 100, breakdown.healthChance * 100, healthKnown and ("%.1f%%"):format(snapshot.health * 100) or "hidden",
+    printLine(("chance %.1f%% = time %.1f%% (%.1f s %s, best within %.1f s) - rarity %.1f (%s), at least %.0f%%%s; at the window's end %.1f%%; hp %s; icon %s; reward %s; rolled %s"):format(
+        breakdown.chance * 100, breakdown.timeChance * 100, elapsed, throw and "since the throw" or "not thrown", AzeCaught.BestTime(),
         breakdown.malus * 100, breakdown.classification, AzeCaught.MINIMUM_CHANCE * 100, breakdown.best and " (best)" or "",
+        AzeCaught.Chance(AzeCaught.CATCH_WINDOW, snapshot.classification).chance * 100,
+        healthKnown and ("%.1f%%"):format(snapshot.health * 100) or "hidden",
         (not healthKnown or snapshot.health <= AzeCaught.THROW_HEALTH) and "yes" or "no", money(AzeCaught.Reward(breakdown.chance)),
         tostring(AzeCaught.rolled[snapshot.guid] ~= nil)))
 end
@@ -1471,6 +1499,23 @@ function developmentCommands.hint()
     Catcher.RefreshIcons()
 end
 
+-- /ggd caught dungeonprobe: what the client tells about the target here (ok/secret/missing/error per read), in chat and
+-- in the journal; the target's name only in chat
+function developmentCommands.dungeonprobe()
+    local inCombat = Api.InCombat()
+    local rows = Api.ProbeUnit("target", inCombat)
+    local display = Catcher.CaptureDisplay("target")
+    rows[#rows + 1] = { check = "display", status = display and "ok" or "missing", value = display }
+    local details = { combat = tostring(inCombat), instance = Api.InInstance() or "none" }
+    printLine(("dungeon probe: %s, instance %s"):format(inCombat and "in combat" or "out of combat", details.instance))
+    for _, row in ipairs(rows) do
+        local shown = row.status == "ok" and tostring(row.value) or nil
+        printLine(("  %s: %s%s"):format(row.check, row.status, shown and (" " .. shown) or ""))
+        details[row.check] = row.status .. ((shown and row.check ~= "name") and (" " .. shown) or "")
+    end
+    AzeCaught.Journal("INFORMATION", "dungeon.probe", "dungeon probe", details)
+end
+
 -- /ggd caught reset [all]: starts AZEcaught over (settings and journal stay; "all" also clears the wallet)
 function developmentCommands.reset(arguments)
     local word = ((arguments or ""):match("^%s*(%S*)") or ""):lower()
@@ -1479,7 +1524,7 @@ function developmentCommands.reset(arguments)
     local summary = AzeCaught.Reset(word == "all")
     Catcher.noted, Catcher.notedCount, Catcher.dumps = {}, 0, {}
     Catcher.fought, Catcher.foughtCount = {}, 0
-    Catcher.pinged, Catcher.pingedCount, Catcher.hintPrinted = {}, 0, false
+    Catcher.hintPrinted = false
     printLine(("AZEcaught reset: %d found (%d caught) cleared%s%s; the next catch is guaranteed again, the arrow shows until the next throw"):format(
         summary.found, summary.caught, summary.companion and ", companion released" or "", summary.wallet and ", wallet cleared" or ""))
     addon.Events.Fire("CAUGHT_CHANGED"); Catcher.RefreshIcons()

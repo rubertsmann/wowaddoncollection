@@ -406,6 +406,24 @@ return {
                 addon.SlashCommands.catch("")
                 harness.equal(#overlay, 0, "no dungeon overlay in the open world")
                 IsInInstance, UIErrorsFrame, addon.Print = savedInstance, savedErrors, savedPrint
+                -- the catch line names the creature even when the dead unit no longer tells its name: the name from
+                -- the throw, else the one the collection learned earlier
+                do
+                    local AzeCaught = addon.AzeCaught
+                    local lines = {}
+                    addon.Print = function(text) lines[#lines + 1] = text end
+                    for index, case in ipairs({ { thrown = "Wolf" }, { known = "Wolf" } }) do
+                        local guid = "Creature-0-1-2-3-4711-0000NAME0" .. index
+                        if case.known then AzeCaught.NoteFound({ npc = 4711, name = case.known }, addon.Utility.Now()) end
+                        AzeCaught.lastThrowAt = nil
+                        harness.truthy(AzeCaught.Throw({ guid = guid, health = 0.1, name = case.thrown }, 10, addon.Api.Clock(), addon.Utility.Now()))
+                        lines = {}
+                        addon.Catcher.OnDeath(guid, nil)
+                        local line = lines[1] or ""
+                        harness.truthy(line:find("Wolf", 1, true) and not line:find("?", 1, true), "catch line " .. index .. ": " .. line)
+                    end
+                    addon.Print = savedPrint
+                end
                 -- the icon options page: built, toggles and steps the settings, the slash command too
                 local Options = addon.AzeCaughtOptions
                 harness.truthy(Options.widgets.frame, "the options page was built (see Log: caught.options)")
@@ -859,7 +877,8 @@ return {
                     addon.Catcher.NoteIconReason("nameplate9", npc, "health above the threshold")
                     harness.truthy(#addon.AzeCaught.State().journal - before <= 1, "once per change; the normal case is not written")
                 end
-                -- the icon style: ring by chance, pulse + one ping at the best moment, arrow until the first throw
+                -- the icon style: a plain ring before the throw, the chance's colour (falling) while the rope is out; no
+                -- pulse, no ping (the health is hidden: there is no best moment before the throw); arrow until the first throw
                 do
                     local shownPaths = {}
                     local picture = stub(); rawset(picture, "SetTexture", function(_, path) shownPaths[#shownPaths + 1] = path return true end)
@@ -872,15 +891,25 @@ return {
                     caughtState.throwHintDone, caughtState.firstCatchDone = nil, nil
                     local weak = { guid = "Creature-0-1-2-3-77-0000000002", health = 0.05, classification = "elite" }
                     addon.Catcher.StyleIcon(button, weak); addon.Catcher.StyleIcon(button, weak)
-                    harness.truthy(button.pulsing, "pulses at the best moment"); harness.equal(pings, 1, "one ping per NPC")
-                    harness.truthy(math.abs(button.chance - 0.85) < 1e-9, "elite at 5%: " .. tostring(button.chance))
+                    harness.truthy(not button.pulsing, "no pulse before the throw"); harness.equal(pings, 0, "no ping")
+                    harness.truthy(math.abs(button.chance - 0.85) < 1e-9, "elite, best chance: " .. tostring(button.chance))
+                    harness.equal(button.quality, nil, "the ring stays plain until the throw (only the tooltip names the chance)")
                     harness.truthy(button.hinting and button.arrow:IsShown(), "the arrow before the first throw")
                     caughtState.throwHintDone = true
                     addon.Catcher.StyleIcon(button, { guid = weak.guid, health = 0.3 })
                     harness.truthy(not button.hinting and not button.arrow:IsShown(), "no arrow after the first throw")
-                    harness.truthy(not button.pulsing and not button.glow:IsShown(), "no glow away from the best moment")
+                    harness.truthy(not button.pulsing and not button.glow:IsShown(), "no glow before the throw")
                     addon.Catcher.StyleIcon(button, { guid = weak.guid, health = nil })
-                    harness.equal(button.chance, nil, "hidden health: no chance shown")
+                    harness.truthy(math.abs(button.chance - 0.90) < 1e-9, "hidden health: the best chance still shows")
+                    -- while the rope is out the ring follows the time: 2 s after the throw the chance is half way down
+                    addon.AzeCaught.throws[weak.guid] = { at = addon.Api.Clock() - 2, npc = 77 }
+                    addon.Catcher.StyleIcon(button, weak)
+                    harness.truthy(math.abs(button.chance - 0.50) < 1e-9, "elite 2 s after the throw: " .. tostring(button.chance))
+                    harness.truthy(button.quality ~= nil, "the ring takes the chance's colour while the rope is out")
+                    addon.Catcher.ColorRing(button, 3)
+                    harness.truthy(math.abs(button.chance - 0.15) < 1e-9, "the window's end: " .. tostring(button.chance))
+                    addon.AzeCaught.throws[weak.guid] = nil
+                    addon.Catcher.StyleIcon(button, weak)
                     -- catch mode: the net icon while armed, the rope again after; shaking only near the end
                     harness.equal(shownPaths[#shownPaths], addon.Catcher.ROPE_ICON)
                     addon.AzeCaught.throws[weak.guid] = { at = 100, npc = 77 }
@@ -901,7 +930,7 @@ return {
                     addon.Api.PlaySoundNamed = savedPlay
                 end
                 if development then
-                    for _, command in ipairs({ "add", "time 30", "give 5", "force", "need hunger 10", "week", "effect", "effect escape", "effect snap target", "hint", "hint", "gender", "gender mouseover", "look", "look 4461", "setup items", "setup boost", "setup" }) do
+                    for _, command in ipairs({ "add", "time 30", "give 5", "force", "need hunger 10", "week", "effect", "effect escape", "effect snap target", "hint", "hint", "gender", "gender mouseover", "look", "look 4461", "dungeonprobe", "setup items", "setup boost", "setup" }) do
                         local okCommand, commandError = pcall(addon.SlashCommands.caught, command)
                         harness.truthy(okCommand, "/ggd caught " .. command .. ": " .. tostring(commandError))
                     end
@@ -1039,6 +1068,51 @@ return {
         harness.equal(snapshot.dead, nil); harness.equal(snapshot.name, nil); harness.equal(snapshot.level, nil)
         harness.equal(snapshot.classification, "normal")
         harness.equal(snapshot.hostile, nil, "a secret attackability is unknown")
+    end,
+
+    -- the dungeon probe: every read hidden, missing or raising gives a status, never an error; no range call in combat
+    ["load: the dungeon probe survives secret, missing and raising reads"] = function(harness)
+        local addon = harness.addon({ now = 1794873600 })
+        local secret = setmetatable({}, { __index = function() error("indexed a secret") end,
+            __lt = function() error("compared a secret") end, __le = function() error("compared a secret") end,
+            __eq = function() error("compared a secret") end, __tostring = function() error("printed a secret") end,
+            __concat = function() error("joined a secret") end })
+        local interactCalls = 0
+        local function secretRead() return secret end
+        local globals = { issecretvalue = function(value) return value == secret end, UnitExists = secretRead,
+            UnitGUID = function() return "Creature-0-1-2-3-4711-AB" end, UnitName = secretRead, UnitLevel = secretRead,
+            UnitClassification = secretRead, UnitCreatureType = function() error("no creature type here") end,
+            UnitCanAttack = secretRead, UnitIsTapDenied = secretRead, UnitIsDead = secretRead, UnitFactionGroup = secretRead,
+            UnitThreatSituation = secretRead, UnitHealth = secretRead, UnitHealthMax = secretRead,
+            CheckInteractDistance = function() interactCalls = interactCalls + 1 return secret end,
+            IsInInstance = function() return true, "party" end }
+        local saved = {}
+        for key, value in pairs(globals) do saved[key] = _G[key]; _G[key] = value end
+        local savedPlates = rawget(_G, "C_NamePlate")
+        rawset(_G, "C_NamePlate", nil)
+        local ok, combatRows, idleRows = pcall(function()
+            assert(loadfile("Core/Game/Api.lua"))("GuildGames", addon)
+            return addon.Api.ProbeUnit("target", true), addon.Api.ProbeUnit("target", false)
+        end)
+        for key in pairs(globals) do _G[key] = saved[key] end
+        rawset(_G, "C_NamePlate", savedPlates)
+        harness.truthy(ok, "ProbeUnit raised: " .. tostring(combatRows))
+        local function byCheck(rows)
+            local map = {}
+            for _, row in ipairs(rows) do map[row.check] = row end
+            return map
+        end
+        local combat, idle = byCheck(combatRows), byCheck(idleRows)
+        harness.equal(combat.guid.status, "ok"); harness.equal(combat.guid.value, "Creature")
+        harness.equal(combat.npc.value, 4711, "the npc id from a readable GUID")
+        harness.equal(combat.name.status, "secret"); harness.equal(combat.name.value, nil, "a secret is never kept")
+        harness.equal(combat.classification.status, "secret")
+        harness.equal(combat.creatureType.status, "error")
+        harness.equal(combat.nameplate.status, "missing")
+        harness.equal(combat.interact4.status, "skipped", "no protected range call in combat")
+        harness.equal(idle.interact4.status, "secret")
+        harness.equal(interactCalls, 2, "the range check runs out of combat only (indexes 3 and 4)")
+        harness.equal(combat.instance.value, "party")
     end,
 
     ["load: challenge reads (group, position, movement, npc id, guild chat) survive secrets and missing functions"] = function(harness)

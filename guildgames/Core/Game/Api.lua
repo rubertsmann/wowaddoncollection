@@ -191,6 +191,59 @@ function Api.UnitSnapshot(unit)
     return snapshot
 end
 
+-- One client read for the probe: "ok" and the value, "secret", "missing" (no such function, or nil) or "error" and the
+-- message. A secret value is never compared, indexed or printed.
+---@param func function|nil
+---@return string status
+---@return any value
+local function probeRead(func, ...)
+    if type(func) ~= "function" then return "missing" end
+    local ok, value = pcall(func, ...)
+    if not ok then return "error", tostring(value):sub(1, 80) end
+    local isSecret = rawget(_G, "issecretvalue")
+    if isSecret and isSecret(value) then return "secret" end
+    if value == nil then return "missing" end
+    return "ok", value
+end
+Api.ProbeRead = probeRead
+
+-- Every read the Endtrap could use on `unit`, for the dungeon probe: a list of { check, status, value }. The protected
+-- range check (CheckInteractDistance) is only called out of combat: in combat the client blocks the addon for it.
+---@param unit string
+---@param inCombat boolean
+---@return { check: string, status: string, value: any }[]
+function Api.ProbeUnit(unit, inCombat)
+    local rows = {}
+    local function add(check, status, value) rows[#rows + 1] = { check = check, status = status, value = value } end
+    local function call(check, func, ...) add(check, probeRead(func, ...)) end
+    call("exists", UnitExists, unit)
+    local guidStatus, guid = probeRead(UnitGUID, unit)
+    add("guid", guidStatus, guidStatus == "ok" and type(guid) == "string" and (guid:match("^([^-]+)") or "?") or nil)
+    add("npc", guidStatus == "ok" and addon.AzeCaught.NpcIDFromGuid(guid) and "ok" or "missing",
+        guidStatus == "ok" and addon.AzeCaught.NpcIDFromGuid(guid) or nil)
+    call("name", UnitName, unit)
+    call("level", UnitLevel, unit)
+    call("classification", UnitClassification, unit)
+    call("creatureType", UnitCreatureType, unit)
+    call("canAttack", UnitCanAttack, "player", unit)
+    call("tapDenied", UnitIsTapDenied, unit)
+    call("dead", UnitIsDead, unit)
+    call("faction", UnitFactionGroup, unit)
+    call("threat", UnitThreatSituation, "player", unit)
+    call("health", UnitHealth, unit)
+    call("healthMax", UnitHealthMax, unit)
+    local plateStatus, plate = probeRead(C_NamePlate and C_NamePlate.GetNamePlateForUnit, unit)
+    add("nameplate", plateStatus, plateStatus == "ok" and plate and "yes" or nil)
+    if inCombat then
+        add("interact3", "skipped"); add("interact4", "skipped")
+    else
+        call("interact3", CheckInteractDistance, unit, 3)
+        call("interact4", CheckInteractDistance, unit, 4)
+    end
+    call("instance", function() return select(2, IsInInstance()) end)
+    return rows
+end
+
 -- The uiMapID the player stands in, or nil when the client does not say (no C_Map, a loading screen, a secret).
 ---@return integer|nil
 -- My faction as the client's English token ("Alliance", "Horde", "Neutral" for an unchosen Pandaren), nil when unknown.

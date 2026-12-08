@@ -1,7 +1,8 @@
 local addonName, addon = ...
 
 -- The challenge announcements on the screen, outside the GuildGames window: a banner for each completed challenge (mine
--- and other members'), the "3, 2, 1, Go!" before a run and the HUD while my run is on. Banners queue: one every
+-- and other members'), the "3, 2, 1, Go!" before a run or a circle attempt, the HUD while my run is on and the live
+-- display of a circle attempt with its Stop button. Banners queue: one every
 -- SHOW_SECONDS, at most QUEUE_LIMIT waiting, the rest summed in one "+N more" banner. The banner and sound toggles are
 -- Challenges.Settings().
 ---@class ChallengeBannerModule
@@ -16,6 +17,8 @@ local QUEUE_LIMIT = 10
 local UPDATE_EVERY = 0.25
 local MULTIKILL_BAR = 180
 local MULTIKILL_FADE = 2.5     -- seconds a broken multikill takes to fade out
+local CIRCLE_BAR = 200
+local CIRCLE_RESULT_SECONDS = 6 -- seconds the result of a circle attempt stays
 local COMPLETION_SOUND = { "UI_QUEST_ROLLING_FORWARD_01", "LEVELUPSOUND", "IG_MAINMENU_OPTION_CHECKBOX_ON" }
 
 Banner.widgets = {}
@@ -68,6 +71,30 @@ local function build()
         addon.Log.Protected("challenge.multikill", "the multikill countdown failed", Banner.UpdateMultikill, Api.Clock())
     end)
 
+    -- the circle attempt: what to do now, the loop so far (bar), the shape numbers, Stop
+    local circle = CreateFrame("Frame", nil, UIParent)
+    circle:SetSize(300, 84); circle:SetPoint("TOP", UIParent, "TOP", 0, -226)
+    circle:Hide()
+    widgets.circle = circle
+    local circleBack = circle:CreateTexture(nil, "BACKGROUND")
+    circleBack:SetAllPoints(); circleBack:SetColorTexture(0, 0, 0, 0.45)
+    local circleTitle = circle:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    circleTitle:SetPoint("TOP", 0, -6); circleTitle:SetWidth(290)
+    widgets.circleTitle = circleTitle
+    local circleDetail = circle:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    circleDetail:SetPoint("TOP", 0, -30); circleDetail:SetWidth(290)
+    widgets.circleDetail = circleDetail
+    local loopBack = circle:CreateTexture(nil, "ARTWORK")
+    loopBack:SetPoint("BOTTOMLEFT", 8, 10); loopBack:SetSize(CIRCLE_BAR, 8); loopBack:SetColorTexture(0, 0, 0, 0.6)
+    widgets.circleBarBack = loopBack
+    local loopBar = circle:CreateTexture(nil, "ARTWORK", nil, 1)
+    loopBar:SetPoint("LEFT", loopBack, "LEFT", 0, 0); loopBar:SetHeight(8); loopBar:SetColorTexture(0.35, 0.85, 0.35, 0.9)
+    widgets.circleBar = loopBar
+    widgets.circleStop = addon.UI.Widgets.CreateButton(circle, Text["Stop"], 70, 20, function()
+        addon.Log.Protected("challenge.circleStop", "stopping the circle failed", addon.ChallengeTracker.StopCircle)
+    end)
+    widgets.circleStop:SetPoint("BOTTOMRIGHT", -8, 4)
+
     local ticker = CreateFrame("Frame", nil, UIParent)
     local waited = 0
     ticker:SetScript("OnUpdate", function(_, elapsed)
@@ -77,6 +104,7 @@ local function build()
         addon.Log.Protected("challenge.banner", "the challenge banner failed", function()
             Banner.Update(Api.Clock())
             Banner.RefreshHud(addon.Utility.Now())
+            Banner.RefreshCircle()
         end)
     end)
     widgets.ticker = ticker
@@ -202,11 +230,64 @@ function Banner.UpdateMultikill(clock)
     showMultikill(Challenges.MultikillState(clock), clock)
 end
 
+------------------------------------------------------------------ the circle attempt
+
+-- The live display's lines for an attempt's state (Circle.Live): title, detail, the loop bar's fraction and whether
+-- the title is green (far enough out in phase 1).
+---@param live CircleLive
+---@return string title, string detail, number fraction, boolean good
+function Banner.CircleLines(live)
+    if live.phase == 1 then
+        local title = Format(Text["Walk out: {distance} / {minimum} yd"],
+            { distance = ("%.1f"):format(live.distance), minimum = ("%.1f"):format(addon.Circle.MIN_RADIUS) })
+        local detail = live.reached and Text["Far enough: turn and walk around the spot."] or Text["Walk away from the spot."]
+        return title, detail .. " " .. Format(Text["{seconds} s left"], { seconds = math.ceil(live.left) }), 0, live.reached
+    end
+    local title = Format(Text["Loop {degrees} of 360 degrees, {seconds} s left"],
+        { degrees = math.floor(live.degrees), seconds = math.ceil(live.left) })
+    local detail = Format(Text["Radius {radius} yd, off now {off}%, average off {average}%"], {
+        radius = ("%.1f"):format(live.radius or live.distance),
+        off = ("%+.1f"):format((live.offNow or 0) * 100), average = ("%.1f"):format((live.deviation or 0) * 100) })
+    return title, detail, math.min(1, live.degrees / 360), live.degrees >= 360
+end
+
+-- Shows the live display while an attempt runs, its result for CIRCLE_RESULT_SECONDS after, else hides it.
+function Banner.RefreshCircle()
+    local tracker = addon.ChallengeTracker
+    if not widgets.circle and not (tracker.circle or tracker.circleResult) then return end
+    build()
+    local live = tracker.CircleLive()
+    local result = tracker.circleResult
+    local circle = widgets.circle
+    if live then
+        local title, detail, fraction, good = Banner.CircleLines(live)
+        widgets.circleTitle:SetText(title)
+        if good then widgets.circleTitle:SetTextColor(0.35, 0.85, 0.35) else widgets.circleTitle:SetTextColor(1, 0.82, 0) end
+        widgets.circleDetail:SetText(detail)
+        widgets.circleBar:SetWidth(math.max(1, CIRCLE_BAR * fraction))
+        widgets.circleBar:SetShown(fraction > 0)
+        widgets.circleBarBack:Show()
+        widgets.circleStop:Show()
+        circle:Show()
+        return
+    end
+    if result and Api.Clock() - result.clock < CIRCLE_RESULT_SECONDS then
+        widgets.circleTitle:SetText(result.text or "")
+        if result.value then widgets.circleTitle:SetTextColor(0.35, 0.85, 0.35) else widgets.circleTitle:SetTextColor(1, 0.4, 0.3) end
+        widgets.circleDetail:SetText("")
+        widgets.circleBar:Hide(); widgets.circleBarBack:Hide(); widgets.circleStop:Hide()
+        circle:Show()
+        return
+    end
+    circle:Hide()
+end
+
 ------------------------------------------------------------------ events
 
 addon.Events.On("CHALLENGE_COUNTDOWN", function(left) Banner.ShowCountdown(left) end)
 addon.Events.On("CHALLENGES_CHANGED", function() Banner.RefreshHud(addon.Utility.Now()) end)
 addon.Events.On("CHALLENGE_MULTIKILL", function(state) showMultikill(state) end)
+addon.Events.On("CIRCLE_CHANGED", function() Banner.RefreshCircle() end)
 
 addon.Events.On("CHALLENGE_COMPLETED", function(event)
     local entry = Challenges.BY_ID[event.id]

@@ -895,7 +895,7 @@ function Model.ChallengeRows(myName, now, records)
                 row.podiumText = Format(Text["Past the target, the top 3 get {rewards} after the week."],
                     { rewards = podiumText(entry.rewards) })
             else
-                row.progressText = value > 0 and Format(Text["best {value} (#{rank})"], { value = value, rank = rank })
+                row.progressText = value > 0 and Format(Text["best {value} (#{rank})"], { value = Challenges.ValueText(id, value), rank = rank })
                     or Text["no entry yet"]
                 row.fill = value > 0 and math.max(0, (4 - math.min(rank, 4)) / 3) or 0
             end
@@ -936,7 +936,7 @@ function Model.ChallengeProgressRows(records, id, weekKey, myName)
             row.text = Format("{value} / {target}", { value = row.value, target = entry.target })
             row.done = row.value >= entry.target
         else
-            row.text, row.done = tostring(row.value), false
+            row.text, row.done = Challenges.ValueText(id, row.value), false
         end
     end
     return rows
