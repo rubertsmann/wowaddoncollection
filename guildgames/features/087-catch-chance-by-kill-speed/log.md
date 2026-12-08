@@ -26,3 +26,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: pass ("did that and looked good"); R4 now IN-GAME
 - Evidence: user report in chat, 2026-12-08
 - Next: commit; then done (INDEX needs the commit hash), ships with the next release
+
+## 2026-12-08 21:40 | DONE | released in 1.4.0
+- Did: release commit abd5b1e, tag guildgames/v1.4.0, CurseForge file 10145315
+- Result: done; in-game checklist and R5 passed (user)
+- Evidence: `luajit tests/run.lua` -> `398 passed, 0 failed`; zip sha256 01f51d56...349c reproducible
+- Next: none

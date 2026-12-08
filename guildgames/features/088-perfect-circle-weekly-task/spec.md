@@ -1,6 +1,6 @@
 # 088 Perfect circle weekly task: spec
 
-- Status: verifying
+- Status: done
 - Created: 2026-12-08
 - Target version: next GuildGames minor (first rotation week 2026-W53)
 - Owner: claude

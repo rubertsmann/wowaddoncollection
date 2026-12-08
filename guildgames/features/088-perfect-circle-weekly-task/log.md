@@ -47,3 +47,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Evidence: user report in chat, 2026-12-08
 - Next: commit; ship in a release before 2026-12-28; after release, check another member's circle value in the task's
   member list and the first circle podium payout after 2026-W53
+
+## 2026-12-08 21:40 | DONE | released in 1.4.0
+- Did: release commit abd5b1e, tag guildgames/v1.4.0, CurseForge file 10145315
+- Result: done; every row OFFLINE or IN-GAME
+- Evidence: `luajit tests/run.lua` -> `398 passed, 0 failed`; zip sha256 01f51d56...349c reproducible
+- Next: none

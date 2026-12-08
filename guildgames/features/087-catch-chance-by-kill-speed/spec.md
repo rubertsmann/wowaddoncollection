@@ -1,6 +1,6 @@
 # 087 Catch chance by kill speed: spec
 
-- Status: verifying
+- Status: done
 - Created: 2026-12-08
 - Target version: next GuildGames minor (after 1.3.0)
 - Owner: claude
