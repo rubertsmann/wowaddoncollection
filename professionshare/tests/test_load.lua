@@ -639,6 +639,21 @@ return {
                     end
                     addon.Store.db.me = "A-R"
                 end
+                -- item data arriving (every addon's item loads fire it) never rebuilds the Misc Items table on the spot:
+                -- the tab redraws once from its OnUpdate, and only for items it is missing
+                do
+                    addon.UI.Show()
+                    addon.MiscTables.SetMode(addon.db.ui, "found")
+                    addon.UI.SelectTab("available")
+                    local builds, savedBuild = 0, addon.Model.FoundRecipeRows
+                    addon.Model.FoundRecipeRows = function(...) builds = builds + 1; return savedBuild(...) end
+                    for itemID = 1, 50 do addon.Events.Fire("ITEM_INFO", itemID) end
+                    addon.Events.Fire("ITEM_INFO")
+                    addon.Model.FoundRecipeRows = savedBuild
+                    harness.equal(builds, 0, "item data arriving rebuilt the Misc Items table on the spot")
+                    addon.MiscTables.SetMode(addon.db.ui, addon.MiscTables.DEFAULT_MODE)
+                    addon.UI.SelectTab("recipes")
+                end
                 -- the grouped settings page builds with every section and opens without an error
                 do
                     -- with Auctionator loaded, so its section is built too

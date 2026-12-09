@@ -130,6 +130,18 @@ local currentMiscRows = {}
 local currentMiscMode = "offers"
 ---@type TableCell[] the Misc Items table's current column positions
 local miscCells = {}
+---@type table<integer, boolean> items whose name the last Misc Items redraw could not read yet
+local miscItemsMissing = {}
+---@type boolean one of miscItemsMissing arrived since the last Misc Items redraw (redrawn debounced by the tab's OnUpdate)
+local miscItemArrived = false
+-- Api.ItemName for the Misc Items tab: remembers the items it could not name yet, so only their arrival redraws the tab
+---@param itemID integer
+---@return string|nil
+local function miscItemName(itemID)
+    local itemName = addon.Api.ItemName(itemID)
+    if not itemName and type(itemID) == "number" then miscItemsMissing[itemID] = true end
+    return itemName
+end
 ---@type table recipe detail panel widgets
 local detailPanel = {}
 
@@ -726,7 +738,7 @@ local function miscDetailText(mode, selectedRow)
     end
     if mode == "found" then
         if not selectedRow then return Text["Select a row to see every known way to learn the recipe."] end
-        local sourceLines = addon.Model.RecipeSourceLines(addon.Store, selectedRow.recipeID, addon.Api.ItemName, addon.Api.MapName)
+        local sourceLines = addon.Model.RecipeSourceLines(addon.Store, selectedRow.recipeID, miscItemName, addon.Api.MapName)
         return Format(Text["{name}: {list}"], { name = selectedRow.name, list = table.concat(sourceLines, "; ") })
     end
     if mode == "keys" then
@@ -808,7 +820,7 @@ local function cooldownLookups()
         -- dev build: the fake crafters of the Dev tools menu count as online
         return addon.IS_DEVELOPMENT_BUILD and addon.DevProbe ~= nil and addon.DevProbe.IsFakeOnline(playerName) or false
     end
-    return { isOnline = isOnline, spellName = addon.Api.SpellName, itemName = addon.Api.ItemName, itemIcon = addon.Api.ItemIcon }
+    return { isOnline = isOnline, spellName = addon.Api.SpellName, itemName = miscItemName, itemIcon = addon.Api.ItemIcon }
 end
 
 local function refreshCooldowns()
@@ -836,6 +848,7 @@ local function refreshOffers()
     local mode = addon.MiscTables.GetMode(settings)
     local isGrid = addon.MiscTables.IsGrid(mode)
     showMiscGrid(isGrid)
+    miscItemsMissing, miscItemArrived = {}, false
     if isGrid then
         currentMiscMode = mode
         setDropdownText(mainFrame.miscModeButton, addon.MiscTables.ModeLabel(mode))
@@ -855,10 +868,10 @@ local function refreshOffers()
     local columnTable = addon.MiscTables.Table(mode)
     local filterState = { text = windowState.offerText, myProfessionsOnly = windowState.offerMyProfessionsOnly, me = me() }
     local miscRows
-    if mode == "keys" then miscRows = addon.Model.BuildKeyRows(filterState, addon.Api.ItemClass, addon.Api.ItemName)
+    if mode == "keys" then miscRows = addon.Model.BuildKeyRows(filterState, addon.Api.ItemClass, miscItemName)
     elseif mode == "attunements" then miscRows = addon.Model.BuildAttunementRows(filterState, addon.Api.ItemClass)
     elseif mode == "found" then
-        miscRows = addon.Model.FoundRecipeRows(addon.Store, windowState.offerText, addon.Api.ItemName, addon.Api.MapName, timeAgo)
+        miscRows = addon.Model.FoundRecipeRows(addon.Store, windowState.offerText, miscItemName, addon.Api.MapName, timeAgo)
     elseif mode == "trainers" then
         miscRows = addon.Model.BuildTrainerRows(addon.Store, { text = windowState.offerText, me = me(),
             professions = windowState.trainerProfessions }, addon.Api.MapName)
@@ -870,7 +883,7 @@ local function refreshOffers()
     elseif mode == "reputation" then
         miscRows = addon.Model.BuildReputationRows({ text = windowState.offerText, me = me(), faction = windowState.reputationFaction },
             reputationLookups())
-    else miscRows = addon.Model.BuildOfferRows(addon.Store, filterState, addon.Api.ItemClass, addon.Api.ItemName) end
+    else miscRows = addon.Model.BuildOfferRows(addon.Store, filterState, addon.Api.ItemClass, miscItemName) end
     columnTable.Sort(miscRows, columnTable.GetSort(settings))
     -- each row knows its mode: the relayout below may still redraw the previous mode's rows once
     for _, miscRow in ipairs(miscRows) do miscRow.miscMode = mode end
@@ -2183,6 +2196,15 @@ end
 ---@param availableTab table
 local function buildAvailableTab(availableTab)
     local MiscTables = addon.MiscTables
+    -- names of items the tab was missing: one redraw per second at most, however many items load
+    local secondsSinceRedraw = 0
+    availableTab:SetScript("OnUpdate", function(_, elapsedSeconds)
+        secondsSinceRedraw = secondsSinceRedraw + elapsedSeconds
+        if miscItemArrived and secondsSinceRedraw >= 1 then
+            secondsSinceRedraw = 0
+            refreshOffers()
+        end
+    end)
     local function chooseMode(mode)
         MiscTables.SetMode(interfaceSettings(), mode)
         refreshOffers()
@@ -3217,9 +3239,11 @@ local function buildMainFrame()
 
     addon.Events.On("DATA_CHANGED", UI.Refresh)
     addon.Events.On("TRADESKILL", onTradeSkillWindow)
-    addon.Events.On("ITEM_INFO", function()
+    addon.Events.On("ITEM_INFO", function(itemID)
         itemInfoArrived = true   -- the Recipes table redraws debounced (its OnUpdate)
-        if mainFrame:IsShown() then refreshDetail(); refreshOffers() end
+        -- every item any addon loads lands here: the Misc Items tab redraws debounced, and only for an item it misses
+        if itemID == nil or miscItemsMissing[itemID] then miscItemArrived = true end
+        if mainFrame:IsShown() then refreshDetail() end
     end)
     addon.Events.On("SPELL_INFO", function()   -- an enchant's effect text is readable now
         itemInfoArrived = true   -- the search sees it on the debounced redraw

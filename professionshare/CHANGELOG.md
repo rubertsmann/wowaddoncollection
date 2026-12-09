@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.1 (2026-12-09, protocol 3.3, schema 10, LibGuildSync MINOR 10)
+- Fixed: opening Misc Items ("Sonstiges"), above all Found recipes with a lot of guild data, could freeze the game,
+  worst with Questie loaded: the tab rebuilt itself for every item the game loaded. It now redraws at most once per
+  second, and only for items it is still missing (B018).
+
 ## 2.7.0 (2026-12-08, protocol 3.3, schema 10, LibGuildSync MINOR 10)
 - **Lockboxes: unlock and send back** (feature 089; protocol 3.3 and schema 10 unchanged): the rogue no longer opens the
   boxes and takes out the loot. Lockboxes > Unlocking (was Opening) lists every mail of boxes with its boxes (grey =

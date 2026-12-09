@@ -9,3 +9,4 @@ One row per bug. Status: reported, confirmed, fixing, verifying, fixed, wontfix,
 | B011 | Not learned recipe click overflows the stack | S1 | fixed | unreleased (feature 069) | 2.1.0 | [B011-not-learned-recipe-click-overflows-the-stack](B011-not-learned-recipe-click-overflows-the-stack/bug.md) |
 | B012 | Trainers table lists a trainer twice | S3 | fixed | 073 (dev, unreleased) | 2.3.0 | [B012-trainers-table-lists-a-trainer-twice](B012-trainers-table-lists-a-trainer-twice/bug.md) |
 | B013 | Every update drops the guild data | S2 | verifying | 2.5.0 | 2.5.1 | [B013-every-update-drops-the-guild-data](B013-every-update-drops-the-guild-data/bug.md) |
+| B018 | Sonstiges category times out with Questie | S1 | verifying | 2.7.0 | 2.7.1 | [B018-sonstiges-category-times-out-with-questie](B018-sonstiges-category-times-out-with-questie/bug.md) |

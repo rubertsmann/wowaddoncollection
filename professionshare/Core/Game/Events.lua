@@ -330,7 +330,7 @@ function onGameEvent.TRADE_SKILL_LIST_UPDATE() scheduleProfessionScan(1.0) end
 function onGameEvent.TRADE_SKILL_DATA_SOURCE_CHANGED() scheduleProfessionScan(1.0) end
 function onGameEvent.SKILL_LINES_CHANGED() scheduleProfessionScan(2.0) end
 function onGameEvent.NEW_RECIPE_LEARNED() scheduleProfessionScan(1.5) end   -- keeps the cache current without reopening the window
-function onGameEvent.GET_ITEM_INFO_RECEIVED() Events.Fire("ITEM_INFO") end
+function onGameEvent.GET_ITEM_INFO_RECEIVED(itemID) Events.Fire("ITEM_INFO", itemID) end
 -- a spell the client loaded on request (enchant effect texts)
 function onGameEvent.SPELL_DATA_LOAD_RESULT(_, success) if success ~= false then Events.Fire("SPELL_INFO") end end
 -- the game blocked one of our calls (protected action in combat, taint): recorded so /ps export shows what and where

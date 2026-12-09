@@ -1,3 +1,12 @@
+# ProfessionShare 2.7.1
+
+Opening the Misc Items tab could freeze the game for a long time, above all the Found recipes list in a guild that
+has found many recipes, and worst with Questie or other addons that load a lot of items. The list no longer rebuilds
+itself for every item the game loads: it now redraws at most once per second, and only when an item it was still
+missing arrives.
+
+Nothing else changes; updating is recommended for everyone, but players on 2.7.0 keep working with you.
+
 # ProfessionShare 2.7.0
 
 Lockboxes got simpler for rogues. A rogue no longer opens your boxes and sends the loot back: they unlock them and mail
