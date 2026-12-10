@@ -57,6 +57,7 @@ local function setup(harness, options)
     local addon = harness.addon()
     addon.Store.db.me = "Req-R"
     addon.Privacy.Set(addon.db.ui, "share", not (options and options.onlyRead))
+    if not (options and options.noAutoTake) then addon.Model.SetBoxAutoTake(addon.db.ui, true) end
     local board = addon.Orders.New(function() return harness.clock end, addon.db.orders)
     addon.orders = board
     assert(loadfile("Core/Game/MailReceiver.lua"))("ProfessionShare", addon)

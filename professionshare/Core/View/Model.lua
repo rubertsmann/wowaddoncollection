@@ -839,6 +839,41 @@ end
 
 Model.MAIL_PANEL_FILTER_KEYS = { "mine", "claimed", "can", "all", "sent" }
 
+-- Whether a view of the panel next to the open mailbox is shown: "orders" (the order mails; db.ui.mailOrders, on
+-- unless switched off) or "boxes" (the lockboxes, which also fill their return mail by themselves; db.ui.mailBoxes,
+-- off unless switched on).
+---@param ui table|nil
+---@param view "orders"|"boxes"
+---@return boolean
+function Model.MailViewOn(ui, view)
+    if view == "boxes" then return type(ui) == "table" and ui.mailBoxes == true end
+    return not (type(ui) == "table" and ui.mailOrders == false)
+end
+
+---@param ui table
+---@param view "orders"|"boxes"
+---@param isOn boolean
+function Model.SetMailViewOn(ui, view, isOn)
+    if type(ui) ~= "table" then return end
+    if view == "boxes" then ui.mailBoxes = isOn and true or nil
+    elseif isOn then ui.mailOrders = nil else ui.mailOrders = false end
+end
+
+-- Whether lockbox mails sent to me to unlock are taken out of the open mailbox by themselves (db.ui.boxAutoTake; off
+-- unless switched on).
+---@param ui table|nil
+---@return boolean
+function Model.BoxAutoTakeOn(ui)
+    return type(ui) == "table" and ui.boxAutoTake == true
+end
+
+---@param ui table
+---@param isOn boolean
+function Model.SetBoxAutoTake(ui, isOn)
+    if type(ui) ~= "table" then return end
+    ui.boxAutoTake = isOn and true or nil
+end
+
 -- The mailbox panel's filter from db.ui.mailPanelFilter: every key a boolean; missing keys take the default (all on,
 -- "all" off).
 ---@param stored any

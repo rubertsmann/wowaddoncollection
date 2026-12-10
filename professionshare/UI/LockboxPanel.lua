@@ -521,8 +521,9 @@ end
 
 function LockboxPanel.Refresh()
     local MailSender = addon.MailSender
-    if not (MailSender and MailSender.MailboxOpen()) or not addon.boxJobs then
+    if not (MailSender and MailSender.MailboxOpen()) or not addon.boxJobs or not addon.Model.MailViewOn(addon.db and addon.db.ui, "boxes") then
         if panel then panel:Hide() end
+        addon.MailTabs.Refresh()
         selected, chosenRogue, subTab = {}, nil, "sending"
         return
     end

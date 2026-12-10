@@ -194,18 +194,18 @@ function BoxRows.RogueTodo(jobs, me)
     return count
 end
 
--- Whether the lockbox counts show on the mailbox tabs (db.ui.boxNotify; on unless switched off).
+-- Whether the lockbox counts show on the mailbox tabs (db.ui.boxNotify; off unless switched on).
 ---@param ui table|nil
 ---@return boolean
 function BoxRows.NotifyOn(ui)
-    return not (type(ui) == "table" and ui.boxNotify == false)
+    return type(ui) == "table" and ui.boxNotify == true
 end
 
 ---@param ui table
 ---@param isOn boolean
 function BoxRows.SetNotify(ui, isOn)
     if type(ui) ~= "table" then return end
-    if isOn then ui.boxNotify = nil else ui.boxNotify = false end
+    ui.boxNotify = isOn and true or nil
 end
 
 -- "3 days ago", "5 h ago", "just now"

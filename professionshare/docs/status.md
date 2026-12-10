@@ -46,6 +46,9 @@ open in its verify.md.
 mails them back, no opening or loot logging; offline suite green (614), emulator scenes clean; in-game checks open
 (its verify.md).
 
+**2.8.0:** 099 lockbox options all off by default in their own Options section Lockbox mail, order mails a separate option (Options > Mailbox; protocol and schema unchanged):
+offline suite green (615); options page and mailbox confirmed in game by the user; the inbox check with real lockbox mail is open.
+
 **Bugs:** `bugs/INDEX.md` (B003: the cooldowns grid is sometimes confusing; what exactly is open).
 
 Never run: two real members syncing over a full evening (the original soak test).

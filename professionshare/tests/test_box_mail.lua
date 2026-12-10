@@ -125,18 +125,20 @@ return {
         harness.equal(queue:Get(job.id .. ":boxret"), nil)
     end,
 
-    ["box mail: the timeout setting defaults to recommend after 7 days and keeps only valid values"] = function(harness)
+    ["box mail: the timeout setting defaults to off after 7 days and keeps only valid values"] = function(harness)
         local addon = harness.addon()
         local ui = {}
         local mode, days = addon.BoxJobs.TimeoutSetting(ui)
-        harness.equal(mode, "recommend"); harness.equal(days, 7)
+        harness.equal(mode, "off"); harness.equal(days, 7)
         addon.BoxJobs.SetTimeout(ui, "auto", 3)
         mode, days = addon.BoxJobs.TimeoutSetting(ui)
         harness.equal(mode, "auto"); harness.equal(days, 3)
         addon.BoxJobs.SetTimeout(ui, "bogus", 99)
         mode, days = addon.BoxJobs.TimeoutSetting(ui)
         harness.equal(mode, "auto"); harness.equal(days, 3)
-        harness.equal((addon.BoxJobs.TimeoutSetting({ boxTimeoutMode = "x", boxTimeoutDays = 0 })), "recommend")
+        harness.equal((addon.BoxJobs.TimeoutSetting({ boxTimeoutMode = "x", boxTimeoutDays = 0 })), "off")
+        addon.BoxJobs.SetTimeout(ui, "off", nil); harness.equal(ui.boxTimeoutMode, nil, "the default is not stored")
+        addon.BoxJobs.SetTimeout(ui, "recommend", nil); harness.equal(ui.boxTimeoutMode, "recommend")
     end,
 
     ["box mail: a return mail attaches unlocked boxes before locked ones of the same kind"] = function(harness)

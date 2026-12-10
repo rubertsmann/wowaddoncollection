@@ -5,7 +5,7 @@ local addonName, addon = ...
 -- lockboxes in the bags are compared with what the jobs already logged (BoxJobs:RecordUnlocked); the guild is told
 -- about each job that changed.
 -- Once every box of a job is unlocked its return mail is planned, and at an open mailbox the Send Mail form is filled
--- with it by itself; sending stays the player's click.
+-- with it by itself while the lockbox view is switched on; sending stays the player's click.
 ---@class BoxUnlockerModule
 local BoxUnlocker = {}
 addon.BoxUnlocker = BoxUnlocker
@@ -38,6 +38,7 @@ end
 function BoxUnlocker.FillReturnMail()
     local MailSender, boxBoard = addon.MailSender, addon.boxJobs
     if not (MailSender and boxBoard and MailSender.MailboxOpen()) or MailSender.state ~= "idle" then return end
+    if not addon.Model.MailViewOn(addon.db and addon.db.ui, "boxes") then return end
     if next(MailSender.AttachedCounts()) ~= nil then return end
     local mailQueue = MailSender.Planned()
     for _, job in ipairs(mailQueue and mailQueue:Open() or {}) do

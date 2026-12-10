@@ -32,9 +32,13 @@ end
 ---@type table[]|nil
 local tabs
 
+-- The view on screen: the chosen one, or the only one switched on in the options.
 ---@return "orders"|"boxes"
 function MailTabs.View()
     local ui = addon.db and addon.db.ui
+    local ordersOn, boxesOn = addon.Model.MailViewOn(ui, "orders"), addon.Model.MailViewOn(ui, "boxes")
+    if not boxesOn then return "orders" end
+    if not ordersOn then return "boxes" end
     if type(ui) == "table" and ui.mailPanelView == "boxes" then return "boxes" end
     return "orders"
 end
@@ -90,12 +94,15 @@ local function createTab(view)
     return tab
 end
 
--- Puts the tabs on the right edge of the view on screen, or hides them when neither is shown (mailbox closed).
+-- Puts the tabs on the right edge of the view on screen, or hides them when neither is shown (mailbox closed) or only
+-- one view is switched on in the options.
 function MailTabs.Refresh()
     local frame
     if MailTabs.View() == "boxes" then frame = addon.LockboxPanel and addon.LockboxPanel.Frame()
     else frame = addon.MailPanel and addon.MailPanel.Frame() end
-    local isShown = frame and frame:IsShown() and addon.MailSender and addon.MailSender.MailboxOpen()
+    local ui = addon.db and addon.db.ui
+    local bothOn = addon.Model.MailViewOn(ui, "orders") and addon.Model.MailViewOn(ui, "boxes")
+    local isShown = bothOn and frame and frame:IsShown() and addon.MailSender and addon.MailSender.MailboxOpen()
     if not isShown then
         for _, tab in ipairs(tabs or {}) do tab:Hide() end
         return

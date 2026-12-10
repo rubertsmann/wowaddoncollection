@@ -1,3 +1,15 @@
+# ProfessionShare 2.8.0
+
+Lockboxes are now switched off by default. At the mailbox you only see your order mails, as before, without the
+Lockboxes view. Lockbox mails sent to you stay in your inbox, and no counts or send-back offers show up.
+
+Anyone who wants to keep sending lockboxes to a rogue, or unlocking them as a rogue, turns them back on in Options >
+Lockbox mail. Every lockbox setting is grouped there and starts off: show the lockboxes at the mailbox, take lockbox
+mails out automatically, show the count on the tabs, and what happens to boxes that were not unlocked in time. Settings
+you changed before are reset to off once.
+
+Nothing else changes. Updating is optional, and players on 2.7 keep working with you.
+
 # ProfessionShare 2.7.1
 
 Opening the Misc Items tab could freeze the game for a long time, above all the Found recipes list in a guild that

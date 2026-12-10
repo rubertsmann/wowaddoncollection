@@ -586,14 +586,14 @@ end
 BoxJobs.TIMEOUT_MODES = { "off", "recommend", "auto" }
 BoxJobs.DEFAULT_TIMEOUT_DAYS = 7
 
--- What to do with jobs whose boxes stay locked: "off" (only the sender's "no progress" flag), "recommend" (a send
--- back row at the rogue's mailbox, the default) or "auto" (the return mail is planned by itself); and after how many
+-- What to do with jobs whose boxes stay locked: "off" (only the sender's "no progress" flag, the default), "recommend"
+-- (a send back row at the rogue's mailbox) or "auto" (the return mail is planned by itself); and after how many
 -- days (1..30, default 7).
 ---@param ui table|nil db.ui
 ---@return BoxTimeoutMode mode
 ---@return integer days
 function BoxJobs.TimeoutSetting(ui)
-    local mode, days = "recommend", BoxJobs.DEFAULT_TIMEOUT_DAYS
+    local mode, days = "off", BoxJobs.DEFAULT_TIMEOUT_DAYS
     if type(ui) == "table" then
         for _, known in ipairs(BoxJobs.TIMEOUT_MODES) do if ui.boxTimeoutMode == known then mode = known end end
         days = addon.Utility.SafeInteger(ui.boxTimeoutDays, 1, 30) or days
@@ -606,7 +606,7 @@ end
 ---@param days integer|nil nil keeps it
 function BoxJobs.SetTimeout(ui, mode, days)
     if type(ui) ~= "table" then return end
-    for _, known in ipairs(BoxJobs.TIMEOUT_MODES) do if mode == known then ui.boxTimeoutMode = known ~= "recommend" and known or nil end end
+    for _, known in ipairs(BoxJobs.TIMEOUT_MODES) do if mode == known then ui.boxTimeoutMode = known ~= "off" and known or nil end end
     if days ~= nil then
         local clean = addon.Utility.SafeInteger(days, 1, 30)
         if clean then ui.boxTimeoutDays = clean ~= BoxJobs.DEFAULT_TIMEOUT_DAYS and clean or nil end

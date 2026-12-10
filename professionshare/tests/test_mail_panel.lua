@@ -21,6 +21,28 @@ local function ids(jobs)
 end
 
 return {
+    ["mail panel: order mails on and lockboxes off by default, each switched on its own"] = function(harness)
+        local addon = harness.addon()
+        local Model = addon.Model
+        harness.equal(Model.MailViewOn(nil, "orders"), true); harness.equal(Model.MailViewOn(nil, "boxes"), false)
+        harness.equal(Model.MailViewOn({}, "orders"), true, "a fresh install shows the order mails")
+        harness.equal(Model.MailViewOn({}, "boxes"), false, "a fresh install hides the lockboxes")
+        harness.equal(Model.MailViewOn({ mailBoxes = "yes", mailOrders = 0 }, "boxes"), false, "garbage: lockboxes off")
+        harness.equal(Model.MailViewOn({ mailBoxes = "yes", mailOrders = 0 }, "orders"), true, "garbage: order mails on")
+        local ui = {}
+        Model.SetMailViewOn(ui, "boxes", true); harness.equal(Model.MailViewOn(ui, "boxes"), true); harness.equal(ui.mailBoxes, true)
+        harness.equal(Model.MailViewOn(ui, "orders"), true, "the lockboxes do not touch the order mails")
+        Model.SetMailViewOn(ui, "orders", false); harness.equal(Model.MailViewOn(ui, "orders"), false); harness.equal(ui.mailOrders, false)
+        harness.equal(Model.MailViewOn(ui, "boxes"), true, "the order mails do not touch the lockboxes")
+        Model.SetMailViewOn(ui, "orders", true); harness.equal(ui.mailOrders, nil)
+        Model.SetMailViewOn(ui, "boxes", false); harness.equal(ui.mailBoxes, nil)
+        Model.SetMailViewOn(nil, "boxes", true)
+        harness.equal(Model.BoxAutoTakeOn({}), false, "a fresh install leaves lockbox mails in the mailbox")
+        harness.equal(Model.BoxAutoTakeOn({ boxAutoTake = false }), false)
+        Model.SetBoxAutoTake(ui, true); harness.equal(Model.BoxAutoTakeOn(ui), true)
+        Model.SetBoxAutoTake(ui, false); harness.equal(ui.boxAutoTake, nil)
+    end,
+
     ["mail panel: my claimed request plans mats, my claim plans the item, nothing else"] = function(harness)
         local addon, board, queue = setup(harness)
         local mine = board:Create("Me-R", 100, 2)

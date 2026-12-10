@@ -533,18 +533,35 @@ local function buildOptionsPanel()
 
     ------------------------------------------------ Mailbox
     addSection(Text["Mailbox"], Text["Next to the open mailbox a panel lists the mails your orders need: reagents for your requests a crafter claimed, the crafted item for your claims."])
+    local function addMailViewCheck(view, label, tooltipText)
+        addCheck(label, function() return addon.Model.MailViewOn(interfaceSettings(), view) end,
+            function(value)
+                local settings = interfaceSettings()
+                if settings then addon.Model.SetMailViewOn(settings, view, value) end
+                if addon.MailPanel then addon.MailPanel.Refresh() end
+                if addon.LockboxPanel then addon.LockboxPanel.Refresh() end
+            end, tooltipText)
+    end
+    addMailViewCheck("orders", Text["Show the order mails at the mailbox"],
+        Text["On (the default): next to the mailbox a panel lists the mails your orders need."])
     addCheck(Text["Mailbox panel starts collapsed"],
         function() local settings = interfaceSettings(); return settings ~= nil and settings.mailPanelStartCollapsed == true end,
         function(value) local settings = interfaceSettings(); if settings then settings.mailPanelStartCollapsed = value and true or nil end end,
         Text["On: the panel opens as a title bar only; click its + to see the mails."])
+    nextTop = nextTop - 6
+
+    ------------------------------------------------ Lockbox mail (everything off by default)
+    addSection(Text["Lockbox mail"], Text["Send lockboxes to a guild rogue to unlock, or unlock them as the rogue. Everything here is off by default."])
+    addMailViewCheck("boxes", Text["Show the lockboxes at the mailbox"],
+        Text["Off (the default): no Lockboxes view (Sending, Unlocking) next to the mailbox, and the return mail of unlocked lockboxes is not filled in by itself. With both on, side tabs switch between order mails and lockboxes."])
     addCheck(Text["Take lockbox mails out by themselves (rogues)"],
-        function() local settings = interfaceSettings(); return not (settings and settings.boxAutoTake == false) end,
-        function(value) local settings = interfaceSettings(); if settings then if value then settings.boxAutoTake = nil else settings.boxAutoTake = false end end end,
-        Text["On: at the mailbox, lockboxes a guild mate sent you to unlock go into your bags one by one, while a bag slot is free."])
+        function() return addon.Model.BoxAutoTakeOn(interfaceSettings()) end,
+        function(value) local settings = interfaceSettings(); if settings then addon.Model.SetBoxAutoTake(settings, value) end end,
+        Text["Off (the default): lockbox mails stay in the mailbox. On: at the mailbox, lockboxes a guild mate sent you to unlock go into your bags one by one, while a bag slot is free."])
     addCheck(Text["Notify me: count on the tabs"],
         function() return addon.BoxRows.NotifyOn(interfaceSettings()) end,
         function(value) local settings = interfaceSettings(); if settings then addon.BoxRows.SetNotify(settings, value) end end,
-        Text["On: the Lockboxes tab and the Unlocking tab show how many lockbox jobs wait for you (boxes to take or unlock, a return mail to send)."])
+        Text["Off (the default): no counts. On: the Lockboxes tab and the Unlocking tab show how many lockbox jobs wait for you (boxes to take or unlock, a return mail to send)."])
     local BoxJobs = addon.BoxJobs
     local timeoutLabels = { off = Text["never"], recommend = Text["offer Send back"], auto = Text["send back by themselves"] }
     local timeoutModeButton = newButton(180, 22); timeoutModeButton:SetPoint("TOPLEFT", 20, nextTop)
@@ -566,7 +583,7 @@ local function buildOptionsPanel()
         refreshPanel()
     end)
     addTooltip(timeoutModeButton, Text["Lockboxes you did not unlock in time (rogues)"],
-        Text["Never: nothing happens. Offer Send back: the lockbox panel offers to send the boxes back. Send back by themselves: the return mail is prepared and the sender is told; you still press Send."])
+        Text["Never (the default): nothing happens. Offer Send back: the lockbox panel offers to send the boxes back. Send back by themselves: the return mail is prepared and the sender is told; you still press Send."])
     refreshers[#refreshers + 1] = function()
         local mode, days = BoxJobs.TimeoutSetting(interfaceSettings())
         timeoutModeButton:SetText(timeoutLabels[mode] or mode)

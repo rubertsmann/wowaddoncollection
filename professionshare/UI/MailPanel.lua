@@ -272,7 +272,7 @@ MailPanel.HEIGHT = PANEL_HEIGHT
 
 function MailPanel.Refresh()
     local MailSender = addon.MailSender
-    local isOpen = MailSender and MailSender.MailboxOpen() or false
+    local isOpen = MailSender and MailSender.MailboxOpen() and addon.Model.MailViewOn(addon.db and addon.db.ui, "orders") or false
     if isOpen and not wasOpen then uiState().mailPanelCollapsed = uiState().mailPanelStartCollapsed or nil end
     wasOpen = isOpen
     if not isOpen then

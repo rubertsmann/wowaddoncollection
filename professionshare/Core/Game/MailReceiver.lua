@@ -178,7 +178,7 @@ end
 ---@param mails InboxMail[]
 function MailReceiver.AutoTakeBoxes(mails)
     if autoTaking or lastTotals == nil then return end
-    if addon.db and addon.db.ui and addon.db.ui.boxAutoTake == false then return end
+    if not addon.Model.BoxAutoTakeOn(addon.db and addon.db.ui) then return end
     local mailIndex, attachIndex = nextBoxAttachment(mails)
     if not mailIndex then return end
     if addon.Api.FreeBagSlots() < 1 then

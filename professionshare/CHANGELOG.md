@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.8.0 (2026-12-10, protocol 3.3, schema 10, LibGuildSync MINOR 10)
+- Lockboxes are **off by default**, also for players who used them before. The options are grouped in a new Options
+  section **Lockbox mail**, every one off by default: **Show the lockboxes at the mailbox** (the Sending/Unlocking view;
+  off also means the return mail of unlocked lockboxes is not filled in by itself), **Take lockbox mails out by
+  themselves**, **Notify me: count on the tabs**, and the timeout for boxes not unlocked in time (**never**). The order
+  mails keep their own option in Options > Mailbox (on); the side tabs show only with both views on (feature 099;
+  protocol and schema unchanged).
+
 ## 2.7.1 (2026-12-09, protocol 3.3, schema 10, LibGuildSync MINOR 10)
 - Fixed: opening Misc Items ("Sonstiges"), above all Found recipes with a lot of guild data, could freeze the game,
   worst with Questie loaded: the tab rebuilt itself for every item the game loaded. It now redraws at most once per

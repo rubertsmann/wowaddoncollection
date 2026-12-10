@@ -71,9 +71,10 @@ return {
         jobs:AddEvent(waiting.id, "returned", "Rog-R")
         harness.equal(addon.BoxRows.RogueTodo(all, "Rog-R"), 0)
         local ui = {}
-        harness.truthy(addon.BoxRows.NotifyOn(ui))
-        addon.BoxRows.SetNotify(ui, false); harness.equal(addon.BoxRows.NotifyOn(ui), false); harness.equal(ui.boxNotify, false)
-        addon.BoxRows.SetNotify(ui, true); harness.truthy(addon.BoxRows.NotifyOn(ui)); harness.equal(ui.boxNotify, nil)
+        harness.equal(addon.BoxRows.NotifyOn(ui), false, "the counts are off by default")
+        harness.equal(addon.BoxRows.NotifyOn({ boxNotify = false }), false)
+        addon.BoxRows.SetNotify(ui, true); harness.truthy(addon.BoxRows.NotifyOn(ui)); harness.equal(ui.boxNotify, true)
+        addon.BoxRows.SetNotify(ui, false); harness.equal(addon.BoxRows.NotifyOn(ui), false); harness.equal(ui.boxNotify, nil)
     end,
 
     ["box rows: money and time texts"] = function(harness)

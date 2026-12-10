@@ -141,7 +141,7 @@ profession icons at the top right of the Recipes tab (one click opens that profe
 `/ps clean` then `/ps clean confirm` (deletes everything stored locally). In the dev build use `/psd`.
 The UI is available in English and German; profession and recipe names always follow your own game client.
 
-**Lockboxes:** at the mailbox the Lockboxes panel sends your lockboxes to a guild rogue (Create mail, Send). The rogue
+**Lockboxes:** (off by default: Options > Lockbox mail, every option there starts off) at the mailbox the Lockboxes panel sends your lockboxes to a guild rogue (Create mail, Send). The rogue
 sees every mail of boxes with its boxes (grey = still locked) and one button per mail: Unlock (one click per box),
 then Create mail (the boxes back to the sender), then Send. You open the unlocked boxes yourself. `/ps boxes` lists your lockbox jobs.
 
