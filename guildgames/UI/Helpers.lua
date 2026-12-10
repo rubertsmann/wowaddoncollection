@@ -128,6 +128,22 @@ end
 ---@return integer
 function UIHelpers.FrameLevel(frame) return tonumber(frame:GetFrameLevel()) or 1 end
 
+-- The level lines of a fighter's tooltip (every hover over a fighter or companion): its duel level with what it means,
+-- its arena level and its TLevel (older teams have none). Does not call Show.
+---@param tooltip table
+---@param fighter table|nil a fighter snapshot (Arena.Fighter or a peer's)
+---@return integer lines added
+function UIHelpers.AddLevelLines(tooltip, fighter)
+    if type(fighter) ~= "table" then return 0 end
+    local Text, Format = addon.Text, addon.Locale.Format
+    tooltip:AddLine(Format(Text["DLvl {n}"], { n = addon.Arena.DuelLevel(fighter) }), 1, 0.82, 0.2)
+    tooltip:AddLine(Text["DLvl (duel level): strength in a fight, from attack and defense."], 0.7, 0.7, 0.7, true)
+    tooltip:AddLine(Format(Text["Arena level {level}"], { level = fighter.al or 1 }), 0.85, 0.85, 0.85)
+    if not fighter.tl then return 3 end
+    tooltip:AddLine(Format(Text["TLevel {level}"], { level = fighter.tl }), 0.85, 0.85, 0.85)
+    return 4
+end
+
 ------------------------------------------------------------------ keyboard capture of a game area
 
 -- EnableKeyboard and SetPropagateKeyboardInput are protected in combat: the client blocks them and blames the addon.

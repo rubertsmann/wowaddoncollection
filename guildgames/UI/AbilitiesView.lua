@@ -412,6 +412,18 @@ function AbilitiesView.Build(panel)
     tooltip(widgets.weakIcon, function() return matchupLines("weak") end)
     tooltip(widgets.resistIcon, function() return matchupLines("resists") end)
     widgets.level = label(panel, "GameFontHighlightSmall", "RIGHT")
+    -- hovering the name or the level: the companion tooltip with its duel level, arena level and TLevel
+    for _, key in ipairs({ "name", "level" }) do
+        local hover = CreateFrame("Frame", nil, panel)
+        hover:SetAllPoints(widgets[key]); hover:EnableMouse(true)
+        hover:SetScript("OnEnter", function(self)
+            local companion = AbilitiesView.Shown()
+            if not companion or not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            addon.AzeCaughtPanel.ShowCompanionTooltip(GameTooltip, companion)
+        end)
+        hover:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    end
     widgets.cards = {}
     for index = 1, addon.DuelMoves.SLOTS do widgets.cards[index] = buildCard(panel, index) end
     widgets.booksHeader = label(panel, "GameFontNormalSmall")
@@ -791,7 +803,7 @@ function AbilitiesView.Refresh()
         local typeID = DuelAbilities.TypeOf(companion)
         SetTextureOr(widgets.typeIcon.icon, addon.ModelView.TYPE_ICONS[typeID] or addon.ModelView.PAW_ICON, { 0.7, 0.7, 0.7 })
         local fighter = addon.Arena.Fighter(companion)
-        widgets.level:SetText(fighter and Format(Text["Lv {level}"], { level = fighter.al }) or "")
+        widgets.level:SetText(fighter and Format(Text["DLvl {n}"], { n = addon.Arena.DuelLevel(fighter) }) or "")
         local matchup = DuelAbilities.Matchup(typeID)
         for _, kind in ipairs({ "weak", "resists" }) do
             local iconWidget = kind == "weak" and widgets.weakIcon or widgets.resistIcon

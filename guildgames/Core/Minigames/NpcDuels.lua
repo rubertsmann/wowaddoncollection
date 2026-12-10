@@ -229,7 +229,8 @@ end
 ---@class NpcDuelFighter one creature of a team kept from the last duel
 ---@field npc integer
 ---@field n string its name (my companion: its nickname when it has one)
----@field l integer level (the TLevel shown in the fight)
+---@field l integer TLevel (kept for old entries, not shown)
+---@field dl? integer duel level at the end of the fight (missing in entries kept before it existed)
 ---@field ty integer creature type id
 ---@field mv string[] its ability ids (at most 4)
 ---@field ko? true knocked out when the duel ended
@@ -246,7 +247,9 @@ local function keptFighter(fighter, duelist)
     local npc = addon.Utility.SafeInteger(fighter.npc, 1, addon.AzeCaught.MAXIMUM_ID)
     local name = addon.Utility.CleanString(fighter.nk, addon.AzeCaught.MAXIMUM_NAME_BYTES) or addon.Utility.CleanString(fighter.n, addon.AzeCaught.MAXIMUM_NAME_BYTES)
     if not (npc and name) then return nil end
-    return { npc = npc, n = name, l = addon.Utility.SafeInteger(fighter.tl or fighter.l, -10, 200) or 1,
+    local duelLevel = addon.Utility.SafeInteger(fighter.dl, 1, addon.Arena.MAXIMUM_STAT)
+    if not duelLevel and fighter.atk ~= nil and fighter.def ~= nil then duelLevel = addon.Arena.DuelLevel(fighter) end
+    return { npc = npc, n = name, l = addon.Utility.SafeInteger(fighter.tl or fighter.l, -10, 200) or 1, dl = duelLevel,
         ty = addon.Utility.SafeInteger(fighter.ty, 0, 100) or 0, mv = moves,
         ko = (type(duelist) == "table" and tonumber(duelist.hp) and duelist.hp <= 0 or fighter.ko == true) and true or nil }
 end

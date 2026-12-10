@@ -21,7 +21,9 @@ local function other(side) return side == "a" and "b" or "a" end
 ---@field name string escaped, cut to DUEL_NAME_CHARACTERS
 ---@field fullName string escaped, for the tooltip
 ---@field species string|nil escaped species name when the companion has a nickname (tooltip)
----@field level integer arena level
+---@field level integer duel level (Arena.DuelLevel)
+---@field arenaLevel integer arena level (tooltip)
+---@field tlevel integer|nil TLevel when the team was sent (tooltip)
 ---@field hp integer
 ---@field mhp integer
 ---@field share number health 0..1
@@ -69,7 +71,7 @@ function Model.DuelSideRow(state, side)
     end
     return {
         name = Escape(ShortText(raw, Model.DUEL_NAME_CHARACTERS)), fullName = Escape(raw), species = species,
-        level = fighter.al or 1, hp = duelist.hp, mhp = duelist.mhp,
+        level = addon.Arena.DuelLevel(fighter), arenaLevel = fighter.al or 1, tlevel = fighter.tl, hp = duelist.hp, mhp = duelist.mhp,
         share = duelist.mhp > 0 and math.max(0, math.min(1, duelist.hp / duelist.mhp)) or 0,
         healthText = ("%d / %d"):format(duelist.hp, duelist.mhp), icons = icons, team = members, fainted = duelist.hp <= 0,
     }

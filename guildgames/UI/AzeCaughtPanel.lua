@@ -439,8 +439,9 @@ end
 ---@param npcID integer
 ---@param entry CollectionEntry
 ---@param extra? { label: string, value: string, color: number[] }[] rows under the subtitle
+---@param companion? CompanionState my companion of this NPC: its own duel level instead of the wild creature's
 ---@return integer lines
-function Panel.ShowNpcInfo(tooltip, owner, npcID, entry, extra)
+function Panel.ShowNpcInfo(tooltip, owner, npcID, entry, extra, companion)
     local npcView = addon.Model.BuildNpcInfo(npcID, entry)
     local count = 0
     local function line(...) tooltip:AddLine(...) count = count + 1 end
@@ -476,6 +477,12 @@ function Panel.ShowNpcInfo(tooltip, owner, npcID, entry, extra)
     end
     line(" ")
     line(Text["Combat"], 1, 0.82, 0)
+    local fighter = companion and addon.Arena.Fighter(companion)
+    if fighter then
+        count = count + addon.UIHelpers.AddLevelLines(tooltip, fighter)
+    else
+        line(Format(Text["DLvl {n}"], { n = npcView.duelLevel }), 1, 0.82, 0.2)
+    end
     for _, stat in ipairs(npcView.combat) do double(stat.label, stat.value .. " " .. Panel.StatBar(stat), 0.65, 0.65, 0.65, 1, 1, 1) end
     line(" ")
     line(Text["Needs"], 1, 0.82, 0)
@@ -508,6 +515,7 @@ function Panel.ShowCompanionTooltip(tooltip, companion, hint)
     tooltip:AddLine(addon.Model.CatchOriginText(at, addon.Api.MapName(map), rawget(_G, "date")), 0.55, 0.8, 1)
     local gender = addon.Model.GenderText(AzeCaught.CompanionSex(companion))
     if gender then tooltip:AddLine(Text["Gender"] .. ": " .. gender, 0.85, 0.85, 0.85) end
+    addon.UIHelpers.AddLevelLines(tooltip, addon.Arena.Fighter(companion))
     if hint then tooltip:AddLine(hint, 0.6, 0.6, 0.6) end
     tooltip:Show()
 end
@@ -517,9 +525,9 @@ end
 ---@param getNpc fun(): integer|nil, CollectionEntry|nil
 local function attachInfoPanel(model, getNpc)
     model:HookScript("OnEnter", function(self)
-        local npcID, entry = getNpc()
+        local npcID, entry, companion = getNpc()
         if not entry or not GameTooltip then return end
-        Panel.ShowNpcInfo(GameTooltip, self, npcID, entry)
+        Panel.ShowNpcInfo(GameTooltip, self, npcID, entry, nil, companion)
         AzeCaught.Journal("DEBUG", "ui.info", "the NPC npcView panel was shown", { npc = npcID, stats = AzeCaught.StatsText(entry.st) })
     end)
     model:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -545,7 +553,7 @@ end
 local function companionNpc()
     local companion = AzeCaught.Active()
     if not companion then return nil, nil end
-    return companion.npc, entryOf(companion)
+    return companion.npc, entryOf(companion), companion
 end
 
 ---@return integer|nil npcID
@@ -553,7 +561,7 @@ end
 local function previewNpc()
     local npcID = Panel.state.previewNpc
     local companion = AzeCaught.Companion(Panel.state.previewUid)
-    if npcID and companion and companion.npc == npcID then return npcID, entryOf(companion) end
+    if npcID and companion and companion.npc == npcID then return npcID, entryOf(companion), companion end
     return npcID, npcID and AzeCaught.State().collection[npcID] or nil
 end
 Panel.CompanionNpc, Panel.PreviewNpc = companionNpc, previewNpc
@@ -702,8 +710,8 @@ local function fillCollectionRow(row, entry)
     addon.UI.Widgets.FitText(row.name, "|cff" .. color .. entry.name .. "|r", 0.85)
     if Panel.state.section == "seen" then   -- how often seen, then the level
         row.info:SetText(inlineIcon("seen", 11) .. "|cff88bbff" .. entry.history.seen .. "|r |cffaaaaaa" .. entry.lvl .. "|r")
-    else   -- arena level, then the TLevel (NPC level + rarity + hearts)
-        row.info:SetText("|cffffd100A" .. (entry.arenaLevel or 1) .. "|r " .. inlineIcon("tlevel", 11) .. "|cffffd060" .. (entry.tlevel or entry.lvl) .. "|r")
+    else   -- duel level (strength in a fight), then the TLevel (NPC level + rarity + hearts)
+        row.info:SetText("|cffffd100" .. Format(Text["DLvl {n}"], { n = entry.duelLevel or 1 }) .. "|r " .. inlineIcon("tlevel", 11) .. "|cffffd060" .. (entry.tlevel or entry.lvl) .. "|r")
     end
 end
 
@@ -937,7 +945,8 @@ local function fillTeamRow(row, fighter)
     local DuelAbilities = addon.DuelAbilities
     local typeKey = DuelAbilities.TypeName(fighter.ty)
     local color = fighter.ko and "888888" or "ffffff"
-    addon.UI.Widgets.FitText(row.name, ("|cff%s%s|r |cffffd060%d|r |cffaaaaaa%s|r%s"):format(color, addon.Utility.Escape(fighter.n), fighter.l,
+    local level = fighter.dl and Format(Text["DLvl {n}"], { n = fighter.dl }) or ""
+    addon.UI.Widgets.FitText(row.name, ("|cff%s%s|r |cffffd060%s|r |cffaaaaaa%s|r%s"):format(color, addon.Utility.Escape(fighter.n), level,
         typeKey and DuelAbilities.TYPE_TEXTS[typeKey] or "", fighter.ko and (" |cffff6060" .. Text["out"] .. "|r") or ""), 0.8)
     for index, slot in ipairs(row.moves) do
         local ability = DuelAbilities.Get(fighter.mv[index])

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased (1.6.0)
+- Changed: one **duel level** ("DLvl") wherever you judge a fighter: the duel plate, the NPC duel button, the team picker,
+  the Abilities tab, the roster row and the creature's info panel. It comes from attack and defense, so it includes
+  rarity, training, arena level, hearts and buffs; the tooltips still name the arena level and the TLevel.
+- Changed: rarity gives only a slight bonus to combat stats: elite x1.05, rare x1.1, rare elite x1.2, world boss x1.3
+  (was x1.5 / x1.4 / x1.8 / x3). A world boss no longer one-shots a normal creature of its level. Duels and arena
+  fights need the same version, so 1.5.0 clients are refused.
+
 ## 1.5.0 (2026-12-10, protocol 2.4, schema 4, LibGuildSync MINOR 10)
 - New: **Companion duels**: invite a guild member at their name (crossed swords), both pick 1 to 6 companions, then a
   turn-based fight in its own window (Fight with four moves, Switch, Give up; animated moves with particles; victory

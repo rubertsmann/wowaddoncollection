@@ -168,6 +168,8 @@ protocol, so ProfessionShare and GuildGames never read each other's messages.
 - Each arena team fighter's optional `tl`: the companion's TLevel (NPC level + rarity bonus + hearts) when the team
   was sent, an integer within the weekly peak bounds. Display only (the card hover), never part of the fight math; a bad
   `tl` is dropped alone, and a peer without it shows no TLevel.
+- The duel level ("DLvl" in every fight context, 1.6.0) is not sent: each client calculates it from the fighter's
+  `atk`/`def` (`Arena.DuelLevel`), so no field was added and `tl` stays display only.
 
 ## AzeCoin and guild boards (protocol 2.1, feature 071, additive)
 - **Currency:** one integer, AzeCoin, shown without silver or copper (`Model.MoneyText`). Stored and sent amounts stay in

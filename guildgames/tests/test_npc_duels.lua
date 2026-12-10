@@ -130,7 +130,7 @@ return {
         -- the teams of the last duel: kept with who was knocked out; a draw keeps nothing; garbage is dropped
         harness.equal(NpcDuels.LastTeams(6741), nil)
         local npcTeam = NpcDuels.Team(other, "deDE")
-        local mine = { { npc = 3100, n = "Wolf", nk = "Fang", tl = 22, ty = 1, mv = { "rake", "nope" } } }
+        local mine = { { npc = 3100, n = "Wolf", nk = "Fang", tl = 22, ty = 1, atk = 70, def = 50, mv = { "rake", "nope" } } }
         NpcDuels.NoteTeams(other, "draw", { a = mine, b = npcTeam }, nil, NOW)
         harness.equal(NpcDuels.LastTeams(6741), nil, "a draw keeps no teams")
         NpcDuels.NoteTeams(other, "b", { a = mine, b = npcTeam }, { a = { team = { { hp = 0 } } }, b = { team = {} } }, NOW + 9)
@@ -139,6 +139,11 @@ return {
         harness.equal(#last.b, #npcTeam); harness.equal(last.b[1].n, npcTeam[1].n); harness.equal(#last.b[1].mv, #npcTeam[1].mv)
         harness.equal(last.a[1].n, "Fang", "my companion by its nickname"); harness.equal(last.a[1].ko, true)
         harness.equal(#last.a[1].mv, 1, "unknown abilities are dropped")
+        harness.equal(last.a[1].dl, 25, "the duel level from atk/def is kept"); harness.equal(last.a[1].l, 22)
+        harness.equal(last.b[1].dl, addon.Arena.DuelLevel(npcTeam[1]))
+        local old = NpcDuels.SanitizeLast({ r = "w", a = { { npc = 3100, n = "Wolf", l = 22, ty = 1, mv = {} } }, b = last.b })
+        harness.equal(old.a[1].dl, nil, "an entry kept before the duel level shows no level")
+        harness.equal(NpcDuels.SanitizeLast(last).a[1].dl, 25, "a kept duel level survives the clean")
         harness.equal(NpcDuels.SanitizeLast({ r = "w", a = { { npc = 1 } }, b = last.b }), nil, "a team without a valid fighter")
         harness.equal(NpcDuels.SanitizeLast({ r = "x", a = last.a, b = last.b }), nil)
         harness.equal(#NpcDuels.SanitizeLast(last).b, #npcTeam)

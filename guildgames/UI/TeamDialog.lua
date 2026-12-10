@@ -82,8 +82,8 @@ local function fillRosterRow(row, entry)
     row.slot:SetText(slot and ("|cffffd100" .. slot .. "|r") or "")
     local fighter = entry.fighter
     addon.UI.Widgets.FitText(row.name, addon.Utility.Escape(addon.AzeCaught.ShownName(fighter)) .. (entry.active and " |cff66ff66*|r" or ""), 0.8)
-    addon.UI.Widgets.FitText(row.info, ("|cff999999%s%d|r |cffffd060%s %d|r %d/%d/%d/%d"):format(Text["Lv"], fighter.al, Text["TLevel"],
-        fighter.tl or 0, fighter.atk, fighter.def, fighter.spd, fighter.vit), 0.8)
+    addon.UI.Widgets.FitText(row.info, ("|cffffd060%s|r %d/%d/%d/%d"):format(Format(Text["DLvl {n}"], { n = addon.Arena.DuelLevel(fighter) }),
+        fighter.atk, fighter.def, fighter.spd, fighter.vit), 0.8)
 end
 
 -- The tooltip title of a fighter (mine or a peer's): the nickname when it has one, then its species from the NPC id.
@@ -130,8 +130,7 @@ function TeamDialog.BuildCard(parent, side, options)
         if not GameTooltip or not self.fighter then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         TeamDialog.AddFighterName(GameTooltip, self.fighter)
-        -- the TLevel when the team was sent (older teams have none)
-        if self.fighter.tl then GameTooltip:AddLine(Text["TLevel"] .. " " .. self.fighter.tl, 1, 0.82, 0.2) end
+        addon.UIHelpers.AddLevelLines(GameTooltip, self.fighter)
         GameTooltip:AddLine(TeamDialog.CardText(self.fighter), 1, 1, 1, true)
         GameTooltip:Show()
     end)
@@ -251,7 +250,8 @@ function TeamDialog.FillCard(card, team, shown, note, player)
     card.index:SetText(shown .. "/" .. count)
     addon.UI.Widgets.FitText(card.fighterName, "|cffffd100" .. shown .. ".|r " .. addon.Utility.Escape(addon.AzeCaught.ShownName(fighter)), 0.7)
     local buffs = addon.ArenaView.BuffIcons(fighter.bf)
-    card.fighterInfo:SetText(("|cff999999%s %d · %s|r"):format(Text["Lv"], fighter.al or 1, addon.ArenaView.ABILITY_NAME[fighter.ab] or fighter.ab)
+    card.fighterInfo:SetText(("|cff999999%s · %s|r"):format(Format(Text["DLvl {n}"], { n = addon.Arena.DuelLevel(fighter) }),
+        addon.ArenaView.ABILITY_NAME[fighter.ab] or fighter.ab)
         .. (buffs ~= "" and (" " .. buffs) or ""))
     if card.shownFighter ~= fighter then
         card.shownFighter = fighter
@@ -608,14 +608,14 @@ function TeamDialog.ClearSlot(slot)
     picksChanged()
 end
 
--- The card's fighter text: arena level, ability, the four stats with their names and the buffs.
+-- The card's fighter text: duel level, ability, the four stats with their names and the buffs.
 ---@param fighter Fighter
 ---@return string
 function TeamDialog.CardText(fighter)
     local ability = addon.ArenaView.ABILITY_NAME[fighter.ab] or fighter.ab
     local buffs = addon.ArenaView.BuffIcons(fighter.bf)
-    return ("|cff999999%s %d · %s|r\n%s |cffff8060%d|r  %s |cff80b0ff%d|r\n%s |cff80ff80%d|r  %s |cffffd060%d|r%s"):format(
-        Text["Lv"], fighter.al or 1, ability, Text["Attack"], fighter.atk, Text["Defense"], fighter.def,
+    return ("|cff999999%s · %s|r\n%s |cffff8060%d|r  %s |cff80b0ff%d|r\n%s |cff80ff80%d|r  %s |cffffd060%d|r%s"):format(
+        Format(Text["DLvl {n}"], { n = addon.Arena.DuelLevel(fighter) }), ability, Text["Attack"], fighter.atk, Text["Defense"], fighter.def,
         Text["Speed"], fighter.spd, Text["Vitality"], fighter.vit, buffs ~= "" and ("\n" .. buffs) or "")
 end
 
@@ -701,7 +701,7 @@ local function refreshDuel(request)
         button.number:SetText((fighter and "|cffffd100" or "|cff666666") .. slot .. "|r")
         if fighter then
             addon.UI.Widgets.FitText(button.name, addon.Utility.Escape(addon.AzeCaught.ShownName(fighter)), 0.7)
-            button.level:SetText(("%s %d"):format(Text["Lv"], fighter.al or 1))
+            button.level:SetText(Format(Text["DLvl {n}"], { n = addon.Arena.DuelLevel(fighter) }))
         else
             button.name:SetText(""); button.level:SetText("")
         end

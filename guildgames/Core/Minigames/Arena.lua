@@ -234,6 +234,22 @@ function Arena.Fighter(companion)
     return fighter
 end
 
+-- The duel level of a fighter snapshot: the level of an untrained normal creature with the same attack and defense
+-- (the inverse of the base 10 + 2 x level). Rarity, type, training, arena level, morale and buffs are all in atk/def.
+-- Missing or bad stats count as 1.
+---@param fighter any
+---@return integer
+function Arena.DuelLevel(fighter)
+    if type(fighter) ~= "table" then return 1 end
+    local function stat(value)
+        value = tonumber(value)
+        if not value or value ~= value then return 1 end
+        return math.max(1, math.min(Arena.MAXIMUM_STAT, value))
+    end
+    local average = (stat(fighter.atk) + stat(fighter.def)) / 2
+    return math.max(1, math.floor((average - 10) / 2 + 0.5))
+end
+
 Arena.MAXIMUM_BUFFS = 3
 
 -- A clean list of arena buff ids (known arenaBuff items, no repeats, at most MAXIMUM_BUFFS), or nil when none is left.

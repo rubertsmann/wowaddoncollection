@@ -253,7 +253,11 @@ local function buildPlate(position)
     tooltip(plate.nameHover, function()
         local row = plate.row
         if not row then return nil end
-        return row.fullName, row.species, Format(Text["Arena level {level}"], { level = row.level })
+        local levels = { Format(Text["DLvl {n}"], { n = row.level }),
+            Text["DLvl (duel level): strength in a fight, from attack and defense."],
+            Format(Text["Arena level {level}"], { level = row.arenaLevel }) }
+        if row.tlevel then levels[#levels + 1] = Format(Text["TLevel {level}"], { level = row.tlevel }) end
+        return row.fullName, row.species, table.concat(levels, "\n")
     end)
     plate.level = Widgets.CreateFontString(plate, "GameFontHighlightSmall", "RIGHT")
     local bar = CreateFrame("Frame", nil, plate)
@@ -617,7 +621,7 @@ local function refreshPlate(side)
     local row = Model.DuelSideRow(state.shown, side)
     plate.row = row
     addon.UI.Widgets.FitText(plate.name, row.name)
-    plate.level:SetText(Format(Text["Lv {n}"], { n = row.level }))
+    plate.level:SetText(Format(Text["DLvl {n}"], { n = row.level }))
     local width = (tonumber(plate.bar:GetWidth()) or 208)
     plate.bar.fill:SetWidth(math.max(1, width * row.share))
     local red, green = row.share < 0.5 and 1 or 2 * (1 - row.share), row.share > 0.25 and 0.8 or 0.25

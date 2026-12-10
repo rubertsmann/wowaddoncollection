@@ -235,6 +235,14 @@ return {
         guild.loop.Flush()
         harness.equal(ann.holder.session.why, "declined")
         harness.equal(dan.holder.session, nil)
+        -- a client on the release before the rarity change is refused (its fighters have the old stats)
+        local later = harness.addon()
+        local new = world(later)
+        local eve = new.client("Eve-R", { version = "1.6.0" })
+        new.client("Fay-R", { version = "1.5.0" })
+        eve.endpoint:Invite("Fay-R", later.DuelSession.Local())
+        new.loop.Flush()
+        harness.equal(eve.holder.session.why, "version", "1.6.0 refuses a duel with 1.5.0")
     end,
 
     ["duel remote: an invite from someone else's name or an old invite is dropped"] = function(harness)

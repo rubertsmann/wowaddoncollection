@@ -205,6 +205,8 @@ local function levelTooltip(holder)
     GameTooltip:SetText(Text["Fighter"] .. ": " .. Format(Text["Arena level {level}"], { level = level }), 1, 0.82, 0)
     if needed > 0 then GameTooltip:AddLine(into .. "/" .. needed .. " XP", 0.75, 0.6, 1) end
     GameTooltip:AddLine(Format(Text["Wins {wins} · Losses {losses}"], { wins = current.npc.w, losses = current.npc.l }), 1, 1, 1)
+    GameTooltip:AddLine(Format(Text["DLvl {n}"], { n = Arena.DuelLevel(current.fighter) }), 1, 0.82, 0.2)
+    GameTooltip:AddLine(Text["DLvl (duel level): strength in a fight, from attack and defense."], 0.7, 0.7, 0.7, true)
     for _, stat in ipairs(Arena.STATS) do
         GameTooltip:AddDoubleLine(STAT_TEXT[stat], tostring(current.fighter[stat]), 0.8, 0.8, 0.8, 1, 1, 1)
     end
@@ -808,6 +810,7 @@ local function buildReplay(parent)
             if not self.fighter or not GameTooltip then return end
             GameTooltip:SetOwner(self, side == "a" and "ANCHOR_BOTTOMRIGHT" or "ANCHOR_BOTTOMLEFT")
             addon.TeamDialog.AddFighterName(GameTooltip, self.fighter)
+            addon.UIHelpers.AddLevelLines(GameTooltip, self.fighter)
             GameTooltip:Show()
         end)
         part.nameHover:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)

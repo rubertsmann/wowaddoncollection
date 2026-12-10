@@ -53,3 +53,4 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 100 | Creature library | done (in-game QA run) | 1.5.0 | f242ae3 | [100-creature-library](100-creature-library/spec.md) |
 | 101 | NPC duels from the dialog window | done (in-game QA run 2026-12-10: "looks fine and works fine") | 1.5.0 | f242ae3 | [101-npc-duels-from-the-dialog-window](101-npc-duels-from-the-dialog-window/spec.md) |
 | 102 | Creature library collection from the guild | verifying (in-game 1-3 pass; guild collection after the release open) | 1.5.0 (protocol 2.4) | f242ae3 | [102-creature-library-collection-from-the-guild](102-creature-library-collection-from-the-guild/spec.md) |
+| 103 | Duel level and rarity scaling | done | 1.6.0 (unreleased) | - | [103-duel-level-and-rarity-scaling](103-duel-level-and-rarity-scaling/spec.md) |

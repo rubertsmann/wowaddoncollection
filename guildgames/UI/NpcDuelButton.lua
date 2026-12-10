@@ -59,13 +59,15 @@ function NpcDuelButton.TooltipLines(npc, reason)
     local NpcDuels, DuelAbilities = addon.NpcDuels, addon.DuelAbilities
     local lines = {}
     local team = NpcDuels.Team(npc, addon.CreatureLibrary.clientLocale)
+    local DuelLevel = addon.Arena.DuelLevel
     local lowest, highest = math.huge, 0
-    for _, fighter in ipairs(team) do lowest, highest = math.min(lowest, fighter.tl), math.max(highest, fighter.tl) end
+    for _, fighter in ipairs(team) do lowest, highest = math.min(lowest, DuelLevel(fighter)), math.max(highest, DuelLevel(fighter)) end
     if #team > 0 then
-        lines[#lines + 1] = { text = Format(Text["Team: {count} creatures, level {low}-{high}"], { count = #team, low = lowest, high = highest }) }
+        lines[#lines + 1] = { text = Format(Text["Team: {count} creatures, DLvl {low}-{high}"], { count = #team, low = lowest, high = highest }) }
         for _, fighter in ipairs(team) do
             local typeKey = DuelAbilities.TypeName(fighter.ty)
-            lines[#lines + 1] = { text = ("  %s (%d) %s"):format(addon.Utility.Escape(fighter.n), fighter.tl,
+            lines[#lines + 1] = { text = ("  %s (%s) %s"):format(addon.Utility.Escape(fighter.n),
+                Format(Text["DLvl {n}"], { n = DuelLevel(fighter) }),
                 typeKey and DuelAbilities.TYPE_TEXTS[typeKey] or ""), color = { 0.85, 0.85, 0.85 } }
         end
     end

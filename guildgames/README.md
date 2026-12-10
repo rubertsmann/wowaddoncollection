@@ -143,6 +143,11 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   list. The end shows Victory, Defeat, Draw or Duel cancelled for 5 s. Duels cost nothing and change no stats; combat,
   leaving or running out of time ends them. Options > AddOns > GuildGames AZEcaught > Companion duels: invites on/off,
   battle effects full or reduced.
+- **Duel level ("DLvl"):** every fight context (duel plate, NPC duel button, team picker, Abilities tab, roster row,
+  a creature's info panel) shows one level for a fighter's strength: the level of an untrained normal creature with
+  the same attack and defense, so rarity, training, arena level, hearts and buffs are all in it. Rarity adds only a
+  little (elite x1.05, rare x1.1, rare elite x1.2, world boss x1.3 on the combat stats). The arena level and the TLevel
+  stay in the tooltips.
 - **Abilities and spellbooks:** 100 duel abilities over 8 elements and 4 rarities (cooldowns, misses, strengths and
   weaknesses by creature type, damage and healing over time, stun, sleep, shields, counters, arena fields). A
   companion knows 4 moves. The AZEcaught tab **Abilities** (book icon, next to Companion) shows one companion at a

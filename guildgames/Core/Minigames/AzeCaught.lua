@@ -936,9 +936,11 @@ end
 ------------------------------------------------------------------ combat stats (display only)
 -- Attack / Defense / Speed are calculated, never stored or sent: the same NPC shows the same numbers to everyone, and a
 -- formula change applies to every NPC at once. value = (10 + 2 x level) x rarity x type weight x NPC spread (+-15%).
+-- Rarity is only a slight bonus: duel damage grows with attack squared, so a bigger factor turns into one-shots
+-- against a normal creature of the same level.
 
 AzeCaught.COMBAT_BASE, AzeCaught.COMBAT_PER_LEVEL, AzeCaught.COMBAT_SPREAD = 10, 2, 0.15
-AzeCaught.COMBAT_RARITY = { normal = 1, elite = 1.5, rare = 1.4, rareelite = 1.8, worldboss = 3 }
+AzeCaught.COMBAT_RARITY = { normal = 1, elite = 1.05, rare = 1.1, rareelite = 1.2, worldboss = 1.3 }
 -- creature type id -> { attack, defense, speed }; types not listed (and unknown ones) are 1/1/1
 AzeCaught.COMBAT_TYPES = {
     [1] = { 1.1, 0.9, 1.3 },   -- beast: quick

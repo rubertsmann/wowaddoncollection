@@ -586,7 +586,7 @@ local function libraryEntry(npc)
     local fighter = shippedEntry and Library.Fighter(shippedEntry, shippedEntry.hi, addon.Duel.Random(npc, 1),
         { locale = Library.clientLocale })
     if fighter then
-        say(("fighter at L%d: %s atk %d def %d spd %d vit %d moves %s"):format(fighter.tl, fighter.n, fighter.atk, fighter.def,
+        say(("fighter at L%d DLvl%d: %s atk %d def %d spd %d vit %d moves %s"):format(fighter.tl, addon.Arena.DuelLevel(fighter), fighter.n, fighter.atk, fighter.def,
             fighter.spd, fighter.vit, table.concat(fighter.mv, ", ")))
     end
 end
@@ -628,7 +628,7 @@ addon.SlashCommands.npcduel = function(arguments)
         if not npc then addon.Print("npcduel: open an NPC dialog, target an NPC, or /ggd npcduel <npc id> <level> [map]") return end
         local names = {}
         for _, fighter in ipairs(addon.NpcDuels.Team(npc, addon.CreatureLibrary.clientLocale)) do
-            names[#names + 1] = ("%s L%d [%s]"):format(fighter.n, fighter.tl, table.concat(fighter.mv, ","))
+            names[#names + 1] = ("%s L%d DLvl%d [%s]"):format(fighter.n, fighter.tl, addon.Arena.DuelLevel(fighter), table.concat(fighter.mv, ","))
         end
         addon.Print(("npcduel: %s (%s) team: %s"):format(tostring(npc.name), addon.NpcDuels.SeedText(npc), table.concat(names, "; ")))
         local session, reason = addon.Duels.StartNpc(npc)
