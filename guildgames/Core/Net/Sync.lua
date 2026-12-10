@@ -8,6 +8,9 @@ local addonName, addon = ...
 --   HELLO {grev?, login?}   the revision of my game record (left out while I have none)
 --   WANTG {names}           "send me your game record"; only the sender's own name is honoured
 --   GAMES {games}           a character's game record (Core/Data/Games.lua); only its author may send it
+--   DUEL {to, id, k, ...}   a companion duel message (Core/Minigames/DuelRemote.lua), handed to environment.onDuel
+--   CREQ {id, lib}          the maintainer asks for creature knowledge (Core/Minigames/CreatureCollect.lua)
+--   CLIB {to, id, p, of, loc, e}  one part of an answer to it; both handed to environment.onCreatures
 ---@class SyncModule
 local Sync = {}
 addon.Sync = Sync
@@ -21,6 +24,8 @@ setmetatable(Sync, { __index = library.Sync })
 ---@field random fun(): number in [0, 1)
 ---@field me string|fun(): string|nil my canonical name, or a function returning it
 ---@field onChange fun(kind: "games")
+---@field onDuel? fun(message: table, sender: string) DUEL messages (without it they are dropped as unknown)
+---@field onCreatures? fun(message: table, sender: string) CREQ and CLIB messages (without it they are dropped)
 
 -- A Sync engine with the games record kind.
 ---@param environment GamesSyncEnvironment
@@ -45,5 +50,13 @@ function Sync.New(environment)
         sanitize = Games.Sanitize,
         store = function(_, gameRecord) return Games.Put(gameRecord) end,
     })
+    if environment.onDuel then
+        sync:AddHandler("DUEL", function(_, message, sender) environment.onDuel(message, sender) end)
+    end
+    if environment.onCreatures then
+        for _, messageType in ipairs({ "CREQ", "CLIB" }) do
+            sync:AddHandler(messageType, function(_, message, sender) return environment.onCreatures(message, sender) end)
+        end
+    end
     return sync
 end

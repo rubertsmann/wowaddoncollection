@@ -40,7 +40,6 @@ local TOP_CAMERA_HEIGHT = 4          -- yards, while the fitted distance is not 
 local TOP_CAMERA_FIT = 1.15          -- the camera above sits this much further out than the client's fitted side view
 local TOP_CAMERA_MINIMUM, TOP_CAMERA_MAXIMUM = 1.5, 80
 local TOP_CAMERA_BACK = 1.25         -- and a little further back still (the fitted view looked slightly too big in game)
-local FACING_OFFSET_TOP, FACING_OFFSET_SIDE = -math.pi / 2, math.pi / 2
 local ATTACK_EVENTS = { shot = true, zap = true, cleave = true, nova = true, blast = true }
 local ATTACK_SECONDS, ATTACK_GAP = 0.45, 0.3
 local GRASS_DISC = "Interface\\AddOns\\" .. addonName .. "\\UI\\Textures\\Disc"
@@ -394,7 +393,7 @@ local function petAttack(run)
     end
     if nearest then
         local angle = math.atan2(nearest.y, nearest.x)
-        view.Face(petState.topView and (angle + FACING_OFFSET_TOP) or (FACING_OFFSET_SIDE - angle))
+        view.Face(petState.topView and (angle + addon.ModelView.FACING.left) or (addon.ModelView.FACING.right - angle))
     end
     view.Play("attack", { restart = true, back = ATTACK_SECONDS })   -- then the ready stance (the view's idle pose)
 end
@@ -858,7 +857,8 @@ function SurvivorArena.Build(panel)
     addon.UIHelpers.SetTextureOr(widgets.tower, addon.Survivor.TOWER_ICON, { 1, 0.85, 0.3 })
     widgets.tower:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     addon.GamesTab.MaskCircle(towerLayer, widgets.tower)
-    widgets.petView = addon.ModelView.New(towerLayer, { width = PET_MODEL_SIZE, height = PET_MODEL_SIZE, pad = PET_PAD, idle = "ready",
+    widgets.petView = addon.ModelView.New(towerLayer, { preset = "actor", width = PET_MODEL_SIZE, height = PET_MODEL_SIZE, pad = PET_PAD,
+        idle = "ready", area = "survivor",
         fallback = { icon = PET_FALLBACK_ICON, size = TOWER_SIZE, y = (PET_MODEL_SIZE - TOWER_SIZE) / 2 },
         afterLoad = function(view)
         petState.topView = lookFromAbove(view)

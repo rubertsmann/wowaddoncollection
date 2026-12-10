@@ -44,7 +44,35 @@ ModelView.PRESET = {
     -- a creature to look at (the AZEcaught views, the arena, the team dialog): full body, a bit farther than the
     -- client's own fit, turned a little; right-drag turns, the wheel zooms (remembered per NPC)
     portrait = { frameType = "DressUpModel", camera = 1.35, facing = 0.4, turn = true, zoom = true, zoomMemory = true },
+    -- a creature inside a game scene (the runners, Survivor, the duel): room for a big creature, no turning or zooming,
+    -- only the loads are journaled (scenes play an action every second)
+    actor = { pad = 1.8, quietPoses = true },
 }
+
+-- The directions a creature faces (radians, applied with SetFacing).
+ModelView.FACING = { camera = 0, behind = math.pi, right = math.pi / 2, left = -math.pi / 2 }
+
+-- The stand-in icon of a portrait view without its own: the creature's type icon (Arena fighter `ty`), else a paw.
+ModelView.PAW_ICON = "Interface\\Icons\\Ability_Hunter_BeastTaming"
+ModelView.TYPE_ICONS = {
+    [1] = "Interface\\Icons\\Ability_Hunter_Pet_Wolf",              -- beast
+    [2] = "Interface\\Icons\\INV_Misc_Head_Dragon_01",              -- dragonkin
+    [3] = "Interface\\Icons\\Spell_Shadow_SummonImp",               -- demon
+    [4] = "Interface\\Icons\\Spell_Frost_SummonWaterElemental",     -- elemental
+    [5] = "Interface\\Icons\\Ability_Warrior_Rampage",              -- giant
+    [6] = "Interface\\Icons\\Spell_Shadow_RaiseDead",               -- undead
+    [7] = "Interface\\Icons\\INV_Misc_GroupLooking",                -- humanoid
+    [8] = "Interface\\Icons\\Ability_Hunter_Pet_Rat",               -- critter
+    [9] = "Interface\\Icons\\INV_Gizmo_02",                         -- mechanical
+}
+
+-- The stand-in icon for `creature` (a companion record or fighter snapshot; nil: the paw).
+---@param creature table|nil
+---@return string
+function ModelView.TypeIcon(creature)
+    local typeID = type(creature) == "table" and tonumber(creature.ty) or nil
+    return typeID and ModelView.TYPE_ICONS[typeID] or ModelView.PAW_ICON
+end
 
 ---@class ModelViewFallback
 ---@field icon string
@@ -310,6 +338,7 @@ function ModelView.Show(view, creature)
     end
     local key = tostring(creature.npc) .. ":" .. tostring(creature.disp)
     view.creature = creature
+    if view.typeFallback then ModelView.SetFallbackIcon(view, ModelView.TypeIcon(creature)) end
     if view.shownKey == key then
         if view.options.companion and view.asleepShown ~= (creature.asleep ~= nil) then
             ModelView.Idle(view, creature.asleep and "fellAsleep" or "wokeUp")
@@ -535,11 +564,16 @@ end
 ---@return ModelViewObject view
 function ModelView.New(parent, options)
     options = ModelView.Options(options)
+    local typeFallback = options.preset == "portrait" and not options.fallback
+    if typeFallback then
+        local size = math.floor(math.min(options.width, options.height) * 0.45 + 0.5)
+        options.fallback = { icon = ModelView.PAW_ICON, size = size, y = (options.height - size) / 2 }
+    end
     local pad = options.pad or 1
     local frame = CreateFrame(options.frameType or "PlayerModel", nil, parent)
     frame:SetSize(options.width * pad, options.height * pad)
     local view = { frame = frame, options = options, loaded = false, rendered = false, facing = options.facing or 0,
-        dead = false, token = 0 }
+        dead = false, token = 0, typeFallback = typeFallback }
     views[view] = true
     call(frame, "SetKeepModelOnHide", true)
     if options.fallback then buildFallback(view, options.fallback) end

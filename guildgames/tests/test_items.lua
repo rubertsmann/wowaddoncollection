@@ -68,6 +68,8 @@ return {
                 harness.truthy(addon.Utility.SafeInteger(item.fights, 1, 3), label .. ": buff fights")
             elseif item.kind == "runner" then
                 harness.truthy(item.run == "shield" or item.run == "start", label .. ": runner effect")
+            elseif item.kind == "battle" then
+                harness.truthy(addon.DuelMoves.ITEMS[item.id], label .. ": no duel effect (DuelMoves.RegisterItemEffect)")
             end
             harness.truthy(type(item.name) == "string" and item.name ~= "", label .. ": name")
             harness.truthy(type(item.effect) == "string" and item.effect ~= "", label .. ": effect")
@@ -265,8 +267,20 @@ return {
         local addon = fresh(harness)
         local expected = { meat = 13, trap = 125, trapElite = 250, trapRare = 375, trapFinal = 2500, charmLuck = 75, charmSteady = 75,
             charmSecond = 75, charmLure = 75, feast = 1, toy = 1, elixir = 1, warPaint = 63, barkSkin = 63, swiftTonic = 25,
-            dashShield = 3, headStart = 1, bomb = 25 }
+            dashShield = 3, headStart = 1, bomb = 25, healingDraught = 20, smellingSalts = 40 }
         for id, coins in pairs(expected) do harness.equal(addon.Items.Get(id).price, coins * 10000, id) end
         for _, item in ipairs(addon.Items.CATALOG) do harness.equal(item.price % 10000, 0, item.id .. " whole AzeCoin") end
+    end,
+
+    ["items: a battle item is only used by a duel: outside one it is refused and kept"] = function(harness)
+        local addon = fresh(harness, 100)
+        local Items = addon.Items
+        harness.equal(Items.Buy("healingDraught", ME, NOW), 1)
+        harness.equal(addon.Wallet.Balance(ME), 100 * 10000, "20 grant + 100 - 20")
+        harness.equal(select(2, Items.Use("healingDraught", { myName = ME, now = NOW })), "duel")
+        harness.equal(Items.Count("healingDraught"), 1, "kept")
+        harness.truthy(Items.Use("healingDraught", { myName = ME, now = NOW, duel = true }))
+        harness.equal(Items.Count("healingDraught"), 0, "used up by the duel")
+        harness.equal(Items.Owned("duel")[1], nil)
     end,
 }

@@ -19,9 +19,7 @@ local AREA_HEIGHT = 200
 local GROUND_Y = 30                   -- the ground line above the play area's bottom
 local IDLE_SPEED = 60                 -- background scroll while no run is open
 local MODEL_SIZE = 64                 -- model frames are larger than the boxes: models have empty margins
-local MODEL_PAD = 1.8                 -- model frames are this much larger (camera further out): a big creature is not cut off
 local STATS_TOP, STATS_HEIGHT = -248, 90
-local RUNNER_FACING, MONSTER_FACING = math.pi / 2, -math.pi / 2
 local OBSTACLE_MODELS = 6
 local DISC_TEXTURE = "Interface\\AddOns\\" .. addonName .. "\\UI\\Textures\\Disc"
 -- stand-ins while a model is not drawn: the runner, a ground monster, a flying monster
@@ -138,7 +136,7 @@ local function drawRunner(run)
     local runner = widgets.runner
     local y, ducking = run and run.y or 0, run and run.ducking or false
     local height = ducking and MODEL_SIZE * 0.72 or MODEL_SIZE
-    runner:SetHeight(height * MODEL_PAD)
+    runner:SetHeight(height * addon.ModelView.PRESET.actor.pad)
     placeModel(runner, Runner.RUNNER_X, y, Runner.RUNNER_WIDTH, height)
     widgets.runnerShadow:SetAlpha(0.35 * math.max(0.25, 1 - y / 120))
 end
@@ -391,8 +389,8 @@ function RunnerView.Build(panel)
         local shadow = actors:CreateTexture(nil, "ARTWORK")
         addon.UIHelpers.SetTextureOr(shadow, DISC_TEXTURE, { 0, 0, 0 })
         shadow:SetVertexColor(0, 0, 0); shadow:SetSize(Runner.BOX, 8); shadow:Hide()
-        local view = addon.ModelView.New(actors, { width = MODEL_SIZE, height = MODEL_SIZE, facing = MONSTER_FACING, pad = MODEL_PAD,
-            idle = "run", fallback = { icon = GROUND_ICON, size = Runner.BOX - 4, y = 8, mirror = true } })
+        local view = addon.ModelView.New(actors, { width = MODEL_SIZE, height = MODEL_SIZE, preset = "actor", facing = addon.ModelView.FACING.left,
+            idle = "run", area = "runnerMonster", fallback = { icon = GROUND_ICON, size = Runner.BOX - 4, y = 8, mirror = true } })
         view.frame:Hide()
         widgets.obstacles[index] = { view = view, model = view.frame, shadow = shadow }
     end
@@ -400,8 +398,8 @@ function RunnerView.Build(panel)
     addon.UIHelpers.SetTextureOr(widgets.runnerShadow, DISC_TEXTURE, { 0, 0, 0 })
     widgets.runnerShadow:SetVertexColor(0, 0, 0); widgets.runnerShadow:SetSize(Runner.RUNNER_WIDTH + 6, 8)
     widgets.runnerShadow:SetPoint("CENTER", area, "BOTTOMLEFT", Runner.RUNNER_X + Runner.RUNNER_WIDTH / 2, GROUND_Y - 2)
-    widgets.runnerView = addon.ModelView.New(actors, { width = MODEL_SIZE, height = MODEL_SIZE, facing = RUNNER_FACING, pad = MODEL_PAD,
-        idle = "run", fallback = { icon = RUNNER_ICON, size = Runner.RUNNER_WIDTH, y = 6 } })
+    widgets.runnerView = addon.ModelView.New(actors, { width = MODEL_SIZE, height = MODEL_SIZE, preset = "actor", facing = addon.ModelView.FACING.right,
+        idle = "run", area = "runner", fallback = { icon = RUNNER_ICON, size = Runner.RUNNER_WIDTH, y = 6 } })
     widgets.runner = widgets.runnerView.frame
     widgets.runner:SetFrameLevel(addon.UIHelpers.FrameLevel(actors) + 2)
 

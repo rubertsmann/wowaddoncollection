@@ -1,0 +1,124 @@
+-- The duel ability catalog (Core/Minigames/DuelAbilities.lua): shape, counts, learners and the effect vocabulary.
+
+local function load(harness)
+    local catalog = harness.addon().DuelAbilities
+    catalog.ABILITIES = catalog.LIST
+    return catalog
+end
+
+local function set(list)
+    local result = {}
+    for _, value in ipairs(list) do result[value] = true end
+    return result
+end
+
+local EFFECT_VALUES = {
+    kind = set({ "burn", "bleed", "poison", "decay" }), who = set({ "self", "target" }), stat = set({ "atk", "def" }),
+    status = set({ "burn", "poison", "bleed", "decay", "control", "boosted" }),
+    condition = set({ "selfBelow", "targetAsleep" }),
+}
+local PERCENT_FIELDS = set({ "chance", "pct", "share", "below" })
+
+return {
+    ["duel catalog: 100 abilities with unique ids and names, counts per rarity"] = function(harness)
+        local catalog = load(harness)
+        harness.equal(#catalog.ABILITIES, 100)
+        local ids, names, rarities = {}, {}, {}
+        for _, entry in ipairs(catalog.ABILITIES) do
+            harness.truthy(type(entry.id) == "string" and entry.id:match("^[a-z][%w]*$") and #entry.id <= 24, "id " .. tostring(entry.id))
+            harness.truthy(not ids[entry.id], "id twice " .. entry.id); ids[entry.id] = true
+            harness.truthy(not names[entry.name], "name twice " .. entry.name); names[entry.name] = true
+            rarities[entry.rarity] = (rarities[entry.rarity] or 0) + 1
+        end
+        for rarity, definition in pairs(catalog.RARITIES) do harness.equal(rarities[rarity], definition.count, rarity) end
+        for _, id in ipairs({ "attack", "block", "guard", "focus" }) do harness.truthy(not ids[id], "a base move id is reused: " .. id) end
+        local addon = harness.addon()
+        for _, entry in ipairs(addon.DuelAbilities.LIST) do
+            harness.truthy(addon.DuelMoves.MOVES[entry.id] == entry, entry.id .. " is a registered duel move")
+            harness.truthy(entry.icon:find("^Interface\\Icons\\%a"), entry.id .. " icon")
+        end
+    end,
+
+    ["duel catalog: every element has every rarity, every creature matchup names real elements"] = function(harness)
+        local catalog = load(harness)
+        local elements, seen = set(catalog.ELEMENTS), {}
+        for _, entry in ipairs(catalog.ABILITIES) do
+            harness.truthy(elements[entry.element], entry.id .. " element " .. tostring(entry.element))
+            seen[entry.element .. ":" .. entry.rarity] = true
+        end
+        for element in pairs(elements) do
+            for rarity in pairs(catalog.RARITIES) do harness.truthy(seen[element .. ":" .. rarity], element .. " has no " .. rarity) end
+        end
+        local resisted, weak = {}, {}
+        for typeName, matchup in pairs(catalog.MATCHUPS) do
+            harness.truthy(catalog.CREATURE_TYPES[typeName], "matchup for an unknown type " .. tostring(typeName))
+            harness.truthy(elements[matchup.resists] and elements[matchup.weak] and matchup.resists ~= matchup.weak, "type " .. typeName)
+            resisted[matchup.resists], weak[matchup.weak] = true, true
+        end
+        for element in pairs(elements) do harness.truthy(weak[element], "no creature type is weak to " .. element) end
+    end,
+
+    ["duel catalog: type-bound abilities name real types, legendaries are bound, every type gets a legendary"] = function(harness)
+        local catalog = load(harness)
+        local typeIDs = {}
+        for typeName, typeID in pairs(catalog.CREATURE_TYPES) do
+            harness.truthy(typeName:match("^[a-z]+$") and type(typeID) == "number" and typeID % 1 == 0 and typeID > 0, "creature type " .. typeName)
+            harness.truthy(not typeIDs[typeID], "creature type id twice " .. typeID); typeIDs[typeID] = true
+        end
+        for _, typeName in ipairs(catalog.LEARNER_TYPES) do
+            harness.truthy(catalog.CREATURE_TYPES[typeName], "learner type without an id " .. typeName)
+        end
+        local validTypes, bound = set(catalog.LEARNER_TYPES), 0
+        local legendaryFor, signatureFor = {}, {}
+        for _, entry in ipairs(catalog.ABILITIES) do
+            if entry.learners ~= nil then
+                bound = bound + 1
+                harness.truthy(type(entry.learners) == "table" and #entry.learners >= 1, entry.id .. " learners empty")
+                local seen = {}
+                for _, typeName in ipairs(entry.learners) do
+                    harness.truthy(validTypes[typeName], entry.id .. " unknown learner type " .. tostring(typeName))
+                    harness.truthy(not seen[typeName], entry.id .. " learner twice " .. tostring(typeName)); seen[typeName] = true
+                    signatureFor[typeName] = true
+                    if entry.rarity == "legendary" then legendaryFor[typeName] = true end
+                end
+            end
+            if entry.rarity == "legendary" then harness.truthy(entry.learners ~= nil, entry.id .. " legendary open to all") end
+        end
+        local limits = catalog.LEARNER_LIMITS.bound
+        harness.truthy(bound >= limits[1] and bound <= limits[2], "type-bound count " .. bound)
+        for _, typeName in ipairs(catalog.LEARNER_TYPES) do
+            harness.truthy(legendaryFor[typeName], "type " .. typeName .. " can learn no legendary")
+            harness.truthy(signatureFor[typeName], "type " .. typeName .. " has no signature ability")
+        end
+    end,
+
+    ["duel catalog: stats stay in bounds and every effect is from the vocabulary with exactly its fields"] = function(harness)
+        local catalog = load(harness)
+        for _, entry in ipairs(catalog.ABILITIES) do
+            local label = entry.id
+            local rarity = catalog.RARITIES[entry.rarity]
+            harness.truthy(type(entry.power) == "number" and entry.power >= 0 and entry.power <= 150, label .. " power")
+            harness.truthy(entry.accuracy >= 50 and entry.accuracy <= 100, label .. " accuracy")
+            harness.truthy(entry.cooldown >= rarity.cooldown[1] and entry.cooldown <= rarity.cooldown[2], label .. " cooldown")
+            harness.truthy(type(entry.description) == "string" and #entry.description >= 10 and #entry.description <= 160, label .. " description")
+            harness.truthy(entry.power > 0 or #entry.effects > 0, label .. " does nothing")
+            for _, effect in ipairs(entry.effects) do
+                local fields = catalog.EFFECTS[effect.type]
+                harness.truthy(fields, label .. " unknown effect " .. tostring(effect.type))
+                local allowed = set(fields)
+                for key, value in pairs(effect) do
+                    if key ~= "type" then
+                        harness.truthy(allowed[key], label .. " " .. effect.type .. " has an unknown field " .. key)
+                        if EFFECT_VALUES[key] then harness.truthy(EFFECT_VALUES[key][value], label .. " " .. key .. " = " .. tostring(value)) end
+                        if PERCENT_FIELDS[key] then harness.truthy(value >= 0 and value <= 100, label .. " " .. key) end
+                        if key == "element" then harness.truthy(set(catalog.ELEMENTS)[value], label .. " field element") end
+                        if key == "turns" then harness.truthy(value >= 1 and value <= 5, label .. " turns") end
+                        if key == "stages" then harness.truthy(value ~= 0 and math.abs(value) <= 2, label .. " stages") end
+                    end
+                end
+                local needsDamage = set({ "multiHit", "lifesteal", "recoil", "execute", "pierce", "charge", "sacrifice", "bonusVsStatus" })
+                if needsDamage[effect.type] then harness.truthy(entry.power > 0, label .. " " .. effect.type .. " needs power") end
+            end
+        end
+    end,
+}

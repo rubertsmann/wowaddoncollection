@@ -62,6 +62,12 @@ local function announce(event)
     end
     addon.AzeCaught.Journal("INFORMATION", "challenge.done", "a challenge was completed",
         { id = event.id, week = event.week, kind = event.kind, value = event.value })
+    local book = event.kind == "completed" and Challenges.BookFor(event.week, event.id)
+    if book then
+        addon.Print(Format(Text["You got {book}. Teach it in AZEcaught > Abilities."],
+            { book = addon.Items.Get(addon.Items.BookID(book.id)).name }))
+        addon.Events.Fire("ITEMS_CHANGED")
+    end
     addon.Events.Fire("CHALLENGE_COMPLETED", event)
 end
 

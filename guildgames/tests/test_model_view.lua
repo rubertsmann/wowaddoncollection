@@ -453,6 +453,89 @@ return {
         end)
     end,
 
+    ["model view: every preset is complete: portrait turns and zooms, actor has room and quiet poses"] = function(harness)
+        withSetup(harness, nil, function(addon)
+            local PRESET = addon.ModelView.PRESET
+            local KNOWN = { frameType = true, pad = true, camera = true, facing = true, idle = true, companion = true, turn = true,
+                zoom = true, zoomMemory = true, quietPoses = true }
+            for name, preset in pairs(PRESET) do
+                for key in pairs(preset) do harness.truthy(KNOWN[key], name .. ": unknown option " .. key) end
+            end
+            harness.truthy(PRESET.portrait.turn and PRESET.portrait.zoom and PRESET.portrait.frameType == "DressUpModel")
+            harness.equal(PRESET.actor.pad, 1.8); harness.equal(PRESET.actor.quietPoses, true)
+            harness.truthy(not PRESET.actor.turn and not PRESET.actor.zoom, "a scene creature does not turn or zoom")
+            local view = addon.ModelView.New({}, { preset = "actor", width = 10, height = 20, area = "x" })
+            harness.equal(view.frame.height, 36, "the actor frame is padded")
+            harness.equal(view.frame.mouse, nil, "no mouse on an actor")
+        end)
+    end,
+
+    ["model view: facings are named; the scene views use them, no file keeps its own facing constant"] = function(harness)
+        withSetup(harness, nil, function(addon)
+            local FACING = addon.ModelView.FACING
+            harness.equal(FACING.camera, 0); harness.equal(FACING.behind, math.pi)
+            harness.equal(FACING.right, math.pi / 2); harness.equal(FACING.left, -math.pi / 2)
+        end)
+        for _, path in ipairs(sourceFiles()) do
+            if path ~= "UI/ModelView.lua" and path ~= "UI/DevProbe.lua" then
+                local text = slurp(path)
+                harness.truthy(not text:find("[%u_]*FACING[%u_]*%s*=%s*[-]?%s*math%.pi"), path .. " defines its own facing constant")
+            end
+        end
+    end,
+
+    ["model view: every view outside the dev probe names an area"] = function(harness)
+        local missing, count = {}, 0
+        for _, path in ipairs(sourceFiles()) do
+            if path ~= "UI/ModelView.lua" and path ~= "UI/DevProbe.lua" then
+                local text = slurp(path)
+                local position = 1
+                while true do
+                    local start, finish = text:find("ModelView%.New%(", position)
+                    if not start then break end
+                    local depth, index = 1, finish + 1
+                    while depth > 0 and index <= #text do
+                        local character = text:sub(index, index)
+                        if character == "(" then depth = depth + 1 elseif character == ")" then depth = depth - 1 end
+                        index = index + 1
+                    end
+                    local call = text:sub(start, index - 1)
+                    -- a helper that passes its caller's area along counts (PetView.Portrait)
+                    if not (call:find("area%s*=") or call:find("viewOptions%)")) then
+                        local line = select(2, text:sub(1, start):gsub("\n", "\n")) + 1
+                        missing[#missing + 1] = path .. ":" .. line
+                    end
+                    count = count + 1
+                    position = index
+                end
+            end
+        end
+        harness.truthy(count >= 10, "found too few views: " .. count)
+        harness.equal(#missing, 0, "views without an area: " .. table.concat(missing, " | "))
+    end,
+
+    ["model view: portrait views fall back to the creature's type icon, else a paw"] = function(harness)
+        withSetup(harness, nil, function(addon)
+            local shown = {}
+            addon.UIHelpers.SetTextureOr = function(_, path) shown[#shown + 1] = path end
+            local ModelView = addon.ModelView
+            local view = ModelView.New({}, { preset = "portrait", width = 40, height = 40, area = "x" })
+            harness.truthy(view.fallback, "a portrait without its own fallback gets one")
+            harness.equal(last(shown), ModelView.PAW_ICON)
+            view.Show({ npc = 1, disp = 2, ty = 1 })
+            harness.equal(last(shown), ModelView.TYPE_ICONS[1], "a beast: the beast icon")
+            view.Show({ npc = 3, disp = 4, ty = 99 })
+            harness.equal(last(shown), ModelView.PAW_ICON, "an unknown type: the paw")
+            local own = ModelView.New({}, { preset = "portrait", width = 40, height = 40, area = "x", fallback = { icon = "mine", size = 8 } })
+            own.Show({ npc = 1, disp = 2, ty = 1 })
+            harness.equal(last(shown), "mine", "a view's own fallback stays")
+            harness.equal(ModelView.New({}, { preset = "actor", width = 4, height = 4, area = "x" }).fallback, nil, "actors set their own")
+            for typeID, icon in pairs(ModelView.TYPE_ICONS) do
+                harness.truthy(type(typeID) == "number" and icon:find("^Interface\\Icons\\"), "type icon " .. tostring(typeID))
+            end
+        end)
+    end,
+
     -- the split stays clean: model frame calls for shown models live in UI/ModelView.lua only. A method counts when it
     -- is called (`:M(`, `.M(`, `.M,` for pcall) or named as a string argument (`call(frame, "M")`).
     ["model view: no other file creates or drives a model frame (allowed: the hidden look capture, the dev probe)"] = function(harness)
@@ -469,9 +552,11 @@ return {
             ["UI/ModelView.lua"] = "all",
             ["UI/DevProbe.lua"] = "all",   -- client capability probes of the dev build: the raw API on purpose
             ["Core/Game/Catcher.lua"] = { hiddenModel = LOOK_CAPTURE, readInteger = LOOK_CAPTURE,
-                ["Catcher.CreatureDisplay"] = LOOK_CAPTURE, ["Catcher.CaptureDisplay"] = LOOK_CAPTURE },
+                ["Catcher.CreatureDisplay"] = LOOK_CAPTURE, ["Catcher.CaptureDisplay"] = LOOK_CAPTURE,
+                ["developmentCommands.dungeonprobe"] = { GetModelFileID = true } },   -- reads the hidden capture model
             ["Core/Game/Api.lua"] = { ["Api.IdentityProbe"] = LOOK_CAPTURE, ["Api.GenderProbe"] = LOOK_CAPTURE,
-                ["Api.GenderProbeReread"] = LOOK_CAPTURE },
+                ["Api.GenderProbeReread"] = LOOK_CAPTURE,
+                ["Api.ProbeUnit"] = { SetUnit = true } },   -- a tooltip's SetUnit, not a model's
         }
         local found, scannedCount = {}, 0
         local function uses(code, name)

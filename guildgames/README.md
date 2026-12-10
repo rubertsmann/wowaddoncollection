@@ -80,6 +80,10 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
     - **Arena**: **War Paint** (63 AzeCoin: attack +10% for 3 fights), **Bark Skin** (63: health +10% for 3 fights), **Swift
       Tonic** (25: speed +25% for one fight). A fight is used when your fighter is sent (a request or an accept); the
       buff icons show next to the fighter for everyone.
+    - **Duel items** (used from the Items menu of a companion duel, at most 3 per fight, each uses your turn):
+      **Healing Draught** (20 AzeCoin: heals the active companion by 35% of its health; not at full health) and
+      **Smelling Salts** (40: a fainted companion of your team gets up with 25% and waits on the bench; you pick it
+      from round portraits). An item is only used up when the duel took it.
     - **Games**: **Dash Shield** (3 AzeCoin: the next Companion Dash run survives one hit) and **Head Start** (1: the next run
       starts at 200 m; those 200 m do not count on the guild board), armed with the two buttons beside the Start button; **Survivor Bomb**
       (25: a button during a Survivor run with a stake of at most 250 AzeCoin, clears every monster on the screen, once per
@@ -128,14 +132,44 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
     (1 AzeCoin per started 8 trained points, energy and 10 minutes of play time per point) and gain XP and arena levels. The Arena view has the Guild
     and Fights pages. A decided fight shows "watch!": its result, the pot and the bets are paid only after you watched
     the replay in the Arena view (`/gg arena`), or on their own an hour after the fight.
+- **Companion duels:** target a guild member near you and click the crossed swords next to their name (both need
+  the same GuildGames version, and both need a companion; not in a dungeon or in combat). They get a prompt (Accept /
+  Decline, 30 s). Each side then picks 1 to 6 different companions in fighting order (90 s; the other side's team stays
+  hidden, only how many they picked). The fight has its own window: the opponent's companion top right, yours from
+  behind bottom left, each with health, team dots and an icon row (block, attack and defense stages). On your turn
+  (60 s, the ring turns red in the last 10 s): **Fight** opens your companion's four moves (first Attack, Block,
+  Defense Up, Attack Up; a greyed one says why in its tooltip), **Switch** sends in another companion, **Items** uses a battle item (at most 3 per fight,
+  each uses your turn), **Give up** asks first. Every move plays with poses, particles and floating numbers. A fainted companion is replaced from the switch
+  list. The end shows Victory, Defeat, Draw or Duel cancelled for 5 s. Duels cost nothing and change no stats; combat,
+  leaving or running out of time ends them. Options > AddOns > GuildGames AZEcaught > Companion duels: invites on/off,
+  battle effects full or reduced.
+- **Abilities and spellbooks:** 100 duel abilities over 8 elements and 4 rarities (cooldowns, misses, strengths and
+  weaknesses by creature type, damage and healing over time, stun, sleep, shields, counters, arena fields). A
+  companion knows 4 moves. The AZEcaught tab **Abilities** (book icon, next to Companion) shows one companion at a
+  time (arrows through your roster) with its type, weakness and resistance, its 4 move cards and your spellbooks.
+  Click a card to replace that move: choose a spellbook, compare old and new (green and red arrows), **Learn**; the
+  old move and the book are gone for good. Some creature types learn abilities others cannot. Books come from weekly
+  tasks (below) and the Shop's **Spellbooks** section, and are not giftable; no teaching during a duel.
+- **NPC duels:** talk to any NPC (gossip, quest, vendor, trainer) and click the crossed swords beside the window to
+  duel it. Its team is the same every time and for everyone (seeded by the NPC, its zone and level). The first win
+  pays your team XP and 5 + level / 4 AzeCoin, once per NPC; the tooltip shows its team and your record.
+- **Creature library:** NPC teams come from a creature library shipped with the addon, built from real player data.
+  When the addon's maintainer asks, your client sends the creatures you have met (npc id, level, look, creature type,
+  sex, names; nothing about you or your characters) after a short pause and says so in chat. Turn it off in the options
+  (Companion duels: "Share creature knowledge").
+- **Spellbook shop:** Shop > Spellbooks offers 4 books a day, the same for the whole guild (2 common, 1 rare, 1 epic;
+  on about one day in seven a legendary instead of the epic, marked with a gold star on the Shop tab until you open
+  it). Prices 100 / 300 / 800 / 2000 AzeCoin; each offer once per character per day. New books at 00:00 UTC (the
+  clock shows when); a row with a warning sign is a book none of your companions can learn yet.
 - **Challenges (world events):** every week (Monday 00:00 UTC) brings 4 tasks out in the world and one timed run, the
   same for every member. Tasks count kills of enemies that fought you (some only beasts, undead, spiders or scorpids,
   elites, rares), NPCs you talk to (each once a week) and yards walked on foot; they count **only while you are not in
   a group**. A goal task pays its reward once when you reach the target (up to 60 AzeCoin) and keeps counting:
-  after the week the top 3 of everyone who reached the target get 60 / 40 / 25 on top. Best-of tasks (highest
-  multikill, longest walk) pay the week's top 3 (60 / 40 / 25). The **active challenge** is a 5-minute run you start once a week from the
+  after the week the top 3 of everyone who reached the target get 90 / 60 / 40 on top. Some goal tasks also pay a
+  duel spellbook (its icon on the task row; the same book for everyone that week). Best-of tasks (highest
+  multikill, longest walk) pay the week's top 3 (90 / 60 / 40). The **active challenge** is a 5-minute run you start once a week from the
   Challenges panel ("3, 2, 1, Go!"); joining a group ends it, a /reload does not; the week's top 3 scores win
-  150 / 100 / 60. The best-of task **Perfect circle** has its own Start on its row: after "3, 2, 1, Go!" the spot
+  225 / 150 / 90. The best-of task **Perfect circle** has its own Start on its row: after "3, 2, 1, Go!" the spot
   you stand on is the centre; walk out at least 25 yards (the display turns green), then walk a loop around it on foot
   while the display shows your radius, how far off you are and the loop so far. Stop (or 60 seconds) ends the attempt;
   one full loop is needed, the roundest circle of the week wins (a tie goes to the bigger circle), and you can try as

@@ -2,7 +2,7 @@
 ## Title: GuildGames
 ## Notes: Coin flip, slot machine and survivor with guild leaderboards. For fun only: no gold changes hands.
 ## Author: rubertsmann
-## Version: 1.4.0
+## Version: 1.5.0
 ## SavedVariables: GuildGamesDB
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01
 ## X-Category: Minigames
@@ -38,11 +38,25 @@ Core\Data\Challenges.lua
 Core\Minigames\AzeCaught.lua
 Core\Minigames\Items.lua
 Core\Minigames\Arena.lua
+Core\Minigames\DuelMoves.lua
+Core\Minigames\DuelAbilities.lua
+Core\Minigames\BookShop.lua
+Core\Data\CreatureData.lua
+Core\Minigames\CreatureLibrary.lua
+Core\Minigames\CreatureCollect.lua
+Core\Minigames\NpcDuels.lua
+Core\Minigames\Duel.lua
+Core\Minigames\DuelBot.lua
+Core\Minigames\DuelSession.lua
+Core\Minigames\DuelRemote.lua
 Core\View\Model.lua
+Core\View\DuelModel.lua
 Core\Net\Sync.lua
 Core\Net\Communication.lua
 Core\Game\Catcher.lua
 Core\Game\ChallengeTracker.lua
+Core\Game\Duels.lua
+Core\Game\CreatureShare.lua
 Core\Game\Events.lua
 
 UI\Helpers.lua
@@ -56,6 +70,8 @@ UI\SurvivorArena.lua
 UI\RunnerView.lua
 UI\LaneRunnerView.lua
 UI\ShopView.lua
+UI\BookShopView.lua
+UI\AbilitiesView.lua
 UI\CatchItems.lua
 UI\AzeCaughtPanel.lua
 UI\PetView.lua
@@ -63,5 +79,11 @@ UI\ArenaView.lua
 UI\TeamDialog.lua
 UI\AzeCaughtOptions.lua
 UI\ChallengeBanner.lua
+UI\DuelInvite.lua
+UI\DuelPrompt.lua
+UI\DuelPick.lua
+UI\DuelView.lua
+UI\NpcDuelButton.lua
 UI\DevProbe.lua
 UI\ChallengeDev.lua
+UI\DuelDev.lua

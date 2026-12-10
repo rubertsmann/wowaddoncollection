@@ -29,6 +29,8 @@ local Communication = LibStub("LibGuildSync-1.0").Channel.New({
             random = math.random,
             me = me,
             onChange = function(kind) addon.Events.Fire("DATA_CHANGED", kind) end,
+            onDuel = function(message, sender) addon.Duels.OnMessage(message, sender) end,
+            onCreatures = function(message, sender) return addon.CreatureShare.OnMessage(message, sender) end,
         })
     end,
     onIncompatible = function(kind)

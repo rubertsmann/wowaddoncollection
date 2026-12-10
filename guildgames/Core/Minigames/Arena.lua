@@ -287,13 +287,15 @@ function Arena.SanitizeTeam(raw)
     return team
 end
 
--- My team for a fight: the fighters of TEAM_SIZE different roster companions (uids) in the given order. Reasons:
--- "team" (not exactly TEAM_SIZE different companions of mine), "nocompanion" (one has no fighter).
+-- The fighters of `minimum`..`maximum` different roster companions of mine (uids) in the given order. Reasons:
+-- "team" (too few, too many, twice the same or not mine), "nocompanion" (one has no fighter).
 ---@param uids any
+---@param minimum integer
+---@param maximum integer
 ---@return Fighter[]|nil
 ---@return string|nil reason
-function Arena.Team(uids)
-    if type(uids) ~= "table" or #uids ~= Arena.TEAM_SIZE then return nil, "team" end
+function Arena.TeamOf(uids, minimum, maximum)
+    if type(uids) ~= "table" or #uids < minimum or #uids > maximum then return nil, "team" end
     local team, seen = {}, {}
     for index, uid in ipairs(uids) do
         local companion = addon.AzeCaught.Companion(uid)
@@ -304,6 +306,12 @@ function Arena.Team(uids)
     end
     return team
 end
+
+-- My team for an arena fight: exactly TEAM_SIZE (Arena.TeamOf).
+---@param uids any
+---@return Fighter[]|nil
+---@return string|nil reason
+function Arena.Team(uids) return Arena.TeamOf(uids, Arena.TEAM_SIZE, Arena.TEAM_SIZE) end
 
 -- How many more companions I need for a team (0 = enough).
 ---@return integer

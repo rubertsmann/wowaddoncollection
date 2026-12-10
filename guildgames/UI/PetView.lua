@@ -97,6 +97,37 @@ function PetView.Shape(parent, path, size, color, layer, subLevel)
     return texture
 end
 
+---@class RoundPortrait
+---@field frame table the portrait frame (`size` x `size`), placed by the caller
+---@field disc table the dark disc behind the model
+---@field ring table the thin gold ring
+---@field view ModelViewObject a `portrait` view, centred a little low
+
+---@class RoundPortraitOptions
+---@field area string journal area of the view
+---@field discColor? number[] default dark, 0.9
+---@field ringColor? number[] default gold
+---@field view? table more ModelView options (companion, turn, zoom, idle, ...)
+
+-- A round creature portrait: a dark disc in a thin gold ring, a `portrait` model view on top (a model cannot be
+-- masked, it has no background). Every round portrait of the addon is built here.
+---@param parent table
+---@param size number
+---@param options RoundPortraitOptions
+---@return RoundPortrait
+function PetView.Portrait(parent, size, options)
+    local frame = CreateFrame("Frame", nil, parent)
+    frame:SetSize(size, size)
+    local backdrop = disc(frame, size, options.discColor or { 0.04, 0.04, 0.06, 0.9 }, "BACKGROUND")
+    local ringColor = options.ringColor or { OUTLINE_COLOR[1], OUTLINE_COLOR[2], OUTLINE_COLOR[3], 0.95 }
+    local ring = PetView.Shape(frame, THIN_RING_TEXTURE, size + 4, ringColor, "BORDER")
+    local viewOptions = { preset = "portrait", width = size - 6, height = size - 6, area = options.area }
+    for key, value in pairs(options.view or {}) do viewOptions[key] = value end
+    local view = addon.ModelView.New(frame, viewOptions)
+    view.frame:SetPoint("CENTER", 0, -2)
+    return { frame = frame, disc = backdrop, ring = ring, view = view }
+end
+
 ---@param owner table
 ---@param lines { [1]: string, [2]: number[]|nil }[]
 local function showTooltip(owner, lines)
@@ -272,16 +303,14 @@ local function build()
     end
 
     -- the pet: a dark disc in a thin gold ring, the model on top (a model cannot be masked, it has no background)
-    local pet = CreateFrame("Frame", nil, frame)
-    pet:SetSize(PET_SIZE, PET_SIZE); at(pet, layout.pet)
-    widgets.backdrop = disc(pet, PET_SIZE, { 0.04, 0.04, 0.06, 0.85 }, "BACKGROUND")
-    widgets.outline = PetView.Shape(pet, THIN_RING_TEXTURE, PET_SIZE + 4, { OUTLINE_COLOR[1], OUTLINE_COLOR[2], OUTLINE_COLOR[3], 0.95 }, "BORDER")
-    widgets.pet = pet
     -- the pet frame takes the clicks and the drag: no turning or zooming here
-    widgets.modelView = addon.ModelView.New(pet, { preset = "portrait", width = PET_SIZE - 6, height = PET_SIZE - 6, companion = true,
-        turn = false, zoom = false, area = "petView" })
+    local portrait = PetView.Portrait(frame, PET_SIZE, { area = "petView", discColor = { 0.04, 0.04, 0.06, 0.85 },
+        view = { companion = true, turn = false, zoom = false } })
+    local pet = portrait.frame
+    at(pet, layout.pet)
+    widgets.backdrop, widgets.outline, widgets.pet = portrait.disc, portrait.ring, pet
+    widgets.modelView = portrait.view
     local model = widgets.modelView.frame
-    model:SetPoint("CENTER", 0, -2)
     widgets.model = model
     -- no companion: a dimmed placeholder; a click opens the full window at AZEcaught
     local placeholder = CreateFrame("Button", nil, pet)

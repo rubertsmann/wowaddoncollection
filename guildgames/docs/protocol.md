@@ -1,6 +1,6 @@
 # GuildGames wire protocol and stored data
 
-Protocol **2.2**, schema **4** (2.2 since the challenges, additive: the optional `challenges` record section; 2.1 since AzeCoin and the guild boards, additive: the optional `boards` record section; 2.0 since the guild-only sync, GuildGames 1.0.0: every message on GUILD, WHISPER rejected, 1.x peers cannot sync; it carries every record section of 1.10. 1.10 since the Survivor Dash sections; 1.9 since the survivor `tower` section; 1.6 to 1.8 arena changes (see `Core/Base/Init.lua`); 1.5 since the item marks; 1.4 since the runner section; 1.3 since arena counter offers; 1.2 since the companion arena, 0.3.0; 1.1 since 0.2.0; 0.1.0 was protocol 1.0, schema 1). Source of truth in code: `Core/Base/Init.lua` (versions, prefix), `Core/Net/Sync.lua`
+Protocol **2.4**, schema **4** (2.4 since the creature library collection, additive: `CREQ` and `CLIB`; 2.3 since the companion duels, additive: the `DUEL` message; 2.2 since the challenges, additive: the optional `challenges` record section; 2.1 since AzeCoin and the guild boards, additive: the optional `boards` record section; 2.0 since the guild-only sync, GuildGames 1.0.0: every message on GUILD, WHISPER rejected, 1.x peers cannot sync; it carries every record section of 1.10. 1.10 since the Survivor Dash sections; 1.9 since the survivor `tower` section; 1.6 to 1.8 arena changes (see `Core/Base/Init.lua`); 1.5 since the item marks; 1.4 since the runner section; 1.3 since arena counter offers; 1.2 since the companion arena, 0.3.0; 1.1 since 0.2.0; 0.1.0 was protocol 1.0, schema 1). Source of truth in code: `Core/Base/Init.lua` (versions, prefix), `Core/Net/Sync.lua`
 (messages), `Core/Data/Games.lua` (record, validation), `Core/Data/Store.lua` (schema). The transport, chunk header, compatibility
 rules, guild gate and record-pull engine are LibGuildSync-1.0's (`Libs/LibGuildSync`, documented in the libguildsync repo).
 Tests: `tests/test_games_sync.lua`, `tests/test_games.lua`, `tests/test_store_and_locale.lua`.
@@ -208,3 +208,51 @@ protocol, so ProfessionShare and GuildGames never read each other's messages.
   counts while in a party, raid, instance or follower group. Trust model as for the boards.
 - **Announcements:** other members' completions are read from their synced records (no new message type), up to ~2 min
   late; the first sight of a member's record is a silent baseline.
+
+## Companion duels (protocol 2.3, feature 091, additive)
+- **Message `DUEL {to, id, k, ...}`** on GUILD. Every client but `to` (canonical name) drops it; so does every client
+  that runs no duel with that `id` (except `inv`). 2.2 peers drop the unknown type. Sides: the inviter is `a`, the
+  invited `b`; both build `Duel.New(teamOfInviter, teamOfInvited, id)` (the seed comes from `id`).
+- `id` = `<inviter>#<server time>` (checked like the arena id, `Arena.ParseID`). An `inv` counts only from the inviter
+  named in the id and only within 30 s of its time.
+- Kinds (fields short and fixed; anything else is dropped):
+
+  | `k` | fields | meaning |
+  |---|---|---|
+  | `inv` | `ver` (inviter's addon version, <= 32 bytes) | invite; a different `ver` is declined with `version` |
+  | `acc` | - | accepted, the team pick starts |
+  | `dec` | `why` = `declined` \| `busy` \| `version` | declined (busy: a duel, a pick, a Survivor run or combat) |
+  | `cnt` | `c` 0..6 | how many I have picked so far (never which) |
+  | `team` | `f` = 1..6 fighter snapshots in order | my team, sent once; each entry passes `Arena.SanitizeFighter` (+ optional `mv`: exactly 4 distinct move ids its creature type `ty` may know, `DuelAbilities.ValidMoves`); one bad entry ends the duel as `desync` |
+  | `act` | `n` turn before, `a` = `move` \| `switch` \| `item`, `mv` (the move or item id; `id` is the fight), `sl`? 1..6, `h` checksum before | one turn |
+  | `rep` | `n`, `sl`, `h` | the free replacement after a faint |
+  | `end` | `why` = `forfeit` \| `timeout` \| `left` \| `desync` \| `abort` \| `combat` | the end; `forfeit` is applied as the engine action, `timeout` in the fight loses it for the sender |
+
+- **Lockstep:** each client computes every turn from the seed and the actions. `n` must equal my state's `turn` and `h`
+  my `Duel.Checksum`; a mismatch or an action the engine refuses ends the duel as `desync` on both (an `end desync` is
+  sent). An exact repeat of an applied `act`/`rep` is ignored.
+- **Timers:** invite 30 s, pick 90 s, turn 60 s, replacement 30 s; each client enforces its own player's timer and
+  sends `end timeout`. The other client waits the timer + 15 s, then voids the duel (`left`, no winner); so does a
+  roster that shows the opponent offline. An unanswered invite expires on both sides without a message.
+- **Crossed invites:** two members inviting each other at once keep the invite with the lower id (server time, then
+  name); the other inviter drops its own invite and gets the prompt.
+- Nothing is stored and nothing is paid: a duel changes no record, wallet or companion.
+- Budget: one message per action; a 6-fighter `team` stays under 2 KB encoded (tests/test_duel_remote.lua).
+
+## Creature library collection (protocol 2.4, feature 102, additive)
+- **`CREQ {id, lib}`** on GUILD: the maintainer (`Model.IsBuildViewer`, a name hash; the sender name is the server's)
+  asks for creature knowledge. `id` = its server time, `lib` = the asker's shipped data version. At most once a minute.
+- **`CLIB {to, id, p, of, loc, e}`** on GUILD: one part `p` of `of` (at most 50) of an answer to request `id`. `e` = at
+  most 60 creature entries (`{npc, lo, hi, cls, disp?, ty?, sex?, pw?, cb?, n? = {locale = name}, fam?}`), `loc` = the
+  answering client's language. Every client but `to` drops it.
+- A client answers only a request from the maintainer, not older than 120 s, at most once in 10 minutes, after a random
+  0-20 s pause, and only when sharing is on (Options; default on; one chat line says it answered). It sends only what
+  the shipped library lacks or knows less of (an npc, a wider level range, a look, type, sex, power type, class, a name
+  in another language), from its learned part and every character's seen list; nothing new: one empty part. At most
+  3000 entries.
+- The maintainer's client keeps parts of its newest request only, each part once per member, every entry checked
+  (`CreatureLibrary.Sanitize`: allow-listed fields, clamped numbers, names without `|` and at most 64 bytes) in
+  `db.creatures.collected` (with `by` = how many members told it; at most 20000) and `db.creatures.last` (the newest
+  request's summary: members, parts, counts). `tools/creature_library.lua` reads `collected` into the next shipped file;
+  member names and counts never go into it.
+- The dev build talks on its own prefix: only clients of the same build answer it. Collect from the live build.

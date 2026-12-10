@@ -84,12 +84,17 @@ view.Die(); view.Revive()                         -- the death once, then lying,
 
 - Poses and actions are keys of `ModelView.ANIMATION` (one catalogue, one pick rule `ModelView.Pick`: the first id the
   model has; the first when the client cannot tell; the last when it has none of them).
-- `preset = "portrait"`: the look-at views (AZEcaught, arena, team dialog): DressUpModel, full body, turn and zoom.
-  Game actors (Companion Dash, Survivor) use the default PlayerModel with `pad`, `fallback`, `afterLoad`.
+- `preset = "portrait"`: the look-at views (AZEcaught, arena, team dialog): DressUpModel, full body, turn and zoom; a
+  portrait without its own `fallback` shows the creature's type icon (`ModelView.TypeIcon`, fighter `ty`), else a paw,
+  until the model is drawn. A round portrait (dark disc, thin gold ring, the view) is `PetView.Portrait(parent, size,
+  { area, view = {...} })`, never built by hand.
+- `preset = "actor"`: a creature inside a game scene (Companion Dash, Lane Runner, Survivor, the duel): PlayerModel,
+  `pad` 1.8, no turn or zoom, quiet poses; the caller adds `fallback` and `afterLoad`.
+- Facings are `ModelView.FACING.camera | behind | right | left`; no file keeps its own facing constant.
 - `companion = true`: the creature is a companion record: asleep pose while it sleeps, ambient emotes from
   `view.Tick()`, `view.Reload(reason)` when the panel shows. The max view and the mini view share this.
-- `area` journals loads and poses as `caught.model.<area>` (`/gg caught log 20 model`); `quietPoses` keeps a busy view
-  (the arena replay) to its loads.
+- `area` journals loads and poses as `caught.model.<area>` (`/gg caught log 20 model`); every view outside
+  `UI/DevProbe.lua` names one (the test fails otherwise). `quietPoses` keeps a busy view (the arena replay) to its loads.
 - No other file calls model frame methods for a shown model; `tests/test_model_view.lua` lints it. The only
   exceptions are the functions with the hidden models that read a unit's look (`Catcher.CaptureDisplay` and its
   helpers, `Api.IdentityProbe`, `Api.GenderProbe`) and the dev probes in `UI/DevProbe.lua`. A view lives for the session:

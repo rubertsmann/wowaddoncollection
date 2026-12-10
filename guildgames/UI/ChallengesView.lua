@@ -60,6 +60,28 @@ local function createTaskRow(parent, index)
     end)
     row.circleButton:SetPoint("BOTTOMRIGHT", -6, 2)
     row.circleButton:Hide()
+    -- a book task's spellbook: its icon in the rarity colour's frame, the book in the tooltip
+    row.book = CreateFrame("Frame", nil, row)
+    row.book:SetSize(18, 18); row.book:SetPoint("BOTTOMRIGHT", -6, 2)
+    row.book.border = row.book:CreateTexture(nil, "BACKGROUND"); row.book.border:SetAllPoints()
+    row.book.icon = row.book:CreateTexture(nil, "ARTWORK"); row.book.icon:SetPoint("TOPLEFT", 1, -1); row.book.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    pcall(row.book.icon.SetTexCoord, row.book.icon, 0.08, 0.92, 0.08, 0.92)
+    row.book:EnableMouse(true)
+    row.book:SetScript("OnEnter", function(self)
+        local ability = self.ability
+        if not (GameTooltip and ability) then return end
+        local color = addon.DuelAbilities.RARITIES[ability.rarity].color
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(addon.Items.Get(addon.Items.BookID(ability.id)).name, color[1], color[2], color[3])
+        GameTooltip:AddLine(Text["Reaching the target pays this spellbook with the AzeCoin."], 1, 1, 1, true)
+        GameTooltip:AddLine(addon.Model.DuelMoveStats(ability), 1, 0.82, 0)
+        GameTooltip:AddLine(ability.description, 0.8, 0.8, 0.8, true)
+        local learners = addon.Model.DuelLearnersText(ability)
+        if learners then GameTooltip:AddLine(learners, 1, 0.5, 0.5, true) end
+        GameTooltip:Show()
+    end)
+    row.book:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    row.book:Hide()
     row:SetScript("OnMouseUp", function(self) if self.taskID then View.OpenProgress(self.taskID) end end)
     row:SetScript("OnEnter", function(self)
         self.background:SetColorTexture(1, 1, 1, 0.1)
@@ -96,6 +118,14 @@ local function fillTaskRow(row, entry)
     row.check:SetShown(entry.done)
     row.circleButton:SetShown(entry.id == "circle")
     row.circleButton:SetEnabled(entry.id == "circle" and not addon.ChallengeTracker.circle)
+    row.book.ability = entry.book
+    row.book:SetShown(entry.book ~= nil)
+    if entry.book then
+        local color = addon.DuelAbilities.RARITIES[entry.book.rarity].color
+        row.book.border:SetColorTexture(color[1], color[2], color[3], 0.9)
+        addon.UIHelpers.SetTextureOr(row.book.icon, entry.book.icon, color)
+        if row.book.icon.SetDesaturated then row.book.icon:SetDesaturated(entry.done) end
+    end
 end
 
 ------------------------------------------------------------------ the active challenge card

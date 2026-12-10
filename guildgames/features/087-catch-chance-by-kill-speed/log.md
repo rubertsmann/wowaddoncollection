@@ -32,3 +32,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: done; in-game checklist and R5 passed (user)
 - Evidence: `luajit tests/run.lua` -> `398 passed, 0 failed`; zip sha256 01f51d56...349c reproducible
 - Next: none
+
+## 2026-12-08 21:34 | NOTE | correction
+- Did: the DONE entry above is stamped 21:40, a guessed time; the release was before 21:34
+- Result: n/a
+- Evidence: n/a
+- Next: none

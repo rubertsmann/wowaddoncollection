@@ -16,3 +16,4 @@ One row per bug. Status: reported, confirmed, fixing, verifying, fixed, wontfix,
 | B015 | Arena dropdown shows another version for a member on the same build | S2 | verifying | live 1.1.1 | 1.2.1 | [B015-arena-dropdown-shows-another-version-for-a-member-on-the-same-build](B015-arena-dropdown-shows-another-version-for-a-member-on-the-same-build/bug.md) |
 | B016 | Catch line names the creature ? | S3 | fixed | live 1.3.0 | 1.4.0 | [B016-catch-line-names-the-creature](B016-catch-line-names-the-creature/bug.md) |
 | B017 | Catch chance always 20 percent and charms do not change it | S2 | fixed | live 1.3.0 | 1.4.0 | [B017-catch-chance-always-20-percent-and-charms-do-not-change-it](B017-catch-chance-always-20-percent-and-charms-do-not-change-it/bug.md) |
+| B019 | Abilities view shows creature type unknown | S2 | verifying | 1.5.0 dev | 1.5.0 | [B019-abilities-view-shows-creature-type-unknown](B019-abilities-view-shows-creature-type-unknown/bug.md) |

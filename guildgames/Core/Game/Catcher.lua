@@ -26,6 +26,8 @@ local LANDING_LINGER = 0.9          -- seconds the landing pin stays on the plat
 -- the icon while a throw is armed ("catch mode"): a net instead of the rope
 local CATCH_ICON = "Interface\\Icons\\Ability_Ensnare"
 Catcher.CATCH_ICON = CATCH_ICON
+-- the creature library notes learned names in the client's language
+addon.CreatureLibrary.clientLocale = (function() local ok, code = pcall(GetLocale) return ok and code or nil end)()
 local SHAKE_SECONDS = 1.0           -- the armed icon shakes this long before the window ends
 local SHAKE_MAXIMUM = 5             -- pixels at the very end
 local ARROW_TEXTURE = "Interface\\Buttons\\UI-MicroStream-Red"            -- a red arrow pointing down
@@ -607,6 +609,9 @@ local function effectPins()
     return effect
 end
 
+-- Forgets the effect pins, so the next effect builds new ones (the offline suite checks how a fresh pin is anchored).
+function Catcher.ResetEffectPins() effect = nil end
+
 -- Puts `pin` on the unit's nameplate with ONE SetPoint (the only thing the client allows, see below); no plate or a
 -- refused anchor: above the player ("front"). Returns the mode and why it is not "nameplate".
 ---@param pin table
@@ -1175,6 +1180,14 @@ function onEvent.PLAYER_TARGET_CHANGED()
     Catcher.RefreshIcons()   -- with hidden health the icon follows the target
 end
 
+-- the dungeon probe shows the last boss encounter (its id and name may identify a boss whose GUID is hidden)
+if addon.IS_DEVELOPMENT_BUILD then
+    function onEvent.ENCOUNTER_START(encounterID, encounterName)
+        local id, name = Api.NotSecret(encounterID), Api.NotSecret(encounterName)
+        Catcher.lastEncounter = { id = id ~= nil and id or "secret", name = name ~= nil and name or "secret" }
+    end
+end
+
 for gameEvent in pairs(onEvent) do
     local ok = pcall(eventFrame.RegisterEvent, eventFrame, gameEvent)
     if not ok then AzeCaught.Journal("WARNING", "events.register", "this client does not know a game event", { event = gameEvent }) end
@@ -1314,7 +1327,7 @@ function commands.model()
         local frame = CreateFrame("Frame", nil, UIParent)
         frame:SetSize(160, 160); frame:SetPoint("CENTER", UIParent, "CENTER", 0, 80); frame:SetFrameStrata("DIALOG")
         local plate = frame:CreateTexture(nil, "BACKGROUND"); plate:SetAllPoints(); plate:SetColorTexture(0, 0, 0, 0.6)
-        probeView = addon.ModelView.New(frame, { width = 160, height = 160 })
+        probeView = addon.ModelView.New(frame, { width = 160, height = 160, area = "probe" })
         probeView.frame:SetAllPoints()
     end
     local view, frame = probeView, probeView.frame:GetParent()
@@ -1506,6 +1519,11 @@ function developmentCommands.dungeonprobe()
     local rows = Api.ProbeUnit("target", inCombat)
     local display = Catcher.CaptureDisplay("target")
     rows[#rows + 1] = { check = "display", status = display and "ok" or "missing", value = display }
+    local modelFile = captureModel and readInteger(captureModel, "GetModelFileID", 1)
+    rows[#rows + 1] = { check = "modelFile", status = modelFile and "ok" or "missing", value = modelFile }
+    local encounter = Catcher.lastEncounter
+    rows[#rows + 1] = { check = "encounter", status = encounter and "ok" or "missing",
+        value = encounter and (tostring(encounter.id) .. " " .. tostring(encounter.name)) or nil }
     local details = { combat = tostring(inCombat), instance = Api.InInstance() or "none" }
     printLine(("dungeon probe: %s, instance %s"):format(inCombat and "in combat" or "out of combat", details.instance))
     for _, row in ipairs(rows) do

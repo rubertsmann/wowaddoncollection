@@ -1,0 +1,239 @@
+local addonName, addon = ...
+
+-- The duel button: a small crossed-swords icon right of a targeted guild member's nameplate (or right of the target
+-- frame when friendly plates are off), to invite them to a companion duel. Whether it shows, greys or hides comes from
+-- DuelSession.CanInvite with the facts read here every 0.5 s while I have a target; a greyed button carries a badge
+-- for the reason, the sentence is in its tooltip. After a click it shows a 30 s ring until the answer; a refusal
+-- leaves a badge for 3 s and one chat line.
+---@class DuelInviteModule
+local DuelInvite = {}
+addon.DuelInvite = DuelInvite
+
+local Text, Format = addon.Text, addon.Locale.Format
+
+DuelInvite.SIZE = 20
+DuelInvite.BADGE = 10
+DuelInvite.GAP = 4                -- from the plate's (or target frame's) right edge
+DuelInvite.REFRESH_SECONDS = 0.5
+DuelInvite.RESULT_SECONDS = 3
+DuelInvite.ICON = "Interface\\Icons\\Ability_DualWield"
+DuelInvite.FALLBACK = "Interface\\Icons\\INV_Misc_QuestionMark"
+-- the badge of a greyed button (reason from DuelSession.CanInvite) and of a refused invite
+DuelInvite.BADGES = {
+    offline = { path = "Interface\\FriendsFrame\\StatusIcon-Offline" },
+    combat = { path = "Interface\\Icons\\Ability_DualWield", color = { 1, 0.2, 0.15 } },
+    range = { path = "Interface\\Icons\\Ability_Rogue_Sprint" },
+    version = { path = "Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew", color = { 1, 0.25, 0.2 } },
+    companions = { path = "Interface\\Icons\\INV_Box_PetCarrier_01" },
+    declined = { path = "Interface\\RaidFrame\\ReadyCheck-NotReady" },
+    busy = { path = "Interface\\RaidFrame\\ReadyCheck-NotReady" },
+    expired = { path = "Interface\\RaidFrame\\ReadyCheck-Waiting" },
+}
+DuelInvite.REFUSALS = { declined = true, busy = true, version = true, expired = true }
+
+-- The button's rectangles (pixels from its top left, y down): the icon and, one layer up, the badge in its bottom right
+-- corner. `gap` is the distance to the anchor's right edge.
+---@return { width: number, height: number, gap: number, rects: table[] }
+function DuelInvite.Layout()
+    local size, badge = DuelInvite.SIZE, DuelInvite.BADGE
+    return { width = size, height = size, gap = DuelInvite.GAP, rects = {
+        { name = "icon", layer = "button", left = 0, right = size, top = 0, bottom = size },
+        { name = "badge", layer = "badge", left = size - badge, right = size, top = size - badge, bottom = size },
+    } }
+end
+
+local widgets = {}
+DuelInvite.widgets = widgets
+---@type { id: string, name: string }|nil my invite still waiting for an answer
+DuelInvite.pending = nil
+---@type { reason: string, untilTime: number }|nil the badge of the last refusal
+DuelInvite.result = nil
+
+---@param texture table
+---@param badge { path: string, color?: number[] }
+local function paintBadge(texture, badge)
+    addon.UIHelpers.SetTextureOr(texture, badge.path, DuelInvite.FALLBACK)
+    local color = badge.color or { 1, 1, 1 }
+    texture:SetVertexColor(color[1], color[2], color[3], 1)
+end
+
+local function showTooltip(button)
+    if not GameTooltip or not button.targetName then return end
+    GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+    GameTooltip:SetText(Format(Text["Challenge {name} to a companion duel"], { name = addon.Utility.Escape(button.targetName) }))
+    local lines = {
+        offline = Text["They are offline."],
+        combat = Text["Not while either of you is in combat."],
+        range = Text["Too far away: come closer (about 28 yards)."],
+        version = Text["They run another GuildGames version: both need the same one."],
+        companions = Text["Both of you need at least one companion."],
+    }
+    local reason = button.reason
+    if button.pendingShown then GameTooltip:AddLine(Text["Waiting for the answer..."], 1, 1, 1, true)
+    elseif reason and lines[reason] then GameTooltip:AddLine(lines[reason], 1, 0.4, 0.3, true) end
+    GameTooltip:Show()
+end
+
+local function build()
+    if widgets.button then return widgets.button end
+    local layout = DuelInvite.Layout()
+    local rects = {}
+    for _, rect in ipairs(layout.rects) do rects[rect.name] = rect end
+    local button = CreateFrame("Button", addon.FRAME_PREFIX and (addon.FRAME_PREFIX .. "DuelInvite") or nil, UIParent)
+    button:SetSize(layout.width, layout.height); button:SetFrameStrata("MEDIUM"); button:Hide()
+    local icon = button:CreateTexture(nil, "ARTWORK")
+    icon:SetPoint("TOPLEFT", rects.icon.left, -rects.icon.top)
+    icon:SetSize(rects.icon.right - rects.icon.left, rects.icon.bottom - rects.icon.top)
+    addon.UIHelpers.SetTextureOr(icon, DuelInvite.ICON, DuelInvite.FALLBACK)
+    local badge = button:CreateTexture(nil, "OVERLAY")
+    badge:SetPoint("TOPLEFT", rects.badge.left, -rects.badge.top)
+    badge:SetSize(rects.badge.right - rects.badge.left, rects.badge.bottom - rects.badge.top)
+    badge:Hide()
+    -- the 30 s ring while my invite waits (a cooldown swipe over the icon)
+    local ok, ring = pcall(CreateFrame, "Cooldown", nil, button, "CooldownFrameTemplate")
+    if ok and ring then
+        ring:SetAllPoints(icon)
+        pcall(ring.SetHideCountdownNumbers, ring, true)
+        ring:Hide()
+    else
+        ring = nil
+    end
+    button:SetScript("OnClick", function(self)
+        addon.Log.Protected("duel.invite.click", "the duel invite failed", DuelInvite.Click, self)
+    end)
+    button:SetScript("OnEnter", showTooltip)
+    button:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    widgets.button, widgets.icon, widgets.badge, widgets.ring = button, icon, badge, ring
+    return button
+end
+
+-- The facts about my target for DuelSession.CanInvite, and the target's canonical name.
+---@return DuelInviteFacts facts
+---@return string|nil name
+function DuelInvite.Facts()
+    local Api = addon.Api
+    local meInCombat = Api.InCombat()
+    local player = Api.PlayerFacts("target", meInCombat)
+    local instance = Api.InInstance()
+    local facts = { isPlayer = player.isPlayer, isMe = player.isMe, friendly = player.friendly, meInCombat = meInCombat,
+        targetInCombat = player.inCombat, inRange = player.inRange, inInstance = instance ~= nil and instance ~= "none",
+        duelOpen = addon.Duels.Busy(), myCompanions = addon.Utility.Count(addon.AzeCaught.State().roster),
+        isGuildMember = false, sameVersion = false }
+    local name = player.name
+    if player.isPlayer and name then
+        local roster = addon.Communication.roster or {}
+        facts.isGuildMember = roster[name] ~= nil
+        facts.online = player.connected == false and false or Api.IsOnline(name)
+        local records = addon.Games.AllRecords()
+        facts.sameVersion = addon.Arena.SameVersion(records, name)
+        local gameRecord = records[name]
+        local caught = type(gameRecord) == "table" and gameRecord.caught
+        facts.theirCompanions = type(caught) == "table" and tonumber(caught.rc) or nil
+    end
+    return facts, name
+end
+
+-- Puts the button right of the target's nameplate, else right of the target frame. False when neither is there.
+---@param button table
+---@return boolean
+local function anchor(button)
+    local plate = addon.Api.NamePlateFor("target")
+    local target = plate or addon.Api.TargetFrameAnchor()
+    if not target then return false end
+    local ok = pcall(function()
+        button:ClearAllPoints()
+        button:SetPoint("LEFT", target, "RIGHT", DuelInvite.GAP, 0)
+    end)
+    button.onPlate = plate ~= nil
+    return ok
+end
+
+-- Shows, greys or hides the button for my current target.
+function DuelInvite.Refresh()
+    if not addon.db then return end
+    local button = build()
+    local facts, name = DuelInvite.Facts()
+    local pending = DuelInvite.pending
+    local pendingHere = pending ~= nil and name == pending.name and addon.Duels.Busy()
+    local state, reason = addon.DuelSession.CanInvite(facts)
+    if pendingHere then state, reason = "pending", nil end
+    if state == "hidden" or not anchor(button) then
+        button:Hide()
+        return
+    end
+    button.targetName, button.reason, button.state, button.pendingShown = name, reason, state, state == "pending"
+    local result = DuelInvite.result
+    local now = GetTime and GetTime() or 0
+    if result and result.untilTime <= now then DuelInvite.result, result = nil, nil end
+    local badgeKey = (result and result.name == name and result.reason) or (state == "grey" and reason) or nil
+    if badgeKey and DuelInvite.BADGES[badgeKey] then
+        paintBadge(widgets.badge, DuelInvite.BADGES[badgeKey])
+        widgets.badge:Show()
+    else
+        widgets.badge:Hide()
+    end
+    widgets.icon:SetDesaturated(state == "grey")
+    widgets.icon:SetAlpha(state == "grey" and 0.6 or 1)
+    button:Show()
+end
+
+-- Click: invites the target when the button is ready.
+---@param button table
+function DuelInvite.Click(button)
+    if button.state ~= "ready" or not button.targetName then return end
+    local session, reason = addon.Duels.Invite(button.targetName, addon.Duels.LocalSeat())
+    if not session then
+        addon.Print(Format(Text["{name} is busy."], { name = addon.Utility.Escape(button.targetName) }))
+        addon.Log.Information("duel.invite", "a duel invite could not start", { reason = tostring(reason) })
+        return
+    end
+    DuelInvite.pending = { id = session.id, name = button.targetName }
+    if widgets.ring then
+        pcall(widgets.ring.SetCooldown, widgets.ring, GetTime and GetTime() or 0, addon.DuelSession.TIMERS.accept)
+        widgets.ring:Show()
+    end
+    DuelInvite.Refresh()
+end
+
+-- The answer to my invite: a refusal leaves a badge and a chat line; any end of the invite clears the ring.
+---@param session DuelSessionObject
+function DuelInvite.OnDuelChanged(session)
+    local pending = DuelInvite.pending
+    if not pending or session.id ~= pending.id or session.phase == "invite" then return end
+    DuelInvite.pending = nil
+    if widgets.ring then widgets.ring:Hide() end
+    if session.phase == "ended" and DuelInvite.REFUSALS[session.why] then
+        local name = addon.Utility.Escape(pending.name)
+        local lines = {
+            version = Text["{name} runs another GuildGames version."],
+            busy = Text["{name} is busy."],
+            declined = Text["{name} declined the duel."],
+            expired = Text["{name} did not answer."],
+        }
+        addon.Print(Format(lines[session.why], { name = name }))
+        DuelInvite.result = { name = pending.name, reason = session.why,
+            untilTime = (GetTime and GetTime() or 0) + DuelInvite.RESULT_SECONDS }
+    end
+    DuelInvite.Refresh()
+end
+
+addon.Events.On("DUEL_CHANGED", function(session) DuelInvite.OnDuelChanged(session) end)
+
+-- refreshed on target, plate and combat changes and every 0.5 s while I have a target (range, the roster, records)
+local eventFrame = CreateFrame("Frame")
+for _, gameEvent in ipairs({ "PLAYER_TARGET_CHANGED", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED",
+    "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+    pcall(eventFrame.RegisterEvent, eventFrame, gameEvent)
+end
+eventFrame:SetScript("OnEvent", function(_, gameEvent, unit)
+    if (gameEvent == "NAME_PLATE_UNIT_ADDED" or gameEvent == "NAME_PLATE_UNIT_REMOVED") and not addon.Api.UnitIsTarget(unit) then return end
+    addon.Log.Protected("duel.invite.refresh", "the duel button failed", DuelInvite.Refresh)
+end)
+local sinceRefresh = 0
+eventFrame:SetScript("OnUpdate", function(_, elapsedSeconds)
+    sinceRefresh = sinceRefresh + elapsedSeconds
+    if sinceRefresh < DuelInvite.REFRESH_SECONDS then return end
+    sinceRefresh = 0
+    if not (widgets.button and widgets.button:IsShown()) and not (UnitExists and UnitExists("target")) then return end
+    addon.Log.Protected("duel.invite.refresh", "the duel button failed", DuelInvite.Refresh)
+end)

@@ -517,6 +517,50 @@ local function buildMemberBuildsButton()
     parts.memberBuildsButton = buildsButton
 end
 
+-- Beside it, for the same maintainer: ask every online member's client for the creatures it knows (the next shipped
+-- creature library); the tooltip shows the last collection.
+local function buildCreatureCollectButton()
+    local button = CreateFrame("Button", nil, mainFrame)
+    button:SetSize(14, 14)
+    button:SetPoint("BOTTOMLEFT", mainFrame, "BOTTOMLEFT", 40, 3)   -- right of the member builds button (14 px at x 22)
+    button:SetFrameLevel((tonumber(mainFrame:GetFrameLevel()) or 1) + 20)
+    button:SetNormalTexture("Interface\\Icons\\Ability_Hunter_BeastTaming")
+    button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    local function showTooltip(self)
+        if not GameTooltip then return end
+        local Format = addon.Locale.Format
+        GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
+        GameTooltip:SetText(Text["Creature library"], 1, 1, 1)
+        GameTooltip:AddLine(Text["Click: ask every online member for the creatures they know (for the next library)."], 0.7, 0.7, 0.7, true)
+        GameTooltip:AddLine(Format(Text["Shipped library: version {version}, {count} creatures"],
+            { version = addon.CreatureLibrary.Version(), count = #addon.CreatureLibrary.All() }), 0.7, 0.7, 0.7)
+        local summary = addon.CreatureCollect.Summary()
+        if summary then
+            GameTooltip:AddLine(Format(Text["Last asked {ago}: {members} members answered ({complete} complete), {entries} creatures, {new} new"],
+                { ago = UI.Widgets.TimeAgo(summary.at), members = summary.members, complete = summary.complete,
+                  entries = summary.entries, new = summary.new }), 1, 0.82, 0, true)
+        else
+            GameTooltip:AddLine(Text["Not asked yet."], 0.6, 0.6, 0.6)
+        end
+        GameTooltip:AddLine(Format(Text["Collected so far: {count} creatures (saved; tools/creature_library.lua reads them)"],
+            { count = summary and summary.collected or addon.Utility.Count(addon.CreatureCollect.State().collected) }), 0.6, 0.6, 0.6, true)
+        GameTooltip:Show()
+    end
+    button:SetScript("OnEnter", showTooltip)
+    button:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    button:SetScript("OnClick", function(self)
+        local ok, reason = addon.CreatureShare.Ask()
+        addon.Print(ok and Text["Asked the guild for creature knowledge; answers arrive over the next minute."]
+            or (reason == "cooldown" and Text["Asked a moment ago: wait a minute."] or Text["Only the maintainer can ask."]))
+        if self:IsMouseOver() then showTooltip(self) end
+    end)
+    addon.Events.On("CREATURES_COLLECTED", function()
+        if button:IsShown() and button:IsMouseOver() then showTooltip(button) end
+    end)
+    button:Hide()
+    parts.creatureCollectButton = button
+end
+
 local function build()
     local frameName = addon.FRAME_PREFIX .. "Frame"
     mainFrame = CreateFrame("Frame", frameName, UIParent)
@@ -604,6 +648,7 @@ local function build()
     mainFrame:SetScript("OnShow", function()
         -- my name is only known after login: decide on every open
         if parts.memberBuildsButton then parts.memberBuildsButton:SetShown(addon.Model.IsBuildViewer(addon.Utility.Me())) end
+        if parts.creatureCollectButton then parts.creatureCollectButton:SetShown(addon.Model.IsBuildViewer(addon.Utility.Me())) end
         addon.Events.Fire("WINDOW_OPENED"); UI.Refresh()
     end)
     mainFrame:SetScript("OnHide", function() UI.NoteFullHidden() end)
@@ -612,6 +657,7 @@ local function build()
     addon.Log.Protected("window.games", "building the games failed", addon.GamesTab.Build, stage, sidebarContent, header, bottomBar)
     addon.Log.Protected("window.grip", "building the window grip failed", buildGrip)
     addon.Log.Protected("window.builds", "building the member builds button failed", buildMemberBuildsButton)
+    addon.Log.Protected("window.creatures", "building the creature collect button failed", buildCreatureCollectButton)
     -- the saved position and scale (a bad saved value is ignored)
     local saved = settings().window
     if type(saved) == "table" and type(saved.left) == "number" and type(saved.top) == "number" and type(saved.scale) == "number" then

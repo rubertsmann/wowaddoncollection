@@ -21,7 +21,6 @@ local AREA_WIDTH, AREA_HEIGHT = 290, 210
 local STRIPS = 40
 local IDLE_SPEED = 6                  -- meters per second the track scrolls while no run is open
 local MODEL_SIZE = 78                 -- the runner's drawing space in pixels (the model has empty margins)
-local MODEL_PAD = 1.8
 local CHASER_SIZE = 92
 local CHASER_DEPTH = -2.4             -- meters: between the camera and the runner
 local CHASER = { npc = 448, disp = 0 }   -- Hogger
@@ -31,7 +30,6 @@ local PROP_LOAD_SECONDS = 5           -- a model not drawn by then is passed ove
 local COIN_FRAMES = 40
 local COIN_METERS = 0.7
 local FAR_FADE = 12                   -- meters before VISIBLE_DEPTH over which objects fade in
-local BEHIND_FACING = math.pi
 local DISC_TEXTURE = "Interface\\AddOns\\" .. addonName .. "\\UI\\Textures\\Disc"
 local COIN_ICON = "Interface\\Icons\\INV_Misc_Coin_01"
 local RUNNER_ICON = "Interface\\Icons\\Ability_Hunter_Pet_Wolf"
@@ -542,7 +540,7 @@ local function drawRunner(run, distance)
     local rolling = run and run.rolling > 0
     local height = rolling and MODEL_SIZE * 0.62 or MODEL_SIZE
     local feet = project(distance, 0, x, y)
-    widgets.runner:SetHeight(height * MODEL_PAD)
+    widgets.runner:SetHeight(height * addon.ModelView.PRESET.actor.pad)
     placeModel(widgets.runner, feet, height)
     local ground = project(distance, 0, x, run and LaneRunner.SurfaceAt(run, x, distance) or 0)
     widgets.runnerShadow:ClearAllPoints()
@@ -883,12 +881,12 @@ local function buildActors(area)
     widgets.runnerShadow = shadowFrame:CreateTexture(nil, "ARTWORK")
     addon.UIHelpers.SetTextureOr(widgets.runnerShadow, DISC_TEXTURE, { 0, 0, 0 })
     widgets.runnerShadow:SetVertexColor(0, 0, 0)
-    widgets.runnerView = addon.ModelView.New(objects, { width = MODEL_SIZE, height = MODEL_SIZE, facing = BEHIND_FACING, pad = MODEL_PAD,
-        idle = "run", area = "lanes", quietPoses = true, fallback = { icon = RUNNER_ICON, size = 36, y = 6 } })
+    widgets.runnerView = addon.ModelView.New(objects, { width = MODEL_SIZE, height = MODEL_SIZE, preset = "actor",
+        facing = addon.ModelView.FACING.behind, idle = "run", area = "lanes", fallback = { icon = RUNNER_ICON, size = 36, y = 6 } })
     widgets.runner = widgets.runnerView.frame
     widgets.runner:SetFrameLevel(top)
-    widgets.chaserView = addon.ModelView.New(objects, { width = CHASER_SIZE, height = CHASER_SIZE, facing = BEHIND_FACING, pad = MODEL_PAD,
-        idle = "run", fallback = { icon = CHASER_ICON, size = 40, y = 6 } })
+    widgets.chaserView = addon.ModelView.New(objects, { width = CHASER_SIZE, height = CHASER_SIZE, preset = "actor",
+        facing = addon.ModelView.FACING.behind, idle = "run", area = "laneChaser", fallback = { icon = CHASER_ICON, size = 40, y = 6 } })
     widgets.chaser = widgets.chaserView.frame
     widgets.chaser:SetFrameLevel(top + 2); widgets.chaser:Hide()
     return top

@@ -46,6 +46,7 @@ function Options.Refresh()
     widgets.preview:SetAlpha(settings.shown and 1 or 0.3)
     Options.RefreshPetView()
     Options.RefreshChallenges()
+    Options.RefreshDuels()
 end
 
 ---@param parent table
@@ -183,6 +184,60 @@ function Options.RefreshChallenges()
     buttons.sound:SetLabel(settings.sound and Text["Sound: on"] or Text["Sound: off"])
 end
 
+-- The companion duel section: whether guild members' duel invites reach me (off: they are declined, no prompt).
+---@param frame table
+---@param y number
+function Options.BuildDuels(frame, y)
+    local Widgets = addon.UI.Widgets
+    local title = Widgets.CreateFontString(frame, "GameFontNormalLarge", "LEFT")
+    title:SetPoint("TOPLEFT", 16, y); title:SetText(Text["Companion duels"])
+    widgets.duelAllowButton = Widgets.CreateButton(frame, "", 200, 24, function() Options.ToggleDuelInvites() end)
+    widgets.duelAllowButton:SetPoint("TOPLEFT", 20, y - 30)
+    -- the battle view's particles (reduced: poses, numbers and icons only), this client only
+    widgets.duelEffectsButton = Widgets.CreateButton(frame, "", 200, 24, function() Options.ToggleDuelEffects() end)
+    widgets.duelEffectsButton:SetPoint("TOPLEFT", 230, y - 30)
+    -- whether this client answers the maintainer's ask for creature knowledge (the next creature library)
+    widgets.creatureShareButton = Widgets.CreateButton(frame, "", 200, 24, function()
+        addon.CreatureShare.ToggleShare()
+        Options.RefreshDuels()
+    end)
+    widgets.creatureShareButton:SetPoint("TOPLEFT", 20, y - 60)
+    widgets.creatureShareButton:HookScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(Text["When the addon's maintainer asks, send the creatures you have met (npc, level, look, type, name) for the next creature library. Nothing else is sent."], 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    widgets.creatureShareButton:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+end
+
+function Options.ToggleDuelEffects()
+    local settings = AzeCaught.Settings()
+    settings.duelEffects = settings.duelEffects ~= "reduced" and "reduced" or nil
+    AzeCaught.Journal("INFORMATION", "options.duels", "battle effects were set to " .. (settings.duelEffects or "full"))
+    Options.RefreshDuels()
+end
+
+function Options.ToggleDuelInvites()
+    local settings = addon.Duels.Settings()
+    settings.allow = not settings.allow
+    AzeCaught.Journal("INFORMATION", "options.duels", "duel invites were turned " .. (settings.allow and "on" or "off"))
+    Options.RefreshDuels()
+end
+
+function Options.RefreshDuels()
+    if not widgets.duelAllowButton then return end
+    widgets.duelAllowButton:SetLabel(addon.Duels.Settings().allow and Text["Duel invites: on"] or Text["Duel invites: off"])
+    if widgets.creatureShareButton then
+        widgets.creatureShareButton:SetLabel(addon.CreatureShare.Settings().share and Text["Share creature knowledge: on"]
+            or Text["Share creature knowledge: off"])
+    end
+    if widgets.duelEffectsButton then
+        widgets.duelEffectsButton:SetLabel(AzeCaught.Settings().duelEffects == "reduced" and Text["Battle effects: reduced"]
+            or Text["Battle effects: full"])
+    end
+end
+
 -- Labels and slider positions of the pet view section.
 function Options.RefreshPetView()
     if not (widgets.startButton and widgets.lockButton and widgets.combatButton) then return end
@@ -244,6 +299,7 @@ function Options.Build()
     widgets.preview = preview
     Options.BuildPetView(frame, -260)
     Options.BuildChallenges(frame, -496)
+    Options.BuildDuels(frame, -566)
     frame:SetScript("OnShow", function() Options.Refresh() end)
     -- the refresh hooks the options window calls (Settings: OnRefresh, older interface options: refresh)
     frame.OnRefresh = function() Options.Refresh() end

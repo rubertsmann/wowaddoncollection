@@ -207,6 +207,18 @@ local function probeRead(func, ...)
 end
 Api.ProbeRead = probeRead
 
+local probeTooltip
+-- An own hidden tooltip for the probe (the game's tooltip stays untouched), or nil when it cannot be made.
+---@return table|nil
+function Api.ProbeTooltip()
+    if not probeTooltip then
+        local ok, tip = pcall(CreateFrame, "GameTooltip", "GuildGamesProbeTip", UIParent, "GameTooltipTemplate")
+        if not ok or not tip then return nil end
+        probeTooltip = tip
+    end
+    return probeTooltip
+end
+
 -- Every read the Endtrap could use on `unit`, for the dungeon probe: a list of { check, status, value }. The protected
 -- range check (CheckInteractDistance) is only called out of combat: in combat the client blocks the addon for it.
 ---@param unit string
@@ -241,6 +253,29 @@ function Api.ProbeUnit(unit, inCombat)
         call("interact4", CheckInteractDistance, unit, 4)
     end
     call("instance", function() return select(2, IsInInstance()) end)
+    -- more reads that might name the creature when the GUID and the name are hidden
+    call("sex", UnitSex, unit)
+    call("family", UnitCreatureFamily, unit)
+    call("powerType", UnitPowerType, unit)
+    call("raidIcon", GetRaidTargetIndex, unit)
+    call("bossMob", rawget(_G, "UnitIsBossMob"), unit)
+    call("instanceName", function() return (GetInstanceInfo()) end)
+    call("instanceID", function() return (select(8, GetInstanceInfo())) end)
+    call("boss1", UnitExists, "boss1")
+    call("boss1Name", UnitName, "boss1")
+    local bossStatus, bossGuid = probeRead(UnitGUID, "boss1")
+    add("boss1Npc", bossStatus, bossStatus == "ok" and type(bossGuid) == "string" and addon.AzeCaught.NpcIDFromGuid(bossGuid) or nil)
+    local tooltipInfo = rawget(_G, "C_TooltipInfo")
+    local getUnitInfo = tooltipInfo and tooltipInfo.GetUnit
+    call("infoGuid", getUnitInfo and function() return getUnitInfo(unit).guid end)
+    call("infoLine1", getUnitInfo and function() return getUnitInfo(unit).lines[1].leftText end)
+    call("infoLine2", getUnitInfo and function() return getUnitInfo(unit).lines[2].leftText end)
+    local tip = Api.ProbeTooltip and Api.ProbeTooltip()
+    if tip then pcall(tip.SetOwner, tip, UIParent, "ANCHOR_NONE"); pcall(tip.SetUnit, tip, unit) end
+    for line = 1, 3 do
+        call("tipLine" .. line, tip and function() return _G["GuildGamesProbeTipTextLeft" .. line]:GetText() end)
+    end
+    if tip then pcall(tip.Hide, tip) end
     return rows
 end
 
@@ -268,6 +303,58 @@ function Api.MapName(mapID)
     local information = read(mapApi and mapApi.GetMapInfo, mapID)
     local name = type(information) == "table" and NotSecret(information.name) or nil
     return type(name) == "string" and name ~= "" and name or nil
+end
+
+-- My position on map `mapID` as fractions (0..1, the map's own coordinates), or nil (instances, hidden, another map).
+---@param mapID integer|nil
+---@return number|nil x
+---@return number|nil y
+function Api.PlayerMapPosition(mapID)
+    local mapApi = rawget(_G, "C_Map")
+    if type(mapID) ~= "number" or not (mapApi and mapApi.GetPlayerMapPosition) then return nil end
+    local ok, position = pcall(mapApi.GetPlayerMapPosition, mapID, "player")
+    if not ok or type(position) ~= "table" then return nil end
+    local okXY, x, y = pcall(function() return position:GetXY() end)
+    x, y = okXY and NotSecret(x) or nil, okXY and NotSecret(y) or nil
+    if type(x) ~= "number" or type(y) ~= "number" or x <= 0 or y <= 0 or x >= 1 or y >= 1 then return nil end
+    return x, y
+end
+
+-- Opens the world map on `mapID` and puts the game's map pin at (x, y) (fractions), tracked on screen where the client
+-- can. Returns whether the pin was set and whether the map opened (each step is tried on its own).
+---@param mapID integer
+---@param x number
+---@param y number
+---@return boolean pinned
+---@return boolean opened
+function Api.ShowOnMap(mapID, x, y)
+    local mapApi, point, superTrack = rawget(_G, "C_Map"), rawget(_G, "UiMapPoint"), rawget(_G, "C_SuperTrack")
+    local pinned = false
+    if mapApi and mapApi.SetUserWaypoint and point and point.CreateFromCoordinates then
+        local allowed = true
+        if mapApi.CanSetUserWaypointOnMap then
+            local okAllowed, answer = pcall(mapApi.CanSetUserWaypointOnMap, mapID)
+            allowed = okAllowed and answer and true or false
+        end
+        if allowed then
+            local okPoint, mapPoint = pcall(point.CreateFromCoordinates, mapID, x, y)
+            pinned = okPoint and mapPoint ~= nil and pcall(mapApi.SetUserWaypoint, mapPoint) or false
+            if pinned and superTrack and superTrack.SetSuperTrackedUserWaypoint then pcall(superTrack.SetSuperTrackedUserWaypoint, true) end
+        end
+    end
+    local opened = false
+    local openMap = rawget(_G, "OpenWorldMap")
+    if type(openMap) == "function" then opened = pcall(openMap, mapID) end
+    if not opened then
+        local frame = rawget(_G, "WorldMapFrame")
+        if type(frame) == "table" and frame.SetMapID then
+            opened = pcall(function()
+                if not frame:IsShown() and rawget(_G, "ToggleWorldMap") then ToggleWorldMap() end
+                frame:SetMapID(mapID)
+            end)
+        end
+    end
+    return pinned, opened
 end
 
 -- The instance type ("party", "raid", "none", ...) for the journal, or nil when the client does not say.
@@ -299,6 +386,43 @@ function Api.NamePlateFor(unit)
     if not (C_NamePlate and C_NamePlate.GetNamePlateForUnit) then return nil end
     local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, unit)
     return ok and NotSecret(plate) or nil
+end
+
+-- True when `unit` (a nameplate token) is my current target.
+---@param unit any
+---@return boolean
+function Api.UnitIsTarget(unit)
+    return type(unit) == "string" and read(UnitIsUnit, unit, "target") and true or false
+end
+
+-- What the client tells about a player unit for the duel button: { isPlayer, name (canonical "Name-Realm"), isMe,
+-- friendly, inCombat, connected, inRange }. Every read is guarded (a secret or missing value is nil). The range read
+-- (CheckInteractDistance, ~28 yd) is only made when `meInCombat` is false: in combat the client blocks it.
+---@param unit string
+---@param meInCombat boolean
+---@return table facts
+function Api.PlayerFacts(unit, meInCombat)
+    local facts = { isPlayer = read(UnitIsPlayer, unit) and true or false }
+    if not facts.isPlayer then return facts end
+    local name, realm = nil, nil
+    if UnitName then
+        local ok, first, second = pcall(UnitName, unit)
+        if ok then name, realm = NotSecret(first), NotSecret(second) end
+    end
+    if type(name) == "string" and name ~= "" then
+        local full = (type(realm) == "string" and realm ~= "") and (name .. "-" .. realm) or name
+        facts.name = addon.Utility.CanonicalName(full)
+    end
+    facts.isMe = read(UnitIsUnit, unit, "player") and true or false
+    facts.friendly = read(UnitIsFriend, "player", unit) and true or false
+    facts.inCombat = read(UnitAffectingCombat, unit) and true or false
+    local connected = read(UnitIsConnected, unit)
+    facts.connected = connected ~= nil and (connected and true or false) or nil
+    if not meInCombat then
+        local inRange = read(CheckInteractDistance, unit, 4)
+        facts.inRange = inRange ~= nil and (inRange and true or false) or nil
+    end
+    return facts
 end
 
 -- The player's target frame (the default UI's TargetFrame), or nil when this client has none.
@@ -492,6 +616,8 @@ function Api.UnitStats(unit)
         power = type(powerType) == "number" and powerType or nil,
         powerMax = (function() local value = first(G.UnitPowerMax, unit) return type(value) == "number" and value or nil end)(),
         sex = (function() local value = first(G.UnitSex, unit) return type(value) == "number" and value or nil end)(),
+        -- the class token (WARRIOR: melee, PALADIN/MAGE: casters), for the creature library only (not stored with the NPC)
+        classBase = (function() local _, token = first(G.UnitClass, unit) return type(token) == "string" and token or nil end)(),
     }
     return stats
 end
@@ -547,6 +673,26 @@ function Api.MovementState()
         if flag(check[1], check[2]) ~= false then return { onFoot = false } end
     end
     return { onFoot = true }
+end
+
+-- The NPC of an open dialog window (unit "npc": gossip, quest, vendor, trainer): npc id, name, level (a hidden "??"
+-- level counts as mine + 10), classification and the map I am on. nil for a player, an object or no dialog.
+---@return DialogNpc|nil
+function Api.DialogNpc()
+    local npc = Api.NpcID("npc")
+    if not npc then return nil end
+    local snapshot = Api.UnitSnapshot("npc")
+    if not snapshot then return nil end
+    local mapApi = rawget(_G, "C_Map")
+    local okMap, map = false, nil
+    if mapApi and mapApi.GetBestMapForUnit then okMap, map = pcall(mapApi.GetBestMapForUnit, "player") end
+    -- its look, through the hidden capture model (Catcher.CaptureDisplay; nil when the client gives none)
+    local okDisplay, display = pcall(addon.Catcher.CaptureDisplay, "npc")
+    map = okMap and NotSecret(map) or 0
+    -- where it stands: my own position on the map (a dialog needs me next to it)
+    local x, y = Api.PlayerMapPosition(type(map) == "number" and map or nil)
+    return addon.NpcDuels.Clean({ npc = npc, name = snapshot.name, level = snapshot.level or Api.PlayerLevel(),
+        classification = snapshot.classification, map = map, display = okDisplay and display or nil, x = x, y = y })
 end
 
 -- The NPC id of a creature or vehicle unit (players, pets and objects: nil).

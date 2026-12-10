@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.5.0 (2026-12-10, protocol 2.4, schema 4, LibGuildSync MINOR 10)
+- New: **Companion duels**: invite a guild member at their name (crossed swords), both pick 1 to 6 companions, then a
+  turn-based fight in its own window (Fight with four moves, Switch, Give up; animated moves with particles; victory
+  or defeat for 5 s). Free, no stats change. Needs the same version on both sides (protocol 2.3, new `DUEL` messages;
+  for a member on another version the button is greyed). Options: duel invites on/off, battle effects full or reduced.
+- New: **Duel items** in the Shop: Healing Draught (20 AzeCoin, heals 35%) and Smelling Salts (40, revives a fainted
+  companion at 25% on the bench), used from the duel's Items menu, at most 3 per fight.
+- New: **Duel abilities** in the engine: 100 abilities over 8 elements and 4 rarities (cooldowns, misses, strengths and
+  weaknesses by creature type, damage and healing over time, stun, sleep, shields, counters, arena fields); a
+  companion fights with 4 moves.
+- New: **Spellbooks** and the AZEcaught tab **Abilities**: a companion's 4 move cards, click one to replace it with a
+  spellbook (compare old and new, then Learn; the old move and the book are gone). 6 weekly goal tasks pay a spellbook
+  (common, rare or epic; the same for everyone that week). The Companion view shows the 4 moves.
+- New: **NPC duels**: a duel button on every NPC dialog window (gossip, quest, vendor, trainer). The NPC fields a
+  team of library creatures seeded by its id, zone and level (the same for everyone); the first win pays XP and AzeCoin
+  once; wins and losses are counted. AZEcaught > Collection > Duels lists every NPC you fought (won : lost, where it
+  stands with a "Show on map" pin, and both teams of the last duel).
+- New: the addon's maintainer can ask every online member's client for the creatures it knows, for the next creature
+  library (protocol 2.4, additive). Answering says so in chat and can be turned off in the options.
+- New: **Creature library** (groundwork for NPC duels): the creatures NPC teams are drawn from, built from real
+  player data; every creature you meet is noted account-wide for the next library.
+- New: **Spellbook shop**: Shop > Spellbooks offers 4 books a day for the whole guild (2 common, 1 rare, 1 epic or, about
+  one day in seven, a legendary with a gold star on the Shop tab), 100 / 300 / 800 / 2000 AzeCoin, each once per day.
+- Fix: the Abilities view no longer says "creature type unknown" for a companion whose creature type is only in the
+  seen list (B019).
+- Changed: weekly task and active run podiums pay 50% more: 90 / 60 / 40 and 225 / 150 / 90 AzeCoin.
+
 ## 1.4.0 (2026-12-08, protocol 2.2, schema 4, LibGuildSync MINOR 10)
 - New: weekly task **Perfect circle** (best-of, 60 / 40 / 25): start it from its row, walk out from the marked spot,
   then walk a loop of at least 25 yards radius around it on foot with a live display of your radius and deviation; the roundest circle of the week

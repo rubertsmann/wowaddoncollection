@@ -1,3 +1,28 @@
+# GuildGames 1.5.0
+
+New: **Companion duels**. Click the crossed swords at a guild member's name to invite them. Both of you pick 1 to
+6 companions, then you fight turn by turn in a battle window: each companion has four moves, and you can switch
+companions or give up. Duels are free and change no stats. Two duel items are in the Shop: a Healing Draught and
+Smelling Salts, which revive a fainted companion (at most 3 items per fight).
+
+Your companions now fight with **abilities**: 100 of them over eight elements, from common to legendary, with
+cooldowns, misses, strengths and weaknesses by creature type, poisons, stuns, shields and more. The new **Abilities**
+tab in AZEcaught shows a companion's four moves; click one to replace it with a spellbook. Six weekly tasks pay a
+spellbook, and Shop > Spellbooks offers four books a day for the whole guild (sometimes a legendary one).
+
+New: **NPC duels**. Talk to any NPC (gossip, quest giver, vendor, trainer) and click the crossed swords beside its
+window to duel it. Every NPC has its own team, the same every time and for everyone. The first win against an NPC pays
+your team XP and AzeCoin, once per NPC. AZEcaught > Collection > Duels lists every NPC you fought, with your wins and
+losses, a "Show on map" button that puts a map pin where it stands, and both teams of your last duel.
+
+Weekly task and active run podiums now pay 50% more. The Abilities view no longer calls some companions "creature type
+unknown".
+
+Your client may answer a short request from the addon's maintainer with the creatures it has met, to grow the creature
+library for NPC teams; it says so in chat, and you can turn it off in the AZEcaught options.
+
+Everyone should update: duels only work between members on this version.
+
 # GuildGames 1.4.0
 
 New weekly task: **Perfect circle**. Press Start on its row in the Challenges panel. After "3, 2, 1, Go!" the spot

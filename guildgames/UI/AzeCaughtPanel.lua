@@ -44,8 +44,8 @@ Panel.InlineIcon = inlineIcon
 local BAR_WIDTH = 210   -- the label is an icon, so the bar takes the room
 
 ---@class AzeCaughtPanelState
----@field view "companion"|"collection"|"arena"|"shop"|"inventory"
----@field section "caught"|"seen" the collection's section
+---@field view "companion"|"abilities"|"collection"|"arena"|"shop"|"inventory"
+---@field section "caught"|"seen"|"duels" the collection's section (duels: the NPCs I fought)
 ---@field previewNpc integer|nil collection preview
 ---@field selectedNpc integer|nil the collection row the switch button acts on
 ---@field guildRow CompanionRow|nil guild preview
@@ -57,10 +57,21 @@ local BAR_WIDTH = 210   -- the label is an icon, so the bar takes the room
 ---@field badgeValues table|nil their values (a rise pulses the badge)
 ---@field guildBadgeOwner string|nil whose stat badges are shown in the guild preview
 Panel.state = { view = "companion", section = "caught" }
+Panel.TAB_WIDTH, Panel.TAB_STEP = 46, 49   -- six tab buttons in the 300 px panel: 4 + 5 * 49 + 46 = 295
+-- the Companion view's row of the 4 duel moves (below the status line)
+Panel.MOVE_ICON, Panel.MOVE_ICON_GAP, Panel.MOVE_ICON_TOP = 20, 6, 340
+---@param index integer
+---@return number left
+function Panel.MoveIconLeft(index)
+    local slots = addon.DuelMoves.SLOTS
+    local width = slots * Panel.MOVE_ICON + (slots - 1) * Panel.MOVE_ICON_GAP
+    return math.floor((300 - width) / 2) + (index - 1) * (Panel.MOVE_ICON + Panel.MOVE_ICON_GAP)
+end
 -- the tabs, in this order, and their icons
-Panel.VIEWS = { "companion", "collection", "arena", "shop", "inventory" }
+Panel.VIEWS = { "companion", "abilities", "collection", "arena", "shop", "inventory" }
 local VIEW_ICONS = {
     companion = "Interface\\Icons\\Ability_Hunter_BeastTaming",
+    abilities = "Interface\\Icons\\INV_Misc_Book_11",
     collection = "Interface\\Icons\\INV_Misc_Book_09",
     arena = "Interface\\Icons\\Ability_DualWield",
     shop = "Interface\\Icons\\INV_Misc_Coin_02",
@@ -82,7 +93,7 @@ end
 ---@param view any
 ---@return string
 function Panel.RestorableView(view)
-    if view == "collection" or view == "guild" or view == "shop" or view == "inventory" then return view end
+    if view == "abilities" or view == "collection" or view == "guild" or view == "shop" or view == "inventory" then return view end
     return "companion"
 end
 
@@ -212,7 +223,7 @@ end
 
 ------------------------------------------------------------------ views
 
----@param view "companion"|"collection"|"guild"|"arena"|"shop"|"inventory" "guild": the arena's Guild page
+---@param view "companion"|"abilities"|"collection"|"guild"|"arena"|"shop"|"inventory" "guild": the arena's Guild page
 function Panel.SelectView(view)
     if Panel.ViewLocked(view) then view = "companion" else settings().caughtView = view end
     if view == "guild" then   -- the guild list lives in the arena
@@ -221,6 +232,7 @@ function Panel.SelectView(view)
         if addon.ArenaView.widgets.panel then addon.ArenaView.SelectPage("guild") end
     end
     Panel.state.view = view
+    if view == "shop" then addon.BookShop.MarkSeen(addon.Utility.Now()) end
     for key, frame in pairs(widgets.views or {}) do frame:SetShown(key == view) end
     Panel.UpdateViewButtons()
     AzeCaught.Journal("DEBUG", "ui.view", "a view was selected", { view = view })
@@ -241,6 +253,14 @@ function Panel.UpdateViewButtons()
         end
         button.lockedText = locked and Text["Catch a companion first: your next catch becomes it."] or nil
     end
+    if widgets.shopStar then widgets.shopStar:SetShown(addon.BookShop.LegendaryUnseen(addon.Utility.Now())) end
+end
+
+-- Makes a tab button glow a few times (Abilities after a spellbook was bought).
+---@param view string
+function Panel.GlowView(view)
+    local button = widgets.viewButtons and widgets.viewButtons[view]
+    if button and button.glow then addon.Animate.Glow(button.glow, 3) end
 end
 
 -- A companion was chosen or lost: the locks change, and a locked tab that is open goes back to the companion.
@@ -608,6 +628,30 @@ local function buildCompanionView(panel)
     addon.ArenaView.BuildFighterBlock(panel, -42, -276, Panel.ShowStatus)
     widgets.statusText = Widgets.CreateFontString(panel, "GameFontHighlightSmall", "CENTER")
     widgets.statusText:SetPoint("TOP", 0, -322); widgets.statusText:SetWidth(290)
+    -- the companion's 4 duel moves: icons with the move in the tooltip; a click opens the Abilities view
+    widgets.moveIcons = {}
+    for index = 1, addon.DuelMoves.SLOTS do
+        local button = CreateFrame("Button", nil, panel)
+        button:SetSize(Panel.MOVE_ICON, Panel.MOVE_ICON)
+        button:SetPoint("TOPLEFT", Panel.MoveIconLeft(index), -Panel.MOVE_ICON_TOP)
+        button.icon = button:CreateTexture(nil, "ARTWORK"); button.icon:SetAllPoints()
+        pcall(button.icon.SetTexCoord, button.icon, 0.08, 0.92, 0.08, 0.92)
+        button:SetScript("OnClick", function() Panel.SelectView("abilities") end)
+        button:SetScript("OnEnter", function(self)
+            local entry = self.moveID and addon.DuelMoves.MOVES[self.moveID]
+            if not (entry and GameTooltip) then return end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            local rarity = entry.rarity and addon.DuelAbilities.RARITIES[entry.rarity]
+            local color = rarity and rarity.color or { 1, 0.82, 0 }
+            GameTooltip:SetText(entry.name, color[1], color[2], color[3])
+            GameTooltip:AddLine(entry.description, 1, 1, 1, true)
+            GameTooltip:AddLine(addon.Model.DuelMoveStats(entry), 0.7, 0.7, 0.7, true)
+            GameTooltip:AddLine(Text["Click: Abilities"], 0.5, 0.8, 1)
+            GameTooltip:Show()
+        end)
+        button:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        widgets.moveIcons[index] = button
+    end
     widgets.emptyCompanion = Widgets.CreateFontString(panel, "GameFontDisable", "CENTER")
     widgets.emptyCompanion:SetPoint("TOP", 0, -90); widgets.emptyCompanion:SetWidth(270)
     widgets.emptyCompanion:SetText(Text["No companion yet. Bring an enemy below 35% health, throw the rope (icon on its nameplate, key binding or /gg catch) and kill it within 3 seconds. Then pick it in the collection."])
@@ -625,6 +669,10 @@ local function createCollectionRow(list)
     row:SetScript("OnEnter", function(self)
         self.hover:Show()
         if self.entry then Panel.state.previewNpc, Panel.state.previewUid = self.entry.npc, self.entry.uid; Panel.RefreshPreview() end
+        if self.entry and self.entry.duelRow and GameTooltip then
+            Panel.ShowDuelRowTooltip(self, self.entry)
+            return
+        end
         local companion = self.entry and AzeCaught.Companion(self.entry.uid)
         if companion and GameTooltip then
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -641,6 +689,13 @@ end
 ---@param row table
 ---@param entry CollectionRow
 local function fillCollectionRow(row, entry)
+    if entry.duelRow then   -- an NPC I fought: name in its rarity colour, won (green) / lost (red)
+        row.active:SetShown(false)
+        row.selected:SetShown(entry.npc == Panel.state.selectedNpc)
+        addon.UI.Widgets.FitText(row.name, "|cff" .. (RARITY_COLOR[entry.cls] or "ffffff") .. addon.Utility.Escape(entry.name) .. "|r", 0.85)
+        row.info:SetText(("|cff66ff66%d|r |cffaaaaaa:|r |cffff6060%d|r"):format(entry.won, entry.lost))
+        return
+    end
     row.active:SetShown(entry.active)
     row.selected:SetShown(entry.uid and entry.uid == Panel.state.selectedUid or (not entry.uid and entry.npc == Panel.state.selectedNpc))
     local color = entry.caught > 0 and (RARITY_COLOR[entry.cls] or "ffffff") or "777777"
@@ -657,7 +712,7 @@ end
 -- "caught" (the roster: one row per companion) or "seen" (every enemy fought, with its highest level)
 ---@param section "caught"|"seen"
 function Panel.SelectSection(section)
-    Panel.state.section = section == "seen" and "seen" or "caught"
+    Panel.state.section = (section == "seen" or section == "duels") and section or "caught"
     settings().caughtSection = Panel.state.section
     for key, button in pairs(widgets.sectionButtons or {}) do
         button:SetEnabled(key ~= Panel.state.section)
@@ -669,7 +724,7 @@ end
 -- Switch: a resting roster companion is selected. Release: any roster companion is selected.
 local function refreshSwitchButton()
     if not widgets.switchButton then return end
-    local companion = Panel.state.section ~= "seen" and AzeCaught.Companion(Panel.state.selectedUid) or nil
+    local companion = Panel.state.section == "caught" and AzeCaught.Companion(Panel.state.selectedUid) or nil
     widgets.switchButton:SetEnabled(companion ~= nil and companion ~= AzeCaught.Active())
     widgets.releaseButton:SetEnabled(companion ~= nil)
     Panel.RefreshRosterRename(companion)
@@ -732,7 +787,8 @@ end
 function Panel.SelectRow(npcID, uid)
     Panel.state.selectedNpc, Panel.state.selectedUid, Panel.state.previewNpc, Panel.state.previewUid = npcID, uid, npcID, uid
     local entry = AzeCaught.State().collection[npcID]
-    widgets.collectionStatus:SetText(not uid and entry and (entry.caught or 0) < 1 and Text["Only caught NPCs can be your companion."] or "")
+    local refused = Panel.state.section ~= "duels" and not uid and entry and (entry.caught or 0) < 1
+    widgets.collectionStatus:SetText(refused and Text["Only caught NPCs can be your companion."] or "")
     if widgets.collectionList then widgets.collectionList:Refresh() end
     Panel.RefreshPreview()
     refreshSwitchButton()
@@ -806,14 +862,173 @@ local function buildConfirmDialog(panel)
     widgets.confirmDialog = dialog
 end
 
+-- the collection's sections (caught companions, every NPC seen, the NPCs I dueled) and their switch buttons' width
+Panel.COLLECTION_SECTIONS = { "caught", "seen", "duels" }
+Panel.SECTION_WIDTH = 94
+
+-- Where a Duels row's NPC stands: "Zone (45.2, 61.8)", or nil when not known (fought before locations were kept).
+---@param row table
+---@return string|nil
+function Panel.DuelRowPlace(row)
+    if not (row.map and row.x and row.y) then return nil end
+    return ("%s (%.1f, %.1f)"):format(addon.Utility.Escape(addon.Api.MapName(row.map) or ("#" .. row.map)), row.x * 100, row.y * 100)
+end
+
+-- Opens the world map at the selected Duels row's NPC with the game's map pin on it; one chat line either way.
+function Panel.ShowSelectedOnMap()
+    local row = Panel.SelectedDuelRow()
+    local place = row and Panel.DuelRowPlace(row)
+    if not place then addon.Print(Text["Where this NPC stands is not known yet: talk to it once."]) return end
+    local pinned = addon.Api.ShowOnMap(row.map, row.x, row.y)
+    addon.Print(Format(pinned and Text["Map pin set: {name} at {place}."] or Text["{name} stands at {place}."],
+        { name = addon.Utility.Escape(row.name), place = place }))
+end
+
+-- the teams dialog: one row per creature (name, level, type, 4 ability icons), its team on top, mine below
+-- (below the tab bar and the section buttons, so the menu stays visible and free)
+Panel.TEAM_ROW_HEIGHT = 16
+Panel.TEAM_MOVE_ICON = 14
+Panel.TEAMS_TOP = -46   -- where the list starts: under the section buttons
+Panel.TEAMS_HEADER = 40   -- title and "when"
+Panel.TEAMS_BOX_WIDTH = 292
+
+-- The selected Duels row (or nil).
+---@return table|nil
+function Panel.SelectedDuelRow()
+    for _, item in ipairs(addon.NpcDuels.Fought(addon.CreatureLibrary.clientLocale)) do
+        if item.npc == Panel.state.selectedNpc then return item end
+    end
+    return nil
+end
+
+---@param parent table
+---@return table row
+local function createTeamRow(parent)
+    local Widgets = addon.UI.Widgets
+    local row = CreateFrame("Frame", nil, parent)
+    row:SetSize(Panel.TEAMS_BOX_WIDTH - 16, Panel.TEAM_ROW_HEIGHT)
+    row.name = Widgets.CreateFontString(row, "GameFontHighlightSmall", "LEFT")
+    row.name:SetPoint("LEFT", 0, 0); row.name:SetWidth(Panel.TEAMS_BOX_WIDTH - 16 - 4 * (Panel.TEAM_MOVE_ICON + 2) - 6)
+    row.moves = {}
+    for index = 1, 4 do
+        local slot = CreateFrame("Frame", nil, row)
+        slot:SetSize(Panel.TEAM_MOVE_ICON, Panel.TEAM_MOVE_ICON)
+        slot:SetPoint("RIGHT", -(4 - index) * (Panel.TEAM_MOVE_ICON + 2), 0)
+        slot.icon = slot:CreateTexture(nil, "ARTWORK"); slot.icon:SetAllPoints()
+        slot:EnableMouse(true)
+        slot:SetScript("OnEnter", function(self)
+            local ability = self.id and addon.DuelAbilities.Get(self.id)
+            if not (ability and GameTooltip) then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(ability.name, 1, 0.82, 0)
+            GameTooltip:Show()
+        end)
+        slot:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        row.moves[index] = slot
+    end
+    return row
+end
+
+---@param row table
+---@param fighter NpcDuelFighter|nil
+local function fillTeamRow(row, fighter)
+    row:SetShown(fighter ~= nil)
+    if not fighter then return end
+    local DuelAbilities = addon.DuelAbilities
+    local typeKey = DuelAbilities.TypeName(fighter.ty)
+    local color = fighter.ko and "888888" or "ffffff"
+    addon.UI.Widgets.FitText(row.name, ("|cff%s%s|r |cffffd060%d|r |cffaaaaaa%s|r%s"):format(color, addon.Utility.Escape(fighter.n), fighter.l,
+        typeKey and DuelAbilities.TYPE_TEXTS[typeKey] or "", fighter.ko and (" |cffff6060" .. Text["out"] .. "|r") or ""), 0.8)
+    for index, slot in ipairs(row.moves) do
+        local ability = DuelAbilities.Get(fighter.mv[index])
+        slot.id = ability and ability.id or nil
+        slot:SetShown(ability ~= nil)
+        if ability then
+            slot.icon:SetTexture(ability.icon)
+            slot.icon:SetDesaturated(fighter.ko and true or false)
+        end
+    end
+end
+
+-- Opens the teams dialog for the selected Duels row: its team and mine from the last duel.
+function Panel.ShowSelectedTeams()
+    local row = Panel.SelectedDuelRow()
+    local last = row and addon.NpcDuels.LastTeams(row.npc)
+    if not last then addon.Print(Text["No team kept yet: fight this NPC once more."]) return end
+    local dialog = widgets.teamsDialog
+    local name = addon.Utility.Escape(row.name)
+    dialog.title:SetText(Format(last.r == "w" and Text["Last duel against {name}: won"] or Text["Last duel against {name}: lost"], { name = name }))
+    dialog.when:SetText(last.t and Format(Text["Last duel {ago}"], { ago = addon.UI.Widgets.TimeAgo(last.t) }) or "")
+    dialog.theirHeader:SetText(Format(Text["Team of {name}"], { name = name }))
+    for index, teamRow in ipairs(dialog.theirRows) do fillTeamRow(teamRow, last.b[index]) end
+    for index, teamRow in ipairs(dialog.myRows) do fillTeamRow(teamRow, last.a[index]) end
+    dialog:Show()
+end
+
+---@param panel table
+local function buildTeamsDialog(panel)
+    local Widgets = addon.UI.Widgets
+    local limit = addon.Duel.TEAM_LIMIT
+    local sectionHeight = 16 + limit * Panel.TEAM_ROW_HEIGHT
+    Panel.TEAMS_BOX_HEIGHT = Panel.TEAMS_HEADER + 2 * sectionHeight + 8 + 6
+    local dialog = CreateFrame("Frame", nil, panel)
+    dialog:SetPoint("TOPLEFT", 0, Panel.TEAMS_TOP); dialog:SetPoint("BOTTOMRIGHT", 0, 0)
+    dialog:SetFrameLevel(panel:GetFrameLevel() + 40); dialog:EnableMouse(true); dialog:Hide()
+    local dim = dialog:CreateTexture(nil, "BACKGROUND"); dim:SetAllPoints(); dim:SetColorTexture(0, 0, 0, 0.6)
+    local box = CreateFrame("Frame", nil, dialog)
+    box:SetSize(Panel.TEAMS_BOX_WIDTH, Panel.TEAMS_BOX_HEIGHT); box:SetPoint("TOP", 0, 0)
+    local plate = box:CreateTexture(nil, "BORDER"); plate:SetAllPoints(); plate:SetColorTexture(0.08, 0.08, 0.1, 0.96)
+    local line = box:CreateTexture(nil, "ARTWORK"); line:SetHeight(2); line:SetPoint("TOPLEFT"); line:SetPoint("TOPRIGHT")
+    line:SetColorTexture(1, 0.82, 0.2, 0.8)
+    local close = Widgets.CreateIconButton(box, "decline", 18, Text["Close"], function() dialog:Hide() end)
+    close:SetPoint("TOPRIGHT", -4, -6)
+    dialog.title = Widgets.CreateFontString(box, "GameFontNormal", "LEFT")
+    dialog.title:SetPoint("TOPLEFT", 8, -8); dialog.title:SetWidth(Panel.TEAMS_BOX_WIDTH - 40)
+    dialog.when = Widgets.CreateFontString(box, "GameFontDisableSmall", "LEFT")
+    dialog.when:SetPoint("TOPLEFT", 8, -26); dialog.when:SetWidth(Panel.TEAMS_BOX_WIDTH - 40)
+    local function section(header, top)
+        header:SetPoint("TOPLEFT", 8, top); header:SetWidth(Panel.TEAMS_BOX_WIDTH - 16)
+        local rows = {}
+        for index = 1, limit do
+            rows[index] = createTeamRow(box)
+            rows[index]:SetPoint("TOPLEFT", 8, top - 16 - (index - 1) * Panel.TEAM_ROW_HEIGHT)
+        end
+        return rows
+    end
+    dialog.theirHeader = Widgets.CreateFontString(box, "GameFontHighlight", "LEFT")
+    dialog.theirRows = section(dialog.theirHeader, -Panel.TEAMS_HEADER)
+    local myTop = -Panel.TEAMS_HEADER - sectionHeight - 8
+    local myHeader = Widgets.CreateFontString(box, "GameFontHighlight", "LEFT")
+    myHeader:SetText(Text["Your team"])
+    dialog.myRows = section(myHeader, myTop)
+    dialog:SetScript("OnHide", function() if GameTooltip then GameTooltip:Hide() end end)
+    widgets.teamsDialog = dialog
+end
+
+-- The tooltip of a Duels row: the NPC, my record against it, whether its one-time reward is taken.
+---@param owner table
+---@param row table
+function Panel.ShowDuelRowTooltip(owner, row)
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:SetText(addon.Utility.Escape(row.name), 1, 0.82, 0)
+    GameTooltip:AddLine(Format(Text["Met {found} times, won {won}, lost {lost}"], { found = row.found, won = row.won, lost = row.lost }), 1, 1, 1)
+    if row.at then GameTooltip:AddLine(Format(Text["Last duel {ago}"], { ago = addon.UI.Widgets.TimeAgo(row.at) }), 0.7, 0.7, 0.7) end
+    local place = Panel.DuelRowPlace(row)
+    GameTooltip:AddLine(place and Format(Text["Found at {place}"], { place = place }) or Text["Where this NPC stands is not known yet: talk to it once."],
+        0.6, 0.8, 1, true)
+    GameTooltip:AddLine(row.rewarded and Text["Reward taken: further wins count, but pay nothing."]
+        or Text["Not beaten yet: the first win pays XP and AzeCoin."], row.rewarded and 0.6 or 0.4, row.rewarded and 0.6 or 1, row.rewarded and 0.6 or 0.4, true)
+    GameTooltip:Show()
+end
+
 ---@param panel table
 local function buildCollectionView(panel)
     local Widgets = addon.UI.Widgets
     widgets.sectionButtons = {}
-    for index, section in ipairs({ "caught", "seen" }) do
+    for index, section in ipairs(Panel.COLLECTION_SECTIONS) do
         local key = section
-        local button = Widgets.CreateButton(panel, "", 140, 18, function() Panel.SelectSection(key) end)
-        button:SetPoint("TOPLEFT", 4 + (index - 1) * 146, -24)
+        local button = Widgets.CreateButton(panel, "", Panel.SECTION_WIDTH, 18, function() Panel.SelectSection(key) end)
+        button:SetPoint("TOPLEFT", 4 + (index - 1) * (Panel.SECTION_WIDTH + 4), -24)
         widgets.sectionButtons[section] = button
     end
     widgets.collectionList = Widgets.CreateScrollList(panel, 190, Widgets.ROW_HEIGHT * 11, createCollectionRow, fillCollectionRow)
@@ -838,6 +1053,16 @@ local function buildCollectionView(panel)
     widgets.releaseButton = Widgets.CreateButton(panel, Text["Release"], 104, 18, function() Panel.RequestRelease() end)
     widgets.releaseButton:SetPoint("TOP", widgets.switchButton, "BOTTOM", 0, -3)
     widgets.releaseButton:SetEnabled(false)
+    -- the Duels section's button in the switch button's slot: the selected NPC on the world map, with a map pin
+    widgets.mapButton = Widgets.CreateButton(panel, Text["Show on map"], 104, 22, function() Panel.ShowSelectedOnMap() end)
+    widgets.mapButton:SetPoint("TOPRIGHT", widgets.switchButton, "TOPRIGHT", 0, 0)
+    widgets.mapButton:SetEnabled(false)
+    widgets.mapButton:Hide()
+    -- below it, in the Release slot: both teams of the last duel against the selected NPC
+    widgets.teamsButton = Widgets.CreateButton(panel, Text["Duel teams"], 104, 18, function() Panel.ShowSelectedTeams() end)
+    widgets.teamsButton:SetPoint("TOPRIGHT", widgets.releaseButton, "TOPRIGHT", 0, 0)
+    widgets.teamsButton:SetEnabled(false)
+    widgets.teamsButton:Hide()
     local editor = CreateFrame("Frame", nil, panel)
     editor:SetSize(190, 18); editor:SetPoint("TOPRIGHT", widgets.renameRowButton, "TOPRIGHT", 0, 0)
     local no = Widgets.CreateIconButton(editor, "decline", 18, Text["Cancel"], function() Panel.CancelRosterRename() end)
@@ -858,6 +1083,7 @@ local function buildCollectionView(panel)
     hint:SetPoint("TOP", 0, -342); hint:SetWidth(290)
     hint:SetText(Text["Every catch is its own companion: select one, then Make companion. Resting ones wait with frozen needs."])
     buildConfirmDialog(panel)
+    buildTeamsDialog(panel)
 end
 
 ---@param list table
@@ -1095,21 +1321,30 @@ function Panel.Build(panel)
     widgets.panel = panel
     widgets.views, widgets.viewButtons = {}, {}
     -- the guild list is a page of the arena
-    local labels = { companion = Text["Companion"], collection = Text["Collection"], arena = Text["Arena"], shop = Text["Shop"],
-        inventory = Text["Inventory"] }
+    local labels = { companion = Text["Companion"], abilities = Text["Abilities"], collection = Text["Collection"],
+        arena = Text["Arena"], shop = Text["Shop"], inventory = Text["Inventory"] }
     for index, view in ipairs(Panel.VIEWS) do
         local key = view
         local frame = CreateFrame("Frame", nil, panel)
         frame:SetPoint("TOPLEFT", 0, 0); frame:SetPoint("BOTTOMRIGHT", 0, 0)
         widgets.views[view] = frame
-        -- an icon per tab (five text labels do not fit), the name on hover
-        local button = Widgets.CreateButton(panel, "", 56, 20, function() Panel.SelectView(key) end)
-        button:SetPoint("TOPLEFT", 4 + (index - 1) * 59, -1)
+        -- an icon per tab (six text labels do not fit), the name on hover
+        local button = Widgets.CreateButton(panel, "", Panel.TAB_WIDTH, 20, function() Panel.SelectView(key) end)
+        button:SetPoint("TOPLEFT", 4 + (index - 1) * Panel.TAB_STEP, -1)
         local icon = button:CreateTexture(nil, "ARTWORK")
         icon:SetSize(16, 16); icon:SetPoint("CENTER", 0, 1); icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         addon.UIHelpers.SetTextureOr(icon, VIEW_ICONS[view], { 1, 0.82, 0.2 })
         button.icon = icon
         button.tooltip = labels[view]
+        button.glow = button:CreateTexture(nil, "OVERLAY")
+        button.glow:SetPoint("TOPLEFT", -4, 4); button.glow:SetPoint("BOTTOMRIGHT", 4, -4)
+        button.glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border"); button.glow:SetBlendMode("ADD"); button.glow:Hide()
+        if view == "shop" then   -- a legendary spellbook today, until the Shop is opened
+            widgets.shopStar = button:CreateTexture(nil, "OVERLAY")
+            widgets.shopStar:SetSize(12, 12); widgets.shopStar:SetPoint("TOPRIGHT", 3, 3)
+            addon.UIHelpers.SetTextureOr(widgets.shopStar, addon.BookShopView.STAR_ICON, { 1, 0.82, 0.2 })
+            widgets.shopStar:Hide()
+        end
         button:HookScript("OnEnter", function(self)
             if not GameTooltip then return end
             GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
@@ -1121,6 +1356,7 @@ function Panel.Build(panel)
         widgets.viewButtons[view] = button
     end
     buildCompanionView(widgets.views.companion)
+    addon.AbilitiesView.Build(widgets.views.abilities)
     buildCollectionView(widgets.views.collection)
     addon.ArenaView.Build(widgets.views.arena)
     buildGuildView(addon.ArenaView.widgets.guildPage)
@@ -1137,6 +1373,9 @@ function Panel.Build(panel)
             addon.Log.Protected("caught.ui", "refreshing the companion failed", Panel.RefreshCompanion)
             addon.Log.Protected("caught.ui", "an idle emote failed", widgets.modelView.Tick)
         end
+        if Panel.state.view == "shop" and addon.ShopView.section == "books" then
+            addon.Log.Protected("caught.ui", "the spellbook clock failed", addon.BookShopView.RefreshCountdown)
+        end
         if Panel.state.view == "arena" and addon.ArenaView.state.page ~= "guild" then
             addon.Log.Protected("caught.ui", "refreshing the arena failed", addon.ArenaView.Refresh)
         end
@@ -1145,7 +1384,8 @@ function Panel.Build(panel)
         Panel.Refresh()
         widgets.modelView.Reload("shown")   -- the model resets on show
     end)
-    Panel.state.section = settings().caughtSection == "seen" and "seen" or "caught"
+    local stored = settings().caughtSection
+    Panel.state.section = (stored == "seen" or stored == "duels") and stored or "caught"
     local view = settings().caughtView
     Panel.SelectView(Panel.RestorableView(view))
     Panel.SelectSection(Panel.state.section)
@@ -1216,6 +1456,13 @@ function Panel.RefreshCompanion()
     end
     widgets.nameButton:SetShown(hasCompanion and not widgets.renameBox:IsShown())
     for _, bar in pairs(widgets.bars) do bar:SetShown(hasCompanion) end
+    local moves = hasCompanion and addon.DuelAbilities.MovesOf(companion) or {}
+    for index, button in ipairs(widgets.moveIcons) do
+        local entry = addon.DuelMoves.MOVES[moves[index] or ""]
+        button.moveID = entry and entry.id
+        button:SetShown(entry ~= nil)
+        if entry then addon.UIHelpers.SetTextureOr(button.icon, entry.icon, { 0.6, 0.6, 0.6 }) end
+    end
     Panel.RefreshCareButtons()
     addon.ArenaView.RefreshFighter()
     widgets.modelView.Show(companion)
@@ -1345,6 +1592,22 @@ function Panel.ShowHistoryBadges(npcID, entry)
 end
 
 function Panel.RefreshPreview()
+    if Panel.state.section == "duels" then   -- an NPC I fought: its look from the library, name, level, record
+        local row
+        for _, item in ipairs(addon.NpcDuels.Fought(addon.CreatureLibrary.clientLocale)) do
+            if item.npc == Panel.state.previewNpc then row = item end
+        end
+        Panel.ShowHistoryBadges(nil, nil)
+        if not row then widgets.previewView.Show(nil) widgets.previewText:SetText("") return end
+        widgets.previewView.Show({ npc = row.npc, disp = row.disp })
+        widgets.previewText:SetText(("%s\n%s %d · |cff66ff66%d|r : |cffff6060%d|r"):format(addon.Utility.Escape(addon.Utility.ShortText(row.name, 20)),
+            Text["Level"], row.lvl, row.won, row.lost))
+        if widgets.mapButton then widgets.mapButton:SetEnabled(row.npc == Panel.state.selectedNpc and row.map ~= nil) end
+        if widgets.teamsButton then
+            widgets.teamsButton:SetEnabled(row.npc == Panel.state.selectedNpc and addon.NpcDuels.LastTeams(row.npc) ~= nil)
+        end
+        return
+    end
     local entry = Panel.state.previewNpc and AzeCaught.State().collection[Panel.state.previewNpc]
     if not entry then
         widgets.previewView.Show(nil) widgets.previewText:SetText("")
@@ -1403,6 +1666,8 @@ function Panel.RefreshView()
     local view = Panel.state.view
     if view == "companion" then
         Panel.RefreshCompanion()
+    elseif view == "abilities" then
+        addon.AbilitiesView.Refresh()
     elseif view == "arena" then
         addon.ArenaView.Refresh()
     elseif view == "shop" or view == "inventory" then
@@ -1414,6 +1679,16 @@ function Panel.RefreshView()
         sections.caught = addon.Model.BuildRosterRows(AzeCaught.Roster(), caught.collection, active)
         widgets.sectionButtons.caught:SetLabel(Format(Text["Caught ({n})"], { n = #sections.caught }))
         widgets.sectionButtons.seen:SetLabel(Format(Text["Seen {n}"], { n = #sections.seen }))
+        sections.duels = addon.NpcDuels.Fought(addon.CreatureLibrary.clientLocale)
+        for _, row in ipairs(sections.duels) do row.duelRow = true end
+        widgets.sectionButtons.duels:SetLabel(Format(Text["Duels {n}"], { n = #sections.duels }))
+        -- each section shows only its own actions: Caught the companion buttons (Rename, Make companion, Release),
+        -- Duels "Show on map", Seen none
+        local section = Panel.state.section
+        widgets.switchButton:SetShown(section == "caught"); widgets.releaseButton:SetShown(section == "caught")
+        widgets.mapButton:SetShown(section == "duels"); widgets.teamsButton:SetShown(section == "duels")
+        if section ~= "duels" then widgets.teamsDialog:Hide() end
+        if section ~= "caught" then widgets.renameRowButton:Hide() end
         local rows = sections[Panel.state.section] or sections.caught
         widgets.collectionList:SetData(rows)
         if not Panel.state.previewNpc and rows[1] then Panel.state.previewNpc, Panel.state.previewUid = rows[1].npc, rows[1].uid end

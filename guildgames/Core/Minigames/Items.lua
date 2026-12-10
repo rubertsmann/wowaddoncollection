@@ -26,7 +26,9 @@ Items.GROUPS = {
     { id = "charms", name = Text["Charms"] },
     { id = "care", name = Text["Care"] },
     { id = "arena", name = Text["Arena"] },
+    { id = "duel", name = Text["Duel items"] },
     { id = "games", name = Text["Games"] },
+    { id = "spellbooks", name = Text["Spellbooks"] },
 }
 
 -- trap tiers: a trap catches NPCs whose classification rank is at most its tier's rank
@@ -36,7 +38,9 @@ Items.CLASS_RANK = { normal = 1, elite = 2, rare = 3, rareelite = 3, worldboss =
 ---@class ItemDefinition
 ---@field id string stable, stored in SavedVariables
 ---@field group string Items.GROUPS id
----@field kind "booster"|"trap"|"charm"|"care"|"arenaBuff"|"runner"|"survivor" Items.EFFECTS key
+---@field kind "booster"|"trap"|"charm"|"care"|"arenaBuff"|"runner"|"survivor"|"battle"|"spellbook" Items.EFFECTS key
+-- (battle: used from a companion duel's Items menu; its duel effect is DuelMoves.ITEMS[id]; spellbook: teaches its
+-- ability in the Abilities view, generated from DuelAbilities by Items.RegisterBook)
 ---@field price integer base units (whole AzeCoin)
 ---@field icon string texture path
 ---@field name string display text
@@ -54,6 +58,8 @@ Items.CLASS_RANK = { normal = 1, elite = 2, rare = 3, rareelite = 3, worldboss =
 ---@field factor? number arenaBuff: the stat multiplier
 ---@field fights? integer arenaBuff: fights it lasts
 ---@field run? "shield"|"start" runner: what it does to the next run
+---@field ability? string spellbook: the DuelAbilities id it teaches
+---@field unlisted? true not in the Shop list (spellbooks: weekly task rewards and the book shop)
 
 ---@type ItemDefinition[]
 Items.CATALOG = {
@@ -103,6 +109,12 @@ Items.CATALOG = {
     { id = "swiftTonic", group = "arena", kind = "arenaBuff", stat = "spd", factor = 1.25, fights = 1, price = 25 * COIN,
       icon = "Interface\\Icons\\INV_Potion_95", name = Text["Swift Tonic"],
       effect = Text["Speed +25% for your next arena fight: it nearly always acts first."] },
+    { id = "healingDraught", group = "duel", kind = "battle", price = 20 * COIN,
+      icon = "Interface\\Icons\\INV_Potion_54", name = Text["Healing Draught"],
+      effect = Text["In a companion duel: heals your active companion by 35% of its health. Uses your turn."] },
+    { id = "smellingSalts", group = "duel", kind = "battle", price = 40 * COIN,
+      icon = "Interface\\Icons\\INV_Misc_Dust_02", name = Text["Smelling Salts"],
+      effect = Text["In a companion duel: a fainted companion of your team gets up with 25% of its health and waits on the bench. Uses your turn."] },
     { id = "dashShield", group = "games", kind = "runner", run = "shield", price = 3 * COIN,
       icon = "Interface\\Icons\\INV_Shield_06", name = Text["Dash Shield"],
       effect = Text["Your next Companion Dash run survives one hit."] },
@@ -126,6 +138,23 @@ for _, item in ipairs(Items.CATALOG) do byID[item.id] = item end
 ---@param id any
 ---@return ItemDefinition|nil
 function Items.Get(id) return byID[id] end
+
+-- The spellbook item id of an ability ("flameLash" -> "tomeFlameLash").
+---@param abilityID string
+---@return string
+function Items.BookID(abilityID) return "tome" .. abilityID:sub(1, 1):upper() .. abilityID:sub(2) end
+
+-- Adds the spellbook of an ability to the catalog (DuelAbilities calls it for each ability when it loads).
+---@param ability DuelAbility
+function Items.RegisterBook(ability)
+    local id = Items.BookID(ability.id)
+    assert(not byID[id] and #id <= Items.MAXIMUM_ID_BYTES, "spellbook id taken or too long: " .. id)
+    local item = { id = id, group = "spellbooks", kind = "spellbook", ability = ability.id, unlisted = true,
+        price = addon.DuelAbilities.RARITIES[ability.rarity].bookPrice * COIN, icon = ability.icon,
+        name = addon.Locale.Format(Text["Tome: {name}"], { name = ability.name }), effect = ability.description }
+    Items.CATALOG[#Items.CATALOG + 1] = item
+    byID[id] = item
+end
 
 -- The item's effect line with its numbers filled in.
 ---@param item ItemDefinition
@@ -162,7 +191,7 @@ function Items.Owned(group)
     return owned
 end
 
--- Why `id` cannot be bought now, or nil: "unknown", "readonly", "stack", "funds".
+-- Why `id` cannot be bought now, or nil: "unknown", "readonly", "unlisted", "stack", "funds".
 ---@param id string
 ---@param myName string|nil
 ---@return string|nil
@@ -170,6 +199,7 @@ function Items.BuyRefusal(id, myName)
     local item = byID[id]
     if not item then return "unknown" end
     if addon.Store.db.readonly then return "readonly" end
+    if item.unlisted then return "unlisted" end
     if Items.Count(id) >= (item.stack or Items.MAXIMUM_STACK) then return "stack" end
     if item.price > addon.Wallet.Balance(myName) then return "funds" end
     return nil
@@ -356,6 +386,23 @@ function Items.ClaimGift(id)
     return inventory[id]
 end
 
+-- Gives one `id` as a reward (a weekly task's spellbook): the count goes up, at most to the item's stack. Returns the
+-- new count, or nil when it is unknown, the data is read-only or the stack is full.
+---@param id string
+---@param why string journal reason ("challenge")
+---@return integer|nil
+function Items.Give(id, why)
+    local item = byID[id]
+    if not item or addon.Store.db.readonly or Items.Count(id) >= (item.stack or Items.MAXIMUM_STACK) then
+        addon.AzeCaught.Journal("WARNING", "item.give", "a reward item was not given", { item = tostring(id), why = why })
+        return nil
+    end
+    local inventory = Items.Inventory()
+    inventory[id] = Items.Count(id) + 1
+    addon.AzeCaught.Journal("INFORMATION", "item.give", "a reward item was given", { item = id, count = inventory[id], why = why })
+    return inventory[id]
+end
+
 ---@class ItemUseContext
 ---@field myName string|nil
 ---@field now integer server time
@@ -363,6 +410,9 @@ end
 ---@field target? ThrowTarget the unit a trap is used on
 ---@field runStart? boolean a Companion Dash run starts (runner items)
 ---@field survivorRun? SurvivorRun the running Survivor run (the bomb)
+---@field duel? boolean a companion duel applied the item's action (battle items)
+---@field teach? { uid: string, slot: integer } spellbook: the companion and the move slot it replaces
+---@field busy? boolean spellbook: a companion duel or team pick runs (no teaching)
 
 -- The effect of each kind: returns true (and a result), or nil and why. The item is only removed on success.
 ---@type table<string, fun(item: ItemDefinition, context: ItemUseContext): any, any>
@@ -396,6 +446,20 @@ Items.EFFECTS = {
         if run.stake > Items.BOMB_MAXIMUM_STAKE then return nil, "stake" end
         if run.bombed then return nil, "used" end
         return true, addon.Survivor.Bomb(run)
+    end,
+    battle = function(_, context)
+        if not context.duel then return nil, "duel" end
+        return true
+    end,
+    spellbook = function(item, context)
+        local teach = context.teach
+        if type(teach) ~= "table" then return nil, "teach" end
+        local companion = addon.AzeCaught.State().roster[teach.uid]
+        local old, reason = addon.DuelAbilities.Teach(companion, teach.slot, item.ability, context.busy)
+        if not old then return nil, reason end
+        addon.AzeCaught.Journal("INFORMATION", "duel.teach", "a companion learned an ability",
+            { uid = teach.uid, slot = teach.slot, old = old, new = item.ability })
+        return true, { old = old, new = item.ability }
     end,
     trap = function(item, context)
         if not context.target then return nil, "notarget" end

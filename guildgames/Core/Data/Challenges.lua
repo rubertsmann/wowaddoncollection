@@ -47,6 +47,7 @@ Challenges.FAMILIES = {
 ---@field target? integer goal tasks: the count that pays `reward` and the threshold to be ranked
 ---@field maximum integer highest valid value
 ---@field reward? integer base units, goal tasks, paid when the target is reached
+---@field book? "common"|"rare"|"epic" goal tasks: a spellbook of this rarity is paid with `reward` (Challenges.BookFor)
 ---@field rewards integer[] base units for places 1-3 after the week (goal tasks: among those at the target)
 ---@field duration? integer seconds, runs
 ---@field filter? { family?: string, types?: integer[], classes?: table<string, true> }
@@ -55,15 +56,15 @@ Challenges.FAMILIES = {
 ---@field description string display text
 ---@field retired? true skipped by the rotation
 
-local BEST_REWARDS = { 60 * COIN, 40 * COIN, 25 * COIN }
-local RUN_REWARDS = { 150 * COIN, 100 * COIN, 60 * COIN }
+local BEST_REWARDS = { 90 * COIN, 60 * COIN, 40 * COIN }
+local RUN_REWARDS = { 225 * COIN, 150 * COIN, 90 * COIN }
 local KILLS_MAXIMUM, TALK_MAXIMUM, FOOT_MAXIMUM = 10000, 500, 1000000
 local ELITES = { elite = true, rareelite = true, rare = true }
 local RARES = { rare = true, rareelite = true }
 
 ---@type ChallengeEntry[] weekly pool, in rotation order (append only)
 Challenges.WEEKLY = {
-    { id = "bugs20", metric = "kills", kind = "goal", target = 20, maximum = KILLS_MAXIMUM, reward = 40 * COIN,
+    { id = "bugs20", metric = "kills", kind = "goal", target = 20, maximum = KILLS_MAXIMUM, reward = 40 * COIN, book = "common",
         rewards = BEST_REWARDS, filter = { family = "bugs" },
         name = Text["Kill 20 spiders or scorpids"], description = Text["Spiders and scorpids that fought you."] },
     { id = "beasts50", metric = "kills", kind = "goal", target = 50, maximum = KILLS_MAXIMUM, reward = 50 * COIN,
@@ -74,24 +75,24 @@ Challenges.WEEKLY = {
     { id = "talk15", metric = "npcTalk", kind = "goal", target = 15, maximum = TALK_MAXIMUM, reward = 30 * COIN,
         rewards = BEST_REWARDS,
         name = Text["Talk to 15 NPCs"], description = Text["Different NPCs you opened a dialog with."] },
-    { id = "elites10", metric = "kills", kind = "goal", target = 10, maximum = KILLS_MAXIMUM, reward = 60 * COIN,
+    { id = "elites10", metric = "kills", kind = "goal", target = 10, maximum = KILLS_MAXIMUM, reward = 60 * COIN, book = "rare",
         rewards = BEST_REWARDS, filter = { classes = ELITES },
         name = Text["Kill 10 elites or rares"], description = Text["Elite and rare enemies that fought you."] },
-    { id = "walk2000", metric = "footDistance", kind = "goal", target = 2000, maximum = FOOT_MAXIMUM, reward = 30 * COIN,
+    { id = "walk2000", metric = "footDistance", kind = "goal", target = 2000, maximum = FOOT_MAXIMUM, reward = 30 * COIN, book = "common",
         rewards = BEST_REWARDS,
         name = Text["Walk 2000 yards on foot"], description = Text["On foot outdoors: not mounted, flying, swimming or on a taxi."] },
     { id = "longwalk", metric = "footDistance", kind = "best", stretch = true, maximum = 1000000, rewards = BEST_REWARDS,
         name = Text["Longest walk on foot"], description = Text["Yards on foot without stopping for 3 seconds."] },
-    { id = "kills100", metric = "kills", kind = "goal", target = 100, maximum = KILLS_MAXIMUM, reward = 60 * COIN,
+    { id = "kills100", metric = "kills", kind = "goal", target = 100, maximum = KILLS_MAXIMUM, reward = 60 * COIN, book = "rare",
         rewards = BEST_REWARDS,
         name = Text["Kill 100 enemies"], description = Text["Enemies that fought you."] },
     { id = "undead30", metric = "kills", kind = "goal", target = 30, maximum = KILLS_MAXIMUM, reward = 40 * COIN,
         rewards = BEST_REWARDS, filter = { types = { 6 } },
         name = Text["Kill 30 undead"], description = Text["Undead that fought you."] },
-    { id = "humans40", metric = "kills", kind = "goal", target = 40, maximum = KILLS_MAXIMUM, reward = 40 * COIN,
+    { id = "humans40", metric = "kills", kind = "goal", target = 40, maximum = KILLS_MAXIMUM, reward = 40 * COIN, book = "common",
         rewards = BEST_REWARDS, filter = { types = { 7 } },
         name = Text["Kill 40 humanoids"], description = Text["Humanoids that fought you."] },
-    { id = "rares3", metric = "kills", kind = "goal", target = 3, maximum = KILLS_MAXIMUM, reward = 60 * COIN,
+    { id = "rares3", metric = "kills", kind = "goal", target = 3, maximum = KILLS_MAXIMUM, reward = 60 * COIN, book = "epic",
         rewards = BEST_REWARDS, filter = { classes = RARES },
         name = Text["Kill 3 rares"], description = Text["Rare enemies that fought you."] },
     { id = "walk5000", metric = "footDistance", kind = "goal", target = 5000, maximum = FOOT_MAXIMUM, reward = 50 * COIN,
@@ -449,7 +450,20 @@ local function nextValue(entry, old, metric, details, step)
     return math.min(value, entry.maximum)
 end
 
--- Pays a completed goal task once (paid mark "<id>:<weekKey>").
+-- The spellbook ability a book task pays in a week: the abilities of its rarity in catalog order, picked by the seed of
+-- week and task, so every member gets the same book. Nil for a task without a book.
+---@param weekKey string
+---@param taskID string
+---@return DuelAbility|nil
+function Challenges.BookFor(weekKey, taskID)
+    local entry = Challenges.BY_ID[taskID]
+    if not (entry and entry.book) then return nil end
+    local pool = addon.DuelAbilities.OfRarity(entry.book)
+    if #pool == 0 then return nil end
+    return pool[addon.Duel.Seed(weekKey .. ":" .. taskID) % #pool + 1]
+end
+
+-- Pays a completed goal task once (paid mark "<id>:<weekKey>"): its AzeCoin and, for a book task, its spellbook.
 ---@param myName string|nil
 ---@param entry ChallengeEntry
 ---@param weekKey string
@@ -460,6 +474,8 @@ local function payGoal(myName, entry, weekKey, now)
     if paid[key] ~= nil then return end
     paid[key] = math.floor(now / SECONDS_PER_DAY)
     addon.Wallet.Earn(myName, entry.reward, "challenge", now, entry.id .. " " .. weekKey)
+    local book = Challenges.BookFor(weekKey, entry.id)
+    if book then addon.Items.Give(addon.Items.BookID(book.id), "challenge " .. entry.id .. " " .. weekKey) end
 end
 
 ---@class ChallengeEvent

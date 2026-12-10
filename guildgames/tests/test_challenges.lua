@@ -128,9 +128,9 @@ return {
             end
             harness.truthy(live >= (poolName == "weekly" and Challenges.WEEKLY_COUNT or 1), poolName .. " pool too small")
         end
-        harness.equal(Challenges.BY_ID.multikill.rewards[1], 60 * C)
-        harness.equal(Challenges.BY_ID.rush_kills.rewards[1], 150 * C)
-        harness.equal(Challenges.BY_ID.rush_kills.rewards[3], 60 * C)
+        harness.equal(Challenges.BY_ID.multikill.rewards[1], 90 * C)
+        harness.equal(Challenges.BY_ID.rush_kills.rewards[1], 225 * C)
+        harness.equal(Challenges.BY_ID.rush_kills.rewards[3], 90 * C)
     end,
 
     ["challenges: the week set is frozen once seen"] = function(harness)
@@ -239,7 +239,7 @@ return {
         local goal
         for _, payment in ipairs(payments) do if payment.id == "bugs20" then goal = payment end end
         harness.truthy(goal, "the goal task is settled")
-        harness.equal(goal.kind, "goal"); harness.equal(goal.rank, 2); harness.equal(goal.amount, 40 * C)
+        harness.equal(goal.kind, "goal"); harness.equal(goal.rank, 2); harness.equal(goal.amount, 60 * C)
         local function bugNotes()
             local notes = {}
             for _, entry in ipairs(challengeEntries(addon)) do
@@ -446,8 +446,8 @@ return {
         local payments = Challenges.Payout(ME, records, W51 + addon.Boards.PAY_DELAY)
         local byID = {}
         for _, payment in ipairs(payments) do byID[payment.id] = payment end
-        harness.equal(byID.multikill.rank, 2); harness.equal(byID.multikill.amount, 40 * C)
-        harness.equal(byID.rush_kills.rank, 1); harness.equal(byID.rush_kills.amount, 150 * C)
+        harness.equal(byID.multikill.rank, 2); harness.equal(byID.multikill.amount, 60 * C)
+        harness.equal(byID.rush_kills.rank, 1); harness.equal(byID.rush_kills.amount, 225 * C)
         harness.equal(#challengeEntries(addon), 2)
         Challenges.SanitizePersisted(addon.AzeCaught.State())
         harness.equal(#Challenges.Payout(ME, records, W51 + 7200), 0, "paid once")
@@ -554,5 +554,47 @@ return {
         kill(addon, {}, 50, false, now + 10)
         local state = Challenges.MultikillState(50.2)
         harness.equal(state.count, 1); harness.equal(state.best, 1, "the run's score so far, not the week's best 3")
+    end,
+
+    ["challenges: a book task pays its spellbook once with the AzeCoin; ranks pay 50% more"] = function(harness)
+        local addon = fresh(harness)
+        local Challenges, Items = addon.Challenges, addon.Items
+        local book = Challenges.BookFor("2026-W50", "bugs20")
+        harness.truthy(book and book.rarity == "common", "bugs20 pays a common book")
+        local bookID = Items.BookID(book.id)
+        for index = 1, 25 do kill(addon, { family = "Spinne" }, index * 10) end
+        harness.equal(Items.Count(bookID), 1, "the book with the coins")
+        harness.equal(#challengeEntries(addon), 1)
+        Challenges.SanitizePersisted(addon.AzeCaught.State())
+        addon.Items.SanitizePersisted(addon.AzeCaught.State())
+        kill(addon, { family = "Spinne" }, 999)
+        harness.equal(Items.Count(bookID), 1, "once across a reload")
+        Challenges.ResetWeek("2026-W50")
+        for index = 1, 20 do kill(addon, { family = "Spinne" }, 2000 + index * 10) end
+        harness.equal(Items.Count(bookID), 2, "a reset week pays again (dev reset)")
+        harness.equal(Challenges.BY_ID.multikill.rewards[2], 60 * C)
+        harness.equal(Challenges.BY_ID.rush_kills.rewards[2], 150 * C)
+    end,
+
+    ["challenges: the same book for everyone in a week, by rarity, only on the book tasks"] = function(harness)
+        local first, second = fresh(harness), fresh(harness)
+        local expected = { bugs20 = "common", walk2000 = "common", humans40 = "common", elites10 = "rare", kills100 = "rare",
+            rares3 = "epic" }
+        for _, entry in ipairs(first.Challenges.WEEKLY) do
+            harness.equal(entry.book, expected[entry.id], entry.id .. " book rarity")
+            local book = first.Challenges.BookFor("2026-W51", entry.id)
+            harness.equal(book and book.rarity, expected[entry.id], entry.id .. " pick")
+            harness.equal(book and book.id, (second.Challenges.BookFor("2026-W51", entry.id) or {}).id, "same pick on another client")
+            if book then harness.truthy(first.Items.Get(first.Items.BookID(book.id)), "the book item exists") end
+        end
+        harness.equal(first.Challenges.BookFor("2026-W51", "rush_kills"), nil, "runs pay no book")
+        local picks = {}
+        for week = 1, 40 do
+            local key = ("2027-W%02d"):format(week)
+            picks[first.Challenges.BookFor(key, "bugs20").id] = true
+        end
+        harness.truthy(first.Utility.Count(picks) > 10, "the pick changes with the week")
+        for _, entry in ipairs(first.DuelAbilities.LIST) do if entry.rarity == "common" then entry.retired = true end end
+        harness.equal(first.Challenges.BookFor("2026-W51", "bugs20"), nil, "no live ability of the rarity: no book")
     end,
 }

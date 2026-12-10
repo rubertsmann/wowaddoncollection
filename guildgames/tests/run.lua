@@ -39,14 +39,14 @@ local Harness = {}
 Harness.PURE_FILES = { "Core/Base/Utility.lua", "Core/Base/Log.lua", "Core/Debug/Trace.lua", "Core/Base/Locale.lua",
     "Locales/enUS.lua", "Locales/deDE.lua", "Core/Net/Codec.lua", "Core/Net/Guard.lua", "Core/Data/Store.lua",
     "Core/Data/Games.lua", "Core/Minigames/CoinFlip.lua", "Core/Minigames/Slots.lua", "Core/Minigames/Survivor.lua", "Core/Minigames/Runner.lua",
-    "Core/Minigames/LaneRunner.lua", "Core/Data/Wallet.lua", "Core/Data/Boards.lua", "Core/Data/Circle.lua", "Core/Data/Challenges.lua", "Core/Minigames/AzeCaught.lua", "Core/Minigames/Items.lua", "Core/Minigames/Arena.lua", "Core/View/Model.lua", "Core/Net/Sync.lua",
+    "Core/Minigames/LaneRunner.lua", "Core/Data/Wallet.lua", "Core/Data/Boards.lua", "Core/Data/Circle.lua", "Core/Data/Challenges.lua", "Core/Minigames/AzeCaught.lua", "Core/Minigames/Items.lua", "Core/Minigames/Arena.lua", "Core/Minigames/DuelMoves.lua", "Core/Minigames/DuelAbilities.lua", "Core/Minigames/BookShop.lua", "Core/Data/CreatureData.lua", "Core/Minigames/CreatureLibrary.lua", "Core/Minigames/CreatureCollect.lua", "Core/Minigames/NpcDuels.lua", "Core/Minigames/Duel.lua", "Core/Minigames/DuelBot.lua", "Core/Minigames/DuelSession.lua", "Core/Minigames/DuelRemote.lua", "Core/View/Model.lua", "Core/View/DuelModel.lua", "Core/Net/Sync.lua",
     "Core/Net/Communication.lua" }
 
 -- A fresh addon table with every pure module loaded and an empty store.
 ---@param options? { now: integer }
 ---@return table addon
 function Harness.addon(options)
-    local addon = { PROTOCOL_MAJOR = 2, PROTOCOL_MINOR = 2, PROTOCOL = 2, PREFIX = "GGames", TITLE = "GuildGames", VERSION = "0.0.0-test",
+    local addon = { PROTOCOL_MAJOR = 2, PROTOCOL_MINOR = 4, PROTOCOL = 2, PREFIX = "GGames", TITLE = "GuildGames", VERSION = "0.0.0-test",
         SlashCommands = {},
         Print = function() end }   -- same values as Core/Base/Init.lua (tests/test_load.lua pins them)
     Harness.clock = (options and options.now) or 1000
@@ -90,6 +90,8 @@ local testFiles, seenFiles = {}, {}
 local listing = io.popen('dir /b tests\test_*.lua 2>nul || ls tests/test_*.lua')
 for line in listing:lines() do
     local fileName = line:match("test_[%w_]+%.lua")
+    local only = os.getenv("GG_TEST")   -- run only the test files whose name contains this
+    if only and only ~= "" and fileName and not fileName:find(only, 1, true) then fileName = nil end
     if fileName and not seenFiles[fileName] then seenFiles[fileName] = true; testFiles[#testFiles + 1] = "tests/" .. fileName end
 end
 listing:close()

@@ -1,8 +1,8 @@
 # 086 Endtrap (catch in dungeons): spec
 
-- Status: in-progress
+- Status: abandoned (shelved 2026-12-08: the client hides every creature identity in instances, see evidence/probe.md)
 - Created: 2026-12-08
-- Target version: next GuildGames minor (1.4.0), items are local: protocol and schema unchanged
+- Target version: next GuildGames minor (after 1.4.0), items are local: protocol and schema unchanged
 - Owner: claude
 - Links: [log](log.md) | [verify](verify.md) | [doc](doc.md)
 
@@ -78,12 +78,12 @@ unknown value lets the catch through.
 - [ ] T2 (S): **data run (user, once)**. Deploy the dev build and enter a dungeon. Target an enemy that has not been
   pulled and run `/ggd caught dungeonprobe`. Do the same in combat, then on a boss. Results go in `evidence/probe.md`
   (no names). Verify: the journal in SavedVariables, read from disk.
-- [ ] T3 (M): tests first: Endtrap in an instance with every value hidden catches; other traps refuse "instance";
+- [x] T3 (M): tests first: Endtrap in an instance with every value hidden catches; other traps refuse "instance";
   a readable tapped/dead value still refuses; GUID hidden refuses; my faction unknown refuses; outside instances it is
   the same as the Final Trap; an older build drops the id. Verify: they fail before T4.
-- [ ] T4 (M): Items entry and refusal, TrapCatch, Catcher.UseTrap, `Api.EnemyInRange` (from T2), CatchItems. Verify:
+- [x] T4 (M): Items entry and refusal, TrapCatch, Catcher.UseTrap, `Api.EnemyInRange` (from T2), CatchItems. Verify:
   full suite.
-- [ ] T5 (S): DE texts, README, CHANGELOG, doc.md, verify.md. Verify: catalog guard (translations).
+- [x] T5 (S): DE texts, README, CHANGELOG, doc.md, verify.md. Verify: catalog guard (translations).
 - [ ] T6 (S): in game: an Endtrap on a dungeon trash mob and on a dungeon boss; another trap greyed out; the companion
   shows its model. Needs the user.
 
@@ -104,8 +104,8 @@ unknown value lets the catch through.
 - [x] Localization: only the item id is stored; texts through `Text[...]`, DE added; probe output is dev-only English.
 - [x] Load order: no new file.
 - [x] Packaging: no new file; the probe is a dev command (`/ggd`), `features/` stays ignored.
-- [ ] Tests: `tests/test_items.lua` (instance cases), `tests/test_load.lua` (probe with all values secret).
-- [ ] Docs: README, CHANGELOG, doc.md, `docs/api-findings.md` row for the instance enemy reads (create it).
+- [x] Tests: `tests/test_items.lua` (instance cases), `tests/test_load.lua` (probe with all values secret, Endtrap in a dungeon).
+- [x] Docs: README, CHANGELOG, doc.md; `docs/api-findings.md` row after the data run.
 
 ## Decisions (user answers and design choices, newest last)
 - 2026-12-08: an Endtrap like the Final Trap that also works in dungeons; target + NPC id is enough; a range check if
@@ -120,6 +120,17 @@ unknown value lets the catch through.
   ("boss it is"). (user)
 - 2026-12-08: German name "Endfalle", icon `Interface\Icons\INV_Misc_Gem_Amethyst_02` (to be checked in game). (user)
 
+- 2026-12-08: build T3-T5 before the data run; the user checks the Endtrap and runs the probe in the same dungeon
+  visit (user: "now implement the endtrap and i will validate if they work in a dungeon"). So the range rule is
+  `CheckInteractDistance(unit, 4)` (about 28 yd) out of combat only, a secret or blocked answer allows; the
+  classification rule uses `classificationKnown` (hidden -> worldboss). Both are tightened after the probe data if
+  needed. (claude)
+- 2026-12-08: the refusal for the rope and the other traps in instances is now "Only the Endtrap catches in dungeons
+  and raids." (one text for both). (claude)
+
 ## Open questions
 - Which range check, if any, answers for an enemy in an instance? (needs: game T2)
 - Is the classification readable for an enemy in an instance? (needs: game T2)
+- 2026-12-08: shelved (user). The probe shows no readable creature identity in instances (GUID, name, tooltips secret;
+  the look unreliable); only a boss encounter's id and name. The Endtrap code was removed before any commit; the
+  extended dev probe stays.

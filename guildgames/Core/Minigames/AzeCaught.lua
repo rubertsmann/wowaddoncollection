@@ -342,6 +342,7 @@ end
 ---@field power? integer power type (0 mana, 1 rage, 2 focus, 3 energy, ...)
 ---@field powerMax? integer
 ---@field sex? integer 1 neutral, 2 male, 3 female
+---@field classBase? string the unit's class token (only passed on to the creature library, never kept here)
 
 ---@class NpcInformation
 ---@field npc integer
@@ -505,6 +506,17 @@ function AzeCaught.WantsLook(npcID)
     return false
 end
 
+-- The account's creature library learns the NPC too (the look and stats the seen list holds when this sighting
+-- brought none).
+---@param npcInformation NpcInformation
+---@param entry CollectionEntry
+local function noteLearned(npcInformation, entry)
+    local stats = type(npcInformation.stats) == "table" and npcInformation.stats or entry.st
+    addon.CreatureLibrary.Learn({ npc = npcInformation.npc, name = npcInformation.name, level = npcInformation.level,
+        classification = npcInformation.classification, display = npcInformation.display or (entry.disp ~= 0 and entry.disp or nil),
+        stats = stats }, addon.CreatureLibrary.clientLocale, type(stats) == "table" and stats.classBase or nil)
+end
+
 -- Adds or updates a found NPC. Fast and silent when nothing new is learned (the combat log calls it on every hit).
 -- With `npcInformation.guid`, each enemy counts once as an encounter and moves "last seen".
 ---@param npcInformation NpcInformation
@@ -542,6 +554,7 @@ function AzeCaught.NoteFound(npcInformation, now)
                 { npc = npcID, name = entry.n, level = entry.lvl, class = entry.cls, display = entry.disp,
                   stats = AzeCaught.StatsText(entry.st) })
         end
+        noteLearned(npcInformation, entry)
         return entry, false
     end
     makeRoomInSeenList(collection)
@@ -553,6 +566,7 @@ function AzeCaught.NoteFound(npcInformation, now)
     mergeStats(entry, npcInformation.stats)
     noteLook(entry, display, npcInformation.stats)
     collection[npcID] = entry
+    noteLearned(npcInformation, entry)
     AzeCaught.Journal("INFORMATION", "found.new", "a new NPC was found",
         { npc = npcID, name = entry.n, level = entry.lvl, class = entry.cls, display = entry.disp, stats = AzeCaught.StatsText(entry.st) })
     return entry, true
@@ -1849,6 +1863,10 @@ local function sanitizeCompanion(companion, collection)
     if addon.Utility.IsFinite(companion.streakAt) and companion.streakAt >= 0 then clean.streakAt = companion.streakAt end
     if addon.Utility.IsFinite(companion.restAt) and companion.restAt >= 0 then clean.restAt = companion.restAt end
     if companion.ar ~= nil then clean.ar = addon.Arena.CleanProgress(companion.ar) end
+    -- its 4 duel moves (absent: the base moves); a move its type may not know or a repeat becomes a base move
+    if companion.mv ~= nil then
+        clean.mv = addon.DuelAbilities.CleanMoves(companion.mv, type(entry.st) == "table" and entry.st.type or 0)
+    end
     clean.info = AzeCaught.CleanInfo(companion.info)
     if companion.asleep ~= nil then
         clean.asleep = addon.Utility.IsFinite(companion.asleep) and clamp(companion.asleep, 0, AzeCaught.SLEEP_DURATION) or nil
@@ -1958,6 +1976,8 @@ function AzeCaught.SanitizePersisted(holder, me)
     if addon.Challenges.SanitizePersisted(caught) then dropped = dropped + 1 end
     if addon.Arena.SanitizePersisted(caught, me) then dropped = dropped + 1 end
     if addon.Items.SanitizePersisted(caught) then dropped = dropped + 1 end
+    if addon.BookShop.SanitizePersisted(caught) then dropped = dropped + 1 end
+    addon.NpcDuels.SanitizePersisted(caught)
     return dropped
 end
 
@@ -2104,7 +2124,11 @@ function AzeCaught.Reset(withWallet)
     caught.roster, caught.activeID, caught.nextID = {}, nil, nil
     caught.arena = nil   -- the arena progress, fights and bets
     caught.paidWeek, caught.firstCatchDone, caught.throwHintDone = nil, nil, nil
-    if withWallet then caught.ledger, caught.items, caught.boosts, caught.equipped, caught.arenaBuffs = nil, nil, nil, nil, nil end
+    if withWallet then
+        caught.ledger, caught.items, caught.boosts, caught.equipped, caught.arenaBuffs = nil, nil, nil, nil, nil
+        caught.bookShop = nil
+        caught.npcDuels = nil
+    end
     AzeCaught.throws, AzeCaught.rolled, AzeCaught.thrown, AzeCaught.again = {}, {}, {}, {}
     AzeCaught.counted, AzeCaught.countedCount, AzeCaught.killed, AzeCaught.killedCount = {}, 0, {}, 0
     AzeCaught.lastThrowAt, AzeCaught.forceNextCatch = nil, false

@@ -851,6 +851,7 @@ end
 ---@field rewardText string
 ---@field podiumText? string goal tasks: what the top 3 past the target get after the week
 ---@field done boolean a completed goal task
+---@field book? DuelAbility the spellbook a book task pays this week (Challenges.BookFor)
 
 ---@param rewards integer[]
 ---@return string "60 / 40 / 25" with the coin icon
@@ -883,7 +884,7 @@ function Model.ChallengeRows(myName, now, records)
         if entry then
             local value = week.progress[id] or 0
             local row = { id = id, name = entry.name, description = entry.description, kind = entry.kind,
-                rewardText = challengeRewardText(entry), done = week.done[id] == true }
+                rewardText = challengeRewardText(entry), done = week.done[id] == true, book = Challenges.BookFor(weekKey, id) }
             local rank = 1
             for _, other in ipairs(Challenges.Ranking(records, id, weekKey, myName)) do
                 if not other.mine and other.value > value then rank = rank + 1 end
@@ -1012,7 +1013,8 @@ local function ledgerFormat(kind)
         train = Text["Training: {name}"], wager = Text["Arena wager: {name}"], refund = Text["Arena refund"],
         arena = Text["Arena win: {name}"], bet = Text["Arena bet"], betwin = Text["Arena bet won"],
         cap = Text["Daily win limit: {name}"], coins = Text["Cut to whole AzeCoin"], dev = Text["Dev: {name}"],
-        runner = Text["Companion Dash"], lanes = Text["Survivor Dash coins"], payout = Text["Weekly TLevel payout"] })[kind]
+        runner = Text["Companion Dash"], lanes = Text["Survivor Dash coins"], payout = Text["Weekly TLevel payout"],
+        npcduel = Text["NPC duel won: {name}"] })[kind]
 end
 
 -- the casino games my record keeps plays of, with their history line
@@ -1053,6 +1055,12 @@ local function ledgerText(entry)
         note = item and item.name or note
     elseif entry.k == "cap" then
         note = playLabels()[note] or note
+    elseif entry.k == "npcduel" then
+        -- note: the npc id; its name from the creature library (learned first: dialog NPCs are rarely shipped)
+        local npc = tonumber(note)
+        local Library = addon.CreatureLibrary
+        local known = npc and (Library.Learned()[npc] or Library.Get(npc))
+        note = addon.Utility.Escape(known and Library.Name(known, Library.clientLocale) or note)
     elseif entry.k == "wager" or entry.k == "arena" then
         note = addon.Utility.Escape(note:match("^([^%-]+)") or note)   -- the name without the realm
     else
