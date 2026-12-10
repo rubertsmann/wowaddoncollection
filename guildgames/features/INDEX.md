@@ -41,15 +41,15 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 086 | Endtrap (catch in dungeons) | abandoned (shelved: no creature identity in instances; probe kept) | - | - | [086-endtrap-catch-in-dungeons](086-endtrap-catch-in-dungeons/spec.md) |
 | 087 | Catch chance by kill speed | done | 1.4.0 | abd5b1e | [087-catch-chance-by-kill-speed](087-catch-chance-by-kill-speed/spec.md) |
 | 088 | Perfect circle weekly task | done | 1.4.0 | abd5b1e | [088-perfect-circle-weekly-task](088-perfect-circle-weekly-task/spec.md) |
-| 090 | Companion duels: rules engine and modular moves | done (in-game with 094) | 1.5.0 | - | [090-companion-duels-rules-engine-and-modular-moves](090-companion-duels-rules-engine-and-modular-moves/spec.md) |
-| 091 | Companion duels: live turn protocol | done (in-game: watch; rest accepted) | 1.5.0 (protocol 2.3) | - | [091-companion-duels-live-turn-protocol](091-companion-duels-live-turn-protocol/spec.md) |
-| 092 | Companion duels: invite at a guild member's nameplate | done (in-game: prompt via loop; rest accepted) | 1.5.0 | - | [092-companion-duels-invite-at-a-guild-member-s-nameplate](092-companion-duels-invite-at-a-guild-member-s-nameplate/spec.md) |
-| 093 | Companion duels: team pick of up to six | done (in-game QA run; P6 accepted) | 1.5.0 | - | [093-companion-duels-team-pick-of-up-to-six](093-companion-duels-team-pick-of-up-to-six/spec.md) |
-| 094 | Companion duels: battle view | done (in-game QA run; two-member duel accepted open) | 1.5.0 | - | [094-companion-duels-battle-view](094-companion-duels-battle-view/spec.md) |
-| 095 | Companion duels: battle items | done (in-game QA run) | 1.5.0 | - | [095-companion-duels-battle-items](095-companion-duels-battle-items/spec.md) |
-| 096 | Companion duels: 100 abilities catalog | done (in-game QA run; mirror balance accepted open) | 1.5.0 | - | [096-companion-duels-100-abilities-catalog](096-companion-duels-100-abilities-catalog/spec.md) |
-| 097 | Companion duels: spellbooks from weekly tasks | done (in-game QA run; 6-7 accepted open) | 1.5.0 | - | [097-companion-duels-spellbooks-from-weekly-tasks](097-companion-duels-spellbooks-from-weekly-tasks/spec.md) |
-| 098 | Companion duels: daily rotating spellbook shop | done (in-game QA run; 4-5 accepted open) | 1.5.0 | - | [098-companion-duels-daily-rotating-spellbook-shop](098-companion-duels-daily-rotating-spellbook-shop/spec.md) |
-| 100 | Creature library | done (in-game QA run) | 1.5.0 | - | [100-creature-library](100-creature-library/spec.md) |
-| 101 | NPC duels from the dialog window | done (in-game QA run 2026-12-10: "looks fine and works fine") | 1.5.0 | - | [101-npc-duels-from-the-dialog-window](101-npc-duels-from-the-dialog-window/spec.md) |
-| 102 | Creature library collection from the guild | verifying (in-game 1-3 pass; guild collection after the release open) | 1.5.0 (protocol 2.4) | - | [102-creature-library-collection-from-the-guild](102-creature-library-collection-from-the-guild/spec.md) |
+| 090 | Companion duels: rules engine and modular moves | done (in-game with 094) | 1.5.0 | f242ae3 | [090-companion-duels-rules-engine-and-modular-moves](090-companion-duels-rules-engine-and-modular-moves/spec.md) |
+| 091 | Companion duels: live turn protocol | done (in-game: watch; rest accepted) | 1.5.0 (protocol 2.3) | f242ae3 | [091-companion-duels-live-turn-protocol](091-companion-duels-live-turn-protocol/spec.md) |
+| 092 | Companion duels: invite at a guild member's nameplate | done (in-game: prompt via loop; rest accepted) | 1.5.0 | f242ae3 | [092-companion-duels-invite-at-a-guild-member-s-nameplate](092-companion-duels-invite-at-a-guild-member-s-nameplate/spec.md) |
+| 093 | Companion duels: team pick of up to six | done (in-game QA run; P6 accepted) | 1.5.0 | f242ae3 | [093-companion-duels-team-pick-of-up-to-six](093-companion-duels-team-pick-of-up-to-six/spec.md) |
+| 094 | Companion duels: battle view | done (in-game QA run; two-member duel accepted open) | 1.5.0 | f242ae3 | [094-companion-duels-battle-view](094-companion-duels-battle-view/spec.md) |
+| 095 | Companion duels: battle items | done (in-game QA run) | 1.5.0 | f242ae3 | [095-companion-duels-battle-items](095-companion-duels-battle-items/spec.md) |
+| 096 | Companion duels: 100 abilities catalog | done (in-game QA run; mirror balance accepted open) | 1.5.0 | f242ae3 | [096-companion-duels-100-abilities-catalog](096-companion-duels-100-abilities-catalog/spec.md) |
+| 097 | Companion duels: spellbooks from weekly tasks | done (in-game QA run; 6-7 accepted open) | 1.5.0 | f242ae3 | [097-companion-duels-spellbooks-from-weekly-tasks](097-companion-duels-spellbooks-from-weekly-tasks/spec.md) |
+| 098 | Companion duels: daily rotating spellbook shop | done (in-game QA run; 4-5 accepted open) | 1.5.0 | f242ae3 | [098-companion-duels-daily-rotating-spellbook-shop](098-companion-duels-daily-rotating-spellbook-shop/spec.md) |
+| 100 | Creature library | done (in-game QA run) | 1.5.0 | f242ae3 | [100-creature-library](100-creature-library/spec.md) |
+| 101 | NPC duels from the dialog window | done (in-game QA run 2026-12-10: "looks fine and works fine") | 1.5.0 | f242ae3 | [101-npc-duels-from-the-dialog-window](101-npc-duels-from-the-dialog-window/spec.md) |
+| 102 | Creature library collection from the guild | verifying (in-game 1-3 pass; guild collection after the release open) | 1.5.0 (protocol 2.4) | f242ae3 | [102-creature-library-collection-from-the-guild](102-creature-library-collection-from-the-guild/spec.md) |
