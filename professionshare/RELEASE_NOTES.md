@@ -5,8 +5,8 @@ Lockboxes view. Lockbox mails sent to you stay in your inbox, and no counts or s
 
 Anyone who wants to keep sending lockboxes to a rogue, or unlocking them as a rogue, turns them back on in Options >
 Lockbox mail. Every lockbox setting is grouped there and starts off: show the lockboxes at the mailbox, take lockbox
-mails out automatically, show the count on the tabs, and what happens to boxes that were not unlocked in time. Settings
-you changed before are reset to off once.
+mails out automatically, show the count on the tabs, and what happens to boxes that were not unlocked in time. If you
+used lockboxes before, switch on again the settings you want; ones you had set yourself keep your choice.
 
 Nothing else changes. Updating is optional, and players on 2.7 keep working with you.
 
