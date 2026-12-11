@@ -60,6 +60,6 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 107 | Innkeeper detection probe | done | - | abae427 | [107-innkeeper-detection-probe](107-innkeeper-detection-probe/spec.md) |
 | 108 | Companion wounds between duels | done | 1.6.0 (unreleased) | abae427 | [108-companion-wounds-between-duels](108-companion-wounds-between-duels/spec.md) |
 | 109 | Innkeeper healing | verifying | 1.6.0 (unreleased) | abae427 | [109-innkeeper-healing](109-innkeeper-healing/spec.md) |
-| 110 | Several active companions | done | - | - | [110-several-active-companions](110-several-active-companions/spec.md) |
-| 111 | Window stays open on map and death | verifying | - | - | [111-window-stays-open-on-map-and-death](111-window-stays-open-on-map-and-death/spec.md) |
+| 110 | Several active companions | done | 1.6.0 (unreleased) | 0e8a50a | [110-several-active-companions](110-several-active-companions/spec.md) |
+| 111 | Window stays open on map and death | verifying | 1.6.0 (unreleased) | 0e8a50a | [111-window-stays-open-on-map-and-death](111-window-stays-open-on-map-and-death/spec.md) |
 | 112 | Healing items outside duels | done | 1.6.0 (unreleased) | abae427 | [112-healing-items-outside-duels](112-healing-items-outside-duels/spec.md) |
