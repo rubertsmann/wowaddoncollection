@@ -48,3 +48,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: every row OFFLINE or IN-GAME.
 - Evidence: user report 2026-12-11: "1. worked 2. should stay for now"
 - Next: commit when the user asks (then add the hash to INDEX.md); the next feature in the chain is 116 (boss duels in order).
+
+## 2026-12-11 18:52 | NOTE | committed
+- Did: committed the feature as 866a21a; hash in INDEX.md.
+- Result: done.
+- Evidence: git log
+- Next: none; the chain continues with 116.
