@@ -200,10 +200,12 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   Hover it for the dungeon and its number of bosses; a click opens the **boss ring**: the bosses fly in as round
   portraits, clockwise in fighting order. Beaten bosses are green with a check, the next one glows (hover for level,
   rank and state), the rest are locked. A click on the next boss opens its **dialogue** (like the NPC
-  duel dialogue; English lines); its Fight reply starts the boss duel (coming in a later version). Escape, a click outside, combat or leaving the dungeon close it. Drag it anywhere (the
+  duel dialogue; English lines); its Fight reply starts the **boss duel**: the boss fights last in a team of its
+  dungeon's creatures, stronger than ordinary NPCs. Each boss opens only after the one before it is beaten (per
+  character, it never resets); a first win pays the boss coins and its trophy, a loss can be retried at once. Escape, a click outside, combat or leaving the dungeon close it. Drag it anywhere (the
   spot is kept for the account); Ctrl-click hides it until your next visit. It hides in combat and outside dungeons. Raids have no bubble yet.
-- **Spellbook shop:** Shop > Spellbooks offers 4 books a day, the same for the whole guild (2 common, 1 rare, 1 epic;
-  on about one day in seven a legendary instead of the epic, marked with a gold star on the Shop tab until you open
+- **Spellbook shop:** Shop > Spellbooks offers 8 books a day, the same for the whole guild (4 common, 2 rare, 2 epic;
+  on about one day in seven legendaries instead of the epics, marked with a gold star on the Shop tab until you open
   it). Prices 100 / 300 / 800 / 2000 AzeCoin; each offer once per character per day. New books at 00:00 UTC (the
   clock shows when); a row with a warning sign is a book none of your companions can learn yet.
 - **Challenges (world events):** every week (Monday 00:00 UTC) brings 4 tasks out in the world and one timed run, the

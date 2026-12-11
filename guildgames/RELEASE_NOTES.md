@@ -1,3 +1,21 @@
+# GuildGames 1.8.0
+
+New: **dungeon boss duels**. Inside a Classic dungeon a softly glowing bubble shows in the lower middle of the screen
+(drag it anywhere; Ctrl-click hides it until your next visit). Hover it for the dungeon and its bosses; a click opens
+the **boss ring**: the dungeon's bosses fly in as round portraits, in fighting order. Beaten bosses are green with a
+check, the next one glows, the rest are locked.
+
+Click the glowing boss: it greets you in a short dialogue, then you can fight it with your companions. The boss fights
+last, behind creatures of its own dungeon, and it is a lot tougher than ordinary NPCs. Each boss opens only after the
+one before it is beaten, for each of your characters, and your progress never resets. The first win pays double coins
+and gives you the boss's trophy; after a loss you can try again right away.
+
+Changed: the spellbook shop now offers **8 books a day** (on legendary days two legendaries), in compact rows.
+
+Changed: the creature library knows many more creatures, so NPC teams are more varied.
+
+Nothing changes for the guild: you can update whenever you like.
+
 # GuildGames 1.7.0
 
 New: **Sleeping Bed**, the first **trinket** (Shop > Trinkets, 700 AzeCoin). Trinkets have their own slot in the

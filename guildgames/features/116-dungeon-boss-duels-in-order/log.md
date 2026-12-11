@@ -31,3 +31,21 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: this spec covers only its own part; the moved requirements live in the new feature.
 - Evidence: features/INDEX.md rows 114-123
 - Next: as before for the remaining part (see spec.md tasks).
+
+## 2026-12-11 19:00 | BUILD | T1, T3, T4: boss duels in order
+- Did: `Core/Minigames/DungeonRun.lua` (new: Progress, Next, Refusal, Team, Finish, NoteTeam, SanitizePersisted; TOCs and
+  tests/run.lua); `Core/Minigames/NpcDuels.lua` tier "dungeon", BOOST.dungeon, IsBoss, Team hand-off;
+  `Core/Minigames/AzeCaught.lua` sanitize hook; `UI/DungeonDialogue.lua` Fight -> Duels.StartNpc (stand-in line gone);
+  `UI/NpcDuelButton.lua` FinishDungeon at the duel's end; `UI/DungeonRing.lua` progress from DungeonRun; 4 chat lines
+  EN/DE; `tests/test_dungeon_run.lua` (6); README, CHANGELOG.
+- Result: offline green; deployed. Balance: as a world boss lead a trained team won 2/60, at the boss's own rank 13/60
+  (DEVIATION in Decisions); elite NPCs of level 16 lose 60/60 (they field 2).
+- Evidence: `luajit tests/run.lua` -> 632 passed, 0 failed; deploy "GuildGames-Dev: 116 files, 9 written, 0 removed"
+- Next: user: game restart, verify.md in-game checklist 1-4; say whether the difficulty feels right.
+
+## 2026-12-11 19:07 | VERIFY | boss duel won in game
+- Did: added the dev command `/ggd duel win` (UI/DuelDev.lua: the other side forfeits the running fight); the user
+  fought a dungeon boss and won with it.
+- Result: checklist 1-2 pass; 3 (a loss) and 4 (refusals) not reported.
+- Evidence: user report 2026-12-11: "works as expected"
+- Next: released in GuildGames 1.8.0; user: checklist 3-4, then done.

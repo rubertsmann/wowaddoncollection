@@ -1251,6 +1251,10 @@ addon.Locale.Register("deDE", {
         ["Beaten."] = "Besiegt.",
         ["Next. Click: challenge."] = "Als Nächstes. Klick: herausfordern.",
         ["Locked: beat {boss} first."] = "Gesperrt: besiege zuerst {boss}.",
-        ["{boss} is next. The boss duels come in a later version."] = "{boss} ist als Nächstes dran. Die Bossduelle kommen in einer späteren Version.",
+        -- the dungeon boss duels
+        ["You already beat this boss."] = "Diesen Boss hast du schon besiegt.",
+        ["Beat the bosses before it first."] = "Besiege zuerst die Bosse davor.",
+        ["The way is open: next is {boss}."] = "Der Weg ist frei: als Nächstes {boss}.",
+        ["You beat every boss of {dungeon}."] = "Du hast jeden Boss von {dungeon} besiegt.",
     },
 })

@@ -145,6 +145,26 @@ function NpcDuelButton.TooltipLines(npc, reason)
     return lines
 end
 
+-- The end of a duel against a dungeon boss (after the NPC duel's record and reward): its team counts as found, a first
+-- win marks the boss beaten and names the next one, the boss says its line, and DUNGEON_CHANGED fires.
+---@param npc DialogNpc a dungeon boss (Dungeons.DialogNpc)
+---@param session table the ended duel session
+function NpcDuelButton.FinishDungeon(npc, session)
+    local DungeonRun, locale = addon.DungeonRun, addon.CreatureLibrary.clientLocale
+    DungeonRun.NoteTeam(session.teams and session.teams.b, locale)
+    local result = DungeonRun.Finish(npc, session.winner, addon.Utility.Now())
+    if result.first then
+        local nextBoss = result.next and addon.Dungeons.DialogNpc(npc.dungeon, result.next, locale)
+        if nextBoss then
+            addon.Print(Format(Text["The way is open: next is {boss}."], { boss = addon.Utility.Escape(nextBoss.name or "?") }))
+        else
+            addon.Print(Format(Text["You beat every boss of {dungeon}."], { dungeon = addon.Utility.Escape(addon.Dungeons.Name(npc.dungeon, locale)) }))
+        end
+    end
+    if session.winner == "a" or session.winner == "b" then addon.DungeonDialogue.SayAfter(npc.dungeon, npc.index, session.winner == "b") end
+    addon.Events.Fire("DUNGEON_CHANGED", npc.dungeon, npc.index, result.first)
+end
+
 -- the end of an NPC duel: record, reward once, one chat line
 addon.Events.On("DUEL_CHANGED", function(session)
     if not (session and session.npc and session.phase == "ended") or session.npcFinished then return end
@@ -169,6 +189,10 @@ addon.Events.On("DUEL_CHANGED", function(session)
         elseif result.counted then
             addon.Print(Format(Text["{name} won the duel."], { name = name }))
         end
-        if session.winner == "a" or session.winner == "b" then NpcDuelButton.SayAfter(npc, session.winner == "b") end
+        if npc.dungeon then
+            NpcDuelButton.FinishDungeon(npc, session)
+        elseif session.winner == "a" or session.winner == "b" then
+            NpcDuelButton.SayAfter(npc, session.winner == "b")
+        end
     end)
 end)

@@ -2263,6 +2263,7 @@ function AzeCaught.SanitizePersisted(holder, me)
     if addon.Items.SanitizePersisted(caught) then dropped = dropped + 1 end
     if addon.BookShop.SanitizePersisted(caught) then dropped = dropped + 1 end
     addon.NpcDuels.SanitizePersisted(caught)
+    if addon.DungeonRun.SanitizePersisted(caught) then dropped = dropped + 1 end
     return dropped
 end
 

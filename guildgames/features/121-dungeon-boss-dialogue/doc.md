@@ -3,7 +3,7 @@
 ## What it does
 In a dungeon, a click on the glowing next boss in the boss ring (120) closes the ring and opens the NPC dialogue
 window: the boss's round portrait, its name, a few pages of what it says, then two replies. Fight starts the boss duel
-(116; until then a chat line says the boss duels come in a later version). Leaving, the close button, Escape or
+(116). Leaving, the close button, Escape or
 entering combat start nothing. After a boss duel the boss says one line in chat (won / lost), once 116 calls it.
 
 ## How to use it
@@ -25,7 +25,7 @@ Inside a Classic dungeon: click the dungeon bubble, then the glowing boss. Arrow
 ## Limits and known issues
 - Dialogue lines are English only, like every NPC dialogue; names and the window are localized.
 - Every boss speaks the generic lines; own lines for last bosses were left out for now (user decision).
-- Fight does not start a duel until 116.
+- Fight starts the boss duel of 116 (Duels.StartNpc); a locked or beaten boss gets a chat line instead.
 
 ## Verification
 See [verify.md](verify.md): offline 626 passed, 0 failed; in game on a German client by the user (2026-12-11).

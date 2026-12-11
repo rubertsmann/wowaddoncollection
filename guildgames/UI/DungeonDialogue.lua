@@ -2,7 +2,8 @@ local addonName, addon = ...
 
 -- The dialogue with a dungeon boss: a click on the next boss in the boss ring closes the ring and opens the NPC dialogue
 -- window with the boss's lines (its own, else the generic dungeon lines of Core/Data/NpcDialogueData.lua). Fight
--- starts the boss duel; leaving, Escape and combat start nothing. After a boss duel the boss says one line in chat.
+-- starts the boss duel (Duels.StartNpc); leaving, Escape and combat start nothing. After a boss duel the boss says one
+-- line in chat (SayAfter, from the duel's end in UI/NpcDuelButton.lua).
 ---@class DungeonDialogueModule
 local DungeonDialogue = {}
 addon.DungeonDialogue = DungeonDialogue
@@ -18,19 +19,22 @@ local function bossOf(key, index)
     return addon.Dungeons.DialogNpc(key, index, locale), addon.Dungeons.Name(key, locale)
 end
 
--- The Fight reply: the boss duel when the addon has it, else a chat line.
+-- The Fight reply: starts the duel against the boss when it is the open one; else (or when the duel cannot start) a
+-- chat line says why.
 ---@param key string
 ---@param index integer
 ---@return boolean started
 function DungeonDialogue.Fight(key, index)
     local npc = bossOf(key, index)
     if not npc then return false end
-    addon.Log.Information("dungeon.dialogue", "fight was chosen", { key = key, index = index, npc = npc.npc })
-    local run = addon.DungeonRun
-    if type(run) == "table" and type(run.Start) == "function" then return run.Start(key, index) and true or false end
-    addon.Print(addon.Locale.Format(Text["{boss} is next. The boss duels come in a later version."],
-        { boss = addon.Utility.Escape(npc.name or "?") }))
-    return false
+    local refusal = addon.DungeonRun.Refusal(key, index)
+    if refusal == "beaten" then addon.Print(Text["You already beat this boss."]) return false end
+    if refusal then addon.Print(Text["Beat the bosses before it first."]) return false end
+    local session, reason = addon.Duels.StartNpc(npc)
+    addon.Log.Information("dungeon.dialogue", "fight was chosen", { key = key, index = index, npc = npc.npc, started = session ~= nil, reason = reason })
+    if not session then addon.Print(addon.NpcDuelButton.RefusalText(reason)) return false end
+    addon.DuelInvite.Refresh()
+    return true
 end
 
 -- Opens the dialogue with the boss of `key` at `index` (the ring closes first). Nothing in combat or for an unknown boss.

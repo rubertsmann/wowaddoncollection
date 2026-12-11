@@ -1,11 +1,14 @@
 # Changelog
 
-## Unreleased
+## 1.8.0 (2026-12-11, protocol 2.4, schema 4, LibGuildSync MINOR 10)
 - New: **dungeon bubble**: inside a Classic dungeon a glowing, draggable bubble shows the dungeon and its bosses in
   fighting order (shipped boss data for 19 dungeons). Its click opens the **boss ring**: the bosses as round portraits
-  on a ring (beaten, next, locked). A click on the next boss opens a short boss dialogue before the fight.
+  on a ring (beaten, next, locked). A click on the next boss opens a short boss dialogue, then a **boss duel** against the boss and its dungeon's
+  creatures; bosses open one after another, a first win pays coins and the trophy.
 - Changed: the creature library knows 525 creatures (was 200), from the guild's collected creatures (data version 2).
   NPC teams are rolled again from the larger library. The generator now keeps every creature of the previous library.
+- Changed: the spellbook shop offers 8 books a day (two rows of common, common, rare, epic; on a legendary day both
+  epic slots are legendary), in compact one-line rows.
 
 ## 1.7.0 (2026-12-11, protocol 2.4, schema 4, LibGuildSync MINOR 10)
 - New: **Sleeping Bed** (700 AzeCoin), the first **trinket**: worn in its own Inventory slot, it puts an active

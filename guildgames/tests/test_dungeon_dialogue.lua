@@ -92,14 +92,17 @@ return {
         harness.equal(#addon.NpcDialogue.Check(), 0, table.concat(addon.NpcDialogue.Check(), " | "))
     end,
 
-    ["dungeon dialogue: the ring's click opens the window; Fight starts the duel or says it comes later; leaving starts nothing"] = function(harness)
+    ["dungeon dialogue: the ring's click opens the window; Fight starts the duel of the open boss only; leaving starts nothing"] = function(harness)
         local addon = fresh(harness)
         local printed, opened, closed, starts = {}, {}, {}, {}
-        local combat = false
+        local combat, startResult = false, nil
         addon.Print = function(text) printed[#printed + 1] = tostring(text) end
         addon.Api = { InCombat = function() return combat end }
         addon.DungeonRing = { Close = function(by) closed[#closed + 1] = by end }
         addon.NpcDialogueView = { OpenConversation = function(conversation, built) opened[#opened + 1] = { conversation = conversation, built = built } end }
+        addon.Duels = { StartNpc = function(npc) starts[#starts + 1] = npc; return startResult, "busy" end }
+        addon.NpcDuelButton = { RefusalText = function(reason) return "refused: " .. reason end }
+        addon.DuelInvite = { Refresh = function() end }
         assert(loadfile("UI/DungeonDialogue.lua"))("GuildGames", addon)
         local Dialogue = addon.DungeonDialogue
 
@@ -119,18 +122,23 @@ return {
         harness.equal(conversation.replies[2].id, "leave")
 
         harness.equal(conversation.onReply("leave"), false)
-        harness.equal(#printed, 0, "leaving starts nothing")
-        harness.equal(conversation.onReply("fight"), false, "no boss duels yet")
-        harness.equal(printed[1], "Oggleflint is next. The boss duels come in a later version.")
-
-        addon.DungeonRun = { Start = function(key, index) starts[#starts + 1] = key .. ":" .. index; return true end }
+        harness.equal(#printed, 0, "leaving starts nothing"); harness.equal(#starts, 0)
+        harness.equal(conversation.onReply("fight"), false, "the duel did not start")
+        harness.equal(printed[1], "refused: busy")
+        harness.equal(starts[1].npc, 11517); harness.equal(starts[1].dungeon, "ragefire"); harness.equal(starts[1].index, 1)
+        startResult = {}
         harness.equal(conversation.onReply("fight"), true)
-        harness.equal(starts[1], "ragefire:1")
         harness.equal(#printed, 1)
+        harness.equal(Dialogue.Fight("ragefire", 2), false, "a locked boss")
+        harness.equal(printed[2], "Beat the bosses before it first."); harness.equal(#starts, 2)
+        addon.AzeCaught.State().dungeons = { ragefire = { beaten = { [11517] = NOW } } }
+        harness.equal(Dialogue.Fight("ragefire", 1), false, "a beaten boss")
+        harness.equal(printed[3], "You already beat this boss.")
+        harness.equal(Dialogue.Fight("ragefire", 2), true, "the next one is open now"); harness.equal(#starts, 3)
 
         local line = Dialogue.SayAfter("ragefire", 1, false)
         harness.truthy(line and line:find("^Oggleflint says: "), tostring(line))
-        harness.equal(printed[2], line)
+        harness.equal(printed[#printed], line)
         harness.equal(Dialogue.SayAfter("ragefire", 99, true), nil)
     end,
 }

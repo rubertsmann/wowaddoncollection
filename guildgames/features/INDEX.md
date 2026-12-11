@@ -66,7 +66,7 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 113 | Sleeping bed trinket | verifying | 1.7.0 | - | [113-sleeping-bed-trinket](113-sleeping-bed-trinket/spec.md) |
 | 114 | Dungeon detection and encounter database | in-progress | - | - | [114-dungeon-duels-at-the-meeting-stone](114-dungeon-duels-at-the-meeting-stone/spec.md) |
 | 115 | Dungeon bubble | done | - | 31ce923 | [115-dungeon-bubble-and-boss-ring](115-dungeon-bubble-and-boss-ring/spec.md) |
-| 116 | Dungeon boss duels in order | planned | - | - | [116-dungeon-boss-duels-in-order](116-dungeon-boss-duels-in-order/spec.md) |
+| 116 | Dungeon boss duels in order | verifying | - | - | [116-dungeon-boss-duels-in-order](116-dungeon-boss-duels-in-order/spec.md) |
 | 117 | Catch a dungeon boss after the win | planned | - | - | [117-catch-a-dungeon-boss-after-the-win](117-catch-a-dungeon-boss-after-the-win/spec.md) |
 | 118 | Dungeon boss moves | in-progress | - | - | [118-ability-books-from-dungeon-boss-abilities](118-ability-books-from-dungeon-boss-abilities/spec.md) |
 | 119 | Shipped dungeon boss data | done | - | 31ce923 | [119-shipped-dungeon-boss-data](119-shipped-dungeon-boss-data/spec.md) |

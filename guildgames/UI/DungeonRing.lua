@@ -19,18 +19,11 @@ local RING_COLORS = { beaten = { 0.35, 0.9, 0.35, 0.95 }, next = { GOLD[1], GOLD
 ---@type { catcher?: table, frame?: table, slots: table[], key?: string, layout?: table, states?: string[], bosses?: table[] }
 local widgets = { slots = {} }
 
--- How far the player is in `key`: the boss progress when the addon has it, else nothing beaten.
+-- How far the player is in `key` (DungeonRun.Progress).
 ---@param key string
 ---@return { beaten: integer, at: table<integer, number> }
 function DungeonRing.Progress(key)
-    local progress = addon.DungeonProgress
-    if type(progress) == "table" and type(progress.Get) == "function" then
-        local found = progress.Get(key)
-        if type(found) == "table" then
-            return { beaten = tonumber(found.beaten) or 0, at = type(found.at) == "table" and found.at or {} }
-        end
-    end
-    return { beaten = 0, at = {} }
+    return addon.DungeonRun.Progress(key)
 end
 
 -- The click on the next boss: its dialogue (which closes the ring).

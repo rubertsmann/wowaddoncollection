@@ -17,7 +17,8 @@ local addonName, addon = ...
 --   today; legendary: the next legendary day) and lists its offers; a buy then counts for the previewed day
 -- The bot seat gives each of its companions 4 random abilities its type may learn.
 -- Answers: accept, decline, pick [roster numbers ...] (none: the first six), <move id> (attack, block, guard, focus),
--- switch <slot>, replace <slot>, forfeit. Plain English on purpose: dev-only, not localized.
+-- switch <slot>, replace <slot>, forfeit, win (the other side forfeits: my side wins the running fight at once, with
+-- its normal end: records, rewards, dungeon progress). Plain English on purpose: dev-only, not localized.
 -- While the dev build runs, a real guild member's invite is answered in chat too (Duels.localSeatFor).
 if not addon.IS_DEVELOPMENT_BUILD then return end
 
@@ -28,7 +29,7 @@ addon.DuelDev = DuelDev
 local Duels, Duel, DuelMoves, DuelBot, DuelSession = addon.Duels, addon.Duel, addon.DuelMoves, addon.DuelBot, addon.DuelSession
 
 local USAGE = "usage: duel bot | both | watch | loop [in] | stop | status | accept | decline | pick [n ...] | <move> | switch <slot>"
-    .. " | replace <slot> | forfeit | moves | learn <n> <slot> <ability> | learn <n> random | book <ability> | book random | book all | icons"
+    .. " | replace <slot> | forfeit | win | moves | learn <n> <slot> <ability> | learn <n> random | book <ability> | book random | book all | icons"
 local LOOP_NAME = "Bot-Loop"   -- the loop bot's name (no guild member has a name with this realm)
 local SIDE_NAMES = { a = "A", b = "B" }
 
@@ -372,6 +373,16 @@ function commands.forfeit()
     local side = askedSide() or (Duels.mySides.a and "a") or (Duels.mySides.b and "b")
     if not side or not Duels.Busy() then say("no duel of mine runs") return end
     submit(side, { k = "forfeit" })
+end
+
+function commands.win()
+    local session = Duels.session
+    local mine = (Duels.mySides.a and "a") or (Duels.mySides.b and "b")
+    if not mine or not Duels.Busy() then say("no duel of mine runs") return end
+    if session.phase ~= "fighting" then say("the fight has not started yet: pick the teams first") return end
+    local other = mine == "a" and "b" or "a"
+    if Duels.mySides[other] then say("both sides are mine: forfeit the side that should lose") return end
+    submit(other, { k = "forfeit" })
 end
 
 addon.SlashCommands.duel = function(arguments)

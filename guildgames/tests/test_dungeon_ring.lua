@@ -151,13 +151,14 @@ return {
             button(1).scripts.OnClick(button(1))
             harness.equal(printed[1], "dialogue ragefire 1")
             -- with progress: two beaten, the third is next
-            addon.DungeonProgress = { Get = function() return { beaten = 2, at = { 1, 2 } } end }
+            local progress = addon.DungeonRun.Progress
+            addon.DungeonRun.Progress = function() return { beaten = 2, at = { 1, 2 } } end
             Ring.Close("test"); Ring.Open("ragefire")
             button(1).scripts.OnClick(button(1))
             harness.equal(#printed, 1, "a beaten boss ignores the click")
             button(3).scripts.OnClick(button(3))
             harness.equal(printed[2], "dialogue ragefire 3")
-            addon.DungeonProgress = nil
+            addon.DungeonRun.Progress = progress
             -- Escape hides the ring (the client), a click on the dimmed screen closes it
             ring:Hide()
             harness.equal(Ring.Key(), nil, "Escape closes it")

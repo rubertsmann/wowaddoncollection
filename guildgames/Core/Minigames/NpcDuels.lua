@@ -14,7 +14,7 @@ NpcDuels.LEVELS_PER_ARENA_LEVEL = 10
 NpcDuels.COIN_BASE, NpcDuels.COIN_PER_LEVELS = 5, 4   -- AzeCoin of the first win: base + level / per
 NpcDuels.MAXIMUM_LEVEL = 100
 -- arena levels a tier adds on top of the level's (each +3% stats, shown through the duel level)
-NpcDuels.BOOST = { normal = 0, elite = 1, rare = 2, boss = 4 }
+NpcDuels.BOOST = { normal = 0, elite = 1, rare = 2, boss = 4, dungeon = 5 }
 NpcDuels.BOSS_LEVEL = 63             -- the lowest level of a boss whose level shows "??"
 NpcDuels.BOSS_COIN_FACTOR = 2        -- a boss's first win pays this many times the coins
 NpcDuels.TROPHY_ICON = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01"   -- a boss trophy in lists and rows
@@ -42,11 +42,12 @@ NpcDuels.CLASS_ELEMENTS = {
 ---@field dungeon? string a dungeon boss: its dungeon key (Dungeons.DialogNpc)
 ---@field index? integer a dungeon boss: its place in the fighting order
 
--- An NPC's tier, from its classification only: "normal", "elite", "rare" (rare and rare elite) or "boss" (world
--- boss). A "??" level changes its level (FightLevel), not its tier.
+-- An NPC's tier: "dungeon" for a dungeon boss (Dungeons.DialogNpc), else from its classification only: "normal",
+-- "elite", "rare" (rare and rare elite) or "boss" (world boss). A "??" level changes its level (FightLevel), not its tier.
 ---@param npc DialogNpc
----@return "normal"|"elite"|"rare"|"boss"
+---@return "normal"|"elite"|"rare"|"boss"|"dungeon"
 function NpcDuels.Tier(npc)
+    if type(npc) == "table" and type(npc.dungeon) == "string" then return "dungeon" end
     local class = type(npc) == "table" and npc.classification
     if class == "worldboss" then return "boss" end
     if class == "rare" or class == "rareelite" then return "rare" end
@@ -150,6 +151,7 @@ end
 ---@param locale? string the creature names' language
 ---@return table[] team
 function NpcDuels.Team(npc, locale)
+    if NpcDuels.Tier(npc) == "dungeon" then return addon.DungeonRun.Team(npc, locale) end
     local Duel, Library = addon.Duel, addon.CreatureLibrary
     local level, tier = NpcDuels.FightLevel(npc), NpcDuels.Tier(npc)
     local seed = Duel.Seed(NpcDuels.SeedText(npc))
@@ -329,12 +331,20 @@ function NpcDuels.Coins(level)
     return (NpcDuels.COIN_BASE + math.floor(level / NpcDuels.COIN_PER_LEVELS)) * 10000
 end
 
--- The AzeCoin of the first win against `npc`: Coins of its fight level, BOSS_COIN_FACTOR times for a boss.
+-- Whether `npc` is a boss: a world boss or a dungeon boss (the boss coins and a trophy).
+---@param npc DialogNpc
+---@return boolean
+function NpcDuels.IsBoss(npc)
+    local tier = NpcDuels.Tier(npc)
+    return tier == "boss" or tier == "dungeon"
+end
+
+-- The AzeCoin of the first win against `npc`: Coins of its fight level, BOSS_COIN_FACTOR times for a boss (IsBoss).
 ---@param npc DialogNpc
 ---@return integer
 function NpcDuels.RewardCoins(npc)
     local coins = NpcDuels.Coins(NpcDuels.FightLevel(npc))
-    return NpcDuels.Tier(npc) == "boss" and coins * NpcDuels.BOSS_COIN_FACTOR or coins
+    return NpcDuels.IsBoss(npc) and coins * NpcDuels.BOSS_COIN_FACTOR or coins
 end
 
 -- This character's boss trophies: npc id -> server time it was won (do not change the table).
@@ -401,7 +411,7 @@ function NpcDuels.Finish(npc, winner, uids, myName, now)
     if type(now) == "number" then duel.t = math.floor(now) end
     if winner == "b" then duel.l = (tonumber(duel.l) or 0) + 1 return result end
     duel.w = (tonumber(duel.w) or 0) + 1
-    if NpcDuels.Tier(npc) == "boss" and not NpcDuels.HasTrophy(npc.npc) then
+    if NpcDuels.IsBoss(npc) and not NpcDuels.HasTrophy(npc.npc) then
         NpcDuels.Trophies()[npc.npc] = type(now) == "number" and math.floor(now) or 1
         result.trophy = true
     end

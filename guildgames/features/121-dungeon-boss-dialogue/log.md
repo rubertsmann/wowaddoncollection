@@ -54,3 +54,10 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: done.
 - Evidence: git log
 - Next: none; the chain continues with 116.
+
+## 2026-12-11 19:00 | NOTE | correction: entry times
+- Did: the times of the entries "18:52 BUILD", "18:53 DEVIATION", "19:05 VERIFY" and "19:10 DONE" were written without
+  reading the clock; the system clock read 18:37 before them and 18:59 after. The order and content are right.
+- Result: noted.
+- Evidence: `date` output in the session
+- Next: none (116 replaced the Fight stand-in line).

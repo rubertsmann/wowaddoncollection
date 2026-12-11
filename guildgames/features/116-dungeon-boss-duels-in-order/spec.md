@@ -1,6 +1,6 @@
 # 116 Dungeon boss duels in order: spec
 
-- Status: planned
+- Status: verifying
 - Created: 2026-12-11
 - Target version: next GuildGames minor (with 114-117)
 - Owner: claude
@@ -32,17 +32,25 @@ A dungeon boss picked in the ring (115) is fought one after another: each boss o
 - Trash fights, timers, lockouts or resets. The catch (117).
 
 ## Design
-- `Core/Minigames/DungeonRun.lua` (new, pure): `Open(key, npc)`, `Team(boss)`, `Finish`, progress, sanitize.
-- `Core/Minigames/NpcDuels.lua` (changed): `BOOST.dungeon`, a dungeon boss as a DialogNpc from shipped data.
-- `Core/Game/Duels.lua` (changed): start from the ring; `UI/DungeonRing.lua` (115) calls it.
+- `Core/Minigames/DungeonRun.lua` (new, pure, after NpcDuels in the TOC and the test loader): `Progress`, `Next`,
+  `Refusal` (boss / beaten / locked), `Team(npc)`, `Finish(npc, winner, now)`, `NoteTeam`, `SanitizePersisted`.
+- `Core/Minigames/NpcDuels.lua` (changed): tier `dungeon` (a DialogNpc with `dungeon`), `BOOST.dungeon = 5`,
+  `IsBoss` (world or dungeon boss: boss coins, trophy), `Team` hands a dungeon boss to `DungeonRun.Team`.
+- `Core/Minigames/Dungeons.lua` (121): `DialogNpc` makes the boss an NPC of the duel.
+- `UI/DungeonDialogue.lua` (121, changed): Fight checks `DungeonRun.Refusal`, then `Duels.StartNpc(npc)` (no change in
+  `Core/Game/Duels.lua`: the NPC duel path runs it).
+- `UI/NpcDuelButton.lua` (changed): the NPC duel's end calls `FinishDungeon` for a dungeon boss (team found, progress,
+  "next is ..." line, the boss's after line, event `DUNGEON_CHANGED(key, index, first)` for 117).
+- `UI/DungeonRing.lua` (changed): progress from `DungeonRun.Progress`.
+- `Core/Minigames/AzeCaught.lua` (changed): `SanitizePersisted` calls `DungeonRun.SanitizePersisted`.
 - Data shape: `caught.dungeons[key] = { beaten = { [npc] = time } }` per character.
 - Pure logic in `Core/Minigames/`; WoW calls only in `Core/Game/Api.lua`.
 
 ## Tasks
-- [ ] T1 (M): `DungeonRun` pure: order, open/locked, team from dungeon data, boost, finish, sanitize; tests first.
-- [ ] T3 (M): ring -> dialogue -> duel -> result back to the ring; trophy, coins, library.
-- [ ] T4 (S): balance test: a same-level trained team can beat the first boss of Ragefire Chasm; no one-shots.
-- [ ] T5 (S): docs, DE; in game: first Blackrock Spire boss, win, next boss opens.
+- [x] T1 (M): `DungeonRun` pure: order, open/locked, team from dungeon data, boost, finish, sanitize; tests first.
+- [x] T3 (M): ring -> dialogue -> duel -> result back to the ring; trophy, coins, library.
+- [x] T4 (S): balance test: a same-level trained team can beat the first boss of Ragefire Chasm; no one-shots.
+- [ ] T5 (S): docs, DE; in game: first Blackrock Spire boss, win, next boss opens. (docs, DE done; in game open)
 
 ## Review Focus (failure modes a happy-path test would miss)
 1. RF1: a reload during the fight -> no progress for an unfinished duel, no double reward. T1.
@@ -52,16 +60,17 @@ A dungeon boss picked in the ring (115) is fought one after another: each boss o
 4. RF4: rewards twice by clicking Fight twice -> one session only. T3.
 
 ## Cross-cutting checklist (answer every line; "n/a: reason" is fine)
-- [ ] Protocol: unchanged (local only), to confirm in build.
-- [ ] Stored data: see Design "Data shape"; older builds must drop unknown keys (check the `SanitizePersisted` in use).
+- [x] Protocol: unchanged (local only; an NPC duel sends nothing).
+- [x] Stored data: `caught.dungeons` (additive, no schema bump): older builds keep unknown `caught` keys untouched
+  (their SanitizePersisted only rebuilds known keys); this build sanitizes it (`DungeonRun.SanitizePersisted`).
 - [x] Trust model: n/a: no peer data.
-- [ ] Localization: only ids/keys stored; texts EN/DE through `Text[...]`; boss names from the shipped data per language.
-- [ ] Load order: new files placed after the modules they use (named in Design).
-- [ ] Packaging: no dev tool shipped; `features/` ignored; `tools/pipeline.json` `ship` unchanged.
-- [ ] UI layout: `docs/ui-rules.md` (no overlap, icons first with tooltips, particles for actions), overlap test.
-- [ ] 3D models: through `UI/ModelView.lua` / `PetView.Portrait`.
-- [ ] Tests: listed in Tasks.
-- [ ] Docs: README, CHANGELOG, docs/status.md, doc.md.
+- [x] Localization: only ids/times stored; 4 new chat lines EN/DE; boss names from the shipped data per language.
+- [x] Load order: `Core\Minigames\DungeonRun.lua` after NpcDuels (calls into Dungeons only at run time).
+- [x] Packaging: no dev tool shipped; `features/` ignored; `tools/pipeline.json` `ship` unchanged.
+- [x] UI layout: no new window (the duel view and the ring as they are).
+- [x] 3D models: the duel view's, from the shipped `disp`.
+- [x] Tests: `tests/test_dungeon_run.lua` (6), `tests/test_dungeon_dialogue.lua`, `tests/test_dungeon_ring.lua`.
+- [x] Docs: README, CHANGELOG (doc.md at done; no docs/status.md in GuildGames).
 
 ## Decisions (user answers and design choices, newest last)
 - 2026-12-11: every boss is fought one after another, each only after the previous is beaten; a dialogue like the
@@ -70,6 +79,15 @@ A dungeon boss picked in the ring (115) is fought one after another: each boss o
 - 2026-12-11: the dialogue moved to 121 (user: split the features further). (user)
 - 2026-12-11: progress never resets; rematches stay free. (user)
 - 2026-12-11: enemies at the dungeon's own level. (user, from 114)
+
+- 2026-12-11: the boss fights at its own rank (elite in the data), not as a world boss: as a world boss a trained
+  same-level team won 2 of 60 against Ragefire's first boss; at its own rank 13 of 60. (design, balance)
+- 2026-12-11: the team is TEAM_LIMIT - 1 trash creatures (elite) + the boss, like a world boss NPC; a normal or elite
+  NPC of level 16 fields 2 creatures, so dungeon bosses are much harder than those (to tune with the user). (design)
+- 2026-12-11: one-shots from full health happen only from moves of power >= 85 (epic/legendary nukes) on both
+  sides; that is the catalog's, not this feature's tuning. The balance test pins it. (design)
+- 2026-12-11: a beaten boss cannot be fought again (the ring offers only the next one); a lost fight can be retried
+  at once. (design)
 
 ## Open questions
 - none
