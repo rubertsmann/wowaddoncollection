@@ -193,4 +193,53 @@ return {
         harness.truthy(coloured:find("Evil||cffff0000Red||r", 1, true), "the peer's colour code is escaped (shown as text)")
         harness.truthy(coloured:find("^|cff1eff00"), "our colour code wraps it")
     end,
+    ["recipe table: the filter bar fits the narrowest window beside every number of profession buttons"] = function(harness)
+        local addon = harness.addon()
+        local RecipeTable, Text, Format = addon.RecipeTable, addon.Text, addon.Locale.Format
+        local tabWidth = RecipeTable.MINIMUM_WIDTH - 2 * RecipeTable.TAB_INSET
+        local icons = RecipeTable.PROFESSION_ICONS
+        for iconCount = 0, icons.maximum do
+            local layout = RecipeTable.FilterBarLayout(tabWidth, iconCount)
+            harness.equal(#layout, #RecipeTable.FILTER_BAR + iconCount)
+            table.sort(layout, function(left, right) return left.left < right.left end)
+            for index = 2, #layout do
+                local before, control = layout[index - 1], layout[index]
+                local gap = control.key:match("^icon") and not before.key:match("^icon") and icons.margin or 0
+                harness.truthy(control.left >= before.right + gap,
+                    ("%d buttons: %s does not touch %s"):format(iconCount, control.key, before.key))
+            end
+            harness.truthy(layout[#layout].right <= tabWidth, "nothing past the tab edge")
+        end
+        harness.equal(#RecipeTable.FilterBarLayout(tabWidth, 99), #RecipeTable.FILTER_BAR + icons.maximum, "at most 5 buttons")
+        -- text width estimate: 5.5 px per character in the small fonts, 24 px for the dropdown arrow and padding
+        local CHAR, CHROME = 5.5, 24
+        local function fits(key, text)
+            local control = RecipeTable.FilterBarControl(key)
+            harness.truthy(#text * CHAR + CHROME <= control.width, ("%s: '%s' fits %d px"):format(key, text, control.width))
+        end
+        for _, languageCode in ipairs({ "enUS", "deDE" }) do
+            addon.Locale.SetInterfaceLanguage(languageCode)
+            fits("profession", Text["All professions"])
+            for _, skillLineID in ipairs({ 164, 165, 171, 185, 186, 197, 202, 333, 129, 356, 393 }) do
+                fits("profession", addon.Names.Profession(skillLineID))
+            end
+            fits("category", Format(Text["Category ({n})"], { n = 99 }))
+            fits("players", Format(Text["Players ({n})"], { n = 99 }))
+            fits("show", Format(Text["Show ({n})"], { n = 2 }))
+        end
+        addon.Locale.SetInterfaceLanguage(nil)
+        harness.equal(RecipeTable.FilterBarControl("players").width, 95)
+        harness.equal(RecipeTable.FilterBarControl("nope"), nil)
+    end,
+
+    ["recipe table: the Name header carries the number of shown recipes"] = function(harness)
+        local addon = harness.addon()
+        local RecipeTable = addon.RecipeTable
+        harness.equal(RecipeTable.NameHeader(), "Name", "before the first refresh")
+        RecipeTable.shownCount = 12
+        harness.equal(RecipeTable.NameHeader(), "Name (12)")
+        harness.equal(RecipeTable.ColumnLabel and RecipeTable.ColumnLabel("name") or RecipeTable.NameHeader(), "Name (12)")
+        RecipeTable.shownCount = 0
+        harness.equal(RecipeTable.NameHeader(), "Name (0)")
+    end,
 }

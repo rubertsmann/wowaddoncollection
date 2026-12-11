@@ -89,6 +89,20 @@ local function byNameThenKey(left, right)
     return tostring(left.key) < tostring(right.key)
 end
 
+-- The part of a filter set that names something still present; nil when nothing of it is (then the filter is off, so a
+-- choice of a pruned member or a dropped profession never hides every row).
+---@param wanted table|nil
+---@param present table
+---@return table|nil
+local function liveFilter(wanted, present)
+    if type(wanted) ~= "table" then return nil end
+    local live
+    for key in pairs(wanted) do
+        if present[key] then live = live or {}; live[key] = true end
+    end
+    return live
+end
+
 ---@class ProfessionChoice
 ---@field key integer|string canonical profession key
 ---@field name string escaped display name
@@ -274,6 +288,7 @@ end
 ---@field me? string
 ---@field categories? table<string, boolean> nil or empty = all
 ---@field notLearned? boolean also the recipes proven to exist on Forever that nobody in scope knows (Discovery)
+---@field players? table<string, boolean> checked character keys; nil, empty or only keys no longer stored = everybody
 
 ---@class RecipeLookups
 ---@field class? fun(itemID: integer): any, any, any classID, subclassID, equipLocation
@@ -329,24 +344,42 @@ local function fillItemColumns(recipeRow, catalogEntry, lookups, costs)
     end
 end
 
+-- The character keys in scope for the Recipes tab: nil = everybody; with "Mine only" just me, with checked players those
+-- of them still stored (a pruned member never hides every row), with both the overlap (possibly nobody).
+---@param store StoreModule
+---@param state RecipeFilterState
+---@return table<string, boolean>|nil
+local function recipeScopeOwners(store, state)
+    local players = liveFilter(state.players, store.db.chars)
+    if state.mineOnly then
+        local mine = {}
+        if state.me and (not players or players[state.me]) then mine[state.me] = true end
+        return mine
+    end
+    return players
+end
+
 -- "Not learned" rows: every recipe proven to exist on Forever (dataset, a found fact, or a member knows it) that has no
 -- row yet, i.e. nobody in scope knows it. With "Mine only" only my professions count. A recipe this client's index does
--- not hold is skipped (its profession is not known here).
+-- not hold is skipped (its profession is not known here). Checked players work the same way: their professions count.
 ---@param store StoreModule
 ---@param state RecipeFilterState
 ---@param lookups RecipeLookups
 ---@param rowByRecipe table<integer, RecipeRow>
 ---@param recipeRows RecipeRow[]
 ---@param costs? CraftCosts
-local function addNotLearnedRows(store, state, lookups, rowByRecipe, recipeRows, costs)
+---@param scopeOwners table<string, boolean>|nil recipeScopeOwners
+local function addNotLearnedRows(store, state, lookups, rowByRecipe, recipeRows, costs, scopeOwners)
     local RecipeIndex, Discovery = addon.RecipeIndex, addon.Discovery
     if not RecipeIndex or not Discovery then return end
-    local myProfessions
-    if state.mineOnly then
-        myProfessions = {}
-        local myRecord = state.me and store.db.chars[state.me]
-        for professionKey, profession in pairs(myRecord and myRecord.professions or {}) do
-            myProfessions[addon.Names.ProfessionKey(professionKey, profession)] = true
+    local scopeProfessions
+    if scopeOwners then
+        scopeProfessions = {}
+        for owner in pairs(scopeOwners) do
+            local characterRecord = store.db.chars[owner]
+            for professionKey, profession in pairs(characterRecord and characterRecord.professions or {}) do
+                scopeProfessions[addon.Names.ProfessionKey(professionKey, profession)] = true
+            end
         end
     end
     local skillToLearn = Discovery.SkillMap()
@@ -354,7 +387,7 @@ local function addNotLearnedRows(store, state, lookups, rowByRecipe, recipeRows,
         local indexEntry = not rowByRecipe[recipeID] and RecipeIndex.Get(recipeID)
         local professionID = indexEntry and RecipeIndex.Profession(indexEntry.s)
         if professionID and (state.profession == nil or state.profession == professionID)
-            and (not myProfessions or myProfessions[professionID]) then
+            and (not scopeProfessions or scopeProfessions[professionID]) then
             local catalogEntry = recipeDetails(store, recipeID)
             local recipeRow = { recipeID = recipeID, name = recipeName(store, recipeID), icon = catalogEntry and catalogEntry.icon,
                 professionKey = professionID, profession = escape(addon.Names.Profession(professionID)), crafters = {},
@@ -381,12 +414,13 @@ function Model.BuildRecipeRows(store, state, itemNameFunction, lookups)
     local selectedCategories = type(state.categories) == "table" and next(state.categories) and state.categories or nil
     local rowByRecipe, recipeRows = {}, {}
     local costs = lookups.matPrice and Model.CraftCosts(store, lookups.matPrice) or nil
-    for _, characterRecord in pairs(store.db.chars) do
+    local scopeOwners = recipeScopeOwners(store, state)
+    for owner, characterRecord in pairs(store.db.chars) do
         for professionKey, profession in pairs(characterRecord.professions or {}) do
             local canonicalKey = addon.Names.ProfessionKey(professionKey, profession)
             if state.profession == nil or state.profession == canonicalKey then
                 for recipeID in pairs(profession.recipes or {}) do
-                    if not state.mineOnly or characterRecord.name == state.me then
+                    if not scopeOwners or scopeOwners[owner] then
                         local recipeRow = rowByRecipe[recipeID]
                         if not recipeRow then
                             local catalogEntry = recipeDetails(store, recipeID)
@@ -406,7 +440,7 @@ function Model.BuildRecipeRows(store, state, itemNameFunction, lookups)
             end
         end
     end
-    if state.notLearned then addNotLearnedRows(store, state, lookups, rowByRecipe, recipeRows, costs) end
+    if state.notLearned then addNotLearnedRows(store, state, lookups, rowByRecipe, recipeRows, costs, scopeOwners) end
     local keptRows = {}
     for _, recipeRow in ipairs(recipeRows) do
         local keep = not selectedCategories or selectedCategories[recipeRow.category] == true
@@ -447,7 +481,7 @@ end
 ---@field label string
 ---@field categories CategoryChoice[]
 
--- The categories present for the current profession / "mine only" choice (ignores text and the category choice itself),
+-- The categories present for the current profession / "mine only" / players choice (ignores text and the category choice itself),
 -- in display order.
 ---@param store StoreModule
 ---@param state RecipeFilterState
@@ -456,7 +490,7 @@ end
 function Model.RecipeCategories(store, state, lookups)
     lookups = lookups or {}
     local recipeRows = Model.BuildRecipeRows(store, { profession = state.profession, mineOnly = state.mineOnly, me = state.me,
-        notLearned = state.notLearned, text = "" }, nil, { class = lookups.class })
+        notLearned = state.notLearned, players = state.players, text = "" }, nil, { class = lookups.class })
     local categoryGroups, groupByID, choiceByKey = {}, {}, {}
     for _, recipeRow in ipairs(recipeRows) do
         local categoryChoice = choiceByKey[recipeRow.category]
@@ -491,6 +525,45 @@ function Model.RecipeCategories(store, state, lookups)
         end)
     end
     return categoryGroups
+end
+
+---@class RecipePlayerChoice
+---@field key string character key
+---@field name string escaped short name
+---@field count integer recipes this player knows in the current profession / "Mine only" scope
+
+-- The players for the Recipes tab Players menu: everybody who knows a recipe in the current profession / "Mine only"
+-- scope (search, Category, Not learned and the player choice itself ignored), with how many; a checked player without
+-- one stays listed with 0 so it can be unchecked. Sorted by name.
+---@param store StoreModule
+---@param state RecipeFilterState
+---@return RecipePlayerChoice[]
+function Model.RecipePlayerChoices(store, state)
+    local recipeRows = Model.BuildRecipeRows(store, { profession = state.profession, mineOnly = state.mineOnly, me = state.me,
+        text = "" })
+    local choiceByKey, choices = {}, {}
+    local function choiceFor(owner)
+        local choice = choiceByKey[owner]
+        if not choice then
+            choice = { key = owner, name = escape(addon.Utility.ShortName(owner) or owner), count = 0 }
+            choiceByKey[owner] = choice
+            choices[#choices + 1] = choice
+        end
+        return choice
+    end
+    for _, recipeRow in ipairs(recipeRows) do
+        for _, owner in ipairs(recipeRow.crafters) do
+            local choice = choiceFor(owner)
+            choice.count = choice.count + 1
+        end
+    end
+    if type(state.players) == "table" then
+        for owner, checked in pairs(state.players) do
+            if checked == true and type(owner) == "string" then choiceFor(owner) end
+        end
+    end
+    table.sort(choices, byNameThenKey)
+    return choices
 end
 
 ---@class ReagentRow
@@ -1871,20 +1944,6 @@ local function eachStoredProfession(store, visit)
             end
         end
     end
-end
-
--- The part of a filter set that names something still present; nil when nothing of it is (then the filter is off, so a
--- choice of a pruned member or a dropped profession never hides every row).
----@param wanted table|nil
----@param present table
----@return table|nil
-local function liveFilter(wanted, present)
-    if type(wanted) ~= "table" then return nil end
-    local live
-    for key in pairs(wanted) do
-        if present[key] then live = live or {}; live[key] = true end
-    end
-    return live
 end
 
 -- One row per character and profession with the skill rank, its cap and the number of known recipes. Player names come

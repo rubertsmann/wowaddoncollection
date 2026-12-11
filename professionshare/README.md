@@ -51,7 +51,9 @@ shared crafting-order board.
   "Tell me about" picks which orders count: recipes you know, recipes your profession rank is high enough for, your
   professions, or all.
 * **Find recipes by what they make** – profession dropdown, category checkboxes (head, chest, food, ...) and a free-text
-  search that also matches item effects and stats ("intellect", "agility").
+  search that also matches item effects and stats ("intellect", "agility"). The Name header shows how many recipes match.
+* **Find recipes by who knows them** – the "Players" menu next to "Category": tick guild members to see only the recipes
+  they know, with only them as crafters; nothing ticked shows everybody.
 * **Recipes nobody knows yet** – "Not learned" (in the "Show" menu next to "Mine only", off by default) adds the recipes known to exist on
   Forever that nobody in the guild (or, with "Mine only", you in your professions) has learned, greyed out; the detail
   panel says where to learn them: trainer or vendor with place and skill, recipe item, or "learned elsewhere".

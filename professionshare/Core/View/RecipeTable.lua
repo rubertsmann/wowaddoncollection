@@ -48,7 +48,7 @@ do
     local function craftPrices(interfaceSettings) return RecipeTable.CraftPricesOn(interfaceSettings) end
     local definition = addon.ColumnTable.New({
         columns = {
-            { key = "name", width = nil, numeric = false, justify = "LEFT", field = "name", label = function() return Text["Name"] end },
+            { key = "name", width = nil, numeric = false, justify = "LEFT", field = "name", label = function() return RecipeTable.NameHeader() end },
             { key = "itemLevel", width = 58, numeric = true, justify = "RIGHT", field = "itemLevel", label = function() return Text["Item level"] end },
             { key = "requiredLevel", width = 58, numeric = true, justify = "RIGHT", field = "requiredLevel", label = function() return Text["Req. level"] end },
             { key = "profession", width = 104, numeric = false, justify = "LEFT", field = "profession", label = function() return Text["Profession"] end },
@@ -67,6 +67,65 @@ do
     for fieldName, value in pairs(definition) do RecipeTable[fieldName] = value end
 end
 RecipeTable.MINIMUM_WIDTH, RecipeTable.MINIMUM_HEIGHT = 780, 520
+
+------------------------------------------------------------------ filter bar
+
+-- The Recipes tab filter bar, left to right: width of each control and the gap before it. My profession buttons sit at
+-- the right end of the same row (PROFESSION_ICONS), so the bar ends before the leftmost of them.
+---@type { key: string, width: number, gap: number }[]
+RecipeTable.FILTER_BAR = {
+    { key = "profession", width = 130, gap = 0 },
+    { key = "category", width = 115, gap = 8 },
+    { key = "players", width = 95, gap = 8 },
+    { key = "search", width = 120, gap = 10 },
+    { key = "show", width = 105, gap = 8 },
+}
+RecipeTable.PROFESSION_ICONS = { size = 24, gap = 4, maximum = 5, margin = 8 }
+-- The tab frame is inset 12 px on each side of the window.
+RecipeTable.TAB_INSET = 12
+
+---@param key string
+---@return { key: string, width: number, gap: number }|nil
+function RecipeTable.FilterBarControl(key)
+    for _, control in ipairs(RecipeTable.FILTER_BAR) do
+        if control.key == key then return control end
+    end
+    return nil
+end
+
+-- Left and right edge of every filter bar control and of the profession buttons ("icon1" is the rightmost) in a tab of
+-- the given width.
+---@param tabWidth number
+---@param iconCount integer profession buttons shown (0 .. PROFESSION_ICONS.maximum)
+---@return { key: string, left: number, right: number }[]
+function RecipeTable.FilterBarLayout(tabWidth, iconCount)
+    local layout, right = {}, 0
+    for _, control in ipairs(RecipeTable.FILTER_BAR) do
+        local left = right + control.gap
+        right = left + control.width
+        layout[#layout + 1] = { key = control.key, left = left, right = right }
+    end
+    local icons = RecipeTable.PROFESSION_ICONS
+    local iconRight = tabWidth
+    for iconIndex = 1, math.min(iconCount or 0, icons.maximum) do
+        layout[#layout + 1] = { key = "icon" .. iconIndex, left = iconRight - icons.size, right = iconRight }
+        iconRight = iconRight - icons.size - icons.gap
+    end
+    return layout
+end
+
+------------------------------------------------------------------ name header
+
+-- The Name column header carries the number of shown recipes, e.g. "Name (12)"; nil before the first refresh.
+---@type integer|nil
+RecipeTable.shownCount = nil
+
+---@return string
+function RecipeTable.NameHeader()
+    local count = RecipeTable.shownCount
+    if type(count) ~= "number" then return addon.Text["Name"] end
+    return addon.Locale.Format(addon.Text["Name ({n})"], { n = count })
+end
 
 ------------------------------------------------------------------ window size
 

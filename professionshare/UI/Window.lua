@@ -52,6 +52,7 @@ local windowState = {
     mineOnly = false,
     notLearned = false,            -- also the recipes nobody in scope knows (proven on Forever by the discovery data)
     categories = {},               -- checked category keys (Model.CategoryKey); empty = all
+    players = {},                  -- checked character keys (Recipes tab Players menu); empty = everybody
     selectedRecipe = nil,
     reagentsOpened = {},           -- recipe id -> { [reagent tree line key] = true }: the broken-down reagent lines (session only)
     orderFilterIndex = 1,
@@ -354,16 +355,20 @@ local function currentRecipeFilter()
     if windowState.professionIndex > #choices then windowState.professionIndex = 0 end
     local selectedProfession = choices[windowState.professionIndex]
     return { profession = selectedProfession and selectedProfession.key, text = windowState.text, mineOnly = windowState.mineOnly,
-        notLearned = windowState.notLearned, me = me(), categories = windowState.categories }, selectedProfession, choices
+        notLearned = windowState.notLearned, me = me(), categories = windowState.categories, players = windowState.players },
+        selectedProfession, choices
 end
 
 local function refreshRecipes()
     if not mainFrame or windowState.tab ~= "recipes" then return end
     local filter, selectedProfession, choices = currentRecipeFilter()
-    setDropdownText(mainFrame.professionButton, Format(Text["Profession: {name}"], { name = selectedProfession and selectedProfession.name or Text["All"] }))
+    setDropdownText(mainFrame.professionButton, selectedProfession and selectedProfession.name or Text["All professions"])
     local selectedCategoryCount = addon.Utility.Count(windowState.categories)
     setDropdownText(mainFrame.categoryButton, selectedCategoryCount > 0
         and Format(Text["Category ({n})"], { n = selectedCategoryCount }) or Text["Category"])
+    local selectedPlayerCount = addon.Utility.Count(windowState.players)
+    setDropdownText(mainFrame.playerButton, selectedPlayerCount > 0
+        and Format(Text["Players ({n})"], { n = selectedPlayerCount }) or Text["Players"])
     local shownOptionCount = (windowState.mineOnly and 1 or 0) + (windowState.notLearned and 1 or 0)
     setDropdownText(mainFrame.showButton, shownOptionCount > 0
         and Format(Text["Show ({n})"], { n = shownOptionCount }) or Text["Show"])
@@ -371,9 +376,9 @@ local function refreshRecipes()
     local recipeRows = addon.Model.BuildRecipeRows(addon.Store, filter, addon.Api.ItemName, lookups)
     RecipeTable.Sort(recipeRows, RecipeTable.GetSort(interfaceSettings()))
     itemInfoArrived = false
+    RecipeTable.shownCount = #recipeRows   -- shown in the Name header
     recipeList:UpdateLayout()   -- the column choice may have changed in the options (and with it the table width)
     recipeList:SetData(recipeRows)
-    mainFrame.recipeCountText:SetText(Plural(#recipeRows, Text["{n} recipe"], Text["{n} recipes"]))
     -- nothing cached anywhere yet: say how to fill it (recipes are only readable while a profession window is open)
     mainFrame.recipesEmptyText:SetShown(#choices == 0)
 end
@@ -1454,24 +1459,25 @@ end
 
 ---@param recipesTab table
 local function buildRecipesTab(recipesTab)
+    local function barControl(key) return RecipeTable.FilterBarControl(key) end
     -- profession: dropdown with one entry per profession; old cycle button if the client has no menus
     local function chooseProfession(professionIndex)
         if windowState.professionIndex ~= professionIndex then windowState.categories = {} end   -- categories differ per profession
         windowState.professionIndex = professionIndex
         refreshRecipes()
     end
-    local professionDropdown = createMenuDropdown(recipesTab, "WowStyle1DropdownTemplate", 180)
+    local professionDropdown = createMenuDropdown(recipesTab, "WowStyle1DropdownTemplate", barControl("profession").width)
     if professionDropdown then
         mainFrame.professionButton = professionDropdown
         mainFrame.professionButton:SetupMenu(function(_, rootMenu)
             local function isSelectedProfession(professionIndex) return windowState.professionIndex == professionIndex end
-            rootMenu:CreateRadio(Text["All"], isSelectedProfession, chooseProfession, 0)
+            rootMenu:CreateRadio(Text["All professions"], isSelectedProfession, chooseProfession, 0)
             for professionIndex, choice in ipairs(professionChoices()) do
                 rootMenu:CreateRadio(choice.name, isSelectedProfession, chooseProfession, professionIndex)
             end
         end)
     else
-        mainFrame.professionButton = createButton(recipesTab, Format(Text["Profession: {name}"], { name = Text["All"] }), 180, 22, function() end)
+        mainFrame.professionButton = createButton(recipesTab, Text["All professions"], barControl("profession").width, 22, function() end)
         mainFrame.professionButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         mainFrame.professionButton:SetScript("OnClick", function(_, mouseButton)
             local choiceCount = #professionChoices()
@@ -1485,7 +1491,7 @@ local function buildRecipesTab(recipesTab)
         windowState.categories[categoryKey] = (not windowState.categories[categoryKey]) or nil
         refreshRecipes()
     end
-    local categoryDropdown = createMenuDropdown(recipesTab, "WowStyle1FilterDropdownTemplate", 120)
+    local categoryDropdown = createMenuDropdown(recipesTab, "WowStyle1FilterDropdownTemplate", barControl("category").width)
     if categoryDropdown then
         mainFrame.categoryButton = categoryDropdown
         mainFrame.categoryButton:SetupMenu(function(_, rootMenu)
@@ -1506,7 +1512,7 @@ local function buildRecipesTab(recipesTab)
             end
         end)
     else   -- no menus: cycle through the categories one at a time
-        mainFrame.categoryButton = createButton(recipesTab, Text["Category"], 120, 22, function()
+        mainFrame.categoryButton = createButton(recipesTab, Text["Category"], barControl("category").width, 22, function()
             local categoryKeys = {}
             for _, categoryGroup in ipairs(addon.Model.RecipeCategories(addon.Store, (currentRecipeFilter()), itemLookups)) do
                 for _, categoryChoice in ipairs(categoryGroup.categories) do categoryKeys[#categoryKeys + 1] = categoryChoice.key end
@@ -1519,12 +1525,52 @@ local function buildRecipesTab(recipesTab)
             refreshRecipes()
         end)
     end
-    mainFrame.categoryButton:SetPoint("LEFT", mainFrame.professionButton, "RIGHT", 8, 0)
+    mainFrame.categoryButton:SetPoint("LEFT", mainFrame.professionButton, "RIGHT", barControl("category").gap, 0)
+
+    -- players: checkbox menu of the members who know a recipe in the current profession / Mine only scope; a row is shown
+    -- when a checked player knows it (Model.BuildRecipeRows)
+    local function recipePlayerChoices() return addon.Model.RecipePlayerChoices(addon.Store, (currentRecipeFilter())) end
+    local function togglePlayer(playerKey)
+        windowState.players[playerKey] = (not windowState.players[playerKey]) or nil
+        refreshRecipes()
+    end
+    local playerDropdown = createMenuDropdown(recipesTab, "WowStyle1FilterDropdownTemplate", barControl("players").width)
+    if playerDropdown then
+        mainFrame.playerButton = playerDropdown
+        mainFrame.playerButton:SetupMenu(function(_, rootMenu)
+            if rootMenu.SetScrollMode then rootMenu:SetScrollMode(420) end
+            local playerChoices = recipePlayerChoices()
+            if #playerChoices == 0 then rootMenu:CreateTitle(Text["No recipes"]); return end
+            rootMenu:CreateButton(Text["Show all"], function()
+                windowState.players = {}
+                refreshRecipes()
+            end)
+            local function isSelectedPlayer(playerKey) return windowState.players[playerKey] == true end
+            for _, playerChoice in ipairs(playerChoices) do
+                rootMenu:CreateCheckbox(("%s (%d)"):format(playerChoice.name, playerChoice.count), isSelectedPlayer,
+                    togglePlayer, playerChoice.key)
+            end
+        end)
+    else   -- no menus: one player at a time, then everybody again
+        mainFrame.playerButton = createButton(recipesTab, Text["Players"], barControl("players").width, 22, function()
+            local playerChoices = recipePlayerChoices()
+            local currentKey = next(windowState.players)
+            local nextPosition = 1
+            for position, playerChoice in ipairs(playerChoices) do
+                if playerChoice.key == currentKey then nextPosition = position + 1 end
+            end
+            windowState.players = {}
+            if playerChoices[nextPosition] then windowState.players[playerChoices[nextPosition].key] = true end
+            refreshRecipes()
+        end)
+    end
+    mainFrame.playerButton:SetPoint("LEFT", mainFrame.categoryButton, "RIGHT", barControl("players").gap, 0)
 
     -- free-text search: words in any order over name, profession, reagents, category and the effect text (Model.BuildRecipeRows)
     local searchTemplateOk, searchBox = pcall(CreateFrame, "EditBox", nil, recipesTab, "SearchBoxTemplate")
     if not searchTemplateOk or type(searchBox) ~= "table" then searchBox = CreateFrame("EditBox", nil, recipesTab, "InputBoxTemplate") end
-    searchBox:SetSize(170, 20); searchBox:SetPoint("LEFT", mainFrame.categoryButton, "RIGHT", 14, 0); searchBox:SetAutoFocus(false)
+    searchBox:SetSize(barControl("search").width, 20); searchBox:SetPoint("LEFT", mainFrame.playerButton, "RIGHT", barControl("search").gap, 0)
+    searchBox:SetAutoFocus(false)
     searchBox:SetScript("OnTextChanged", function(self)
         if SearchBoxTemplate_OnTextChanged and self.clearButton then pcall(SearchBoxTemplate_OnTextChanged, self) end
         windowState.text = self:GetText()
@@ -1563,7 +1609,7 @@ local function buildRecipesTab(recipesTab)
         windowState[optionKey] = not windowState[optionKey]
         refreshRecipes()
     end
-    local showDropdown = createMenuDropdown(recipesTab, "WowStyle1FilterDropdownTemplate", 110)
+    local showDropdown = createMenuDropdown(recipesTab, "WowStyle1FilterDropdownTemplate", barControl("show").width)
     if showDropdown then
         mainFrame.showButton = showDropdown
         mainFrame.showButton:SetupMenu(function(_, rootMenu)
@@ -1573,16 +1619,14 @@ local function buildRecipesTab(recipesTab)
             end
         end)
     else   -- no menus: cycle through off, Mine only, Not learned, both
-        mainFrame.showButton = createButton(recipesTab, Text["Show"], 110, 22, function()
+        mainFrame.showButton = createButton(recipesTab, Text["Show"], barControl("show").width, 22, function()
             local step = (windowState.mineOnly and 1 or 0) + (windowState.notLearned and 2 or 0)
             step = (step + 1) % 4
             windowState.mineOnly, windowState.notLearned = step % 2 == 1, step >= 2
             refreshRecipes()
         end)
     end
-    mainFrame.showButton:SetPoint("LEFT", searchBox, "RIGHT", 8, 0)
-    mainFrame.recipeCountText = createFontString(recipesTab, "GameFontNormalSmall", "LEFT")
-    mainFrame.recipeCountText:SetPoint("LEFT", mainFrame.showButton, "RIGHT", 10, 0)
+    mainFrame.showButton:SetPoint("LEFT", searchBox, "RIGHT", barControl("show").gap, 0)
 
     -- a table (header + columns from the options, name in item-quality colour); it fills the space left of
     -- the detail panel, which keeps a fixed width at the right
