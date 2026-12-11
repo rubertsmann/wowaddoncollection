@@ -170,7 +170,7 @@ function Catcher.NoteUnit(unit)
     local entry = AzeCaught.State().collection[snapshot.npc]
     -- the look is read for a new NPC, and while a companion of it has a look whose gender is not known yet
     local display = (not entry or entry.disp == 0 or AzeCaught.WantsLook(snapshot.npc)) and Catcher.CaptureDisplay(unit) or nil
-    AzeCaught.NoteFound({ npc = snapshot.npc, name = snapshot.name, level = snapshot.level, guid = snapshot.guid,
+    AzeCaught.NoteFound({ npc = snapshot.npc, name = snapshot.name, level = snapshot.level, hidden = snapshot.hiddenLevel, guid = snapshot.guid,
         classification = snapshot.classification, display = display, stats = Api.UnitStats(unit) }, now())
     return snapshot
 end
@@ -296,7 +296,7 @@ function Catcher.Throw(unit)
     -- the look of this very creature: the companion keeps it (an NPC id can be male or female)
     local display = snapshot.npc and Catcher.CaptureDisplay(unit) or nil
     if snapshot.npc then
-        AzeCaught.NoteFound({ npc = snapshot.npc, name = snapshot.name, level = snapshot.level,
+        AzeCaught.NoteFound({ npc = snapshot.npc, name = snapshot.name, level = snapshot.level, hidden = snapshot.hiddenLevel,
             classification = snapshot.classification, display = display, stats = Api.UnitStats(unit) }, now())
     end
     local thrown, reason = AzeCaught.Throw({ guid = snapshot.guid, health = snapshot.health, name = snapshot.name,
@@ -354,7 +354,7 @@ function Catcher.UseTrap(unit, itemID)
     if snapshot.hostile == false then return refuse("friendly") end
     local display = snapshot.npc and Catcher.CaptureDisplay(unit) or nil
     if snapshot.npc then
-        AzeCaught.NoteFound({ npc = snapshot.npc, name = snapshot.name, level = snapshot.level,
+        AzeCaught.NoteFound({ npc = snapshot.npc, name = snapshot.name, level = snapshot.level, hidden = snapshot.hiddenLevel,
             classification = snapshot.classification, display = display, stats = Api.UnitStats(unit) }, now())
     end
     local ok, result = addon.Items.Use(itemID, { myName = me(), now = now(), clock = Api.Clock(),

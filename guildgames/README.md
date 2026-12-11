@@ -158,6 +158,11 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
 - **NPC duels:** talk to any NPC (gossip, quest, vendor, trainer) and click the crossed swords beside the window to
   duel it. Its team is the same every time and for everyone (seeded by the NPC, its zone and level). The first win
   pays your team XP and 5 + level / 4 AzeCoin, once per NPC; the tooltip shows its team and your record.
+- **Boss NPC duels:** elite, rare and world boss NPCs field elite creatures, +1 / +2 / +4 arena levels (shown in DLvl).
+  A world boss fields six, led by itself with abilities of its class; a "??" level fights at the highest level known
+  for it (a world boss at least 63). Its first win pays double and gives its **boss trophy**: listed in the inventory,
+  marked in the Collection's Duels list, and shown on the **trophy shelf** (the trophy icon under the Collection list;
+  found but unbeaten bosses greyed).
 - **Creature library:** NPC teams come from a creature library shipped with the addon, built from real player data.
   When the addon's maintainer asks, your client sends the creatures you have met (npc id, level, look, creature type,
   sex, names; nothing about you or your characters) after a short pause and says so in chat. Turn it off in the options

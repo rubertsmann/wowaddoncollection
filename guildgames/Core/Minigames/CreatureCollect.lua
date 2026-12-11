@@ -45,13 +45,13 @@ end
 ------------------------------------------------------------------ answering
 
 -- Whether `entry` (a clean library entry) tells something the shipped library does not: an npc it lacks, a wider
--- level range, a look, type, sex, power type or class it has none of, or a name or family in a language it lacks.
+-- level range (or a real level for a "??" bound), a look, type, sex, power type or class it has none of, or a name or family in a language it lacks.
 ---@param entry LibraryCreature
 ---@return boolean
 function CreatureCollect.IsNews(entry)
     local shipped = addon.CreatureLibrary.Get(entry.npc)
     if not shipped then return true end
-    if entry.lo < shipped.lo or entry.hi > shipped.hi then return true end
+    if addon.CreatureLibrary.MergeLevels({ lo = shipped.lo, hi = shipped.hi, hl = shipped.hl }, entry) then return true end
     for _, key in ipairs({ "disp", "ty", "sex", "pw", "cb" }) do
         if entry[key] ~= nil and shipped[key] == nil then return true end
     end
@@ -75,21 +75,14 @@ function CreatureCollect.Known(savedVariables, locale)
         if not entry then return end
         local held = known[entry.npc]
         if not held then known[entry.npc] = entry return end
-        held.lo, held.hi = math.min(held.lo, entry.lo), math.max(held.hi, entry.hi)
-        for _, key in ipairs({ "disp", "ty", "sex", "pw", "cb" }) do if held[key] == nil then held[key] = entry[key] end end
-        for _, key in ipairs({ "n", "fam" }) do
-            for language, text in pairs(entry[key] or {}) do
-                held[key] = held[key] or {}
-                if held[key][language] == nil then held[key][language] = text end
-            end
-        end
+        Library.Merge(held, entry)
     end
     local learned = type(savedVariables.creatures) == "table" and type(savedVariables.creatures.learned) == "table"
         and savedVariables.creatures.learned or {}
     for npc, raw in pairs(learned) do
         if type(raw) == "table" then
             add({ npc = npc, lo = raw.lo, hi = raw.hi, cls = raw.cls, disp = raw.disp, ty = raw.ty, sex = raw.sex, pw = raw.pw,
-                cb = raw.cb, n = raw.n, fam = raw.fam })
+                cb = raw.cb, n = raw.n, fam = raw.fam, hl = raw.hl })
         end
     end
     for _, character in pairs(type(savedVariables.characters) == "table" and savedVariables.characters or {}) do
@@ -196,14 +189,7 @@ function CreatureCollect.Receive(message, sender, myName)
                 added = added + 1
             else
                 held.by = (tonumber(held.by) or 1) + 1
-                held.lo, held.hi = math.min(held.lo, entry.lo), math.max(held.hi, entry.hi)
-                for _, key in ipairs({ "disp", "ty", "sex", "pw", "cb" }) do if held[key] == nil then held[key] = entry[key] end end
-                for _, key in ipairs({ "n", "fam" }) do
-                    for language, text in pairs(entry[key] or {}) do
-                        held[key] = held[key] or {}
-                        if held[key][language] == nil then held[key][language] = text end
-                    end
-                end
+                addon.CreatureLibrary.Merge(held, entry)
             end
         end
     end
@@ -246,7 +232,7 @@ function CreatureCollect.SanitizeStored(raw)
             local entry = kept < CreatureCollect.MAXIMUM_COLLECTED and type(source) == "table"
                 and addon.Utility.SafeInteger(npc, 1, addon.AzeCaught.MAXIMUM_ID) == npc
                 and addon.CreatureLibrary.Sanitize({ npc = npc, lo = source.lo, hi = source.hi, cls = source.cls, disp = source.disp,
-                    ty = source.ty, sex = source.sex, pw = source.pw, cb = source.cb, n = source.n, fam = source.fam })
+                    ty = source.ty, sex = source.sex, pw = source.pw, cb = source.cb, n = source.n, fam = source.fam, hl = source.hl })
             if entry then
                 entry.npc = nil
                 entry.by = addon.Utility.SafeInteger(source.by, 1, 100000) or 1

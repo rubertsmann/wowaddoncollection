@@ -59,6 +59,15 @@ function NpcDuelButton.TooltipLines(npc, reason)
     local NpcDuels, DuelAbilities = addon.NpcDuels, addon.DuelAbilities
     local lines = {}
     local team = NpcDuels.Team(npc, addon.CreatureLibrary.clientLocale)
+    local tier = NpcDuels.Tier(npc)
+    if tier ~= "normal" then   -- the tier, its boost, a boss fighting last in its own team
+        local tierText = tier == "boss" and Text["Boss"] or tier == "rare" and Text["Rare"] or Text["Elite"]
+        lines[#lines + 1] = { text = Format(Text["{tier}: elite creatures, +{levels} arena levels"], { tier = tierText,
+            levels = NpcDuels.BOOST[tier] }), color = { 1, 0.5, 0 } }
+        if team[#team] and team[#team].npc == npc.npc then
+            lines[#lines + 1] = { text = Text["Fights last in its own team."], color = { 1, 0.5, 0 } }
+        end
+    end
     local DuelLevel = addon.Arena.DuelLevel
     local lowest, highest = math.huge, 0
     for _, fighter in ipairs(team) do lowest, highest = math.min(lowest, DuelLevel(fighter)), math.max(highest, DuelLevel(fighter)) end
@@ -74,11 +83,18 @@ function NpcDuelButton.TooltipLines(npc, reason)
     local record = NpcDuels.Record(npc.npc)
     lines[#lines + 1] = { text = Format(Text["Met {found} times, won {won}, lost {lost}"], { found = record.f, won = record.w, lost = record.l }),
         color = { 0.7, 0.7, 0.7 } }
+    local boss = tier == "boss"
     if NpcDuels.Rewarded(npc.npc) then
         lines[#lines + 1] = { text = Text["Reward taken: further wins count, but pay nothing."], color = { 0.6, 0.6, 0.6 } }
     else
-        lines[#lines + 1] = { text = Format(Text["First win: {coins} and XP for your team (once)."],
-            { coins = addon.Model.MoneyText(NpcDuels.Coins(npc.level)) }), color = { 0.4, 1, 0.4 } }
+        local coins = addon.Model.MoneyText(NpcDuels.RewardCoins(npc))
+        lines[#lines + 1] = { text = Format(boss and Text["First win: {coins}, XP for your team and its trophy (once)."]
+            or Text["First win: {coins} and XP for your team (once)."], { coins = coins }), color = { 0.4, 1, 0.4 } }
+    end
+    if boss and NpcDuels.HasTrophy(npc.npc) then
+        lines[#lines + 1] = { text = Text["Trophy won."], color = { 1, 0.82, 0.2 } }
+    elseif boss and NpcDuels.Rewarded(npc.npc) then
+        lines[#lines + 1] = { text = Text["Win once more for its trophy."], color = { 1, 0.82, 0.2 } }
     end
     if reason then lines[#lines + 1] = { text = NpcDuelButton.RefusalText(reason), color = { 1, 0.4, 0.3 } } end
     return lines
@@ -150,6 +166,7 @@ addon.Events.On("DUEL_CHANGED", function(session)
         local result = addon.NpcDuels.Finish(npc, session.winner, session.myUids and session.myUids.a or {},
             addon.Utility.Me(), addon.Utility.Now())
         local name = addon.Utility.Escape(npc.name or "?")
+        if result.trophy then addon.Print(Format(Text["You won the trophy of {name}."], { name = name })) end
         if result.won and result.paid > 0 then
             addon.Print(Format(Text["You beat {name}: {coins} and {xp} XP for each companion of your team."],
                 { name = name, coins = addon.Model.MoneyText(result.paid), xp = result.xp }))

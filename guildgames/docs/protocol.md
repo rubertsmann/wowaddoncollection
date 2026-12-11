@@ -245,8 +245,12 @@ protocol, so ProfessionShare and GuildGames never read each other's messages.
 - **`CREQ {id, lib}`** on GUILD: the maintainer (`Model.IsBuildViewer`, a name hash; the sender name is the server's)
   asks for creature knowledge. `id` = its server time, `lib` = the asker's shipped data version. At most once a minute.
 - **`CLIB {to, id, p, of, loc, e}`** on GUILD: one part `p` of `of` (at most 50) of an answer to request `id`. `e` = at
-  most 60 creature entries (`{npc, lo, hi, cls, disp?, ty?, sex?, pw?, cb?, n? = {locale = name}, fam?}`), `loc` = the
+  most 60 creature entries (`{npc, lo, hi, cls, disp?, ty?, sex?, pw?, cb?, hl?, n? = {locale = name}, fam?}`), `loc` = the
   answering client's language. Every client but `to` drops it.
+- `hl = 1` (1.6.0, additive): only a "??" level was seen, so `lo`/`hi` are a lower bound (the seeing character's level
+  + 10). A real level always wins over a bound (`CreatureLibrary.MergeLevels`, the generator too); among bounds the
+  highest counts. A 1.5.0 maintainer drops the field through its allow-list and keeps the bound as a level; a 1.5.0
+  member sends no `hl`, so its levels count as real.
 - A client answers only a request from the maintainer, not older than 120 s, at most once in 10 minutes, after a random
   0-20 s pause, and only when sharing is on (Options; default on; one chat line says it answered). It sends only what
   the shipped library lacks or knows less of (an npc, a wider level range, a look, type, sex, power type, class, a name

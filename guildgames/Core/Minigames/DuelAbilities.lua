@@ -559,6 +559,28 @@ function DuelAbilities.RandomLoadout(typeID, random, count)
     return DuelAbilities.CleanMoves(moves, typeID)
 end
 
+-- A themed loadout: abilities of `elements` (element name = true) its type may learn first, seeded by `random`; when
+-- fewer fit, the remaining slots are random learnable abilities (as RandomLoadout); base moves after them.
+---@param typeID any
+---@param elements table<string, boolean>|nil
+---@param random fun(): number
+---@return string[]
+function DuelAbilities.ThemedLoadout(typeID, elements, random)
+    local themed, others = {}, {}
+    for _, entry in ipairs(DuelAbilities.LearnableBy(typeID)) do
+        local list = elements and elements[entry.element] and themed or others
+        list[#list + 1] = entry
+    end
+    local moves = {}
+    for _, list in ipairs({ themed, others }) do
+        while #moves < DuelMoves.SLOTS and #list > 0 do
+            local index = math.min(#list, 1 + math.floor(random() * #list))
+            moves[#moves + 1] = table.remove(list, index).id
+        end
+    end
+    return DuelAbilities.CleanMoves(moves, typeID)
+end
+
 -- The abilities of a rarity that can still be taught, in catalog order (the weekly and shop book picks).
 ---@param rarity string
 ---@return DuelAbility[]

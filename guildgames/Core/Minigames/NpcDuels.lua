@@ -13,22 +13,70 @@ NpcDuels.LEVEL_WINDOW = 10         -- creatures whose natural level is within th
 NpcDuels.LEVELS_PER_ARENA_LEVEL = 10
 NpcDuels.COIN_BASE, NpcDuels.COIN_PER_LEVELS = 5, 4   -- AzeCoin of the first win: base + level / per
 NpcDuels.MAXIMUM_LEVEL = 100
+-- arena levels a tier adds on top of the level's (each +3% stats, shown through the duel level)
+NpcDuels.BOOST = { normal = 0, elite = 1, rare = 2, boss = 4 }
+NpcDuels.BOSS_LEVEL = 63             -- the lowest level of a boss whose level shows "??"
+NpcDuels.BOSS_COIN_FACTOR = 2        -- a boss's first win pays this many times the coins
+NpcDuels.TROPHY_ICON = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01"   -- a boss trophy in lists and rows
+-- library classifications that count as elite or better (the elite part of a team)
+NpcDuels.ELITE_CLASSES = { elite = true, rareelite = true, worldboss = true }
+-- the elements of a boss lead's abilities by its class token
+NpcDuels.CLASS_ELEMENTS = {
+    MAGE = { arcane = true, fire = true, frost = true }, WARRIOR = { physical = true },
+    PALADIN = { holy = true, physical = true }, PRIEST = { holy = true, shadow = true },
+    WARLOCK = { shadow = true, fire = true }, SHAMAN = { storm = true, nature = true, fire = true },
+    DRUID = { nature = true }, ROGUE = { physical = true, nature = true }, HUNTER = { physical = true, nature = true },
+}
 
 ---@class DialogNpc
 ---@field npc integer
 ---@field name? string
----@field level integer
+---@field level integer the level it shows (a "??" level: my level + 10, a lower bound)
+---@field hidden? true its level shows "??"
+---@field stats? { type?: integer, sex?: integer, power?: integer, classBase?: string, family?: string } what the client tells
 ---@field map integer uiMapID (0 when unknown)
 ---@field classification? string
 ---@field display? integer its look (CreatureDisplayInfo id), for the library and the Collection's Duels section
 ---@field x? number where it stands on `map` (0..1), nil when unknown
 ---@field y? number
 
--- The seed text of an NPC: npc id, map, level (the npc id stands for the name, which differs by client language).
+-- An NPC's tier, from its classification only: "normal", "elite", "rare" (rare and rare elite) or "boss" (world
+-- boss). A "??" level changes its level (FightLevel), not its tier.
+---@param npc DialogNpc
+---@return "normal"|"elite"|"rare"|"boss"
+function NpcDuels.Tier(npc)
+    local class = type(npc) == "table" and npc.classification
+    if class == "worldboss" then return "boss" end
+    if class == "rare" or class == "rareelite" then return "rare" end
+    if class == "elite" then return "elite" end
+    return "normal"
+end
+
+-- The level an NPC fights at. A shown level is used as it is. A "??" level is the highest level gathered for it (the
+-- learned and the shipped library): a real level when one is known anywhere, else the highest lower bound (my
+-- sighting's included); a boss at least BOSS_LEVEL. At most MAXIMUM_LEVEL.
+---@param npc DialogNpc
+---@return integer
+function NpcDuels.FightLevel(npc)
+    if not npc.hidden then return npc.level end
+    local Library = addon.CreatureLibrary
+    local real, bound = nil, npc.level
+    for _, entry in pairs({ Library.Learned()[npc.npc] or false, Library.Get(npc.npc) or false }) do
+        local high = type(entry) == "table" and tonumber(entry.hi)
+        if high and entry.hl then bound = math.max(bound, high)
+        elseif high then real = math.max(real or 0, high) end
+    end
+    local level = math.floor(real or bound)
+    if NpcDuels.Tier(npc) == "boss" then level = math.max(level, NpcDuels.BOSS_LEVEL) end
+    return math.max(1, math.min(NpcDuels.MAXIMUM_LEVEL, level))
+end
+
+-- The seed text of an NPC: npc id, map, fight level (the npc id stands for the name, which differs by client
+-- language; the fight level keeps a "??" NPC's team the same whatever my level).
 ---@param npc DialogNpc
 ---@return string
 function NpcDuels.SeedText(npc)
-    return ("npc:%d:%d:%d"):format(npc.npc, npc.map or 0, npc.level)
+    return ("npc:%d:%d:%d"):format(npc.npc, npc.map or 0, NpcDuels.FightLevel(npc))
 end
 
 -- How many creatures an NPC of `level` fields.
@@ -46,7 +94,20 @@ local function fraction(value)
     return value
 end
 
--- A clean dialog NPC (npc id, level clamped, map, position), or nil.
+---@param raw any
+---@return table|nil stats the allow-listed dialog stats, nil when none is known
+local function cleanStats(raw)
+    if type(raw) ~= "table" then return nil end
+    local Utility = addon.Utility
+    local classBase = Utility.CleanString(raw.classBase, 16)
+    local family = Utility.CleanString(raw.family, 64)
+    local stats = { type = addon.AzeCaught.CreatureTypeID(raw.type, raw.typeName), sex = Utility.SafeInteger(raw.sex, 1, 3),
+        power = Utility.SafeInteger(raw.power, 0, 30), classBase = classBase and classBase:match("^%u+$") and classBase or nil,
+        family = family and not family:find("|", 1, true) and family ~= "" and family or nil }
+    return next(stats) and stats or nil
+end
+
+-- A clean dialog NPC (npc id, level clamped, hidden level, map, position, stats), or nil.
 ---@param raw any
 ---@return DialogNpc|nil
 function NpcDuels.Clean(raw)
@@ -58,32 +119,73 @@ function NpcDuels.Clean(raw)
     level = math.max(1, math.min(NpcDuels.MAXIMUM_LEVEL, math.floor(level)))
     return { npc = npc, name = addon.Utility.CleanString(raw.name, 64), level = level,
         map = SafeInteger(raw.map, 0, 1000000) or 0, display = SafeInteger(raw.display, 1, addon.AzeCaught.MAXIMUM_ID),
-        x = fraction(raw.x), y = fraction(raw.y),
+        x = fraction(raw.x), y = fraction(raw.y), hidden = raw.hidden == true or nil, stats = cleanStats(raw.stats),
         classification = addon.AzeCaught.RARITY_MALUS[raw.classification] and raw.classification or "normal" }
 end
 
--- The NPC's team: fighter snapshots in fighting order, each a library creature at about the NPC's level with 4
--- abilities its type may learn. Same NPC (id, map, level), same library -> the same team. Empty without a library.
+-- The library entry a boss leads its own team as: its name, look, creature type and class token from the dialog,
+-- else from what the library gathered; nil without a look or a creature type that fights.
+---@param npc DialogNpc
+---@param level integer
+---@param locale? string
+---@return LibraryCreature|nil
+local function leadEntry(npc, level, locale)
+    local Library = addon.CreatureLibrary
+    local learned, shipped, stats = Library.Learned()[npc.npc] or {}, Library.Get(npc.npc) or {}, npc.stats or {}
+    local names = npc.name and { [Library.LOCALES[locale] and locale or "enUS"] = npc.name } or learned.n or shipped.n
+    local entry = { npc = npc.npc, lo = level, hi = level, cls = "worldboss", n = names,
+        disp = npc.display or learned.disp or shipped.disp, ty = stats.type or learned.ty or shipped.ty,
+        cb = stats.classBase or learned.cb or shipped.cb }
+    return Library.CanField(entry) and entry or nil
+end
+
+-- The NPC's team: fighter snapshots in fighting order, each a library creature at about the NPC's fight level with 4
+-- abilities its type may learn, boosted by its tier (BOOST). An elite NPC fields at least half elite-or-better
+-- creatures, a rare one and a boss only those (any level: they are rebuilt at the NPC's); a boss always fields
+-- TEAM_LIMIT and fights last itself (its look, type and abilities of its class's elements, the same every time). With too
+-- few elites the rest is filled as for a normal NPC. Same NPC, same library -> the same team. Empty without a library.
 ---@param npc DialogNpc
 ---@param locale? string the creature names' language
 ---@return table[] team
 function NpcDuels.Team(npc, locale)
     local Duel, Library = addon.Duel, addon.CreatureLibrary
+    local level, tier = NpcDuels.FightLevel(npc), NpcDuels.Tier(npc)
     local seed = Duel.Seed(NpcDuels.SeedText(npc))
     local random = Duel.Random(seed, 0)
-    local count = NpcDuels.TeamSize(npc.level)
-    local elite = npc.classification ~= "normal"
-    local classes = not elite and { normal = true } or nil
-    local pool = Library.Pool({ lo = npc.level - NpcDuels.LEVEL_WINDOW, hi = npc.level + NpcDuels.LEVEL_WINDOW, classes = classes })
-    if #pool < count then pool = Library.Pool({ classes = classes }) end
-    if #pool < count then pool = Library.Pool() end
-    local team = {}
-    local arenaLevel = 1 + math.floor(npc.level / NpcDuels.LEVELS_PER_ARENA_LEVEL)
-    for index, entry in ipairs(Library.Pick(pool, random, count)) do
-        local level = math.max(1, npc.level - 2 + math.floor(random() * 4))
-        local fighter = Library.Fighter(entry, level, Duel.Random(seed, index), { arenaLevel = arenaLevel, locale = locale })
+    local count = tier == "boss" and Duel.TEAM_LIMIT or NpcDuels.TeamSize(level)
+    local arenaLevel = math.min(addon.Arena.MAXIMUM_LEVEL,
+        1 + math.floor(level / NpcDuels.LEVELS_PER_ARENA_LEVEL) + NpcDuels.BOOST[tier])
+    local team, boss = {}, nil
+    local lead = tier == "boss" and leadEntry(npc, level, locale) or nil
+    if lead then
+        boss = Library.Fighter(lead, level, Duel.Random(seed, 0), { arenaLevel = arenaLevel, locale = locale })
+        boss.mv = addon.DuelAbilities.ThemedLoadout(lead.ty, NpcDuels.CLASS_ELEMENTS[lead.cb or ""],
+            Duel.Random(Duel.Seed("boss:" .. npc.npc), 0))
+    end
+    local taken = { [npc.npc] = lead and true or nil }
+    local function untaken(pool)
+        local left = {}
+        for _, entry in ipairs(pool) do if not taken[entry.npc] then left[#left + 1] = entry end end
+        return left
+    end
+    local wanted = count - (boss and 1 or 0)
+    local elites = tier == "elite" and math.ceil(count / 2) or tier == "normal" and 0 or wanted
+    local picked = Library.Pick(elites > 0 and untaken(Library.Pool({ classes = NpcDuels.ELITE_CLASSES })) or {}, random, elites)
+    for _, entry in ipairs(picked) do taken[entry.npc] = true end
+    local rest = wanted - #picked
+    if rest > 0 then
+        local classes = tier == "normal" and { normal = true } or nil
+        local pool = untaken(Library.Pool({ lo = level - NpcDuels.LEVEL_WINDOW, hi = level + NpcDuels.LEVEL_WINDOW, classes = classes }))
+        if #pool < rest then pool = untaken(Library.Pool({ classes = classes })) end
+        if #pool < rest then pool = untaken(Library.Pool()) end
+        for _, entry in ipairs(Library.Pick(pool, random, rest)) do picked[#picked + 1] = entry end
+    end
+    for index, entry in ipairs(picked) do
+        local fighterLevel = math.max(1, level - 2 + math.floor(random() * 4))
+        local fighter = Library.Fighter(entry, fighterLevel, Duel.Random(seed, index), { arenaLevel = arenaLevel, locale = locale })
         if fighter then team[#team + 1] = fighter end
     end
+    team[#team + 1] = boss
     return team
 end
 
@@ -109,8 +211,8 @@ end
 local function record(npc)
     if addon.Store.db.readonly then return nil end
     local Library = addon.CreatureLibrary
-    Library.Learn({ npc = npc.npc, name = npc.name, level = npc.level, classification = npc.classification, display = npc.display },
-        Library.clientLocale)
+    Library.Learn({ npc = npc.npc, name = npc.name, level = npc.level, hidden = npc.hidden, classification = npc.classification,
+        display = npc.display, stats = npc.stats }, Library.clientLocale, npc.stats and npc.stats.classBase)
     local entry = Library.Learned()[npc.npc]
     if not entry then return nil end
     if type(entry.duel) ~= "table" then entry.duel = { f = 0, l = 0, w = 0 } end
@@ -128,7 +230,7 @@ end
 
 -- Every NPC I fought (a win or a loss), newest fight first: rows for the Collection's Duels section.
 ---@param locale? string
----@return { npc: integer, name: string, lvl: integer, cls: string, disp: integer|nil, won: integer, lost: integer, found: integer, at: integer|nil, rewarded: boolean }[]
+---@return { npc: integer, name: string, lvl: integer, cls: string, disp: integer|nil, won: integer, lost: integer, found: integer, at: integer|nil, rewarded: boolean, trophy: integer|nil }[]
 function NpcDuels.Fought(locale)
     local Library, rows = addon.CreatureLibrary, {}
     for npc, entry in pairs(Library.Learned()) do
@@ -138,7 +240,7 @@ function NpcDuels.Fought(locale)
             local shipped = Library.Get(npc)
             rows[#rows + 1] = { npc = npc, name = Library.Name(entry, locale), lvl = entry.hi or 1, cls = entry.cls or "normal",
                 disp = entry.disp or (shipped and shipped.disp), won = won, lost = lost, found = tonumber(duel.f) or 0,
-                at = tonumber(duel.t), rewarded = NpcDuels.Rewarded(npc), map = select(1, NpcDuels.Location(npc)),
+                at = tonumber(duel.t), rewarded = NpcDuels.Rewarded(npc), trophy = NpcDuels.HasTrophy(npc), map = select(1, NpcDuels.Location(npc)),
                 x = select(2, NpcDuels.Location(npc)), y = select(3, NpcDuels.Location(npc)) }
         end
     end
@@ -188,15 +290,69 @@ function NpcDuels.Coins(level)
     return (NpcDuels.COIN_BASE + math.floor(level / NpcDuels.COIN_PER_LEVELS)) * 10000
 end
 
+-- The AzeCoin of the first win against `npc`: Coins of its fight level, BOSS_COIN_FACTOR times for a boss.
+---@param npc DialogNpc
+---@return integer
+function NpcDuels.RewardCoins(npc)
+    local coins = NpcDuels.Coins(NpcDuels.FightLevel(npc))
+    return NpcDuels.Tier(npc) == "boss" and coins * NpcDuels.BOSS_COIN_FACTOR or coins
+end
+
+-- This character's boss trophies: npc id -> server time it was won (do not change the table).
+---@return table<integer, integer>
+function NpcDuels.Trophies()
+    local state = addon.AzeCaught.State()
+    if type(state.trophies) ~= "table" then state.trophies = {} end
+    return state.trophies
+end
+
+-- When this character won the trophy of boss `npcID` (server time), or nil.
+---@param npcID integer
+---@return integer|nil
+function NpcDuels.HasTrophy(npcID)
+    local trophies = addon.AzeCaught.State().trophies
+    return type(trophies) == "table" and tonumber(trophies[npcID]) or nil
+end
+
+-- The bosses for the trophy shelf: every world boss I found (a dialog opened) or hold a trophy of, won ones first
+-- (newest first), then the found ones by name. { npc, name, disp, at = won time or nil }.
+---@param locale? string
+---@return { npc: integer, name: string, disp: integer|nil, at: integer|nil }[]
+function NpcDuels.Shelf(locale)
+    local Library, rows, seen = addon.CreatureLibrary, {}, {}
+    local function add(npc, entry)
+        if seen[npc] then return end
+        seen[npc] = true
+        local shipped = Library.Get(npc)
+        local named = type(entry) == "table" and entry.n and entry or shipped
+        rows[#rows + 1] = { npc = npc, name = named and Library.Name(named, locale) or "?",
+            disp = type(entry) == "table" and entry.disp or shipped and shipped.disp, at = NpcDuels.HasTrophy(npc) }
+    end
+    local learned = Library.Learned()
+    for npc in pairs(NpcDuels.Trophies()) do add(npc, learned[npc]) end
+    for npc, entry in pairs(learned) do
+        local duel = type(entry) == "table" and type(entry.duel) == "table" and entry.duel or nil
+        if entry.cls == "worldboss" and duel and (tonumber(duel.f) or 0) > 0 then add(npc, entry) end
+    end
+    table.sort(rows, function(left, right)
+        if (left.at ~= nil) ~= (right.at ~= nil) then return left.at ~= nil end
+        if left.at and left.at ~= right.at then return left.at > right.at end
+        if left.name ~= right.name then return left.name < right.name end
+        return left.npc < right.npc
+    end)
+    return rows
+end
+
 -- The end of a duel against `npc`: `winner` "a" (me) or "b" (the NPC); nil or "draw" counts nothing. The first win
--- of this character pays every companion of `uids` arena XP (taking part + one knockout) and the coins.
--- Returns what happened: { counted, won, paid = coins or 0, xp = per companion or 0 }.
+-- of this character pays every companion of `uids` arena XP (taking part + one knockout) and the coins
+-- (RewardCoins). A win against a boss gives its trophy when this character has none of it yet.
+-- Returns what happened: { counted, won, paid = coins or 0, xp = per companion or 0, trophy = true when given }.
 ---@param npc DialogNpc
 ---@param winner "a"|"b"|"draw"|nil
 ---@param uids string[] my team (roster uids)
 ---@param myName string|nil
 ---@param now integer server time
----@return { counted: boolean, won: boolean, paid: integer, xp: integer }
+---@return { counted: boolean, won: boolean, paid: integer, xp: integer, trophy?: true }
 function NpcDuels.Finish(npc, winner, uids, myName, now)
     local result = { counted = false, won = winner == "a", paid = 0, xp = 0 }
     if winner ~= "a" and winner ~= "b" then return result end
@@ -206,6 +362,10 @@ function NpcDuels.Finish(npc, winner, uids, myName, now)
     if type(now) == "number" then duel.t = math.floor(now) end
     if winner == "b" then duel.l = (tonumber(duel.l) or 0) + 1 return result end
     duel.w = (tonumber(duel.w) or 0) + 1
+    if NpcDuels.Tier(npc) == "boss" and not NpcDuels.HasTrophy(npc.npc) then
+        NpcDuels.Trophies()[npc.npc] = type(now) == "number" and math.floor(now) or 1
+        result.trophy = true
+    end
     if NpcDuels.Rewarded(npc.npc) then return result end
     local state = addon.AzeCaught.State()
     if type(state.npcDuels) ~= "table" then state.npcDuels = {} end
@@ -219,10 +379,10 @@ function NpcDuels.Finish(npc, winner, uids, myName, now)
             progress.xp = progress.xp + result.xp
         end
     end
-    local coins = NpcDuels.Coins(npc.level)
+    local coins = NpcDuels.RewardCoins(npc)
     if myName and addon.Wallet.Earn(myName, coins, "npcduel", now, tostring(npc.npc)) then result.paid = coins end
     addon.AzeCaught.Journal("INFORMATION", "npcduel.reward", "the first win against an NPC was rewarded",
-        { npc = npc.npc, coins = result.paid, xp = result.xp, team = #(uids or {}) })
+        { npc = npc.npc, coins = result.paid, xp = result.xp, team = #(uids or {}), trophy = result.trophy })
     return result
 end
 
@@ -303,9 +463,18 @@ function NpcDuels.SanitizeLast(raw)
     return { r = raw.r, t = addon.Utility.SafeInteger(raw.t, 1, 4000000000), a = mine, b = theirs }
 end
 
--- Drops a broken `caught.npcDuels` (only npc id = true kept). Called by AzeCaught.SanitizePersisted.
+-- Drops a broken `caught.npcDuels` (only npc id = true kept) and `caught.trophies` (only npc id = server time
+-- kept). Called by AzeCaught.SanitizePersisted.
 ---@param caught table
 function NpcDuels.SanitizePersisted(caught)
+    if caught.trophies ~= nil then
+        local clean, SafeInteger = {}, addon.Utility.SafeInteger
+        for npc, at in pairs(type(caught.trophies) == "table" and caught.trophies or {}) do
+            local time = SafeInteger(at, 1, 4000000000)
+            if time and SafeInteger(npc, 1, addon.AzeCaught.MAXIMUM_ID) == npc then clean[npc] = time end
+        end
+        caught.trophies = clean
+    end
     if caught.npcDuels == nil then return end
     local clean = {}
     for npc, value in pairs(type(caught.npcDuels) == "table" and caught.npcDuels or {}) do

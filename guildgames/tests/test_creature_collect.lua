@@ -113,6 +113,38 @@ return {
         harness.equal(select(2, Collect.Receive({ to = BOSS, id = NOW + 100, p = 1, of = 1, e = { good } }, MEMBER, BOSS)), "readonly")
     end,
 
+    ["creature collect: a ?? bound travels as hl; a real level wins over it in either order"] = function(harness)
+        local member = fresh(harness, MEMBER)
+        local Library = member.CreatureLibrary
+        Library.Learn({ npc = 900050, name = "Boss", level = 70, hidden = true, classification = "worldboss", display = 9,
+            stats = { type = 7 } }, "deDE")
+        local messages = member.CreatureCollect.Answer({ id = NOW }, BOSS, answerOptions(member))
+        local sent
+        for _, entry in ipairs(messages[1].e) do if entry.npc == 900050 then sent = entry end end
+        harness.equal(sent.hl, 1); harness.equal(sent.hi, 70)
+        -- a shipped real level: a member's bound is no news; a shipped bound: a member's real level is
+        local Collect = member.CreatureCollect
+        member.CreatureData = { DATA_VERSION = 3, ENTRIES = { { npc = 900060, lo = 62, hi = 62, cls = "worldboss" },
+            { npc = 900061, lo = 70, hi = 70, cls = "worldboss", hl = 1 } } }
+        Library.Reload()
+        harness.equal(Collect.IsNews({ npc = 900060, lo = 80, hi = 80, cls = "worldboss", hl = 1 }), false)
+        harness.equal(Collect.IsNews({ npc = 900061, lo = 63, hi = 63, cls = "worldboss" }), true)
+        harness.equal(Collect.IsNews({ npc = 900061, lo = 75, hi = 75, cls = "worldboss", hl = 1 }), true, "a higher bound")
+        harness.equal(Collect.IsNews({ npc = 900061, lo = 65, hi = 65, cls = "worldboss", hl = 1 }), false)
+        -- the maintainer: a bound first, then an old member's real level (no hl field) replaces it; a later bound does not
+        local maintainer = fresh(harness, BOSS)
+        maintainer.CreatureCollect.Request(BOSS, NOW)
+        local kept = maintainer.CreatureCollect.State().collected
+        maintainer.CreatureCollect.Receive({ to = BOSS, id = NOW, p = 1, of = 1, e = { { npc = 900070, lo = 70, hi = 70, cls = "worldboss", hl = 1 } } }, MEMBER, BOSS)
+        harness.equal(kept[900070].hl, 1)
+        maintainer.CreatureCollect.Receive({ to = BOSS, id = NOW, p = 1, of = 1, e = { { npc = 900070, lo = 63, hi = 63, cls = "worldboss" } } }, OTHER, BOSS)
+        harness.equal(kept[900070].hl, nil); harness.equal(kept[900070].hi, 63)
+        maintainer.CreatureCollect.Receive({ to = BOSS, id = NOW, p = 1, of = 1, e = { { npc = 900070, lo = 90, hi = 90, cls = "worldboss", hl = 1 } } }, "Third-Realm", BOSS)
+        harness.equal(kept[900070].hi, 63, "a bound never overwrites a real level")
+        maintainer.CreatureLibrary.SanitizePersisted(maintainer.Store.db)
+        harness.equal(maintainer.Store.db.creatures.collected[900070].hi, 63)
+    end,
+
     ["creature collect: stored collection is checked on load; the learned part stays"] = function(harness)
         local addon = harness.addon()
         local saved = { creatures = {
@@ -152,7 +184,11 @@ return {
         file:write([[GuildGamesDB = { characters = { ["A-R"] = { caught = { collection = {
             [5300] = { n = "Hippogryph", lvl = 44, cls = "normal", disp = 3210, caught = 1, seen = 1, st = { type = 1, typeName = "Beast" } } } } } },
             creatures = { collected = { [900001] = { lo = 3, hi = 4, cls = "rare", disp = 77, ty = 4, by = 2, n = { deDE = "Gesammelt" } } },
-                learned = { [900003] = { lo = 7, hi = 9, cls = "normal", disp = 78, ty = 1, n = { enUS = "Learned", deDE = "Gelernt" } } } } }]])
+                learned = { [900003] = { lo = 7, hi = 9, cls = "normal", disp = 78, ty = 1, n = { enUS = "Learned", deDE = "Gelernt" } },
+                    [900004] = { lo = 70, hi = 70, hl = 1, cls = "worldboss" }, [900005] = { lo = 70, hi = 70, hl = 1, cls = "worldboss" },
+                    [900006] = { lo = 60, hi = 60, hl = 1, cls = "worldboss" } } } }
+            GuildGamesDevDB = { characters = {}, creatures = { learned = { [900005] = { lo = 62, hi = 62, cls = "worldboss" },
+                [900006] = { lo = 75, hi = 75, hl = 1, cls = "worldboss" } } } }]])
         file:close()
         local out = folder .. "/out.lua"
         local quiet = isWindows and " >NUL" or " >/dev/null"
@@ -165,6 +201,9 @@ return {
         harness.truthy(text:find("npc = 5300", 1, true)); harness.truthy(text:find("enUS = \"Hippogryph\"", 1, true), "English by its type name")
         harness.truthy(not text:find("by = ", 1, true), "no member counts in the file")
         harness.truthy(text:find("DATA_VERSION = 5", 1, true))
+        harness.truthy(text:find("npc = 900004, lo = 70, hi = 70, cls = \"worldboss\", hl = 1", 1, true), "a bound is kept as one")
+        harness.truthy(text:find("npc = 900005, lo = 62, hi = 62, cls = \"worldboss\" }", 1, true), "a real level wins over a bound")
+        harness.truthy(text:find("npc = 900006, lo = 75, hi = 75, cls = \"worldboss\", hl = 1", 1, true), "the highest bound")
         os.remove(out); os.remove(folder .. "/GuildGames.lua"); os.remove(folder)
     end,
 }

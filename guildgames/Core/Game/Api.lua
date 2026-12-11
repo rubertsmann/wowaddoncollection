@@ -129,6 +129,7 @@ end
 ---@field npc integer|nil
 ---@field name string|nil nil when hidden
 ---@field level integer|nil nil when hidden (a skull level is reported as player level + 10)
+---@field hiddenLevel true|nil the level shows "??" (`level` is then only a lower bound)
 ---@field classification string "normal" when hidden
 ---@field health number|nil fraction 0..1, nil when hidden
 ---@field hostile boolean|nil nil when hidden
@@ -166,7 +167,8 @@ function Api.UnitSnapshot(unit)
         if not guid then return nil end
         local health, healthMaximum = read(UnitHealth, unit), read(UnitHealthMax, unit)
         local level = read(UnitLevel, unit)
-        if type(level) == "number" and level < 0 then level = Api.PlayerLevel() + 10 end
+        local hiddenLevel = type(level) == "number" and level < 0 or nil
+        if hiddenLevel then level = Api.PlayerLevel() + 10 end
         -- UnitCanAttack answers 1/nil here: nil after a successful call is "cannot attack"; only a secret is unknown
         local canAttack
         if UnitCanAttack then
@@ -178,7 +180,7 @@ function Api.UnitSnapshot(unit)
         local classification = read(UnitClassification, unit)
         local faction = read(UnitFactionGroup, unit)
         return { faction = type(faction) == "string" and faction ~= "" and faction or nil, guid = guid, npc = addon.AzeCaught.NpcIDFromGuid(guid), name = type(name) == "string" and name or nil,
-            level = type(level) == "number" and level or nil,
+            level = type(level) == "number" and level or nil, hiddenLevel = hiddenLevel,
             classification = type(classification) == "string" and classification or "normal",
             health = (type(health) == "number" and type(healthMaximum) == "number" and healthMaximum > 0) and health / healthMaximum or nil,
             hostile = canAttack, dead = Api.IsDead(unit),
@@ -676,7 +678,8 @@ function Api.MovementState()
 end
 
 -- The NPC of an open dialog window (unit "npc": gossip, quest, vendor, trainer): npc id, name, level (a hidden "??"
--- level counts as mine + 10), classification and the map I am on. nil for a player, an object or no dialog.
+-- level counts as mine + 10 and sets `hidden`), classification, its stats and the map I am on. nil for a player, an
+-- object or no dialog.
 ---@return DialogNpc|nil
 function Api.DialogNpc()
     local npc = Api.NpcID("npc")
@@ -692,7 +695,8 @@ function Api.DialogNpc()
     -- where it stands: my own position on the map (a dialog needs me next to it)
     local x, y = Api.PlayerMapPosition(type(map) == "number" and map or nil)
     return addon.NpcDuels.Clean({ npc = npc, name = snapshot.name, level = snapshot.level or Api.PlayerLevel(),
-        classification = snapshot.classification, map = map, display = okDisplay and display or nil, x = x, y = y })
+        hidden = snapshot.hiddenLevel, classification = snapshot.classification, map = map,
+        display = okDisplay and display or nil, x = x, y = y, stats = Api.UnitStats("npc") })
 end
 
 -- The NPC id of a creature or vehicle unit (players, pets and objects: nil).

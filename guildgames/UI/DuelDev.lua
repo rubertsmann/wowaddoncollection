@@ -606,14 +606,16 @@ addon.SlashCommands.creatures = function(arguments)
     end
 end
 
--- /ggd npcduel [<npc id> <level> [map]]  shows the team of the dialog NPC, the target or the given NPC and starts a duel
---   against it (the target works without a dialog window: for testing far from vendors)
+-- /ggd npcduel [<npc id> <level> [map] [classification]]  shows the tier, fight level, boss slot and team of the dialog NPC,
+--   the target or the given NPC and starts a duel against it (the target works without a dialog window: for testing far
+--   from vendors; a classification such as worldboss tries the tiers)
 addon.SlashCommands.npcduel = function(arguments)
     addon.Log.Protected("duelDev.npcduel", "the NPC duel dev command failed", function()
-        local npcID, level, map = tostring(arguments or ""):match("^%s*(%d+)%s+(%d+)%s*(%d*)")
+        local npcID, level, map, class = tostring(arguments or ""):match("^%s*(%d+)%s+(%d+)%s*(%d*)%s*(%a*)")
         local npc
         if npcID then
-            npc = addon.NpcDuels.Clean({ npc = tonumber(npcID), level = tonumber(level), map = tonumber(map) or 0, name = "NPC " .. npcID })
+            npc = addon.NpcDuels.Clean({ npc = tonumber(npcID), level = tonumber(level), map = tonumber(map) or 0, name = "NPC " .. npcID,
+                classification = class ~= "" and class or nil })
         else
             npc = addon.Api.DialogNpc()
             if not npc then
@@ -622,15 +624,22 @@ addon.SlashCommands.npcduel = function(arguments)
                 local okMap, mapID = false, nil
                 if mapApi and mapApi.GetBestMapForUnit then okMap, mapID = pcall(mapApi.GetBestMapForUnit, "player") end
                 npc = snapshot and snapshot.npc and addon.NpcDuels.Clean({ npc = snapshot.npc, name = snapshot.name, level = snapshot.level,
-                    classification = snapshot.classification, map = okMap and mapID or 0 })
+                    hidden = snapshot.hiddenLevel, classification = snapshot.classification, map = okMap and mapID or 0,
+                    display = addon.Catcher.CaptureDisplay("target"), stats = addon.Api.UnitStats("target") })
             end
         end
         if not npc then addon.Print("npcduel: open an NPC dialog, target an NPC, or /ggd npcduel <npc id> <level> [map]") return end
         local names = {}
-        for _, fighter in ipairs(addon.NpcDuels.Team(npc, addon.CreatureLibrary.clientLocale)) do
-            names[#names + 1] = ("%s L%d DLvl%d [%s]"):format(fighter.n, fighter.tl, addon.Arena.DuelLevel(fighter), table.concat(fighter.mv, ","))
+        local team = addon.NpcDuels.Team(npc, addon.CreatureLibrary.clientLocale)
+        for _, fighter in ipairs(team) do
+            names[#names + 1] = ("%s L%d AL%d DLvl%d %s [%s]"):format(fighter.n, fighter.tl, fighter.al, addon.Arena.DuelLevel(fighter),
+                fighter.cls, table.concat(fighter.mv, ","))
         end
-        addon.Print(("npcduel: %s (%s) team: %s"):format(tostring(npc.name), addon.NpcDuels.SeedText(npc), table.concat(names, "; ")))
+        local lead = team[#team] and team[#team].npc == npc.npc
+        addon.Print(("npcduel: %s (%s) tier %s, fight level %d%s, boss fights %s, class %s, reward %d"):format(tostring(npc.name),
+            addon.NpcDuels.SeedText(npc), addon.NpcDuels.Tier(npc), addon.NpcDuels.FightLevel(npc), npc.hidden and " (??)" or "",
+            lead and "last" or "no", tostring(npc.stats and npc.stats.classBase), addon.NpcDuels.RewardCoins(npc) / 10000))
+        addon.Print("npcduel: team: " .. table.concat(names, "; "))
         local session, reason = addon.Duels.StartNpc(npc)
         if not session then addon.Print("npcduel: not started: " .. tostring(reason)) end
     end)

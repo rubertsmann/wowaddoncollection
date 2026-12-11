@@ -1566,6 +1566,176 @@ return {
         end)
     end,
 
+    -- a boss NPC: the tooltip names the tier, the boss in its team and the trophy; the trophy shelf grid and its button do not overlap
+    ["load: boss duel tooltip, trophy shelf layout and the inventory's trophies"] = function(harness)
+        withStubs(function()
+            local addon = {}
+            for _, file in ipairs(tocFiles("GuildGames.toc")) do
+                if not file:match("^Libs/") or isMinimapLibrary(file) then assert(loadfile(file), file)("GuildGames", addon) end
+            end
+            addon.Store.Init({})
+            addon.Store.db.me = "Me-R"
+            local Text = addon.Text
+            local boss = addon.NpcDuels.Clean({ npc = 4949, name = "Thrall", level = 30, hidden = true, map = 1, classification = "worldboss",
+                display = 4527, stats = { type = 7, classBase = "SHAMAN" } })
+            local lines = addon.NpcDuelButton.TooltipLines(boss, nil)
+            harness.truthy(lines[1].text:find("+4", 1, true), "the tier line: " .. lines[1].text)
+            harness.equal(lines[2].text, Text["Fights last in its own team."])
+            harness.truthy(lines[3].text:find("6", 1, true), "six creatures: " .. lines[3].text)
+            local texts = {}
+            for _, line in ipairs(lines) do texts[#texts + 1] = line.text end
+            local all = table.concat(texts, "\n")
+            harness.truthy(all:find(addon.Model.MoneyText(addon.NpcDuels.Coins(63) * 2), 1, true), "double coins of level 63")
+            addon.NpcDuels.Finish(boss, "a", {}, "Me-R", 1794873600)
+            lines = addon.NpcDuelButton.TooltipLines(boss, nil)
+            harness.equal(lines[#lines].text, Text["Trophy won."])
+            -- the inventory lists the trophy in its own group
+            local entries = addon.ShopView.Entries("inventory")
+            harness.equal(entries[#entries - 1].header.id, "trophies"); harness.equal(entries[#entries].trophy.npc, 4949)
+            -- the shelf: inside its box, nothing overlaps (pages from 21 on), below the collection list and above the status
+            local Panel = addon.AzeCaughtPanel
+            for _, count in ipairs({ 0, 1, 5, 20, 21, 45 }) do
+                for _, page in ipairs({ 1, 2, 3 }) do
+                    local layout = Panel.ShelfLayout(count, page)
+                    harness.truthy(layout.width <= 300 and layout.height <= 376 + Panel.TEAMS_TOP, "the box fits the stage: " .. layout.height)
+                    for index, rect in ipairs(layout.rects) do
+                        harness.truthy(rect.left >= 4 and rect.top >= 4 and rect.right <= layout.width - 4 and rect.bottom <= layout.height - 2,
+                            ("%d/%d %s inside the box"):format(count, page, rect.name))
+                        for other = index + 1, #layout.rects do
+                            local second = layout.rects[other]
+                            local apart = rect.right + 4 <= second.left or second.right + 4 <= rect.left
+                                or rect.bottom + 4 <= second.top or second.bottom + 4 <= rect.top
+                            harness.truthy(apart, ("%d/%d: %s overlaps %s"):format(count, page, rect.name, second.name))
+                        end
+                    end
+                    harness.equal(layout.byName.next ~= nil, count > Panel.SHELF_PER_PAGE, "page buttons only with more than one page")
+                end
+            end
+            local shelf = Panel.SHELF_BUTTON
+            harness.truthy(shelf.top >= 46 + addon.UI.Widgets.ROW_HEIGHT * 11 + 4, "the shelf button is below the list")
+            harness.truthy(shelf.top + shelf.size <= 328 - 4, "and above the status line")
+            harness.truthy(shelf.left + shelf.size <= 300 - 104 - 2 - 4, "left of the button column")
+        end)
+    end,
+
+    -- the boss duel UI runs on the stub client: the Duel button and its tooltip, a boss duel's start and end, the trophy
+    -- in the inventory and the Duels list, the trophy shelf (open, hover, close)
+    ["load: boss duel UI runs: duel button, boss duel start and end, inventory trophy, Duels row, trophy shelf"] = function(harness)
+        withStubs(function()
+            -- frames that keep their scripts, a tooltip that keeps its lines, chat lines kept
+            local plainFrame = _G.CreateFrame
+            _G.CreateFrame = function()
+                local frame = plainFrame()
+                rawset(frame, "scripts", {})
+                rawset(frame, "SetScript", function(self, name, handler) self.scripts[name] = handler end)
+                rawset(frame, "GetScript", function(self, name) return self.scripts[name] end)
+                return frame
+            end
+            local tip = { lines = {} }
+            function tip.SetOwner(_, owner) tip.owner, tip.lines = owner, {} end
+            function tip.SetText(_, text) tip.lines = { tostring(text) } end
+            function tip.AddLine(_, text) tip.lines[#tip.lines + 1] = tostring(text) end
+            function tip.Show() end
+            function tip.Hide() end
+            function tip.GetOwner() return tip.owner end
+            local savedTip, savedDate, savedGossip = _G.GameTooltip, _G.date, _G.GossipFrame
+            _G.GameTooltip, _G.date = tip, os.date
+            local ok, failure = pcall(function()
+                local addon = {}
+                for _, file in ipairs(tocFiles("GuildGames.toc")) do
+                    if not file:match("^Libs/") or isMinimapLibrary(file) then assert(loadfile(file), file)("GuildGames-Dev", addon) end
+                end
+                addon.Store.Init({})
+                addon.Store.db.me = "A-R"
+                local printed = {}
+                addon.Print = function(text) printed[#printed + 1] = tostring(text) end
+                harness.truthy(pcall(addon.UI.SetMode, "full"))
+                local Text, NpcDuels, Panel = addon.Text, addon.NpcDuels, addon.AzeCaughtPanel
+                local joined = function(lines) return table.concat(lines, "\n") end
+                -- a companion, so every view opens
+                local entry = addon.AzeCaught.NoteFound({ npc = 5300, name = "Hippogryph", level = 60, classification = "normal",
+                    display = 3210, stats = { type = 1 } }, 1794873600)
+                entry.caught = 2
+                assert(addon.AzeCaught.Select(5300, 1794873600))
+                local thrall = NpcDuels.Clean({ npc = 4949, name = "Thrall", level = 30, hidden = true, map = 1454, classification = "worldboss",
+                    display = 4527, stats = { type = 7, classBase = "SHAMAN", sex = 2 } })
+                -- the Duel button beside a gossip window: shown, the boss counted as found, its tooltip
+                local gossip = plainFrame()
+                rawset(gossip, "IsShown", function() return true end)
+                rawset(gossip, "GetWidth", function() return 384 end)
+                _G.GossipFrame = gossip
+                addon.Api.DialogNpc = function() return thrall end
+                addon.Api.InCombat = function() return false end
+                addon.NpcDuelButton.Update()
+                harness.equal(NpcDuels.Record(4949).f, 1, "opening the dialog counts the boss as found")
+                harness.equal(addon.CreatureLibrary.Learned()[4949].hl, 1, "its ?? level learned as a bound")
+                -- find the button through the gossip frame: the last frame made with the OnClick script of the button
+                local refusal = NpcDuels.Refusal(thrall, { fighters = #addon.Duels.MyFighters(), busy = false, combat = false })
+                harness.equal(refusal, nil, "a boss duel can start: " .. tostring(refusal))
+                local lines = {}
+                for _, line in ipairs(addon.NpcDuelButton.TooltipLines(thrall, refusal)) do lines[#lines + 1] = line.text end
+                harness.truthy(joined(lines):find(Text["Fights last in its own team."], 1, true), joined(lines))
+                -- the duel: the boss fields itself last, six creatures
+                local session, reason = addon.Duels.StartNpc(thrall)
+                harness.truthy(session, "the boss duel starts: " .. tostring(reason))
+                local team = NpcDuels.Team(thrall, addon.CreatureLibrary.clientLocale)
+                harness.equal(#team, 6); harness.equal(team[6].npc, 4949); harness.equal(team[6].disp, 4527)
+                -- its end: a win gives the trophy and double coins, the chat says so
+                session.phase, session.winner, session.myUids = "ended", "a", { a = {} }
+                addon.Events.Fire("DUEL_CHANGED", session)
+                harness.equal(NpcDuels.HasTrophy(4949) ~= nil, true, "the trophy is kept")
+                harness.truthy(joined(printed):find("Thrall", 1, true) and joined(printed):find(Text["You won the trophy of {name}."]:gsub("{name}.*", ""), 1, true),
+                    "the trophy chat line: " .. joined(printed))
+                addon.Duels.session = nil
+                -- a second boss, found but not beaten
+                NpcDuels.NoteFound(NpcDuels.Clean({ npc = 4960, name = "Azuregos", level = 30, hidden = true, classification = "worldboss", display = 5 }))
+                -- the inventory: a trophy row with its tooltip, no Use button
+                Panel.SelectView("inventory")
+                local trophyRow
+                for _, row in ipairs(addon.ShopView.widgets.inventory.rows) do if row.trophy then trophyRow = row end end
+                harness.truthy(trophyRow, "the inventory has a trophy row")
+                trophyRow.scripts.OnEnter(trophyRow)
+                harness.truthy(tip.lines[1]:find("Thrall", 1, true), "the trophy tooltip: " .. joined(tip.lines))
+                -- the Collection's Duels row tooltip names the trophy
+                Panel.SelectView("collection"); Panel.SelectSection("duels"); Panel.Refresh()
+                local duelRow
+                for _, row in ipairs(NpcDuels.Fought("enUS")) do if row.npc == 4949 then duelRow = row end end
+                harness.truthy(duelRow and duelRow.trophy, "the Duels row knows the trophy")
+                Panel.ShowDuelRowTooltip(plainFrame(), duelRow)
+                harness.truthy(joined(tip.lines):find(Text["Trophy won {ago}"]:gsub(" {ago}", ""), 1, true), joined(tip.lines))
+                -- the shelf: the button opens it, the won boss first, the found one greyed, hover, close
+                local shelfButton = Panel.widgets.shelfButton
+                harness.truthy(shelfButton and shelfButton.scripts.OnClick, "the shelf button")
+                shelfButton.scripts.OnClick(shelfButton)
+                local dialog = Panel.widgets.shelfDialog
+                harness.truthy(dialog:IsShown(), "the shelf opens")
+                harness.equal(dialog.portraits[1].row.npc, 4949); harness.equal(dialog.portraits[2].row.npc, 4960)
+                harness.equal(dialog.portraits[2].row.at, nil, "found, not beaten")
+                harness.truthy(dialog.portraits[1].frame:IsShown() and not dialog.portraits[3].frame:IsShown(), "two portraits shown")
+                harness.truthy(dialog.summary:GetText():find("1", 1, true), dialog.summary:GetText())
+                dialog.portraits[1].frame.scripts.OnEnter(dialog.portraits[1].frame)
+                harness.truthy(joined(tip.lines):find("Thrall", 1, true), joined(tip.lines))
+                dialog.portraits[2].frame.scripts.OnEnter(dialog.portraits[2].frame)
+                harness.truthy(joined(tip.lines):find(Text["Found, not beaten yet: win a companion duel against it for its trophy."], 1, true))
+                shelfButton.scripts.OnClick(shelfButton)
+                harness.truthy(not dialog:IsShown(), "the button closes it again")
+                -- many bosses: pages
+                for index = 1, 30 do
+                    NpcDuels.NoteFound(NpcDuels.Clean({ npc = 6000 + index, name = "Boss " .. index, level = 60, classification = "worldboss", display = 7 }))
+                end
+                Panel.ToggleShelf()
+                harness.truthy(dialog.next:IsShown(), "page buttons with 32 bosses")
+                dialog.next.scripts.OnClick(dialog.next)
+                harness.equal(dialog.page, 2); harness.truthy(dialog.portraits[12].frame:IsShown() and not dialog.portraits[13].frame:IsShown(), "12 on page 2")
+                -- the dev command
+                addon.SlashCommands.npcduel("4949 30 0 worldboss")
+                harness.truthy(joined(printed):find("tier boss", 1, true), joined(printed))
+            end)
+            _G.CreateFrame, _G.GameTooltip, _G.date, _G.GossipFrame = plainFrame, savedTip, savedDate, savedGossip
+            if not ok then error(failure, 0) end
+        end)
+    end,
+
     -- docs/ui-rules.md: the Shop view places its section switch, list and spellbook offers from ShopView.Layout
     ["load: spellbook shop does not overlap (items, books 0-4 offers, sold and unsold)"] = function(harness)
         withStubs(function()

@@ -24,6 +24,7 @@ CreatureLibrary.LOCALES = { deDE = true, enUS = true, enGB = true, frFR = true, 
 ---@field npc integer
 ---@field lo integer lowest level seen
 ---@field hi integer highest level seen
+---@field hl? integer 1: only a "??" level was seen, `lo`/`hi` are the highest lower bound (my level + 10) seen
 ---@field cls string classification
 ---@field disp? integer CreatureDisplayInfo id
 ---@field ty? integer creature type id
@@ -71,7 +72,7 @@ function CreatureLibrary.Sanitize(raw)
     return { npc = npc, lo = low, hi = high, cls = AzeCaught.RARITY_MALUS[raw.cls] and raw.cls or "normal",
         disp = SafeInteger(raw.disp, 1, AzeCaught.MAXIMUM_ID), ty = SafeInteger(raw.ty, 1, 100), sex = SafeInteger(raw.sex, 1, 3),
         pw = SafeInteger(raw.pw, 0, 30), cb = classBase and classBase:match("^%u+$") and classBase or nil,
-        n = cleanNames(raw.n), fam = cleanNames(raw.fam) }
+        n = cleanNames(raw.n), fam = cleanNames(raw.fam), hl = (raw.hl == 1 or raw.hl == true) and 1 or nil }
 end
 
 -- The shipped part, checked and sorted (built on first use; `CreatureLibrary.Reload()` forgets it).
@@ -198,6 +199,43 @@ function CreatureLibrary.Fighter(entry, level, random, options)
     return fighter
 end
 
+-- Merges the level range of `entry` into `held` (both library entries): real levels widen the range; a "??" bound
+-- (`hl`) never changes a real range, the first real range replaces bounds, and among bounds the highest counts.
+-- Returns whether `held` changed.
+---@param held LibraryCreature
+---@param entry LibraryCreature
+---@return boolean
+function CreatureLibrary.MergeLevels(held, entry)
+    if entry.hl then
+        if not held.hl or entry.hi <= held.hi then return false end
+        held.lo, held.hi = entry.hi, entry.hi
+        return true
+    end
+    if held.hl then
+        held.lo, held.hi, held.hl = entry.lo, entry.hi, nil
+        return true
+    end
+    local low, high = math.min(held.lo, entry.lo), math.max(held.hi, entry.hi)
+    if low == held.lo and high == held.hi then return false end
+    held.lo, held.hi = low, high
+    return true
+end
+
+-- Merges `entry` into `held` (both clean library entries of one npc): the levels (MergeLevels), every field `held`
+-- lacks, and names and families in languages it lacks. The classification stays `held`'s.
+---@param held LibraryCreature
+---@param entry LibraryCreature
+function CreatureLibrary.Merge(held, entry)
+    CreatureLibrary.MergeLevels(held, entry)
+    for _, key in ipairs({ "disp", "ty", "sex", "pw", "cb" }) do if held[key] == nil then held[key] = entry[key] end end
+    for _, key in ipairs({ "n", "fam" }) do
+        for language, text in pairs(entry[key] or {}) do
+            held[key] = held[key] or {}
+            if held[key][language] == nil then held[key][language] = text end
+        end
+    end
+end
+
 ------------------------------------------------------------------ the learned part
 
 -- The account's learned creatures (db.creatures.learned), every table present.
@@ -210,8 +248,10 @@ function CreatureLibrary.Learned()
 end
 
 -- Notes a found NPC in the learned part (`information` as AzeCaught.NoteFound gets it; `locale` the client's
--- language; `classBase` the unit's class token). Fills what is missing and widens the level range. Returns whether
--- something changed. Nothing in a read-only session or past MAXIMUM_LEARNED new creatures.
+-- language; `classBase` the unit's class token). Fills what is missing and widens the level range. A "??" level
+-- (`information.hidden`) is only a lower bound: it is kept as one (`hl`) while no real level is known, and the first
+-- real level replaces the bounds. Returns whether something changed. Nothing in a read-only session or past
+-- MAXIMUM_LEARNED new creatures.
 ---@param information NpcInformation
 ---@param locale? string
 ---@param classBase? string
@@ -222,18 +262,18 @@ function CreatureLibrary.Learn(information, locale, classBase)
     local npc = Utility.SafeInteger(information.npc, 1, AzeCaught.MAXIMUM_ID)
     local level = Utility.SafeInteger(information.level, 1, CreatureLibrary.MAXIMUM_LEVEL)
     if not npc or not level then return false end
+    local hidden = information.hidden == true
     local learned = CreatureLibrary.Learned()
     local entry, changed = learned[npc], false
     if not entry then
         if Utility.Count(learned) >= CreatureLibrary.MAXIMUM_LEARNED then return false end
-        entry, changed = { lo = level, hi = level, cls = "normal" }, true
+        entry, changed = { lo = level, hi = level, cls = "normal", hl = hidden and 1 or nil }, true
         learned[npc] = entry
     end
     local function set(key, value)
         if value ~= nil and entry[key] == nil then entry[key], changed = value, true end
     end
-    if level < entry.lo then entry.lo, changed = level, true end
-    if level > entry.hi then entry.hi, changed = level, true end
+    if CreatureLibrary.MergeLevels(entry, { lo = level, hi = level, hl = hidden and 1 or nil }) then changed = true end
     local class = information.classification
     if AzeCaught.RARITY_MALUS[class] and class ~= "normal" and entry.cls == "normal" then entry.cls, changed = class, true end
     local stats = type(information.stats) == "table" and information.stats or {}
@@ -276,7 +316,7 @@ function CreatureLibrary.SanitizePersisted(savedVariables)
         local source = raw[npc]
         local entry = index <= CreatureLibrary.MAXIMUM_LEARNED and type(source) == "table"
             and CreatureLibrary.Sanitize({ npc = npc, lo = source.lo, hi = source.hi, cls = source.cls, disp = source.disp,
-                ty = source.ty, sex = source.sex, pw = source.pw, cb = source.cb, n = source.n, fam = source.fam })
+                ty = source.ty, sex = source.sex, pw = source.pw, cb = source.cb, n = source.n, fam = source.fam, hl = source.hl })
         if entry then
             entry.npc = nil
             -- the NPC duel record (found, lost, won), Core/Minigames/NpcDuels.lua

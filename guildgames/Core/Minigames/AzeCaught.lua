@@ -348,6 +348,7 @@ end
 ---@field npc integer
 ---@field name? string
 ---@field level? integer
+---@field hidden? true the level showed "??" (`level` is only a lower bound)
 ---@field classification? string
 ---@field display? integer
 ---@field stats? NpcStats
@@ -513,7 +514,7 @@ end
 local function noteLearned(npcInformation, entry)
     local stats = type(npcInformation.stats) == "table" and npcInformation.stats or entry.st
     addon.CreatureLibrary.Learn({ npc = npcInformation.npc, name = npcInformation.name, level = npcInformation.level,
-        classification = npcInformation.classification, display = npcInformation.display or (entry.disp ~= 0 and entry.disp or nil),
+        hidden = npcInformation.hidden, classification = npcInformation.classification, display = npcInformation.display or (entry.disp ~= 0 and entry.disp or nil),
         stats = stats }, addon.CreatureLibrary.clientLocale, type(stats) == "table" and stats.classBase or nil)
 end
 
@@ -2129,7 +2130,7 @@ function AzeCaught.Reset(withWallet)
     if withWallet then
         caught.ledger, caught.items, caught.boosts, caught.equipped, caught.arenaBuffs = nil, nil, nil, nil, nil
         caught.bookShop = nil
-        caught.npcDuels = nil
+        caught.npcDuels, caught.trophies = nil, nil
     end
     AzeCaught.throws, AzeCaught.rolled, AzeCaught.thrown, AzeCaught.again = {}, {}, {}, {}
     AzeCaught.counted, AzeCaught.countedCount, AzeCaught.killed, AzeCaught.killedCount = {}, 0, {}, 0

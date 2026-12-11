@@ -159,6 +159,16 @@ local function createRow(parent, view)
     end)
     row.action:SetPoint("BOTTOMRIGHT", -4, 4)
     row:SetScript("OnEnter", function(self)
+        if self.trophy and GameTooltip then   -- a boss trophy: the boss, when it was won
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(Format(Text["Trophy: {name}"], { name = addon.Utility.Escape(self.trophy.name) }), 1, 0.82, 0)
+            GameTooltip:AddLine(Text["Won in a companion duel against this world boss. Not usable, not tradable."], 1, 1, 1, true)
+            if self.trophy.at then
+                GameTooltip:AddLine(Format(Text["Trophy won {ago}"], { ago = addon.UI.Widgets.TimeAgo(self.trophy.at) }), 0.7, 0.7, 0.7)
+            end
+            GameTooltip:Show()
+            return
+        end
         local item = Items.Get(self.itemID)
         if not GameTooltip or not item then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -255,6 +265,15 @@ function ShopView.Entries(view)
             for _, entry in ipairs(list) do entries[#entries + 1] = entry end
         end
     end
+    if view == "inventory" then   -- boss trophies: one per world boss beaten in a companion duel, newest first
+        local first = true
+        for _, row in ipairs(addon.NpcDuels.Shelf(addon.CreatureLibrary.clientLocale)) do
+            if row.at then
+                if first then entries[#entries + 1], first = { header = { id = "trophies", name = Text["Boss trophies"] } }, false end
+                entries[#entries + 1] = { trophy = row }
+            end
+        end
+    end
     return entries
 end
 
@@ -300,37 +319,48 @@ function ShopView.Refresh(view)
             local row = parts.rows[rowIndex] or createRow(parts.content, view)
             parts.rows[rowIndex] = row
             row:ClearAllPoints(); row:SetPoint("TOPLEFT", 0, -y)
+            row.trophy = entry.trophy
+            if entry.trophy then
+                row.itemID = nil
+                addon.UIHelpers.SetTextureOr(row.icon, addon.NpcDuels.TROPHY_ICON, { 1, 0.82, 0.2 })
+                row.name:SetText(addon.Utility.Escape(entry.trophy.name)); row.name:SetTextColor(1, 0.5, 0)
+                row.effect:SetText(Text["Boss trophy"])
+                row.detail:SetText("")
+                row.action:Hide()
+            end
             local item = entry.item
-            row.itemID = item.id
-            addon.UIHelpers.SetTextureOr(row.icon, item.icon, { 0.8, 0.6, 0.3 })
-            row.effect:SetText(Items.EffectText(item))
-            if view == "shop" then
-                -- the owned count after the name: the right side holds the price and the Buy button
-                row.name:SetText(item.name .. (entry.count > 0 and (" |cffb0b0b0" .. Format(Text["Owned: {n}"], { n = entry.count }) .. "|r") or ""))
-                row.detail:SetText(money(item.price))
-                row.action:SetEnabled(Items.BuyRefusal(item.id, myName) == nil)
-            else
-                local suffix = ""
-                if item.kind == "charm" and Items.Equipped() == item then
-                    suffix = " |cff66ff66" .. Text["(equipped)"] .. "|r"
-                elseif item.kind == "arenaBuff" and (Items.ArenaBuffs()[item.id] or 0) > 0 then
-                    suffix = " |cff66ff66" .. Format(Text["({n} fights left)"], { n = Items.ArenaBuffs()[item.id] }) .. "|r"
-                end
-                row.name:SetText(item.name .. suffix)
-                row.detail:SetText("x" .. entry.count)
-                if item.kind == "charm" then
-                    row.action:SetLabel(Items.Equipped() == item and Text["Take off"] or Text["Equip"])
+            if item then
+                row.itemID = item.id
+                addon.UIHelpers.SetTextureOr(row.icon, item.icon, { 0.8, 0.6, 0.3 })
+                row.effect:SetText(Items.EffectText(item))
+                if view == "shop" then
+                    -- the owned count after the name: the right side holds the price and the Buy button
+                    row.name:SetText(item.name .. (entry.count > 0 and (" |cffb0b0b0" .. Format(Text["Owned: {n}"], { n = entry.count }) .. "|r") or ""))
+                    row.detail:SetText(money(item.price))
+                    row.action:SetEnabled(Items.BuyRefusal(item.id, myName) == nil)
                 else
-                    row.action:SetLabel(Text["Use"])
-                end
-                row.action:SetEnabled(item.kind ~= "runner" and item.kind ~= "survivor" and item.kind ~= "battle")
-                row.action:SetShown(item.kind ~= "spellbook")
-                if item.ability then
-                    local ability = addon.DuelAbilities.Get(item.ability)
-                    local color = ability.retired and { 0.5, 0.5, 0.5 } or addon.DuelAbilities.RARITIES[ability.rarity].color
-                    row.name:SetTextColor(color[1], color[2], color[3])
-                else
-                    row.name:SetTextColor(1, 0.82, 0)   -- GameFontNormal
+                    local suffix = ""
+                    if item.kind == "charm" and Items.Equipped() == item then
+                        suffix = " |cff66ff66" .. Text["(equipped)"] .. "|r"
+                    elseif item.kind == "arenaBuff" and (Items.ArenaBuffs()[item.id] or 0) > 0 then
+                        suffix = " |cff66ff66" .. Format(Text["({n} fights left)"], { n = Items.ArenaBuffs()[item.id] }) .. "|r"
+                    end
+                    row.name:SetText(item.name .. suffix)
+                    row.detail:SetText("x" .. entry.count)
+                    if item.kind == "charm" then
+                        row.action:SetLabel(Items.Equipped() == item and Text["Take off"] or Text["Equip"])
+                    else
+                        row.action:SetLabel(Text["Use"])
+                    end
+                    row.action:SetEnabled(item.kind ~= "runner" and item.kind ~= "survivor" and item.kind ~= "battle")
+                    row.action:SetShown(item.kind ~= "spellbook")
+                    if item.ability then
+                        local ability = addon.DuelAbilities.Get(item.ability)
+                        local color = ability.retired and { 0.5, 0.5, 0.5 } or addon.DuelAbilities.RARITIES[ability.rarity].color
+                        row.name:SetTextColor(color[1], color[2], color[3])
+                    else
+                        row.name:SetTextColor(1, 0.82, 0)   -- GameFontNormal
+                    end
                 end
             end
             row:Show()

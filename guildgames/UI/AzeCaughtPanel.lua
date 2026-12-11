@@ -29,6 +29,7 @@ local CARE_ICONS = { feed = "Interface\\Icons\\INV_Misc_Food_15", water = "Inter
 local HISTORY_ICONS = { seen = "Interface\\Icons\\INV_Misc_Spyglass_03", kills = "Interface\\Icons\\Ability_DualWield",
     caught = "Interface\\Icons\\Ability_Ensnare", last = "Interface\\Icons\\INV_Misc_PocketWatch_01",
     first = "Interface\\Icons\\INV_Misc_Map_01", tlevel = "Interface\\Icons\\Ability_Hunter_BeastTraining" }
+HISTORY_ICONS.trophy = addon.NpcDuels.TROPHY_ICON
 local HISTORY_COLOR = { seen = { 0.55, 0.75, 1 }, kills = { 1, 0.42, 0.35 }, caught = { 1, 0.82, 0.2 }, last = { 0.85, 0.85, 0.85 } }
 local BADGE_SIZE, BADGE_GAP = 24, 2
 Panel.HISTORY_ICONS = HISTORY_ICONS
@@ -700,7 +701,8 @@ local function fillCollectionRow(row, entry)
     if entry.duelRow then   -- an NPC I fought: name in its rarity colour, won (green) / lost (red)
         row.active:SetShown(false)
         row.selected:SetShown(entry.npc == Panel.state.selectedNpc)
-        addon.UI.Widgets.FitText(row.name, "|cff" .. (RARITY_COLOR[entry.cls] or "ffffff") .. addon.Utility.Escape(entry.name) .. "|r", 0.85)
+        addon.UI.Widgets.FitText(row.name, (entry.trophy and (inlineIcon("trophy", 11) .. " ") or "") .. "|cff"
+            .. (RARITY_COLOR[entry.cls] or "ffffff") .. addon.Utility.Escape(entry.name) .. "|r", 0.85)
         row.info:SetText(("|cff66ff66%d|r |cffaaaaaa:|r |cffff6060%d|r"):format(entry.won, entry.lost))
         return
     end
@@ -971,6 +973,7 @@ function Panel.ShowSelectedTeams()
     dialog.theirHeader:SetText(Format(Text["Team of {name}"], { name = name }))
     for index, teamRow in ipairs(dialog.theirRows) do fillTeamRow(teamRow, last.b[index]) end
     for index, teamRow in ipairs(dialog.myRows) do fillTeamRow(teamRow, last.a[index]) end
+    if widgets.shelfDialog then widgets.shelfDialog:Hide() end
     dialog:Show()
 end
 
@@ -1014,6 +1017,165 @@ local function buildTeamsDialog(panel)
     widgets.teamsDialog = dialog
 end
 
+------------------------------------------------------------------ collection: the trophy shelf
+
+-- the trophy shelf: a grid of round boss portraits over the collection (won in colour, found but not beaten greyed)
+Panel.SHELF_PORTRAIT, Panel.SHELF_GAP, Panel.SHELF_COLUMNS, Panel.SHELF_ROWS = 48, 8, 5, 4
+Panel.SHELF_PER_PAGE = Panel.SHELF_COLUMNS * Panel.SHELF_ROWS
+Panel.SHELF_BUTTON = { left = 4, top = 298, size = 22 }   -- the shelf's icon button under the list, panel pixels
+
+-- Every part of the trophy shelf box for `count` bosses on page `page`, in box pixels from its top left: title,
+-- close, the portrait slots of the page, the page buttons and page text when there is more than one page.
+---@param count integer
+---@param page? integer
+---@return { width: number, height: number, pages: integer, rects: table[], byName: table<string, table> }
+function Panel.ShelfLayout(count, page)
+    local size, gap, columns = Panel.SHELF_PORTRAIT, Panel.SHELF_GAP, Panel.SHELF_COLUMNS
+    local width = Panel.TEAMS_BOX_WIDTH
+    local pages = math.max(1, math.ceil(count / Panel.SHELF_PER_PAGE))
+    page = math.max(1, math.min(pages, math.floor(tonumber(page) or 1)))
+    local rects, byName = {}, {}
+    local function add(name, left, top, right, bottom)
+        local rect = { name = name, left = left, top = top, right = right, bottom = bottom }
+        rects[#rects + 1], byName[name] = rect, rect
+    end
+    add("title", 8, 8, width - 30, 22)
+    add("close", width - 22, 6, width - 4, 24)
+    add("summary", 8, 30, width - 8, 42)
+    local gridLeft = math.floor((width - (columns * size + (columns - 1) * gap)) / 2)
+    local first = (page - 1) * Panel.SHELF_PER_PAGE
+    for slot = 1, math.min(Panel.SHELF_PER_PAGE, count - first) do
+        local column, row = (slot - 1) % columns, math.floor((slot - 1) / columns)
+        -- the portrait's ring reaches 2 pixels past its frame on every side
+        local left, top = gridLeft + column * (size + gap) + 2, 48 + row * (size + gap) + 2
+        add("slot" .. slot, left, top, left + size, top + size)
+    end
+    local height = 48 + Panel.SHELF_ROWS * (size + gap) + 4
+    if pages > 1 then
+        add("previous", 8, height, 30, height + 18)
+        add("page", 36, height, width - 36, height + 18)
+        add("next", width - 30, height, width - 8, height + 18)
+        height = height + 24
+    end
+    return { width = width, height = height, pages = pages, page = page, rects = rects, byName = byName }
+end
+
+-- Fills the shelf with this character's trophies and found bosses on its page.
+function Panel.RefreshShelf()
+    local dialog = widgets.shelfDialog
+    if not (dialog and dialog:IsShown()) then return end
+    local rows = addon.NpcDuels.Shelf(addon.CreatureLibrary.clientLocale)
+    local won = 0
+    for _, row in ipairs(rows) do if row.at then won = won + 1 end end
+    local layout = Panel.ShelfLayout(#rows, dialog.page)
+    dialog.page = layout.page
+    dialog.box:SetSize(layout.width, layout.height)
+    local function place(region, name)
+        local rect = layout.byName[name]
+        region:ClearAllPoints()
+        if not rect then region:Hide() return nil end
+        region:SetPoint("TOPLEFT", dialog.box, "TOPLEFT", rect.left, -rect.top)
+        region:Show()
+        return rect
+    end
+    dialog.summary:SetText(#rows == 0 and Text["No world boss found yet: talk to one and challenge it to a duel."]
+        or Format(Text["{won} of {found} found bosses beaten"], { won = won, found = #rows }))
+    local first = (layout.page - 1) * Panel.SHELF_PER_PAGE
+    for slot, portrait in ipairs(dialog.portraits) do
+        local row = rows[first + slot]
+        if place(portrait.frame, "slot" .. slot) and row then
+            portrait.row = row
+            portrait.view.Show({ npc = row.npc, disp = row.disp })
+            -- not beaten yet: greyed out (a model cannot be desaturated: dimmed, grey ring)
+            portrait.frame:SetAlpha(row.at and 1 or 0.35)
+            if portrait.ring.SetVertexColor then
+                if row.at then portrait.ring:SetVertexColor(1, 0.82, 0.2, 0.95) else portrait.ring:SetVertexColor(0.5, 0.5, 0.5, 0.8) end
+            end
+        else
+            portrait.row = nil
+            portrait.view.Show(nil)
+            portrait.frame:Hide()
+        end
+    end
+    place(dialog.previous, "previous"); place(dialog.next, "next")
+    if place(dialog.pageText, "page") then
+        dialog.pageText:SetText(Format(Text["Page {page} of {pages}"], { page = layout.page, pages = layout.pages }))
+    end
+    if dialog.previous:IsShown() then dialog.previous:SetEnabled(layout.page > 1); dialog.next:SetEnabled(layout.page < layout.pages) end
+end
+
+-- Opens or closes the trophy shelf over the collection.
+function Panel.ToggleShelf()
+    local dialog = widgets.shelfDialog
+    if not dialog then return end
+    if dialog:IsShown() then dialog:Hide() return end
+    widgets.teamsDialog:Hide()
+    dialog.page = 1
+    dialog:Show()
+    Panel.RefreshShelf()
+end
+
+---@param panel table
+local function buildShelf(panel)
+    local Widgets = addon.UI.Widgets
+    local button = Widgets.CreateIconButton(panel, "trophy", Panel.SHELF_BUTTON.size, Text["Trophy shelf"], function() Panel.ToggleShelf() end)
+    button:SetPoint("TOPLEFT", Panel.SHELF_BUTTON.left, -Panel.SHELF_BUTTON.top)
+    widgets.shelfButton = button
+    local dialog = CreateFrame("Frame", nil, panel)
+    dialog:SetPoint("TOPLEFT", 0, Panel.TEAMS_TOP); dialog:SetPoint("BOTTOMRIGHT", 0, 0)
+    dialog:SetFrameLevel(panel:GetFrameLevel() + 40); dialog:EnableMouse(true); dialog:Hide()
+    local dim = dialog:CreateTexture(nil, "BACKGROUND"); dim:SetAllPoints(); dim:SetColorTexture(0, 0, 0, 0.6)
+    local box = CreateFrame("Frame", nil, dialog)
+    box:SetPoint("TOP", 0, 0)
+    local plate = box:CreateTexture(nil, "BORDER"); plate:SetAllPoints(); plate:SetColorTexture(0.08, 0.08, 0.1, 0.96)
+    local line = box:CreateTexture(nil, "ARTWORK"); line:SetHeight(2); line:SetPoint("TOPLEFT"); line:SetPoint("TOPRIGHT")
+    line:SetColorTexture(1, 0.82, 0.2, 0.8)
+    dialog.box = box
+    local layout = Panel.ShelfLayout(Panel.SHELF_PER_PAGE + 1)
+    local function at(region, name)
+        local rect = layout.byName[name]
+        region:SetPoint("TOPLEFT", box, "TOPLEFT", rect.left, -rect.top)
+        if region.SetWidth then region:SetWidth(rect.right - rect.left) end
+    end
+    local title = Widgets.CreateFontString(box, "GameFontNormal", "LEFT")
+    at(title, "title"); title:SetText(Text["Trophy shelf"])
+    local close = Widgets.CreateIconButton(box, "decline", 18, Text["Close"], function() dialog:Hide() end)
+    at(close, "close"); close:SetWidth(18)
+    dialog.summary = Widgets.CreateFontString(box, "GameFontDisableSmall", "LEFT")
+    at(dialog.summary, "summary")
+    dialog.portraits = {}
+    for slot = 1, Panel.SHELF_PER_PAGE do
+        local portrait = addon.PetView.Portrait(box, Panel.SHELF_PORTRAIT, { area = "shelf" })
+        portrait.frame:EnableMouse(true)
+        portrait.frame:SetScript("OnEnter", function(self)
+            local row = portrait.row
+            if not (row and GameTooltip) then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(addon.Utility.Escape(row.name), 1, 0.5, 0)
+            if row.at then
+                GameTooltip:AddLine(Format(Text["Trophy won {ago}"], { ago = Widgets.TimeAgo(row.at) }), 1, 0.82, 0.2)
+                GameTooltip:AddLine(date("%Y-%m-%d", row.at), 0.7, 0.7, 0.7)
+            else
+                GameTooltip:AddLine(Text["Found, not beaten yet: win a companion duel against it for its trophy."], 0.7, 0.7, 0.7, true)
+            end
+            GameTooltip:Show()
+        end)
+        portrait.frame:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        portrait.frame:Hide()
+        dialog.portraits[slot] = portrait
+    end
+    dialog.previous = Widgets.CreateButton(box, "<", 22, 18, function() dialog.page = dialog.page - 1; Panel.RefreshShelf() end)
+    dialog.next = Widgets.CreateButton(box, ">", 22, 18, function() dialog.page = dialog.page + 1; Panel.RefreshShelf() end)
+    dialog.pageText = Widgets.CreateFontString(box, "GameFontHighlightSmall", "CENTER")
+    dialog.pageText:SetWidth(layout.byName.page.right - layout.byName.page.left)
+    dialog.previous:Hide(); dialog.next:Hide(); dialog.pageText:Hide()
+    dialog:SetScript("OnHide", function(self)
+        if GameTooltip then GameTooltip:Hide() end
+        for _, portrait in ipairs(self.portraits) do portrait.view.Show(nil) end
+    end)
+    widgets.shelfDialog = dialog
+end
+
 -- The tooltip of a Duels row: the NPC, my record against it, whether its one-time reward is taken.
 ---@param owner table
 ---@param row table
@@ -1027,6 +1189,11 @@ function Panel.ShowDuelRowTooltip(owner, row)
         0.6, 0.8, 1, true)
     GameTooltip:AddLine(row.rewarded and Text["Reward taken: further wins count, but pay nothing."]
         or Text["Not beaten yet: the first win pays XP and AzeCoin."], row.rewarded and 0.6 or 0.4, row.rewarded and 0.6 or 1, row.rewarded and 0.6 or 0.4, true)
+    if row.trophy then
+        GameTooltip:AddLine(inlineIcon("trophy", 12) .. " " .. Format(Text["Trophy won {ago}"], { ago = addon.UI.Widgets.TimeAgo(row.trophy) }), 1, 0.82, 0.2)
+    elseif row.cls == "worldboss" then
+        GameTooltip:AddLine(Text["A win gives its boss trophy."], 1, 0.82, 0.2, true)
+    end
     GameTooltip:Show()
 end
 
@@ -1093,6 +1260,7 @@ local function buildCollectionView(panel)
     hint:SetText(Text["Every catch is its own companion: select one, then Make companion. Resting ones wait with frozen needs."])
     buildConfirmDialog(panel)
     buildTeamsDialog(panel)
+    buildShelf(panel)
 end
 
 ---@param list table
@@ -1703,6 +1871,7 @@ function Panel.RefreshView()
         if not Panel.state.previewNpc and rows[1] then Panel.state.previewNpc, Panel.state.previewUid = rows[1].npc, rows[1].uid end
         Panel.RefreshPreview()
         refreshSwitchButton()
+        Panel.RefreshShelf()
     end
 end
 

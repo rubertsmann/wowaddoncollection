@@ -7,6 +7,14 @@
 - Changed: rarity gives only a slight bonus to combat stats: elite x1.05, rare x1.1, rare elite x1.2, world boss x1.3
   (was x1.5 / x1.4 / x1.8 / x3). A world boss no longer one-shots a normal creature of its level. Duels and arena
   fights need the same version, so 1.5.0 clients are refused.
+- New: **boss NPC duels**: an elite, rare or world boss NPC fights with elite creatures (elite: at least half the team,
+  rare and boss: all) boosted by +1 / +2 / +4 arena levels. A world boss always fields six and fights last in its own team as
+  itself (its look, type and abilities of its class). An NPC whose level shows "??" fights at the highest level
+  gathered for it (a world boss at least 63), no longer at your level + 10. The first win against a world boss pays
+  double AzeCoin and its **boss trophy** (inventory, a mark in the Collection's Duels list, and the new **trophy
+  shelf** in the Collection: beaten bosses in colour, found ones greyed). Rematches stay free.
+- Changed: a dialog with an NPC teaches the creature library its type, sex, power and class; a "??" level is kept as a
+  lower bound, not as a real level (the guild collection carries it as `hl`, additive).
 
 ## 1.5.0 (2026-12-10, protocol 2.4, schema 4, LibGuildSync MINOR 10)
 - New: **Companion duels**: invite a guild member at their name (crossed swords), both pick 1 to 6 companions, then a

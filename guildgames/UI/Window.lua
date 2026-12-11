@@ -84,6 +84,8 @@ local ICON_BUTTON = {
     start = { texture = "Interface\\Icons\\Ability_Warrior_Charge", color = { 1, 0.82, 0.25 }, crop = true },
     giveup = { texture = "Interface\\RaidFrame\\ReadyCheck-NotReady", color = { 0.95, 0.3, 0.25 } },
     cashout = { texture = "Interface\\Icons\\INV_Misc_Coin_02", color = { 1, 0.82, 0.2 }, crop = true },
+    -- the Collection's trophy shelf (boss trophies)
+    trophy = { texture = addon.NpcDuels.TROPHY_ICON, color = { 1, 0.82, 0.2 }, crop = true },
     -- dev build tools: add a debug thing / make a timer run out / the fake arena events
     debug = { texture = "Interface\\Icons\\Trade_Engineering", color = { 1, 0.55, 0.15 }, crop = true, dev = true },
     skip = { texture = "Interface\\Icons\\INV_Misc_PocketWatch_01", color = { 0.35, 0.75, 1 }, crop = true, dev = true },
