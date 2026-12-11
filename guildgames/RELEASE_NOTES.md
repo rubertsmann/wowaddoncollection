@@ -1,3 +1,31 @@
+# GuildGames 1.6.0
+
+New: **several active companions**. Up to six companions can be active at once (Collection > Caught: Activate or
+Rest). Each one has its own needs, hearts, training and health. The Companion view shows them as a carousel with
+arrows; the small pet view shows one circle with arrows, or one circle each (Options). A red badge tells you when a
+companion you are not looking at needs care.
+
+NPC duels start at the NPC now: target a friendly NPC and a crossed-swords icon shows next to its nameplate (greyed
+when too far away or in combat; you can turn it off in the options). A click opens a short **dialogue** where the NPC
+introduces itself before you fight or leave. Some famous characters have their own lines.
+
+New: **boss duels**. Elite, rare and world boss NPCs fight with stronger, elite teams. A world boss always fields six
+creatures and fights last itself. Your first win against a world boss pays double AzeCoin and a **boss trophy** for
+the new trophy shelf in the Collection.
+
+New: **wounds**. After an NPC duel your companions keep the health they ended with. They recover slowly while their
+needs are met; a fainted companion cannot fight NPCs until it is healed. Heal them with a Healing Draught or Smelling
+Salts from the new Healing tab of the Abilities view, or visit any **innkeeper**: a green tab at the innkeeper's
+dialog heals and revives all your companions for free. Guild duels and the arena are not affected.
+
+One **duel level** (DLvl) now shows wherever you compare fighters. Rarity gives only a small combat bonus, so a world
+boss creature no longer wins in one hit.
+
+The AZEcaught window now stays open when you open the world map, the game menu or a flight map, or when you die;
+Escape still closes it.
+
+Everyone should update: duels only work between members on this version.
+
 # GuildGames 1.5.0
 
 New: **Companion duels**. Click the crossed swords at a guild member's name to invite them. Both of you pick 1 to

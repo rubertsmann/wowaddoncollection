@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (1.6.0)
+## 1.6.0 (2026-12-11, protocol 2.4, schema 4, LibGuildSync MINOR 10)
 - Fixed: the window stays open when the world map, the game menu or a flight map opens, or when you die (Escape still
   closes it); the duel battle view stays open when the world map opens.
 - New: **several active companions**: up to 6 companions can be active at once (Collection > Caught: Activate / Rest).
