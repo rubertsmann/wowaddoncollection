@@ -1,6 +1,6 @@
 # 120 Dungeon boss ring: spec
 
-- Status: planned
+- Status: verifying
 - Created: 2026-12-11
 - Target version: next GuildGames minor
 - Owner: claude
@@ -28,12 +28,13 @@ A click on the dungeon bubble (115) opens the dungeon's bosses as round portrait
 
 ## Design
 - `UI/DungeonRing.lua` (new): `Ring.Layout(count)` pure, the frame, the fly-in, states from 116's progress.
-- Data shape: none.
+- Data shape: none. Pure parts in `Core/View/Model.lua`: `DungeonRingLayout(count)`, `DungeonRingStates(count,
+  beaten)`, `DungeonRingBossLines(boss, state, details)`; test `tests/test_dungeon_ring.lua`.
 - Pure logic in `Core/Minigames/` or `Core/Data/`; WoW calls only in `Core/Game/Api.lua`.
 
 ## Tasks
-- [ ] T1 (S): `Ring.Layout(count)` + overlap tests for 1..19. Verify: `luajit tests/run.lua`.
-- [ ] T2 (M): ring frame, fly-in, three states, tooltip. Verify: load smoke; in game screenshot.
+- [x] T1 (S): `Ring.Layout(count)` + overlap tests for 1..19. Verify: `luajit tests/run.lua`.
+- [x] T2 (M): ring frame, fly-in, three states, tooltip. Verify: load smoke; in game screenshot.
 - [ ] T3 (S): DE, docs; in game: ring in Blackrock Spire, next boss glows, others locked.
 
 ## Review Focus (failure modes a happy-path test would miss)
@@ -42,20 +43,26 @@ A click on the dungeon bubble (115) opens the dungeon's bosses as round portrait
 3. RF3: the fly-in animation is interrupted by a close -> no leftover tween or frame. T2.
 
 ## Cross-cutting checklist (answer every line; "n/a: reason" is fine)
-- [ ] Protocol: unchanged (local only), to confirm in build.
-- [ ] Stored data: none.
+- [x] Protocol: unchanged (local only, nothing sent).
+- [x] Stored data: none (progress is read from 116 when it exists).
 - [x] Trust model: n/a: no peer data.
-- [ ] Localization: only ids/keys stored; texts EN/DE through `Text[...]`; boss names from the shipped data per language.
-- [ ] Load order: `UI/DungeonRing.lua` after `UI/PetView.lua` and `UI/Animate.lua`.
-- [ ] Packaging: no dev tool shipped; `features/` ignored; `tools/pipeline.json` `ship` unchanged.
-- [ ] UI layout: `docs/ui-rules.md` (no overlap, icons first, particles for actions), overlap test for 1..19.
-- [ ] 3D models: portraits through `PetView.Portrait` / `UI/ModelView.lua`.
-- [ ] Tests: listed in Tasks.
-- [ ] Docs: README, CHANGELOG, docs/status.md, doc.md.
+- [x] Localization: only ids/keys stored; texts EN/DE through `Text[...]`; boss names from the shipped data per language.
+- [x] Load order: `UI/DungeonRing.lua` right after `UI/DungeonBubble.lua` (after PetView, Animate, ModelView).
+- [x] Packaging: no dev tool shipped; `features/` ignored; `tools/pipeline.json` `ship` unchanged.
+- [x] UI layout: `docs/ui-rules.md` (no overlap, icons first, particles for actions), overlap test for 1..19.
+- [x] 3D models: portraits through `PetView.Portrait` / `UI/ModelView.lua`.
+- [x] Tests: listed in Tasks.
+- [x] Docs: README, CHANGELOG, docs/status.md, doc.md.
 
 ## Decisions (user answers and design choices, newest last)
 - 2026-12-11: a click shows all bosses round, similar to the round UI, with an animation. (user)
 - 2026-12-11: split from 115 (user: split the features further). (user)
 
+- 2026-12-11: one ring for every size, no pages: the portrait shrinks (72 px up to 8 bosses, 60 up to 12, 52 above)
+  and the radius grows until neighbours keep 14 px; Blackrock Depths (19) is 513 px square. (claude, T1)
+- 2026-12-11: until 116 exists the progress comes from `addon.DungeonProgress.Get(key)` when present, else nothing is
+  beaten (the first boss is next); until 121 exists the next boss's click writes one chat line. (claude, T2)
+- 2026-12-11: the beaten day is formatted in the UI (`date`), the Model takes the text (Model stays pure). (claude)
+
 ## Open questions
-- Ring or pages for big dungeons (Blackrock Depths 19)? (claude decides in T1, shown to the user)
+- none

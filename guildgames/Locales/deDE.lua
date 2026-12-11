@@ -1246,5 +1246,11 @@ addon.Locale.Register("deDE", {
         ["Click: show the bosses."] = "Klick: die Bosse zeigen.",
         ["Ctrl-click: hide until you enter a dungeon again."] = "Strg-Klick: ausblenden, bis du wieder einen Dungeon betrittst.",
         ["{dungeon}: {bosses}"] = "{dungeon}: {bosses}",
+        -- the dungeon boss ring
+        ["Beaten on {date}."] = "Besiegt am {date}.",
+        ["Beaten."] = "Besiegt.",
+        ["Next. Click: challenge."] = "Als Nächstes. Klick: herausfordern.",
+        ["Locked: beat {boss} first."] = "Gesperrt: besiege zuerst {boss}.",
+        ["{boss} is next. The boss duels come in a later version."] = "{boss} ist als Nächstes dran. Die Bossduelle kommen in einer späteren Version.",
     },
 })

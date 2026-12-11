@@ -2,7 +2,8 @@
 
 ## Unreleased
 - New: **dungeon bubble**: inside a Classic dungeon a glowing, draggable bubble shows the dungeon and its bosses in
-  fighting order (shipped boss data for 19 dungeons).
+  fighting order (shipped boss data for 19 dungeons). Its click opens the **boss ring**: the bosses as round portraits
+  on a ring (beaten, next, locked).
 - Changed: the creature library knows 525 creatures (was 200), from the guild's collected creatures (data version 2).
   NPC teams are rolled again from the larger library. The generator now keeps every creature of the previous library.
 

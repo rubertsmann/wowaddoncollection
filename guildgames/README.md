@@ -197,7 +197,9 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   sex, names; nothing about you or your characters) after a short pause and says so in chat. Turn it off in the options
   (Companion duels: "Share creature knowledge").
 - **Dungeon bubble:** inside a Classic dungeon a round, softly glowing bubble shows in the lower middle of the screen.
-  Hover it for the dungeon and its number of bosses; a click lists the bosses in fighting order. Drag it anywhere (the
+  Hover it for the dungeon and its number of bosses; a click opens the **boss ring**: the bosses fly in as round
+  portraits, clockwise in fighting order. Beaten bosses are green with a check, the next one glows (hover for level,
+  rank and state), the rest are locked. Escape, a click outside, combat or leaving the dungeon close it. Drag it anywhere (the
   spot is kept for the account); Ctrl-click hides it until your next visit. It hides in combat and outside dungeons. Raids have no bubble yet.
 - **Spellbook shop:** Shop > Spellbooks offers 4 books a day, the same for the whole guild (2 common, 1 rare, 1 epic;
   on about one day in seven a legendary instead of the epic, marked with a gold star on the Shop tab until you open

@@ -93,6 +93,7 @@ UI\NpcDuelButton.lua
 UI\NpcDialogueView.lua
 UI\InnkeeperTab.lua
 UI\DungeonBubble.lua
+UI\DungeonRing.lua
 UI\DevProbe.lua
 UI\ChallengeDev.lua
 UI\DuelDev.lua

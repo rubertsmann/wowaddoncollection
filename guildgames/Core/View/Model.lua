@@ -1300,3 +1300,84 @@ function Model.DungeonBossListText(key, locale)
     return addon.Locale.Format(addon.Text["{dungeon}: {bosses}"], { dungeon = escape(addon.Dungeons.Name(key, locale)),
         bosses = table.concat(names, ", ") })
 end
+
+------------------------------------------------------------------ the dungeon boss ring
+
+Model.DUNGEON_RING_PAD = 16        -- frame edge to the outermost portrait outline
+Model.DUNGEON_RING_GAP = 14        -- at least this much between two neighbouring portrait outlines
+Model.DUNGEON_RING_CENTER = 88     -- the centre texts and emblem stay within this radius
+Model.DUNGEON_RING_FLY = 0.35      -- seconds one portrait flies from the centre to its place
+Model.DUNGEON_RING_STAGGER = 0.06  -- seconds between two portraits starting
+
+-- The portrait size for `count` bosses: big for a small dungeon, smaller for a long one.
+---@param count integer
+---@return integer
+function Model.DungeonRingPortrait(count)
+    if count <= 8 then return 72 end
+    if count <= 12 then return 60 end
+    return 52
+end
+
+-- The boss ring's layout for `count` bosses (1 or more): a square frame (`width` = `height`), the ring's centre `cx`,
+-- `cy` (from the frame's top left, y down) and `radius`, one slot `{ x, y }` per boss clockwise from the top, the
+-- portrait `size`, and the centre rectangles `emblem`, `title`, `progress` ({ left, right, top, bottom }). The radius
+-- grows until neighbours keep DUNGEON_RING_GAP between their outlines and the portraits clear the centre.
+---@param count integer
+---@return table
+function Model.DungeonRingLayout(count)
+    count = math.max(1, math.floor(tonumber(count) or 1))
+    local size = Model.DungeonRingPortrait(count)
+    local outline = size + 4
+    local radius = Model.DUNGEON_RING_CENTER + 4 + outline / 2
+    if count > 1 then radius = math.max(radius, (outline + Model.DUNGEON_RING_GAP) / (2 * math.sin(math.pi / count))) end
+    radius = math.ceil(radius)
+    local half = radius + outline / 2 + Model.DUNGEON_RING_PAD
+    local slots = {}
+    for index = 1, count do
+        local angle = 2 * math.pi * (index - 1) / count
+        slots[index] = { x = half + radius * math.sin(angle), y = half - radius * math.cos(angle) }
+    end
+    local function rect(left, right, top, bottom)
+        return { left = half + left, right = half + right, top = half + top, bottom = half + bottom }
+    end
+    return { width = 2 * half, height = 2 * half, cx = half, cy = half, radius = radius, size = size, slots = slots,
+        emblem = rect(-22, 22, -46, -2), title = rect(-76, 76, 4, 20), progress = rect(-30, 30, 26, 40) }
+end
+
+-- Each boss's state from how many are beaten in order: "beaten", then one "next", then "locked".
+---@param count integer
+---@param beaten integer|nil
+---@return string[]
+function Model.DungeonRingStates(count, beaten)
+    beaten = math.max(0, math.min(count, math.floor(tonumber(beaten) or 0)))
+    local states = {}
+    for index = 1, count do
+        states[index] = index <= beaten and "beaten" or index == beaten + 1 and "next" or "locked"
+    end
+    return states
+end
+
+-- The tooltip of one boss on the ring: its name, then level and rank, then the state line.
+---@param boss table a dungeon creature entry
+---@param state string "beaten"|"next"|"locked"
+---@param details { day?: string, previous?: table, locale?: string } day: the beaten day, already formatted
+---@return string title
+---@return { text: string, color?: number[] }[] lines
+function Model.DungeonRingBossLines(boss, state, details)
+    local Text, Format = addon.Text, addon.Locale.Format
+    details = details or {}
+    local level = Format(Text["Level {n}"], { n = tonumber(boss.hi) or tonumber(boss.lo) or 0 })
+    local rank = boss.cls == "elite" and Text["Elite"] or boss.cls == "rare" and Text["Rare"] or nil
+    local lines = { { text = rank and (level .. " · " .. rank) or level } }
+    if state == "beaten" then
+        local when = type(details.day) == "string" and details.day ~= "" and details.day or nil
+        lines[#lines + 1] = { text = when and Format(Text["Beaten on {date}."], { date = when }) or Text["Beaten."],
+            color = { 0.35, 0.9, 0.35 } }
+    elseif state == "next" then
+        lines[#lines + 1] = { text = Text["Next. Click: challenge."], color = { 1, 0.82, 0.2 } }
+    else
+        local previous = details.previous and escape(addon.CreatureLibrary.Name(details.previous, details.locale)) or "?"
+        lines[#lines + 1] = { text = Format(Text["Locked: beat {boss} first."], { boss = previous }), color = { 0.6, 0.6, 0.6 } }
+    end
+    return escape(addon.CreatureLibrary.Name(boss, details.locale)), lines
+end
