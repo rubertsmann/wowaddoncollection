@@ -215,13 +215,14 @@ local function tooltip(owner, lines)
     owner:EnableMouse(true)
     owner:SetScript("OnEnter", function(self)
         if not GameTooltip then return end
-        local title, line, extra, warning = lines()
+        local title, line, extra, warning, flavor = lines()
         if not title then return end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(title, 1, 0.82, 0)
         if line then GameTooltip:AddLine(line, 1, 1, 1, true) end
         if extra then GameTooltip:AddLine(extra, 0.7, 0.7, 0.7, true) end
         if warning then GameTooltip:AddLine(warning, 1, 0.35, 0.3, true) end
+        if flavor then GameTooltip:AddLine(flavor, 0.85, 0.72, 0.45, true) end
         GameTooltip:Show()
     end)
     owner:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -368,7 +369,8 @@ local function buildMenu()
             local entry = card.moveID and addon.DuelMoves.MOVES[card.moveID]
             if not entry then return nil end
             return entry.name, entry.description, DuelView.MoveStatsText(entry),
-                card.refusal and Model.DuelRefusalText(card.refusal) or nil
+                card.refusal and Model.DuelRefusalText(card.refusal) or nil,
+                addon.DuelAbilities.Flavor(entry, addon.CreatureLibrary.clientLocale)
         end)
         widgets.cards[index] = card
     end
@@ -1309,6 +1311,22 @@ function DuelView.Update(now)
     DuelView.UpdateRing(now)
 end
 
+-- A won duel: a gold shockwave and confetti around the result, and sparkles over my winning creature (within the
+-- particle budget). Visual only.
+---@param now number
+function DuelView.Celebrate(now)
+    local count = DuelView.TakeParticles(now, 40, 1.4)
+    if count <= 0 then return end
+    Animate.Ring("duelWin", widgets.effects, widgets.resultIcon, 24, 220, { 1, 0.82, 0.2 }, 0.8)
+    Animate.Burst("duelWin", widgets.effects, widgets.resultIcon, 0, 0,
+        { count = math.ceil(count * 0.6), color = { 1, 0.82, 0.2 }, speed = 200, gravity = 220, size = 15, duration = 1.4 })
+    local actor = actorOf(state.bottom)
+    if actor and actor.container then
+        Animate.Burst("duelWinActor", widgets.effects, actor.container, 0, 10,
+            { count = math.floor(count * 0.4), color = { 0.45, 1, 0.45 }, speed = 120, gravity = 140, size = 11, duration = 1.1 })
+    end
+end
+
 -- After the last event of an ended duel: the result for RESULT_SECONDS, the winner cheers, then the frame closes.
 ---@param now number
 function DuelView.UpdateEnd(now)
@@ -1329,6 +1347,7 @@ function DuelView.UpdateEnd(now)
             { winner = tostring(session.winner), why = tostring(session.why) })
         DuelView.Refresh()
         Animate.Pulse(widgets.resultIcon, 1.3, 0.4)
+        if result.kind == "victory" then DuelView.Celebrate(now) end
         return
     end
     if state.resultUntil and now >= state.resultUntil then DuelView.Close() end

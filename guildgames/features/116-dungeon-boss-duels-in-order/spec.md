@@ -21,8 +21,8 @@ A dungeon boss picked in the ring (115) is fought one after another: each boss o
 - R2 Start: 121's Fight button starts the duel against the open boss.
 - R3 Team: the boss fights last in its own team as itself (its look, type, class-themed abilities as in 104), the rest
   are that dungeon's own trash creatures (elite), at the dungeon's levels (user: own level).
-- R4 Tuning: dungeon fights a bit higher than normal NPC duels: a new boost tier `dungeon`: +5 arena levels for the
-  boss, +2 for its team (a world-boss NPC is +4). Shown in DLvl.
+- R4 Tuning: dungeon fights a bit higher than normal NPC duels: a new boost tier `dungeon`: +3 arena levels for the
+  boss (was +5 until the boss got its own legendary move in 118), +2 for its team (a world-boss NPC is +4). Shown in DLvl.
 - R5 Reward: first win per boss per character: coins (104 boss factor) and the trophy on the existing shelf; the win
   unlocks the next boss and opens 117's catch window. A loss changes nothing; rematch free.
 - R6 Only out of combat, not while another duel or game runs (`NpcDuels.Refusal`).
@@ -76,6 +76,7 @@ A dungeon boss picked in the ring (115) is fought one after another: each boss o
 - 2026-12-11: every boss is fought one after another, each only after the previous is beaten; a dialogue like the
   NPC bosses before the fight; dungeon bosses tuned a bit higher than normal. (user)
 - 2026-12-11: tuning: boss +5 arena levels, its team +2. (user)
+- 2026-12-11: boss +3 since it fights with its own boss move (118), about the same difficulty. (claude, DEVIATION)
 - 2026-12-11: the dialogue moved to 121 (user: split the features further). (user)
 - 2026-12-11: progress never resets; rematches stay free. (user)
 - 2026-12-11: enemies at the dungeon's own level. (user, from 114)

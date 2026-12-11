@@ -589,8 +589,9 @@ function Panel.ShowCompanionTooltip(tooltip, companion, hint)
     local Escape = addon.Utility.Escape
     tooltip:SetText(Escape(AzeCaught.ShownName(companion)), 1, 0.82, 0)
     if AzeCaught.HasNickname(companion) then tooltip:AddLine(Escape(AzeCaught.SpeciesName(companion)), 0.85, 0.85, 0.85) end
-    local at, map = AzeCaught.CatchOrigin(companion)
-    tooltip:AddLine(addon.Model.CatchOriginText(at, addon.Api.MapName(map), rawget(_G, "date")), 0.55, 0.8, 1)
+    local at, map, dungeon = AzeCaught.CatchOrigin(companion)
+    local place = dungeon and addon.Dungeons.Name(dungeon, addon.CreatureLibrary.clientLocale) or addon.Api.MapName(map)
+    tooltip:AddLine(addon.Model.CatchOriginText(at, place, rawget(_G, "date")), 0.55, 0.8, 1)
     local gender = addon.Model.GenderText(AzeCaught.CompanionSex(companion))
     if gender then tooltip:AddLine(Text["Gender"] .. ": " .. gender, 0.85, 0.85, 0.85) end
     addon.UIHelpers.AddLevelLines(tooltip, addon.Arena.Fighter(companion))
@@ -879,6 +880,8 @@ local function buildCompanionView(panel)
             GameTooltip:SetText(entry.name, color[1], color[2], color[3])
             GameTooltip:AddLine(entry.description, 1, 1, 1, true)
             GameTooltip:AddLine(addon.Model.DuelMoveStats(entry), 0.7, 0.7, 0.7, true)
+            local flavor = addon.DuelAbilities.Flavor(entry, addon.CreatureLibrary.clientLocale)
+            if flavor then GameTooltip:AddLine(flavor, 0.85, 0.72, 0.45, true) end
             GameTooltip:AddLine(Text["Click: Abilities"], 0.5, 0.8, 1)
             GameTooltip:Show()
         end)

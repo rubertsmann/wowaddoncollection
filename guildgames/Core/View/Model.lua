@@ -1344,22 +1344,44 @@ function Model.DungeonRingLayout(count)
         emblem = rect(-22, 22, -46, -2), title = rect(-76, 76, 4, 20), progress = rect(-30, 30, 26, 40) }
 end
 
--- Each boss's state from how many are beaten in order: "beaten", then one "next", then "locked".
+Model.DUNGEON_CATCH_WIDTH = 280
+Model.DUNGEON_CATCH_PORTRAIT = 176
+Model.DUNGEON_CATCH_ROPE = 52       -- the rope button
+Model.DUNGEON_CATCH_CLOSE = 18
+
+-- The boss catch window: the close button in the top right corner, the boss's name, its round portrait, the rope
+-- button below it. Rects are { left, right, top, bottom } from the window's top left corner.
+---@return { width: number, height: number, close: table, title: table, portrait: table, rope: table }
+function Model.DungeonCatchLayout()
+    local width, pad = Model.DUNGEON_CATCH_WIDTH, 12
+    local function centred(size, top) return { left = (width - size) / 2, right = (width + size) / 2, top = top, bottom = top + size } end
+    local close = { left = width - 8 - Model.DUNGEON_CATCH_CLOSE, right = width - 8, top = 8, bottom = 8 + Model.DUNGEON_CATCH_CLOSE }
+    local title = { left = 8 + Model.DUNGEON_CATCH_CLOSE + 6, right = close.left - 6, top = pad, bottom = pad + 18 }
+    -- the portrait's outline and glow reach 11 px beyond it
+    local portrait = centred(Model.DUNGEON_CATCH_PORTRAIT, title.bottom + 18)
+    local rope = centred(Model.DUNGEON_CATCH_ROPE, portrait.bottom + 22)
+    return { width = width, height = rope.bottom + 20, close = close, title = title, portrait = portrait, rope = rope }
+end
+
+-- Each boss's state from how many are beaten in order: "beaten" ("catch" while its catch waits: `pending[index]`),
+-- then one "next", then "locked".
 ---@param count integer
 ---@param beaten integer|nil
+---@param pending? table<integer, boolean>
 ---@return string[]
-function Model.DungeonRingStates(count, beaten)
+function Model.DungeonRingStates(count, beaten, pending)
     beaten = math.max(0, math.min(count, math.floor(tonumber(beaten) or 0)))
+    pending = type(pending) == "table" and pending or {}
     local states = {}
     for index = 1, count do
-        states[index] = index <= beaten and "beaten" or index == beaten + 1 and "next" or "locked"
+        states[index] = index <= beaten and (pending[index] and "catch" or "beaten") or index == beaten + 1 and "next" or "locked"
     end
     return states
 end
 
 -- The tooltip of one boss on the ring: its name, then level and rank, then the state line.
 ---@param boss table a dungeon creature entry
----@param state string "beaten"|"next"|"locked"
+---@param state string "beaten"|"catch"|"next"|"locked"
 ---@param details { day?: string, previous?: table, locale?: string } day: the beaten day, already formatted
 ---@return string title
 ---@return { text: string, color?: number[] }[] lines
@@ -1373,6 +1395,8 @@ function Model.DungeonRingBossLines(boss, state, details)
         local when = type(details.day) == "string" and details.day ~= "" and details.day or nil
         lines[#lines + 1] = { text = when and Format(Text["Beaten on {date}."], { date = when }) or Text["Beaten."],
             color = { 0.35, 0.9, 0.35 } }
+    elseif state == "catch" then
+        lines[#lines + 1] = { text = Text["Beaten, not caught yet. Click: catch."], color = { 1, 0.82, 0.2 } }
     elseif state == "next" then
         lines[#lines + 1] = { text = Text["Next. Click: challenge."], color = { 1, 0.82, 0.2 } }
     else

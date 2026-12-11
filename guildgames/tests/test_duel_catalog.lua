@@ -1,8 +1,13 @@
--- The duel ability catalog (Core/Minigames/DuelAbilities.lua): shape, counts, learners and the effect vocabulary.
+-- The duel ability catalog (Core/Minigames/DuelAbilities.lua): shape, counts, learners and the effect vocabulary; the
+-- boss moves (one per shipped dungeon boss, Core/Data/BossMoveData.lua) on their own.
 
+-- ABILITIES: the 100 of the catalog; ALL: with the boss moves
 local function load(harness)
     local catalog = harness.addon().DuelAbilities
-    catalog.ABILITIES = catalog.LIST
+    catalog.ABILITIES, catalog.ALL = {}, catalog.LIST
+    for _, entry in ipairs(catalog.LIST) do
+        if not entry.boss then catalog.ABILITIES[#catalog.ABILITIES + 1] = entry end
+    end
     return catalog
 end
 
@@ -94,7 +99,7 @@ return {
 
     ["duel catalog: stats stay in bounds and every effect is from the vocabulary with exactly its fields"] = function(harness)
         local catalog = load(harness)
-        for _, entry in ipairs(catalog.ABILITIES) do
+        for _, entry in ipairs(catalog.ALL) do
             local label = entry.id
             local rarity = catalog.RARITIES[entry.rarity]
             harness.truthy(type(entry.power) == "number" and entry.power >= 0 and entry.power <= 150, label .. " power")
@@ -120,5 +125,40 @@ return {
                 if needsDamage[effect.type] then harness.truthy(entry.power > 0, label .. " " .. effect.type .. " needs power") end
             end
         end
+    end,
+
+    ["duel catalog: one legendary boss move per shipped dungeon boss, bound to its type, kept out of the pools"] = function(harness)
+        local addon = harness.addon()
+        local catalog, Dungeons = load(harness), addon.Dungeons
+        local bosses, moves, names, kinds = 0, 0, {}, {}
+        for _, dungeon in ipairs(addon.DungeonData.DUNGEONS) do
+            for _, boss in ipairs(Dungeons.Bosses(dungeon.key)) do
+                bosses = bosses + 1
+                local move = catalog.BossMove(boss.npc)
+                harness.truthy(move, "boss " .. boss.npc .. " has a move")
+                if move then
+                    moves = moves + 1
+                    harness.equal(move.id, "boss" .. boss.npc); harness.equal(move.boss, boss.npc); harness.equal(move.dungeon, dungeon.key)
+                    harness.equal(move.rarity, "legendary", move.id)
+                    harness.truthy(catalog.CanLearn(move.id, boss.ty), move.id .. " learnable by its boss's type " .. tostring(boss.ty))
+                    harness.truthy(move.learners and #move.learners == 1, move.id .. " bound to one type")
+                    harness.truthy(not names[move.name], "name twice " .. move.name); names[move.name] = true
+                    harness.truthy(#move.name <= 40, move.id .. " name fits: " .. move.name)
+                    harness.truthy(addon.Items.Get(addon.Items.BookID(move.id)), move.id .. " has its book")
+                    kinds[move.kind] = true
+                end
+            end
+        end
+        harness.equal(moves, bosses)
+        harness.truthy(bosses >= 150, "every shipped boss: " .. bosses)
+        for kind in pairs(catalog.BOSS_KINDS) do harness.truthy(kinds[kind], "kind " .. kind .. " is used") end
+        -- the pools: no boss move in a rarity pool or a random loadout
+        for _, entry in ipairs(catalog.OfRarity("legendary")) do harness.truthy(not entry.boss, entry.id .. " in the legendary pool") end
+        harness.equal(#catalog.OfRarity("legendary"), catalog.RARITIES.legendary.count)
+        for typeID = 0, 15 do
+            for _, entry in ipairs(catalog.LearnableBy(typeID)) do harness.truthy(not entry.boss, entry.id .. " learnable at random") end
+        end
+        harness.equal(catalog.BossMove(11517).name, "Oggleflint's Onslaught")
+        harness.equal(catalog.BossMove(1), nil)
     end,
 }

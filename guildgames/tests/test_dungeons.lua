@@ -1,13 +1,5 @@
--- Where am I in relation to the Classic dungeons: inside one (instance map id), at its meeting stone (world position),
--- whether the stone can be used; the client reads behind it (hidden values) and the dev command /ggd dungeon.
-
-local RAGEFIRE_STONE = { keys = { "ragefire" }, continent = 1, x = 1800, y = -4400, map = 1454 }
-local DEADMINES_STONE = { keys = { "deadmines" }, continent = 0, x = -11000, y = 1500, map = 1436 }
-local STONES = { RAGEFIRE_STONE, DEADMINES_STONE }
-
-local function outside(x, y, continent, map)
-    return { instance = { kind = "none" }, position = { x = x, y = y, continent = continent }, map = map, combat = false }
-end
+-- Which Classic dungeon am I in (instance map id); the client reads behind it (hidden values) and the dev command
+-- /ggd dungeon.
 
 -- loads Core/Game/Api.lua on stubbed client globals; `globals` overrides them, a value `secret` reads as hidden
 local function withClient(harness, globals, body)
@@ -46,81 +38,6 @@ return {
         end
     end,
 
-    ["dungeons: the nearest stone on my continent and map, its distance; at the stone within the range"] = function(harness)
-        local Dungeons = harness.addon().Dungeons
-        local stone, distance = Dungeons.NearestStone(outside(1810, -4400, 1, 1454), STONES)
-        harness.equal(stone, RAGEFIRE_STONE)
-        harness.equal(distance, 10)
-        local place = Dungeons.Where(outside(1810, -4400, 1, 1454), STONES)
-        harness.equal(place.stone, RAGEFIRE_STONE)
-        place = Dungeons.Where(outside(1900, -4400, 1, 1454), STONES)
-        harness.equal(place.stone, nil, "100 yd away")
-        harness.equal(place.nearest, RAGEFIRE_STONE)
-        harness.equal(place.distance, 100)
-        place = Dungeons.Where(outside(1800 + Dungeons.STONE_RANGE, -4400, 1, 1454), STONES)
-        harness.equal(place.stone, RAGEFIRE_STONE, "exactly at the range counts")
-        -- the same world numbers on the other continent are not this stone
-        harness.equal(Dungeons.NearestStone(outside(1800, -4400, 0, 1454), STONES), nil)
-        -- another uiMap at the same spot (a floor above or below) is not this stone; an unknown map does not refuse
-        harness.equal(Dungeons.NearestStone(outside(1800, -4400, 1, 85), STONES), nil)
-        harness.equal(Dungeons.NearestStone(outside(1800, -4400, 1, nil), STONES), RAGEFIRE_STONE)
-        harness.equal(next(Dungeons.Where(outside(1800, -4400, 1, 1454), {})), nil, "no stones known")
-        harness.equal(Dungeons.NearestStone({ position = { x = "1", y = 2 } }, STONES), nil)
-        harness.equal(Dungeons.NearestStone({}, STONES), nil)
-        -- inside wins over any position
-        local inside = Dungeons.Where({ instance = { kind = "party", id = 389 }, position = { x = 1800, y = -4400, continent = 1 } }, STONES)
-        harness.equal(inside.inside, "ragefire")
-        harness.equal(inside.stone, nil)
-    end,
-
-    ["dungeons: the stone can be used only outside, out of combat, with a position, near a stone"] = function(harness)
-        local Dungeons = harness.addon().Dungeons
-        local usable, stone = Dungeons.CanUseStone(outside(1805, -4400, 1, 1454), STONES)
-        harness.equal(usable, true)
-        harness.equal(stone, RAGEFIRE_STONE)
-        local facts = outside(1805, -4400, 1, 1454)
-        facts.combat = true
-        harness.equal(select(2, Dungeons.CanUseStone(facts, STONES)), "combat")
-        facts = outside(1805, -4400, 1, 1454)
-        facts.instance = { kind = "party", id = 389 }
-        harness.equal(select(2, Dungeons.CanUseStone(facts, STONES)), "instance")
-        harness.equal(select(2, Dungeons.CanUseStone({ instance = { kind = "none" } }, STONES)), "position")
-        harness.equal(select(2, Dungeons.CanUseStone(outside(0, 0, 1, 1454), STONES)), "far")
-        harness.equal(select(2, Dungeons.CanUseStone(nil, STONES)), "position")
-        harness.equal(select(2, Dungeons.CanUseStone(outside(1805, -4400, 1, 1454))), "far", "no shipped stone there")
-    end,
-
-    ["dungeons: the shipped stones: known keys, unique, and the recorded Blackrock Spire point is usable"] = function(harness)
-        local Dungeons = harness.addon().Dungeons
-        local known = {}
-        for _, key in pairs(Dungeons.INSTANCES) do known[key] = true end
-        for _, stone in ipairs(Dungeons.STONES) do
-            harness.truthy(type(stone.continent) == "number" and type(stone.x) == "number" and type(stone.y) == "number")
-            for _, key in ipairs(stone.keys) do harness.truthy(known[key], "a stone for an unknown dungeon: " .. tostring(key)) end
-        end
-        -- where the stone was recorded in game (Burning Steppes uiMap, the Blackrock Mountain stone)
-        local usable, stone = Dungeons.CanUseStone(outside(-1186.4, -7960.8, 0, 1428))
-        harness.equal(usable, true)
-        harness.equal(stone.keys[1], "blackrockspire")
-        harness.equal(select(2, Dungeons.CanUseStone(outside(-1186.4 + 40, -7960.8, 0, 1428))), "far")
-    end,
-
-    ["dungeons: a stone point from where I stand; bad keys and no position give none"] = function(harness)
-        local Dungeons = harness.addon().Dungeons
-        local point = Dungeons.StonePoint("ragefire", outside(1800.04, -4399.96, 1, 1454))
-        harness.equal(point.keys[1], "ragefire")
-        harness.equal(point.x, 1800)
-        harness.equal(point.y, -4400)
-        harness.equal(point.continent, 1)
-        harness.equal(point.map, 1454)
-        harness.equal(Dungeons.StonePoint("aq20", outside(1, 2, 1, 1)).keys[1], "aq20")
-        harness.equal(Dungeons.StonePoint("Rage Fire", outside(1, 2, 1, 1)), nil)
-        harness.equal(Dungeons.StonePoint("", outside(1, 2, 1, 1)), nil)
-        harness.equal(Dungeons.StonePoint("ragefire", { instance = { kind = "none" } }), nil)
-        -- a recorded point is found again as the stone
-        harness.equal(Dungeons.Where(outside(1800, -4400, 1, 1454), { point }).stone, point)
-    end,
-
     ["dungeons: the client facts outside, inside (position hidden) and with every value secret"] = function(harness)
         local state = { inside = false }
         withClient(harness, function(secret)
@@ -145,7 +62,6 @@ return {
             harness.equal(facts.position.continent, 1)
             harness.equal(facts.map, 1454)
             harness.equal(facts.combat, false)
-            harness.equal(Dungeons.CanUseStone(facts, STONES), true)
             local zone, subzone = Api.ZoneTexts()
             harness.equal(zone, "Orgrimmar")
             harness.equal(subzone, nil, "a secret subzone reads nil")
@@ -155,7 +71,6 @@ return {
             harness.equal(facts.position, nil, "no world position inside")
             harness.equal(Dungeons.Inside(facts), "ragefire")
             harness.equal(Api.InstanceInfo().name, "Ragefire Chasm")
-            harness.equal(select(2, Dungeons.CanUseStone(facts, STONES)), "instance")
             state.secret = true
             local information = Api.InstanceInfo()
             harness.equal(information.id, nil)
@@ -187,7 +102,7 @@ return {
         end)
     end,
 
-    ["dungeons: /ggd dungeon prints where I am, records a stone and probes hovered objects without errors"] = function(harness)
+    ["dungeons: /ggd dungeon prints where I am, probes hovered objects and runs the progress helpers without errors"] = function(harness)
         local addon = harness.addon()
         addon.IS_DEVELOPMENT_BUILD = true
         addon.Store.db.me = "Me-R"
@@ -219,15 +134,7 @@ return {
             harness.truthy(text:find("instance none", 1, true), text)
             harness.truthy(text:find("uiMap 1454 at 0.5200, 0.4900; world 1805.0, -4400.0 on 1", 1, true), text)
             harness.truthy(text:find("entrance pins: no API", 1, true), text)
-            harness.truthy(text:find("stone none known", 1, true) and text:find("usable false (far)", 1, true), text)
-            printed = {}
-            addon.SlashCommands.dungeon("stone Ragefire")
-            harness.truthy(printed[1]:find("stone ragefire: continent 1 world 1805.0, -4400.0; uiMap 1454", 1, true), printed[1])
-            local stoneLines = addon.AzeCaught.JournalLines(5, "dungeon.stone")
-            harness.truthy(#stoneLines >= 1, "the stone is in the journal")
-            printed = {}
-            addon.SlashCommands.dungeon("stone")
-            harness.truthy(printed[1]:find("no point", 1, true), printed[1])
+            harness.truthy(text:find("inside nil; shipped bosses 0", 1, true), text)
             addon.SlashCommands.dungeon("hover")
             harness.truthy(hooked ~= nil, "the tooltip is hooked")
             printed = {}
@@ -250,7 +157,45 @@ return {
             harness.truthy(printed[1]:find("no bosses for 'nowhere'", 1, true), printed[1])
             printed = {}
             addon.SlashCommands.dungeon("nonsense")
-            harness.truthy(printed[1]:find("dungeon [stone", 1, true), printed[1])
+            harness.truthy(printed[1]:find("dungeon [hover", 1, true), printed[1])
+            -- the progress helpers: state, beat, catch, reset (outside a dungeon the key defaults to ragefire)
+            addon.Store.db.me = "Me-R"
+            local opened = {}
+            addon.Events = { Fire = function() end }
+            addon.DungeonCatch = { Open = function(key, index) opened[#opened + 1] = key .. " " .. index return true end }
+            printed = {}
+            addon.SlashCommands.dungeon("state")
+            harness.truthy(printed[1]:find("no boss beaten yet", 1, true), printed[1])
+            printed = {}
+            addon.SlashCommands.dungeon("catch")
+            harness.truthy(printed[1]:find("no boss waits to be caught", 1, true), printed[1])
+            printed = {}
+            addon.SlashCommands.dungeon("beat 2")
+            harness.truthy(printed[1]:find("ragefire: 2 boss(es) marked beaten (up to 2)", 1, true), printed[1])
+            harness.truthy(printed[2]:find("ragefire: beaten 2/4, next 3 ", 1, true), printed[2])
+            harness.truthy(printed[2]:find("to catch: 1 Oggleflint, 2 Taragaman the Hungerer", 1, true), printed[2])
+            addon.SlashCommands.dungeon("catch ragefire")
+            harness.equal(opened[1], "ragefire 1", "the first one waiting")
+            addon.SlashCommands.dungeon("catch 2")
+            harness.equal(opened[2], "ragefire 2")
+            printed = {}
+            addon.SlashCommands.dungeon("reset ragefire")
+            harness.truthy(printed[1]:find("reset wins and catches: true", 1, true), printed[1])
+            harness.equal(addon.DungeonRun.Progress("ragefire").beaten, 0)
+            addon.SlashCommands.dungeon("beat wailing 1")
+            addon.AzeCaught.DungeonCatch("wailing", 1, "Me-R", 1794873600)
+            harness.equal(addon.DungeonRun.PendingCatch("wailing", 1), false)
+            addon.SlashCommands.dungeon("reset wailing catch")
+            harness.equal(addon.DungeonRun.PendingCatch("wailing", 1), true, "only the catch was forgotten")
+            -- the boss moves and their books
+            printed = {}
+            addon.SlashCommands.dungeon("moves ragefire")
+            harness.equal(#printed, 4)
+            harness.truthy(printed[1]:find("ragefire 1 Oggleflint: Oggleflint's Onslaught (flurry, physical, power 40", 1, true), printed[1])
+            printed = {}
+            addon.SlashCommands.dungeon("book ragefire 2")
+            harness.truthy(printed[1]:find("the book of Taragaman's Cataclysm: now 2 in the bags", 1, true), printed[1])
+            harness.equal(addon.Items.Count("tomeBoss11520"), 2, "one from the first win (beat), one given")
         end)
         for key in pairs(globals) do rawset(_G, key, saved[key]) end
         assert(ok, failure)

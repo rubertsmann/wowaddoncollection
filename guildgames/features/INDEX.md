@@ -64,13 +64,13 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 111 | Window stays open on map and death | verifying | 1.6.0 | 0e8a50a | [111-window-stays-open-on-map-and-death](111-window-stays-open-on-map-and-death/spec.md) |
 | 112 | Healing items outside duels | done | 1.6.0 | abae427 | [112-healing-items-outside-duels](112-healing-items-outside-duels/spec.md) |
 | 113 | Sleeping bed trinket | verifying | 1.7.0 | - | [113-sleeping-bed-trinket](113-sleeping-bed-trinket/spec.md) |
-| 114 | Dungeon detection and encounter database | in-progress | - | - | [114-dungeon-duels-at-the-meeting-stone](114-dungeon-duels-at-the-meeting-stone/spec.md) |
+| 114 | Dungeon detection and encounter database | verifying | - | - | [114-dungeon-duels-at-the-meeting-stone](114-dungeon-duels-at-the-meeting-stone/spec.md) |
 | 115 | Dungeon bubble | done | - | 31ce923 | [115-dungeon-bubble-and-boss-ring](115-dungeon-bubble-and-boss-ring/spec.md) |
 | 116 | Dungeon boss duels in order | verifying | - | - | [116-dungeon-boss-duels-in-order](116-dungeon-boss-duels-in-order/spec.md) |
-| 117 | Catch a dungeon boss after the win | planned | - | - | [117-catch-a-dungeon-boss-after-the-win](117-catch-a-dungeon-boss-after-the-win/spec.md) |
-| 118 | Dungeon boss moves | in-progress | - | - | [118-ability-books-from-dungeon-boss-abilities](118-ability-books-from-dungeon-boss-abilities/spec.md) |
+| 117 | Catch a dungeon boss after the win | verifying | - | - | [117-catch-a-dungeon-boss-after-the-win](117-catch-a-dungeon-boss-after-the-win/spec.md) |
+| 118 | Dungeon boss moves | verifying | - | - | [118-ability-books-from-dungeon-boss-abilities](118-ability-books-from-dungeon-boss-abilities/spec.md) |
 | 119 | Shipped dungeon boss data | done | - | 31ce923 | [119-shipped-dungeon-boss-data](119-shipped-dungeon-boss-data/spec.md) |
 | 120 | Dungeon boss ring | verifying | - | - | [120-dungeon-boss-ring](120-dungeon-boss-ring/spec.md) |
 | 121 | Dungeon boss dialogue | done | - | 866a21a | [121-dungeon-boss-dialogue](121-dungeon-boss-dialogue/spec.md) |
-| 122 | Boss books: drop, shop slot and flavor | planned | - | - | [122-boss-books-drop-shop-slot-and-flavor](122-boss-books-drop-shop-slot-and-flavor/spec.md) |
+| 122 | Boss books: drop, shop slot and flavor | verifying | - | - | [122-boss-books-drop-shop-slot-and-flavor](122-boss-books-drop-shop-slot-and-flavor/spec.md) |
 | 123 | Spellbook shop with 8 offers | verifying | - | - | [123-spellbook-shop-with-8-offers](123-spellbook-shop-with-8-offers/spec.md) |

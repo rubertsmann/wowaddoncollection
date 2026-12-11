@@ -322,14 +322,15 @@ end
 
 ------------------------------------------------------------------ widgets
 
--- `lines` returns title, line, extra, warning and the title's colour (default gold); no title: no tooltip.
+-- `lines` returns title, line, extra, warning, the title's colour (default gold) and a flavor line (where a boss move
+-- came from); no title: no tooltip.
 ---@param owner table
 ---@param lines function
 local function tooltip(owner, lines)
     owner:EnableMouse(true)
     owner:SetScript("OnEnter", function(self)
         if not GameTooltip then return end
-        local title, line, extra, warning, color = lines()
+        local title, line, extra, warning, color, flavor = lines()
         if not title then return end
         color = color or { 1, 0.82, 0 }
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -337,6 +338,7 @@ local function tooltip(owner, lines)
         if line then GameTooltip:AddLine(line, 1, 1, 1, true) end
         if extra then GameTooltip:AddLine(extra, 0.7, 0.7, 0.7, true) end
         if warning then GameTooltip:AddLine(warning, 1, 0.35, 0.3, true) end
+        if flavor then GameTooltip:AddLine(flavor, 0.85, 0.72, 0.45, true) end
         GameTooltip:Show()
     end)
     owner:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -352,7 +354,8 @@ local function moveLines(entry, extraWarning)
     local rarity = entry.rarity and addon.DuelAbilities.RARITIES[entry.rarity]
     local learners = Model.DuelLearnersText(entry)
     local warning = extraWarning or learners
-    return entry.name, entry.description, Model.DuelMoveStats(entry), warning, rarity and rarity.color or { 1, 0.82, 0 }
+    return entry.name, entry.description, Model.DuelMoveStats(entry), warning, rarity and rarity.color or { 1, 0.82, 0 },
+        addon.DuelAbilities.Flavor(entry, addon.CreatureLibrary.clientLocale)
 end
 
 -- A texture with a 1 px border whose colour can change (the rarity border of a card).

@@ -21,7 +21,7 @@ Result after work:    `luajit tests/run.lua` -> 622 passed, 0 failed
 ## In-game checklist (things only the user can do)
 - [ ] 1. Restart the game (the TOC changed). In Ragefire Chasm (or any dungeon) click the bubble: 4 portraits fly in from the centre, clockwise from the top; the dungeon name and "0 / 4" in the centre.
 - [ ] 2. The first boss glows gold; the others are dimmed with a lock icon. Hover: name, "Level 16 · Elite", the state line. No empty circles (a type icon stands in until a model loads).
-- [ ] 3. Click the first boss: a chat line "Oggleflint is next. ..."; a locked one does nothing. Escape closes; click the bubble again, then click the dark screen beside the ring: it closes; open it and enter combat: it closes without an error.
+- [ ] 3. Click the first boss: its dialogue opens (121); a locked one does nothing. Escape closes; click the bubble again, then click the dark screen beside the ring: it closes; open it and enter combat: it closes without an error.
 - [ ] 4. Optional: Blackrock Depths or Spire (19 / 14 bosses): no portraits overlap.
 
 ## Accepted gaps

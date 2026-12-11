@@ -1,24 +1,19 @@
-# Boss books drop shop slot and flavor
-
-Status: draft | Since version: <x.y.z> | Spec: [spec](spec.md) | Verification: [verify](verify.md)
+# 122 Boss books: drop, shop slot and flavor
 
 ## What it does
-<player-facing, 2-4 sentences>
-
-## How to use
-- UI: <where to click>
-- Commands: `/ps ...`
+- The first win against a dungeon boss drops the book of its boss move (118): chat "<boss> dropped a book: Tome:
+  <move>." (none when that book's stack is full; the win still counts).
+- On a legendary shop day (about one in seven) the daily book shop offers a catalog legendary in slot 4 and a boss
+  book in slot 8 (2000 AzeCoin), the same for the whole guild.
+- Every boss move and boss book tooltip ends with "Learned from <boss> in <dungeon>." in the client's language.
 
 ## How it works
-- Data (SavedVariables): <shape>
-- Messages: <types and fields, or "no change">
-- Modules: <files and responsibilities>
+- `BookShop.BOSS_SLOT = 8` draws from `DuelAbilities.BossMoves()`; the other slots from `OfRarity` (no boss moves).
+- `DungeonRun.Finish` gives the book (`Items.Give(..., "dungeon")`), `result.book`.
+- `DuelAbilities.Flavor(entry, locale)`: shipped names at show time, the move's short name as the fallback.
 
-## Localization
-<which strings are translated, which come from the game client, what is sent on the wire>
+## Dev commands
+`/ggd dungeon book [key] [n]` (a boss book into the bags), `/ggd dungeon beat [key] [n]` (drops the books too).
 
-## Limits and known issues
-- <limit>
-
-## Changelog line
-- <one line for CHANGELOG.md>
+## Verified
+See [verify.md](verify.md).

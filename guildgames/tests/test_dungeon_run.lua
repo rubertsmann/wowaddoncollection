@@ -9,8 +9,8 @@ local function fresh(harness)
     return addon
 end
 
--- the power of the catalog's heaviest hits (epic and legendary nukes); those may knock out a fighter at full health
--- on both sides, as in every duel
+-- the power of the catalog's heaviest hits (epic and legendary nukes; a multi-hit move counts all its hits); those may
+-- knock out a fighter at full health on both sides, as in every duel
 local HEAVY_POWER = 85
 
 local function boss(addon, key, index) return addon.Dungeons.DialogNpc(key, index, "enUS") end
@@ -147,7 +147,9 @@ return {
                 for _, event in ipairs(events or {}) do
                     local target = event.k == "hit" and before[event.t]
                     local move = event.mv and addon.DuelAbilities.Get(event.mv)
-                    local heavy = move and (move.power or 0) >= HEAVY_POWER
+                    local hits = 1
+                    for _, effect in ipairs(move and move.effects or {}) do if effect.type == "multiHit" then hits = effect.maximum end end
+                    local heavy = move and (move.power or 0) * hits >= HEAVY_POWER
                     if target and target.hp == target.mhp and (event.hp or 1) <= 0 and not heavy then oneShots = oneShots + 1 end
                 end
                 state = after

@@ -182,6 +182,8 @@ local function createRow(parent, view)
             local learners = addon.Model.DuelLearnersText(ability)
             if learners then GameTooltip:AddLine(learners, 1, 0.5, 0.5, true) end
             if ability.retired then GameTooltip:AddLine(Text["No longer teachable."], 0.6, 0.6, 0.6) end
+            local flavor = addon.DuelAbilities.Flavor(ability, addon.CreatureLibrary.clientLocale)
+            if flavor then GameTooltip:AddLine(flavor, 0.85, 0.72, 0.45, true) end
         else
             GameTooltip:SetText(item.name)
         end

@@ -8,7 +8,7 @@ local addonName, addon = ...
 local DungeonRun = {}
 addon.DungeonRun = DungeonRun
 
-DungeonRun.BOSS_BOOST = 5   -- arena levels the boss gets on top of its level's
+DungeonRun.BOSS_BOOST = 3   -- arena levels the boss gets on top of its level's
 DungeonRun.TEAM_BOOST = 2   -- arena levels its team gets
 
 ---@param create boolean make the table when it is missing
@@ -62,7 +62,8 @@ end
 
 -- The team of dungeon boss `npc` (Dungeons.DialogNpc): up to TEAM_LIMIT - 1 of the dungeon's fieldable trash creatures
 -- (elite, picked by a seed of the boss), then the boss itself (its own rank) with abilities themed by its class's
--- elements; all at the boss's level, the team TEAM_BOOST and the boss BOSS_BOOST arena levels above the level's.
+-- elements and its own boss move first; all at the boss's level, the team TEAM_BOOST and the boss BOSS_BOOST arena
+-- levels above the level's.
 -- Same boss, same team.
 ---@param npc DialogNpc
 ---@param locale? string
@@ -99,8 +100,15 @@ function DungeonRun.Team(npc, locale)
         local fighter = Library.Fighter(lead, level, Duel.Random(seed, 0),
             { arenaLevel = math.min(arenaMax, base + DungeonRun.BOSS_BOOST), locale = locale })
         if fighter then
-            fighter.mv = addon.DuelAbilities.ThemedLoadout(lead.ty, NpcDuels.CLASS_ELEMENTS[lead.cb or ""],
+            local moves = addon.DuelAbilities.ThemedLoadout(lead.ty, NpcDuels.CLASS_ELEMENTS[lead.cb or ""],
                 Duel.Random(Duel.Seed("boss:" .. npc.npc), 0))
+            -- its own boss move first
+            local own = addon.DuelAbilities.BossMove(npc.npc)
+            if own and addon.DuelAbilities.CanLearn(own.id, lead.ty) then
+                table.insert(moves, 1, own.id)
+                moves = addon.DuelAbilities.CleanMoves({ moves[1], moves[2], moves[3], moves[4] }, lead.ty)
+            end
+            fighter.mv = moves
             team[#team + 1] = fighter
         end
     end
@@ -108,12 +116,13 @@ function DungeonRun.Team(npc, locale)
 end
 
 -- The end of a duel against dungeon boss `npc`: a win (`winner` "a") marks the boss beaten for this character (the
--- first time only). Returns { first = true when this win beat it for the first time, next = the next boss's place or
--- nil }. Nothing for a loss, a draw, a boss that is not open or a read-only session.
+-- first time only) and drops the book of the boss's move. Returns { first = true when this win beat it for the first
+-- time, next = the next boss's place or nil, book = the book item id dropped (nil: none, or the stack is full) }.
+-- Nothing for a loss, a draw, a boss that is not open or a read-only session.
 ---@param npc DialogNpc
 ---@param winner "a"|"b"|"draw"|nil
 ---@param now integer server time
----@return { first: boolean, next: integer|nil }
+---@return { first: boolean, next: integer|nil, book: string|nil }
 function DungeonRun.Finish(npc, winner, now)
     local result = { first = false }
     local key = type(npc) == "table" and npc.dungeon
@@ -127,9 +136,49 @@ function DungeonRun.Finish(npc, winner, now)
     if type(dungeons[key].beaten) ~= "table" then dungeons[key].beaten = {} end
     dungeons[key].beaten[npc.npc] = math.max(1, math.floor(tonumber(now) or 1))
     result.first, result.next = true, DungeonRun.Next(key)
+    local move = addon.DuelAbilities.BossMove(npc.npc)
+    if move and addon.Items.Give(addon.Items.BookID(move.id), "dungeon") then result.book = addon.Items.BookID(move.id) end
     addon.AzeCaught.Journal("INFORMATION", "dungeon.beaten", "a dungeon boss was beaten for the first time",
-        { key = key, index = index, npc = npc.npc })
+        { key = key, index = index, npc = npc.npc, book = result.book })
     return result
+end
+
+-- Whether the boss of `key` at `index` waits to be caught: beaten by this character and its catch not done yet. The
+-- right comes from the stored win, so a reload or a closed catch window keeps it; a boss caught once (and released
+-- later) never comes back.
+---@param key string
+---@param index integer
+---@return boolean
+function DungeonRun.PendingCatch(key, index)
+    local boss = addon.Dungeons.Bosses(key)[index]
+    if not boss or index > DungeonRun.Progress(key).beaten then return false end
+    local dungeons = stored(false)
+    local got = dungeons and type(dungeons[key]) == "table" and type(dungeons[key].got) == "table" and dungeons[key].got or {}
+    return got[boss.npc] == nil
+end
+
+-- Marks the catch of boss `npc` in `key` as done (server time `now`).
+---@param key string
+---@param npc integer
+---@param now integer
+function DungeonRun.NoteCaught(key, npc, now)
+    local dungeons = stored(true)
+    if type(dungeons[key]) ~= "table" then dungeons[key] = { beaten = {} } end
+    if type(dungeons[key].got) ~= "table" then dungeons[key].got = {} end
+    dungeons[key].got[npc] = math.max(1, math.floor(tonumber(now) or 1))
+end
+
+-- Dev: forgets this character's progress in `key` (`what` = "catch": only the done catches, so every beaten boss can be
+-- caught again; anything else: the wins and the catches). Returns whether something was stored.
+---@param key string
+---@param what? string
+---@return boolean
+function DungeonRun.Reset(key, what)
+    local dungeons = stored(false)
+    if not (dungeons and type(dungeons[key]) == "table") or addon.Store.db.readonly then return false end
+    if what == "catch" then dungeons[key].got = nil else dungeons[key] = nil end
+    addon.AzeCaught.Journal("INFORMATION", "dungeon.reset", "dungeon progress was reset (dev)", { key = key, what = what or "all" })
+    return true
 end
 
 -- Notes the creatures of a dungeon boss duel's team (`team`, fighter snapshots) as found in the creature library.
@@ -147,20 +196,27 @@ function DungeonRun.NoteTeam(team, locale)
 end
 
 -- Drops a broken `caught.dungeons`: only dungeon keys (lower-case letters, digits) with { beaten = { npc id = server
--- time } } are kept. Called by AzeCaught.SanitizePersisted. Returns whether something was dropped.
+-- time }, got = { npc id = server time } } are kept. Called by AzeCaught.SanitizePersisted. Returns whether something
+-- was dropped.
 ---@param caught table
 ---@return boolean dropped
 function DungeonRun.SanitizePersisted(caught)
     if caught.dungeons == nil then return false end
     local SafeInteger, dropped, clean = addon.Utility.SafeInteger, false, {}
+    local function times(raw)
+        local kept = {}
+        if raw == nil then return kept end
+        if type(raw) ~= "table" then dropped = true return kept end
+        for npc, at in pairs(raw) do
+            local time = SafeInteger(at, 1, 4000000000)
+            if time and SafeInteger(npc, 1, addon.AzeCaught.MAXIMUM_ID) == npc then kept[npc] = time else dropped = true end
+        end
+        return kept
+    end
     for key, progress in pairs(type(caught.dungeons) == "table" and caught.dungeons or {}) do
-        local beaten = {}
         if type(key) == "string" and key:match("^%l+%d*$") and type(progress) == "table" and type(progress.beaten) == "table" then
-            for npc, at in pairs(progress.beaten) do
-                local time = SafeInteger(at, 1, 4000000000)
-                if time and SafeInteger(npc, 1, addon.AzeCaught.MAXIMUM_ID) == npc then beaten[npc] = time else dropped = true end
-            end
-            if next(beaten) then clean[key] = { beaten = beaten } end
+            local beaten, got = times(progress.beaten), times(progress.got)
+            if next(beaten) then clean[key] = { beaten = beaten, got = next(got) and got or nil } end
         else
             dropped = true
         end

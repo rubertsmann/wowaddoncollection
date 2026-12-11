@@ -1,13 +1,11 @@
 local addonName, addon = ...
 
--- Where the player is in relation to the Classic dungeons (pure; the client facts come from Api.DungeonFacts):
--- inside one (the instance map id the client reports) or at its meeting stone outside (my world position near a
--- stored stone point). Inside an instance every creature is hidden, so a dungeon duel only happens at the stone.
+-- The Classic dungeons (pure; the client facts come from Api.DungeonFacts): which one I am inside (the instance map id
+-- the client reports; every creature in it is hidden, so the bosses come from the shipped data) and that data: the
+-- bosses in fighting order, their creatures, the names per client language.
 ---@class DungeonsModule
 local Dungeons = {}
 addon.Dungeons = Dungeons
-
-Dungeons.STONE_RANGE = 25   -- yards from a stone point within which I am "at the stone"
 
 -- The client's instance map id (GetInstanceInfo, 8th value) -> dungeon key. Ragefire Chasm (389) was read in game;
 -- the others are the Classic map ids, to be confirmed by a visit.
@@ -18,14 +16,6 @@ Dungeons.INSTANCES = {
     [229] = "blackrockspire", [429] = "diremaul", [289] = "scholomance", [329] = "stratholme",
     [409] = "moltencore", [249] = "onyxia", [469] = "blackwing", [309] = "zulgurub", [509] = "aq20", [531] = "aq40",
     [533] = "naxxramas",
-}
-
--- Meeting stone points, recorded in game with /ggd dungeon stone <key>. Each:
--- { keys = { dungeon key, ... } (one stone can serve several), continent = the world map id UnitPosition gives,
---   x, y = world yards (as Api.PlayerPosition returns them), map = the uiMapID I stood on (nil: any) }.
----@type { keys: string[], continent: integer, x: number, y: number, map?: integer }[]
-Dungeons.STONES = {
-    { keys = { "blackrockspire" }, continent = 0, x = -1186.4, y = -7960.8, map = 1428 },   -- Blackrock Mountain
 }
 
 ---@class DungeonFacts
@@ -41,69 +31,6 @@ function Dungeons.Inside(facts)
     local instance = type(facts) == "table" and facts.instance
     if type(instance) ~= "table" or (instance.kind ~= "party" and instance.kind ~= "raid") then return nil end
     return type(instance.id) == "number" and Dungeons.INSTANCES[instance.id] or nil
-end
-
--- The nearest stone on my continent (and my uiMap, when the stone names one) and its distance in yards, or nil.
----@param facts DungeonFacts|nil
----@param stones? table the stone list (default STONES)
----@return table|nil stone
----@return number|nil distance
-function Dungeons.NearestStone(facts, stones)
-    local position = type(facts) == "table" and facts.position
-    if type(position) ~= "table" or type(position.x) ~= "number" or type(position.y) ~= "number" then return nil end
-    local best, bestDistance
-    for _, stone in ipairs(stones or Dungeons.STONES) do
-        local sameWorld = stone.continent == nil or stone.continent == position.continent
-        local sameMap = stone.map == nil or facts.map == nil or stone.map == facts.map
-        if sameWorld and sameMap and type(stone.x) == "number" and type(stone.y) == "number" then
-            local distance = math.sqrt((stone.x - position.x) ^ 2 + (stone.y - position.y) ^ 2)
-            if not bestDistance or distance < bestDistance then best, bestDistance = stone, distance end
-        end
-    end
-    return best, bestDistance
-end
-
--- Where I am: { inside = key } in a known dungeon; { stone = stone, distance = yards } at a stone within STONE_RANGE;
--- { nearest = stone, distance = yards } when a stone is known but farther; {} when nothing is known.
----@param facts DungeonFacts|nil
----@param stones? table
----@return { inside?: string, stone?: table, nearest?: table, distance?: number }
-function Dungeons.Where(facts, stones)
-    local inside = Dungeons.Inside(facts)
-    if inside then return { inside = inside } end
-    local stone, distance = Dungeons.NearestStone(facts, stones)
-    if not stone then return {} end
-    if distance <= Dungeons.STONE_RANGE then return { stone = stone, distance = distance } end
-    return { nearest = stone, distance = distance }
-end
-
--- Whether the meeting stone can be used now: true and the stone, or false and why: "instance" (inside: creatures are
--- hidden), "combat", "position" (the client hides where I am), "far" (no stone within STONE_RANGE).
----@param facts DungeonFacts|nil
----@param stones? table
----@return boolean usable
----@return table|string stoneOrReason
-function Dungeons.CanUseStone(facts, stones)
-    facts = type(facts) == "table" and facts or {}
-    local kind = type(facts.instance) == "table" and facts.instance.kind or nil
-    if kind ~= nil and kind ~= "none" then return false, "instance" end
-    if facts.combat then return false, "combat" end
-    if type(facts.position) ~= "table" then return false, "position" end
-    local where = Dungeons.Where(facts, stones)
-    if not where.stone then return false, "far" end
-    return true, where.stone
-end
-
--- A stone point from where I stand, for the journal (and later Dungeons.STONES), or nil without a world position.
----@param key string the dungeon key
----@param facts DungeonFacts|nil
----@return table|nil
-function Dungeons.StonePoint(key, facts)
-    local position = type(facts) == "table" and facts.position
-    if type(key) ~= "string" or not key:match("^%l+%d*$") then return nil end
-    if type(position) ~= "table" or type(position.x) ~= "number" or type(position.y) ~= "number" then return nil end
-    return { keys = { key }, continent = position.continent, x = math.floor(position.x * 10 + 0.5) / 10,
-        y = math.floor(position.y * 10 + 0.5) / 10, map = facts.map }
 end
 
 -- The shipped dungeon data (Core/Data/DungeonData.lua), indexed on first use. Entries that are not tables or lack

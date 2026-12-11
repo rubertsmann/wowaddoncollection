@@ -48,3 +48,25 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: this spec covers only its own part; the moved requirements live in the new feature.
 - Evidence: features/INDEX.md rows 114-123
 - Next: as before for the remaining part (see spec.md tasks).
+
+## 2026-12-11 19:39 | BUILD | T2 + T3 boss moves in the catalog
+- Did: (user's goal: implement every remaining feature without stopping) `tools/boss_move_data.py` (new) ->
+  `Core/Data/BossMoveData.lua` (172 moves; kinds: blight 29, bulwark 10, curse 8, dominion 1, doom 3, drain 8,
+  flurry 12, fury 4, hammer 37, hush 7, rally 2, renewal 18, slumber 12, smash 5, sunder 6, terror 2, warcry 8);
+  short-name overrides for 13 bosses. `BOSS_KINDS`, `bossMove`, `BossMove`, `unspecified` = type 10,
+  OfRarity/LearnableBy without boss moves (Core/Minigames/DuelAbilities.lua). The dungeon boss uses its own move
+  (Core/Minigames/DungeonRun.lua). Dev `/ggd caught setup` leaves boss books out; `/ggd dungeon moves|book`
+  (UI/DungeonDev.lua). tools/duel_abilities_doc.lua loads the boss data, `--boss` prints their table. 40 DE keys.
+  Tests: catalog (boss test; the 100 counted without boss moves), balance (boss kinds), dungeon run (a multi-hit
+  move counts all its hits as one heavy move), load (setup), dungeons (dev commands).
+- Result: offline suite green. Balance per kind against the legendaries: 33-65% after tuning bulwark (16% -> 63%),
+  flurry (75% -> 65%), blight (68% -> 63%).
+- Evidence: `luajit tests/run.lua` -> 639 passed, 0 failed; `GG_TEST=duel_balance DUEL_BALANCE=full` report
+- Next: 122 (book drop on the first win, shop slot 8, flavor text).
+
+## 2026-12-11 19:39 | DEVIATION | dungeon boss boost 5 -> 3
+- Did: the boss now carries its own legendary move; with +5 the trained team won 7 of 60 (1.8.0: 13 of 60). Boost 4:
+  8 of 60; boost 3: 11 of 60. `DungeonRun.BOSS_BOOST` and `NpcDuels.BOOST.dungeon` = 3.
+- Result: about the difficulty the user tested in 1.8.0; 116's decision "+5" (user) changed, noted there.
+- Evidence: tests/test_dungeon_run.lua balance test (11 of 60)
+- Next: the user judges the difficulty in the final test run.

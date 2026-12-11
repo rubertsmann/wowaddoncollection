@@ -1,6 +1,6 @@
 # 122 Boss books: drop, shop slot and flavor: spec
 
-- Status: planned
+- Status: verifying
 - Created: 2026-12-11
 - Target version: next GuildGames minor
 - Owner: claude
@@ -25,16 +25,21 @@ Each boss move (118) has a legendary spellbook: the first win against that boss 
 - The moves themselves (118). Selling boss books outside legendary days.
 
 ## Design
-- `Core/Minigames/BookShop.lua` (slot 8 draws from boss moves, slot 4 from the others), `Core/Minigames/Items.lua`
-  (boss books), 116 `Finish` (the drop), tooltips (`UI/AbilitiesView.lua`, `UI/BookShopView.lua`, inventory),
-  `Locales/deDE.lua` (the template).
+- `Core/Minigames/BookShop.lua`: `BOSS_SLOT = 8`; on a legendary day slot 8 draws from `DuelAbilities.BossMoves()`,
+  slot 4 from `OfRarity("legendary")` (which leaves boss moves out, 118).
+- `Core/Minigames/DungeonRun.lua` `Finish`: the first win gives the boss move's book (`Items.Give`, reason
+  "dungeon"); `result.book` (nil when the stack is full); the chat line in `UI/NpcDuelButton.lua` FinishDungeon.
+- `DuelAbilities.Flavor(entry, locale)`: "Learned from <boss> in <dungeon>." from the shipped names at show time
+  (the move's short name when the boss is missing). Tooltips: AbilitiesView (cards and lists), BookShopView,
+  AzeCaughtPanel move icons, DuelView move cards, ShopView and CatchItems item tooltips.
 - Data shape: book item ids in the inventory (`Items.BookID`), as today.
 - Pure logic in `Core/Minigames/` or `Core/Data/`; WoW calls only in `Core/Game/Api.lua`.
 
 ## Tasks
-- [ ] T1 (S): shop pools by slot (tests: slot 4 never a boss book, slot 8 always one on legendary days).
-- [ ] T2 (S): the drop on the first win; tests (once, a reload, a full stack).
-- [ ] T3 (S): flavor line in every tooltip; tests (missing name -> fallback). In game: a boss book dropped and bought.
+- [x] T1 (S): shop pools by slot (test_book_shop "on a legendary day slot 8 offers a boss book ...").
+- [x] T2 (S): the drop on the first win (test_dungeon_catch "boss books: ...": once, a full stack).
+- [ ] T3 (S): flavor line in every tooltip (offline: Flavor test incl. the fallback); in game: a boss book dropped
+  and bought.
 
 ## Review Focus (failure modes a happy-path test would miss)
 1. RF1: slots 1-4 change on the update day -> 123's stability test stays green. T1.
@@ -42,16 +47,16 @@ Each boss move (118) has a legendary spellbook: the first win against that boss 
 3. RF3: an older build loads a boss book id -> dropped as unknown, no error. T2.
 
 ## Cross-cutting checklist (answer every line; "n/a: reason" is fine)
-- [ ] Protocol: unchanged (local only), to confirm in build.
-- [ ] Stored data: book ids in `caught.items` as today; older builds drop unknown ids (check).
+- [x] Protocol: unchanged (local only).
+- [x] Stored data: book ids in `caught.items` as today; older builds drop unknown ids (Items.SanitizePersisted).
 - [x] Trust model: n/a: no peer data.
-- [ ] Localization: only ids/keys stored; texts EN/DE through `Text[...]`; boss names from the shipped data per language.
-- [ ] Load order: no new file.
-- [ ] Packaging: no dev tool shipped; `features/` ignored; `tools/pipeline.json` `ship` unchanged.
-- [ ] UI layout: tooltips only; `docs/ui-rules.md`.
-- [ ] 3D models: n/a.
-- [ ] Tests: listed in Tasks.
-- [ ] Docs: README, CHANGELOG, docs/status.md, doc.md.
+- [x] Localization: 2 new keys EN/DE; names from the shipped data per language at show time.
+- [x] Load order: no new file.
+- [x] Packaging: unchanged.
+- [x] UI layout: tooltip lines only.
+- [x] 3D models: n/a.
+- [x] Tests: listed in Tasks.
+- [x] Docs: README, CHANGELOG, doc.md.
 
 ## Decisions (user answers and design choices, newest last)
 - 2026-12-11: one book per boss, dropped on the first win; also available as legendary books; flavor text saying
@@ -59,6 +64,11 @@ Each boss move (118) has a legendary spellbook: the first win against that boss 
 - 2026-12-11: double the books in the shop (123); boss books take the second legendary slot, so the 10 old
   legendaries keep slot 4. (user: "double the amount of books"; the slot split: claude, to confirm)
 - 2026-12-11: split from 118 (user: split the features further). (user)
+
+- 2026-12-11: the slot split (old legendaries slot 4, boss books slot 8) taken as proposed: the user's goal is to
+  finish without stopping. (claude)
+- 2026-12-11: the shop offers every boss's book, not only bosses this character has beaten (the offers are the same
+  for the whole guild). (claude)
 
 ## Open questions
 - none

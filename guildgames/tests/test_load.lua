@@ -1183,11 +1183,12 @@ return {
                         local okCommand, commandError = pcall(addon.SlashCommands.caught, command)
                         harness.truthy(okCommand, "/ggd caught " .. command .. ": " .. tostring(commandError))
                     end
-                    -- /ggd caught setup: gold, every item, a companion, the boosters with "boost"
+                    -- /ggd caught setup: gold, every item but the boss books, a companion, the boosters with "boost"
                     harness.truthy(addon.AzeCaught.Active(), "setup leaves a companion")
                     harness.truthy(#addon.AzeCaught.Roster() >= addon.Arena.TEAM_SIZE, "setup fills the roster up to one arena team")
                     for _, item in ipairs(addon.Items.CATALOG) do
-                        harness.truthy(addon.Items.Count(item.id) >= 3, "setup gives " .. item.id)
+                        local bossBook = item.ability and addon.DuelAbilities.Get(item.ability).boss
+                        harness.truthy(bossBook or addon.Items.Count(item.id) >= 3, "setup gives " .. item.id)
                     end
                     harness.truthy(addon.Items.CatchBoosted(addon.Utility.Now()), "setup boost starts the meat")
                     -- "/ggd reset" did nothing (only /ggd caught reset existed); the dev build takes both

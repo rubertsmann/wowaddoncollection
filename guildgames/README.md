@@ -202,7 +202,12 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   rank and state), the rest are locked. A click on the next boss opens its **dialogue** (like the NPC
   duel dialogue; English lines); its Fight reply starts the **boss duel**: the boss fights last in a team of its
   dungeon's creatures, stronger than ordinary NPCs. Each boss opens only after the one before it is beaten (per
-  character, it never resets); a first win pays the boss coins and its trophy, a loss can be retried at once. Escape, a click outside, combat or leaving the dungeon close it. Drag it anywhere (the
+  character, it never resets); a first win pays the boss coins and its trophy, a loss can be retried at once. The first win also **catches the boss**: a window
+  shows it with a glowing rope, a click throws it and the boss joins your companions (closed without a click, the
+  ring shows the boss with a rope until you catch it). Every boss has its own legendary **boss move** named after it
+  ("Oggleflint's Onslaught"), learnable by companions of the boss's creature type; the boss fights with it. The first
+  win drops the boss's **book**; on a legendary shop day the second legendary slot sells a boss book. Their tooltips
+  say where they came from. Escape, a click outside, combat or leaving the dungeon close it. Drag it anywhere (the
   spot is kept for the account); Ctrl-click hides it until your next visit. It hides in combat and outside dungeons. Raids have no bubble yet.
 - **Spellbook shop:** Shop > Spellbooks offers 8 books a day, the same for the whole guild (4 common, 2 rare, 2 epic;
   on about one day in seven legendaries instead of the epics, marked with a gold star on the Shop tab until you open
@@ -291,6 +296,12 @@ send budget for every addon that embeds it, the guild-only gate, record pulls wi
   10-300 s this session), `circle` (the perfect circle replaces this week's last task, dev database only),
   `peer <taskID>|run` (a simulated member completes: banner test), `pay` (payout now),
   `v [<step> ok|fail [note]]` (the in-game validation record of feature 083, saved in the dev SavedVariables).
+- Dev only, dungeons: `/ggd dungeon` (where am I, the nearest meeting stone), `state [key]` (bosses beaten in order,
+  the next one, catches waiting), `ring [key]` (the boss ring anywhere), `talk [key] [n]` (a boss dialogue anywhere;
+  Fight starts its duel), `beat [key] [n]` (bosses 1..n beaten without a duel), `catch [key] [n]` (the catch window),
+  `reset [key] [catch]` (forget wins and catches, or only the catches), `moves [key]` (each boss's move),
+  `book [key] [n]` (a boss move's book into the bags), `models [key]` (which boss models draw);
+  `[key]` defaults to the dungeon you are in, else ragefire. `/ggd duel win` wins the running duel at once.
 - Dev only: `/ggd anim` (animation probe), `/ggd anim speed 0.25`, `/ggd game sim <n>` (fake leaderboard players that are
   never stored or sent), `/ggd wounds [set <n> <pct> | random | heal]` (sets the roster's health to try the views), `/ggd innheal [wound]` (the innkeeper's healing dialogue without an innkeeper; `wound` wounds the roster first), `/ggd innprobe [label]` (what the client tells about an NPC dialog: options, tooltip, resting,
   home inn, dialog frame; to chat and the journal). Offline: `luajit tools/coinflip.lua [H|T] [flips]`.

@@ -30,16 +30,17 @@ local function withRing(harness, body)
     addon.Api = { InCombat = function() return client.combat end, DungeonFacts = function() return client.facts end }
     addon.PetView = {
         Shape = function() return fakeFrame() end,
-        Portrait = function() return { frame = fakeFrame(), ring = fakeFrame(), view = { shown = nil } } end,
+        Portrait = function() return { frame = fakeFrame(), ring = fakeFrame(), view = { shown = nil, frame = fakeFrame() } } end,
     }
     addon.ModelView = { PAW_ICON = "paw", TypeIcon = function() return "type" end, SetFallbackIcon = function() end,
         Show = function(view, creature) view.shown = creature end }
-    addon.Animate = { Pulse = function() end,
+    addon.Animate = { Pulse = function() end, Burst = function() end,
         Tween = function(key, duration, onStep) tween.key, tween.duration, tween.onStep = key, duration, onStep end,
         FinishTween = function(key) if tween.key == key then tween.onStep(tween.duration); tween.key = nil end end }
     addon.UIHelpers = { MakeRound = function() end }
     addon.DungeonBubble = { ICON = "icon" }
     addon.DungeonDialogue = { Open = function(key, index) printed[#printed + 1] = ("dialogue %s %d"):format(key, index) end }
+    addon.DungeonCatch = { Open = function(key, index) printed[#printed + 1] = ("catch %s %d"):format(key, index) end }
     local globals = {
         CreateFrame = function() local frame = fakeFrame(); frames[#frames + 1] = frame; return frame end,
         UIParent = fakeFrame(), UISpecialFrames = {}, GameTooltip = false,
@@ -100,6 +101,8 @@ return {
         harness.equal(table.concat(Model.DungeonRingStates(3, 9), ","), "beaten,beaten,beaten")
         harness.equal(table.concat(Model.DungeonRingStates(2, -1), ","), "next,locked")
         harness.equal(table.concat(Model.DungeonRingStates(2, "x"), ","), "next,locked")
+        harness.equal(table.concat(Model.DungeonRingStates(4, 2, { true, nil, true }), ","), "catch,beaten,next,locked",
+            "a pending catch only on a beaten boss")
     end,
 
     ["dungeon ring: the boss tooltip names level, rank and state in English and German"] = function(harness)
@@ -115,6 +118,8 @@ return {
         harness.equal(lines[2].text, "Beaten on 2026-12-11.")
         _, lines = Model.DungeonRingBossLines(bosses[1], "beaten", {})
         harness.equal(lines[2].text, "Beaten.")
+        _, lines = Model.DungeonRingBossLines(bosses[1], "catch", {})
+        harness.equal(lines[2].text, "Beaten, not caught yet. Click: catch.")
         addon.Locale.SetInterfaceLanguage("deDE")
         title, lines = Model.DungeonRingBossLines(bosses[2], "locked", { previous = bosses[1], locale = "deDE" })
         harness.equal(lines[1].text, "Stufe 16 · Elite")
@@ -150,15 +155,20 @@ return {
             harness.equal(#printed, 0, "a locked boss")
             button(1).scripts.OnClick(button(1))
             harness.equal(printed[1], "dialogue ragefire 1")
-            -- with progress: two beaten, the third is next
-            local progress = addon.DungeonRun.Progress
+            -- with progress: two beaten (the second waits to be caught), the third is next
+            local progress, pendingCatch = addon.DungeonRun.Progress, addon.DungeonRun.PendingCatch
             addon.DungeonRun.Progress = function() return { beaten = 2, at = { 1, 2 } } end
+            addon.DungeonRun.PendingCatch = function(_, index) return index == 2 end
             Ring.Close("test"); Ring.Open("ragefire")
             button(1).scripts.OnClick(button(1))
-            harness.equal(#printed, 1, "a beaten boss ignores the click")
+            harness.equal(#printed, 1, "a beaten and caught boss ignores the click")
             button(3).scripts.OnClick(button(3))
             harness.equal(printed[2], "dialogue ragefire 3")
-            addon.DungeonRun.Progress = progress
+            Ring.Open("ragefire")
+            button(2).scripts.OnClick(button(2))
+            harness.equal(printed[3], "catch ragefire 2", "a boss to catch opens the catch window")
+            harness.equal(Ring.Key(), nil, "and the ring closes")
+            addon.DungeonRun.Progress, addon.DungeonRun.PendingCatch = progress, pendingCatch
             -- Escape hides the ring (the client), a click on the dimmed screen closes it
             ring:Hide()
             harness.equal(Ring.Key(), nil, "Escape closes it")
@@ -187,7 +197,7 @@ return {
             harness.equal(Ring.Key(), nil, "leaving the dungeon closes it")
             Ring.Open("nowhere")
             harness.equal(Ring.Key(), nil, "no ring for a dungeon without bosses")
-            harness.equal(#printed, 2, "no more chat lines")
+            harness.equal(#printed, 3, "no more chat lines")
         end)
     end,
 }

@@ -15,3 +15,19 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: planned.
 - Evidence: spec.md
 - Next: see spec.md Tasks T1 (119 first: 115-118 and 120-122 need its shipped data).
+
+## 2026-12-11 19:47 | BUILD | T1-T3 shop slot, drop, flavor
+- Did: `BookShop.BOSS_SLOT`, slot 8 from `DuelAbilities.BossMoves()` on legendary days (Core/Minigames/BookShop.lua);
+  the drop in `DungeonRun.Finish` + chat line (Core/Minigames/DungeonRun.lua, UI/NpcDuelButton.lua);
+  `DuelAbilities.Flavor` and the flavor line in the ability, shop, duel and item tooltips (UI/AbilitiesView.lua,
+  UI/BookShopView.lua, UI/AzeCaughtPanel.lua, UI/DuelView.lua, UI/ShopView.lua, UI/CatchItems.lua); 2 DE keys.
+- Result: offline suite green.
+- Evidence: `luajit tests/run.lua` -> 641 passed, 0 failed
+- Next: in-game checklist in verify.md (final test run).
+
+## 2026-12-11 19:44 | NOTE | correction of the time above
+- Did: the BUILD entry above says 19:47; the system clock said 19:44 when it was written (typed before reading the
+  clock).
+- Result: the entry's time is wrong by 3 minutes; its content stands.
+- Evidence: `date` -> 2026-12-11 19:44
+- Next: in-game checklist in verify.md (final test run).

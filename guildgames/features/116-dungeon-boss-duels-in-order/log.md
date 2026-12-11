@@ -49,3 +49,10 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: checklist 1-2 pass; 3 (a loss) and 4 (refusals) not reported.
 - Evidence: user report 2026-12-11: "works as expected"
 - Next: released in GuildGames 1.8.0; user: checklist 3-4, then done.
+
+## 2026-12-11 19:39 | DEVIATION | boss boost 5 -> 3 (from 118)
+- Did: 118 gives every dungeon boss its own legendary move; to keep the difficulty tested in 1.8.0, the boss boost
+  is now 3 (`DungeonRun.BOSS_BOOST`, `NpcDuels.BOOST.dungeon`). Changes the decision "boss +5" (user, 2026-12-11).
+- Result: a trained team wins 11 of 60 against Oggleflint (1.8.0: 13 of 60).
+- Evidence: tests/test_dungeon_run.lua balance test
+- Next: in-game checklist 3-4; the user judges the difficulty in the final test run.

@@ -144,6 +144,7 @@ AzeCaught.killed, AzeCaught.killedCount = {}, 0
 ---@field nick? string the player's nickname for it (display only; the companion is always referred to by its uid)
 ---@field at? integer server time it was caught (missing on companions from before it was recorded)
 ---@field map? integer uiMapID where it was caught; the zone name is looked up when shown
+---@field dg? string the dungeon key of a dungeon boss it was caught as
 
 -- The bound character's AZEcaught state (Store.Character().caught), every table present.
 ---@return table
@@ -719,6 +720,7 @@ end
 ---@field trap? string the item id of the trap that caught it
 ---@field companion? boolean the catch became the companion
 ---@field uid? string the roster id of the caught companion
+---@field dungeon? string the dungeon key of a caught dungeon boss
 
 -- The bookkeeping of a successful catch: counts, the reward for `chance`, and the companion when none is active.
 -- `display` is the look of the creature caught (an NPC id can have several, e.g. male and female); without it the
@@ -845,6 +847,52 @@ function AzeCaught.TrapCatch(target, item, myName, clockSeconds, now)
     local result = { caught = true, npc = npcID, chance = chance, roll = 0, reward = 0, forced = false, first = false,
         trap = item.id }
     recordCatch(npcID, chance, myName, now, result, addon.Utility.SafeInteger(target.map, 1, AzeCaught.MAXIMUM_ID), target.display)
+    return result
+end
+
+---@alias DungeonCatchRefusal "boss"|"notbeaten"|"caught"|"readonly"|"rosterfull"
+
+-- The catch of a beaten dungeon boss (`key`, its place `index`): the first win against a boss always catches it, so
+-- this only plays it out. Refused "boss" (unknown), "notbeaten", "caught" (its catch is done; also after a release),
+-- "readonly", "rosterfull". The boss joins the collection as a boss (classification worldboss) with its shipped name,
+-- level, look and creature type, becomes a companion like a trap catch (reward, the active companion when none is) and
+-- remembers the dungeon as its origin.
+---@param key string
+---@param index integer
+---@param myName string|nil
+---@param now integer server time
+---@return RollResult|nil
+---@return DungeonCatchRefusal|nil reason
+function AzeCaught.DungeonCatch(key, index, myName, now)
+    local boss = addon.Dungeons.Bosses(key)[index]
+    local function refuse(reason)
+        AzeCaught.Journal("DEBUG", "dungeon.catch.refused", "a dungeon boss catch was refused", { key = tostring(key), index = tostring(index), reason = reason })
+        return nil, reason
+    end
+    if not boss then return refuse("boss") end
+    if addon.Store.db.readonly then return refuse("readonly") end
+    if index > addon.DungeonRun.Progress(key).beaten then return refuse("notbeaten") end
+    if not addon.DungeonRun.PendingCatch(key, index) then return refuse("caught") end
+    if addon.Utility.Count(AzeCaught.State().roster) >= AzeCaught.ROSTER_LIMIT then return refuse("rosterfull") end
+    local level = math.floor(tonumber(boss.hi) or tonumber(boss.lo) or 1)
+    local entry = AzeCaught.NoteFound({ npc = boss.npc, name = addon.CreatureLibrary.Name(boss, addon.CreatureLibrary.clientLocale),
+        level = level, classification = "worldboss", display = boss.disp, stats = { type = boss.ty } }, now)
+    if not entry then return refuse("boss") end
+    entry.cls = "worldboss"
+    AzeCaught.ForgetProfile(boss.npc)
+    local chance = AzeCaught.Chance(0, "worldboss").chance
+    local result = { caught = true, npc = boss.npc, chance = chance, roll = 0, reward = 0, forced = false, first = false,
+        dungeon = key }
+    recordCatch(boss.npc, chance, myName, now, result, nil, boss.disp)
+    addon.DungeonRun.NoteCaught(key, boss.npc, now)
+    local companion = result.uid and AzeCaught.State().roster[result.uid]
+    if companion then
+        local info = companion.info or {}
+        info.dg = key
+        companion.info = AzeCaught.CleanInfo(info)
+    end
+    AzeCaught.Journal("INFORMATION", "dungeon.catch", "a dungeon boss was caught",
+        { key = key, index = index, npc = boss.npc, uid = result.uid, companion = result.companion })
     return result
 end
 
@@ -1341,9 +1389,10 @@ end
 function AzeCaught.CleanInfo(raw)
     if type(raw) ~= "table" then return nil end
     local SafeInteger = addon.Utility.SafeInteger
+    local dungeon = type(raw.dg) == "string" and #raw.dg <= 32 and raw.dg:match("^%l+%d*$") and raw.dg or nil
     local clean = { nick = AzeCaught.CleanNickname(raw.nick), at = SafeInteger(raw.at, 1, AzeCaught.MAXIMUM_ID),
-        map = SafeInteger(raw.map, 1, AzeCaught.MAXIMUM_ID) }
-    if clean.nick == nil and clean.at == nil and clean.map == nil then return nil end
+        map = SafeInteger(raw.map, 1, AzeCaught.MAXIMUM_ID), dg = dungeon }
+    if clean.nick == nil and clean.at == nil and clean.map == nil and clean.dg == nil then return nil end
     return clean
 end
 
@@ -1425,14 +1474,15 @@ function AzeCaught.ClearNickname(uid)
     return true
 end
 
--- My companion's catch origin: server time and uiMapID, each nil when not recorded.
+-- My companion's catch origin: server time, uiMapID and the dungeon key (a dungeon boss), each nil when not recorded.
 ---@param companion table|nil
 ---@return integer|nil at
 ---@return integer|nil map
+---@return string|nil dungeon
 function AzeCaught.CatchOrigin(companion)
     local info = type(companion) == "table" and companion.info
-    if type(info) ~= "table" then return nil, nil end
-    return info.at, info.map
+    if type(info) ~= "table" then return nil, nil, nil end
+    return info.at, info.map, info.dg
 end
 
 -- My companions, the active ones first (in activation order), then by name and catch order.

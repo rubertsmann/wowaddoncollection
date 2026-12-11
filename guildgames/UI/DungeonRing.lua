@@ -2,7 +2,8 @@ local addonName, addon = ...
 
 -- The dungeon boss ring: the dungeon bubble's click shows the dungeon's bosses as round portraits on a ring, flying
 -- out of the centre one after another, clockwise from the top in fighting order. A beaten boss has a green ring and a
--- check, the next one glows and is the only one that can be clicked, the others are dimmed behind a lock. Escape, a
+-- check (a rope instead, glowing and clickable, while its catch waits), the next one glows and opens its dialogue, the
+-- others are dimmed behind a lock. Escape, a
 -- click outside a portrait, combat or leaving the dungeon closes it. The layout comes from Model.DungeonRingLayout.
 ---@class DungeonRingModule
 local DungeonRing = {}
@@ -14,7 +15,10 @@ local CHECK_ICON = "Interface\\RaidFrame\\ReadyCheck-Ready"
 local LOCK_ICON = "Interface\\Buttons\\LockButton-Locked-Up"
 local TWEEN = "dungeonRing.fly"
 local GOLD = { 1, 0.82, 0.2 }
-local RING_COLORS = { beaten = { 0.35, 0.9, 0.35, 0.95 }, next = { GOLD[1], GOLD[2], GOLD[3], 1 }, locked = { 0.45, 0.45, 0.45, 0.8 } }
+local ROPE_ICON = "Interface\\Icons\\INV_Misc_Rope_01"
+local CLICKABLE = { next = true, catch = true }
+local HIT_MARGIN = 5   -- pixels around a portrait that still count as a click on it (half the gap between two outlines)
+local RING_COLORS = { beaten = { 0.35, 0.9, 0.35, 0.95 }, catch = { 0.35, 0.9, 0.35, 0.95 }, next = { GOLD[1], GOLD[2], GOLD[3], 1 }, locked = { 0.45, 0.45, 0.45, 0.8 } }
 
 ---@type { catcher?: table, frame?: table, slots: table[], key?: string, layout?: table, states?: string[], bosses?: table[] }
 local widgets = { slots = {} }
@@ -26,6 +30,16 @@ function DungeonRing.Progress(key)
     return addon.DungeonRun.Progress(key)
 end
 
+-- Which beaten bosses of `key` wait to be caught, by place.
+---@param key string
+---@param beaten integer
+---@return table<integer, boolean>
+function DungeonRing.Pending(key, beaten)
+    local pending = {}
+    for index = 1, beaten do pending[index] = addon.DungeonRun.PendingCatch(key, index) or nil end
+    return pending
+end
+
 -- The click on the next boss: its dialogue (which closes the ring).
 ---@param key string
 ---@param index integer
@@ -34,6 +48,15 @@ function DungeonRing.Challenge(key, index)
     if not boss then return end
     addon.Log.Information("dungeon.ring", "the next boss was clicked", { key = key, index = index, npc = boss.npc })
     addon.DungeonDialogue.Open(key, index)
+end
+
+-- The click on a beaten boss whose catch waits: the catch window (the ring closes).
+---@param key string
+---@param index integer
+function DungeonRing.Catch(key, index)
+    addon.Log.Information("dungeon.ring", "a boss to catch was clicked", { key = key, index = index })
+    DungeonRing.Close("catch")
+    addon.DungeonCatch.Open(key, index)
 end
 
 local function showTooltip(slot)
@@ -69,9 +92,13 @@ local function slotAt(index, size)
         glow:SetBlendMode("ADD"); glow:SetAlpha(0)
         glows[glowIndex] = glow
     end
+    -- the model takes no mouse (no turning or zooming here), so the whole portrait and its outline answer the click
+    pcall(button.SetHitRectInsets, button, -HIT_MARGIN, -HIT_MARGIN, -HIT_MARGIN, -HIT_MARGIN)
     local portrait = addon.PetView.Portrait(button, size, { area = "dungeonRing",
-        view = { fallback = { icon = addon.ModelView.PAW_ICON, size = math.floor(size * 0.6), y = math.floor(size * 0.2) } } })
+        view = { turn = false, zoom = false, zoomMemory = false,
+            fallback = { icon = addon.ModelView.PAW_ICON, size = math.floor(size * 0.6), y = math.floor(size * 0.2) } } })
     portrait.frame:SetPoint("CENTER")
+    pcall(portrait.view.frame.EnableMouse, portrait.view.frame, false)
     -- above the model: the dimming disc, the lock and the check
     local cover = CreateFrame("Frame", nil, button)
     cover:SetAllPoints(button)
@@ -81,13 +108,22 @@ local function slotAt(index, size)
     lock:SetSize(math.floor(size * 0.42), math.floor(size * 0.42)); lock:SetPoint("CENTER"); lock:SetTexture(LOCK_ICON)
     local check = cover:CreateTexture(nil, "OVERLAY")
     check:SetSize(22, 22); check:SetPoint("BOTTOMRIGHT", 2, -2); check:SetTexture(CHECK_ICON)
-    slot = { button = button, size = size, portrait = portrait, glows = glows, dim = dim, lock = lock, check = check }
+    local rope = cover:CreateTexture(nil, "OVERLAY")
+    rope:SetSize(24, 24); rope:SetPoint("BOTTOMRIGHT", 2, -2); rope:SetTexture(ROPE_ICON)
+    addon.UIHelpers.MakeRound(rope, cover)
+    slot = { button = button, size = size, portrait = portrait, glows = glows, dim = dim, lock = lock, check = check, rope = rope }
     button:SetScript("OnEnter", function() addon.Log.Protected("dungeon.ring", "the boss tooltip failed", showTooltip, slot) end)
     button:SetScript("OnLeave", hideTooltip)
     button:SetScript("OnClick", function(self)
-        if not (widgets.key and slot.index and widgets.states[slot.index] == "next") then return end
+        local state = widgets.key and slot.index and widgets.states[slot.index]
+        if not CLICKABLE[state] then return end
         addon.Animate.Pulse(self, 1.12, 0.2)
-        addon.Log.Protected("dungeon.ring", "challenging the next boss failed", DungeonRing.Challenge, widgets.key, slot.index)
+        addon.Animate.Burst("dungeonRing:click", widgets.frame, self, 0, 0, { count = 12, color = GOLD, speed = 90, gravity = 80, size = 10, duration = 0.6 })
+        if state == "catch" then
+            addon.Log.Protected("dungeon.ring", "opening the boss catch failed", DungeonRing.Catch, widgets.key, slot.index)
+        else
+            addon.Log.Protected("dungeon.ring", "challenging the next boss failed", DungeonRing.Challenge, widgets.key, slot.index)
+        end
     end)
     widgets.slots[index] = slot
     return slot
@@ -103,6 +139,7 @@ local function dress(slot, index, boss, state)
     slot.portrait.ring:SetVertexColor(color[1], color[2], color[3], color[4])
     if state == "locked" then slot.dim:Show(); slot.lock:Show() else slot.dim:Hide(); slot.lock:Hide() end
     if state == "beaten" then slot.check:Show() else slot.check:Hide() end
+    if state == "catch" then slot.rope:Show() else slot.rope:Hide() end
     for _, glow in ipairs(slot.glows) do glow:SetAlpha(0) end
     slot.button:EnableMouse(true)
 end
@@ -165,7 +202,7 @@ local function build()
         local strength = 0.5 + 0.25 * math.sin(time * 2.2)
         for index, state in ipairs(widgets.states or {}) do
             local slot = widgets.slots[index]
-            if state == "next" and slot then
+            if CLICKABLE[state] and slot then
                 local hovered = slot.button.IsMouseOver and slot.button:IsMouseOver()
                 slot.glows[1]:SetAlpha(strength + (hovered and 0.25 or 0))
                 slot.glows[2]:SetAlpha(strength * 0.45)
@@ -192,7 +229,7 @@ function DungeonRing.Open(key)
     local frame = build()
     local layout = Model.DungeonRingLayout(#bosses)
     local progress = DungeonRing.Progress(key)
-    local states = Model.DungeonRingStates(#bosses, progress.beaten)
+    local states = Model.DungeonRingStates(#bosses, progress.beaten, DungeonRing.Pending(key, progress.beaten))
     widgets.key, widgets.layout, widgets.states, widgets.bosses = key, layout, states, bosses
 
     frame:SetSize(layout.width, layout.height)
@@ -222,7 +259,7 @@ function DungeonRing.Open(key)
 end
 
 -- Closes the ring (nothing when closed). `by` names the cause for the journal.
----@param by? string "click"|"escape"|"combat"|"left"|"toggle"
+---@param by? string "click"|"escape"|"combat"|"left"|"toggle"|"catch"
 function DungeonRing.Close(by)
     if not widgets.key then return end
     local key = widgets.key

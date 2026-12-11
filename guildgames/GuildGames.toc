@@ -40,6 +40,7 @@ Core\Minigames\Wounds.lua
 Core\Minigames\Items.lua
 Core\Minigames\Arena.lua
 Core\Minigames\DuelMoves.lua
+Core\Data\BossMoveData.lua
 Core\Minigames\DuelAbilities.lua
 Core\Minigames\BookShop.lua
 Core\Data\CreatureData.lua
@@ -96,6 +97,7 @@ UI\InnkeeperTab.lua
 UI\DungeonBubble.lua
 UI\DungeonRing.lua
 UI\DungeonDialogue.lua
+UI\DungeonCatch.lua
 UI\DevProbe.lua
 UI\ChallengeDev.lua
 UI\DuelDev.lua

@@ -31,11 +31,11 @@ DuelAbilities.ELEMENT_INFO = {
 -- Creature types by name -> the WoW creature type id (the companion's st.type, a fighter's `ty`). Abilities name types
 -- only by these names; they become ids once on load. Type 0 (unknown) has no name.
 DuelAbilities.CREATURE_TYPES = { beast = 1, dragonkin = 2, demon = 3, elemental = 4, giant = 5, undead = 6, humanoid = 7,
-    critter = 8, mechanical = 9, aberration = 15 }
+    critter = 8, mechanical = 9, unspecified = 10, aberration = 15 }
 -- display names of the creature types
 DuelAbilities.TYPE_TEXTS = { beast = Text["Beast"], dragonkin = Text["Dragonkin"], demon = Text["Demon"],
     elemental = Text["Elemental"], giant = Text["Giant"], undead = Text["Undead"], humanoid = Text["Humanoid"],
-    critter = Text["Critter"], mechanical = Text["Mechanical"], aberration = Text["Aberration"] }
+    critter = Text["Critter"], mechanical = Text["Mechanical"], unspecified = Text["Not specified"], aberration = Text["Aberration"] }
 
 -- Creature type name -> the element it resists and the one it is weak to. A type without an entry (aberration,
 -- unknown) takes normal damage from everything.
@@ -433,6 +433,102 @@ DuelAbilities.LIST = {
         description = Text["Three lightning strikes in a row; each has a 30% chance to stun the target."] }),
 }
 
+------------------------------------------------------------------ boss moves
+
+-- One legendary move per shipped dungeon boss (Core/Data/BossMoveData.lua): a kind below with the boss's element,
+-- bound to the boss's creature type, called after the boss ("Oggleflint's Hammer"). They carry `boss` (npc id) and
+-- `dungeon` (key); the rarity pools (the shop, rewards) and the random loadouts leave them out, a boss fights with its
+-- own. The kinds follow the tested legendary and epic designs above.
+local DOT_KIND = { fire = "burn", nature = "poison", shadow = "decay", physical = "bleed" }
+DuelAbilities.BOSS_KINDS = {
+    smash = { power = 120, accuracy = 90, cooldown = 4, icon = "Spell_Nature_Earthquake", noun = Text["Cataclysm"],
+        effects = { { type = "charge" }, { type = "pierce" } },
+        description = Text["Gathers its strength for a turn, then strikes for huge damage that no block or shield stops."] },
+    drain = { power = 100, accuracy = 95, cooldown = 4, icon = "Spell_Shadow_LifeDrain02", noun = Text["Life Drain"],
+        effects = { { type = "lifesteal", pct = 50 } },
+        description = Text["Drains the target: heavy damage, and the user heals half of the damage dealt."] },
+    blight = { power = 80, accuracy = 95, cooldown = 4, effects = { { type = "dot", turns = 3, pct = 8 } },
+        byDot = {
+            burn = { icon = "Spell_Fire_Immolation", noun = Text["Blaze"], description = Text["Heavy damage, and the target burns for 8% a turn for 3 turns."] },
+            poison = { icon = "Ability_PoisonSting", noun = Text["Venom"], description = Text["Heavy damage, and the target is poisoned for 8% a turn for 3 turns."] },
+            bleed = { icon = "Ability_Druid_Disembowel", noun = Text["Rend"], description = Text["Heavy damage, and the target bleeds for 8% a turn for 3 turns."] },
+            decay = { icon = "Spell_Shadow_PlagueCloud", noun = Text["Blight"], description = Text["Heavy damage, and the target decays for 8% a turn for 3 turns."] },
+        } },
+    hammer = { power = 100, accuracy = 95, cooldown = 4, icon = "Ability_Druid_Bash", noun = Text["Hammer"],
+        effects = { { type = "stun", chance = 50 } },
+        description = Text["A crushing blow for heavy damage; half the time the target is stunned for a turn."] },
+    slumber = { power = 60, accuracy = 95, cooldown = 4, icon = "Spell_Nature_Sleep", noun = Text["Slumber"],
+        effects = { { type = "sleep", chance = 70, turns = 2 } },
+        description = Text["A solid hit; 70% chance the target falls asleep for up to 2 turns, until something hits it."] },
+    hush = { power = 90, accuracy = 100, cooldown = 4, icon = "Spell_Frost_IceShock", noun = Text["Silence"],
+        effects = { { type = "silence", turns = 2 } },
+        description = Text["Heavy damage, and for 2 turns the target may only use abilities without a cooldown."] },
+    renewal = { power = 0, accuracy = 100, cooldown = 4, icon = "Spell_Nature_Rejuvenation", noun = Text["Renewal"],
+        effects = { { type = "cleanse" }, { type = "heal", pct = 45 } },
+        description = Text["Removes its burns, bleeds, poisons, control and lowered stats, then heals 45% of its maximum health."] },
+    warcry = { power = 0, accuracy = 100, cooldown = 5, icon = "Ability_Warrior_Charge", noun = Text["Battle Cry"],
+        effects = { { type = "stage", who = "self", stat = "atk", stages = 2 }, { type = "stage", who = "self", stat = "def", stages = 1 } },
+        description = Text["Roars for battle: attack up by two stages and defense up by one."] },
+    curse = { power = 70, accuracy = 100, cooldown = 4, icon = "Spell_Shadow_CurseOfTounges", noun = Text["Curse"],
+        effects = { { type = "stage", who = "target", stat = "atk", stages = -1 }, { type = "stage", who = "target", stat = "def", stages = -1 } },
+        description = Text["A cursed strike: solid damage, and the target's attack and defense drop by one stage."] },
+    flurry = { power = 40, accuracy = 100, cooldown = 4, icon = "Ability_Warrior_Cleave", noun = Text["Onslaught"],
+        effects = { { type = "multiHit", minimum = 2, maximum = 4 } },
+        description = Text["Strikes 2 to 4 times in a row."] },
+    doom = { power = 70, accuracy = 100, cooldown = 4, icon = "INV_Sword_48", noun = Text["Doom"],
+        effects = { { type = "execute", below = 35, bonus = 150 } },
+        description = Text["A solid hit that deals two and a half times the damage to a target below 35% health."] },
+    bulwark = { power = 60, accuracy = 100, cooldown = 4, icon = "Ability_Warrior_ShieldWall", noun = Text["Bulwark"],
+        effects = { { type = "shield", pct = 40, turns = 3 }, { type = "counter", pct = 50 } },
+        description = Text["A solid hit, then a barrier absorbs up to 40% of its maximum health for 3 turns; the next hit taken is half returned."] },
+    dominion = { power = 50, accuracy = 100, cooldown = 5, noun = Text["Dominion"],
+        effects = { { type = "field", turns = 5, bonus = 50 } },
+        description = Text["A solid hit, and abilities of its element deal 50% more for both sides for 5 turns."] },
+    rally = { power = 60, accuracy = 100, cooldown = 4, icon = "Spell_Nature_Tranquility", noun = Text["Rallying Cry"],
+        effects = { { type = "teamHeal", pct = 20 } },
+        description = Text["A solid hit, and every living member of its team heals 20%, also the ones waiting to fight."] },
+    fury = { power = 140, accuracy = 95, cooldown = 4, icon = "Spell_Fire_SelfDestruct", noun = Text["Wrath"],
+        effects = { { type = "recoil", pct = 25 } },
+        description = Text["Unleashes its wrath: enormous damage, but the user takes a quarter of the damage itself."] },
+    terror = { power = 80, accuracy = 100, cooldown = 4, icon = "Spell_Shadow_Possession", noun = Text["Terror"],
+        effects = { { type = "forceSwitch" } },
+        description = Text["Heavy damage, and the terrified target flees: a random living member of its team takes its place."] },
+    sunder = { power = 110, accuracy = 95, cooldown = 4, icon = "Ability_Warrior_Sunder", noun = Text["Sunder"],
+        effects = { { type = "dispel" } },
+        description = Text["Huge damage, and the target's raised stats and shield are gone."] },
+}
+
+-- The boss move of one BossMoveData entry, as a catalog entry.
+---@param data { npc: integer, dungeon: string, ty: integer, kind: string, element: string, s: table<string, string> }
+---@return DuelAbility
+local function bossMove(data)
+    local kind = assert(DuelAbilities.BOSS_KINDS[data.kind], "unknown boss move kind: " .. tostring(data.kind))
+    local typeName
+    for name, typeID in pairs(DuelAbilities.CREATURE_TYPES) do
+        if typeID == data.ty then typeName = name end
+    end
+    local dotKind = DOT_KIND[data.element] or "decay"
+    local look = kind.byDot and kind.byDot[dotKind] or kind
+    local effects = {}
+    for index, effect in ipairs(kind.effects) do
+        local copy = {}
+        for field, value in pairs(effect) do copy[field] = value end
+        if copy.type == "dot" then copy.kind = dotKind end
+        if copy.type == "field" then copy.element = data.element end
+        effects[index] = copy
+    end
+    local short = data.s[addon.Locale.code] or data.s.enUS
+    return { id = "boss" .. data.npc, boss = data.npc, dungeon = data.dungeon, kind = data.kind, shortName = short,
+        name = addon.Locale.Format(Text["{boss}'s {move}"], { boss = short, move = look.noun }),
+        icon = look.icon and (ICONS .. look.icon) or DuelAbilities.ELEMENT_INFO[data.element].icon,
+        element = data.element, rarity = "legendary", power = kind.power, accuracy = kind.accuracy, cooldown = kind.cooldown,
+        learners = typeName and { typeName } or nil, effects = effects, description = look.description }
+end
+
+for _, data in ipairs(addon.BossMoveData.MOVES) do
+    DuelAbilities.LIST[#DuelAbilities.LIST + 1] = bossMove(data)
+end
+
 ------------------------------------------------------------------ lookups
 
 local BY_ID = {}
@@ -449,6 +545,35 @@ end
 ---@param id any
 ---@return DuelAbility|nil
 function DuelAbilities.Get(id) return type(id) == "string" and BY_ID[id] or nil end
+
+-- The boss move of dungeon boss `npc` (or nil).
+---@param npc any
+---@return DuelAbility|nil
+function DuelAbilities.BossMove(npc) return BY_ID["boss" .. tostring(npc)] end
+
+-- Every boss move that can still be taught, in catalog order (the shop's boss book slot).
+---@return DuelAbility[]
+function DuelAbilities.BossMoves()
+    local result = {}
+    for _, entry in ipairs(DuelAbilities.LIST) do
+        if entry.boss and not entry.retired then result[#result + 1] = entry end
+    end
+    return result
+end
+
+-- Where a boss move came from: "Learned from <boss> in <dungeon>." with the shipped names in `locale` (the dungeon's
+-- key and the move's own short name when a name is missing); nil for any other move.
+---@param entry table|nil a move or ability
+---@param locale? string
+---@return string|nil
+function DuelAbilities.Flavor(entry, locale)
+    if type(entry) ~= "table" or not entry.boss then return nil end
+    local creature = addon.Dungeons.Creature(entry.boss)
+    local bossName = creature and addon.CreatureLibrary.Name(creature, locale)
+    if not bossName or bossName == "?" then bossName = tostring(entry.shortName or "?") end
+    return addon.Locale.Format(Text["Learned from {boss} in {dungeon}."],
+        { boss = addon.Utility.Escape(bossName), dungeon = addon.Utility.Escape(addon.Dungeons.Name(entry.dungeon, locale)) })
+end
 
 -- The creature type name of a type id ("beast"), or nil.
 ---@param typeID any
@@ -533,13 +658,13 @@ function DuelAbilities.MovesOf(companion)
     return result
 end
 
--- The abilities a creature type may learn, in catalog order.
+-- The abilities a creature type may learn, in catalog order (the boss moves left out: they come from their boss).
 ---@param typeID any
 ---@return DuelAbility[]
 function DuelAbilities.LearnableBy(typeID)
     local result = {}
     for _, entry in ipairs(DuelAbilities.LIST) do
-        if entry.learnerIDs == nil or entry.learnerIDs[typeID] then result[#result + 1] = entry end
+        if not entry.boss and (entry.learnerIDs == nil or entry.learnerIDs[typeID]) then result[#result + 1] = entry end
     end
     return result
 end
@@ -581,13 +706,14 @@ function DuelAbilities.ThemedLoadout(typeID, elements, random)
     return DuelAbilities.CleanMoves(moves, typeID)
 end
 
--- The abilities of a rarity that can still be taught, in catalog order (the weekly and shop book picks).
+-- The abilities of a rarity that can still be taught, in catalog order (the weekly and shop book picks; the boss
+-- moves are not among them).
 ---@param rarity string
 ---@return DuelAbility[]
 function DuelAbilities.OfRarity(rarity)
     local result = {}
     for _, entry in ipairs(DuelAbilities.LIST) do
-        if entry.rarity == rarity and not entry.retired then result[#result + 1] = entry end
+        if entry.rarity == rarity and not entry.retired and not entry.boss then result[#result + 1] = entry end
     end
     return result
 end

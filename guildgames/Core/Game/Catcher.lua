@@ -1723,10 +1723,16 @@ function developmentCommands.setup(arguments)
         if addon.Wallet.Earn(me(), SETUP_GOLD * 10000, "dev", now(), "setup") then done[#done + 1] = SETUP_GOLD .. " AzeCoin" end
     end
     local inventory = addon.Items.Inventory()
+    local given = 0
     for _, item in ipairs(addon.Items.CATALOG) do
-        inventory[item.id] = math.min(addon.Items.MAXIMUM_STACK, math.max(addon.Items.Count(item.id), SETUP_ITEMS))
+        -- the boss books stay out (one each would fill the bags): /ggd dungeon book gives one
+        local bossBook = item.ability and addon.DuelAbilities.Get(item.ability).boss
+        if not bossBook then
+            inventory[item.id] = math.min(addon.Items.MAXIMUM_STACK, math.max(addon.Items.Count(item.id), SETUP_ITEMS))
+            given = given + 1
+        end
     end
-    done[#done + 1] = SETUP_ITEMS .. "x every item (" .. #addon.Items.CATALOG .. ")"
+    done[#done + 1] = SETUP_ITEMS .. "x every item (" .. given .. ", boss books left out)"
     if word == "boost" then
         for _, item in ipairs(addon.Items.CATALOG) do
             if item.duration then addon.Items.Boosts()[item.id] = now() + item.duration end

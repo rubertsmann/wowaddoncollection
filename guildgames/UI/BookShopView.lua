@@ -85,6 +85,8 @@ local function offerLines(offer)
         { ability.description } }
     local learners = addon.Model.DuelLearnersText(ability)
     if learners then lines[#lines + 1] = { learners, { 1, 0.5, 0.5 } } end
+    local flavor = addon.DuelAbilities.Flavor(ability, addon.CreatureLibrary.clientLocale)
+    if flavor then lines[#lines + 1] = { flavor, { 0.85, 0.72, 0.45 } } end
     if BookShopView.NoneFits(ability) then lines[#lines + 1] = { Text["None of your companions can learn it yet."], { 1, 0.5, 0.3 } } end
     lines[#lines + 1] = { Text["Teach it in Abilities: click the move to replace."], { 0.6, 0.6, 0.6 } }
     return item and item.name or ability.name, addon.DuelAbilities.RARITIES[ability.rarity].color, lines
@@ -145,6 +147,24 @@ function BookShopView.Build(panel)
     widgets.clockTip = clockTip
     widgets.rows = {}
     for slot = 1, #addon.BookShop.SLOTS do widgets.rows[slot] = buildRow(panel, slot) end
+    -- the purchase sparkles: above the rows, never taking a click
+    widgets.particles = CreateFrame("Frame", nil, panel)
+    widgets.particles:SetAllPoints(panel); widgets.particles:EnableMouse(false)
+    widgets.particles:SetFrameLevel(addon.UIHelpers.FrameLevel(panel) + 20)
+end
+
+-- The purchase celebration on the bought book's icon: sparkles in its rarity colour, a ring for a legendary.
+---@param slot integer
+---@param offer BookOffer
+local function celebrate(slot, offer)
+    local row = widgets.rows and widgets.rows[slot]
+    if not (row and widgets.particles) then return end
+    local rarity = addon.DuelAbilities.RARITIES[offer.ability.rarity]
+    local color = rarity and rarity.color or { 1, 0.85, 0.3 }
+    local legendary = offer.ability.rarity == "legendary"
+    addon.Animate.Burst("books:buy", widgets.particles, row.holder, 0, 0, { count = legendary and 26 or 16,
+        duration = 0.9, speed = legendary and 120 or 90, gravity = 140, size = 12, color = color })
+    if legendary then addon.Animate.Ring("books:buy", widgets.particles, row.holder, 20, 90, color, 0.6) end
 end
 
 -- Places the section for `layout` (the Shop's, through `place`); without book rects every part is hidden.
@@ -210,6 +230,7 @@ function BookShopView.Buy(slot)
         addon.Api.PlaySound(addon.Api.SoundKitFor({ "LOOTWINDOWCOINSOUND", "IG_MAINMENU_OPTION_CHECKBOX_ON" }))
         addon.Events.Fire("ITEMS_CHANGED")
         addon.AzeCaughtPanel.GlowView("abilities")
+        celebrate(slot, offer)
     else
         addon.ShopView.ShowStatus("shop", "|cffff4040" .. BookShopView.RefusalText(reason) .. "|r")
     end

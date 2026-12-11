@@ -1,6 +1,6 @@
 # 114 Dungeon detection and encounter database: spec
 
-- Status: in-progress (helper and crawlers built; generator and boss review open)
+- Status: verifying
 - Created: 2026-12-11 (rescoped 2026-12-11: the dungeon features are split into 115-118)
 - Target version: next GuildGames minor (with 115-118)
 - Owner: claude
@@ -43,7 +43,7 @@ shipped data.
   `DungeonFacts`), `UI/DungeonDev.lua` (dev), `tests/test_dungeons.lua`, `tools/dungeon_roster.py`,
   `tools/encounter_db.py`.
 - The stone part of `Dungeons.lua` (`STONES`, `NearestStone`, `CanUseStone`, `StonePoint`, `/ggd dungeon stone`) is
-  removed once 115 is built and nothing uses it (one helper per job).
+  removed (T5, after 115); `/ggd dungeon` still prints the raw facts and the shipped bosses of the dungeon I am in.
 - Data shape / messages: none (shipped constants only).
 
 ## Tasks
@@ -52,7 +52,7 @@ shipped data.
 - [x] T3a (S): first data run in game: Blackrock Spire inside (229) and its stone. Verify: `evidence/stones.md`.
 - [x] T4a (M): `tools/encounter_db.py` encounter database (all patches, abilities, levels, NPC ids). Verify: log.
 - [x] T4c (S): rerun `tools/encounter_db.py --roster evidence/roster.json` when the Wowhead run is done.
-- [ ] T5 (S): drop the stone code when 115 is built. Verify: tests.
+- [x] T5 (S): drop the stone code when 115 is built. Verify: `luajit tests/run.lua` -> 637 passed, 0 failed (log).
 
 ## Review Focus (failure modes a happy-path test would miss)
 1. RF1: a wrong or missing model id from Wowhead -> the boss would field without a look; the data guard drops a boss
@@ -68,16 +68,16 @@ shipped data.
    its origin is the dungeon). Pinned by: T5.
 
 ## Cross-cutting checklist (answer every line; "n/a: reason" is fine)
-- [ ] Protocol: unchanged (all local), to confirm when the design is final.
-- [ ] Stored data: new optional `caught.dungeons`; migration none; older builds must drop it (check `SanitizePersisted`).
-- [ ] Trust model: n/a: no peer data.
-- [ ] Localization: only keys/ids stored; names from shipped data per language; texts DE.
-- [ ] Load order: `DungeonData.lua` after `CreatureData.lua`, `Dungeons.lua` after `NpcDuels.lua`.
-- [ ] Packaging: the tools stay dev-only; `features/` ignored; check `tools/pipeline.json` `ship`.
-- [ ] UI layout: the icon and run view follow `docs/ui-rules.md` (no overlap, icons first, overlap test).
-- [ ] 3D models: boss looks through `UI/ModelView.lua` / `PetView.Portrait`.
-- [ ] Tests: `tests/test_dungeons.lua` (+ data guard).
-- [ ] Docs: README, CHANGELOG, docs/status.md, doc.md, api-findings (entrance pins, stone positions).
+- [x] Protocol: unchanged (all local).
+- [x] Stored data: `caught.dungeons` (116/117, DungeonRun.SanitizePersisted).
+- [x] Trust model: n/a: no peer data.
+- [x] Localization: keys/ids only; names from the shipped data (119).
+- [x] Load order: as built (119).
+- [x] Packaging: tools/ and features/ not shipped.
+- [x] UI layout: n/a here (115, 117, 120).
+- [x] 3D models: n/a here (120, 117).
+- [x] Tests: `tests/test_dungeons.lua` (detection, client facts, dev command).
+- [x] Docs: README (dev commands), CHANGELOG, doc.md; findings in evidence/stones.md.
 
 ## Decisions (user answers and design choices, newest last)
 - 2026-12-11: data comes statically from outside sources (Wowhead); the fight happens at the dungeon's meeting stone.
@@ -96,6 +96,8 @@ shipped data.
 - 2026-12-11: the dungeon is detected inside by the instance id; the experience happens inside the dungeon (bubble,
   ring, fights in order, catch window), not at the meeting stone; the work is split into 114-118. (user)
 
+- 2026-12-11: the meeting stone code is removed (T5); RF3 (stone floors) no longer applies. (claude)
+
 ## Open questions
-- Raids (MC, BWL, Onyxia, ZG, AQ, Naxx): in the shipped data or not? (needs: user)
+- Raids (MC, BWL, Onyxia, ZG, AQ, Naxx): not shipped for now (119); a later feature if wanted. (user, open)
 - Catch chance moved to 117.

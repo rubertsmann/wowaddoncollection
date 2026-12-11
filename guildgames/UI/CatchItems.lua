@@ -126,6 +126,8 @@ local function itemButton(index)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(item.name)
         GameTooltip:AddLine(Items.EffectText(item), 1, 1, 1, true)
+        local flavor = item.ability and addon.DuelAbilities.Flavor(addon.DuelAbilities.Get(item.ability), addon.CreatureLibrary.clientLocale)
+        if flavor then GameTooltip:AddLine(flavor, 0.85, 0.72, 0.45, true) end
         GameTooltip:AddLine(Format(Text["You have {n}."], { n = Items.Count(item.id) }), 0.7, 0.7, 0.7)
         if self.refusal then GameTooltip:AddLine(self.refusal, 1, 0.3, 0.3, true) end
         GameTooltip:Show()

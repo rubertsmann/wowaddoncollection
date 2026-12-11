@@ -715,7 +715,7 @@ function Api.ZoneTexts()
     return type(zone) == "string" and zone ~= "" and zone or nil, type(subzone) == "string" and subzone ~= "" and subzone or nil
 end
 
--- The facts Dungeons.Where and Dungeons.CanUseStone need: the instance, my world position, my uiMap, combat.
+-- The facts Dungeons.Inside and /ggd dungeon need: the instance, my world position, my uiMap, combat.
 ---@return DungeonFacts
 function Api.DungeonFacts()
     local information = Api.InstanceInfo()

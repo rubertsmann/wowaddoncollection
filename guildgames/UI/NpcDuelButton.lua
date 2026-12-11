@@ -160,6 +160,13 @@ function NpcDuelButton.FinishDungeon(npc, session)
         else
             addon.Print(Format(Text["You beat every boss of {dungeon}."], { dungeon = addon.Utility.Escape(addon.Dungeons.Name(npc.dungeon, locale)) }))
         end
+        if result.book then
+            local item = addon.Items.Get(result.book)
+            addon.Print("|cffff8000" .. Format(Text["{boss} dropped a book: {book}."], { boss = addon.Utility.Escape(npc.name or "?"),
+                book = addon.Utility.Escape(item and item.name or result.book) }) .. "|r")
+        end
+        -- the first win catches the boss: its catch window opens once the duel view has closed
+        addon.DungeonCatch.OpenWhenFree(npc.dungeon, npc.index)
     end
     if session.winner == "a" or session.winner == "b" then addon.DungeonDialogue.SayAfter(npc.dungeon, npc.index, session.winner == "b") end
     addon.Events.Fire("DUNGEON_CHANGED", npc.dungeon, npc.index, result.first)

@@ -14,7 +14,7 @@ NpcDuels.LEVELS_PER_ARENA_LEVEL = 10
 NpcDuels.COIN_BASE, NpcDuels.COIN_PER_LEVELS = 5, 4   -- AzeCoin of the first win: base + level / per
 NpcDuels.MAXIMUM_LEVEL = 100
 -- arena levels a tier adds on top of the level's (each +3% stats, shown through the duel level)
-NpcDuels.BOOST = { normal = 0, elite = 1, rare = 2, boss = 4, dungeon = 5 }
+NpcDuels.BOOST = { normal = 0, elite = 1, rare = 2, boss = 4, dungeon = 3 }   -- dungeon: DungeonRun.BOSS_BOOST (the boss also has its own move)
 NpcDuels.BOSS_LEVEL = 63             -- the lowest level of a boss whose level shows "??"
 NpcDuels.BOSS_COIN_FACTOR = 2        -- a boss's first win pays this many times the coins
 NpcDuels.TROPHY_ICON = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01"   -- a boss trophy in lists and rows

@@ -134,3 +134,12 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
   Onyxia's Lair has 0 enemies on Wowhead's zone list (raids are not shipped for now, see 119).
 - Evidence: `1524 encounter rows, 1524 kept, 1069 boss pages: 858 with an npc id, 618 with a level, 814 with abilities (8751 abilities); 203 instances`
 - Next: 118 reruns `tools/boss_moves.py` on 119's boss list when it is built.
+
+## 2026-12-11 19:45 | BUILD | T5 meeting stone code removed
+- Did: (the user's goal: finish every remaining feature) removed `STONE_RANGE`, `STONES`, `NearestStone`, `Where`,
+  `CanUseStone`, `StonePoint` (Core/Minigames/Dungeons.lua), `/ggd dungeon stone` and the stone line of
+  `/ggd dungeon` (now "inside <key>; shipped bosses <n>", UI/DungeonDev.lua), the Api comment, the 4 stone tests
+  (tests/test_dungeons.lua).
+- Result: offline suite green; 114 verifying: R6 (instance ids of unvisited dungeons) needs visits.
+- Evidence: `luajit tests/run.lua` -> 637 passed, 0 failed
+- Next: in-game checklist in verify.md (final test run).

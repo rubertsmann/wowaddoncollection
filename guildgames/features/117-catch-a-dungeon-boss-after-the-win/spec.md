@@ -1,6 +1,6 @@
 # 117 Catch a dungeon boss after the win: spec
 
-- Status: planned
+- Status: verifying
 - Created: 2026-12-11
 - Target version: next GuildGames minor (with 114-117)
 - Owner: claude
@@ -29,15 +29,32 @@ After a won dungeon boss duel (116) a catch window opens: the boss's model and a
 - Catching trash; catching in the open world (unchanged).
 
 ## Design
-- `Core/Minigames/AzeCaught.lua` (changed): `DungeonCatch(boss, roll)` like `TrapCatch`, origin `dungeon`.
-- `UI/DungeonCatch.lua` (new): the window, rope button, animations.
-- Data shape: the companion entry gains origin `dungeon:<key>`; older builds: check `CatchOrigin` with an unknown origin.
+- Data (per character, `caught.dungeons[key]`): next to `beaten = { npc = time }` a new `got = { npc = time }`
+  (the boss's catch was done). A catch is **pending** while a boss is beaten and not in `got`: the right comes from
+  the stored win, so a reload, closing the window or a win from 1.8.0 (before this feature) keeps it.
+  `DungeonRun.SanitizePersisted` keeps `got` like `beaten`; 1.8.0 drops it (a downgrade only re-opens the catch).
+- `Core/Minigames/DungeonRun.lua` (pure): `PendingCatch(key, index)` (true/false), `Pending(key)` (places).
+- `Core/Minigames/AzeCaught.lua`: `DungeonCatch(key, index, myName, now)`: refuses "boss", "notbeaten", "caught"
+  (in `got`), "readonly", "rosterfull"; otherwise NoteFound (name, level, look, creature type), the collection entry
+  becomes `worldboss`, `recordCatch` (count, reward like a trap catch, companion when none is active), `got[npc]`,
+  companion `info.dg = key`. Journal `dungeon.catch`.
+- `CleanInfo` keeps `dg` (a dungeon key); `CatchOrigin` returns it third; the origin line names the dungeon. Older
+  builds drop `dg` (CleanInfo rebuilds info) and keep the companion.
+- `UI/DungeonCatch.lua` (new, after `UI\DungeonDialogue.lua`): the window (DIALOG, Escape closes, a close button):
+  title, the boss's round portrait (`PetView.Portrait`, type-icon fallback), the rope button (rope icon in a gold
+  ring, glowing, tooltip). Click: the catch is stored first, then the rope flies to the boss, a ring and a burst,
+  the portrait shrinks into the rope, a chat line; the window closes by itself. `OpenWhenFree(key, index)` waits until
+  the duel view has closed (no overlap).
+- `UI/NpcDuelButton.lua` `FinishDungeon`: a first win opens the window (OpenWhenFree).
+- `UI/DungeonRing.lua` + `Model.DungeonRingStates`: a beaten boss with a pending catch is state `catch` (rope
+  badge, glow, clickable: opens the window); tooltip line "Not caught yet. Click: catch.".
 - Pure logic in `Core/Minigames/`; WoW calls only in `Core/Game/Api.lua`.
 
 ## Tasks
-- [ ] T1 (M): `DungeonCatch` pure + the pending catch stored at the win; tests (first win, later win, reload, released).
-- [ ] T2 (M): the window, rope button, throw/success/escape animations; layout test.
-- [ ] T3 (S): docs, DE; in game: win -> window -> catch -> the boss in the caught list with its model.
+- [x] T1 (M): `PendingCatch`, `DungeonCatch`, `got`, `info.dg`; tests (pending after the win, catch once, reload,
+  released, read-only, older data, sanitize).
+- [x] T2 (M): the window, rope button, throw/catch animation, OpenWhenFree; the ring's `catch` state; tests.
+- [ ] T3 (S): docs, DE (done); dev commands `/ggd dungeon state|ring|talk|beat|catch|reset`; in game: win -> window -> catch -> the boss in the caught list with its model.
 
 ## Review Focus (failure modes a happy-path test would miss)
 1. RF1: reload between win and click -> the catch is still pending and happens once; closing the window without a
@@ -46,22 +63,27 @@ After a won dungeon boss duel (116) a catch window opens: the boss's model and a
 3. RF3: the boss's model id is wrong -> a fallback look, not an empty model. T2.
 
 ## Cross-cutting checklist (answer every line; "n/a: reason" is fine)
-- [ ] Protocol: unchanged (local only), to confirm in build.
-- [ ] Stored data: see Design "Data shape"; older builds must drop unknown keys (check the `SanitizePersisted` in use).
+- [x] Protocol: unchanged (local only: `caught.dungeons`, companion `info.dg`; nothing sent).
+- [x] Stored data: `got` (DungeonRun.SanitizePersisted), `info.dg` (CleanInfo); schema unchanged: 1.8.0 drops both and keeps the companion.
 - [x] Trust model: n/a: no peer data.
-- [ ] Localization: only ids/keys stored; texts EN/DE through `Text[...]`; boss names from the shipped data per language.
-- [ ] Load order: new files placed after the modules they use (named in Design).
-- [ ] Packaging: no dev tool shipped; `features/` ignored; `tools/pipeline.json` `ship` unchanged.
-- [ ] UI layout: `docs/ui-rules.md` (no overlap, icons first with tooltips, particles for actions), overlap test.
-- [ ] 3D models: through `UI/ModelView.lua` / `PetView.Portrait`.
-- [ ] Tests: listed in Tasks.
-- [ ] Docs: README, CHANGELOG, docs/status.md, doc.md.
+- [x] Localization: only ids/keys stored; 7 new DE keys; boss names from the shipped data per language.
+- [x] Load order: `UI\DungeonCatch.lua` after `UI\DungeonDialogue.lua` (uses DungeonRun, AzeCaught, PetView, ModelView, Animate).
+- [x] Packaging: dev commands live in UI/DungeonDev.lua (inert outside the dev build); `ship` unchanged.
+- [x] UI layout: Model.DungeonCatchLayout overlap test; the rope is an icon with a tooltip; particles on open, throw, hit and catch.
+- [x] 3D models: `PetView.Portrait` (type-icon fallback).
+- [x] Tests: tests/test_dungeon_catch.lua (5), test_dungeon_ring.lua, test_dungeons.lua (dev commands).
+- [x] Docs: README, CHANGELOG, doc.md.
 
 ## Decisions (user answers and design choices, newest last)
 - 2026-12-11: after a successful fight a new window where you click a rope-like symbol to catch, with an animation.
   (user)
 - 2026-12-11: the first win always catches the boss; later wins nothing. (user) So no escape animation is needed;
   the throw always succeeds. (claude)
+
+- 2026-12-11: the catch right is the stored win (`beaten` without `got`), so bosses beaten in 1.8.0 can still be
+  caught (they cannot be fought again). (claude)
+- 2026-12-11: a closed window keeps the catch pending; the ring shows the boss in a `catch` state to open it again. (claude)
+- 2026-12-11: the window opens after the duel view has closed, never on top of it. (claude)
 
 ## Open questions
 - none

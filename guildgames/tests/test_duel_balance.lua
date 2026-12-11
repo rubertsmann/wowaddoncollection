@@ -13,7 +13,7 @@ local FULL = os.getenv("DUEL_BALANCE") == "full"
 local function mirrors(addon, rarity, step)
     local DuelBot = addon.DuelBot
     local list = {}
-    for _, entry in ipairs(addon.DuelAbilities.LIST) do if entry.rarity == rarity then list[#list + 1] = entry.id end end
+    for _, entry in ipairs(addon.DuelAbilities.LIST) do if entry.rarity == rarity and not entry.boss then list[#list + 1] = entry.id end end
     local results, totals = {}, { damaging = 0, faints = 0, games = 0 }
     for _, id in ipairs(list) do results[id] = { wins = 0, games = 0 } end
     for first = 1, #list do
@@ -69,5 +69,37 @@ return {
             end
         end
         if FULL then print(("over 60%% of their mirrors: %d: %s"):format(#worst, table.concat(worst, ", "))) end
+    end,
+
+    ["duel balance: every boss move kind holds its own against the catalog's legendaries, without a runaway"] = function(harness)
+        local addon = harness.addon()
+        local DuelBot, catalog = addon.DuelBot, addon.DuelAbilities
+        local legendaries, byKind = {}, {}
+        for _, entry in ipairs(catalog.LIST) do
+            if entry.rarity == "legendary" and not entry.boss then legendaries[#legendaries + 1] = entry.id end
+            if entry.boss and not byKind[entry.kind] then byKind[entry.kind] = entry.id end
+        end
+        local damaging, faints = 0, 0
+        for _, kind in ipairs(addon.Utility.SortedKeys(byKind)) do
+            local id, wins, games = byKind[kind], 0, 0
+            for index, other in ipairs(legendaries) do
+                for round = 1, (FULL and 4 or 2) do
+                    local level = 60 + ((index * 41 + round * 13) % 300)
+                    local mine, theirs = { id, "attack", "block", "guard" }, { other, "attack", "block", "guard" }
+                    local a, b = mine, theirs
+                    if round % 2 == 0 then a, b = theirs, mine end
+                    local state, counts = DuelBot.Simulate({ fighter(level), fighter(level) }, { fighter(level), fighter(level) },
+                        ("boss#%s#%s#%d"):format(id, other, round), { a = { a, a }, b = { b, b } })
+                    local mineSide = round % 2 == 0 and "b" or "a"
+                    games = games + 1
+                    if state.winner == mineSide then wins = wins + 1 elseif state.winner == "draw" then wins = wins + 0.5 end
+                    damaging, faints = damaging + counts.damaging, faints + counts.faints
+                end
+            end
+            local share = wins / games
+            if FULL then print(("boss move %-8s (%s): %.0f%% of %d against the legendaries"):format(kind, id, share * 100, games)) end
+            harness.truthy(share >= 0.25 and share <= 0.75, ("boss move kind %s wins %.0f%%"):format(kind, share * 100))
+        end
+        harness.truthy(damaging / faints >= 3, ("boss moves: %.2f damaging turns per faint"):format(damaging / faints))
     end,
 }

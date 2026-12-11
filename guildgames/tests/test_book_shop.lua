@@ -131,4 +131,28 @@ return {
         harness.equal(BookShop.Today(now), legendaryDay + 1, "the dev preview shifts the day")
         BookShop.devOffset = 0
     end,
+
+    ["book shop: on a legendary day slot 8 offers a boss book and slot 4 a catalog legendary, never mixed"] = function(harness)
+        local addon = harness.addon()
+        local BookShop = addon.BookShop
+        local legendaryDays, bosses = 0, {}
+        for day = 20000, 20700 do
+            local offers = BookShop.Offers(day)
+            for _, offer in ipairs(offers) do
+                if offer.slot ~= BookShop.BOSS_SLOT or not BookShop.IsLegendaryDay(day) then
+                    harness.truthy(not offer.ability.boss, ("day %d slot %d: no boss book"):format(day, offer.slot))
+                end
+            end
+            if BookShop.IsLegendaryDay(day) then
+                legendaryDays = legendaryDays + 1
+                local boss = offers[8].ability
+                harness.truthy(boss.boss, ("day %d slot 8: a boss book"):format(day))
+                harness.equal(offers[8].price, addon.DuelAbilities.RARITIES.legendary.bookPrice * 10000)
+                bosses[boss.id] = true
+                harness.truthy(not offers[4].ability.boss, ("day %d slot 4: a catalog legendary"):format(day))
+            end
+        end
+        harness.truthy(legendaryDays >= 80, "legendary days: " .. legendaryDays)
+        harness.truthy(addon.Utility.Count(bosses) >= 40, "the boss books vary: " .. addon.Utility.Count(bosses))
+    end,
 }
