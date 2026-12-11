@@ -61,6 +61,14 @@ Panel.state = { view = "companion", section = "caught" }
 Panel.TAB_WIDTH, Panel.TAB_STEP = 46, 49   -- six tab buttons in the 300 px panel: 4 + 5 * 49 + 46 = 295
 -- the Companion view's row of the 4 duel moves (below the status line)
 Panel.MOVE_ICON, Panel.MOVE_ICON_GAP, Panel.MOVE_ICON_TOP = 20, 6, 340
+Panel.COMPANION_MODEL_HEIGHT, Panel.HEARTS_TOP, Panel.BARS_TOP, Panel.BAR_STEP = 130, 160, 184, 18
+Panel.STATS_TOP, Panel.STATUS_TOP = 276, 322
+Panel.HEALTH_ICON = "Interface\\Icons\\Spell_Holy_Heal"
+
+-- The top of need bar `index` (5: the health bar) in the Companion view.
+---@param index integer
+---@return number
+function Panel.BarTop(index) return Panel.BARS_TOP + (index - 1) * Panel.BAR_STEP end
 ---@param index integer
 ---@return number left
 function Panel.MoveIconLeft(index)
@@ -118,6 +126,7 @@ local function rarityText(classification) return addon.Model.RarityText(classifi
 ---@param need string
 ---@return string
 local function needLabel(need)
+    if need == "health" then return Text["Health"] end
     if need == "hunger" then return Text["Food"] end
     if need == "thirst" then return Text["Water"] end
     if need == "affection" then return Text["Petting"] end
@@ -220,6 +229,43 @@ local function fillBar(bar, need, value, companion)
     else
         bar.tooltipText = nil
     end
+end
+
+-- The Health bar under the need bars (hidden at full health): the share in its colour, marks at the yellow and red
+-- thresholds, the recovery state in the tooltip.
+---@param bar table
+---@param companion CompanionState
+local function fillHealthBar(bar, companion)
+    local health = addon.Model.HealthView(companion)
+    bar:SetShown(health.shown)
+    if not health.shown then return end
+    if bar.need ~= "health" then addon.UIHelpers.SetTextureOr(bar.icon, Panel.HEALTH_ICON, { 0.9, 0.2, 0.2 }) end
+    bar.need = "health"
+    for index, level in ipairs({ addon.Wounds.LOW, addon.Wounds.HEALTHY }) do
+        bar.ticks[index]:ClearAllPoints()
+        bar.ticks[index]:SetPoint("CENTER", bar.track, "LEFT", BAR_WIDTH * level / 100, 0)
+    end
+    bar.fill:SetShown(health.pct > 0)
+    bar.fill:SetWidth(math.max(1, BAR_WIDTH * health.share))
+    bar.fill:SetColorTexture(health.color[1], health.color[2], health.color[3], 0.9)
+    bar.value:SetText(health.state == "fainted" and ("|cff999999" .. Text["Fainted"] .. "|r") or health.valueText)
+    bar.tooltipText = health.stateText
+end
+
+-- Rows of the Companion view from the top (pixels down): the model, the hearts row, the five bars (four needs,
+-- health), the stat icons, the status line and the move icons. Pure, for the overlap test.
+---@return { name: string, top: number, bottom: number }[]
+function Panel.CompanionRows()
+    local rows = { { name = "model", top = 24, bottom = 24 + Panel.COMPANION_MODEL_HEIGHT },
+        { name = "hearts", top = Panel.HEARTS_TOP, bottom = Panel.HEARTS_TOP + 18 } }
+    for index = 1, #NEED_ORDER + 1 do
+        local top = Panel.BarTop(index)
+        rows[#rows + 1] = { name = "bar" .. index, top = top - 1, bottom = top + 15 }   -- the 16 px icon of a 14 px bar
+    end
+    rows[#rows + 1] = { name = "stats", top = Panel.STATS_TOP, bottom = Panel.STATS_TOP + 34 }
+    rows[#rows + 1] = { name = "status", top = Panel.STATUS_TOP, bottom = Panel.STATUS_TOP + 12 }
+    rows[#rows + 1] = { name = "moves", top = Panel.MOVE_ICON_TOP, bottom = Panel.MOVE_ICON_TOP + Panel.MOVE_ICON }
+    return rows
 end
 
 ------------------------------------------------------------------ views
@@ -422,10 +468,7 @@ local STAT_OVER_COLOR, STAT_EMPTY_COLOR = { 255, 200, 40 }, { 50, 50, 50 }
 ---@param width integer
 ---@param color integer[] r, g, b 0-255
 ---@return string
-local function barPiece(width, color)
-    if width < 1 then return "" end
-    return ("|TInterface\\Buttons\\WHITE8X8:%d:%d:0:0:8:8:0:8:0:8:%d:%d:%d|t"):format(STAT_BAR_HEIGHT, width, color[1], color[2], color[3])
-end
+local function barPiece(width, color) return addon.Model.BarPiece(width, STAT_BAR_HEIGHT, color) end
 ---@param stat { key: string, fill: number, over: boolean }
 ---@return string
 function Panel.StatBar(stat)
@@ -517,6 +560,11 @@ function Panel.ShowCompanionTooltip(tooltip, companion, hint)
     local gender = addon.Model.GenderText(AzeCaught.CompanionSex(companion))
     if gender then tooltip:AddLine(Text["Gender"] .. ": " .. gender, 0.85, 0.85, 0.85) end
     addon.UIHelpers.AddLevelLines(tooltip, addon.Arena.Fighter(companion))
+    local health = addon.Model.HealthView(companion)
+    if health.shown then
+        tooltip:AddLine(addon.Model.HealthBarMarkup(health))
+        tooltip:AddLine(health.line, health.color[1], health.color[2], health.color[3])
+    end
     if hint then tooltip:AddLine(hint, 0.6, 0.6, 0.6) end
     tooltip:Show()
 end
@@ -604,7 +652,7 @@ end
 local function buildCompanionView(panel)
     local Widgets = addon.UI.Widgets
     widgets.companionView = panel
-    widgets.modelView = addon.ModelView.New(panel, { preset = "portrait", width = 300, height = 150, companion = true, area = "companion" })
+    widgets.modelView = addon.ModelView.New(panel, { preset = "portrait", width = 300, height = Panel.COMPANION_MODEL_HEIGHT, companion = true, area = "companion" })
     local model = widgets.modelView.frame
     model:SetPoint("TOP", 0, -24)
     widgets.model = model
@@ -617,26 +665,27 @@ local function buildCompanionView(panel)
     widgets.sleepText:SetPoint("BOTTOM", model, "BOTTOM", 0, 4)
 
     local heart = panel:CreateTexture(nil, "ARTWORK")
-    heart:SetSize(18, 18); heart:SetPoint("TOPLEFT", 8, -180); heart:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    heart:SetSize(18, 18); heart:SetPoint("TOPLEFT", 8, -Panel.HEARTS_TOP); heart:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     addon.UIHelpers.SetTextureOr(heart, HEART_ICON, { 0.9, 0.1, 0.2 })
     widgets.heartIcon = heart
     widgets.heartText = Widgets.CreateFontString(panel, "GameFontNormalLarge", "LEFT")
     widgets.heartText:SetPoint("LEFT", heart, "RIGHT", 4, 0)
     widgets.streakText = Widgets.CreateFontString(panel, "GameFontHighlightSmall", "RIGHT")
-    widgets.streakText:SetPoint("TOPRIGHT", -8, -182); widgets.streakText:SetWidth(200)
+    widgets.streakText:SetPoint("TOPRIGHT", -8, -(Panel.HEARTS_TOP + 2)); widgets.streakText:SetWidth(200)
 
     -- the need bars are the care buttons: a click on a bar cares for that need
     widgets.bars, widgets.careBars = {}, {}
     for index, need in ipairs(NEED_ORDER) do
         local careKey = CARE_OF_NEED[need]
-        widgets.bars[need] = createBar(panel, -204 - (index - 1) * 18, careKey)
+        widgets.bars[need] = createBar(panel, -Panel.BarTop(index), careKey)
         if careKey then widgets.careBars[careKey] = widgets.bars[need] end
     end
+    widgets.healthBar = createBar(panel, -Panel.BarTop(#NEED_ORDER + 1))
 
     -- my fighter: the level line under the name, the four stat icons where the care buttons were
-    addon.ArenaView.BuildFighterBlock(panel, -42, -276, Panel.ShowStatus)
+    addon.ArenaView.BuildFighterBlock(panel, -42, -Panel.STATS_TOP, Panel.ShowStatus)
     widgets.statusText = Widgets.CreateFontString(panel, "GameFontHighlightSmall", "CENTER")
-    widgets.statusText:SetPoint("TOP", 0, -322); widgets.statusText:SetWidth(290)
+    widgets.statusText:SetPoint("TOP", 0, -Panel.STATUS_TOP); widgets.statusText:SetWidth(290)
     -- the companion's 4 duel moves: icons with the move in the tooltip; a click opens the Abilities view
     widgets.moveIcons = {}
     for index = 1, addon.DuelMoves.SLOTS do
@@ -675,6 +724,8 @@ local function createCollectionRow(list)
     row.active = row:CreateTexture(nil, "BACKGROUND", nil, 1); row.active:SetAllPoints(); row.active:SetColorTexture(1, 0.8, 0.2, 0.16); row.active:Hide()
     row.name = Widgets.CreateFontString(row, "GameFontHighlightSmall", "LEFT"); row.name:SetPoint("LEFT", 4, 0); row.name:SetWidth(112)
     row.info = Widgets.CreateFontString(row, "GameFontHighlightSmall", "RIGHT"); row.info:SetPoint("RIGHT", -2, 0); row.info:SetWidth(60)
+    -- a roster companion's health under its name (hidden at full health)
+    row.health = Widgets.CreateHealthBar(row, 2); row.health:SetPoint("BOTTOMLEFT", 4, 1); row.health:SetWidth(112)
     row:SetScript("OnEnter", function(self)
         self.hover:Show()
         if self.entry then Panel.state.previewNpc, Panel.state.previewUid = self.entry.npc, self.entry.uid; Panel.RefreshPreview() end
@@ -704,12 +755,17 @@ local function fillCollectionRow(row, entry)
         addon.UI.Widgets.FitText(row.name, (entry.trophy and (inlineIcon("trophy", 11) .. " ") or "") .. "|cff"
             .. (RARITY_COLOR[entry.cls] or "ffffff") .. addon.Utility.Escape(entry.name) .. "|r", 0.85)
         row.info:SetText(("|cff66ff66%d|r |cffaaaaaa:|r |cffff6060%d|r"):format(entry.won, entry.lost))
+        row.health:Hide()
         return
     end
     row.active:SetShown(entry.active)
     row.selected:SetShown(entry.uid and entry.uid == Panel.state.selectedUid or (not entry.uid and entry.npc == Panel.state.selectedNpc))
-    local color = entry.caught > 0 and (RARITY_COLOR[entry.cls] or "ffffff") or "777777"
-    addon.UI.Widgets.FitText(row.name, "|cff" .. color .. entry.name .. "|r", 0.85)
+    local companion = entry.uid and AzeCaught.Companion(entry.uid)
+    local health = companion and addon.Model.HealthView(companion)
+    row.health:SetHealth(health)
+    local fainted = health and health.state == "fainted"
+    local color = (entry.caught > 0 and not fainted) and (RARITY_COLOR[entry.cls] or "ffffff") or "777777"
+    addon.UI.Widgets.FitText(row.name, (fainted and (addon.Model.FAINTED_BADGE .. " ") or "") .. "|cff" .. color .. entry.name .. "|r", 0.85)
     if Panel.state.section == "seen" then   -- how often seen, then the level
         row.info:SetText(inlineIcon("seen", 11) .. "|cff88bbff" .. entry.history.seen .. "|r |cffaaaaaa" .. entry.lvl .. "|r")
     else   -- duel level (strength in a fight), then the TLevel (NPC level + rarity + hearts)
@@ -1633,6 +1689,7 @@ function Panel.RefreshCompanion()
     end
     widgets.nameButton:SetShown(hasCompanion and not widgets.renameBox:IsShown())
     for _, bar in pairs(widgets.bars) do bar:SetShown(hasCompanion) end
+    widgets.healthBar:SetShown(false)
     local moves = hasCompanion and addon.DuelAbilities.MovesOf(companion) or {}
     for index, button in ipairs(widgets.moveIcons) do
         local entry = addon.DuelMoves.MOVES[moves[index] or ""]
@@ -1651,6 +1708,7 @@ function Panel.RefreshCompanion()
         { fed = companion.fedStreak, care = companion.careStreak, rank = AzeCaught.CompanionLevel(companion) }))
     widgets.sleepText:SetText(companion.asleep and Format(Text["Asleep, wakes in {time}"], { time = duration(companion.asleep) }) or "")
     for _, need in ipairs(NEED_ORDER) do fillBar(widgets.bars[need], need, companion[need], companion) end
+    fillHealthBar(widgets.healthBar, companion)
     if companion.starve > 0 then
         widgets.statusText:SetText("|cffff4040" .. Format(Text["Starving! It dies in {time}."],
             { time = duration(AzeCaught.STARVE_TIME - companion.starve) }) .. "|r")

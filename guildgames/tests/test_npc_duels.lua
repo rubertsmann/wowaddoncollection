@@ -154,6 +154,32 @@ return {
         harness.truthy(named, "the wallet history names the NPC")
     end,
 
+    ["npc duels: the nameplate icon hides for attackable, unknown, dead, instance, open duel and off; greys with a reason"] = function(harness)
+        local addon = fresh(harness)
+        local function facts(changes)
+            local base = { npc = 6740, shown = true, hostile = false, inRange = true, fighters = 1 }
+            for key, value in pairs(changes or {}) do base[key] = value end
+            return base
+        end
+        local CanChallenge = addon.NpcDuels.CanChallenge
+        harness.equal(CanChallenge(facts()), "ready")
+        local cases = {
+            { { npc = "unknown" }, "hidden", "npc" }, { { shown = false }, "hidden", "off" },
+            { { hostile = true }, "hidden", "hostile" }, { { hostile = "unknown" }, "hidden", "hostile" },
+            { { dead = true }, "hidden", "dead" }, { { inInstance = true }, "hidden", "instance" },
+            { { duelOpen = true }, "hidden", "open" },
+            { { meInCombat = true, inRange = "unknown" }, "grey", "combat" }, { { targetInCombat = true }, "grey", "combat" },
+            { { inRange = false }, "grey", "range" }, { { inRange = "unknown" }, "grey", "range" },
+            { { fighters = 0 }, "grey", "companion" }, { { busy = true }, "grey", "busy" }, { { poolEmpty = true }, "grey", "team" },
+        }
+        for _, case in ipairs(cases) do
+            local built = facts(case[1])   -- "unknown" stands for a nil read
+            for key, value in pairs(case[1]) do if value == "unknown" then built[key] = nil end end
+            local state, reason = CanChallenge(built)
+            harness.equal(state, case[2], case[3]); harness.equal(reason, case[3])
+        end
+    end,
+
     ["npc duels: stored records and reward marks are checked on load; read-only counts nothing"] = function(harness)
         local addon = fresh(harness)
         local saved = { creatures = { learned = { [6740] = { lo = 30, hi = 30, duel = { f = 3, l = "x", w = -1, m = 1453, x = 4523, y = 6187 } },

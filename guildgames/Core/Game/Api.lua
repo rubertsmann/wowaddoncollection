@@ -677,26 +677,63 @@ function Api.MovementState()
     return { onFoot = true }
 end
 
--- The NPC of an open dialog window (unit "npc": gossip, quest, vendor, trainer): npc id, name, level (a hidden "??"
--- level counts as mine + 10 and sets `hidden`), classification, its stats and the map I am on. nil for a player, an
--- object or no dialog.
+-- An NPC unit for a companion duel ("target", or "npc" in a dialog window): npc id, name, level (a hidden "??" level
+-- counts as mine + 10 and sets `hidden`), classification, its stats, its look and the map I am on. nil for a player,
+-- a pet, an object or no unit.
+---@param unit string
 ---@return DialogNpc|nil
-function Api.DialogNpc()
-    local npc = Api.NpcID("npc")
+function Api.NpcInfo(unit)
+    local npc = Api.NpcID(unit)
     if not npc then return nil end
-    local snapshot = Api.UnitSnapshot("npc")
+    local snapshot = Api.UnitSnapshot(unit)
     if not snapshot then return nil end
     local mapApi = rawget(_G, "C_Map")
     local okMap, map = false, nil
     if mapApi and mapApi.GetBestMapForUnit then okMap, map = pcall(mapApi.GetBestMapForUnit, "player") end
     -- its look, through the hidden capture model (Catcher.CaptureDisplay; nil when the client gives none)
-    local okDisplay, display = pcall(addon.Catcher.CaptureDisplay, "npc")
+    local okDisplay, display = pcall(addon.Catcher.CaptureDisplay, unit)
     map = okMap and NotSecret(map) or 0
-    -- where it stands: my own position on the map (a dialog needs me next to it)
+    -- where it stands: my own position on the map (the duel icon needs me within about 28 yards)
     local x, y = Api.PlayerMapPosition(type(map) == "number" and map or nil)
     return addon.NpcDuels.Clean({ npc = npc, name = snapshot.name, level = snapshot.level or Api.PlayerLevel(),
         hidden = snapshot.hiddenLevel, classification = snapshot.classification, map = map,
-        display = okDisplay and display or nil, x = x, y = y, stats = Api.UnitStats("npc") })
+        display = okDisplay and display or nil, x = x, y = y, stats = Api.UnitStats(unit) })
+end
+
+-- The options of the open NPC dialog: { icon, id } each (a hidden value reads nil); empty without a dialog or API.
+---@return { icon?: integer, id?: integer }[]
+function Api.GossipOptions()
+    local gossip = rawget(_G, "C_GossipInfo")
+    if not (gossip and gossip.GetOptions) then return {} end
+    local ok, options = pcall(gossip.GetOptions)
+    if not ok or type(options) ~= "table" then return {} end
+    local list = {}
+    for _, option in ipairs(options) do
+        if type(option) == "table" then
+            list[#list + 1] = { icon = NotSecret(option.icon), id = NotSecret(option.gossipOptionID) }
+        end
+    end
+    return list
+end
+
+-- What the duel icon needs about my target beyond NpcInfo: its npc id, whether I can attack it (nil: unknown), dead,
+-- in combat, and in range (~28 yd, CheckInteractDistance; only read when `meInCombat` is false, the client blocks it).
+---@param meInCombat boolean
+---@return { npc?: integer, hostile?: boolean, dead?: boolean, inCombat?: boolean, inRange?: boolean }
+function Api.TargetNpcFacts(meInCombat)
+    local npc = Api.NpcID("target")
+    if not npc or read(UnitIsPlayer, "target") then return {} end
+    local facts = { npc = npc, dead = Api.IsDead("target") and true or false,
+        inCombat = read(UnitAffectingCombat, "target") and true or false }
+    if UnitCanAttack then
+        local ok, answer = pcall(UnitCanAttack, "player", "target")
+        if ok and NotSecret(answer) == answer then facts.hostile = answer and true or false end
+    end
+    if not meInCombat then
+        local inRange = read(CheckInteractDistance, "target", 4)
+        facts.inRange = inRange ~= nil and (inRange and true or false) or nil
+    end
+    return facts
 end
 
 -- The NPC id of a creature or vehicle unit (players, pets and objects: nil).

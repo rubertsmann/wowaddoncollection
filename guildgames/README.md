@@ -83,7 +83,9 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
     - **Duel items** (used from the Items menu of a companion duel, at most 3 per fight, each uses your turn):
       **Healing Draught** (20 AzeCoin: heals the active companion by 35% of its health; not at full health) and
       **Smelling Salts** (40: a fainted companion of your team gets up with 25% and waits on the bench; you pick it
-      from round portraits). An item is only used up when the duel took it.
+      from round portraits). An item is only used up when the duel took it. Both also work outside a duel, from the
+      **Healing** tab of the Abilities view (next to the spellbooks): a click heals the companion shown by 35% or gets a
+      fainted one up with 25%; a greyed row says why not (none owned, full health, not fainted, a duel runs).
     - **Games**: **Dash Shield** (3 AzeCoin: the next Companion Dash run survives one hit) and **Head Start** (1: the next run
       starts at 200 m; those 200 m do not count on the guild board), armed with the two buttons beside the Start button; **Survivor Bomb**
       (25: a button during a Survivor run with a stake of at most 250 AzeCoin, clears every monster on the screen, once per
@@ -143,7 +145,7 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   list. The end shows Victory, Defeat, Draw or Duel cancelled for 5 s. Duels cost nothing and change no stats; combat,
   leaving or running out of time ends them. Options > AddOns > GuildGames AZEcaught > Companion duels: invites on/off,
   battle effects full or reduced.
-- **Duel level ("DLvl"):** every fight context (duel plate, NPC duel button, team picker, Abilities tab, roster row,
+- **Duel level ("DLvl"):** every fight context (duel plate, NPC duel icon, team picker, Abilities tab, roster row,
   a creature's info panel) shows one level for a fighter's strength: the level of an untrained normal creature with
   the same attack and defense, so rarity, training, arena level, hearts and buffs are all in it. Rarity adds only a
   little (elite x1.05, rare x1.1, rare elite x1.2, world boss x1.3 on the combat stats). The arena level and the TLevel
@@ -155,14 +157,31 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   Click a card to replace that move: choose a spellbook, compare old and new (green and red arrows), **Learn**; the
   old move and the book are gone for good. Some creature types learn abilities others cannot. Books come from weekly
   tasks (below) and the Shop's **Spellbooks** section, and are not giftable; no teaching during a duel.
-- **NPC duels:** talk to any NPC (gossip, quest, vendor, trainer) and click the crossed swords beside the window to
-  duel it. Its team is the same every time and for everyone (seeded by the NPC, its zone and level). The first win
+- **NPC duels:** target an NPC you cannot attack and click the crossed swords right of its nameplate (or the target
+  frame), like for a guild member; greyed with a badge when too far away (about 28 yards) or in combat. Turn the icon
+  off in Options > AddOns > GuildGames AZEcaught > Companion duels or with `/gg caught duelicon on|off`. Its team is the same every time and for everyone (seeded by the NPC, its zone and level). The first win
   pays your team XP and 5 + level / 4 AzeCoin, once per NPC; the tooltip shows its team and your record.
+- **NPC duel dialogue:** the click opens a small dialogue window first: the NPC introduces itself (a boss names the team
+  you will face), page by page with the arrow; on the last page reply "Let's fight!" to start the duel or leave
+  (Escape, the X, or entering combat also leave). Some NPCs have their own lines (for now Lady Sylvanas Windrunner and
+  Archimonde) and say something in chat after the duel; all others use a dialogue of their tier. Dialogue is English
+  only for now; the lines live in `Core/Data/NpcDialogueData.lua` (dev: `/ggd npcdialog [npc id]` previews one).
 - **Boss NPC duels:** elite, rare and world boss NPCs field elite creatures, +1 / +2 / +4 arena levels (shown in DLvl).
   A world boss fields six, led by itself with abilities of its class; a "??" level fights at the highest level known
   for it (a world boss at least 63). Its first win pays double and gives its **boss trophy**: listed in the inventory,
   marked in the Collection's Duels list, and shown on the **trophy shelf** (the trophy icon under the Collection list;
   found but unbeaten bosses greyed).
+- **Wounds:** after an NPC duel with a winner, each companion that fought keeps the health it ended with and starts its
+  next NPC duel with it. It recovers 25% per hour of play while all four needs are in their ok zone (resting
+  companions recover by the needs they went to rest with). At 0 it has **fainted**: greyed with a badge, it cannot fight
+  NPCs until healed at an innkeeper. Health shows as a ring in the round pet view, a Health bar under the need bars, a
+  bar in the Abilities view and in the collection and NPC duel team lists, and a line in the companion tooltip; at
+  full health nothing shows. Guild duels and the arena always start at full health and do not wound.
+- **Innkeepers heal:** talk to an innkeeper (any one that can set your hearthstone) and a green rest tab shows on the
+  right edge of its dialog; its tooltip counts your wounded and fainted companions. A click opens the dialogue window,
+  where the innkeeper talks about your companions; "Please, tend to my companions." heals and revives all of them for
+  free, and each healed companion gets up in the portrait one after another (a click skips it). Not during a duel.
+  On the road, a Healing Draught or Smelling Salts from the Abilities view's Healing tab helps one companion.
 - **Creature library:** NPC teams come from a creature library shipped with the addon, built from real player data.
   When the addon's maintainer asks, your client sends the creatures you have met (npc id, level, look, creature type,
   sex, names; nothing about you or your characters) after a short pause and says so in chat. Turn it off in the options
@@ -255,4 +274,5 @@ send budget for every addon that embeds it, the guild-only gate, record pulls wi
   `peer <taskID>|run` (a simulated member completes: banner test), `pay` (payout now),
   `v [<step> ok|fail [note]]` (the in-game validation record of feature 083, saved in the dev SavedVariables).
 - Dev only: `/ggd anim` (animation probe), `/ggd anim speed 0.25`, `/ggd game sim <n>` (fake leaderboard players that are
-  never stored or sent). Offline: `luajit tools/coinflip.lua [H|T] [flips]`.
+  never stored or sent), `/ggd wounds [set <n> <pct> | random | heal]` (sets the roster's health to try the views), `/ggd innheal [wound]` (the innkeeper's healing dialogue without an innkeeper; `wound` wounds the roster first), `/ggd innprobe [label]` (what the client tells about an NPC dialog: options, tooltip, resting,
+  home inn, dialog frame; to chat and the journal). Offline: `luajit tools/coinflip.lua [H|T] [flips]`.

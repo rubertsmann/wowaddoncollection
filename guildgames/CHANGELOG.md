@@ -1,7 +1,23 @@
 # Changelog
 
 ## Unreleased (1.6.0)
-- Changed: one **duel level** ("DLvl") wherever you judge a fighter: the duel plate, the NPC duel button, the team picker,
+- New: **wounds between NPC duels**: a companion keeps the health it ends an NPC duel with and starts the next one with
+  it. It recovers 25% per hour while all its needs are ok; at 0 it faints and cannot fight NPCs until healed. Health
+  shows in the pet view (a ring), the Companion view, the Abilities view, the collection and team lists and the tooltip.
+  Guild duels and the arena are not affected.
+- New: **healing items outside duels**: Healing Draught and Smelling Salts also heal a wounded companion (35%) or get a
+  fainted one up (25%) outside a duel, from the new Healing tab of the Abilities view, next to the spellbooks.
+- New: **innkeepers heal your companions**: at an innkeeper's dialog a green rest tab shows on its right edge. The
+  innkeeper talks about your companions and heals and revives them for free; each one gets up in the portrait in turn.
+- New: **NPC duel dialogue**: a click on the NPC duel icon opens a small dialogue window where the NPC introduces
+  itself (a boss names the team you will face), then you reply to fight or leave. Lady Sylvanas Windrunner and
+  Archimonde have their own lines and comment on the result in chat; every other NPC uses a dialogue of its tier.
+  English only for now.
+- Changed: **NPC duels start at the NPC's nameplate**: target an NPC you cannot attack and the crossed-swords icon shows
+  right of its nameplate (or the target frame), like for a guild member, greyed when too far away (about 28 yards) or
+  in combat. The button on dialog windows is gone. The icon can be turned off (Options > Companion duels, or
+  `/gg caught duelicon on|off`).
+- Changed: one **duel level** ("DLvl") wherever you judge a fighter: the duel plate, the NPC duel icon, the team picker,
   the Abilities tab, the roster row and the creature's info panel. It comes from attack and defense, so it includes
   rarity, training, arena level, hearts and buffs; the tooltips still name the arena level and the TLevel.
 - Changed: rarity gives only a slight bonus to combat stats: elite x1.05, rare x1.1, rare elite x1.2, world boss x1.3
@@ -13,7 +29,7 @@
   gathered for it (a world boss at least 63), no longer at your level + 10. The first win against a world boss pays
   double AzeCoin and its **boss trophy** (inventory, a mark in the Collection's Duels list, and the new **trophy
   shelf** in the Collection: beaten bosses in colour, found ones greyed). Rematches stay free.
-- Changed: a dialog with an NPC teaches the creature library its type, sex, power and class; a "??" level is kept as a
+- Changed: meeting an NPC (targeting it in range) teaches the creature library its type, sex, power and class; a "??" level is kept as a
   lower bound, not as a real level (the guild collection carries it as `hl`, additive).
 
 ## 1.5.0 (2026-12-10, protocol 2.4, schema 4, LibGuildSync MINOR 10)

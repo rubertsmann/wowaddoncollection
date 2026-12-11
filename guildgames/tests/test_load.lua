@@ -307,6 +307,39 @@ return {
                     AbilitiesView.OpenTeach(1); AbilitiesView.ChooseBook("tomeRake")
                     harness.equal(AbilitiesView.state.modal.step, "choose", "a book no longer owned is not chosen")
                     AbilitiesView.CloseTeach()
+                    -- the Healing tab: the items as rows, why one is greyed, a use on the companion shown
+                    local burst, bursts = addon.Animate.Burst, 0
+                    addon.Animate.Burst = function() bursts = bursts + 1 end
+                    local companion = addon.AzeCaught.Companion(uid)
+                    AbilitiesView.SelectTab("healing")
+                    harness.equal(AbilitiesView.state.tab, "healing")
+                    local heals = AbilitiesView.widgets.heals
+                    harness.equal(rawget(AbilitiesView.widgets.books[1], "data"), nil, "no book rows on the Healing tab")
+                    harness.equal(rawget(heals[1], "data").item.id, "healingDraught")
+                    harness.equal(rawget(heals[2], "data").item.id, "smellingSalts")
+                    harness.equal(rawget(heals[1], "data").refusal, "none")
+                    Items.Give("healingDraught", "test"); AbilitiesView.Refresh()
+                    harness.equal(rawget(heals[1], "data").refusal, "full", "greyed at full health")
+                    harness.equal(AbilitiesView.UseHealing("healingDraught"), false)
+                    harness.equal(Items.Count("healingDraught"), 1, "kept")
+                    addon.Wounds.Set(companion, 40); AbilitiesView.Refresh()
+                    harness.equal(rawget(heals[1], "data").refusal, nil)
+                    harness.equal(rawget(heals[2], "data").refusal, "none")
+                    harness.equal(AbilitiesView.UseHealing("healingDraught"), true)
+                    harness.equal(addon.Wounds.Pct(companion), 75)
+                    harness.equal(Items.Count("healingDraught"), 0, "used up")
+                    harness.equal(bursts, 1, "sparks on the portrait")
+                    harness.truthy(tostring(AbilitiesView.widgets.statusText):find("75", 1, true), "the result line")
+                    Items.Give("smellingSalts", "test"); addon.Wounds.Set(companion, 0); AbilitiesView.Refresh()
+                    harness.equal(rawget(heals[2], "data").refusal, nil)
+                    harness.equal(AbilitiesView.UseHealing("smellingSalts"), true)
+                    harness.equal(addon.Wounds.Pct(companion), 25, "revived")
+                    harness.equal(bursts, 2)
+                    addon.Wounds.Set(companion, 100)
+                    AbilitiesView.SelectTab("books")
+                    harness.truthy(rawget(AbilitiesView.widgets.books[1], "data"), "the books are back")
+                    harness.equal(rawget(heals[1], "data"), nil, "no healing rows on the Books tab")
+                    addon.Animate.Burst = burst
                     Panel.SelectView("companion")
                     harness.equal(rawget(Panel.widgets.moveIcons[2], "moveID"), "rake", "the Companion view shows the 4 moves")
                     Panel.SelectView("inventory")
@@ -1474,6 +1507,7 @@ return {
                 end
             end
             check("prompt", addon.DuelPrompt.Layout(), 4)
+            check("npc dialogue", addon.NpcDialogueView.Layout(), 4)
             local button = addon.DuelInvite.Layout()
             check("button", button, 0)
             harness.truthy(button.gap >= 4, "the button keeps 4 px to the plate or target frame")
@@ -1484,24 +1518,28 @@ return {
     end,
 
     -- docs/ui-rules.md: the Abilities view and its teach dialog place every part from AbilitiesView.Layout
-    ["load: abilities view and teach modal do not overlap (no companion, 0 and many books, both steps, warnings, six tabs)"] = function(harness)
+    ["load: abilities view and teach modal do not overlap (no companion, 0 and many books, both steps, warnings, six tabs, Books and Healing)"] = function(harness)
         withStubs(function()
             local addon = {}
             for _, file in ipairs(tocFiles("GuildGames.toc")) do
                 if not file:match("^Libs/") or isMinimapLibrary(file) then assert(loadfile(file), file)("GuildGames", addon) end
             end
             local AbilitiesView, Panel = addon.AbilitiesView, addon.AzeCaughtPanel
-            local OWNER = { card = "^(card%d)", row = "^(book%d)", choiceRow = "^(choice%d+)", modalCard = "^(%a+Card)" }
+            local OWNER = { card = "^(card%d)", row = "^(book%d)", choiceRow = "^(choice%d+)", modalCard = "^(%a+Card)",
+                tab = "^(%a+Tab)", healRow = "^(heal%d)" }
             local states = { { noCompanion = true }, { noCompanion = true, modal = "choose" } }
             for _, books in ipairs({ 0, 1, 5, 40 }) do
                 states[#states + 1] = { books = books }
                 for _, choices in ipairs({ 0, 1, 12, 40 }) do states[#states + 1] = { books = books, modal = "choose", choices = choices } end
                 states[#states + 1] = { books = books, modal = "compare" }
                 states[#states + 1] = { books = books, modal = "compare", noAttack = true }
+                states[#states + 1] = { books = books, tab = "healing" }
+                states[#states + 1] = { books = books, tab = "healing", heals = 0 }
+                states[#states + 1] = { books = books, tab = "healing", modal = "choose", choices = 12 }
             end
             for _, options in ipairs(states) do
-                local label = ("books %s %s choices %s%s%s"):format(tostring(options.books), tostring(options.modal), tostring(options.choices),
-                    options.noAttack and " noAttack" or "", options.noCompanion and " none" or "")
+                local label = ("books %s %s choices %s%s%s %s"):format(tostring(options.books), tostring(options.modal), tostring(options.choices),
+                    options.noAttack and " noAttack" or "", options.noCompanion and " none" or "", tostring(options.tab))
                 local layout = AbilitiesView.Layout(options)
                 local rects, byName = layout.rects, layout.byName
                 for i, rect in ipairs(rects) do
@@ -1532,6 +1570,10 @@ return {
                 harness.truthy(not byName["book" .. (AbilitiesView.BOOK_ROWS + 1)], label .. ": at most BOOK_ROWS rows")
                 harness.truthy(not byName["choice" .. (AbilitiesView.CHOICE_ROWS + 1)], label .. ": at most CHOICE_ROWS rows")
                 harness.equal(byName.noAttack ~= nil, options.noAttack == true and options.modal == "compare", label .. ": the second warning")
+                local healing = options.tab == "healing" and not options.noCompanion
+                harness.equal(byName.heal1 ~= nil, healing and options.heals ~= 0, label .. ": the healing rows only on their tab")
+                harness.equal(byName.book1 ~= nil, not healing and not options.noCompanion and (options.books or 0) > 0, label .. ": the books only on theirs")
+                harness.equal(byName.booksTab ~= nil and byName.healingTab ~= nil, not options.noCompanion, label .. ": both tabs")
             end
             -- the six tab buttons fit the 300 px panel with 2 px between them; the Companion view's move row fits too
             local last = 4 + (#Panel.VIEWS - 1) * Panel.TAB_STEP + Panel.TAB_WIDTH
@@ -1543,24 +1585,26 @@ return {
         end)
     end,
 
-    -- the NPC duel button hangs outside the dialog window (never over the game's own buttons); its tooltip shows the team
-    ["load: NPC duel button sits outside the dialog window; tooltip lists the NPC's team and reward"] = function(harness)
+    -- the NPC duel icon's tooltip shows the team, the reward and why not; the icon can be turned off
+    ["load: NPC duel tooltip lists the NPC's team and reward; the NPC icon setting"] = function(harness)
         withStubs(function()
             local addon = {}
             for _, file in ipairs(tocFiles("GuildGames.toc")) do
                 if not file:match("^Libs/") or isMinimapLibrary(file) then assert(loadfile(file), file)("GuildGames", addon) end
             end
             addon.Store.Init({})
-            for _, width in ipairs({ 338, 384, 646 }) do
-                local rect = addon.NpcDuelButton.Layout(width)
-                harness.truthy(rect.left >= width + 2, "outside the right edge at width " .. width)
-                harness.equal(rect.right - rect.left, addon.NpcDuelButton.SIZE)
-            end
+            harness.equal(addon.Duels.Settings().npcIcon, true, "on by default")
+            addon.AzeCaughtOptions.SetNpcDuelIcon(false)
+            harness.equal(addon.Duels.Settings().npcIcon, false, "kept off")
+            addon.SlashCommands.caught("duelicon on")
+            harness.equal(addon.Duels.Settings().npcIcon, true, "/gg caught duelicon on")
+            addon.SlashCommands.caught("duelicon")
+            harness.equal(addon.Duels.Settings().npcIcon, false, "no word toggles")
             local npc = { npc = 6740, name = "Gastwirtin", level = 30, map = 1453, classification = "normal" }
             local lines = addon.NpcDuelButton.TooltipLines(npc, "companion")
             harness.truthy(lines[1].text:find("3", 1, true), "the team line: " .. lines[1].text)
             harness.equal(#lines, 1 + 3 + 1 + 1 + 1, "team, 3 creatures, record, reward, refusal")
-            for _, reason in ipairs({ "npc", "companion", "combat", "busy", "team" }) do
+            for _, reason in ipairs({ "npc", "companion", "combat", "busy", "team", "range" }) do
                 harness.truthy(addon.NpcDuelButton.RefusalText(reason) ~= "", reason)
             end
         end)
@@ -1618,6 +1662,59 @@ return {
         end)
     end,
 
+    -- the NPC duel dialogue on the stub client: the dev preview of a data entry, leave, Escape, combat, the chat line after a duel
+    ["load: NPC dialogue window opens from /ggd npcdialog, leaves by reply, Escape and combat; the line after a duel"] = function(harness)
+        withStubs(function()
+            local plainFrame = _G.CreateFrame
+            _G.CreateFrame = function()
+                local frame = plainFrame()
+                rawset(frame, "scripts", {})
+                rawset(frame, "SetScript", function(self, name, handler) self.scripts[name] = handler end)
+                return frame
+            end
+            local ok, failure = pcall(function()
+                local addon = {}
+                for _, file in ipairs(tocFiles("GuildGames.toc")) do
+                    if not file:match("^Libs/") or isMinimapLibrary(file) then assert(loadfile(file), file)("GuildGames-Dev", addon) end
+                end
+                addon.Store.Init({})
+                addon.Store.db.me = "A-R"
+                local printed = {}
+                addon.Print = function(text) printed[#printed + 1] = tostring(text) end
+                addon.Api.NpcInfo = function() return nil end
+                local View = addon.NpcDialogueView
+                -- no target, no id: the ids with own lines
+                addon.SlashCommands.npcdialog("")
+                harness.truthy(printed[#printed]:find("10181 Lady Sylvanas Windrunner", 1, true) and printed[#printed]:find("17968 Archimonde", 1, true),
+                    printed[#printed])
+                harness.equal(View.current, nil)
+                addon.SlashCommands.npcdialog("17968")
+                harness.truthy(View.widgets.frame:IsShown() and View.current.built.special, "Archimonde's own lines")
+                harness.equal(View.current.npc.classification, "worldboss")
+                harness.equal(View.current.npc.name, "Archimonde")
+                harness.equal(View.current.built.fight, addon.NpcDialogueData.NPCS[17968].fight)
+                harness.truthy(View.widgets.next:IsShown() and not View.widgets.fight:IsShown(), "page 1 of several")
+                harness.equal(View.Reply("leave"), false, "leave starts nothing")
+                harness.truthy(not View.widgets.frame:IsShown() and View.current == nil and addon.Duels.session == nil)
+                addon.SlashCommands.npcdialog("10181")
+                harness.truthy(View.current and View.current.npc.name == "Lady Sylvanas Windrunner")
+                View.widgets.frame:Hide(); View.widgets.frame.scripts.OnHide(View.widgets.frame)   -- Escape (the stub fires no OnHide)
+                harness.equal(View.current, nil, "Escape leaves")
+                addon.SlashCommands.npcdialog("6740")
+                harness.truthy(View.current and not View.current.built.special, "an id without own lines: the generic dialogue")
+                View.widgets.frame.scripts.OnEvent(View.widgets.frame, "PLAYER_REGEN_DISABLED")
+                harness.truthy(not View.widgets.frame:IsShown() and View.current == nil, "combat closes it")
+                -- after a duel: the NPC with own lines says one line, the others nothing
+                local said = addon.NpcDuelButton.SayAfter({ npc = 10181, name = "Lady Sylvanas Windrunner", level = 63, map = 0 }, true)
+                harness.truthy(said and said:find("Lady Sylvanas Windrunner says: ", 1, true), tostring(said))
+                harness.equal(printed[#printed], said)
+                harness.equal(addon.NpcDuelButton.SayAfter({ npc = 6740, name = "Innkeeper", level = 30, map = 0 }, false), nil)
+            end)
+            _G.CreateFrame = plainFrame
+            assert(ok, failure)
+        end)
+    end,
+
     -- the boss duel UI runs on the stub client: the Duel button and its tooltip, a boss duel's start and end, the trophy
     -- in the inventory and the Duels list, the trophy shelf (open, hover, close)
     ["load: boss duel UI runs: duel button, boss duel start and end, inventory trophy, Duels row, trophy shelf"] = function(harness)
@@ -1659,25 +1756,70 @@ return {
                 assert(addon.AzeCaught.Select(5300, 1794873600))
                 local thrall = NpcDuels.Clean({ npc = 4949, name = "Thrall", level = 30, hidden = true, map = 1454, classification = "worldboss",
                     display = 4527, stats = { type = 7, classBase = "SHAMAN", sex = 2 } })
-                -- the Duel button beside a gossip window: shown, the boss counted as found, its tooltip
-                local gossip = plainFrame()
-                rawset(gossip, "IsShown", function() return true end)
-                rawset(gossip, "GetWidth", function() return 384 end)
-                _G.GossipFrame = gossip
-                addon.Api.DialogNpc = function() return thrall end
+                -- the duel icon at the targeted boss: out of range greyed (not found yet), in range shown and found once
+                local target = { npc = 4949, hostile = false, dead = false, inCombat = false, inRange = false }
+                local infoReads = 0
+                addon.Api.TargetNpcFacts = function() return target end
+                addon.Api.NpcInfo = function() infoReads = infoReads + 1 return thrall end
                 addon.Api.InCombat = function() return false end
-                addon.NpcDuelButton.Update()
-                harness.equal(NpcDuels.Record(4949).f, 1, "opening the dialog counts the boss as found")
+                addon.Api.InInstance = function() return "none" end
+                addon.Api.NamePlateFor = function() return plainFrame() end
+                local DuelInvite = addon.DuelInvite
+                DuelInvite.Refresh()
+                local button = DuelInvite.widgets.button
+                harness.truthy(button:IsShown() and button.state == "grey" and button.reason == "range", "greyed out of range")
+                harness.equal(NpcDuels.Record(4949).f, 0, "not found from afar")
+                target.inRange = true
+                DuelInvite.Refresh(); DuelInvite.Refresh()
+                harness.equal(button.state, "ready")
+                harness.equal(NpcDuels.Record(4949).f, 1, "targeting the boss in range counts it found once")
+                harness.equal(infoReads, 1, "the NPC is read once while it stays targeted")
                 harness.equal(addon.CreatureLibrary.Learned()[4949].hl, 1, "its ?? level learned as a bound")
-                -- find the button through the gossip frame: the last frame made with the OnClick script of the button
+                button.scripts.OnEnter(button)
+                harness.truthy(joined(tip.lines):find("Thrall", 1, true) and joined(tip.lines):find(Text["Fights last in its own team."], 1, true),
+                    "the NPC tooltip: " .. joined(tip.lines))
+                -- attackable, or turned off: hidden
+                target.hostile = true; DuelInvite.Refresh()
+                harness.truthy(not button:IsShown(), "no icon on an attackable NPC")
+                target.hostile = nil; DuelInvite.Refresh()
+                harness.truthy(not button:IsShown(), "no icon when the client does not say")
+                target.hostile = false
+                addon.AzeCaughtOptions.SetNpcDuelIcon(false)
+                harness.truthy(not button:IsShown(), "no icon when turned off")
+                addon.AzeCaughtOptions.SetNpcDuelIcon(true)
+                harness.truthy(button:IsShown(), "back when turned on")
+                -- no NPC targeted, then the boss again: a new meeting
+                addon.Api.TargetNpcFacts = function() return {} end
+                DuelInvite.Refresh()
+                addon.Api.TargetNpcFacts = function() return target end
+                DuelInvite.Refresh()
+                harness.equal(NpcDuels.Record(4949).f, 2, "targeting it again counts a new meeting")
                 local refusal = NpcDuels.Refusal(thrall, { fighters = #addon.Duels.MyFighters(), busy = false, combat = false })
                 harness.equal(refusal, nil, "a boss duel can start: " .. tostring(refusal))
                 local lines = {}
                 for _, line in ipairs(addon.NpcDuelButton.TooltipLines(thrall, refusal)) do lines[#lines + 1] = line.text end
                 harness.truthy(joined(lines):find(Text["Fights last in its own team."], 1, true), joined(lines))
-                -- the duel: the boss fields itself last, six creatures
-                local session, reason = addon.Duels.StartNpc(thrall)
-                harness.truthy(session, "the boss duel starts: " .. tostring(reason))
+                -- the duel: a click on the icon opens the dialogue (its pages, then the replies); fight starts it, the icon
+                -- hides while it is open; the boss fields itself last
+                button.scripts.OnClick(button)
+                local Dialogue = addon.NpcDialogueView
+                harness.equal(addon.Duels.session, nil, "the click alone starts no duel")
+                harness.truthy(Dialogue.widgets.frame:IsShown() and Dialogue.current.npc.npc == 4949, "the click opens the dialogue")
+                harness.equal(Dialogue.current.page, 1)
+                local pageCount = #Dialogue.current.built.pages
+                harness.truthy(pageCount >= 2, "a boss's generic dialogue has pages")
+                harness.truthy(Dialogue.widgets.next:IsShown() and not Dialogue.widgets.fight:IsShown(), "the arrow before the last page")
+                for _ = 2, pageCount + 1 do Dialogue.Next() end
+                harness.equal(Dialogue.current.page, pageCount, "Next stops at the last page")
+                harness.truthy(not Dialogue.widgets.next:IsShown() and Dialogue.widgets.fight:IsShown() and Dialogue.widgets.leave:IsShown(),
+                    "the replies on the last page")
+                harness.truthy(Dialogue.widgets.text:GetText():find("Thrall", 1, true) or joined(Dialogue.current.built.pages):find("Thrall", 1, true),
+                    "the name is filled in")
+                harness.equal(Dialogue.Reply("fight"), true, "fight starts the duel")
+                harness.truthy(not Dialogue.widgets.frame:IsShown() and Dialogue.current == nil, "and closes the dialogue")
+                local session = addon.Duels.session
+                harness.truthy(session and session.npc and session.npc.npc == 4949, "the click starts the boss duel")
+                harness.truthy(not button:IsShown(), "no icon while the duel is open")
                 local team = NpcDuels.Team(thrall, addon.CreatureLibrary.clientLocale)
                 harness.equal(#team, 6); harness.equal(team[6].npc, 4949); harness.equal(team[6].disp, 4527)
                 -- its end: a win gives the trophy and double coins, the chat says so
@@ -2282,5 +2424,256 @@ return {
             for key in pairs(globals) do rawset(_G, key, saved[key]) end
             harness.truthy(ok, tostring(problem))
         end)
+    end,
+    -- docs/ui-rules.md: the Companion view's rows (model, hearts, four need bars and the health bar, stats, status, moves) stack without overlap
+    ["load: companion view rows do not overlap with the health bar"] = function(harness)
+        withStubs(function()
+            local addon = {}
+            for _, file in ipairs(tocFiles("GuildGames.toc")) do
+                if not file:match("^Libs/") or isMinimapLibrary(file) then assert(loadfile(file), file)("GuildGames", addon) end
+            end
+            local rows = addon.AzeCaughtPanel.CompanionRows()
+            harness.equal(#rows, 10, "model, hearts, 5 bars, stats, status, moves")
+            for index = 2, #rows do
+                harness.truthy(rows[index - 1].bottom + 2 <= rows[index].top,
+                    ("%s (to %d) touches %s (from %d)"):format(rows[index - 1].name, rows[index - 1].bottom, rows[index].name, rows[index].top))
+            end
+        end)
+    end,
+
+    ["load: wounds show in every view; fainted greys the NPC duel icon and the pick; /ggd wounds"] = function(harness)
+        withStubs(function()
+            local plainFrame = _G.CreateFrame
+            _G.CreateFrame = function()
+                local frame = plainFrame()
+                rawset(frame, "scripts", {})
+                rawset(frame, "SetScript", function(self, name, handler) self.scripts[name] = handler end)
+                rawset(frame, "GetScript", function(self, name) return self.scripts[name] end)
+                return frame
+            end
+            local tip = { lines = {} }
+            function tip.SetOwner(_, owner) tip.owner, tip.lines = owner, {} end
+            function tip.SetText(_, text) tip.lines = { tostring(text) } end
+            function tip.AddLine(_, text) tip.lines[#tip.lines + 1] = tostring(text) end
+            function tip.Show() end
+            function tip.Hide() end
+            function tip.GetOwner() return tip.owner end
+            local savedTip, savedDate = _G.GameTooltip, _G.date
+            _G.GameTooltip, _G.date = tip, os.date
+            local ok, failure = pcall(function()
+                local addon = {}
+                for _, file in ipairs(tocFiles("GuildGames.toc")) do
+                    if not file:match("^Libs/") or isMinimapLibrary(file) then assert(loadfile(file), file)("GuildGames-Dev", addon) end
+                end
+                addon.Store.Init({})
+                addon.Store.db.me = "A-R"
+                local printed = {}
+                addon.Print = function(text) printed[#printed + 1] = tostring(text) end
+                harness.truthy(pcall(addon.UI.SetMode, "full"))
+                local Text, Panel, Wounds = addon.Text, addon.AzeCaughtPanel, addon.Wounds
+                local joined = function(lines) return table.concat(lines, "\n") end
+                local entry = addon.AzeCaught.NoteFound({ npc = 5300, name = "Hippogryph", level = 60, classification = "normal",
+                    display = 3210, stats = { type = 1 } }, 1794873600)
+                entry.caught = 2
+                assert(addon.AzeCaught.Select(5300, 1794873600))
+                local roster = addon.AzeCaught.Roster()
+                local active = roster[1]
+                -- full health: no bar anywhere
+                Panel.SelectView("companion"); Panel.Refresh()
+                harness.truthy(not Panel.widgets.healthBar:IsShown(), "no health bar at full health")
+                -- the dev command wounds the first one
+                addon.SlashCommands.wounds("set 1 64")
+                harness.truthy(joined(printed):find("Health 64%", 1, true), joined(printed))
+                Panel.Refresh()
+                harness.truthy(Panel.widgets.healthBar:IsShown(), "the Companion view's Health bar")
+                harness.equal(Panel.widgets.healthBar.value:GetText(), "64%")
+                harness.equal(Panel.widgets.healthBar.tooltipText, "+25%/h")
+                Panel.ShowCompanionTooltip(tip, active)
+                harness.truthy(joined(tip.lines):find("Health 64% · +25%/h", 1, true), "the shared tooltip: " .. joined(tip.lines))
+                -- the round pet view's ring
+                addon.PetView.Show(); addon.PetView.Refresh()
+                harness.truthy(addon.PetView.widgets.healthRing:IsShown(), "the pet view's health ring")
+                -- the Abilities view's bar under the type row, its portrait tooltip
+                Panel.SelectView("abilities"); addon.AbilitiesView.Refresh()
+                harness.truthy(addon.AbilitiesView.widgets.health:IsShown(), "the Abilities view's health bar")
+                -- the collection rows: a bar under the name
+                Panel.SelectView("collection"); Panel.SelectSection("caught"); Panel.Refresh()
+                -- every companion fainted: the NPC duel icon greys, the start refuses, the pick leaves them out
+                addon.SlashCommands.wounds("set 2 0"); addon.SlashCommands.wounds("set 1 0")
+                Panel.ShowCompanionTooltip(tip, active)
+                harness.truthy(joined(tip.lines):find(Text["Fainted: heal it at an innkeeper"], 1, true), joined(tip.lines))
+                local target = { npc = 6740, hostile = false, dead = false, inCombat = false, inRange = true }
+                addon.Api.TargetNpcFacts = function() return target end
+                addon.Api.NpcInfo = function() return { npc = 6740, name = "Innkeeper", level = 30, map = 1, classification = "normal" } end
+                addon.Api.InCombat = function() return false end
+                addon.Api.InInstance = function() return "none" end
+                addon.Api.NamePlateFor = function() return plainFrame() end
+                addon.DuelInvite.Refresh()
+                local button = addon.DuelInvite.widgets.button
+                harness.truthy(button.state == "grey" and button.reason == "fainted", "greyed: " .. tostring(button.state) .. " " .. tostring(button.reason))
+                local session, reason = addon.Duels.StartNpc({ npc = 6740, name = "Innkeeper", level = 30, map = 1 })
+                harness.equal(session, nil); harness.equal(reason, "fainted")
+                harness.equal(addon.NpcDuelButton.RefusalText("fainted"), Text["Your companions need rest at an innkeeper."])
+                harness.equal(#addon.TeamDialog.DefaultPicks(6, true), 0, "no fainted companion in the start pick")
+                harness.equal(#addon.TeamDialog.DefaultPicks(6), 2, "other fights pick as before")
+                -- healed: an NPC duel starts again; its pick shows the bars, the start health goes in
+                addon.SlashCommands.wounds("set 1 50")
+                session = assert(addon.Duels.StartNpc({ npc = 6740, name = "Innkeeper", level = 30, map = 1 }))
+                local request = addon.TeamDialog.state.request
+                harness.truthy(addon.DuelPick.current and request and request.wounds, "the NPC duel pick knows about wounds")
+                harness.equal(#addon.TeamDialog.state.picks, 1, "only the healthy one is picked")
+                addon.TeamDialog.Toggle(roster[2].uid)
+                harness.equal(#addon.TeamDialog.state.picks, 1, "a fainted companion cannot be added")
+                addon.TeamDialog.Confirm()
+                harness.equal(session.startHealth.a[1], 50, "the wounded fighter's start share")
+                -- its end without a winner keeps nothing; with a winner the remaining health is kept
+                session.phase, session.winner = "ended", nil
+                addon.Events.Fire("DUEL_CHANGED", session)
+                harness.equal(Wounds.Pct(active), 50, "no winner: unchanged")
+                addon.Duels.session = nil
+                addon.SlashCommands.wounds("heal")
+                harness.equal(Wounds.Summary(addon.AzeCaught.Roster()).wounded, 0)
+                Panel.SelectView("companion"); Panel.Refresh()
+                harness.truthy(not Panel.widgets.healthBar:IsShown(), "healed: the bar goes away")
+            end)
+            _G.CreateFrame, _G.GameTooltip, _G.date = plainFrame, savedTip, savedDate
+            if not ok then error(failure, 0) end
+        end)
+    end,
+
+    -- the innkeeper's rest tab: shown at an innkeeper's dialog only, its conversation, healing and the parade
+    ["load: innkeeper tab at the dialog, its conversation, healing, the parade and its skip; /ggd innheal"] = function(harness)
+        -- the tab sits outside the dialog's right edge, touching it, clear of the close button, inside its height
+        local Layout = nil
+        withStubs(function()
+            local plainFrame = _G.CreateFrame
+            _G.CreateFrame = function()
+                local frame = plainFrame()
+                rawset(frame, "scripts", {})
+                rawset(frame, "SetScript", function(self, name, handler) self.scripts[name] = handler end)
+                rawset(frame, "GetScript", function(self, name) return self.scripts[name] end)
+                return frame
+            end
+            local timers = {}
+            _G.C_Timer.After = function(seconds, callback) timers[#timers + 1] = { seconds = seconds, callback = callback } end
+            local dialog = plainFrame()
+            rawset(dialog, "GetWidth", function() return 338 end)
+            rawset(dialog, "GetHeight", function() return 495 end)
+            local options = { { icon = 132053, gossipOptionID = 96511 }, { icon = 132052, gossipOptionID = 96513 } }
+            local savedGossip, savedInfo, savedFrame = _G.C_GossipInfo, _G.GossipFrame, rawget(_G, "GossipFrame")
+            _G.GossipFrame = dialog
+            _G.C_GossipInfo = { GetOptions = function() return options end }
+            local ok, failure = pcall(function()
+                local addon = {}
+                for _, file in ipairs(tocFiles("GuildGames.toc")) do
+                    if not file:match("^Libs/") or isMinimapLibrary(file) then assert(loadfile(file), file)("GuildGames-Dev", addon) end
+                end
+                addon.Store.Init({})
+                addon.Store.db.me = "A-R"
+                local printed = {}
+                addon.Print = function(text) printed[#printed + 1] = tostring(text) end
+                local Text, Wounds, Tab, View = addon.Text, addon.Wounds, addon.InnkeeperTab, addon.NpcDialogueView
+                Layout = Tab.Layout
+                addon.Api.NpcInfo = function(unit)
+                    if unit == "npc" then return { npc = 6741, name = "Innkeeper Norman", level = 30, map = 1 } end
+                    return nil
+                end
+                -- no companions: no tab
+                harness.equal(Tab.Update("GOSSIP_SHOW"), false, "no tab without companions")
+                local entry = addon.AzeCaught.NoteFound({ npc = 5300, name = "Hippogryph", level = 60, classification = "normal",
+                    display = 3210, stats = { type = 1 } }, 1794873600)
+                entry.caught = 2
+                assert(addon.AzeCaught.Select(5300, 1794873600))
+                -- an innkeeper's dialog: the tab; a vendor's: none; closing hides it
+                harness.equal(Tab.events.scripts.OnEvent(Tab.events, "GOSSIP_SHOW"), nil)
+                harness.truthy(Tab.widgets.tab and Tab.widgets.tab:IsShown(), "the tab at the innkeeper's dialog")
+                harness.equal(Tab.npc.npc, 6741)
+                Tab.Update("GOSSIP_CLOSED")
+                harness.truthy(not Tab.widgets.tab:IsShown() and Tab.npc == nil, "closing the dialog hides it")
+                options = { { icon = 132060, gossipOptionID = 142300 } }
+                harness.equal(Tab.Update("GOSSIP_SHOW"), false, "a vendor's dialog: no tab")
+                _G.C_GossipInfo = { GetOptions = function() error("secret") end }
+                harness.equal(Tab.Update("GOSSIP_SHOW"), false, "an API error: no tab, no error")
+                options = { { icon = 132052, gossipOptionID = 96314 } }
+                _G.C_GossipInfo = { GetOptions = function() return options end }
+                harness.equal(Tab.Update("GOSSIP_SHOW"), true)
+                -- the tooltip counts the hurt ones
+                harness.equal(Tab.TooltipText(Wounds.Summary(addon.AzeCaught.Roster())), Text["Rest your companions"] .. "\n" .. Text["All companions are well."])
+                addon.SlashCommands.wounds("set 1 40"); addon.SlashCommands.wounds("set 2 0")
+                Tab.widgets.tab.scripts.OnEnter(Tab.widgets.tab)
+                harness.truthy(Tab.widgets.tab.tooltip:find("2", 1, true) and Tab.widgets.tab.tooltip:find("1", 1, true), Tab.widgets.tab.tooltip)
+                -- a click: the innkeeper talks about the fainted one; the pages, then heal or leave
+                Tab.widgets.tab.scripts.OnClick(Tab.widgets.tab)
+                local current = View.current
+                harness.truthy(View.widgets.frame:IsShown() and current and current.npc.npc == 6741, "the click opens the dialogue")
+                for _ = 1, #current.conversation.pages do View.Next() end
+                harness.truthy(View.widgets.fight:IsShown() and View.widgets.leave:IsShown(), "two replies on the last page")
+                harness.equal(View.widgets.fight.label:GetText(), "> " .. addon.NpcDialogueData.INNKEEPER.REPLIES.heal)
+                harness.equal(View.widgets.fight.reply, "heal")
+                -- leave: nothing healed
+                View.widgets.leave.scripts.OnClick(View.widgets.leave)
+                harness.truthy(not View.widgets.frame:IsShown() and View.current == nil)
+                harness.equal(Wounds.Summary(addon.AzeCaught.Roster()).wounded, 2, "leave heals nothing")
+                -- refused during a duel
+                addon.Duels.session = { phase = "pick" }
+                harness.equal(Tab.Heal(Tab.npc), false)
+                harness.equal(printed[#printed], Text["Finish the duel first."])
+                addon.Duels.session = nil
+                -- heal: everyone whole, the chat line, the parade in the window
+                Tab.widgets.tab.scripts.OnClick(Tab.widgets.tab)
+                timers = {}
+                harness.equal(View.Reply("heal"), true, "heal heals")
+                harness.equal(Wounds.Summary(addon.AzeCaught.Roster()).wounded, 0, "every companion at full health")
+                harness.truthy(printed[#printed]:find("Innkeeper Norman", 1, true) and printed[#printed]:find("(2)", 1, true), printed[#printed])
+                current = View.current
+                harness.truthy(View.widgets.frame:IsShown() and current and current.parade, "the parade plays in the window")
+                harness.equal(#current.parade.steps, 2); harness.equal(current.step, 1)
+                harness.truthy(not View.widgets.fight:IsShown() and not View.widgets.next:IsShown(), "no replies during the parade")
+                -- the timers: get up after RISE_SECONDS, the next step after PARADE_SECONDS, then the window closes
+                harness.equal(#timers, 2)
+                harness.equal(timers[1].seconds, addon.Innkeeper.RISE_SECONDS)
+                harness.equal(timers[2].seconds, addon.Innkeeper.PARADE_SECONDS)
+                local bursts = 0
+                addon.Animate.Burst = function() bursts = bursts + 1 end   -- stub textures are the frame itself
+                timers[1].callback()
+                harness.equal(bursts, 1, "sparkles when it gets up")
+                local step = timers[2].callback; timers = {}
+                step()
+                harness.equal(View.current.step, 2, "the second companion")
+                local last = timers[2].callback; timers = {}
+                last()
+                harness.truthy(not View.widgets.frame:IsShown() and View.current == nil, "after the last one the window closes")
+                -- a skipped parade: a click on the window closes it; its old timers do nothing
+                addon.SlashCommands.innheal("wound")
+                harness.truthy(View.current and View.current.npc.npc == 6741, "/ggd innheal opens the conversation")
+                timers = {}
+                View.Reply("heal")
+                harness.truthy(View.current and View.current.parade)
+                View.widgets.frame.scripts.OnMouseDown(View.widgets.frame)
+                harness.truthy(not View.widgets.frame:IsShown() and View.current == nil, "a click skips the parade")
+                for _, timer in ipairs(timers) do timer.callback() end
+                harness.equal(View.current, nil, "old timers touch nothing")
+                -- nobody hurt: the "well" conversation with one leave reply
+                addon.SlashCommands.innheal("")
+                for _ = 1, #View.current.conversation.pages do View.Next() end
+                harness.truthy(View.widgets.fight:IsShown() and not View.widgets.leave:IsShown(), "one reply")
+                harness.equal(View.widgets.fight.reply, "leave")
+                harness.equal(View.Reply("leave"), false)
+                -- the NPC duel dialogue still works through the conversation
+                addon.SlashCommands.npcdialog("17968")
+                harness.truthy(View.current.built.special and View.widgets.next:IsShown())
+                harness.equal(View.current.conversation.replies[1].id, "fight")
+                View.Reply("leave")
+            end)
+            _G.C_GossipInfo, _G.GossipFrame = savedGossip, savedFrame
+            _G.CreateFrame = plainFrame
+            if not ok then error(failure, 0) end
+        end)
+        local layout = Layout(338, 495)
+        local tab, close = layout.tab, layout.close
+        harness.equal(tab.left, 338, "the tab touches the dialog's right edge")
+        harness.truthy(tab.right > tab.left and tab.bottom > tab.top)
+        harness.truthy(close.bottom + 2 <= tab.top, "below the close button with a gap")
+        harness.truthy(tab.bottom <= 495, "within the dialog's height")
     end,
 }

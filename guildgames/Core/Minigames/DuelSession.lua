@@ -180,7 +180,7 @@ function Session:_picking(side, action)
     for index = 1, #team do if type(team[index]) ~= "table" then return nil, "team" end end
     self.teams[side], self.counts[side] = copy(team), #team
     if self.teams.a and self.teams.b then
-        local state = addon.Duel.New(self.teams.a, self.teams.b, self.id)
+        local state = addon.Duel.New(self.teams.a, self.teams.b, self.id, self.startHealth)
         if not state then self:_finish(nil, "desync") return true end
         self.state, self.phase = state, "fighting"
     end

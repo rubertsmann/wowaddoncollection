@@ -18,6 +18,7 @@ local TEXTURES = "Interface\\AddOns\\" .. addonName .. "\\UI\\Textures\\"
 local DISC_TEXTURE, RING_TEXTURE, THIN_RING_TEXTURE = TEXTURES .. "Disc", TEXTURES .. "Ring", TEXTURES .. "RingThin"
 -- 64 arcs of Ring in an 8 x 8 grid: cell n shows n/64 of the ring, clockwise from 12 o'clock (Model.RingArc)
 local ARCS_TEXTURE, ARC_COLUMNS = TEXTURES .. "RingArcs", 8
+local THIN_ARCS_TEXTURE = TEXTURES .. "RingArcsThin"   -- the same grid of a thin ring (the health ring)
 local RING_TRACK = { 0.16, 0.16, 0.18, 0.95 }
 local OUTLINE_COLOR = { 0.95, 0.78, 0.3 }
 local FADE_SECONDS = 0.2
@@ -328,6 +329,13 @@ local function build()
     placeholder:SetScript("OnLeave", hideTooltip)
     widgets.placeholder = placeholder
 
+    -- the health ring between the portrait and the gauges: empties as the companion loses health (hidden when full)
+    local healthRing = CreateFrame("Frame", nil, frame)
+    healthRing:SetSize(layout.healthRing.size, layout.healthRing.size); at(healthRing, layout.healthRing)
+    healthRing.arc = PetView.Shape(healthRing, THIN_ARCS_TEXTURE, layout.healthRing.size, { 1, 1, 1, 1 }, "ARTWORK")
+    healthRing:Hide()
+    widgets.healthRing = healthRing
+
     -- the four gauges around the lower half
     widgets.gauges = {}
     for _, key in ipairs(Model.PET_VIEW_GAUGES) do
@@ -506,6 +514,11 @@ function PetView.Refresh()
     widgets.heart:SetShown(companion ~= nil)
     widgets.modelView.Show(companion)
     for key, gauge in pairs(widgets.gauges) do fillGauge(gauge, key, companion) end
+    local health = companion and Model.HealthView(companion)
+    widgets.healthRing:SetShown(health ~= nil and health.shown)
+    if health and health.shown then   -- fainted: the whole ring in grey
+        PetView.FillRing(widgets.healthRing, health.state == "fainted" and 1 or math.max(health.share, 0.016), health.color)
+    end
     PetView.RefreshTraining()
     if companion then
         local hearts = tonumber(companion.hearts) or 0

@@ -39,7 +39,8 @@ Items.CLASS_RANK = { normal = 1, elite = 2, rare = 3, rareelite = 3, worldboss =
 ---@field id string stable, stored in SavedVariables
 ---@field group string Items.GROUPS id
 ---@field kind "booster"|"trap"|"charm"|"care"|"arenaBuff"|"runner"|"survivor"|"battle"|"spellbook" Items.EFFECTS key
--- (battle: used from a companion duel's Items menu; its duel effect is DuelMoves.ITEMS[id]; spellbook: teaches its
+-- (battle: used from a companion duel's Items menu; its duel effect is DuelMoves.ITEMS[id]; a battle item with `wound`
+-- also works outside a duel, on the companion the Abilities view shows; spellbook: teaches its
 -- ability in the Abilities view, generated from DuelAbilities by Items.RegisterBook)
 ---@field price integer base units (whole AzeCoin)
 ---@field icon string texture path
@@ -59,6 +60,8 @@ Items.CLASS_RANK = { normal = 1, elite = 2, rare = 3, rareelite = 3, worldboss =
 ---@field fights? integer arenaBuff: fights it lasts
 ---@field run? "shield"|"start" runner: what it does to the next run
 ---@field ability? string spellbook: the DuelAbilities id it teaches
+---@field wound? "heal"|"revive" battle: outside a duel it heals a wounded companion or revives a fainted one (the
+-- share is the duel's: DuelMoves.HEALING_DRAUGHT_SHARE, DuelMoves.SMELLING_SALTS_SHARE)
 ---@field unlisted? true not in the Shop list (spellbooks: weekly task rewards and the book shop)
 
 ---@type ItemDefinition[]
@@ -109,12 +112,12 @@ Items.CATALOG = {
     { id = "swiftTonic", group = "arena", kind = "arenaBuff", stat = "spd", factor = 1.25, fights = 1, price = 25 * COIN,
       icon = "Interface\\Icons\\INV_Potion_95", name = Text["Swift Tonic"],
       effect = Text["Speed +25% for your next arena fight: it nearly always acts first."] },
-    { id = "healingDraught", group = "duel", kind = "battle", price = 20 * COIN,
+    { id = "healingDraught", group = "duel", kind = "battle", wound = "heal", price = 20 * COIN,
       icon = "Interface\\Icons\\INV_Potion_54", name = Text["Healing Draught"],
-      effect = Text["In a companion duel: heals your active companion by 35% of its health. Uses your turn."] },
-    { id = "smellingSalts", group = "duel", kind = "battle", price = 40 * COIN,
+      effect = Text["In a companion duel: heals your active companion by 35% of its health. Uses your turn. Outside a duel: heals the companion shown in the Abilities view by 35%."] },
+    { id = "smellingSalts", group = "duel", kind = "battle", wound = "revive", price = 40 * COIN,
       icon = "Interface\\Icons\\INV_Misc_Dust_02", name = Text["Smelling Salts"],
-      effect = Text["In a companion duel: a fainted companion of your team gets up with 25% of its health and waits on the bench. Uses your turn."] },
+      effect = Text["In a companion duel: a fainted companion of your team gets up with 25% of its health and waits on the bench. Uses your turn. Outside a duel: a fainted companion shown in the Abilities view gets up with 25%."] },
     { id = "dashShield", group = "games", kind = "runner", run = "shield", price = 3 * COIN,
       icon = "Interface\\Icons\\INV_Shield_06", name = Text["Dash Shield"],
       effect = Text["Your next Companion Dash run survives one hit."] },
@@ -412,7 +415,8 @@ end
 ---@field survivorRun? SurvivorRun the running Survivor run (the bomb)
 ---@field duel? boolean a companion duel applied the item's action (battle items)
 ---@field teach? { uid: string, slot: integer } spellbook: the companion and the move slot it replaces
----@field busy? boolean spellbook: a companion duel or team pick runs (no teaching)
+---@field busy? boolean spellbook, battle outside a duel: a companion duel or team pick runs (no teaching, no healing)
+---@field companion? table battle outside a duel: the companion it heals or revives
 
 -- The effect of each kind: returns true (and a result), or nil and why. The item is only removed on success.
 ---@type table<string, fun(item: ItemDefinition, context: ItemUseContext): any, any>
@@ -447,9 +451,22 @@ Items.EFFECTS = {
         if run.bombed then return nil, "used" end
         return true, addon.Survivor.Bomb(run)
     end,
-    battle = function(_, context)
-        if not context.duel then return nil, "duel" end
-        return true
+    battle = function(item, context)
+        if context.duel then return true end
+        if not context.companion then return nil, "duel" end
+        local reason = Items.WoundRefusal(item.id, context.companion, context.busy)
+        if reason then return nil, reason end
+        local Wounds, companion = addon.Wounds, context.companion
+        local before = Wounds.Pct(companion)
+        if item.wound == "heal" then
+            Wounds.Heal(companion, addon.DuelMoves.HEALING_DRAUGHT_SHARE * 100)
+        else
+            Wounds.Revive(companion, addon.DuelMoves.SMELLING_SALTS_SHARE * 100)
+        end
+        local after = Wounds.Pct(companion)
+        addon.AzeCaught.Journal("INFORMATION", "wounds.item", "an item healed a companion",
+            { uid = tostring(companion.uid), item = item.id, from = math.floor(before), to = math.floor(after) })
+        return true, { before = before, after = after, revived = item.wound == "revive" }
     end,
     spellbook = function(item, context)
         local teach = context.teach
@@ -492,6 +509,54 @@ function Items.Use(id, context)
     if inventory[id] <= 0 then inventory[id] = nil end
     addon.AzeCaught.Journal("INFORMATION", "item.use", "an item was used", { item = id, left = Items.Count(id) })
     return true, result
+end
+
+------------------------------------------------------------------ healing outside a duel
+
+-- Why battle item `id` cannot heal `companion` outside a duel now, or nil when it can: "unknown" (not a healing item),
+-- "nocompanion", "busy" (a duel or its team pick runs), "none" (not owned), "full", "fainted" (a draught: it needs
+-- salts), "notfainted" (salts on a companion that stands).
+---@param id string
+---@param companion table|nil
+---@param busy? boolean
+---@return string|nil
+function Items.WoundRefusal(id, companion, busy)
+    local item = byID[id]
+    if not (item and item.wound) then return "unknown" end
+    if type(companion) ~= "table" then return "nocompanion" end
+    if busy then return "busy" end
+    if Items.Count(id) < 1 then return "none" end
+    local pct = addon.Wounds.Pct(companion)
+    if item.wound == "heal" then
+        if pct <= 0 then return "fainted" end
+        if pct >= addon.Wounds.FULL then return "full" end
+    elseif pct > 0 then
+        return "notfainted"
+    end
+    return nil
+end
+
+-- The battle items that heal outside a duel, catalog order.
+---@return ItemDefinition[]
+function Items.WoundItems()
+    local list = {}
+    for _, item in ipairs(Items.CATALOG) do
+        if item.wound then list[#list + 1] = item end
+    end
+    return list
+end
+
+-- Uses healing item `id` on `companion` outside a duel (Items.Use: used up only when it heals). Returns true and
+-- { before, after, revived }, or nil and the refusal (Items.WoundRefusal's reasons, "readonly").
+---@param id string
+---@param companion table|nil
+---@param busy? boolean
+---@return boolean|nil
+---@return any
+function Items.UseOnCompanion(id, companion, busy)
+    if not (byID[id] and byID[id].wound) then return nil, "unknown" end
+    if type(companion) ~= "table" then return nil, "nocompanion" end
+    return Items.Use(id, { companion = companion, busy = busy, now = 0 })
 end
 
 ------------------------------------------------------------------ saved data

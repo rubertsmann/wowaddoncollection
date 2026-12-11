@@ -29,6 +29,7 @@ ModelView.ANIMATION = {
     sleep = { 71, 100, 0 },
     wake = { 4, 74, 0 },
     asleep = { 71, 100, 0 },
+    cheer = { 68, 74, 70, 0 },            -- EmoteCheer, EmoteRoar, EmoteLaugh, else standing
 }
 
 ModelView.EMOTE_SECONDS = 2.5   -- an emote plays this long, then the view goes back to its idle pose

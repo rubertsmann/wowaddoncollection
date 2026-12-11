@@ -1,9 +1,10 @@
 local addonName, addon = ...
 
--- The duel button: a small crossed-swords icon right of a targeted guild member's nameplate (or right of the target
--- frame when friendly plates are off), to invite them to a companion duel. Whether it shows, greys or hides comes from
--- DuelSession.CanInvite with the facts read here every 0.5 s while I have a target; a greyed button carries a badge
--- for the reason, the sentence is in its tooltip. After a click it shows a 30 s ring until the answer; a refusal
+-- The duel button: a small crossed-swords icon right of a targeted guild member's or NPC's nameplate (or right of the
+-- target frame when plates are off), to invite them to a companion duel or start one against the NPC. Whether it
+-- shows, greys or hides comes from DuelSession.CanInvite (players) or NpcDuels.CanChallenge (NPCs, through
+-- UI/NpcDuelButton.lua; can be turned off) with the facts read here every 0.5 s while I have a target; a greyed
+-- button carries a badge for the reason, the sentence is in its tooltip. After a click it shows a 30 s ring until the answer; a refusal
 -- leaves a badge for 3 s and one chat line.
 ---@class DuelInviteModule
 local DuelInvite = {}
@@ -25,6 +26,8 @@ DuelInvite.BADGES = {
     range = { path = "Interface\\Icons\\Ability_Rogue_Sprint" },
     version = { path = "Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew", color = { 1, 0.25, 0.2 } },
     companions = { path = "Interface\\Icons\\INV_Box_PetCarrier_01" },
+    companion = { path = "Interface\\Icons\\INV_Box_PetCarrier_01" },
+    team = { path = "Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew", color = { 1, 0.82, 0.2 } },
     declined = { path = "Interface\\RaidFrame\\ReadyCheck-NotReady" },
     busy = { path = "Interface\\RaidFrame\\ReadyCheck-NotReady" },
     expired = { path = "Interface\\RaidFrame\\ReadyCheck-Waiting" },
@@ -58,7 +61,14 @@ local function paintBadge(texture, badge)
 end
 
 local function showTooltip(button)
-    if not GameTooltip or not button.targetName then return end
+    if not GameTooltip then return end
+    if button.npc then
+        GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+        addon.NpcDuelButton.FillTooltip(button.npc, button.reason)
+        GameTooltip:Show()
+        return
+    end
+    if not button.targetName then return end
     GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
     GameTooltip:SetText(Format(Text["Challenge {name} to a companion duel"], { name = addon.Utility.Escape(button.targetName) }))
     local lines = {
@@ -148,10 +158,39 @@ local function anchor(button)
     return ok
 end
 
+-- The NPC path: shows, greys or hides the button for a targeted NPC (NpcDuels.CanChallenge). False when my target is
+-- no NPC (the player path decides then).
+---@param button table
+---@return boolean
+local function refreshNpc(button)
+    local NpcDuelButton = addon.NpcDuelButton
+    local facts = NpcDuelButton.Facts()
+    if not facts.npc then
+        NpcDuelButton.Forget()
+        button.npc = nil
+        return false
+    end
+    local state, reason = addon.NpcDuels.CanChallenge(facts)
+    local npc = state ~= "hidden" and NpcDuelButton.Target(facts.npc, reason) or nil
+    button.npc, button.targetName, button.pendingShown = npc, nil, false
+    if not npc or not anchor(button) then
+        button:Hide()
+        return true
+    end
+    button.reason, button.state = reason, state
+    local badge = state == "grey" and DuelInvite.BADGES[reason]
+    if badge then paintBadge(widgets.badge, badge); widgets.badge:Show() else widgets.badge:Hide() end
+    widgets.icon:SetDesaturated(state == "grey")
+    widgets.icon:SetAlpha(state == "grey" and 0.6 or 1)
+    button:Show()
+    return true
+end
+
 -- Shows, greys or hides the button for my current target.
 function DuelInvite.Refresh()
     if not addon.db then return end
     local button = build()
+    if refreshNpc(button) then return end
     local facts, name = DuelInvite.Facts()
     local pending = DuelInvite.pending
     local pendingHere = pending ~= nil and name == pending.name and addon.Duels.Busy()
@@ -180,6 +219,10 @@ end
 -- Click: invites the target when the button is ready.
 ---@param button table
 function DuelInvite.Click(button)
+    if button.npc then
+        if button.state == "ready" then addon.NpcDialogueView.Open(button.npc) end
+        return
+    end
     if button.state ~= "ready" or not button.targetName then return end
     local session, reason = addon.Duels.Invite(button.targetName, addon.Duels.LocalSeat())
     if not session then

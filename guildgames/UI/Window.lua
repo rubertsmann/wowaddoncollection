@@ -84,6 +84,10 @@ local ICON_BUTTON = {
     start = { texture = "Interface\\Icons\\Ability_Warrior_Charge", color = { 1, 0.82, 0.25 }, crop = true },
     giveup = { texture = "Interface\\RaidFrame\\ReadyCheck-NotReady", color = { 0.95, 0.3, 0.25 } },
     cashout = { texture = "Interface\\Icons\\INV_Misc_Coin_02", color = { 1, 0.82, 0.2 }, crop = true },
+    -- the next page of the NPC duel dialogue
+    nextpage = { texture = "Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up", color = { 0.9, 0.9, 0.9 } },
+    -- the innkeeper's rest tab at its dialog
+    rest = { texture = "Interface\\Icons\\Spell_Holy_Heal", color = { 0.3, 0.85, 0.3 }, crop = true },
     -- the Collection's trophy shelf (boss trophies)
     trophy = { texture = addon.NpcDuels.TROPHY_ICON, color = { 1, 0.82, 0.2 }, crop = true },
     -- dev build tools: add a debug thing / make a timer run out / the fake arena events
@@ -221,10 +225,42 @@ local function fitText(fontString, text, minimumScale)
     end
 end
 
+-- A thin health bar (dark track, a fill coloured by Model.HealthView, marks at the yellow and red thresholds). Hidden
+-- at full health. The caller sizes and anchors it; bar:SetHealth(view) fills it from a Model.HealthView.
+---@param parent table
+---@param height? number default 4
+---@return table bar
+local function createHealthBar(parent, height)
+    local bar = CreateFrame("Frame", nil, parent)
+    bar:SetHeight(height or 4)
+    bar.track = bar:CreateTexture(nil, "BACKGROUND"); bar.track:SetAllPoints(); bar.track:SetColorTexture(0, 0, 0, 0.6)
+    bar.fill = bar:CreateTexture(nil, "ARTWORK")
+    bar.fill:SetPoint("TOPLEFT"); bar.fill:SetPoint("BOTTOMLEFT")
+    bar.marks = {}
+    for index, level in ipairs({ addon.Wounds.LOW, addon.Wounds.HEALTHY }) do
+        local mark = bar:CreateTexture(nil, "OVERLAY"); mark:SetWidth(1); mark:SetColorTexture(1, 1, 1, 0.5)
+        mark:SetPoint("TOP"); mark:SetPoint("BOTTOM"); mark.level = level
+        bar.marks[index] = mark
+    end
+    function bar:SetHealth(view)
+        self:SetShown(view ~= nil and view.shown)
+        if not (view and view.shown) then return end
+        local width = self:GetWidth() or 0
+        self.fill:SetColorTexture(view.color[1], view.color[2], view.color[3], 0.95)
+        self.fill:SetWidth(math.max(1, width * view.share)); self.fill:SetShown(view.share > 0)
+        for _, mark in ipairs(self.marks) do
+            mark:ClearAllPoints(); mark:SetPoint("TOP", self, "TOPLEFT", width * mark.level / 100, 0)
+            mark:SetPoint("BOTTOM", self, "BOTTOMLEFT", width * mark.level / 100, 0)
+        end
+    end
+    bar:Hide()
+    return bar
+end
+
 -- The widget helpers the UI files use: LibGuildSync's lists and texts plus the flat buttons and boxes above. TimeAgo
 -- uses this addon's texts (Text["just now"], Text["{n}m ago"], Text["{n}h ago"], Text["{n}d ago"]).
 UI.Widgets = { ROW_HEIGHT = Widgets.ROW_HEIGHT, FitText = fitText, CreateButton = createFlatButton, MakePrimary = makePrimary, CreateIconButton = createIconButton,
-    CreateEditBox = createFlatEditBox, CreateFontString = Widgets.CreateFontString,
+    CreateEditBox = createFlatEditBox, CreateFontString = Widgets.CreateFontString, CreateHealthBar = createHealthBar,
     CreateScrollList = Widgets.CreateScrollList, CreateSelectableRow = Widgets.CreateSelectableRow,
     TimeAgo = function(timestamp) return Widgets.TimeAgo(timestamp, Text) end }
 

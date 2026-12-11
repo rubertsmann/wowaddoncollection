@@ -192,15 +192,52 @@ end
 -- Why I cannot duel `npc` now, or nil: "npc" (not an NPC), "companion" (no companion fights), "busy" (a duel, a pick
 -- or a game run), "combat", "team" (no library creature for its team).
 ---@param npc DialogNpc|nil
----@param context { fighters: integer, busy: boolean, combat: boolean }
+---@param context { fighters: integer, ready?: integer, busy: boolean, combat: boolean }
 ---@return string|nil
 function NpcDuels.Refusal(npc, context)
     if not npc then return "npc" end
     if (context.fighters or 0) < 1 then return "companion" end
+    if context.ready and context.ready < 1 then return "fainted" end
     if context.combat then return "combat" end
     if context.busy then return "busy" end
     if #addon.CreatureLibrary.Pool() == 0 then return "team" end
     return nil
+end
+
+---@class NpcChallengeFacts
+---@field npc? integer the target's NPC id (nil: no NPC targeted)
+---@field shown? boolean the NPC duel icon is turned on
+---@field hostile? boolean I can attack it (nil: unknown)
+---@field dead? boolean
+---@field inInstance? boolean
+---@field duelOpen? boolean a duel of mine is open
+---@field meInCombat? boolean
+---@field targetInCombat? boolean
+---@field inRange? boolean nil when unknown (not read in combat)
+---@field fighters? integer my companions that can fight
+---@field ready? integer of them, the ones not fainted (nil: all)
+---@field busy? boolean a duel or a game is running
+---@field poolEmpty? boolean no creatures for a team in this version
+
+-- Whether the duel icon at a targeted NPC hides, greys (with a reason) or is ready, like DuelSession.CanInvite for
+-- players. Only NPCs I cannot attack: an unknown answer hides it too.
+---@param facts NpcChallengeFacts
+---@return "hidden"|"grey"|"ready" state
+---@return string|nil reason
+function NpcDuels.CanChallenge(facts)
+    if not facts.npc then return "hidden", "npc" end
+    if not facts.shown then return "hidden", "off" end
+    if facts.hostile ~= false then return "hidden", "hostile" end
+    if facts.dead then return "hidden", "dead" end
+    if facts.inInstance then return "hidden", "instance" end
+    if facts.duelOpen then return "hidden", "open" end
+    if facts.meInCombat or facts.targetInCombat then return "grey", "combat" end
+    if not facts.inRange then return "grey", "range" end
+    if (facts.fighters or 0) < 1 then return "grey", "companion" end
+    if facts.ready and facts.ready < 1 then return "grey", "fainted" end
+    if facts.busy then return "grey", "busy" end
+    if facts.poolEmpty then return "grey", "team" end
+    return "ready"
 end
 
 ------------------------------------------------------------------ records and rewards

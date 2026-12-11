@@ -679,15 +679,79 @@ function Model.GaugeColor(zone)
     return Model.GAUGE_ZONE_COLOR[zone] or Model.GAUGE_ZONE_COLOR.never
 end
 
+---@class HealthView
+---@field pct number 0..100
+---@field share number 0..1
+---@field state WoundState
+---@field shown boolean false at full health (no bar anywhere then)
+---@field color number[]
+---@field valueText string "64%"
+---@field stateText string "+25%/h", "paused: a need is low", "fainted: needs healing" or "" at full health
+---@field line string the tooltip line: "Health 64% · +25%/h"
+
+Model.FAINTED_BADGE = "|TInterface\\RaidFrame\\ReadyCheck-NotReady:12:12|t"   -- before a fainted companion's name
+-- health is always green, whatever the share; only a fainted companion turns grey
+Model.HEALTH_COLOR = { good = { 0.3, 0.85, 0.3 }, fainted = { 0.5, 0.5, 0.5 } }
+
+-- The health of a companion for every view that shows it (bars, ring, rows, tooltip): its share, state, colour and texts.
+---@param companion table|nil
+---@param now? number the active clock (default: AzeCaught's)
+---@return HealthView
+function Model.HealthView(companion, now)
+    local Wounds, Text, Format = addon.Wounds, addon.Text, addon.Locale.Format
+    local pct = Wounds.Pct(companion, now)
+    local state = Wounds.State(companion, now)
+    local color = state == "fainted" and Model.HEALTH_COLOR.fainted or Model.HEALTH_COLOR.good
+    local shown = math.floor(pct + 0.5)
+    if pct > 0 and shown < 1 then shown = 1 elseif pct < Wounds.FULL and shown >= Wounds.FULL then shown = Wounds.FULL - 1 end
+    local valueText = shown .. "%"
+    local stateText = ""
+    if state == "recovering" then stateText = Format(Text["+{n}%/h"], { n = Wounds.REGEN_PER_HOUR })
+    elseif state == "paused" then stateText = Text["paused: a need is low"]
+    elseif state == "fainted" then stateText = Text["fainted: needs healing"] end
+    local line = state == "fainted" and Text["Fainted: heal it at an innkeeper"]
+        or Format(Text["Health {value}"], { value = valueText }) .. (stateText ~= "" and (" · " .. stateText) or "")
+    return { pct = pct, share = pct / 100, state = state, shown = state ~= "full", color = color, valueText = valueText,
+        stateText = stateText, line = line }
+end
+
+-- One piece of a bar drawn as text: a `width` x `height` block in `color` (r, g, b 0-255); "" when narrower than 1.
+---@param width integer
+---@param height integer
+---@param color integer[]
+---@return string
+function Model.BarPiece(width, height, color)
+    if width < 1 then return "" end
+    return ("|TInterface\\Buttons\\WHITE8X8:%d:%d:0:0:8:8:0:8:0:8:%d:%d:%d|t"):format(height, width, color[1], color[2], color[3])
+end
+
+-- A health bar as text (the coloured fill and the dark rest), for tooltips and font strings.
+---@param view HealthView
+---@param width? number default 120
+---@param height? number default 6
+---@return string
+function Model.HealthBarMarkup(view, width, height)
+    width, height = width or 120, height or 6
+    local filled = math.floor(width * math.max(0, math.min(1, view.share)) + 0.5)
+    local color = { math.floor(view.color[1] * 255 + 0.5), math.floor(view.color[2] * 255 + 0.5), math.floor(view.color[3] * 255 + 0.5) }
+    return Model.BarPiece(filled, height, color) .. Model.BarPiece(width - filled, height, { 40, 40, 40 })
+end
+
+-- How much wider than the pet circle the health ring is (RingArcsThin: about 4 px thick at this size, outside the
+-- portrait's 2 px outline).
+Model.PET_HEALTH_RING_EXTRA = 17
+
 -- Where everything of the pet view sits, as offsets from the frame's top-left corner (x right, y down is negative).
 -- The pet is the circle in the middle; the four gauges sit around its lower half (left, lower left, lower right,
 -- right); the switch icon is in the top-left corner and the heart in the top-right one.
 ---@param petSize number diameter of the pet circle
 ---@param gaugeSize number diameter of a gauge
 ---@param cornerSize number size of the switch icon and the heart
----@return { width: number, height: number, pet: { x: number, y: number }, gauges: table<string, { x: number, y: number }>, switch: { x: number, y: number }, heart: { x: number, y: number } }
+---@return { width: number, height: number, pet: { x: number, y: number }, gauges: table<string, { x: number, y: number }>, switch: { x: number, y: number }, heart: { x: number, y: number }, healthRing: { x: number, y: number, size: number } }
 function Model.PetViewLayout(petSize, gaugeSize, cornerSize)
-    local orbit = petSize / 2 + gaugeSize / 2 + 5
+    -- the health ring sits between the portrait's gold outline and the gauges
+    local ringSize = petSize + Model.PET_HEALTH_RING_EXTRA
+    local orbit = ringSize / 2 + gaugeSize / 2 + 2
     local angles = { feed = 270, water = 215, pet = 145, sleep = 90 }   -- degrees clockwise from 12 o'clock
     local margin = 2
     local half = math.max(orbit + gaugeSize / 2, petSize / 2) + margin
@@ -705,6 +769,7 @@ function Model.PetViewLayout(petSize, gaugeSize, cornerSize)
     layout.switch = { x = margin + cornerSize / 2, y = -(margin + cornerSize / 2) }
     layout.heart = { x = width - margin - cornerSize / 2, y = -(margin + cornerSize / 2) }
     layout.train = { x = centerX, y = centerY - orbit }
+    layout.healthRing = { x = centerX, y = centerY, size = ringSize }
     return layout
 end
 

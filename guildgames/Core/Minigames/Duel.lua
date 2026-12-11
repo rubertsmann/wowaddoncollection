@@ -107,25 +107,32 @@ function Duel.Duelist(fighter)
 end
 
 ---@param team table[]
+---@param shares? table<integer, number> start health shares (percent) by team index; absent: full
 ---@return DuelSide|nil
-local function newSide(team)
+local function newSide(team, shares)
     if type(team) ~= "table" or #team < 1 or #team > Duel.TEAM_LIMIT then return nil end
     local side = { team = {}, active = 1, items = 0 }
     for index = 1, #team do
         if type(team[index]) ~= "table" then return nil end
-        side.team[index] = Duel.Duelist(team[index])
+        local duelist = Duel.Duelist(team[index])
+        local share = type(shares) == "table" and tonumber(shares[index])
+        if share then duelist.hp = math.max(1, addon.Wounds.StartHealth(share, duelist.mhp)) end
+        side.team[index] = duelist
     end
     return side
 end
 
--- A new duel: `teamA` is the inviter's (fighter snapshots in fighting order), `id` the fight id.
+-- A new duel: `teamA` is the inviter's (fighter snapshots in fighting order), `id` the fight id. `startHealth` (NPC
+-- duels only, never sent) starts wounded duelists below full: { a = { [index] = percent }, b = ... }.
 ---@param teamA table[]
 ---@param teamB table[]
 ---@param id string
+---@param startHealth? { a?: table<integer, number>, b?: table<integer, number> }
 ---@return DuelState|nil
 ---@return string|nil reason
-function Duel.New(teamA, teamB, id)
-    local sideA, sideB = newSide(teamA), newSide(teamB)
+function Duel.New(teamA, teamB, id, startHealth)
+    startHealth = type(startHealth) == "table" and startHealth or {}
+    local sideA, sideB = newSide(teamA, startHealth.a), newSide(teamB, startHealth.b)
     if not (sideA and sideB) then return nil, "team" end
     local speedA, speedB = sideA.team[1].f.spd or 0, sideB.team[1].f.spd or 0
     return { seed = Duel.Seed(id), turn = 1, side = speedB > speedA and "b" or "a", phase = "turn", replace = {},

@@ -36,6 +36,7 @@ Core\Data\Boards.lua
 Core\Data\Circle.lua
 Core\Data\Challenges.lua
 Core\Minigames\AzeCaught.lua
+Core\Minigames\Wounds.lua
 Core\Minigames\Items.lua
 Core\Minigames\Arena.lua
 Core\Minigames\DuelMoves.lua
@@ -45,6 +46,9 @@ Core\Data\CreatureData.lua
 Core\Minigames\CreatureLibrary.lua
 Core\Minigames\CreatureCollect.lua
 Core\Minigames\NpcDuels.lua
+Core\Data\NpcDialogueData.lua
+Core\Minigames\NpcDialogue.lua
+Core\Minigames\Innkeeper.lua
 Core\Minigames\Duel.lua
 Core\Minigames\DuelBot.lua
 Core\Minigames\DuelSession.lua
@@ -84,6 +88,8 @@ UI\DuelPrompt.lua
 UI\DuelPick.lua
 UI\DuelView.lua
 UI\NpcDuelButton.lua
+UI\NpcDialogueView.lua
+UI\InnkeeperTab.lua
 UI\DevProbe.lua
 UI\ChallengeDev.lua
 UI\DuelDev.lua

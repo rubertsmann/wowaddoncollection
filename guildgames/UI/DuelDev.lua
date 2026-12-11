@@ -364,7 +364,7 @@ function commands.icons()
     for kind, path in pairs(addon.DuelView.STATUS_ICONS) do check("status " .. kind, path) end
     for kind, path in pairs(addon.AbilitiesView.ICONS) do check("abilities " .. kind, path) end
     for _, key in ipairs({ "STAR_ICON", "CLOCK_ICON", "SOLD_ICON", "FIT_ICON" }) do check("book shop " .. key, addon.BookShopView[key]) end
-    check("npc duel button", addon.NpcDuelButton.ICON)
+    check("npc duel icon", addon.DuelInvite.ICON)
     say(("%d icons checked, %d missing%s"):format(checked, #missing, #missing > 0 and (": " .. table.concat(missing, ", ")) or ""))
 end
 
@@ -606,6 +606,30 @@ addon.SlashCommands.creatures = function(arguments)
     end
 end
 
+-- /ggd npcdialog [<npc id>]  opens the NPC duel dialogue of an NPC from Core/Data/NpcDialogueData.lua (or any npc id:
+--   its generic dialogue) without the NPC nearby; no id: my target's, else the list of ids with own lines
+addon.SlashCommands.npcdialog = function(arguments)
+    addon.Log.Protected("duelDev.npcdialog", "the NPC dialogue dev command failed", function()
+        local NpcDialogue = addon.NpcDialogue
+        local npcID = tonumber(tostring(arguments or ""):match("^%s*(%d+)"))
+        local npc
+        if npcID then
+            local entry = NpcDialogue.Entry(npcID)
+            npc = addon.NpcDuels.Clean({ npc = npcID, level = 60, map = 0, name = entry and entry.name or ("NPC " .. npcID),
+                classification = entry and entry.class or nil })
+        else
+            npc = addon.Api.NpcInfo("target")
+        end
+        if not npc then
+            local listed = {}
+            for _, id in ipairs(NpcDialogue.SpecialIds()) do listed[#listed + 1] = ("%d %s"):format(id, tostring(NpcDialogue.Entry(id).name or "?")) end
+            addon.Print("npcdialog: target an NPC or /ggd npcdialog <npc id>; own lines: " .. table.concat(listed, ", "))
+            return
+        end
+        addon.NpcDialogueView.Open(npc)
+    end)
+end
+
 -- /ggd npcduel [<npc id> <level> [map] [classification]]  shows the tier, fight level, boss slot and team of the dialog NPC,
 --   the target or the given NPC and starts a duel against it (the target works without a dialog window: for testing far
 --   from vendors; a classification such as worldboss tries the tiers)
@@ -617,16 +641,7 @@ addon.SlashCommands.npcduel = function(arguments)
             npc = addon.NpcDuels.Clean({ npc = tonumber(npcID), level = tonumber(level), map = tonumber(map) or 0, name = "NPC " .. npcID,
                 classification = class ~= "" and class or nil })
         else
-            npc = addon.Api.DialogNpc()
-            if not npc then
-                local snapshot = addon.Api.UnitSnapshot("target")
-                local mapApi = rawget(_G, "C_Map")
-                local okMap, mapID = false, nil
-                if mapApi and mapApi.GetBestMapForUnit then okMap, mapID = pcall(mapApi.GetBestMapForUnit, "player") end
-                npc = snapshot and snapshot.npc and addon.NpcDuels.Clean({ npc = snapshot.npc, name = snapshot.name, level = snapshot.level,
-                    hidden = snapshot.hiddenLevel, classification = snapshot.classification, map = okMap and mapID or 0,
-                    display = addon.Catcher.CaptureDisplay("target"), stats = addon.Api.UnitStats("target") })
-            end
+            npc = addon.Api.NpcInfo("npc") or addon.Api.NpcInfo("target")
         end
         if not npc then addon.Print("npcduel: open an NPC dialog, target an NPC, or /ggd npcduel <npc id> <level> [map]") return end
         local names = {}
@@ -642,5 +657,148 @@ addon.SlashCommands.npcduel = function(arguments)
         addon.Print("npcduel: team: " .. table.concat(names, "; "))
         local session, reason = addon.Duels.StartNpc(npc)
         if not session then addon.Print("npcduel: not started: " .. tostring(reason)) end
+    end)
+end
+
+-- /ggd innprobe [label]  what this client tells an addon about an NPC dialog, to find out whether an innkeeper (the
+--   hearthstone NPC) can be recognised: the dialog options with every field, the old option list, the NPC's tooltip
+--   lines, resting and the home inn, and how the dialog frame is built. With a dialog open it reads at once; else it
+--   waits for the next dialog (or a vendor window that opens without one). Each line goes to chat and to the journal
+--   ("innprobe"), which /reload writes to the saved variables. The label (inn, fm, vendor, inn2) marks the NPC.
+local innProbeFrame, innProbeLabel
+
+local function probeValue(value, depth)
+    if type(value) ~= "table" then return tostring(value) end
+    if (depth or 0) >= 2 then return "{...}" end
+    local keys = {}
+    for key in pairs(value) do keys[#keys + 1] = key end
+    table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+    local parts = {}
+    for _, key in ipairs(keys) do
+        local inner = value[key]
+        if type(inner) == "table" and inner.GetObjectType then inner = "<" .. tostring(inner:GetObjectType()) .. ">" end
+        parts[#parts + 1] = tostring(key) .. "=" .. (type(inner) == "string" and inner or probeValue(inner, (depth or 0) + 1))
+    end
+    return "{" .. table.concat(parts, ", ") .. "}"
+end
+
+local function runInnProbe(trigger)
+    local label = innProbeLabel or "npc"
+    local function say(text)
+        addon.Print("innprobe " .. label .. ": " .. text)
+        addon.AzeCaught.Journal("INFORMATION", "innprobe", label .. ": " .. text, {})
+    end
+    local gossip, tooltips = rawget(_G, "C_GossipInfo"), rawget(_G, "C_TooltipInfo")
+    say(("trigger %s; C_GossipInfo %s, GetGossipOptions %s, C_TooltipInfo %s, GetBindLocation %s, IsResting %s"):format(trigger,
+        tostring(gossip ~= nil), tostring(rawget(_G, "GetGossipOptions") ~= nil), tostring(tooltips ~= nil),
+        tostring(rawget(_G, "GetBindLocation") ~= nil), tostring(rawget(_G, "IsResting") ~= nil)))
+    local guid = rawget(_G, "UnitGUID") and UnitGUID("npc")
+    say(("npc id %s, guid %s, name %s"):format(tostring(addon.Api.NpcID("npc")), tostring(guid),
+        tostring(rawget(_G, "UnitName") and UnitName("npc"))))
+    if gossip and gossip.GetOptions then
+        local ok, options = pcall(gossip.GetOptions)
+        if not ok then say("GetOptions error " .. tostring(options))
+        else
+            say("options: " .. tostring(type(options) == "table" and #options or options))
+            for index, option in ipairs(type(options) == "table" and options or {}) do say(("option %d: %s"):format(index, probeValue(option))) end
+        end
+        for _, name in ipairs({ "GetNumOptions", "GetText", "GetNumAvailableQuests", "GetNumActiveQuests" }) do
+            if gossip[name] then local okCall, result = pcall(gossip[name]) say(name .. ": " .. (okCall and probeValue(result) or "error")) end
+        end
+    end
+    local legacy = rawget(_G, "GetGossipOptions")
+    if legacy then say("GetGossipOptions: " .. probeValue({ pcall(legacy) })) end
+    if tooltips and tooltips.GetUnit then
+        local ok, data = pcall(tooltips.GetUnit, "npc")
+        local lines = {}
+        for index, line in ipairs(ok and type(data) == "table" and data.lines or {}) do lines[#lines + 1] = index .. " " .. tostring(line.leftText) end
+        say("tooltip: " .. (ok and table.concat(lines, " | ") or "error"))
+    end
+    say(("resting %s, home %s"):format(tostring(rawget(_G, "IsResting") and IsResting()), tostring(rawget(_G, "GetBindLocation") and GetBindLocation())))
+    local frame = rawget(_G, "GossipFrame")
+    if frame then
+        local children = {}
+        for key, child in pairs(frame) do
+            if type(child) == "table" and child.GetObjectType then children[#children + 1] = tostring(key) .. ":" .. child:GetObjectType() end
+        end
+        table.sort(children)
+        say(("GossipFrame shown %s, %dx%d; children %s"):format(tostring(frame:IsShown()), frame:GetWidth(), frame:GetHeight(), table.concat(children, ", ")))
+        local panel = frame.GreetingPanel
+        if panel then
+            local parts = {}
+            for key, child in pairs(panel) do
+                if type(child) == "table" and child.GetObjectType then parts[#parts + 1] = tostring(key) .. ":" .. child:GetObjectType() end
+            end
+            table.sort(parts)
+            say("GreetingPanel children " .. table.concat(parts, ", "))
+        end
+    else
+        say("GossipFrame: absent")
+    end
+    innProbeLabel = nil
+end
+
+addon.SlashCommands.innprobe = function(arguments)
+    addon.Log.Protected("duelDev.innprobe", "the innkeeper probe failed", function()
+        local label = tostring(arguments or ""):match("^%s*(%S+)")
+        innProbeLabel = label or "npc"
+        local frame = rawget(_G, "GossipFrame")
+        if frame and frame:IsShown() then runInnProbe("open dialog") return end
+        if not innProbeFrame then
+            innProbeFrame = CreateFrame("Frame")
+            innProbeFrame:SetScript("OnEvent", function(_, event)
+                if not innProbeLabel then return end
+                addon.Log.Protected("duelDev.innprobe", "the innkeeper probe failed", runInnProbe, event)
+            end)
+            innProbeFrame:RegisterEvent("GOSSIP_SHOW")
+            innProbeFrame:RegisterEvent("MERCHANT_SHOW")
+        end
+        addon.Print(("innprobe %s: talk to the NPC; the probe runs when its window opens"):format(innProbeLabel))
+    end)
+end
+
+-- /ggd wounds [set <n> <pct> | random | heal]: lists the roster's health; sets companion n (roster order) to pct,
+-- gives everyone a random share (one fainted), or heals everyone, to try every view without fighting.
+---@param arguments string|nil
+---@return string[] lines
+function addon.DevWounds(arguments)
+    local Wounds, AzeCaught = addon.Wounds, addon.AzeCaught
+    local words = {}
+    for word in tostring(arguments or ""):gmatch("%S+") do words[#words + 1] = word:lower() end
+    local roster = AzeCaught.Roster()
+    local lines = {}
+    if words[1] == "set" then
+        local index, pct = tonumber(words[2]), tonumber(words[3])
+        local companion = index and roster[index]
+        if not (companion and pct and pct >= 0 and pct <= 100) then return { "usage: /ggd wounds set <n> <0-100>" } end
+        Wounds.Set(companion, pct)
+    elseif words[1] == "random" then
+        for index, companion in ipairs(roster) do Wounds.Set(companion, index == #roster and 0 or math.random(5, 95)) end
+    elseif words[1] == "heal" then
+        Wounds.HealAll(roster)
+    elseif words[1] then
+        return { "usage: /ggd wounds [set <n> <pct> | random | heal]" }
+    end
+    for index, companion in ipairs(roster) do
+        lines[#lines + 1] = ("%d. %s: %s"):format(index, AzeCaught.ShownName(companion), addon.Model.HealthView(companion).line)
+    end
+    if #lines == 0 then lines[1] = "no companions" end
+    if words[1] then addon.Events.Fire("CAUGHT_CHANGED") end
+    return lines
+end
+
+addon.SlashCommands.wounds = function(arguments)
+    addon.Log.Protected("duelDev.wounds", "the wounds command failed", function()
+        for _, line in ipairs(addon.DevWounds(arguments)) do addon.Print("wounds: " .. line) end
+    end)
+end
+
+-- /ggd innheal [wound]: the innkeeper's conversation without an innkeeper (the target's, else a stand-in one);
+-- "wound" first gives every companion a random wound (one fainted), so healing and the parade can be tried.
+addon.SlashCommands.innheal = function(arguments)
+    addon.Log.Protected("duelDev.innheal", "the innkeeper dev command failed", function()
+        if tostring(arguments or ""):lower():match("^%s*wound") then addon.DevWounds("random") end
+        local npc = addon.Api.NpcInfo("target") or { npc = 6741, name = "Innkeeper" }
+        addon.InnkeeperTab.Open(npc)
     end)
 end

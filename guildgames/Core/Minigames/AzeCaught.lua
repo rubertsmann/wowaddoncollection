@@ -1411,10 +1411,12 @@ function AzeCaught.Select(id, now)
     end
     local trainingCancelled = addon.Arena.CancelTraining() and true or nil
     if previous then
+        addon.Wounds.Settle(previous, caught.activeSeconds)
         previous.restAt = caught.activeSeconds
         AzeCaught.Journal("INFORMATION", "companion.switch", "the old companion rests", AzeCaught.Describe(previous))
     end
     -- frozen while resting: the time-based fields move on by the resting time
+    addon.Wounds.Settle(companion, caught.activeSeconds)   -- recovered while resting, by its frozen needs
     if companion.restAt then
         local rested = math.max(0, caught.activeSeconds - companion.restAt)
         companion.since = (companion.since or 0) + rested
@@ -1588,6 +1590,7 @@ function AzeCaught.Tick(elapsedSeconds, now)
     caught.activeSeconds = caught.activeSeconds + elapsedSeconds
     local companion = caught.active
     if not companion then return result end
+    addon.Wounds.Settle(companion, caught.activeSeconds)   -- the recovery of this tick, by the needs before it
     local heartsBefore = companion.hearts
     if decayNeedsAndSleep(companion, elapsedSeconds, now) then result.changed = true end
     local anyCritical, anyZoneChanged = updateZones(companion)
@@ -1865,6 +1868,7 @@ local function sanitizeCompanion(companion, collection)
     end
     if addon.Utility.IsFinite(companion.streakAt) and companion.streakAt >= 0 then clean.streakAt = companion.streakAt end
     if addon.Utility.IsFinite(companion.restAt) and companion.restAt >= 0 then clean.restAt = companion.restAt end
+    addon.Wounds.CleanInto(companion, clean)
     if companion.ar ~= nil then clean.ar = addon.Arena.CleanProgress(companion.ar) end
     -- its 4 duel moves (absent: the base moves); a move its type may not know or a repeat becomes a base move
     if companion.mv ~= nil then

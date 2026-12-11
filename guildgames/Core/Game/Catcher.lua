@@ -1829,6 +1829,13 @@ end
 -- /gg caught icon [on|off|x <n>|y <n>|size <n>|reset]
 function commands.icon(arguments) addon.AzeCaughtOptions.Command(arguments) end
 
+-- /gg caught duelicon [on|off]  the duel icon at a targeted NPC (no word: toggles)
+function commands.duelicon(arguments)
+    local word = (arguments or ""):lower():match("^%s*(%a*)")
+    addon.AzeCaughtOptions.SetNpcDuelIcon(word == "on" and true or word == "off" and false or nil)
+    addon.Print(addon.Duels.Settings().npcIcon and Text["NPC duel icon: on"] or Text["NPC duel icon: off"])
+end
+
 -- /gg catch [mouseover|focus]: the throw for macros (/target X then /gg catch)
 addon.SlashCommands.catch = function(arguments)
     local unit = ((arguments or ""):match("^%s*(%S*)") or ""):lower()

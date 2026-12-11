@@ -93,7 +93,7 @@ function DuelPick.Open(session, side)
     DuelPick.current = { session = session, side = side }
     host:Show()
     local opened = addon.TeamDialog.Open({
-        mode = "duel", host = host, slots = addon.Duel.TEAM_LIMIT, minimum = 1, stayOpen = true,
+        mode = "duel", host = host, slots = addon.Duel.TEAM_LIMIT, minimum = 1, stayOpen = true, wounds = session.npc ~= nil,
         opponent = opponent, sideBadge = both and SIDE_LETTERS[side] or nil,
         title = both and Format(Text["Team for side {side}"], { side = SIDE_LETTERS[side] }) or Text["Your duel team"],
         opponentStatus = function()
@@ -103,16 +103,26 @@ function DuelPick.Open(session, side)
         secondsLeft = function() return session:SecondsLeft(side, addon.Utility.Now()) end,
         refusalText = function(reason)
             if reason == "team" then return Format(Text["Pick 1 to {count} different companions."], { count = addon.Duel.TEAM_LIMIT }) end
+            if reason == "fainted" then return Text["A fainted companion cannot fight: heal it at an innkeeper."] end
             return addon.ArenaView.RefusalText(reason)
         end,
         onPicks = function(picks)
             if session.phase == "picking" and not session.teams[side] then submit(session, side, { k = "count", c = #picks }) end
         end,
         onConfirm = function(uids)
+            if session.npc then
+                for _, uid in ipairs(uids) do
+                    if addon.Wounds.IsFainted(addon.AzeCaught.Companion(uid)) then return nil, "fainted" end
+                end
+            end
             local team, reason = addon.Duel.Team(uids)
             if not team then return nil, reason end
-            session.myUids = session.myUids or {}   -- local only: who of mine fought (NPC duel rewards)
+            session.myUids = session.myUids or {}   -- local only: who of mine fought (NPC duel rewards, wounds)
             session.myUids[side] = uids
+            if session.npc then   -- local only: wounded companions start an NPC duel below full health
+                session.startHealth = session.startHealth or {}
+                session.startHealth[side] = addon.Wounds.StartShares(uids)
+            end
             return submit(session, side, { k = "team", f = team })
         end,
         onCancel = function() DuelPick.Cancel() end,

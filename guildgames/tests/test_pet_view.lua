@@ -87,6 +87,7 @@ return {
             harness.truthy(gauge, key)
             inside(gauge, gaugeSize, key)
             apart(gauge, gaugeSize, layout.pet, petSize, key .. " and the pet")
+            apart(gauge, gaugeSize, layout.healthRing, layout.healthRing.size, key .. " and the health ring")
             apart(gauge, gaugeSize, layout.switch, cornerSize, key .. " and the switch")
             apart(gauge, gaugeSize, layout.heart, cornerSize, key .. " and the heart")
         end
@@ -96,6 +97,10 @@ return {
         harness.truthy(math.abs((layout.gauges.feed.x + layout.gauges.sleep.x) - layout.width) < 1e-9, "feed and sleep mirror")
         harness.truthy(math.abs(layout.gauges.feed.y - layout.gauges.sleep.y) < 1e-9, "feed and sleep level")
         harness.truthy(layout.switch.x < layout.pet.x and layout.heart.x > layout.pet.x, "switch left, heart right")
+        -- the health ring is drawn outside the portrait's outline (petSize + 4) and inside the window
+        local ring = layout.healthRing
+        harness.truthy(ring.size * 0.453 >= (petSize + 4) / 2, "the ring's inner edge clears the portrait outline")
+        inside(ring, ring.size, "health ring")
     end,
 
     ["pet view: a window off the screen is moved back; a missing position is centred"] = function(harness)

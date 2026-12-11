@@ -39,6 +39,7 @@ TeamDialog.widgets = widgets
 ---@field onPicks? fun(picks: string[]) after every change of my picks
 ---@field onCancel? fun() the cancel icon (before the dialog closes)
 ---@field refusalText? fun(reason: string): string the line for a refusal (default ArenaView.RefusalText)
+---@field wounds? boolean an NPC duel: rows show health, fainted companions cannot be picked
 
 ---@class TeamDialogState
 ---@field request TeamDialogRequest|nil
@@ -60,6 +61,8 @@ local function createRosterRow(list)
     row.slot = Widgets.CreateFontString(row, "GameFontNormal", "CENTER"); row.slot:SetPoint("LEFT", 2, 0); row.slot:SetWidth(14)
     row.name = Widgets.CreateFontString(row, "GameFontHighlightSmall", "LEFT"); row.name:SetPoint("LEFT", 18, 0); row.name:SetWidth(120)
     row.info = Widgets.CreateFontString(row, "GameFontHighlightSmall", "RIGHT"); row.info:SetPoint("RIGHT", -2, 0); row.info:SetWidth(130)
+    -- the companion's health under its name in an NPC duel's pick (hidden at full health and in other fights)
+    row.health = Widgets.CreateHealthBar(row, 2); row.health:SetPoint("BOTTOMLEFT", 18, 1); row.health:SetWidth(120)
     row:SetScript("OnEnter", function(self)
         self.hover:Show()
         local companion = self.entry and addon.AzeCaught.Companion(self.entry.uid)
@@ -81,7 +84,13 @@ local function fillRosterRow(row, entry)
     row.picked:SetShown(slot ~= nil)
     row.slot:SetText(slot and ("|cffffd100" .. slot .. "|r") or "")
     local fighter = entry.fighter
-    addon.UI.Widgets.FitText(row.name, addon.Utility.Escape(addon.AzeCaught.ShownName(fighter)) .. (entry.active and " |cff66ff66*|r" or ""), 0.8)
+    local request = TeamDialog.state.request
+    local health = request and request.wounds and addon.Model.HealthView(addon.AzeCaught.Companion(entry.uid)) or nil
+    row.health:SetHealth(health)
+    local fainted = health ~= nil and health.state == "fainted"
+    row:SetAlpha(fainted and 0.55 or 1)
+    addon.UI.Widgets.FitText(row.name, (fainted and (addon.Model.FAINTED_BADGE .. " |cff999999") or "")
+        .. addon.Utility.Escape(addon.AzeCaught.ShownName(fighter)) .. (fainted and "|r" or "") .. (entry.active and " |cff66ff66*|r" or ""), 0.8)
     addon.UI.Widgets.FitText(row.info, ("|cffffd060%s|r %d/%d/%d/%d"):format(Format(Text["DLvl {n}"], { n = addon.Arena.DuelLevel(fighter) }),
         fighter.atk, fighter.def, fighter.spd, fighter.vit), 0.8)
 end
@@ -520,12 +529,15 @@ function TeamDialog.Rows()
 end
 
 -- The first `slots` companions of the roster (default TEAM_SIZE; the active one first): the pick the dialog starts with.
+-- `skipFainted` (an NPC duel) leaves fainted companions out.
 ---@param slots? integer
+---@param skipFainted? boolean
 ---@return string[]
-function TeamDialog.DefaultPicks(slots)
+function TeamDialog.DefaultPicks(slots, skipFainted)
     local picks = {}
     for _, row in ipairs(TeamDialog.Rows()) do
-        if #picks < (slots or addon.Arena.TEAM_SIZE) then picks[#picks + 1] = row.uid end
+        local fainted = skipFainted and addon.Wounds.IsFainted(addon.AzeCaught.Companion(row.uid))
+        if #picks < (slots or addon.Arena.TEAM_SIZE) and not fainted then picks[#picks + 1] = row.uid end
     end
     return picks
 end
@@ -549,7 +561,7 @@ function TeamDialog.Open(request, picks)
     end
     attach(request.host or widgets.home)
     TeamDialog.state.request = request
-    TeamDialog.state.picks = picks or TeamDialog.DefaultPicks(TeamDialog.Limits(request))
+    TeamDialog.state.picks = picks or TeamDialog.DefaultPicks(TeamDialog.Limits(request), request.wounds)
     TeamDialog.state.shown, TeamDialog.state.shownMine, TeamDialog.state.locked = 1, 1, false
     if request.hideBehind then request.hideBehind:Hide() end
     applyLayout(request)
@@ -595,6 +607,11 @@ function TeamDialog.Toggle(uid)
         if picked == uid then table.remove(picks, index) TeamDialog.Refresh() picksChanged() return end
     end
     if #picks >= TeamDialog.Limits(TeamDialog.state.request) then return end
+    local request = TeamDialog.state.request
+    if request and request.wounds and addon.Wounds.IsFainted(addon.AzeCaught.Companion(uid)) then
+        widgets.error:SetText("|cffff6060" .. (request.refusalText or addon.ArenaView.RefusalText)("fainted") .. "|r")
+        return
+    end
     picks[#picks + 1] = uid; TeamDialog.state.shownMine = #picks   -- the new pick shows in my carousel
     TeamDialog.Refresh()
     picksChanged()

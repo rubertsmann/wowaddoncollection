@@ -1,31 +1,13 @@
 local addonName, addon = ...
 
--- The Duel button on NPC dialog windows (gossip, quest, vendor, trainer): an icon just outside the window's right
--- edge (never over the game's own buttons). Its tooltip shows the NPC's team, my record against it and the reward;
--- a click starts the duel (Duels.StartNpc). At the duel's end the record is counted and the first win rewarded
--- (Core/Minigames/NpcDuels.lua). Placed from NpcDuelButton.Layout.
+-- NPC companion duels at the duel icon (UI/DuelInvite.lua shows it right of a targeted NPC's nameplate, like for a
+-- guild member): the facts for NpcDuels.CanChallenge, the tooltip lines (the NPC's team, my record, the reward), the
+-- refusal sentences and the click (Duels.StartNpc). At the duel's end the record is counted and the first win
+-- rewarded (Core/Minigames/NpcDuels.lua).
 ---@class NpcDuelButtonModule
 local NpcDuelButton = {}
 addon.NpcDuelButton = NpcDuelButton
 local Text, Format = addon.Text, addon.Locale.Format
-
-NpcDuelButton.ICON = "Interface\\Icons\\Ability_DualWield"
-NpcDuelButton.SIZE = 34
--- the dialog windows, in the order they are checked (the trainer's loads on demand)
-NpcDuelButton.FRAMES = { "GossipFrame", "QuestFrame", "MerchantFrame", "ClassTrainerFrame" }
-local SHOW_EVENTS = { "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "MERCHANT_SHOW", "TRAINER_SHOW" }
-local CLOSE_EVENTS = { "GOSSIP_CLOSED", "QUEST_FINISHED", "MERCHANT_CLOSED", "TRAINER_CLOSED" }
-
-local button, current   -- the button; the dialog NPC it is shown for
-
--- The button's place beside a dialog window of `frameWidth` (pixels from the window's top left): outside its right
--- edge, below the title row.
----@param frameWidth number
----@return { left: number, top: number, right: number, bottom: number }
-function NpcDuelButton.Layout(frameWidth)
-    local left, top = frameWidth + 4, 28
-    return { left = left, top = top, right = left + NpcDuelButton.SIZE, bottom = top + NpcDuelButton.SIZE }
-end
 
 -- Why the duel cannot start, as text.
 ---@param reason string|nil
@@ -35,20 +17,83 @@ function NpcDuelButton.RefusalText(reason)
     if reason == "combat" then return Text["Not in combat."] end
     if reason == "busy" then return Text["A duel or a game is running."] end
     if reason == "team" then return Text["No creatures for a team in this version."] end
+    if reason == "fainted" then return Text["Your companions need rest at an innkeeper."] end
+    if reason == "range" then return Text["Too far away: come closer (about 28 yards)."] end
     return Text["Only NPCs can be challenged."]
 end
 
----@return table|nil frame the dialog window shown now
-local function shownFrame()
-    for _, name in ipairs(NpcDuelButton.FRAMES) do
-        local frame = rawget(_G, name)
-        if type(frame) == "table" and frame.IsShown and frame:IsShown() then return frame end
-    end
-    return nil
+---@type integer|nil the NPC counted as found while it stays targeted (a new targeting counts again)
+NpcDuelButton.foundNpc = nil
+---@type DialogNpc|nil my targeted NPC, read once per NPC (its look goes through the capture model)
+NpcDuelButton.current = nil
+
+-- The facts about my target for NpcDuels.CanChallenge (no NPC: facts.npc is nil).
+---@return NpcChallengeFacts
+function NpcDuelButton.Facts()
+    local Api = addon.Api
+    local meInCombat = Api.InCombat()
+    local target = Api.TargetNpcFacts(meInCombat)
+    if not target.npc then return {} end
+    local instance = Api.InInstance()
+    return { npc = target.npc, shown = addon.Duels.Settings().npcIcon, hostile = target.hostile, dead = target.dead,
+        inInstance = instance ~= nil and instance ~= "none", duelOpen = addon.Duels.Busy(), meInCombat = meInCombat,
+        targetInCombat = target.inCombat, inRange = target.inRange, fighters = #addon.Duels.MyFighters(),
+        ready = addon.Wounds.Summary(addon.AzeCaught.Roster()).ready,
+        busy = addon.Duels.Occupied(), poolEmpty = #addon.CreatureLibrary.Pool() == 0 }
 end
 
-local function context()
-    return { fighters = #addon.Duels.MyFighters(), busy = addon.Duels.Occupied(), combat = addon.Api.InCombat() }
+-- The targeted NPC (`npcID`) for the tooltip and the click, read again only when the target changes; counts it as
+-- found the first time it shows in range.
+---@param npcID integer
+---@param reason string|nil
+---@return DialogNpc|nil
+function NpcDuelButton.Target(npcID, reason)
+    if not (NpcDuelButton.current and NpcDuelButton.current.npc == npcID) then NpcDuelButton.current = addon.Api.NpcInfo("target") end
+    local npc = NpcDuelButton.current
+    if npc and npc.npc == npcID and reason ~= "range" and NpcDuelButton.foundNpc ~= npcID then
+        NpcDuelButton.foundNpc = npcID
+        addon.NpcDuels.NoteFound(npc)
+    end
+    return npc and npc.npc == npcID and npc or nil
+end
+
+-- No NPC targeted (or its icon hidden): the next targeting reads it again and counts as a new meeting.
+function NpcDuelButton.Forget()
+    NpcDuelButton.current, NpcDuelButton.foundNpc = nil, nil
+end
+
+-- Fills the open tooltip with the NPC's lines.
+---@param npc DialogNpc
+---@param reason string|nil
+function NpcDuelButton.FillTooltip(npc, reason)
+    GameTooltip:SetText(Format(Text["Companion duel with {name}"], { name = addon.Utility.Escape(npc.name or "?") }), 1, 0.82, 0)
+    for _, line in ipairs(NpcDuelButton.TooltipLines(npc, reason)) do
+        local color = line.color or { 1, 1, 1 }
+        GameTooltip:AddLine(line.text, color[1], color[2], color[3], true)
+    end
+end
+
+-- A click on the ready icon: starts the duel, or prints why not.
+---@param npc DialogNpc
+---@return boolean started
+function NpcDuelButton.Start(npc)
+    local session, reason = addon.Duels.StartNpc(npc)
+    if not session then addon.Print(NpcDuelButton.RefusalText(reason)) end
+    return session ~= nil
+end
+
+-- The NPC's line after a duel it `npcWon`, in chat as "<NPC> says: ..." (only NPCs with own lines have one).
+---@param npc DialogNpc
+---@param npcWon boolean
+---@return string|nil line the printed line
+function NpcDuelButton.SayAfter(npc, npcWon)
+    local record = addon.NpcDuels.Record(npc.npc)
+    local line = addon.NpcDialogue.AfterLine(npc, npcWon, addon.NpcDuels.Team(npc, addon.CreatureLibrary.clientLocale),
+        addon.Utility.Me(), addon.NpcDialogue.Seed(npc.npc, record.w + record.l))
+    if not line then return nil end
+    local text = Format(Text["{name} says: {text}"], { name = addon.Utility.Escape(npc.name or "?"), text = line })
+    addon.Print(text)
+    return text
 end
 
 -- The tooltip lines for `npc`: its team, my record, the reward, why not (pure, for the tooltip and the tests).
@@ -100,68 +145,17 @@ function NpcDuelButton.TooltipLines(npc, reason)
     return lines
 end
 
-local function showTooltip(self)
-    if not (GameTooltip and current) then return end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText(Format(Text["Companion duel with {name}"], { name = addon.Utility.Escape(current.name or "?") }), 1, 0.82, 0)
-    for _, line in ipairs(NpcDuelButton.TooltipLines(current, addon.NpcDuels.Refusal(current, context()))) do
-        local color = line.color or { 1, 1, 1 }
-        GameTooltip:AddLine(line.text, color[1], color[2], color[3], true)
-    end
-    GameTooltip:Show()
-end
-
-local function build()
-    button = CreateFrame("Button", nil, UIParent)
-    button:SetSize(NpcDuelButton.SIZE, NpcDuelButton.SIZE)
-    button:SetFrameStrata("DIALOG")
-    button.icon = button:CreateTexture(nil, "ARTWORK")
-    button.icon:SetAllPoints()
-    addon.UIHelpers.SetTextureOr(button.icon, NpcDuelButton.ICON, { 0.8, 0.3, 0.2 })
-    button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-    button:SetScript("OnEnter", showTooltip)
-    button:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-    button:SetScript("OnClick", function(self)
-        if not current then return end
-        local session, reason = addon.Duels.StartNpc(current)
-        if not session then
-            addon.Print(NpcDuelButton.RefusalText(reason))
-            if self:IsMouseOver() then showTooltip(self) end
-        end
-    end)
-    button:Hide()
-end
-
--- Shows the button beside the dialog window shown now, for its NPC (hidden without an NPC or a window).
-function NpcDuelButton.Update()
-    local frame = shownFrame()
-    local npc = frame and addon.Api.DialogNpc() or nil
-    if not (frame and npc) then
-        if button then button:Hide() end
-        current = nil
-        return
-    end
-    if not button then build() end
-    local isNew = not current or current.npc ~= npc.npc or button:GetParent() ~= frame or not button:IsShown()
-    current = npc
-    local rect = NpcDuelButton.Layout(frame:GetWidth() or 0)
-    button:SetParent(frame)
-    button:SetFrameStrata("DIALOG")
-    button:ClearAllPoints()
-    button:SetPoint("TOPLEFT", frame, "TOPLEFT", rect.left, -rect.top)
-    local reason = addon.NpcDuels.Refusal(npc, context())
-    button.icon:SetDesaturated(reason ~= nil)
-    button:SetAlpha(reason and 0.6 or 1)
-    button:Show()
-    if isNew then addon.NpcDuels.NoteFound(npc) end
-end
-
 -- the end of an NPC duel: record, reward once, one chat line
 addon.Events.On("DUEL_CHANGED", function(session)
     if not (session and session.npc and session.phase == "ended") or session.npcFinished then return end
     session.npcFinished = true
     addon.Log.Protected("duel.npc.finish", "finishing an NPC duel failed", function()
         local npc = session.npc
+        if (session.winner == "a" or session.winner == "b") and session.state and session.myUids and session.myUids.a then
+            local stored = addon.Wounds.AfterDuel(session.myUids.a, session.state.sides.a.team)
+            addon.Log.Information("duel.wounds", "the team's health after an NPC duel was kept", { id = session.id, stored = stored })
+            addon.Events.Fire("CAUGHT_CHANGED")
+        end
         addon.NpcDuels.NoteTeams(npc, session.winner, session.teams, session.state and session.state.sides, addon.Utility.Now())
         local result = addon.NpcDuels.Finish(npc, session.winner, session.myUids and session.myUids.a or {},
             addon.Utility.Me(), addon.Utility.Now())
@@ -175,14 +169,6 @@ addon.Events.On("DUEL_CHANGED", function(session)
         elseif result.counted then
             addon.Print(Format(Text["{name} won the duel."], { name = name }))
         end
+        if session.winner == "a" or session.winner == "b" then NpcDuelButton.SayAfter(npc, session.winner == "b") end
     end)
-end)
-
-local events = CreateFrame("Frame")
-for _, event in ipairs(SHOW_EVENTS) do pcall(events.RegisterEvent, events, event) end
-for _, event in ipairs(CLOSE_EVENTS) do pcall(events.RegisterEvent, events, event) end
-events:SetScript("OnEvent", function()
-    -- the game shows its window in the same event: look a frame later
-    local function update() addon.Log.Protected("duel.npc.button", "the NPC duel button failed", NpcDuelButton.Update) end
-    if C_Timer and C_Timer.After then C_Timer.After(0, update) else update() end
 end)

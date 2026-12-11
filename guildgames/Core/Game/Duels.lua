@@ -38,12 +38,13 @@ function Duels.LocalSeat()
     end })
 end
 
--- The duel settings (db.ui.duels, shared by the account's characters): `allow` = take duel invites (default on).
----@return { allow: boolean }
+-- The duel settings (db.ui.duels, shared by the account's characters): `allow` = take duel invites, `npcIcon` = the
+-- duel icon at a targeted NPC (both default on).
+---@return { allow: boolean, npcIcon: boolean }
 function Duels.Settings()
     local ui = addon.Store.db.ui
     local settings = type(ui.duels) == "table" and ui.duels or {}
-    ui.duels = { allow = settings.allow ~= false }
+    ui.duels = { allow = settings.allow ~= false, npcIcon = settings.npcIcon ~= false }
     return ui.duels
 end
 
@@ -120,7 +121,7 @@ function Duels.MyFighters()
 end
 
 -- Starts a session with the given seats; `mySides` names the sides my own input plays. Refused while one runs.
----@param options { id: string, seats: table, mySides: table<string, boolean>, phase?: string }
+---@param options { id: string, seats: table, mySides: table<string, boolean>, phase?: string, npc?: DialogNpc }
 ---@return DuelSessionObject|nil
 ---@return string|nil reason
 function Duels.Start(options)
@@ -129,6 +130,7 @@ function Duels.Start(options)
     local session = addon.DuelSession.New({ id = options.id, seats = options.seats, phase = options.phase,
         environment = Duels.Environment() })
     Duels.session, Duels.mySides = session, options.mySides or {}
+    session.npc = options.npc   -- before the first prompt: the pick of an NPC duel shows wounds
     stopTicker()
     ticker = C_Timer.NewTicker(1, function() addon.Log.Protected("duel.tick", "the duel timer failed", tick) end)
     addon.Log.Information("duel.start", "a duel session started", { id = options.id, a = options.seats.a.kind, b = options.seats.b.kind })
@@ -144,16 +146,16 @@ end
 ---@return string|nil reason
 function Duels.StartNpc(npc)
     local NpcDuels = addon.NpcDuels
-    local reason = NpcDuels.Refusal(npc, { fighters = #Duels.MyFighters(), busy = Duels.Occupied(), combat = addon.Api.InCombat() })
+    local reason = NpcDuels.Refusal(npc, { fighters = #Duels.MyFighters(), ready = addon.Wounds.Summary(addon.AzeCaught.Roster()).ready,
+        busy = Duels.Occupied(), combat = addon.Api.InCombat() })
     if reason then return nil, reason end
     local team = NpcDuels.Team(npc, addon.CreatureLibrary.clientLocale)
     if #team == 0 then return nil, "team" end
     local bot = addon.DuelBot.Controller({ roster = team, count = #team, ordered = true, name = npc.name or "?" })
     local id = NpcDuels.SeedText(npc) .. "#" .. math.floor(addon.Utility.Now())
     local session, startReason = Duels.Start({ id = id, seats = { a = Duels.LocalSeat(), b = bot }, mySides = { a = true },
-        phase = "picking" })
+        phase = "picking", npc = npc })
     if not session then return nil, startReason end
-    session.npc = npc
     addon.Log.Information("duel.npc", "a duel against an NPC started", { npc = npc.npc, level = npc.level, map = npc.map, team = #team })
     return session
 end
