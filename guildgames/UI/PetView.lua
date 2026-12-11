@@ -1,9 +1,13 @@
 local addonName, addon = ...
 
--- The minimal window: only the companion, no text. The round pet in the middle, four round care gauges around its
--- lower half (a ring that fills clockwise with the need), the hearts top right, the switch to the full window top
--- left and the training button at the bottom (a click opens the four stat icons; a click anywhere else closes them). Values, prices and refusals are in the tooltips. It stands in for the whole window (UI.SetMode); options
--- (start mode, opacity, size, lock, hide in combat) live in db.ui.petView and are read through Model.PetViewSettings.
+-- The minimal window: only the companions, no text. A circle is one companion: the round pet in the middle, four
+-- round care gauges around its lower half (a ring that fills clockwise with the need), the hearts top right and the
+-- training button at the bottom (a click opens the four stat icons; a click anywhere else closes them). The first
+-- circle also has the switch to the full window top left. Layout "carousel": one circle for the shown companion, with
+-- previous / next in the bottom corners when more than one is active (a red badge when another one needs care).
+-- Layout "circles": one circle per active companion, each moved on its own. Values, prices and refusals are in the
+-- tooltips. It stands in for the whole window (UI.SetMode); options (start mode, opacity, size, lock, hide in combat,
+-- layout) live in db.ui.petView and are read through Model.PetViewSettings.
 ---@class PetViewModule
 local PetView = {}
 addon.PetView = PetView
@@ -29,11 +33,24 @@ local FULL_VIEW_ICON = "Interface\\Buttons\\UI-Panel-BiggerButton-Up"
 local MINIMAL_VIEW_ICON = "Interface\\Buttons\\UI-Panel-SmallerButton-Up"
 PetView.FULL_VIEW_ICON, PetView.MINIMAL_VIEW_ICON = FULL_VIEW_ICON, MINIMAL_VIEW_ICON
 
----@type table frames of the view
-local widgets = {}
+local CIRCLE_GAP = 8   -- between a new circle and the one before it
+local PREVIOUS_ICON = "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Up"
+local NEXT_ICON = "Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up"
+local BADGE_COLOR = { 1, 0.15, 0.15, 1 }
+
+---@class PetCircle the frames of one circle; `index` 1 is the first circle (the window)
+---@field index integer
+---@field uid string|nil the companion it shows now
+---@field lastHearts integer|nil
+
+---@type PetCircle frames of the first circle
+local widgets = { index = 1 }
 PetView.widgets = widgets
----@type { hiddenByCombat: boolean, hovered: boolean, alpha: number, lastHearts: integer|nil, coolingDown: boolean }
-local state = { hiddenByCombat = false, hovered = false, alpha = 1, lastHearts = nil, coolingDown = false }
+---@type PetCircle[] every built circle by index (1 = widgets)
+local circles = { widgets }
+PetView.circles = circles
+---@type { hiddenByCombat: boolean, hovered: boolean, alpha: number, coolingDown: boolean }
+local state = { hiddenByCombat = false, hovered = false, alpha = 1, coolingDown = false }
 PetView.state = state
 
 ---@return table the raw saved table (db.ui.petView), created on first use
@@ -47,7 +64,7 @@ end
 function PetView.Settings() return Model.PetViewSettings(addon.UIHelpers.Settings().petView) end
 
 -- Changes one option and applies it at once.
----@param key "startMode"|"opacity"|"scale"|"locked"|"hideInCombat"|"mode"|"open"
+---@param key "startMode"|"opacity"|"scale"|"locked"|"hideInCombat"|"mode"|"open"|"layout"
 ---@param value any
 function PetView.Set(key, value)
     saved()[key] = value
@@ -152,10 +169,18 @@ end
 
 ------------------------------------------------------------------ gauges
 
+-- The companion circle `circle` shows: the shown one in the carousel, the n-th active one in "circles".
+---@param circle PetCircle
+---@return CompanionState|nil
+function PetView.CircleCompanion(circle)
+    if PetView.Settings().layout == "circles" then return AzeCaught.ActiveList()[circle.index] end
+    return circle.index == 1 and AzeCaught.Shown() or nil
+end
+
 ---@param button table
 ---@param key "feed"|"water"|"pet"|"sleep"
 local function gaugeTooltip(button, key)
-    local companion = AzeCaught.Active()
+    local companion = AzeCaught.CareTarget(button.circle.uid)
     local Panel = addon.AzeCaughtPanel
     local action = (key == "sleep" and companion and companion.asleep) and "wake" or key
     local lines = {}
@@ -178,11 +203,12 @@ local function gaugeTooltip(button, key)
     showTooltip(button, lines)
 end
 
----@param parent table
+---@param circle PetCircle
 ---@param key "feed"|"water"|"pet"|"sleep"
 ---@return table button
-local function createGauge(parent, key)
-    local button = CreateFrame("Button", nil, parent)
+local function createGauge(circle, key)
+    local button = CreateFrame("Button", nil, circle.frame)
+    button.circle = circle
     button:SetSize(GAUGE_SIZE, GAUGE_SIZE)
     button.back = disc(button, GAUGE_SIZE - 2, { 0, 0, 0, 0.75 }, "BACKGROUND")
     local icon = button:CreateTexture(nil, "ARTWORK")
@@ -196,7 +222,7 @@ local function createGauge(parent, key)
     button.arc = PetView.Shape(button, ARCS_TEXTURE, GAUGE_SIZE, { 1, 1, 1, 1 }, "OVERLAY")
     button:RegisterForClicks("LeftButtonUp")
     button:SetScript("OnClick", function(self)
-        addon.AzeCaughtPanel.ClickCare(key, PetView.CareTarget())
+        addon.AzeCaughtPanel.ClickCare(key, PetView.CareTarget(circle))
         PetView.Refresh()
         if self:IsMouseOver() then gaugeTooltip(self, key) end
     end)
@@ -221,7 +247,7 @@ local function fillGauge(button, key, companion)
     end
     PetView.FillRing(button, share, color)
     local usable, reason = false, "none"
-    if companion then usable, reason = AzeCaught.CareAvailability(action, addon.Utility.Me()) end
+    if companion then usable, reason = AzeCaught.CareAvailability(action, addon.Utility.Me(), companion.uid) end
     button.unusable = not usable and reason or nil
     local enabled = usable and not state.coolingDown
     button:SetEnabled(enabled)
@@ -243,23 +269,27 @@ end
 
 ------------------------------------------------------------------ build
 
+---@param circle? PetCircle default the first
 ---@return CareTarget
-function PetView.CareTarget()
-    return { parent = widgets.frame, view = widgets.modelView }
+function PetView.CareTarget(circle)
+    circle = circle or widgets
+    return { parent = circle.frame, view = circle.modelView, uid = circle.uid }
 end
 
----@return number left, number top the view's top-left corner in UIParent units
-function PetView.TopLeft()
-    local frame = widgets.frame
+---@param circle? PetCircle default the first
+---@return number left, number top the circle's top-left corner in UIParent units
+function PetView.TopLeft(circle)
+    local frame = (circle or widgets).frame
     local scale = tonumber(frame:GetScale()) or 1
     return (tonumber(frame:GetLeft()) or 0) * scale, (tonumber(frame:GetTop()) or 0) * scale
 end
 
--- Puts the view's top-left corner at (left, top) in UIParent units, kept on the screen.
+-- Puts a circle's top-left corner at (left, top) in UIParent units, kept on the screen.
 ---@param left number|nil
 ---@param top number|nil
-function PetView.Place(left, top)
-    local frame = widgets.frame
+---@param circle? PetCircle default the first
+function PetView.Place(left, top, circle)
+    local frame = (circle or widgets).frame
     local scale = PetView.Settings().scale
     local screenWidth = tonumber(UIParent and UIParent:GetWidth()) or 1920
     local screenHeight = tonumber(UIParent and UIParent:GetHeight()) or 1080
@@ -270,17 +300,31 @@ function PetView.Place(left, top)
     frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left / scale, top / scale)
 end
 
-local function savePosition()
-    local left, top = PetView.TopLeft()
-    saved().left, saved().top = left, top
+-- The first circle's spot is the window's (left, top); every other circle keeps its own, by companion.
+---@param circle? PetCircle default the first
+local function savePosition(circle)
+    circle = circle or widgets
+    local left, top = PetView.TopLeft(circle)
+    if circle.index == 1 then
+        saved().left, saved().top = left, top
+    elseif circle.uid then
+        if type(saved().circles) ~= "table" then saved().circles = {} end
+        saved().circles[circle.uid] = { left = left, top = top }
+    end
 end
 
 local mouseOver = addon.UIHelpers.MouseOver
 
-local function build()
-    if widgets.frame then return widgets.frame end
+-- Builds circle `index` once (1 = the window: with the switch, the placeholder and the carousel controls).
+---@param index integer
+---@return PetCircle
+local function buildCircle(index)
+    local circle = circles[index] or { index = index }
+    circles[index] = circle
+    if circle.frame then return circle end
+    local first = index == 1
     local layout = Model.PetViewLayout(PET_SIZE, GAUGE_SIZE, CORNER_SIZE)
-    local frame = CreateFrame("Frame", addon.FRAME_PREFIX .. "PetView", UIParent)
+    local frame = CreateFrame("Frame", first and (addon.FRAME_PREFIX .. "PetView") or nil, UIParent)
     frame:SetSize(layout.width, layout.height)
     frame:SetFrameStrata("MEDIUM")
     frame:SetMovable(true); frame:SetClampedToScreen(true)
@@ -294,10 +338,10 @@ local function build()
         if not self.dragging then return end
         self.dragging = false
         self:StopMovingOrSizing()
-        savePosition()
+        savePosition(circle)
     end)
     frame:Hide()
-    widgets.frame = frame
+    circle.frame = frame
 
     local function at(region, point)
         region:SetPoint("CENTER", frame, "TOPLEFT", point.x, point.y)
@@ -305,14 +349,97 @@ local function build()
 
     -- the pet: a dark disc in a thin gold ring, the model on top (a model cannot be masked, it has no background)
     -- the pet frame takes the clicks and the drag: no turning or zooming here
-    local portrait = PetView.Portrait(frame, PET_SIZE, { area = "petView", discColor = { 0.04, 0.04, 0.06, 0.85 },
+    local portrait = PetView.Portrait(frame, PET_SIZE, { area = first and "petView" or "petCircle", discColor = { 0.04, 0.04, 0.06, 0.85 },
         view = { companion = true, turn = false, zoom = false } })
     local pet = portrait.frame
     at(pet, layout.pet)
-    widgets.backdrop, widgets.outline, widgets.pet = portrait.disc, portrait.ring, pet
-    widgets.modelView = portrait.view
-    local model = widgets.modelView.frame
-    widgets.model = model
+    circle.backdrop, circle.outline, circle.pet = portrait.disc, portrait.ring, pet
+    circle.modelView = portrait.view
+    circle.model = circle.modelView.frame
+    if first then PetView.BuildFirstExtras(circle, pet, layout, at) end
+
+    -- the health ring between the portrait and the gauges: empties as the companion loses health (hidden when full)
+    local healthRing = CreateFrame("Frame", nil, frame)
+    healthRing:SetSize(layout.healthRing.size, layout.healthRing.size); at(healthRing, layout.healthRing)
+    healthRing.arc = PetView.Shape(healthRing, THIN_ARCS_TEXTURE, layout.healthRing.size, { 1, 1, 1, 1 }, "ARTWORK")
+    healthRing:Hide()
+    circle.healthRing = healthRing
+
+    -- the four gauges around the lower half
+    circle.gauges = {}
+    for _, key in ipairs(Model.PET_VIEW_GAUGES) do
+        local gauge = createGauge(circle, key)
+        at(gauge, layout.gauges[key])
+        circle.gauges[key] = gauge
+    end
+
+    -- the hearts, top right: the count is in the tooltip only
+    local heart = CreateFrame("Frame", nil, frame)
+    heart:SetSize(CORNER_SIZE, CORNER_SIZE); at(heart, layout.heart)
+    disc(heart, CORNER_SIZE, { 0, 0, 0, 0.75 }, "BACKGROUND")
+    local heartIcon = heart:CreateTexture(nil, "ARTWORK")
+    heartIcon:SetSize(CORNER_SIZE - 4, CORNER_SIZE - 4); heartIcon:SetPoint("CENTER")
+    addon.UIHelpers.SetTextureOr(heartIcon, addon.AzeCaughtPanel.HEART_ICON, { 0.9, 0.1, 0.2 })
+    makeRound(heartIcon, heart)
+    heart:EnableMouse(true)
+    heart:SetScript("OnEnter", function(self)
+        state.hovered = true
+        local companion = AzeCaught.CareTarget(circle.uid)
+        if not companion then return end
+        showTooltip(self, { { Format(Text["Hearts: {n}"], { n = companion.hearts }), companion.hearts < 0 and { 0.7, 0.2, 0.2 } or { 1, 0.3, 0.4 } },
+            { addon.Utility.Escape(addon.Utility.ShortText(AzeCaught.ShownName(companion), 28)), { 1, 0.82, 0.2 } } })
+    end)
+    heart:SetScript("OnLeave", hideTooltip)
+    circle.heart, circle.heartIcon = heart, heartIcon
+
+    PetView.BuildTraining(circle, layout.train, at)
+
+    -- live: needs decay, sleep ends; the opacity follows the mouse
+    local sinceRefresh = 0
+    frame:SetScript("OnUpdate", function(self, elapsedSeconds)
+        -- a button disabled under the mouse (care cooldown) gets no OnLeave: the tooltip would linger and fade slowly
+        local owner = state.tooltipOwner
+        if owner and (GameTooltip:GetOwner() ~= owner) then state.tooltipOwner = nil
+        elseif owner and (not owner:IsVisible() or not mouseOver(owner)) then hideTooltip() end
+        local hovered = mouseOver(self) or self.dragging or (circle.trainMenu and circle.trainMenu:IsShown() and mouseOver(circle.trainMenu))
+        local settings = PetView.Settings()
+        local target = hovered and 1 or settings.opacity
+        local alpha = first and state.alpha or (circle.alpha or settings.opacity)
+        alpha = alpha + (target - alpha) * math.min(1, elapsedSeconds * 8)
+        if first then state.alpha = alpha else circle.alpha = alpha end
+        if not (first and addon.Animate.IsTweening("petView")) then self:SetAlpha(alpha) end
+        if first then PetView.PulseBadges(circle) end
+        sinceRefresh = sinceRefresh + elapsedSeconds
+        if sinceRefresh < REFRESH_SECONDS then return end
+        sinceRefresh = 0
+        if first then addon.Log.Protected("petView.refresh", "refreshing the pet view failed", PetView.Refresh)
+        else addon.Log.Protected("petView.refresh", "refreshing a pet circle failed", PetView.RefreshCircle, circle) end
+        addon.Log.Protected("petView.emote", "an idle emote failed", circle.modelView.Tick)
+    end)
+    frame:SetScript("OnHide", function() hideTooltip(); PetView.CloseTraining(circle) end)
+    frame:SetScript("OnShow", function()
+        if first then PetView.Refresh() else PetView.RefreshCircle(circle) end
+        circle.modelView.Reload("petViewShown")   -- the model resets on show
+    end)
+    if first then
+        addon.Events.On("CAUGHT_CHANGED", function() if frame:IsShown() then PetView.Refresh() end end)
+        addon.Events.On("CARE_COOLDOWN", function() if frame:IsShown() then PetView.Refresh() end end)
+    end
+    AzeCaught.Journal("DEBUG", "petView.build", "a pet circle was built", { index = index, width = layout.width, height = layout.height })
+    return circle
+end
+
+local function build() return buildCircle(1).frame end
+PetView.Build = build
+
+-- The first circle's own parts: the placeholder (no companion), the switch to the full window and the carousel's
+-- previous / next with their badges.
+---@param circle PetCircle
+---@param pet table
+---@param layout table
+---@param at fun(region: table, point: table)
+function PetView.BuildFirstExtras(circle, pet, layout, at)
+    local frame = circle.frame
     -- no companion: a dimmed placeholder; a click opens the full window at AZEcaught
     local placeholder = CreateFrame("Button", nil, pet)
     placeholder:SetSize(PET_SIZE - 30, PET_SIZE - 30); placeholder:SetPoint("CENTER")
@@ -327,41 +454,7 @@ local function build()
         showTooltip(self, { { Text["No companion yet."] }, { Text["Click: open AZEcaught."], { 0.7, 0.7, 0.7 } } })
     end)
     placeholder:SetScript("OnLeave", hideTooltip)
-    widgets.placeholder = placeholder
-
-    -- the health ring between the portrait and the gauges: empties as the companion loses health (hidden when full)
-    local healthRing = CreateFrame("Frame", nil, frame)
-    healthRing:SetSize(layout.healthRing.size, layout.healthRing.size); at(healthRing, layout.healthRing)
-    healthRing.arc = PetView.Shape(healthRing, THIN_ARCS_TEXTURE, layout.healthRing.size, { 1, 1, 1, 1 }, "ARTWORK")
-    healthRing:Hide()
-    widgets.healthRing = healthRing
-
-    -- the four gauges around the lower half
-    widgets.gauges = {}
-    for _, key in ipairs(Model.PET_VIEW_GAUGES) do
-        local gauge = createGauge(frame, key)
-        at(gauge, layout.gauges[key])
-        widgets.gauges[key] = gauge
-    end
-
-    -- the hearts, top right: the count is in the tooltip only
-    local heart = CreateFrame("Frame", nil, frame)
-    heart:SetSize(CORNER_SIZE, CORNER_SIZE); at(heart, layout.heart)
-    disc(heart, CORNER_SIZE, { 0, 0, 0, 0.75 }, "BACKGROUND")
-    local heartIcon = heart:CreateTexture(nil, "ARTWORK")
-    heartIcon:SetSize(CORNER_SIZE - 4, CORNER_SIZE - 4); heartIcon:SetPoint("CENTER")
-    addon.UIHelpers.SetTextureOr(heartIcon, addon.AzeCaughtPanel.HEART_ICON, { 0.9, 0.1, 0.2 })
-    makeRound(heartIcon, heart)
-    heart:EnableMouse(true)
-    heart:SetScript("OnEnter", function(self)
-        state.hovered = true
-        local companion = AzeCaught.Active()
-        if not companion then return end
-        showTooltip(self, { { Format(Text["Hearts: {n}"], { n = companion.hearts }), companion.hearts < 0 and { 0.7, 0.2, 0.2 } or { 1, 0.3, 0.4 } },
-            { addon.Utility.Escape(addon.Utility.ShortText(AzeCaught.ShownName(companion), 28)), { 1, 0.82, 0.2 } } })
-    end)
-    heart:SetScript("OnLeave", hideTooltip)
-    widgets.heart, widgets.heartIcon = heart, heartIcon
+    circle.placeholder = placeholder
 
     -- the switch to the full window, top left (the full window has its switch at the same spot)
     local switch = CreateFrame("Button", nil, frame)
@@ -375,49 +468,85 @@ local function build()
     switch:SetScript("OnClick", function() addon.UI.SetMode("full") end)
     switch:SetScript("OnEnter", function(self) state.hovered = true; showTooltip(self, { { Text["Full view"] } }) end)
     switch:SetScript("OnLeave", hideTooltip)
-    widgets.switch = switch
+    circle.switch = switch
 
-    PetView.BuildTraining(frame, layout.train, at)
-
-    -- live: needs decay, sleep ends; the opacity follows the mouse
-    local sinceRefresh = 0
-    frame:SetScript("OnUpdate", function(self, elapsedSeconds)
-        -- a button disabled under the mouse (care cooldown) gets no OnLeave: the tooltip would linger and fade slowly
-        local owner = state.tooltipOwner
-        if owner and (GameTooltip:GetOwner() ~= owner) then state.tooltipOwner = nil
-        elseif owner and (not owner:IsVisible() or not mouseOver(owner)) then hideTooltip() end
-        local hovered = mouseOver(self) or self.dragging or (widgets.trainMenu and widgets.trainMenu:IsShown() and mouseOver(widgets.trainMenu))
-        local settings = PetView.Settings()
-        local target = hovered and 1 or settings.opacity
-        state.alpha = state.alpha + (target - state.alpha) * math.min(1, elapsedSeconds * 8)
-        if not addon.Animate.IsTweening("petView") then self:SetAlpha(state.alpha) end
-        sinceRefresh = sinceRefresh + elapsedSeconds
-        if sinceRefresh < REFRESH_SECONDS then return end
-        sinceRefresh = 0
-        addon.Log.Protected("petView.refresh", "refreshing the pet view failed", PetView.Refresh)
-        addon.Log.Protected("petView.emote", "an idle emote failed", widgets.modelView.Tick)
-    end)
-    frame:SetScript("OnHide", function() hideTooltip(); PetView.CloseTraining() end)
-    frame:SetScript("OnShow", function()
-        PetView.Refresh()
-        widgets.modelView.Reload("petViewShown")   -- the model resets on show
-    end)
-    addon.Events.On("CAUGHT_CHANGED", function() if frame:IsShown() then PetView.Refresh() end end)
-    addon.Events.On("CARE_COOLDOWN", function() if frame:IsShown() then PetView.Refresh() end end)
-    AzeCaught.Journal("DEBUG", "petView.build", "the pet view was built", { width = layout.width, height = layout.height })
-    return frame
+    -- the carousel: previous / next in the bottom corners, a red badge when another active companion needs care
+    circle.badges = {}
+    for _, key in ipairs({ "previous", "next" }) do
+        local button = CreateFrame("Button", nil, frame)
+        button:SetSize(CORNER_SIZE, CORNER_SIZE); at(button, layout[key])
+        disc(button, CORNER_SIZE, { 0, 0, 0, 0.75 }, "BACKGROUND")
+        local icon = button:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(CORNER_SIZE - 2, CORNER_SIZE - 2); icon:SetPoint("CENTER")
+        addon.UIHelpers.SetTextureOr(icon, key == "previous" and PREVIOUS_ICON or NEXT_ICON, { OUTLINE_COLOR[1], OUTLINE_COLOR[2], OUTLINE_COLOR[3] })
+        disc(button, CORNER_SIZE - 4, { 1, 1, 1, 0.2 }, "HIGHLIGHT")
+        local badge = disc(button, 9, BADGE_COLOR, "OVERLAY")
+        badge:ClearAllPoints(); badge:SetPoint("CENTER", button, "TOPRIGHT", -3, -3); badge:Hide()
+        circle.badges[key] = badge
+        button:RegisterForClicks("LeftButtonUp")
+        button:SetScript("OnClick", function(self)
+            PetView.Cycle(key == "previous" and -1 or 1)
+            if self:IsMouseOver() then PetView.CarouselTooltip(self, key) end
+        end)
+        button:SetScript("OnEnter", function(self) state.hovered = true; PetView.CarouselTooltip(self, key) end)
+        button:SetScript("OnLeave", hideTooltip)
+        button:Hide()
+        circle[key] = button
+    end
 end
-PetView.Build = build
+
+-- Shows the previous (-1) or next (+1) active companion in both carousels, with a ring on the pet.
+---@param step integer
+function PetView.Cycle(step)
+    if not AzeCaught.CycleShown(step) then return end
+    AzeCaught.Journal("DEBUG", "petView.carousel", "the shown companion changed", { uid = AzeCaught.State().shownID })
+    addon.Animate.Ring("petCarousel", widgets.frame, widgets.model, 30, PET_SIZE + 20, { OUTLINE_COLOR[1], OUTLINE_COLOR[2], OUTLINE_COLOR[3] })
+    addon.Api.PlaySound(addon.Api.SoundKitFor({ "IG_ABILITY_PAGE_TURN", "IG_MAINMENU_OPTION_CHECKBOX_ON" }))
+    addon.Events.Fire("CAUGHT_CHANGED")
+end
+
+-- The tooltip of previous / next: which companion comes, and every other active companion that needs care now.
+---@param button table
+---@param key "previous"|"next"
+function PetView.CarouselTooltip(button, key)
+    local carousel = Model.CarouselState(AzeCaught.ActiveList(), AzeCaught.State().shownID)
+    if carousel.count < 2 then hideTooltip() return end
+    local target = carousel.pages[(carousel.index - 1 + (key == "previous" and -1 or 1)) % carousel.count + 1]
+    local title = key == "previous" and Text["Previous companion"] or Text["Next companion"]
+    local lines = { { title, { 1, 0.82, 0 } },
+        { target.name },
+        { Format(Text["{n} of {max} active"], { n = carousel.index, max = carousel.count }), { 0.7, 0.7, 0.7 } } }
+    for _, page in ipairs(carousel.alerts) do
+        lines[#lines + 1] = { PetView.AlertText(page), { 1, 0.35, 0.35 } }
+    end
+    showTooltip(button, lines)
+end
+
+-- "{name} needs care: {need}" for a carousel page with an alert.
+---@param page CarouselPage
+---@return string
+function PetView.AlertText(page)
+    return Format(Text["{name} needs care: {need}"], { name = page.name, need = addon.AzeCaughtPanel.NeedLabel(page.alert) })
+end
+
+-- The badges pulse while shown.
+---@param circle PetCircle
+function PetView.PulseBadges(circle)
+    if not circle.badges then return end
+    local alpha = 0.55 + 0.45 * math.sin((addon.Api.Clock() or 0) * 5)
+    for _, badge in pairs(circle.badges) do if badge:IsShown() then badge:SetAlpha(alpha) end end
+end
 
 ------------------------------------------------------------------ training menu
 
 -- The training button (a small round icon under the pet) and its menu: the four stat icons in a row below it. A click
 -- on an icon trains that stat; the running training shows its time on its icon, the others are greyed out. A click
 -- anywhere else closes the menu (GLOBAL_MOUSE_DOWN; without it a screen-wide catcher takes that click).
----@param frame table the view
+---@param circle PetCircle
 ---@param point { x: number, y: number }
 ---@param at fun(region: table, point: table)
-function PetView.BuildTraining(frame, point, at)
+function PetView.BuildTraining(circle, point, at)
+    local frame = circle.frame
     local button = CreateFrame("Button", nil, frame)
     button:SetSize(CORNER_SIZE, CORNER_SIZE); at(button, point)
     disc(button, CORNER_SIZE, { 0, 0, 0, 0.75 }, "BACKGROUND")
@@ -431,11 +560,11 @@ function PetView.BuildTraining(frame, point, at)
     button.ring:Hide()
     disc(button, CORNER_SIZE - 4, { 1, 1, 1, 0.2 }, "HIGHLIGHT")
     button:RegisterForClicks("LeftButtonUp")
-    button:SetScript("OnClick", function() PetView.ToggleTraining() end)
+    button:SetScript("OnClick", function() PetView.ToggleTraining(circle) end)
     button:SetScript("OnEnter", function(self)
         state.hovered = true
         local lines = { { Text["Training"], { 1, 0.82, 0 } } }
-        local current = addon.ArenaView.FighterState()
+        local current = addon.ArenaView.FighterState(circle.uid)
         if current and current.training and current.left then
             lines[2] = { Format(Text["Training {stat}: {time} left (play time)"], { stat = addon.ArenaView.STAT_TEXT[current.training.stat],
                 time = ("%d:%02d"):format(math.floor(current.left / 60), math.floor(current.left) % 60) }) }
@@ -445,7 +574,7 @@ function PetView.BuildTraining(frame, point, at)
         showTooltip(self, lines)
     end)
     button:SetScript("OnLeave", hideTooltip)
-    widgets.trainButton = button
+    circle.trainButton = button
 
     local STAT_SIZE, GAP = 28, 6
     local count = #addon.Arena.STATS
@@ -455,81 +584,150 @@ function PetView.BuildTraining(frame, point, at)
     menu:EnableMouse(true)
     local plate = menu:CreateTexture(nil, "BACKGROUND"); plate:SetAllPoints(); plate:SetColorTexture(0.04, 0.04, 0.06, 0.9)
     menu:Hide()
-    widgets.trainMenu = menu
-    widgets.trainIcons = {}
+    circle.trainMenu = menu
+    circle.trainIcons = {}
     for index, stat in ipairs(addon.Arena.STATS) do
         local statIcon = addon.ArenaView.CreateStatIcon(menu, stat, STAT_SIZE, false)
         statIcon:SetPoint("TOPLEFT", GAP + (index - 1) * (STAT_SIZE + GAP), -GAP)
-        statIcon:HookScript("OnClick", function() PetView.RefreshTraining() end)
-        widgets.trainIcons[stat] = statIcon
+        statIcon:HookScript("OnClick", function() PetView.RefreshTraining(circle) end)
+        circle.trainIcons[stat] = statIcon
     end
-    local listens, catcher = addon.UIHelpers.CloseOnClickAway(menu, { button }, function() PetView.CloseTraining() end,
+    local listens, catcher = addon.UIHelpers.CloseOnClickAway(menu, { button }, function() PetView.CloseTraining(circle) end,
         frame:GetFrameLevel() - 1)
-    widgets.trainCatcher = catcher
+    circle.trainCatcher = catcher
     AzeCaught.Journal("DEBUG", "petView.train", "the training menu was built", { globalMouse = listens and true or false })
 end
 
--- Opens the training menu below the training button (above it when there is no room below), or closes it.
-function PetView.ToggleTraining()
-    local menu = widgets.trainMenu
+-- Opens a circle's training menu below its training button (above it when there is no room below), or closes it.
+---@param circle? PetCircle default the first
+function PetView.ToggleTraining(circle)
+    circle = circle or widgets
+    local companion = PetView.CircleCompanion(circle)
+    circle.uid = companion and companion.uid or nil
+    local menu = circle.trainMenu
     if not menu then return end
-    if menu:IsShown() then PetView.CloseTraining() return end
-    if not addon.ArenaView.FighterState() then return end
+    if menu:IsShown() then PetView.CloseTraining(circle) return end
+    if not addon.ArenaView.FighterState(circle.uid) then return end
     hideTooltip()
     menu:ClearAllPoints()
-    local bottom = tonumber(widgets.trainButton:GetBottom()) or 1000
-    if bottom - menu:GetHeight() - 6 < 0 then menu:SetPoint("BOTTOM", widgets.trainButton, "TOP", 0, 4)
-    else menu:SetPoint("TOP", widgets.trainButton, "BOTTOM", 0, -4) end
+    local bottom = tonumber(circle.trainButton:GetBottom()) or 1000
+    if bottom - menu:GetHeight() - 6 < 0 then menu:SetPoint("BOTTOM", circle.trainButton, "TOP", 0, 4)
+    else menu:SetPoint("TOP", circle.trainButton, "BOTTOM", 0, -4) end
     menu:Show()
-    if widgets.trainCatcher then widgets.trainCatcher:Show() end
-    PetView.RefreshTraining()
+    if circle.trainCatcher then circle.trainCatcher:Show() end
+    PetView.RefreshTraining(circle)
 end
 
-function PetView.CloseTraining()
-    if widgets.trainMenu then widgets.trainMenu:Hide() end
-    if widgets.trainCatcher then widgets.trainCatcher:Hide() end
+-- Closes a circle's training menu (nil: every circle's).
+---@param circle? PetCircle
+function PetView.CloseTraining(circle)
+    for _, each in ipairs(circle and { circle } or circles) do
+        if each.trainMenu then each.trainMenu:Hide() end
+        if each.trainCatcher then each.trainCatcher:Hide() end
+    end
 end
 
--- The training button (shown with a companion, a gold ring while a stat trains) and the open menu's icons.
-function PetView.RefreshTraining()
-    if not widgets.trainButton then return end
-    local current = addon.ArenaView.FighterState()
-    widgets.trainButton:SetShown(current ~= nil)
-    widgets.trainButton.ring:SetShown(current ~= nil and current.training ~= nil and current.left ~= nil)
-    if not current then PetView.CloseTraining() return end
-    if widgets.trainMenu:IsShown() then
-        for _, statIcon in pairs(widgets.trainIcons) do addon.ArenaView.FillStatIcon(statIcon, current) end
+-- A circle's training button (shown with a companion, a gold ring while a stat trains) and its open menu's icons.
+---@param circle? PetCircle default the first
+function PetView.RefreshTraining(circle)
+    circle = circle or widgets
+    if not circle.trainButton then return end
+    for _, statIcon in pairs(circle.trainIcons) do statIcon.uid = circle.uid end
+    local current = circle.uid and addon.ArenaView.FighterState(circle.uid) or nil
+    circle.trainButton:SetShown(current ~= nil)
+    circle.trainButton.ring:SetShown(current ~= nil and current.training ~= nil and current.left ~= nil)
+    if not current then PetView.CloseTraining(circle) return end
+    if circle.trainMenu:IsShown() then
+        for _, statIcon in pairs(circle.trainIcons) do addon.ArenaView.FillStatIcon(statIcon, current) end
     end
 end
 
 ------------------------------------------------------------------ refresh, show, hide
 
-function PetView.Refresh()
-    local frame = widgets.frame
-    if not frame then return end
-    local companion = AzeCaught.Active()
+-- One circle shows its companion (PetView.CircleCompanion): model, gauges, health ring, hearts, training.
+---@param circle PetCircle
+function PetView.RefreshCircle(circle)
+    if not circle.frame then return end
+    local companion = PetView.CircleCompanion(circle)
+    if not companion or companion.uid ~= circle.uid then circle.lastHearts = nil end
+    circle.uid = companion and companion.uid or nil
     state.coolingDown = addon.AzeCaughtPanel.CareCooldownLeft() > 0
-    widgets.placeholder:SetShown(companion == nil)
-    widgets.model:SetShown(companion ~= nil)
-    widgets.heart:SetShown(companion ~= nil)
-    widgets.modelView.Show(companion)
-    for key, gauge in pairs(widgets.gauges) do fillGauge(gauge, key, companion) end
+    if circle.placeholder then circle.placeholder:SetShown(companion == nil) end
+    circle.model:SetShown(companion ~= nil)
+    circle.heart:SetShown(companion ~= nil)
+    circle.modelView.Show(companion)
+    for key, gauge in pairs(circle.gauges) do fillGauge(gauge, key, companion) end
     local health = companion and Model.HealthView(companion)
-    widgets.healthRing:SetShown(health ~= nil and health.shown)
+    circle.healthRing:SetShown(health ~= nil and health.shown)
     if health and health.shown then   -- fainted: the whole ring in grey
-        PetView.FillRing(widgets.healthRing, health.state == "fainted" and 1 or math.max(health.share, 0.016), health.color)
+        PetView.FillRing(circle.healthRing, health.state == "fainted" and 1 or math.max(health.share, 0.016), health.color)
     end
-    PetView.RefreshTraining()
+    PetView.RefreshTraining(circle)
     if companion then
         local hearts = tonumber(companion.hearts) or 0
         local negative = hearts < 0
-        pcall(widgets.heartIcon.SetDesaturated, widgets.heartIcon, negative)
-        if negative then widgets.heartIcon:SetVertexColor(0.55, 0.12, 0.12) else widgets.heartIcon:SetVertexColor(1, 1, 1) end
-        if state.lastHearts and hearts > state.lastHearts then addon.Animate.Pulse(widgets.heartIcon, 1.6, 0.4) end
-        state.lastHearts = hearts
-    else
-        state.lastHearts = nil
+        pcall(circle.heartIcon.SetDesaturated, circle.heartIcon, negative)
+        if negative then circle.heartIcon:SetVertexColor(0.55, 0.12, 0.12) else circle.heartIcon:SetVertexColor(1, 1, 1) end
+        if circle.lastHearts and hearts > circle.lastHearts then addon.Animate.Pulse(circle.heartIcon, 1.6, 0.4) end
+        circle.lastHearts = hearts
     end
+end
+
+-- The first circle, the carousel controls and (layout "circles") one more circle per further active companion.
+function PetView.Refresh()
+    if not widgets.frame then return end
+    PetView.RefreshCircle(widgets)
+    local carousel = Model.CarouselState(AzeCaught.ActiveList(), AzeCaught.State().shownID)
+    local showArrows = PetView.Settings().layout == "carousel" and carousel.count > 1
+    for _, key in ipairs({ "previous", "next" }) do
+        widgets[key]:SetShown(showArrows)
+        widgets.badges[key]:SetShown(showArrows and #carousel.alerts > 0)
+    end
+    PetView.SyncCircles()
+end
+
+-- Layout "circles": circle n shows the n-th active companion; a circle without one hides. The carousel hides them all.
+function PetView.SyncCircles()
+    local list = PetView.Settings().layout == "circles" and AzeCaught.ActiveList() or {}
+    local windowShown = widgets.frame and widgets.frame:IsShown() and not state.closing
+    for index = 2, math.max(#list, #circles) do
+        local companion = list[index]
+        local circle = circles[index]
+        if companion and windowShown then
+            local fresh = not (circle and circle.frame)
+            circle = buildCircle(index)
+            if fresh or circle.uid ~= companion.uid or not circle.frame:IsShown() then
+                circle.uid = companion.uid
+                PetView.PlaceCircle(circle)
+                circle.alpha = state.alpha
+                circle.frame:SetAlpha(state.alpha)
+                circle.frame:Show()
+            end
+            PetView.RefreshCircle(circle)
+        elseif circle and circle.frame and circle.frame:IsShown() then
+            if circle.frame.dragging then circle.frame.dragging = false; circle.frame:StopMovingOrSizing(); savePosition(circle) end
+            hideTooltip()
+            PetView.CloseTraining(circle)
+            circle.frame:Hide()
+            circle.uid = nil
+        end
+    end
+end
+
+-- Puts circle n (n > 1) where its companion was last, or right of the circle before it.
+---@param circle PetCircle
+function PetView.PlaceCircle(circle)
+    local position = PetView.Settings().circles[circle.uid]
+    if position then PetView.Place(position.left, position.top, circle) return end
+    local previous = circles[circle.index - 1] or widgets
+    local scale = PetView.Settings().scale
+    local left, top = PetView.TopLeft(previous)
+    local width, height = (tonumber(previous.frame:GetWidth()) or 0) * scale, (tonumber(previous.frame:GetHeight()) or 0) * scale
+    local screenWidth = tonumber(UIParent and UIParent:GetWidth()) or 1920
+    local screenHeight = tonumber(UIParent and UIParent:GetHeight()) or 1080
+    left, top = Model.NextCirclePosition({ left = left, top = top, width = width, height = height }, CIRCLE_GAP, screenWidth, screenHeight)
+    PetView.Place(left, top, circle)
+    savePosition(circle)
 end
 
 -- Opacity, size and position from the options (called after every option change).
@@ -542,6 +740,17 @@ function PetView.Apply()
     savePosition()
     state.alpha = settings.opacity
     widgets.frame:SetAlpha(settings.opacity)
+    for index = 2, #circles do
+        local circle = circles[index]
+        if circle.frame and circle.frame:IsShown() then
+            local circleLeft, circleTop = PetView.TopLeft(circle)
+            PetView.Place(circleLeft, circleTop, circle)
+            savePosition(circle)
+            circle.alpha = settings.opacity
+            circle.frame:SetAlpha(settings.opacity)
+        end
+    end
+    if widgets.frame:IsShown() then PetView.Refresh() end
 end
 
 ---@return boolean
@@ -566,6 +775,7 @@ function PetView.Show(left, top)
     frame:Show()
     addon.Animate.Tween("petView", FADE_SECONDS, function(elapsed) frame:SetAlpha(state.alpha * elapsed / FADE_SECONDS) end,
         function() frame:SetAlpha(state.alpha) end)
+    PetView.SyncCircles()
 end
 
 -- Hides the view. `keepOpen` (combat) remembers it as open, so it comes back.
@@ -577,6 +787,13 @@ function PetView.Hide(animate, keepOpen)
     if not frame or not frame:IsShown() then return end
     if frame.dragging then frame.dragging = false; frame:StopMovingOrSizing(); savePosition() end
     hideTooltip()
+    for index = 2, #circles do
+        local circle = circles[index]
+        if circle.frame and circle.frame:IsShown() then
+            if circle.frame.dragging then circle.frame.dragging = false; circle.frame:StopMovingOrSizing(); savePosition(circle) end
+            circle.frame:Hide()
+        end
+    end
     if not animate then addon.Animate.FinishTween("petView"); frame:Hide(); return end
     state.closing = true
     local fromAlpha = frame:GetAlpha() or 1

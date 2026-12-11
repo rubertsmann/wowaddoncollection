@@ -120,7 +120,16 @@ local function percentSlider(parent, y, key, label, minimum, maximum, step)
     plus:SetPoint("TOPLEFT", 262, y + 3)
 end
 
--- The pet view section: start mode, opacity, size, lock, hide in combat (db.ui.petView through PetView.Set).
+Options.LAYOUT_ICONS = { carousel = "Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up", circles = "Interface\\Icons\\Ability_Hunter_BeastCall" }
+
+-- Sets the minimal view's layout for several active companions ("carousel" or "circles").
+---@param layout "carousel"|"circles"
+function Options.SetLayout(layout)
+    addon.PetView.Set("layout", layout)
+    Options.Refresh()
+end
+
+-- The pet view section: start mode, opacity, size, lock, hide in combat, layout (db.ui.petView through PetView.Set).
 ---@param frame table
 ---@param y number
 function Options.BuildPetView(frame, y)
@@ -136,6 +145,29 @@ function Options.BuildPetView(frame, y)
         Options.Refresh()
     end)
     widgets.startButton:SetPoint("TOPLEFT", 20, y - 52)
+    -- several active companions: one circle with previous / next, or one circle each (icons, the name in the tooltip)
+    local layoutCaption = Widgets.CreateFontString(frame, "GameFontHighlightSmall", "LEFT")
+    layoutCaption:SetPoint("TOPLEFT", 280, y - 57); layoutCaption:SetWidth(130); layoutCaption:SetText(Text["Several companions"])
+    widgets.layoutButtons = {}
+    for index, layout in ipairs(addon.Model.PET_VIEW_LAYOUTS) do
+        local button = CreateFrame("Button", nil, frame)
+        button:SetSize(24, 24); button:SetPoint("TOPLEFT", 414 + (index - 1) * 30, y - 52)
+        button.border = button:CreateTexture(nil, "BACKGROUND"); button.border:SetPoint("TOPLEFT", -2, 2); button.border:SetPoint("BOTTOMRIGHT", 2, -2)
+        button.icon = button:CreateTexture(nil, "ARTWORK"); button.icon:SetAllPoints()
+        addon.UIHelpers.SetTextureOr(button.icon, Options.LAYOUT_ICONS[layout], { 1, 0.82, 0.2 })
+        local highlight = button:CreateTexture(nil, "HIGHLIGHT"); highlight:SetAllPoints(); highlight:SetColorTexture(1, 1, 1, 0.2)
+        button:SetScript("OnClick", function() Options.SetLayout(layout) end)
+        button:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(layout == "carousel" and Text["One circle, previous / next"] or Text["One circle each"])
+            GameTooltip:AddLine(layout == "carousel" and Text["The minimal view shows one active companion; the arrows in its bottom corners switch to the others."]
+                or Text["Every active companion gets its own circle; drag each one where you like it."], 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        button:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        widgets.layoutButtons[layout] = button
+    end
     percentSlider(frame, y - 92, "opacity", Text["Opacity"], 20, 100, 5)
     percentSlider(frame, y - 126, "scale", Text["Size"], 50, 200, 10)
     widgets.lockButton = Widgets.CreateButton(frame, "", 200, 24, function()
@@ -269,6 +301,12 @@ function Options.RefreshPetView()
     widgets.startButton:SetLabel(settings.startMode == "minimal" and Text["Opens with: minimal view"] or Text["Opens with: full view"])
     widgets.lockButton:SetLabel(settings.locked and Text["Position: locked"] or Text["Position: movable"])
     widgets.combatButton:SetLabel(settings.hideInCombat and Text["In combat: hidden"] or Text["In combat: shown"])
+    for layout, button in pairs(widgets.layoutButtons or {}) do
+        local chosen = settings.layout == layout
+        button.border:SetColorTexture(chosen and 1 or 0, chosen and 0.82 or 0, chosen and 0.2 or 0, chosen and 1 or 0.8)
+        pcall(button.icon.SetDesaturated, button.icon, not chosen)
+        button.icon:SetAlpha(chosen and 1 or 0.55)
+    end
     widgets.refreshing = true
     for key, value in pairs(widgets.petValues) do
         local percent = settings[key] * 100

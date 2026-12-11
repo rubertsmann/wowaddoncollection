@@ -71,26 +71,27 @@ local function trainRefusalText(reason)
 end
 ArenaView.TrainRefusalText = trainRefusalText
 
--- What the stat icons show now: my companion's fighter, its arena entry and the running training (only when it is
--- this companion's), or nil without a companion.
+-- What the stat icons show now: active companion `uid`'s fighter (default: the shown one), its arena entry and its
+-- running training, or nil without that companion.
+---@param uid? string
 ---@return table|nil
-function ArenaView.FighterState()
+function ArenaView.FighterState(uid)
     local Arena = addon.Arena
-    local companion = addon.AzeCaught.Active()
+    local companion = addon.AzeCaught.CareTarget(uid)
     local fighter = companion and Arena.Fighter(companion)
     if not fighter then return nil end
-    local training = Arena.State().training
-    if training and training.uid ~= companion.uid then training = nil end
+    local training = Arena.TrainingOf(companion.uid)
     return { companion = companion, fighter = fighter, npc = Arena.Progress(companion), training = training,
-        left = training and Arena.TrainingLeft() or nil }
+        left = training and Arena.TrainingLeft(companion.uid) or nil }
 end
 
 -- Starts training `stat`. A refusal goes to `onRefusal(text)`, or to the red error line.
 ---@param stat string
 ---@param onRefusal? fun(text: string)
+---@param uid? string the active companion that trains (default: the shown one)
 ---@return boolean ok
-function ArenaView.Train(stat, onRefusal)
-    local ok, reason = addon.Arena.Train(me(), stat, now())
+function ArenaView.Train(stat, onRefusal, uid)
+    local ok, reason = addon.Arena.Train(me(), stat, now(), uid)
     if ok then
         addon.Events.Fire("CAUGHT_CHANGED")
         return true
@@ -104,7 +105,7 @@ end
 local function statTooltip(button)
     if not GameTooltip then return end
     local Arena = addon.Arena
-    local stat, current = button.stat, ArenaView.FighterState()
+    local stat, current = button.stat, ArenaView.FighterState(button.uid)
     GameTooltip:SetOwner(button, "ANCHOR_TOP")
     GameTooltip:SetText(STAT_TEXT[stat] .. (current and ("  |cffffffff" .. current.fighter[stat] .. "|r") or ""), 1, 0.82, 0)
     if current then
@@ -128,7 +129,8 @@ local function statTooltip(button)
 end
 
 -- A stat icon: the stat's icon, a dark shade that shrinks while it trains, the time left on the icon and, when
--- `withLabel`, "points/maximum" below it. A click trains that stat (`onRefusal` gets the refusal text).
+-- `withLabel`, "points/maximum" below it. A click trains that stat (`onRefusal` gets the refusal text) for the
+-- companion in `button.uid` (nil: the shown one).
 ---@param parent table
 ---@param stat string
 ---@param size number
@@ -158,8 +160,8 @@ function ArenaView.CreateStatIcon(parent, stat, size, withLabel, onRefusal)
     end
     button:RegisterForClicks("LeftButtonUp")
     button:SetScript("OnClick", function(self)
-        if ArenaView.Train(stat, onRefusal) then addon.Animate.Pulse(self, 1.15, 0.3) end
-        ArenaView.FillStatIcon(self, ArenaView.FighterState())
+        if ArenaView.Train(stat, onRefusal, self.uid) then addon.Animate.Pulse(self, 1.15, 0.3) end
+        ArenaView.FillStatIcon(self, ArenaView.FighterState(self.uid))
         if GameTooltip and GameTooltip:GetOwner() == self then statTooltip(self) end
     end)
     button:SetScript("OnEnter", statTooltip)

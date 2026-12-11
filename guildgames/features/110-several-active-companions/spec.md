@@ -1,6 +1,6 @@
 # 110 Several active companions: spec
 
-- Status: planned
+- Status: done
 - Created: 2026-12-11
 - Target version: 1.6.0 or later (unreleased)
 - Owner: claude
@@ -97,24 +97,24 @@ view always shows them as a carousel.
 - Pure logic lives in `AzeCaught`, `Arena` and `Model`; no new WoW calls.
 
 ## Tasks
-- [ ] T1 (M): data model: activeIDs/shownID, ActiveList/Shown/IsActive, Activate/Rest/SetShown/CycleShown,
+- [x] T1 (M): data model: activeIDs/shownID, ActiveList/Shown/IsActive, Activate/Rest/SetShown/CycleShown,
   load/migrate/sanitize (R1, R12). Verify: test_azecaught_multi "migrates one activeID", "limit", "damaged list".
-- [ ] T2 (M): Tick, death, starving and the peak over every active companion (R2, R3, R13). Verify: test "two decay
+- [x] T2 (M): Tick, death, starving and the peak over every active companion (R2, R3, R13). Verify: test "two decay
   in parallel", "one dies, the other lives", "peak = highest".
-- [ ] T3 (M): care and care items by uid; one training per companion, migration from the single `training`, the
+- [x] T3 (M): care and care items by uid; one training per companion, migration from the single `training`, the
   1.5.x mirror (R4, R5). Verify: test "care hits the named one", "two trainings run and finish separately", "resting
   another keeps the training", "old training migrates", "damaged trainings dropped". Training button and ring per
   circle and per carousel page.
-- [ ] T4 (S): guild section `c` = highest TLevel active (R11), carousel order and badge state in Model (R14, R15).
+- [x] T4 (S): guild section `c` = highest TLevel active (R11), carousel order and badge state in Model (R14, R15).
   Verify: test "c is the highest TLevel, not the shown one", "tie goes to the earlier activated", "badge for a
   non-shown critical companion, none for the shown one".
-- [ ] T5 (M): big view carousel + Activate/Rest in the roster (R8, R1). Verify: test_load panel states; layout rects
+- [x] T5 (M): big view carousel + Activate/Rest in the roster (R8, R1). Verify: test_load panel states; layout rects
   without overlap at 1, 2 and MAXIMUM_ACTIVE companions; in-game screenshot.
-- [ ] T6 (L): pet view split into PetCircle + both layouts + options (R6, R7). Verify: test_load both layouts, overlap
+- [x] T6 (L): pet view split into PetCircle + both layouts + options (R6, R7). Verify: test_load both layouts, overlap
   test per circle; in-game: move each circle, /reload keeps the positions.
-- [ ] T7 (S): games and duel pick use Shown/ActiveList (R9); new catch rule (R10). Verify: tests for the game
+- [x] T7 (S): games and duel pick use Shown/ActiveList (R9); new catch rule (R10). Verify: tests for the game
   entry points, catch with 0 and 1 active.
-- [ ] T8 (S): docs: README, CHANGELOG, doc.md, verify.md rows, skills that mention "the active companion".
+- [x] T8 (S): docs: README, CHANGELOG, doc.md, verify.md rows, skills that mention "the active companion".
 
 ## Review Focus (failure modes a happy-path test would miss)
 1. RF1: the shown companion dies while the big view or the carousel shows it -> the next active one becomes shown, no
@@ -132,22 +132,22 @@ view always shows them as a carousel.
    (no double tick of the shown one). Pinned by: T2.
 
 ## Cross-cutting checklist (answer every line; "n/a: reason" is fine)
-- [ ] Protocol: unchanged. `c` only names a different companion (the highest TLevel active one).
-- [ ] Stored data: no `Store.SCHEMA` bump. The new optional fields are filled on load: `activeIDs` from `activeID`
+- [x] Protocol: unchanged. `c` only names a different companion (the highest TLevel active one).
+- [x] Stored data: no `Store.SCHEMA` bump. The new optional fields are filled on load: `activeIDs` from `activeID`
   (AzeCaught sanitize) and `trainings` from `training` (Arena sanitize). `active`/`activeID` and `training` are kept as
   mirrors of the shown companion for downgrades.
-- [ ] Trust model: unchanged; peer `c` is sanitized and escaped as today.
-- [ ] Localization: only uids and ids stored and sent; new UI strings through `addon.Text` + deDE.
-- [ ] Load order: no new file planned (PetCircle stays inside UI/PetView.lua unless it grows past one helper per job;
+- [x] Trust model: unchanged; peer `c` is sanitized and escaped as today.
+- [x] Localization: only uids and ids stored and sent; new UI strings through `addon.Text` + deDE.
+- [x] Load order: no new file planned (PetCircle stays inside UI/PetView.lua unless it grows past one helper per job;
   if split, `UI/PetCircle.lua` loads before `UI/PetView.lua`).
-- [ ] Packaging: n/a, no new folder or library.
-- [ ] UI layout: carousel arrows and dots, and up to MAXIMUM_ACTIVE circles: pure layout rects + overlap tests per
+- [x] Packaging: n/a, no new folder or library.
+- [x] UI layout: carousel arrows and dots, and up to MAXIMUM_ACTIVE circles: pure layout rects + overlap tests per
   state (docs/ui-rules.md); icons with tooltips, no text buttons for the arrows.
-- [ ] 3D models: every circle via `PetView.Portrait` / ModelView presets, a journal `area` per circle
+- [x] 3D models: every circle via `PetView.Portrait` / ModelView presets, a journal `area` per circle
   (`petCircle`); the big view keeps its `companion` model view and swaps the creature.
-- [ ] Tests: new `tests/test_azecaught_multi.lua`. Adversarial: damaged activeIDs, limit 6, death of the shown one,
+- [x] Tests: new `tests/test_azecaught_multi.lua`. Adversarial: damaged activeIDs, limit 6, death of the shown one,
   highest-TLevel `c`, badge state, downgrade mirrors, double tick, damaged trainings, two trainings finishing together.
-- [ ] Docs: README (companions), CHANGELOG, doc.md; skills guildgames-new-item (care items
+- [x] Docs: README (companions), CHANGELOG, doc.md; skills guildgames-new-item (care items
   target a uid).
 
 ## Decisions (user answers and design choices, newest last)

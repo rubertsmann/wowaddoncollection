@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased (1.6.0)
+- Fixed: the window stays open when the world map, the game menu or a flight map opens, or when you die (Escape still
+  closes it); the duel battle view stays open when the world map opens.
+- New: **several active companions**: up to 6 companions can be active at once (Collection > Caught: Activate / Rest).
+  Each one has its own needs, hearts, training and death. The Companion view shows them as a carousel (arrows and
+  dots); the minimal view as one circle with arrows or as one circle each (Options). A red badge warns when a companion
+  you are not looking at needs care. The guild sees your strongest active companion.
 - New: **wounds between NPC duels**: a companion keeps the health it ends an NPC duel with and starts the next one with
   it. It recovers 25% per hour while all its needs are ok; at 0 it faints and cannot fight NPCs until healed. Health
   shows in the pet view (a ring), the Companion view, the Abilities view, the collection and team lists and the tooltip.

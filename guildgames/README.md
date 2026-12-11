@@ -16,7 +16,9 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   others are greyed out; a click anywhere else closes them. The heart at the top right pulses on a gain and turns dark below 0. The icon at
   the top left switches to the full window and back, at the same screen spot. Hover anything for the details. Options
   > AddOns > GuildGames AZEcaught set the start view (minimal or full), the opacity (20-100%, full while hovered), the
-  size (50-200%), a position lock and hiding in combat (on by default). The view stays open across reloads, and so does the full window: open before a loading screen, /reload or logout, it opens again once the world has loaded. Every few
+  size (50-200%), a position lock, hiding in combat (on by default) and the layout for several active companions:
+  **carousel** (one circle, arrows in its bottom corners with a red badge when another companion needs care; the default)
+  or **one circle each** (every circle moved on its own and keeps its spot). The view stays open across reloads, and so does the full window: open before a loading screen, /reload or logout, it opens again once the world has loaded. Every few
   minutes an awake companion does something on its own: a roar, a dance, a wave, a swing, whatever its model can do.
 - **Coin flip:** enter a stake in AzeCoin (1 to 100 000), choose Heads or Tails, then **Flip**. A win
   nets the stake and a loss costs it. The guild board counts your longest win streak.
@@ -97,14 +99,19 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
     of the 3 seconds (the health does not count); elite, rare, rare elite and boss NPCs subtract 5, 10, 15 and 25 points. A catch pays a reward into the money pool (whole AzeCoin): the riskier the catch, the more.
   - The collection has two sections: **Caught** (no limit; duplicates count) and **Seen** (every enemy you fought with
     its highest level and how often you met it, the 100 seen most recently). The preview and the hover panel show
-    the history: seen, killed, caught x/y, first and last seen. Select a caught one and press **Make companion** (it asks first: stats are reset).
+    the history: seen, killed, caught x/y, first and last seen. Select a caught one and press **Activate**.
   - Hover the model to see everything known about the NPC. Its needs come from its stats: e.g. beasts are hungrier,
     undead and mechanical companions never get thirsty, rage users and rare NPCs get needy sooner.
   - Every catch is its own companion in your **roster** (Collection > Caught: one row per companion, its arena level
-    and NPC level). One is active at a time: **Make companion** switches for free, both keep their needs, hearts,
-    XP and training (a running training session is cancelled). Resting companions are frozen: no needs, no death.
+    and NPC level). Up to **6 are active at the same time**: **Activate** adds one (greyed out at 6: rest one first),
+    **Rest** takes one out (it asks first only while that one trains: its training is cancelled). Every active one
+    lives on its own: needs, hearts, streaks, XP, its own training and death. Resting companions are frozen: no
+    needs, no death. The Companion view shows the active ones as a carousel: arrows beside the model and one dot per
+    companion (gold = shown, red pulsing = needs care, a click shows it). Care, care items and training act on the
+    companion shown or clicked; the games (arena, Companion Dash, Lane Runner, Survivor) use the shown one, and the
+    duel team pick starts with the active ones. The guild sees your strongest active companion (highest TLevel).
     **Release** lets one go for good. Every companion can be given a nickname **once** (up to 24 characters): select it
-    in Collection > Caught and press **Rename** (above Make companion), type the name and press the tick (the cross cancels). The same works
+    in Collection > Caught and press **Rename** (above Activate), type the name and press the tick (the cross cancels). The same works
     by clicking the active companion's name or with `/gg caught name <text>`. Once named, the Rename button is gone. Guild members see the nickname in the guild list and in fights, with
     the species on hover. Hover over the name (or a roster row) to see where and when it was caught (companions caught
     before 0.12.0 have no record of it). In play time only, the active one needs water every hour, food every 2 hours,

@@ -66,6 +66,14 @@ function Arena.State()
     state.ch, state.an, state.bt, state.co = state.ch or {}, state.an or {}, state.bt or {}, state.co or {}
     state.settled, state.noticed, state.history = state.settled or {}, state.noticed or {}, state.history or {}
     state.watched, state.uids = state.watched or {}, state.uids or {}
+    if type(state.trainings) ~= "table" then
+        state.trainings = {}
+        -- saved data from before the sessions per companion: the one session moves over
+        local training = state.training
+        if type(training) == "table" and type(training.uid) == "string" then
+            state.trainings[training.uid] = { stat = training.stat, done = training.done }
+        end
+    end
     state.w, state.l = state.w or 0, state.l or 0
     return state
 end
@@ -111,20 +119,22 @@ end
 ---@return integer base units
 function Arena.TrainCost(points) return Arena.TRAIN_COST * math.ceil(((points or 0) + 1) / 8) end
 
--- Starts a training session on `stat` for my companion. Returns true or nil and why: "nocompanion", "busy", "stat",
--- "maximum", "asleep", "energy", "funds", "readonly".
+-- Starts a training session on `stat` for active companion `uid` (default: the shown one). Every active companion can
+-- train at the same time, one session each. Returns true or nil and why: "nocompanion", "busy", "stat", "maximum",
+-- "asleep", "energy", "funds", "readonly".
 ---@param myName string
 ---@param stat string
 ---@param now integer
+---@param uid? string
 ---@return boolean|nil
 ---@return string|nil reason
-function Arena.Train(myName, stat, now)
+function Arena.Train(myName, stat, now, uid)
     local AzeCaught = addon.AzeCaught
     if addon.Store.db.readonly then return nil, "readonly" end
-    local companion = AzeCaught.Active()
+    local companion = AzeCaught.CareTarget(uid)
     if not companion then return nil, "nocompanion" end
     local state = Arena.State()
-    if state.training then return nil, "busy" end
+    if state.trainings[companion.uid] then return nil, "busy" end
     local valid = false
     for _, key in ipairs(Arena.STATS) do if key == stat then valid = true end end
     if not valid then return nil, "stat" end
@@ -136,44 +146,76 @@ function Arena.Train(myName, stat, now)
     local _, refusal = addon.Wallet.Spend(myName, cost, "train", now, companion.n)
     if refusal then return nil, refusal end
     companion.energy = companion.energy - Arena.TRAIN_ENERGY
-    state.training = { stat = stat, uid = companion.uid, done = AzeCaught.State().activeSeconds + Arena.TRAIN_SECONDS }
+    state.trainings[companion.uid] = { stat = stat, done = AzeCaught.State().activeSeconds + Arena.TRAIN_SECONDS }
+    Arena.MirrorTraining()
     AzeCaught.Journal("INFORMATION", "arena.train", "a training session started", { stat = stat, uid = companion.uid, npc = companion.npc, cost = cost })
     return true
 end
 
--- Seconds of active time the running session still needs, or nil when none runs.
+-- The running session of companion `uid` (default: the shown one) as { stat, uid, done }, or nil.
+---@param uid? string
+---@return { stat: string, uid: string, done: number }|nil
+function Arena.TrainingOf(uid)
+    uid = uid or addon.AzeCaught.State().shownID
+    local training = uid and Arena.State().trainings[uid]
+    if not training then return nil end
+    return { stat = training.stat, uid = uid, done = training.done }
+end
+
+-- Seconds of active time the session of `uid` (default: the shown one) still needs, or nil when none runs.
+---@param uid? string
 ---@return number|nil
-function Arena.TrainingLeft()
-    local training = Arena.State().training
+function Arena.TrainingLeft(uid)
+    local training = Arena.TrainingOf(uid)
     if not training then return nil end
     return math.max(0, training.done - addon.AzeCaught.State().activeSeconds)
 end
 
--- Finishes the session when its time has passed. Returns {stat, npc, uid, points} once, else nil.
----@return table|nil
-function Arena.FinishTraining()
-    local state = Arena.State()
-    local training = state.training
-    if not training or addon.AzeCaught.State().activeSeconds < training.done then return nil end
-    state.training = nil
-    local companion = addon.AzeCaught.Companion(training.uid)
-    if not companion then return nil end
-    local npc = Arena.Progress(companion)
-    npc.tr[training.stat] = math.min(Arena.MAXIMUM_TRAINING, npc.tr[training.stat] + 1)
-    addon.AzeCaught.Journal("INFORMATION", "arena.trained", "a training session finished",
-        { stat = training.stat, uid = training.uid, npc = companion.npc, points = npc.tr[training.stat] })
-    return { stat = training.stat, npc = companion.npc, uid = training.uid, points = npc.tr[training.stat] }
+-- Writes `training` (the session of the shown companion), which older versions read.
+function Arena.MirrorTraining()
+    Arena.State().training = Arena.TrainingOf()
 end
 
--- Stops a running training session (switching or releasing the companion). Gold and energy are not refunded.
--- Returns true when one was running.
+-- Finishes every session whose time has passed, in uid order. Returns a list of {stat, npc, uid, points} (each once).
+---@return table[]
+function Arena.FinishTrainings()
+    local state, finished = Arena.State(), {}
+    local activeSeconds = addon.AzeCaught.State().activeSeconds
+    for _, uid in ipairs(addon.Utility.SortedKeys(state.trainings)) do
+        local training = state.trainings[uid]
+        if activeSeconds >= training.done then
+            state.trainings[uid] = nil
+            local companion = addon.AzeCaught.Companion(uid)
+            if companion then
+                local npc = Arena.Progress(companion)
+                npc.tr[training.stat] = math.min(Arena.MAXIMUM_TRAINING, npc.tr[training.stat] + 1)
+                addon.AzeCaught.Journal("INFORMATION", "arena.trained", "a training session finished",
+                    { stat = training.stat, uid = uid, npc = companion.npc, points = npc.tr[training.stat] })
+                finished[#finished + 1] = { stat = training.stat, npc = companion.npc, uid = uid, points = npc.tr[training.stat] }
+            end
+        end
+    end
+    Arena.MirrorTraining()
+    return finished
+end
+
+-- The first finished session (FinishTrainings), or nil.
+---@return table|nil
+function Arena.FinishTraining() return Arena.FinishTrainings()[1] end
+
+-- Stops the running session of companion `uid` (it rests, is released or dies; default: the shown one). Gold and
+-- energy are not refunded. Returns true when one was running.
+---@param uid? string
 ---@return boolean
-function Arena.CancelTraining()
+function Arena.CancelTraining(uid)
+    uid = uid or addon.AzeCaught.State().shownID
     local state = Arena.State()
-    if not state.training then return false end
+    local training = uid and state.trainings[uid]
+    if not training then return false end
     addon.AzeCaught.Journal("INFORMATION", "arena.trainCancelled", "a training session was cancelled",
-        { stat = state.training.stat, uid = state.training.uid })
-    state.training = nil
+        { stat = training.stat, uid = uid })
+    state.trainings[uid] = nil
+    Arena.MirrorTraining()
     return true
 end
 
@@ -1265,14 +1307,32 @@ function Arena.SanitizePersisted(caught, me)
             repaired = true
         end
     end
-    local training = raw.training
+    -- the sessions per companion (older data: the one `training` moves over); at most MAXIMUM_ACTIVE
     local roster = type(caught.roster) == "table" and caught.roster or {}
-    if type(training) == "table" and type(training.uid) == "string" and roster[training.uid] and addon.Utility.IsFinite(training.done) then
-        for _, stat in ipairs(Arena.STATS) do
-            if stat == training.stat then clean.training = { stat = stat, uid = training.uid, done = training.done } end
-        end
+    local raws = {}
+    for uid, training in pairs(type(raw.trainings) == "table" and raw.trainings or {}) do raws[uid] = training end
+    if raw.trainings ~= nil and type(raw.trainings) ~= "table" then repaired = true end
+    if type(raw.training) == "table" and type(raw.training.uid) == "string" then
+        -- an older version's one session (it may have started it after this version last ran)
+        if raws[raw.training.uid] == nil then raws[raw.training.uid] = raw.training end
+    elseif raw.training ~= nil then
+        repaired = true
     end
-    if training ~= nil and not clean.training then repaired = true end
+    clean.trainings = {}
+    local kept = 0
+    for _, uid in ipairs(addon.Utility.SortedKeys(raws)) do
+        local training, valid = raws[uid], false
+        if type(uid) == "string" and roster[uid] and type(training) == "table" and addon.Utility.IsFinite(training.done)
+            and kept < addon.AzeCaught.MAXIMUM_ACTIVE then
+            for _, stat in ipairs(Arena.STATS) do
+                if stat == training.stat then clean.trainings[uid], valid = { stat = stat, done = training.done }, true end
+            end
+        end
+        if valid then kept = kept + 1 else repaired = true end
+    end
+    local shownID = type(caught.shownID) == "string" and caught.shownID or (type(caught.activeID) == "string" and caught.activeID) or nil
+    local shown = shownID and clean.trainings[shownID]
+    clean.training = shown and { stat = shown.stat, uid = shownID, done = shown.done } or nil
     caught.arena = clean
     return repaired
 end

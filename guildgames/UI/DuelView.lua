@@ -980,8 +980,21 @@ function DuelView.RequestClose()
     DuelView.Close()
 end
 
--- The frame was hidden (Escape, a UI reset): mid-duel it comes back with the confirm instead; otherwise it closes.
+-- The frame was hidden. By the world map (the client closes special frames): it comes back as it was while the duel
+-- runs. By Escape or a UI reset: mid-duel it comes back with the confirm instead; otherwise it closes.
 function DuelView.OnHidden()
+    if closing or not state.session then return end
+    local session = state.session
+    addon.UIHelpers.AfterHide({
+        name = "duel", reasons = { map = true },
+        wanted = function() return state.session == session and session.phase ~= "ended" end,
+        reopen = function() if widgets.frame and not widgets.frame:IsShown() then widgets.frame:Show() end end,
+        closed = DuelView.AfterHidden,
+    })
+end
+
+-- After a hide that was not the map: mid-duel the confirm, else the view closes.
+function DuelView.AfterHidden()
     if closing or not state.session then return end
     if state.session.phase == "fighting" and forfeitSide() then
         widgets.frame:Show()

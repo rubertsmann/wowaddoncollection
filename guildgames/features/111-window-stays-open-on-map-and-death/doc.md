@@ -1,24 +1,33 @@
 # Window stays open on map and death
 
-Status: draft | Since version: <x.y.z> | Spec: [spec](spec.md) | Verification: [verify](verify.md)
+Status: verifying | Since version: 1.6.0 (unreleased) | Spec: [spec](spec.md) | Verification: [verify](verify.md)
 
 ## What it does
-<player-facing, 2-4 sentences>
+The GuildGames window no longer disappears when you open the world map, the game menu or a flight map, or when you
+die. It is there again at the same spot and on the same view. Escape, `/gg`, the x and the minimap button still close
+it. The duel battle view also comes back after the world map while the duel runs.
 
 ## How to use
-- UI: <where to click>
-- Commands: `/ps ...`
+Nothing to do. `/gg caught log 20 window.hidden` lists each hide: which window, what closed it (map, menu, taxi,
+death or player) and whether it was opened again.
 
 ## How it works
-- Data (SavedVariables): <shape>
-- Messages: <types and fields, or "no change">
-- Modules: <files and responsibilities>
+- The window stays in `UISpecialFrames`, so Escape works exactly as before. The client also hides those frames when
+  a full-screen panel opens or the player dies.
+- `UI/Helpers.lua`: `HookScript("OnShow")` on `WorldMapFrame`, `GameMenuFrame`, `TaxiFrame`, `FlightMapFrame` and the
+  `PLAYER_DEAD` event leave a mark with `GetTime()`. `UIHelpers.AfterHide` decides one frame after a hide:
+  `Model.ClientClosed(hideTime, mark)` is the mark's reason when both times are the same frame.
+- `UI/Window.lua` `UI.NoteFullHidden`: a client close opens the window again without a fade and keeps `windowOpen`;
+  not during the closing fade or in the pet view mode. `UI/DuelView.lua`: the map brings the battle view back while
+  the duel runs, otherwise the old give-up confirm or close.
+- Data and messages: no change.
 
 ## Localization
-<which strings are translated, which come from the game client, what is sent on the wire>
+No new text.
 
 ## Limits and known issues
-- <limit>
+- Other full-screen panels (talents, spellbook, ...) still close the window.
+- A map opened in combat is not checked in game yet (taint).
 
 ## Changelog line
-- <one line for CHANGELOG.md>
+- Fixed: the window stays open when the world map, the game menu or a flight map opens, or when you die.

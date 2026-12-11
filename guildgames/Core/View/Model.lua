@@ -320,9 +320,8 @@ end
 -- My roster as collection rows: one row per companion (uid), the active one first, then by name and catch order.
 ---@param roster CompanionState[] AzeCaught.Roster()
 ---@param collection table<integer, CollectionEntry>
----@param active CompanionState|nil
 ---@return CollectionRow[]
-function Model.BuildRosterRows(roster, collection, active)
+function Model.BuildRosterRows(roster, collection)
     local rows = {}
     for _, companion in ipairs(roster or {}) do
         local entry = collection and collection[companion.npc]
@@ -332,7 +331,7 @@ function Model.BuildRosterRows(roster, collection, active)
             local caughtAt, caughtMap = addon.AzeCaught.CatchOrigin(companion)
             rows[#rows + 1] = { uid = companion.uid, npc = companion.npc, name = escape(shown), nameKey = shown:lower(),
                 species = escape(entry.n), nicknamed = addon.AzeCaught.HasNickname(companion), caughtAt = caughtAt, caughtMap = caughtMap,
-                lvl = entry.lvl, cls = entry.cls, caught = 1, active = companion == active, seen = entry.seen,
+                lvl = entry.lvl, cls = entry.cls, caught = 1, active = addon.AzeCaught.IsActive(companion.uid), seen = entry.seen,
                 disp = addon.Utility.SafeInteger(companion.disp, 1, addon.AzeCaught.MAXIMUM_ID) or entry.disp,
                 hearts = companion.hearts or 0, tlevel = addon.AzeCaught.CompanionLevel(companion), arenaLevel = addon.Arena.Level(progress.xp or 0),
                 duelLevel = addon.Arena.DuelLevel(addon.Arena.Fighter(companion)), history = addon.AzeCaught.History(entry) }
@@ -575,7 +574,8 @@ end
 
 ------------------------------------------------------------------ the pet view (minimal window)
 
-Model.PET_VIEW_DEFAULTS = { startMode = "minimal", opacity = 1, scale = 1, locked = false, hideInCombat = true }
+Model.PET_VIEW_DEFAULTS = { startMode = "minimal", opacity = 1, scale = 1, locked = false, hideInCombat = true, layout = "carousel" }
+Model.PET_VIEW_LAYOUTS = { "carousel", "circles" }   -- one circle with previous/next, or one circle per active companion
 Model.PET_VIEW_LIMITS = { opacity = { 0.2, 1 }, scale = { 0.5, 2 } }
 Model.PET_VIEW_GAUGES = { "feed", "water", "pet", "sleep" }
 Model.GAUGE_NEED = { feed = "hunger", water = "thirst", pet = "affection", sleep = "energy" }
@@ -614,7 +614,73 @@ function Model.PetViewSettings(raw)
         open = raw.open == true,
         left = isNumber(raw.left) and raw.left or nil,
         top = isNumber(raw.top) and raw.top or nil,
+        layout = (raw.layout == "carousel" or raw.layout == "circles") and raw.layout or defaults.layout,
+        circles = Model.CleanCirclePositions(raw.circles),
     }
+end
+
+-- The saved positions of the extra circles ("one circle each"): uid -> { left, top }; anything else is dropped.
+---@param raw any
+---@return table<string, { left: number, top: number }>
+function Model.CleanCirclePositions(raw)
+    local clean, count = {}, 0
+    for uid, position in pairs(type(raw) == "table" and raw or {}) do
+        if type(uid) == "string" and uid:match("^u%d+$") and type(position) == "table" and isNumber(position.left)
+            and isNumber(position.top) and count < addon.AzeCaught.ROSTER_LIMIT then
+            clean[uid], count = { left = position.left, top = position.top }, count + 1
+        end
+    end
+    return clean
+end
+
+-- Where a newly shown circle goes: right of `previous` (its left, top, width, height in UIParent units) with `gap`,
+-- wrapping down to the next row at the screen's right edge, and kept on the screen.
+---@param previous { left: number, top: number, width: number, height: number }
+---@param gap number
+---@param screenWidth number
+---@param screenHeight number
+---@return number left, number top
+function Model.NextCirclePosition(previous, gap, screenWidth, screenHeight)
+    local left, top = previous.left + previous.width + gap, previous.top
+    if left + previous.width > screenWidth then left, top = 0, previous.top - previous.height - gap end
+    if top - previous.height < 0 then top = screenHeight end
+    return Model.KeepOnScreen(left, top, previous.width, previous.height, screenWidth, screenHeight)
+end
+
+---@class CarouselPage
+---@field uid string
+---@field name string escaped
+---@field shown boolean
+---@field alert string|nil the need of this (not shown) companion that is critical or empty
+
+---@class CarouselState
+---@field count integer active companions
+---@field index integer the shown one's place (0 when none)
+---@field pages CarouselPage[] in activation order
+---@field alerts CarouselPage[] the pages with an alert (never the shown one)
+
+-- The carousels of both views: the active companions in activation order, which one is shown, and which of the
+-- others needs care now (a critical or empty need).
+---@param list CompanionState[] AzeCaught.ActiveList()
+---@param shownUid string|nil
+---@return CarouselState
+function Model.CarouselState(list, shownUid)
+    local AzeCaught = addon.AzeCaught
+    local state = { count = #list, index = 0, pages = {}, alerts = {} }
+    for index, companion in ipairs(list) do
+        local page = { uid = companion.uid, name = escape(AzeCaught.ShownName(companion)), shown = companion.uid == shownUid }
+        if page.shown then
+            state.index = index
+        else
+            for _, need in ipairs(AzeCaught.NEEDS) do
+                local zone = AzeCaught.ZoneOf(companion, need)
+                if not page.alert and (zone == "critical" or zone == "empty") then page.alert = need end
+            end
+            if page.alert then state.alerts[#state.alerts + 1] = page end
+        end
+        state.pages[index] = page
+    end
+    return state
 end
 
 -- The share of a gauge's ring for a need value of 0..100: 0..1, broken values show none.
@@ -769,6 +835,9 @@ function Model.PetViewLayout(petSize, gaugeSize, cornerSize)
     layout.switch = { x = margin + cornerSize / 2, y = -(margin + cornerSize / 2) }
     layout.heart = { x = width - margin - cornerSize / 2, y = -(margin + cornerSize / 2) }
     layout.train = { x = centerX, y = centerY - orbit }
+    -- the carousel's previous / next, in the bottom corners
+    layout.previous = { x = margin + cornerSize / 2, y = -(height - margin - cornerSize / 2) }
+    layout.next = { x = width - margin - cornerSize / 2, y = -(height - margin - cornerSize / 2) }
     layout.healthRing = { x = centerX, y = centerY, size = ringSize }
     return layout
 end
@@ -787,6 +856,19 @@ function Model.KeepOnScreen(left, top, width, height, screenWidth, screenHeight)
     left = math.max(0, math.min(screenWidth - math.min(width, screenWidth), left))
     top = math.min(screenHeight, math.max(math.min(height, screenHeight), top))
     return left, top
+end
+
+------------------------------------------------------------------ closed by the client
+
+-- Why the client hid one of my special frames: the reason of a client panel that showed (or of the death) in the same
+-- frame as the hide (GetTime does not change within one frame), else nil (Escape, the player, an earlier mark).
+---@param hideTime number|nil
+---@param mark table|nil { at: number, by: string }
+---@return string|nil
+function Model.ClientClosed(hideTime, mark)
+    if type(hideTime) ~= "number" or type(mark) ~= "table" or type(mark.at) ~= "number" or type(mark.by) ~= "string" then return nil end
+    if mark.at ~= hideTime then return nil end
+    return mark.by
 end
 
 ------------------------------------------------------------------ member builds (one viewer)

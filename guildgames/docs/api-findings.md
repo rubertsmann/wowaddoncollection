@@ -34,3 +34,14 @@ Second innkeeper (Orgrimmar, npc id 9356, 2026-12-11 10:48), probed after hearth
 Conclusion: an innkeeper dialog is recognised in any language by an option with `icon == 132052` in
 `C_GossipInfo.GetOptions()` on `GOSSIP_SHOW`. The icon is the only signal; there is no fallback. Not checked: a
 non-innkeeper gossip NPC as a control. The icon is the binder icon, so no false positive is expected.
+
+## Which client paths hide UISpecialFrames (2026-12-11)
+- Escape (`ToggleGameMenu`) hides every shown frame in `UISpecialFrames` and opens the game menu only when it closed
+  nothing.
+- Opening the world map hides them too: confirmed in game (the window closed before the fix; with the re-open it
+  "stays open").
+- The game menu from the micro button, the flight map and the death (`PLAYER_DEAD`) are handled the same way. Which
+  of them really hide the frames on this client is not confirmed yet: `/gg caught log 20 window.hidden` names the
+  reason per hide.
+- `GetTime()` is the same for everything within one frame, so a hide and a panel's `OnShow` in the same frame match by
+  time; the decision waits one frame (`C_Timer.After(0)`), because the panel's `OnShow` can come after the hide.

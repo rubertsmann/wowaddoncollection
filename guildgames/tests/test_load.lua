@@ -125,6 +125,44 @@ return {
                     UI.ShowFull = realShowFull
                     addon.db.ui.petView.mode = "full"; UI.ShowFull()
                 end
+                -- the world map, the game menu, the flight map and the death close special frames: the window opens again
+                -- on the next frame; Escape (no mark in that frame), Escape while dead and a hide during the fade close it
+                do
+                    local UI, UIHelpers, window = addon.UI, addon.UIHelpers, addon.UI.parts.window
+                    local realAfter, realClock, waiting, now = C_Timer.After, addon.Api.Clock, {}, 100
+                    C_Timer.After = function(_, callback) waiting[#waiting + 1] = callback end
+                    addon.Api.Clock = function() return now end
+                    local function nextFrame() now = now + 0.02; local list = waiting; waiting = {}; for _, run in ipairs(list) do run() end end
+                    local function clientHide(by, markFirst)
+                        if markFirst then UIHelpers.MarkClientClose(by) end
+                        window:Hide(); UI.NoteFullHidden()
+                        if not markFirst then UIHelpers.MarkClientClose(by) end
+                        nextFrame()
+                    end
+                    harness.truthy(window:IsShown())
+                    for _, case in ipairs({ { "map", false }, { "menu", false }, { "taxi", true }, { "death", true } }) do
+                        clientHide(case[1], case[2])
+                        harness.truthy(window:IsShown(), case[1] .. ": open again")
+                        harness.equal(addon.db.ui.windowOpen, true, case[1] .. ": still remembered as open")
+                    end
+                    UIHelpers.MarkClientClose("death"); nextFrame()
+                    window:Hide(); UI.NoteFullHidden(); nextFrame()
+                    harness.truthy(not window:IsShown(), "Escape while dead closes it")
+                    harness.equal(addon.db.ui.windowOpen, nil)
+                    UI.ShowFull(); window:SetAlpha(1)
+                    UI.closing = true
+                    clientHide("map", false)
+                    harness.truthy(not window:IsShown(), "a map during the closing fade keeps it closed")
+                    UI.closing = false
+                    UI.ShowFull()
+                    addon.db.ui.petView.mode = "minimal"
+                    clientHide("map", false)
+                    harness.truthy(not window:IsShown(), "switched to the pet view: not opened again")
+                    addon.db.ui.petView.mode = "full"; UI.ShowFull()
+                    harness.equal(#addon.AzeCaught.JournalLines(20, "window.hidden") > 0, true, "every hide is in the journal")
+                    UIHelpers.WatchClientPanels()
+                    C_Timer.After, addon.Api.Clock = realAfter, realClock
+                end
                 harness.truthy(addon.GamesTab.widgets.flipButton, "the coin flip was not built (see Log: window.games)")
                 harness.truthy(addon.SlotMachine.widgets.spinButton, "the slot machine was not built (see Log: games.slots)")
                 addon.GamesTab.ReadStake = function() return 10000 end   -- the stub boxes hold no text
@@ -220,7 +258,7 @@ return {
                 harness.truthy(okScene, "the Survivor Dash dev scene failed: " .. tostring(sceneError))
                 harness.equal(addon.GamesTab.IsBusy(), false)
                 harness.truthy(pcall(addon.GamesTab.Refresh), "the Survivor Dash board refreshes")
-                if selectedForDash then addon.AzeCaught.State().active = nil; addon.AzeCaught.State().collection[299] = nil end
+                if selectedForDash then addon.AzeCaught.ClearActive(); addon.AzeCaught.State().collection[299] = nil end
                 harness.truthy(pcall(addon.UI.Refresh), "refreshing failed")
                 harness.truthy(addon.UI.parts.sidebar and addon.UI.parts.stage, "the overlay window has a stage and a sidebar")
                 harness.truthy(addon.UI.parts.grip and addon.UI.parts.mover, "the scale grip or move handle was not built (see Log: window.grip)")
@@ -268,11 +306,8 @@ return {
                 harness.equal(Panel.state.previewNpc, 4711, "a click selects the row")
                 harness.equal(addon.AzeCaught.Active(), nil, "a click alone does not switch")
                 Panel.RequestSwitch()
-                harness.truthy(Panel.widgets.confirmDialog:IsShown(), "the confirm dialog opens")
-                Panel.CancelSwitch()
-                harness.equal(Panel.widgets.confirmDialog:IsShown(), false); harness.equal(addon.AzeCaught.Active(), nil)
-                Panel.RequestSwitch(); Panel.ConfirmSwitch()
-                harness.truthy(addon.AzeCaught.Active(), "confirming switches")
+                harness.equal(Panel.widgets.confirmDialog:IsShown(), false, "Activate needs no confirm: nothing is lost")
+                harness.truthy(addon.AzeCaught.Active(), "Activate makes it active")
                 harness.equal(Panel.ViewLocked("shop"), false, "a companion unlocks the tabs")
                 Panel.SelectView("shop"); harness.equal(Panel.state.view, "shop"); Panel.SelectView("collection")
                 -- Abilities: a card opens the teach dialog; nothing changes before Learn; Learn uses the book up
@@ -575,6 +610,11 @@ return {
                     Options.ToggleChallenge(key); harness.equal(addon.Challenges.Settings()[key], default, key .. " back")
                 end
                 harness.truthy(Options.widgets.challengeButtons and Options.widgets.challengeButtons.sound, "the challenge toggles were built")
+                -- the minimal view's layout for several companions: two icon toggles, the carousel by default
+                harness.truthy(Options.widgets.layoutButtons and Options.widgets.layoutButtons.circles, "the layout toggles were built")
+                harness.equal(addon.PetView.Settings().layout, "carousel")
+                Options.SetLayout("circles"); harness.equal(addon.PetView.Settings().layout, "circles")
+                Options.SetLayout("carousel"); harness.equal(addon.PetView.Settings().layout, "carousel")
                 -- the game shows the page without an OnShow when the frame was never hidden: its refresh hook fills it
                 local page = Options.widgets.frame
                 local savedSize, sizeText = Options.widgets.values.size, ""
@@ -729,6 +769,82 @@ return {
                         PetView.CloseTraining()
                         harness.equal(PetView.widgets.trainMenu:IsShown(), false, "and closes")
                         Arena.State().training = nil
+                        -- several active companions: both carousels, the badge, the circles layout, resting with an open menu
+                        do
+                            local caught = AzeCaught.State()
+                            local boarUid = AzeCaught.Shown().uid
+                            for _, npcID in ipairs({ 9001, 9002 }) do
+                                caught.collection[npcID] = { n = "Npc" .. npcID, lvl = 10, cls = "normal", disp = 0, seen = 1, caught = 1 }
+                            end
+                            AzeCaught.Reconcile()
+                            local extra = {}
+                            for _, companion in ipairs(AzeCaught.Roster()) do
+                                if companion.npc == 9001 or companion.npc == 9002 then extra[#extra + 1] = companion end
+                            end
+                            harness.equal(#extra, 2)
+                            for _, companion in ipairs(extra) do assert(AzeCaught.Activate(companion.uid, 1)) end
+                            harness.truthy(pcall(Panel.SelectView, "companion"))
+                            local carousel = Panel.widgets.carousel
+                            -- the stub's CreateTexture returns the button itself: a badge of its own keeps hiding it apart
+                            for _, button in pairs(carousel) do button.badge = stub() end
+                            Panel.Refresh()
+                            harness.truthy(carousel.previous:IsShown() and carousel.next:IsShown(), "the big view's arrows with several active")
+                            local dots = 0
+                            for _, dot in ipairs(Panel.widgets.carouselDots) do if dot:IsShown() then dots = dots + 1 end end
+                            harness.equal(dots, 3, "one dot per active companion")
+                            local before = caught.shownID
+                            Panel.CycleCompanion(1)
+                            harness.truthy(caught.shownID ~= before, "next shows another companion")
+                            harness.equal(Panel.widgets.carousel.next.badge:IsShown(), false, "no badge while nobody needs care")
+                            local other = AzeCaught.ActiveList()[1] ~= AzeCaught.Shown() and AzeCaught.ActiveList()[1] or AzeCaught.ActiveList()[2]
+                            local hunger = other.hunger
+                            other.hunger = 1
+                            Panel.RefreshCarousel()
+                            harness.truthy(carousel.next.badge:IsShown(), "the badge for a companion in need")
+                            harness.truthy(pcall(PetView.Show)); PetView.Refresh()
+                            harness.truthy(PetView.widgets.next:IsShown() and PetView.widgets.badges.next:IsShown(), "the minimal carousel and its badge")
+                            other.hunger = hunger
+                            -- the carousel's rectangles: inside the view, apart, above the hearts row
+                            for _, count in ipairs({ 1, 2, AzeCaught.MAXIMUM_ACTIVE }) do
+                                local layout = Panel.CarouselLayout(count)
+                                local rects = { layout.previous, layout.next }
+                                for _, dot in ipairs(layout.dots) do rects[#rects + 1] = dot end
+                                for index, rect in ipairs(rects) do
+                                    harness.truthy(rect.left >= 0 and rect.left + rect.width <= 300, "inside: " .. count .. "/" .. index)
+                                    harness.truthy(rect.top + rect.height + 2 <= Panel.HEARTS_TOP, "above the hearts: " .. count .. "/" .. index)
+                                    for other = index + 1, #rects do
+                                        local b = rects[other]
+                                        local apart = rect.left + rect.width + 2 <= b.left or b.left + b.width + 2 <= rect.left
+                                            or rect.top + rect.height + 2 <= b.top or b.top + b.height + 2 <= rect.top
+                                        harness.truthy(apart, "apart: " .. count .. "/" .. index .. "/" .. other)
+                                    end
+                                end
+                            end
+                            -- one circle each: a circle per active companion, no arrows, each spot saved
+                            PetView.Set("layout", "circles")
+                            PetView.Refresh()
+                            local second, third = PetView.circles[2], PetView.circles[3]
+                            harness.truthy(second and second.frame:IsShown() and third and third.frame:IsShown(), "a circle per active companion")
+                            harness.equal(second.uid, AzeCaught.ActiveList()[2].uid)
+                            harness.equal(PetView.widgets.next:IsShown(), false, "no arrows in the circles layout")
+                            harness.truthy(PetView.Settings().circles[second.uid], "the new circle's spot is saved")
+                            harness.equal(PetView.CareTarget(third).uid, third.uid, "a circle cares for its own companion")
+                            -- resting a companion while its circle's training menu is open: the circle hides, the menu closes
+                            harness.truthy(pcall(PetView.ToggleTraining, third))
+                            harness.truthy(third.trainMenu:IsShown(), "the third circle's training menu opens")
+                            Panel.RestCompanion(third.uid)
+                            PetView.Refresh()
+                            harness.equal(third.frame:IsShown(), false, "its circle hides")
+                            harness.equal(third.trainMenu:IsShown(), false, "and its menu closes")
+                            PetView.Set("layout", "carousel")
+                            PetView.Refresh()
+                            harness.equal(second.frame:IsShown(), false, "the carousel hides the extra circles")
+                            -- back to the boar alone
+                            assert(AzeCaught.Select(boarUid, 1))
+                            for _, companion in ipairs(extra) do AzeCaught.Release(companion.uid) end
+                            caught.collection[9001], caught.collection[9002] = nil, nil
+                            harness.equal(#AzeCaught.ActiveList(), 1)
+                        end
                         -- the Shop and Inventory tabs, the catch items at the target, the target frame mode
                         do
                             local Items, ShopView, CatchItems, Catcher, Api = addon.Items, addon.ShopView, addon.CatchItems, addon.Catcher, addon.Api
@@ -2200,12 +2316,32 @@ return {
             harness.truthy(DuelView.UseSlot(1))
             run(2)
             harness.equal(bottomActor.slot, 1, "the replacement shows")
+            -- the world map mid-duel hides the view: it comes back as it was, without the give-up confirm; once the
+            -- duel has ended in that frame it stays closed
+            do
+                local realAfter, realClock, waiting = C_Timer.After, addon.Api.Clock, {}
+                C_Timer.After = function(_, callback) waiting[#waiting + 1] = callback end
+                addon.Api.Clock = function() return 500 end
+                DuelView.widgets.frame:Hide(); DuelView.OnHidden(); addon.UIHelpers.MarkClientClose("map")
+                harness.equal(#waiting, 1); waiting[1]()
+                harness.truthy(DuelView.IsOpen() and DuelView.widgets.frame:IsShown(), "the map keeps the battle view")
+                harness.equal(DuelView.state.modal, nil, "no give-up confirm after the map")
+                addon.UIHelpers.clientClose.at, addon.UIHelpers.clientClose.by = nil, nil
+                C_Timer.After, addon.Api.Clock = realAfter, realClock
+            end
             -- closing mid-duel asks first; Escape too; "Cancel" keeps the duel
             DuelView.RequestClose()
             harness.equal(DuelView.state.modal, "forfeit"); harness.truthy(DuelView.IsOpen())
             DuelView.CloseModal()
             harness.equal(DuelView.state.modal, nil)
-            DuelView.OnHidden()
+            do   -- the decision waits one frame (a world map may show after the hide)
+                local realAfter, waiting = C_Timer.After, {}
+                C_Timer.After = function(_, callback) waiting[#waiting + 1] = callback end
+                DuelView.OnHidden()
+                C_Timer.After = realAfter
+                harness.equal(#waiting, 1, "decided on the next frame")
+                waiting[1]()
+            end
             harness.equal(DuelView.state.modal, "forfeit", "Escape asks too")
             harness.truthy(not DuelView.CanAct(), "no input under the dialog")
             harness.truthy(DuelView.Forfeit())

@@ -430,7 +430,7 @@ Items.EFFECTS = {
         return true, { equipped = Items.Equipped() == item }, true
     end,
     care = function(item, context)
-        local result, reason = addon.AzeCaught.CareItem(item.fills, context.now)
+        local result, reason = addon.AzeCaught.CareItem(item.fills, context.now, context.uid)
         if not result then return nil, reason end
         return true, result
     end,

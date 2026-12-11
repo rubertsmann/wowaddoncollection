@@ -16,6 +16,8 @@ checks every entry, so a finished item is one whose tests pass.
   `survivor` | `battle` (used from a companion duel's Items menu) | a new kind (say what it does and on what).
   Not here: `spellbook` items are generated, one per duel ability (section 4).
 - Price in whole AzeCoin (see the economy table below).
+- Care items act on one companion: `AzeCaught.CareItem(needs, now, uid)` (`context.uid` of `Items.Use`; without a uid
+  the shown companion). Several companions can be active, so never write a care effect for "the active one".
 - Kind fields: booster `duration` seconds and `boost` (what it boosts); trap `tier` (`normal` | `elite` | `rare` | `worldboss`), optional `noFight`,
   `otherFaction`.
 - Battle items: what the effect does in the duel and when it is refused (section 3).

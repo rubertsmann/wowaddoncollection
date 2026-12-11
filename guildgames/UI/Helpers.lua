@@ -190,3 +190,56 @@ function UIHelpers.HandKeysToGameInCombat(logArea, getFrame, isRunOpen)
     end)
     return combatFrame
 end
+
+------------------------------------------------------------------ closed by the client
+
+-- The client hides every frame in UISpecialFrames (CloseAllWindows) on Escape, but also when the world map, the game
+-- menu or the flight map opens and when the player dies. Those panels and the death leave a mark with the time; a
+-- frame hidden in the same frame as a mark was closed by the client, not by the player.
+UIHelpers.clientClose = { at = nil, by = nil }
+
+---@param by "map"|"menu"|"taxi"|"death"
+function UIHelpers.MarkClientClose(by)
+    UIHelpers.clientClose.at, UIHelpers.clientClose.by = addon.Api.Clock(), by
+end
+
+local CLIENT_PANELS = { WorldMapFrame = "map", GameMenuFrame = "menu", TaxiFrame = "taxi", FlightMapFrame = "taxi" }
+local hookedPanels = {}
+
+-- Hooks the client panels that exist by now (the world and flight maps may load later: called again on ADDON_LOADED).
+function UIHelpers.WatchClientPanels()
+    for frameName, by in pairs(CLIENT_PANELS) do
+        local panel = _G[frameName]
+        if not hookedPanels[frameName] and type(panel) == "table" and panel.HookScript then
+            hookedPanels[frameName] = true
+            panel:HookScript("OnShow", function() UIHelpers.MarkClientClose(by) end)
+        end
+    end
+end
+
+-- Call from a special frame's OnHide. On the next frame (the panel's OnShow may come after the hide) it decides:
+-- closed by the client for one of `options.reasons` and `options.wanted()` -> `options.reopen(by)`; else
+-- `options.closed()` when given. Every hide writes a journal line with the reason, so a close can be followed.
+---@param options { name: string, reasons: table<string, boolean>, wanted: fun(): boolean, reopen: fun(by: string), closed?: fun() }
+function UIHelpers.AfterHide(options)
+    local hideTime = addon.Api.Clock()
+    local function decide()
+        local by = addon.Model.ClientClosed(hideTime, UIHelpers.clientClose)
+        local keep = by ~= nil and options.reasons[by] and options.wanted() and true or false
+        local details = { frame = options.name, by = by or "player", reopened = keep }
+        if addon.IS_DEVELOPMENT_BUILD and debugstack then details.stack = (debugstack(4, 3, 0) or ""):gsub("\n", " | ") end
+        addon.AzeCaught.Journal("DEBUG", "window.hidden", "a window was hidden", details)
+        if keep then options.reopen(by) elseif options.closed then options.closed() end
+    end
+    local run = function() addon.Log.Protected("window.hidden", "deciding after a hide failed", decide) end
+    if C_Timer and C_Timer.After then C_Timer.After(0, run) else run() end
+end
+
+do
+    local watcher = CreateFrame("Frame")
+    for _, gameEvent in ipairs({ "PLAYER_DEAD", "PLAYER_ENTERING_WORLD", "ADDON_LOADED" }) do pcall(watcher.RegisterEvent, watcher, gameEvent) end
+    watcher:SetScript("OnEvent", function(_, gameEvent)
+        if gameEvent == "PLAYER_DEAD" then UIHelpers.MarkClientClose("death") return end
+        addon.Log.Protected("window.panels", "hooking the client panels failed", UIHelpers.WatchClientPanels)
+    end)
+end

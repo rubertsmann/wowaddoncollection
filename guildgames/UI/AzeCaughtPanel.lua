@@ -327,7 +327,7 @@ function Panel.ClickCare(key, target)
             left = math.floor((Panel.state.careReadyAt - clock) * 10) / 10 })
         return
     end
-    local companion = AzeCaught.Active()
+    local companion = AzeCaught.CareTarget(target and target.uid)
     local action = (key == "sleep" and companion and companion.asleep) and "wake" or key
     Panel.state.careReadyAt = clock + CARE_COOLDOWN
     Panel.Care(action, target)
@@ -393,6 +393,7 @@ end
 ---@field heartIcon table|nil pulses on a heart gain
 ---@field floatText table|nil the "+n hearts" text (nil: no floating text)
 ---@field status fun(text: string)|nil shows the refusal or the price paid (nil: the refusal goes to the error line)
+---@field uid string|nil the active companion cared for (nil: the shown one)
 
 ---@return CareTarget
 local function panelTarget()
@@ -405,7 +406,7 @@ end
 ---@param target? CareTarget
 function Panel.Care(action, target)
     target = target or panelTarget()
-    local result, refusal = AzeCaught.Care(action, me(), addon.Utility.Now())
+    local result, refusal = AzeCaught.Care(action, me(), addon.Utility.Now(), target.uid)
     if not result then
         local text = careRefusalText(refusal)
         if target.status then target.status("|cffff5555" .. text .. "|r")
@@ -429,20 +430,43 @@ function Panel.Care(action, target)
     addon.Events.Fire("CAUGHT_CHANGED")
 end
 
--- Makes roster companion `uid` active (after the confirm dialog, see Panel.RequestSwitch).
+-- Why a roster companion cannot be made active now (nil: it can).
+---@param refusal string|nil
+---@return string|nil
+local function activateRefusalText(refusal)
+    if refusal == "full" then
+        return Format(Text["{n} of {max} active: let one rest first."], { n = AzeCaught.MAXIMUM_ACTIVE, max = AzeCaught.MAXIMUM_ACTIVE })
+    elseif refusal == "notcaught" then
+        return Text["Only caught NPCs can be your companion."]
+    end
+    return nil
+end
+
+-- Makes roster companion `uid` active as well (Activate); the others stay active. It is shown in the Companion view.
 ---@param uid string
 function Panel.SelectCompanion(uid)
-    local companion, refusal, trainingCancelled = AzeCaught.Select(uid, addon.Utility.Now())
+    local companion, refusal = AzeCaught.Activate(uid, addon.Utility.Now())
     if not companion then
-        widgets.collectionStatus:SetText(refusal == "notcaught" and Text["Only caught NPCs can be your companion."] or "")
+        widgets.collectionStatus:SetText("|cffff6060" .. (activateRefusalText(refusal) or "") .. "|r")
         return
     end
-    if trainingCancelled then addon.Print(Text["The running training was cancelled."]) end
-    addon.Catcher.lastZones = {}
     addon.Catcher.PublishSoon(true)
     addon.Events.Fire("CAUGHT_CHANGED")
     Panel.SelectView("companion")
     addon.Animate.Ring("select", widgets.companionView, widgets.model, 40, 220, { 1, 0.85, 0.3 })
+    addon.Animate.Burst("select", widgets.companionView, widgets.model, 0, -20, { count = 16, color = { 1, 0.85, 0.3 }, speed = 110, duration = 0.9 })
+end
+
+-- Lets active companion `uid` rest (Rest); its running training stops (no refund). The others stay active.
+---@param uid string
+function Panel.RestCompanion(uid)
+    local ok, _, trainingCancelled = AzeCaught.Rest(uid, addon.Utility.Now())
+    if not ok then return end
+    if trainingCancelled then addon.Print(Text["The running training was cancelled."]) end
+    addon.Catcher.lastZones[uid] = nil
+    addon.Catcher.PublishSoon(true)
+    widgets.collectionStatus:SetText("")
+    addon.Events.Fire("CAUGHT_CHANGED")
 end
 
 ------------------------------------------------------------------ hover panel: everything known about the NPC
@@ -648,6 +672,146 @@ function Panel.ShowGuildNpcInfo(tooltip, owner, row)
     return Panel.ShowNpcInfo(tooltip, owner, npcID, entry, extra)
 end
 
+------------------------------------------------------------------ companion view: the carousel of active companions
+
+Panel.CAROUSEL_ARROW, Panel.CAROUSEL_ARROW_TOP, Panel.CAROUSEL_ARROW_INSET = 22, 78, 4
+Panel.CAROUSEL_DOT, Panel.CAROUSEL_DOT_GAP, Panel.CAROUSEL_DOTS_TOP = 8, 6, 142
+Panel.SLEEP_TEXT_RAISE = 16   -- the sleep line sits above the dots
+local CAROUSEL_ICONS = { previous = "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Up", next = "Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up" }
+local CAROUSEL_GOLD, CAROUSEL_GREY, CAROUSEL_RED = { 1, 0.82, 0.2 }, { 0.45, 0.45, 0.45 }, { 1, 0.2, 0.2 }
+
+-- The carousel's rectangles in the 300 px companion view (left, top, width, height; top counts down from the view's
+-- top): previous and next beside the model, one dot per active companion under it.
+---@param count integer active companions
+---@return { previous: table, next: table, dots: table[] }
+function Panel.CarouselLayout(count)
+    local arrow, inset = Panel.CAROUSEL_ARROW, Panel.CAROUSEL_ARROW_INSET
+    local layout = {
+        previous = { left = inset, top = Panel.CAROUSEL_ARROW_TOP, width = arrow, height = arrow },
+        next = { left = 300 - inset - arrow, top = Panel.CAROUSEL_ARROW_TOP, width = arrow, height = arrow },
+        dots = {},
+    }
+    local dot, gap = Panel.CAROUSEL_DOT, Panel.CAROUSEL_DOT_GAP
+    local total = count * dot + math.max(0, count - 1) * gap
+    local left = math.floor((300 - total) / 2)
+    for index = 1, count do
+        layout.dots[index] = { left = left + (index - 1) * (dot + gap), top = Panel.CAROUSEL_DOTS_TOP, width = dot, height = dot }
+    end
+    return layout
+end
+
+-- Previous / next beside the model and a row of dots under it (one per possible active companion, the unused hidden).
+---@param panel table
+function Panel.BuildCarousel(panel)
+    local layout = Panel.CarouselLayout(AzeCaught.MAXIMUM_ACTIVE)
+    widgets.carousel = {}
+    for _, key in ipairs({ "previous", "next" }) do
+        local rect = layout[key]
+        local button = CreateFrame("Button", nil, panel)
+        button:SetSize(rect.width, rect.height); button:SetPoint("TOPLEFT", rect.left, -rect.top)
+        button:SetFrameLevel(widgets.model:GetFrameLevel() + 5)
+        local plate = button:CreateTexture(nil, "BACKGROUND"); plate:SetAllPoints(); plate:SetColorTexture(0, 0, 0, 0.55)
+        button.icon = button:CreateTexture(nil, "ARTWORK"); button.icon:SetAllPoints()
+        addon.UIHelpers.SetTextureOr(button.icon, CAROUSEL_ICONS[key], CAROUSEL_GOLD)
+        local highlight = button:CreateTexture(nil, "HIGHLIGHT"); highlight:SetAllPoints(); highlight:SetColorTexture(1, 1, 1, 0.2)
+        button.badge = addon.PetView.Shape(button, "Interface\\AddOns\\" .. addonName .. "\\UI\\Textures\\Disc", 9,
+            { CAROUSEL_RED[1], CAROUSEL_RED[2], CAROUSEL_RED[3], 1 }, "OVERLAY")
+        button.badge:ClearAllPoints(); button.badge:SetPoint("CENTER", button, "TOPRIGHT", -2, -2); button.badge:Hide()
+        button:RegisterForClicks("LeftButtonUp")
+        button:SetScript("OnClick", function(self)
+            Panel.CycleCompanion(key == "previous" and -1 or 1)
+            if self:IsMouseOver() then Panel.CarouselTooltip(self, key) end
+        end)
+        button:SetScript("OnEnter", function(self) Panel.CarouselTooltip(self, key) end)
+        button:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        button:Hide()
+        widgets.carousel[key] = button
+    end
+    widgets.carouselDots = {}
+    for index, rect in ipairs(layout.dots) do
+        local dot = CreateFrame("Button", nil, panel)
+        dot:SetSize(rect.width, rect.height)
+        dot:SetFrameLevel(widgets.model:GetFrameLevel() + 5)
+        dot.disc = addon.PetView.Shape(dot, "Interface\\AddOns\\" .. addonName .. "\\UI\\Textures\\Disc", rect.width, { 1, 1, 1, 1 }, "ARTWORK")
+        dot:RegisterForClicks("LeftButtonUp")
+        dot:SetScript("OnClick", function(self)
+            if self.uid and AzeCaught.SetShown(self.uid) then
+                addon.Animate.Ring("carousel", widgets.companionView, widgets.model, 30, 160, CAROUSEL_GOLD)
+                addon.Events.Fire("CAUGHT_CHANGED")
+            end
+        end)
+        dot:SetScript("OnEnter", function(self) Panel.CarouselDotTooltip(self) end)
+        dot:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        dot:Hide()
+        widgets.carouselDots[index] = dot
+    end
+    -- the alert badges pulse
+    local pulse = CreateFrame("Frame", nil, panel)
+    pulse:SetScript("OnUpdate", function()
+        local alpha = 0.55 + 0.45 * math.sin((addon.Api.Clock() or 0) * 5)
+        for _, button in pairs(widgets.carousel) do if button.badge:IsShown() then button.badge:SetAlpha(alpha) end end
+        for _, dot in ipairs(widgets.carouselDots) do if dot.alert then dot.disc:SetAlpha(alpha) end end
+    end)
+end
+
+-- Shows the previous (-1) or next (+1) active companion (both carousels), with a ring on the model.
+---@param step integer
+function Panel.CycleCompanion(step)
+    if not AzeCaught.CycleShown(step) then return end
+    addon.Animate.Ring("carousel", widgets.companionView, widgets.model, 30, 160, CAROUSEL_GOLD)
+    addon.Api.PlaySound(addon.Api.SoundKitFor({ "IG_ABILITY_PAGE_TURN", "IG_MAINMENU_OPTION_CHECKBOX_ON" }))
+    addon.Events.Fire("CAUGHT_CHANGED")
+end
+
+---@param button table
+---@param key "previous"|"next"
+function Panel.CarouselTooltip(button, key)
+    if not GameTooltip then return end
+    local carousel = addon.Model.CarouselState(AzeCaught.ActiveList(), AzeCaught.State().shownID)
+    if carousel.count < 2 then GameTooltip:Hide() return end
+    local target = carousel.pages[(carousel.index - 1 + (key == "previous" and -1 or 1)) % carousel.count + 1]
+    GameTooltip:SetOwner(button, "ANCHOR_TOP")
+    GameTooltip:SetText(key == "previous" and Text["Previous companion"] or Text["Next companion"], 1, 0.82, 0)
+    GameTooltip:AddLine(target.name, 1, 1, 1)
+    GameTooltip:AddLine(Format(Text["{n} of {max} active"], { n = carousel.index, max = carousel.count }), 0.7, 0.7, 0.7)
+    for _, page in ipairs(carousel.alerts) do GameTooltip:AddLine(addon.PetView.AlertText(page), 1, 0.35, 0.35, true) end
+    GameTooltip:Show()
+end
+
+---@param dot table
+function Panel.CarouselDotTooltip(dot)
+    if not (GameTooltip and dot.page) then return end
+    GameTooltip:SetOwner(dot, "ANCHOR_TOP")
+    GameTooltip:SetText(dot.page.name, 1, 0.82, 0)
+    if dot.page.alert then GameTooltip:AddLine(addon.PetView.AlertText(dot.page), 1, 0.35, 0.35, true) end
+    if not dot.page.shown then GameTooltip:AddLine(Text["Click: show"], 0.4, 1, 0.4) end
+    GameTooltip:Show()
+end
+
+-- The arrows (more than one active companion), their badge (another one needs care) and one dot per active companion:
+-- gold the shown one, red (pulsing) one in need, grey the others.
+function Panel.RefreshCarousel()
+    if not widgets.carousel then return end
+    local carousel = addon.Model.CarouselState(AzeCaught.ActiveList(), AzeCaught.State().shownID)
+    local several = carousel.count > 1
+    for _, button in pairs(widgets.carousel) do
+        button:SetShown(several)
+        button.badge:SetShown(several and #carousel.alerts > 0)
+    end
+    local layout = Panel.CarouselLayout(carousel.count)
+    for index, dot in ipairs(widgets.carouselDots) do
+        local page, rect = several and carousel.pages[index] or nil, layout.dots[index]
+        dot.page, dot.uid, dot.alert = page, page and page.uid, page and page.alert ~= nil
+        dot:SetShown(page ~= nil)
+        if page then
+            dot:ClearAllPoints(); dot:SetPoint("TOPLEFT", rect.left, -rect.top)
+            local color = page.shown and CAROUSEL_GOLD or (page.alert and CAROUSEL_RED or CAROUSEL_GREY)
+            dot.disc:SetVertexColor(color[1], color[2], color[3], 1)
+            if not page.alert then dot.disc:SetAlpha(1) end
+        end
+    end
+end
+
 ---@param panel table
 local function buildCompanionView(panel)
     local Widgets = addon.UI.Widgets
@@ -662,7 +826,8 @@ local function buildCompanionView(panel)
     Panel.BuildRename(panel)
     widgets.floatText = Widgets.CreateFontString(panel, "GameFontNormalLarge", "CENTER"); widgets.floatText:Hide()
     widgets.sleepText = Widgets.CreateFontString(panel, "GameFontHighlightSmall", "CENTER")
-    widgets.sleepText:SetPoint("BOTTOM", model, "BOTTOM", 0, 4)
+    widgets.sleepText:SetPoint("BOTTOM", model, "BOTTOM", 0, Panel.SLEEP_TEXT_RAISE)
+    Panel.BuildCarousel(panel)
 
     local heart = panel:CreateTexture(nil, "ARTWORK")
     heart:SetSize(18, 18); heart:SetPoint("TOPLEFT", 8, -Panel.HEARTS_TOP); heart:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -787,13 +952,34 @@ function Panel.SelectSection(section)
     Panel.Refresh()
 end
 
--- Switch: a resting roster companion is selected. Release: any roster companion is selected.
+-- Activate / Rest: the selected roster companion's toggle (Activate is refused at MAXIMUM_ACTIVE: the button greys
+-- out and says why). Release: any roster companion is selected.
 local function refreshSwitchButton()
     if not widgets.switchButton then return end
     local companion = Panel.state.section == "caught" and AzeCaught.Companion(Panel.state.selectedUid) or nil
-    widgets.switchButton:SetEnabled(companion ~= nil and companion ~= AzeCaught.Active())
+    local active = companion ~= nil and AzeCaught.IsActive(companion.uid)
+    local full = #AzeCaught.ActiveList() >= AzeCaught.MAXIMUM_ACTIVE
+    widgets.switchButton:SetLabel(active and Text["Rest"] or Text["Activate"])
+    widgets.switchButton:SetEnabled(companion ~= nil and (active or not full))
+    widgets.switchButton.refusal = (companion ~= nil and not active and full) and activateRefusalText("full") or nil
     widgets.releaseButton:SetEnabled(companion ~= nil)
     Panel.RefreshRosterRename(companion)
+end
+
+-- The Activate / Rest button's tooltip: what it does, how many are active, and why it is greyed out.
+---@param button table
+function Panel.SwitchTooltip(button)
+    if not GameTooltip then return end
+    local companion = AzeCaught.Companion(Panel.state.selectedUid)
+    if not companion then return end
+    local active = AzeCaught.IsActive(companion.uid)
+    GameTooltip:SetOwner(button, "ANCHOR_TOP")
+    GameTooltip:SetText(active and Text["Rest"] or Text["Activate"], 1, 0.82, 0)
+    GameTooltip:AddLine(active and Text["It rests: its needs wait until it is active again."]
+        or Text["It lives with your other active companions: needs, care and training of its own."], 1, 1, 1, true)
+    GameTooltip:AddLine(Format(Text["{n} of {max} active"], { n = #AzeCaught.ActiveList(), max = AzeCaught.MAXIMUM_ACTIVE }), 0.7, 0.7, 0.7)
+    if button.refusal then GameTooltip:AddLine(button.refusal, 1, 0.4, 0.4, true) end
+    GameTooltip:Show()
 end
 
 ------------------------------------------------------------------ collection: naming the selected companion (once)
@@ -860,19 +1046,19 @@ function Panel.SelectRow(npcID, uid)
     refreshSwitchButton()
 end
 
--- The switch button: asks first (the current companion rests; a running training is cancelled).
+-- The Activate / Rest button: a resting companion becomes active at once (nothing is lost); an active one rests, after
+-- asking first when that stops its running training.
 function Panel.RequestSwitch()
     local companion = AzeCaught.Companion(Panel.state.selectedUid)
-    if not companion or companion == AzeCaught.Active() then return end
-    local text = Format(Text["Make {name} your companion? The current one rests: its needs wait until you switch back."],
+    if not companion then return end
+    if not AzeCaught.IsActive(companion.uid) then Panel.SelectCompanion(companion.uid) return end
+    if not addon.Arena.TrainingOf(companion.uid) then Panel.RestCompanion(companion.uid) return end
+    widgets.confirmText:SetText(Format(Text["Let {name} rest? Its needs wait until it is active again."],
         { name = addon.Utility.Escape(AzeCaught.ShownName(companion)) })
-    if addon.Arena.State().training then
-        text = text .. "\n|cffff8040" .. Text["The running training is cancelled (no refund)."] .. "|r"
-    end
-    widgets.confirmText:SetText(text)
-    Panel.state.confirmUid, Panel.state.confirmMode = companion.uid, "switch"
+        .. "\n|cffff8040" .. Text["The running training is cancelled (no refund)."] .. "|r")
+    Panel.state.confirmUid, Panel.state.confirmMode = companion.uid, "rest"
     widgets.confirmDialog:Show()
-    AzeCaught.Journal("DEBUG", "ui.switch", "the switch dialog was opened", { uid = companion.uid })
+    AzeCaught.Journal("DEBUG", "ui.switch", "the rest dialog was opened", { uid = companion.uid })
 end
 
 -- The release button: asks first, then the companion is gone for good.
@@ -896,6 +1082,8 @@ function Panel.ConfirmSwitch()
             addon.Catcher.PublishSoon(true)
             addon.Events.Fire("CAUGHT_CHANGED")
         end
+    elseif mode == "rest" then
+        Panel.RestCompanion(uid)
     else
         Panel.SelectCompanion(uid)
     end
@@ -1279,7 +1467,9 @@ local function buildCollectionView(panel)
     widgets.renameRowButton = Widgets.CreateButton(panel, Text["Rename"], 104, 18, function() Panel.StartRosterRename() end)
     widgets.renameRowButton:SetPoint("TOPRIGHT", -2, -258)
     widgets.renameRowButton:Hide()
-    widgets.switchButton = Widgets.CreateButton(panel, Text["Make companion"], 104, 22, function() Panel.RequestSwitch() end)
+    widgets.switchButton = Widgets.CreateButton(panel, Text["Activate"], 104, 22, function() Panel.RequestSwitch() end)
+    widgets.switchButton:HookScript("OnEnter", function(self) Panel.SwitchTooltip(self) end)
+    widgets.switchButton:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     widgets.switchButton:SetPoint("TOP", widgets.renameRowButton, "BOTTOM", 0, -3)
     widgets.switchButton:SetEnabled(false)
     widgets.releaseButton = Widgets.CreateButton(panel, Text["Release"], 104, 18, function() Panel.RequestRelease() end)
@@ -1313,7 +1503,8 @@ local function buildCollectionView(panel)
     widgets.collectionStatus:SetPoint("TOP", 0, -328); widgets.collectionStatus:SetWidth(290)
     local hint = Widgets.CreateFontString(panel, "GameFontDisableSmall", "CENTER")
     hint:SetPoint("TOP", 0, -342); hint:SetWidth(290)
-    hint:SetText(Text["Every catch is its own companion: select one, then Make companion. Resting ones wait with frozen needs."])
+    hint:SetText(Format(Text["Every catch is its own companion: select one, then Activate. Up to {max} are active at once; resting ones wait with frozen needs."],
+        { max = AzeCaught.MAXIMUM_ACTIVE }))
     buildConfirmDialog(panel)
     buildTeamsDialog(panel)
     buildShelf(panel)
@@ -1700,6 +1891,7 @@ function Panel.RefreshCompanion()
     Panel.RefreshCareButtons()
     addon.ArenaView.RefreshFighter()
     widgets.modelView.Show(companion)
+    Panel.RefreshCarousel()
     if not companion then return end
     addon.UI.Widgets.FitText(widgets.nameText, ("|cff%s%s|r  |cffaaaaaa%s %d · %s|r"):format(RARITY_COLOR[companion.cls] or "ffffff",
         addon.Utility.Escape(addon.Utility.ShortText(AzeCaught.ShownName(companion), 28)), Text["Level"], companion.lvl, rarityText(companion.cls)))
@@ -1909,15 +2101,15 @@ function Panel.RefreshView()
         addon.ShopView.Refresh(view)
     elseif view == "collection" then
         local caught = AzeCaught.State()
-        local active = caught.active
+        local active = AzeCaught.Shown()
         local sections = addon.Model.BuildCollectionSections(caught.collection, active and active.npc)
-        sections.caught = addon.Model.BuildRosterRows(AzeCaught.Roster(), caught.collection, active)
+        sections.caught = addon.Model.BuildRosterRows(AzeCaught.Roster(), caught.collection)
         widgets.sectionButtons.caught:SetLabel(Format(Text["Caught ({n})"], { n = #sections.caught }))
         widgets.sectionButtons.seen:SetLabel(Format(Text["Seen {n}"], { n = #sections.seen }))
         sections.duels = addon.NpcDuels.Fought(addon.CreatureLibrary.clientLocale)
         for _, row in ipairs(sections.duels) do row.duelRow = true end
         widgets.sectionButtons.duels:SetLabel(Format(Text["Duels {n}"], { n = #sections.duels }))
-        -- each section shows only its own actions: Caught the companion buttons (Rename, Make companion, Release),
+        -- each section shows only its own actions: Caught the companion buttons (Rename, Activate / Rest, Release),
         -- Duels "Show on map", Seen none
         local section = Panel.state.section
         widgets.switchButton:SetShown(section == "caught"); widgets.releaseButton:SetShown(section == "caught")

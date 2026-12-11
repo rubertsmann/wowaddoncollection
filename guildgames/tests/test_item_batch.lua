@@ -140,7 +140,7 @@ return {
         AzeCaught.Tick(60, NOW - 99999)
         harness.truthy(companion.hunger >= 0)
         -- no companion
-        AzeCaught.State().active = nil
+        AzeCaught.ClearActive()
         harness.equal(select(2, Items.Use("feast", { myName = ME, now = NOW })), "none")
     end,
 

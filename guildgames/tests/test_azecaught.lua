@@ -22,7 +22,7 @@ local function withCaught(harness, options)
     AzeCaught.forceNextCatch = true
     assert(AzeCaught.OnDeath(GUID, "Me-R", 101, NOW, constant(0.99)).caught)
     -- the catch became the companion (none was active); these tests select it themselves
-    AzeCaught.State().active, AzeCaught.State().activeID, AzeCaught.State().peaks = nil, nil, {}
+    AzeCaught.ClearActive(); AzeCaught.State().peaks = {}
     return addon
 end
 
@@ -428,7 +428,7 @@ return {
         local export = AzeCaught.Export("Me-R")
         harness.truthy(export:find("^AZE1 "), export)
         harness.truthy(export:find("c.npc=4711", 1, true)); harness.truthy(export:find("balance=", 1, true))
-        AzeCaught.State().active = nil
+        AzeCaught.ClearActive()
         harness.truthy(AzeCaught.Export("Me-R"):find("c=none", 1, true))
     end,
 

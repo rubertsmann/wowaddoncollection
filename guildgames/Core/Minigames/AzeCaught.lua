@@ -155,6 +155,7 @@ function AzeCaught.State()
     if type(caught.peaks) ~= "table" then caught.peaks = {} end
     if type(caught.roster) ~= "table" then caught.roster = {} end
     if type(caught.activeSeconds) ~= "number" then caught.activeSeconds = 0 end
+    if type(caught.activeIDs) ~= "table" then AzeCaught.CleanActive(caught) end
     return caught
 end
 
@@ -756,7 +757,7 @@ local function recordCatch(npcID, chance, myName, now, result, map, display)
           uid = result.uid, display = display, npcDisplay = entry.disp })
     if result.reward > 0 then addon.Wallet.Earn(myName, result.reward, "catch", now, entry.n) end
     -- without an active companion the catch becomes it at once (also after one died or ran away), so the guild sees it without a trip to the collection
-    if not caughtState.active and AzeCaught.Select(npcID, now) then
+    if not AzeCaught.Shown() and AzeCaught.Select(npcID, now) then
         result.companion = true
         AzeCaught.Journal("INFORMATION", "companion.auto", "the catch became the companion (none was active)",
             { npc = npcID, name = entry.n })
@@ -1038,8 +1039,131 @@ function AzeCaught.CompanionLevel(companion)
     return (companion.lvl or 0) + (AzeCaught.RARITY_BONUS[AzeCaught.Classification(companion.cls)] or 0) + (companion.hearts or 0)
 end
 
+------------------------------------------------------------------ the active companions
+
+AzeCaught.MAXIMUM_ACTIVE = 6   -- companions active at the same time (one duel team)
+
+-- Cleans the active list (`activeIDs`, activation order) and writes the single-companion mirror older versions read
+-- (`active`, `activeID`: the shown companion). Unknown, duplicate, non-string and surplus uids go; `shownID` is always
+-- one of the list (the first when it is not). Data from before the list starts it from `activeID`.
+---@param caught table db.caught
+---@return boolean changed
+function AzeCaught.CleanActive(caught)
+    local roster, changed = type(caught.roster) == "table" and caught.roster or {}, false
+    if type(caught.activeIDs) ~= "table" then
+        caught.activeIDs = { type(caught.activeID) == "string" and caught.activeID or nil }
+        changed = true
+    end
+    local list, seen, entries = {}, {}, 0
+    for _, uid in pairs(caught.activeIDs) do entries = entries + 1 end
+    for _, uid in ipairs(caught.activeIDs) do
+        if type(uid) == "string" and roster[uid] and not seen[uid] and #list < AzeCaught.MAXIMUM_ACTIVE then
+            list[#list + 1], seen[uid] = uid, true
+        end
+    end
+    if #list ~= entries then changed = true end
+    if not seen[caught.shownID] then
+        if caught.shownID ~= list[1] then changed = true end
+        caught.shownID = list[1]
+    end
+    caught.activeIDs = list
+    caught.active = caught.shownID and roster[caught.shownID] or nil
+    caught.activeID = caught.shownID
+    return changed
+end
+
+-- The shown one changed (or the list did): the mirrors follow.
+local function shownChanged()
+    AzeCaught.CleanActive(AzeCaught.State())
+    addon.Arena.MirrorTraining()
+end
+
+-- The shown companion: the page of the carousels, and the one the one-companion games play with. nil = none active.
 ---@return CompanionState|nil
-function AzeCaught.Active() return AzeCaught.State().active end
+function AzeCaught.Shown()
+    local caught = AzeCaught.State()
+    return caught.shownID and caught.roster[caught.shownID] or nil
+end
+
+-- The old name of Shown().
+---@return CompanionState|nil
+function AzeCaught.Active() return AzeCaught.Shown() end
+
+-- The active companions in activation order.
+---@return CompanionState[]
+function AzeCaught.ActiveList()
+    local caught, list = AzeCaught.State(), {}
+    for _, uid in ipairs(caught.activeIDs) do
+        if caught.roster[uid] then list[#list + 1] = caught.roster[uid] end
+    end
+    return list
+end
+
+---@param uid any
+---@return boolean
+function AzeCaught.IsActive(uid)
+    if type(uid) ~= "string" then return false end
+    for _, activeUid in ipairs(AzeCaught.State().activeIDs) do
+        if activeUid == uid then return true end
+    end
+    return false
+end
+
+-- Shows active companion `uid` (both carousels). Returns true when it is active.
+---@param uid any
+---@return boolean
+function AzeCaught.SetShown(uid)
+    if not AzeCaught.IsActive(uid) then return false end
+    AzeCaught.State().shownID = uid
+    shownChanged()
+    return true
+end
+
+-- Moves the shown companion `step` places along the active list, wrapping around. Returns the shown companion.
+---@param step integer
+---@return CompanionState|nil
+function AzeCaught.CycleShown(step)
+    local caught = AzeCaught.State()
+    local count = #caught.activeIDs
+    if count == 0 then return nil end
+    local index = 1
+    for position, uid in ipairs(caught.activeIDs) do if uid == caught.shownID then index = position end end
+    caught.shownID = caught.activeIDs[(index - 1 + (tonumber(step) or 1)) % count + 1]
+    shownChanged()
+    return AzeCaught.Shown()
+end
+
+-- No companion active (a reset, the tests).
+function AzeCaught.ClearActive()
+    local caught = AzeCaught.State()
+    caught.activeIDs, caught.shownID = {}, nil
+    shownChanged()
+end
+
+-- Takes `uid` out of the active list; when it was shown, its neighbour in the list is shown.
+---@param caught table
+---@param uid string
+local function leaveActive(caught, uid)
+    for index, activeUid in ipairs(caught.activeIDs) do
+        if activeUid == uid then
+            table.remove(caught.activeIDs, index)
+            if caught.shownID == uid then caught.shownID = caught.activeIDs[index] or caught.activeIDs[index - 1] end
+            break
+        end
+    end
+    shownChanged()
+end
+
+-- The active companion with the highest TLevel (a tie: the earlier activated one), or nil.
+---@return CompanionState|nil
+function AzeCaught.Strongest()
+    local best, bestLevel
+    for _, companion in ipairs(AzeCaught.ActiveList()) do
+        local level = AzeCaught.CompanionLevel(companion)
+        if best == nil or level > bestLevel then best, bestLevel = companion, level end
+    end
+    return best
+end
 
 -- Every value of the companion in one table (journal details for select, death, run-away, snapshot).
 ---@param companion CompanionState
@@ -1067,13 +1191,15 @@ local function changeHearts(companion, delta, reason)
     AzeCaught.NotePeak(companion)
 end
 
--- Remembers my best companion level of this week (the weekly ranking).
----@param companion CompanionState
+-- Remembers my best companion level of this week (the weekly ranking): the highest of `companion` and the active ones.
+---@param companion CompanionState|nil
 ---@param now? integer
 function AzeCaught.NotePeak(companion, now)
     local caught = AzeCaught.State()
     local periodKey = addon.Games.PeriodKey(now or addon.Utility.Now())
     local level = AzeCaught.CompanionLevel(companion)
+    local strongest = AzeCaught.CompanionLevel(AzeCaught.Strongest())
+    if strongest and (level == nil or strongest > level) then level = strongest end
     if level and (caught.peaks[periodKey] == nil or level > caught.peaks[periodKey]) then
         caught.peaks[periodKey] = level
         local keys = addon.Utility.SortedKeys(caught.peaks)
@@ -1129,17 +1255,14 @@ function AzeCaught.Reconcile(caught)
     caught = caught or AzeCaught.State()
     local roster, collection, changed = caught.roster, caught.collection, false
     local active = caught.active
-    if type(active) == "table" and collection[active.npc] then
+    if type(caught.activeIDs) ~= "table" and type(active) == "table" and collection[active.npc] then
+        -- data from before the active list: the one companion keeps (or gets) its roster place
         if type(active.uid) ~= "string" or not roster[active.uid] then
             if type(active.uid) ~= "string" then active.uid = newUid(caught) end
             roster[active.uid] = active
             changed = true
-        elseif roster[active.uid] ~= active then
-            caught.active = roster[active.uid]
         end
-        caught.activeID = caught.active.uid
-    else
-        caught.active, caught.activeID = nil, nil
+        caught.activeID = active.uid
     end
     local byNpc = {}
     for uid, companion in pairs(roster) do
@@ -1150,15 +1273,21 @@ function AzeCaught.Reconcile(caught)
             table.insert(byNpc[companion.npc], uid)
         end
     end
+    if AzeCaught.CleanActive(caught) then changed = true end
+    local isActive, activeOf = {}, {}
+    for _, uid in ipairs(caught.activeIDs) do
+        isActive[uid] = true
+        activeOf[roster[uid].npc] = (activeOf[roster[uid].npc] or 0) + 1
+    end
     local count = addon.Utility.Count(roster)
     for _, npcID in ipairs(addon.Utility.SortedKeys(collection)) do
         local entry = collection[npcID]
         local uids = byNpc[npcID] or {}
         table.sort(uids, function(left, right) return uidNumber(left) < uidNumber(right) end)
-        local want = math.max(entry.caught or 0, caught.activeID and roster[caught.activeID].npc == npcID and 1 or 0)
+        local want = math.max(entry.caught or 0, activeOf[npcID] or 0)
         for index = #uids, 1, -1 do
             if #uids <= want then break end
-            if uids[index] ~= caught.activeID then
+            if not isActive[uids[index]] then
                 roster[uids[index]] = nil
                 table.remove(uids, index)
                 count, changed = count - 1, true
@@ -1305,15 +1434,17 @@ function AzeCaught.CatchOrigin(companion)
     return info.at, info.map
 end
 
--- My companions, the active one first, then by name and catch order.
+-- My companions, the active ones first (in activation order), then by name and catch order.
 ---@return CompanionState[]
 function AzeCaught.Roster()
     AzeCaught.Reconcile()
     local caught = AzeCaught.State()
-    local list = {}
+    local list, order = {}, {}
+    for index, uid in ipairs(caught.activeIDs) do order[uid] = index end
     for _, companion in pairs(caught.roster) do list[#list + 1] = companion end
     table.sort(list, function(left, right)
-        if (left == caught.active) ~= (right == caught.active) then return left == caught.active end
+        local leftOrder, rightOrder = order[left.uid] or math.huge, order[right.uid] or math.huge
+        if leftOrder ~= rightOrder then return leftOrder < rightOrder end
         local leftName, rightName = AzeCaught.ShownName(left):lower(), AzeCaught.ShownName(right):lower()
         if leftName ~= rightName then return leftName < rightName end
         return uidNumber(left.uid) < uidNumber(right.uid)
@@ -1378,11 +1509,110 @@ function AzeCaught.WithoutDisplay()
     return list
 end
 
----@alias SelectRefusal "unknown"|"notcaught"|"same"|"readonly"
+---@alias SelectRefusal "unknown"|"notcaught"|"same"|"full"|"resting"|"readonly"
 
--- Makes a roster companion active (`id` a uid, or an NPC id: then the oldest resting companion of that NPC). Nothing
--- is reset: the old companion rests with its needs frozen, the new one continues where it stopped. A running training
--- is cancelled (not refunded).
+-- Finds the roster companion for `id`: a uid, or an NPC id (the oldest resting companion of that NPC; when all of it
+-- are active, the oldest active one). Returns the companion or nil and the refusal.
+---@param caught table
+---@param id string|integer
+---@return CompanionState|nil
+---@return SelectRefusal|nil
+local function resolve(caught, id)
+    if type(id) == "string" then
+        local companion = caught.roster[id]
+        if not companion then return nil, "unknown" end
+        return companion
+    end
+    local entry = caught.collection[id]
+    if not entry then return nil, "unknown" end
+    if (entry.caught or 0) < 1 then return nil, "notcaught" end
+    local resting, active
+    for uid, candidate in pairs(caught.roster) do
+        if candidate.npc == id then
+            if AzeCaught.IsActive(uid) then
+                if not active or uidNumber(uid) < uidNumber(active.uid) then active = candidate end
+            elseif not resting or uidNumber(uid) < uidNumber(resting.uid) then
+                resting = candidate
+            end
+        end
+    end
+    return resting or active, (resting or active) == nil and "unknown" or nil
+end
+
+-- A companion goes to rest: its needs freeze and its training stops (not refunded). Returns true when a training stopped.
+---@param caught table
+---@param companion CompanionState
+---@return boolean|nil trainingCancelled
+local function goToRest(caught, companion)
+    local trainingCancelled = addon.Arena.CancelTraining(companion.uid) and true or nil
+    addon.Wounds.Settle(companion, caught.activeSeconds)
+    companion.restAt = caught.activeSeconds
+    AzeCaught.Journal("INFORMATION", "companion.switch", "a companion rests", AzeCaught.Describe(companion))
+    return trainingCancelled
+end
+
+-- A resting companion wakes up where it stopped: the time-based fields move on by the resting time.
+---@param caught table
+---@param companion CompanionState
+---@param now integer
+local function wakeFromRest(caught, companion, now)
+    addon.Wounds.Settle(companion, caught.activeSeconds)   -- recovered while resting, by its frozen needs
+    if companion.restAt then
+        local rested = math.max(0, caught.activeSeconds - companion.restAt)
+        companion.since = (companion.since or 0) + rested
+        if companion.streakAt then companion.streakAt = companion.streakAt + rested end
+        companion.restAt = nil
+    end
+    local description = AzeCaught.Describe(companion)
+    local profile = AzeCaught.ProfileOf(companion)
+    description.profile = ("ok<=%d critical<%d food=%s water=%s pet=%s awake=%s traits=%s"):format(profile.ok, profile.critical,
+        tostring(profile.intervals.hunger), tostring(profile.intervals.thirst), tostring(profile.intervals.affection),
+        tostring(profile.intervals.energy), table.concat(profile.traits, ","))
+    AzeCaught.Journal("INFORMATION", "companion.select", "a companion was selected", description)
+end
+
+-- Makes a resting roster companion active as well (`id` a uid, or an NPC id) and shows it. Nothing is reset: it
+-- continues where it stopped. The other active companions stay. Refused "full" at MAXIMUM_ACTIVE.
+---@param id string|integer
+---@param now integer server time
+---@return CompanionState|nil
+---@return SelectRefusal|nil
+function AzeCaught.Activate(id, now)
+    local caught = AzeCaught.State()
+    if addon.Store.db.readonly then return nil, "readonly" end
+    AzeCaught.Reconcile()
+    local companion, refusal = resolve(caught, id)
+    if not companion then return nil, refusal end
+    if AzeCaught.IsActive(companion.uid) then return nil, "same" end
+    if #caught.activeIDs >= AzeCaught.MAXIMUM_ACTIVE then return nil, "full" end
+    wakeFromRest(caught, companion, now)
+    caught.activeIDs[#caught.activeIDs + 1] = companion.uid
+    caught.shownID = companion.uid
+    shownChanged()
+    AzeCaught.NotePeak(companion, now)
+    return companion
+end
+
+-- Lets active companion `uid` rest; the others stay active. Returns true and whether its training stopped, or nil
+-- and the refusal ("unknown", "resting", "readonly").
+---@param uid string
+---@param now integer
+---@return boolean|nil
+---@return SelectRefusal|nil
+---@return boolean|nil trainingCancelled
+function AzeCaught.Rest(uid, now)
+    local caught = AzeCaught.State()
+    if addon.Store.db.readonly then return nil, "readonly" end
+    local companion = AzeCaught.Companion(uid)
+    if not companion then return nil, "unknown" end
+    if not AzeCaught.IsActive(uid) then return nil, "resting" end
+    local trainingCancelled = goToRest(caught, companion)
+    leaveActive(caught, uid)
+    return true, nil, trainingCancelled
+end
+
+-- Makes `id` (a uid, or an NPC id) the only active companion: every other active one rests (its training stops, not
+-- refunded). "same" when it already is the only one.
 ---@param id string|integer
 ---@param now integer server time
 ---@return CompanionState|nil
@@ -1392,45 +1622,18 @@ function AzeCaught.Select(id, now)
     local caught = AzeCaught.State()
     if addon.Store.db.readonly then return nil, "readonly" end
     AzeCaught.Reconcile()
-    local previous = caught.active
-    local companion
-    if type(id) == "string" then
-        companion = caught.roster[id]
-        if not companion then return nil, "unknown" end
-        if companion == previous then return nil, "same" end
-    else
-        local entry = caught.collection[id]
-        if not entry then return nil, "unknown" end
-        if (entry.caught or 0) < 1 then return nil, "notcaught" end
-        for uid, candidate in pairs(caught.roster) do
-            if candidate.npc == id and candidate ~= previous and (not companion or uidNumber(uid) < uidNumber(companion.uid)) then
-                companion = candidate
-            end
-        end
-        if not companion then return nil, "same" end
+    local companion, refusal = resolve(caught, id)
+    if not companion then return nil, refusal end
+    local wasActive = AzeCaught.IsActive(companion.uid)
+    if wasActive and #caught.activeIDs == 1 then return nil, "same" end
+    local trainingCancelled
+    for _, other in ipairs(AzeCaught.ActiveList()) do
+        if other ~= companion and goToRest(caught, other) then trainingCancelled = true end
     end
-    local trainingCancelled = addon.Arena.CancelTraining() and true or nil
-    if previous then
-        addon.Wounds.Settle(previous, caught.activeSeconds)
-        previous.restAt = caught.activeSeconds
-        AzeCaught.Journal("INFORMATION", "companion.switch", "the old companion rests", AzeCaught.Describe(previous))
-    end
-    -- frozen while resting: the time-based fields move on by the resting time
-    addon.Wounds.Settle(companion, caught.activeSeconds)   -- recovered while resting, by its frozen needs
-    if companion.restAt then
-        local rested = math.max(0, caught.activeSeconds - companion.restAt)
-        companion.since = (companion.since or 0) + rested
-        if companion.streakAt then companion.streakAt = companion.streakAt + rested end
-        companion.restAt = nil
-    end
-    caught.active, caught.activeID = companion, companion.uid
+    if not wasActive then wakeFromRest(caught, companion, now) end
+    caught.activeIDs, caught.shownID = { companion.uid }, companion.uid
+    shownChanged()
     AzeCaught.NotePeak(companion, now)
-    local description = AzeCaught.Describe(companion)
-    local profile = AzeCaught.ProfileOf(companion)
-    description.profile = ("ok<=%d critical<%d food=%s water=%s pet=%s awake=%s traits=%s"):format(profile.ok, profile.critical,
-        tostring(profile.intervals.hunger), tostring(profile.intervals.thirst), tostring(profile.intervals.affection),
-        tostring(profile.intervals.energy), table.concat(profile.traits, ","))
-    AzeCaught.Journal("INFORMATION", "companion.select", "a companion was selected", description)
     return companion, nil, trainingCancelled
 end
 
@@ -1443,16 +1646,15 @@ function AzeCaught.Release(uid)
     if addon.Store.db.readonly then return nil, "readonly" end
     local companion = AzeCaught.Companion(uid)
     if not companion then return nil, "unknown" end
-    local training = addon.Arena.State().training
-    if training and training.uid == uid then addon.Arena.CancelTraining() end
+    addon.Arena.CancelTraining(uid)
     caught.roster[uid] = nil
-    if caught.active == companion then caught.active, caught.activeID = nil, nil end
+    leaveActive(caught, uid)
     releaseOne(companion.npc)
     AzeCaught.Journal("INFORMATION", "companion.release", "a companion was released", AzeCaught.Describe(companion))
     return true
 end
 
--- The companion dies: it leaves the roster and the active slot is emptied.
+-- The companion dies: it leaves the roster and the active list; the other active companions stay.
 ---@param companion CompanionState
 ---@param cause string
 local function die(companion, cause)
@@ -1460,9 +1662,12 @@ local function die(companion, cause)
     description.cause = cause
     AzeCaught.Journal("WARNING", "companion.death", "the companion died", description)
     local caught = AzeCaught.State()
-    if companion.uid then caught.roster[companion.uid] = nil end
+    addon.Arena.CancelTraining(companion.uid)
+    if companion.uid then
+        caught.roster[companion.uid] = nil
+        leaveActive(caught, companion.uid)
+    end
     releaseOne(companion.npc)
-    caught.active, caught.activeID = nil, nil
     AzeCaught.lastDeath = description
 end
 
@@ -1572,15 +1777,36 @@ end
 
 ---@class TickResult
 ---@field died boolean
+---@field dead CompanionState[] the companions that died in this tick
 ---@field changed boolean a zone or the hearts changed (the UI and the published record should refresh)
 
--- Advances active time by `elapsedSeconds`, clamped to MAXIMUM_TICK.
+-- One active companion lives `elapsedSeconds`: needs, sleep, hearts, starving. Returns changed, died.
+---@param companion CompanionState
+---@param elapsedSeconds number
+---@param now integer|nil
+---@return boolean changed
+---@return boolean died
+local function live(companion, elapsedSeconds, now)
+    local changed = false
+    addon.Wounds.Settle(companion, AzeCaught.State().activeSeconds)   -- the recovery of this tick, by the needs before it
+    local heartsBefore = companion.hearts
+    if decayNeedsAndSleep(companion, elapsedSeconds, now) then changed = true end
+    local anyCritical, anyZoneChanged = updateZones(companion)
+    if anyZoneChanged then changed = true end
+    if anyCritical then loseHeartsToNeglect(companion, elapsedSeconds) end
+    if starveOrRecover(companion, elapsedSeconds) then return true, true end
+    writeSnapshotWhenDue(companion, elapsedSeconds)
+    if companion.hearts ~= heartsBefore then changed = true end
+    return changed, false
+end
+
+-- Advances active time by `elapsedSeconds`, clamped to MAXIMUM_TICK. Every active companion lives the same time.
 ---@param elapsedSeconds number
 ---@param now? integer server time (for the weekly peak)
 ---@return TickResult
 function AzeCaught.Tick(elapsedSeconds, now)
     local caught = AzeCaught.State()
-    local result = { died = false, changed = false }
+    local result = { died = false, dead = {}, changed = false }
     elapsedSeconds = tonumber(elapsedSeconds) or 0
     if elapsedSeconds ~= elapsedSeconds or elapsedSeconds <= 0 then return result end
     if elapsedSeconds > AzeCaught.MAXIMUM_TICK then
@@ -1588,21 +1814,14 @@ function AzeCaught.Tick(elapsedSeconds, now)
         elapsedSeconds = AzeCaught.MAXIMUM_TICK
     end
     caught.activeSeconds = caught.activeSeconds + elapsedSeconds
-    local companion = caught.active
-    if not companion then return result end
-    addon.Wounds.Settle(companion, caught.activeSeconds)   -- the recovery of this tick, by the needs before it
-    local heartsBefore = companion.hearts
-    if decayNeedsAndSleep(companion, elapsedSeconds, now) then result.changed = true end
-    local anyCritical, anyZoneChanged = updateZones(companion)
-    if anyZoneChanged then result.changed = true end
-    if anyCritical then loseHeartsToNeglect(companion, elapsedSeconds) end
-    if starveOrRecover(companion, elapsedSeconds) then
-        result.died, result.changed = true, true
-        return result
+    local living = AzeCaught.ActiveList()
+    if #living == 0 then return result end
+    for _, companion in ipairs(living) do
+        local changed, died = live(companion, elapsedSeconds, now)
+        if changed then result.changed = true end
+        if died then result.died, result.dead[#result.dead + 1] = true, companion end
     end
-    writeSnapshotWhenDue(companion, elapsedSeconds)
-    if companion.hearts ~= heartsBefore then result.changed = true end
-    if now then AzeCaught.NotePeak(companion, now) end
+    if now and AzeCaught.Strongest() then AzeCaught.NotePeak(nil, now) end
     return result
 end
 
@@ -1624,14 +1843,23 @@ AzeCaught.CARE = {
 ---@field balance? integer after a paid action
 ---@field trainingCancelled? true sleeping stopped a running training
 
+-- The companion a care action or care item is for: active companion `uid`, or the shown one when `uid` is nil.
+---@param uid string|nil
+---@return CompanionState|nil
+function AzeCaught.CareTarget(uid)
+    if uid == nil then return AzeCaught.Shown() end
+    return AzeCaught.IsActive(uid) and AzeCaught.Companion(uid) or nil
+end
+
 -- Whether a care action can be done now, without doing it (the panel greys out the buttons with it).
 -- Returns true, or false and the refusal Care would give.
 ---@param action any
 ---@param myName string|nil
+---@param uid? string the active companion it is for (default: the shown one)
 ---@return boolean usable
 ---@return CareRefusal|nil
-function AzeCaught.CareAvailability(action, myName)
-    local companion = AzeCaught.Active()
+function AzeCaught.CareAvailability(action, myName, uid)
+    local companion = AzeCaught.CareTarget(uid)
     local care = AzeCaught.CARE[action]
     if not care then return false, "action" end
     if not companion then return false, "none" end
@@ -1649,16 +1877,17 @@ end
 ---@param action any
 ---@param myName string|nil
 ---@param now integer server time
+---@param uid? string the active companion it is for (default: the shown one)
 ---@return CareResult|nil
 ---@return CareRefusal|nil
-function AzeCaught.Care(action, myName, now)
-    local companion = AzeCaught.Active()
+function AzeCaught.Care(action, myName, now, uid)
+    local companion = AzeCaught.CareTarget(uid)
     local function refuse(reason)
         AzeCaught.Journal("DEBUG", "care.refused", "a care action was refused",
             { action = tostring(action), reason = reason, npc = companion and companion.npc or nil })
         return nil, reason
     end
-    local usable, unusable = AzeCaught.CareAvailability(action, myName)
+    local usable, unusable = AzeCaught.CareAvailability(action, myName, uid)
     if not usable then return refuse(unusable) end
     local care = AzeCaught.CARE[action]
     if action == "wake" then
@@ -1687,9 +1916,8 @@ function AzeCaught.Care(action, myName, now)
         companion.asleep = AzeCaught.SLEEP_DURATION
         -- a sleeping companion cannot train: a running training stops (no refund); one whose time is up is left for the
         -- tick to finish
-        local training = addon.Arena.State().training
-        if training and training.uid == companion.uid and (addon.Arena.TrainingLeft() or 0) > 0 then
-            trainingCancelled = addon.Arena.CancelTraining() and true or nil
+        if (addon.Arena.TrainingLeft(companion.uid) or 0) > 0 then
+            trainingCancelled = addon.Arena.CancelTraining(companion.uid) and true or nil
         end
     else
         companion[need] = 100
@@ -1720,10 +1948,11 @@ end
 -- filled, or nil and why: "none" (no companion), "asleep", "full" (nothing to fill), "readonly".
 ---@param needs string[]
 ---@param now integer
+---@param uid? string the active companion it is for (default: the shown one)
 ---@return { filled: string[] }|nil
 ---@return string|nil reason
-function AzeCaught.CareItem(needs, now)
-    local companion = AzeCaught.Active()
+function AzeCaught.CareItem(needs, now, uid)
+    local companion = AzeCaught.CareTarget(uid)
     if not companion then return nil, "none" end
     if addon.Store.db.readonly then return nil, "readonly" end
     if companion.asleep then return nil, "asleep" end
@@ -1743,14 +1972,14 @@ end
 
 ------------------------------------------------------------------ guild record section and sanitizing
 
--- The `caught` section of my game record: my current companion (or none) and my weekly peaks.
+-- The `caught` section of my game record: my strongest active companion (or none) and my weekly peaks.
 ---@return table section
 function AzeCaught.BuildSection()
     local caught = AzeCaught.State()
     -- rc: how many companions I have (others see whether I can field an arena team)
     local section = { weeks = {}, rc = addon.Utility.Count(caught.roster or {}) }
     for periodKey, peak in pairs(caught.peaks) do section.weeks[periodKey] = math.floor(peak) end
-    local companion = caught.active
+    local companion = AzeCaught.Strongest()
     if companion then
         section.c = { npc = companion.npc, n = companion.n, lvl = companion.lvl, cls = companion.cls, disp = companion.disp,
             h = companion.hearts, hu = math.floor(companion.hunger + 0.5), th = math.floor(companion.thirst + 0.5),
@@ -1933,9 +2162,15 @@ function AzeCaught.SanitizePersisted(holder, me)
             dropped = dropped + 1
             companion = nil
         end
-        caught.active = companion
+        caught.active, caught.activeIDs, caught.shownID = companion, nil, nil
     else
         caught.active = type(caught.activeID) == "string" and roster[caught.activeID] or nil
+        -- an older version changed the one active companion: it leads the list
+        if caught.active and type(caught.activeIDs) == "table" then
+            local listed = false
+            for _, uid in pairs(caught.activeIDs) do if uid == caught.activeID then listed = true end end
+            if not listed then table.insert(caught.activeIDs, 1, caught.activeID); caught.shownID = caught.activeID end
+        end
         for _, entry in pairs(collection) do entry.caught = 0 end
         for _, companion in pairs(roster) do
             local entry = collection[companion.npc]
@@ -2058,7 +2293,7 @@ function AzeCaught.Restore(code, now)
     entry.got = math.max(entry.got or 0, entry.caught)
     caught.restoredAt = now
     AzeCaught.Reconcile()
-    if caught.active ~= companion then AzeCaught.Select(companion.uid, now) end
+    if not AzeCaught.IsActive(companion.uid) then AzeCaught.Select(companion.uid, now) end
     local description = AzeCaught.Describe(companion)
     description.code = code
     AzeCaught.Journal("INFORMATION", "companion.restore", "a companion was restored from a restore code", description)
@@ -2129,6 +2364,7 @@ function AzeCaught.Reset(withWallet)
         companion = caught.active ~= nil, wallet = withWallet == true }
     caught.collection, caught.active, caught.activeSeconds, caught.peaks = {}, nil, 0, {}
     caught.roster, caught.activeID, caught.nextID = {}, nil, nil
+    caught.activeIDs, caught.shownID = {}, nil
     caught.arena = nil   -- the arena progress, fights and bets
     caught.paidWeek, caught.firstCatchDone, caught.throwHintDone = nil, nil, nil
     if withWallet then
@@ -2159,7 +2395,8 @@ function AzeCaught.Export(myName)
     for _, entry in pairs(caught.collection) do if entry.caught > 0 then caughtCount = caughtCount + 1 end end
     parts[#parts + 1] = "caught=" .. caughtCount
     for _, periodKey in ipairs(addon.Utility.SortedKeys(caught.peaks)) do parts[#parts + 1] = "peak" .. periodKey .. "=" .. caught.peaks[periodKey] end
-    local companion = caught.active
+    parts[#parts + 1] = "actives=" .. #caught.activeIDs
+    local companion = AzeCaught.Shown()
     if companion then
         local description = AzeCaught.Describe(companion)
         for _, key in ipairs(addon.Utility.SortedKeys(description)) do

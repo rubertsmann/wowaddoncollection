@@ -942,16 +942,17 @@ local function needText(need)
 end
 
 local function remind(companion)
-    local caught = AzeCaught.State()
+    Catcher.lastZones[companion.uid] = Catcher.lastZones[companion.uid] or {}
+    local lastZones = Catcher.lastZones[companion.uid]
     for _, need in ipairs(AzeCaught.NEEDS) do
         local zone = companion.zones[need]
-        local previous = Catcher.lastZones[need]
+        local previous = lastZones[need]
         local worse = (zone == "needy" and previous == "ok") or ((zone == "critical" or zone == "empty") and previous ~= "critical" and previous ~= "empty")
         if worse and previous ~= nil and AzeCaught.Settings().notify then
             addon.Print(Format(needText(need), { name = addon.Utility.ChatSafe(AzeCaught.ShownName(companion)) })
                 .. (zone ~= "needy" and (" |cffff4040" .. Text["(critical)"] .. "|r") or ""))
         end
-        Catcher.lastZones[need] = zone
+        lastZones[need] = zone
     end
 end
 
@@ -1028,10 +1029,12 @@ function Catcher.ArenaTick(force)
     Catcher.lastArena = clock
     local Arena = addon.Arena
     local publish = false
-    local finished = Arena.FinishTraining()
-    if finished then
-        addon.Print(Format(Text["Training done: {name}'s {stat} is now {points}."], { name = addon.Utility.ChatSafe(AzeCaught.ShownName(AzeCaught.Companion(finished.uid))),
-            stat = STAT_TEXT[finished.stat], points = finished.points }))
+    local finished = Arena.FinishTrainings()
+    for _, done in ipairs(finished) do
+        addon.Print(Format(Text["Training done: {name}'s {stat} is now {points}."], { name = addon.Utility.ChatSafe(AzeCaught.ShownName(AzeCaught.Companion(done.uid))),
+            stat = STAT_TEXT[done.stat], points = done.points }))
+    end
+    if #finished > 0 then
         Api.PlaySound(Api.SoundKitFor({ "LEVELUPSOUND", "IG_QUEST_LIST_COMPLETE" }))
         addon.Events.Fire("CAUGHT_CHANGED")
     end
@@ -1076,20 +1079,21 @@ function Catcher.OnTick()
     local elapsedSeconds = Catcher.lastClock and (clock - Catcher.lastClock) or 0
     Catcher.lastClock = clock
     local serverNow = now()
-    local before = AzeCaught.Active()
     local result = AzeCaught.Tick(elapsedSeconds, serverNow)
     AzeCaught.ExpireThrows(clock)
     for guid, stored in pairs(Catcher.dumps) do
         if clock - stored.at > 60 then Catcher.dumps[guid] = nil end
     end
-    local companion = AzeCaught.Active()
-    if result.died and before then
+    for _, dead in ipairs(result.dead or {}) do
         addon.Print("|cffff4040" .. Format(Text["{name} died: it was left hungry or thirsty for too long."],
-            { name = addon.Utility.ChatSafe(AzeCaught.ShownName(before)) }) .. "|r")
-        Catcher.lastZones = {}
+            { name = addon.Utility.ChatSafe(AzeCaught.ShownName(dead)) }) .. "|r")
+        Catcher.lastZones[dead.uid] = nil
+    end
+    local living = AzeCaught.ActiveList()
+    if result.died then
         Catcher.PublishSoon(true)
-    elseif companion then
-        remind(companion)
+    elseif #living > 0 then
+        for _, companion in ipairs(living) do remind(companion) end
         if result.changed then Catcher.PublishSoon(false) end
         if Catcher.dirty and clock - Catcher.lastPublish >= PUBLISH_MINIMUM_GAP then Catcher.PublishSoon(true) end
         if clock - Catcher.lastPublish >= PUBLISH_EVERY then Catcher.PublishSoon(true) end
@@ -1112,8 +1116,10 @@ function Catcher.Start()
     if Catcher.started then return end
     Catcher.started = true
     Catcher.lastClock = Api.Clock()
-    local companion = AzeCaught.Active()
-    if companion then for _, need in ipairs(AzeCaught.NEEDS) do Catcher.lastZones[need] = companion.zones[need] end end
+    for _, companion in ipairs(AzeCaught.ActiveList()) do
+        Catcher.lastZones[companion.uid] = {}
+        for _, need in ipairs(AzeCaught.NEEDS) do Catcher.lastZones[companion.uid][need] = companion.zones[need] end
+    end
     if C_Timer then
         Catcher.ticker = C_Timer.NewTicker(1, function()
             addon.Log.Protected("caught.tick", "the AZEcaught tick failed", Catcher.OnTick)
@@ -1130,7 +1136,7 @@ function Catcher.Start()
     end
     addon.Wallet.NormalizeCoins(me(), now())
     AzeCaught.Journal("INFORMATION", "start", "AZEcaught started",
-        { found = addon.Utility.Count(AzeCaught.State().collection), active = companion and companion.npc or nil,
+        { found = addon.Utility.Count(AzeCaught.State().collection), active = #AzeCaught.State().activeIDs,
           activeSeconds = math.floor(AzeCaught.State().activeSeconds), balance = addon.Wallet.Balance(me()),
           version = addon.VERSION })
 end
@@ -1215,7 +1221,8 @@ Catcher.commands = commands
 
 function commands.state()
     local caught = AzeCaught.State()
-    local companion = caught.active
+    local companion = AzeCaught.Shown()
+    printLine(("active companions %d/%d: %s"):format(#caught.activeIDs, AzeCaught.MAXIMUM_ACTIVE, table.concat(caught.activeIDs, ", ")))
     printLine(("AZEcaught: active time %ds, found %d, notify %s, verbose %s, paidWeek %s, firstCatchDone %s"):format(
         math.floor(caught.activeSeconds), addon.Utility.Count(caught.collection), tostring(AzeCaught.Settings().notify),
         tostring(AzeCaught.Settings().verbose == true), tostring(caught.paidWeek), tostring(caught.firstCatchDone == true)))

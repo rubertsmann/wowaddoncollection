@@ -1,6 +1,6 @@
 # 111 Window stays open on map and death: spec
 
-- Status: planned
+- Status: verifying
 - Created: 2026-12-11
 - Target version: 1.6.0 or later (unreleased)
 - Owner: claude
@@ -56,19 +56,19 @@ closes it.
 - Message and data shape: none.
 
 ## Tasks
-- [ ] T1 (S): probe: journal line on window OnHide with the reason (map / game menu / taxi shown this frame,
+- [x] T1 (S): probe: journal line on window OnHide with the reason (map / game menu / taxi shown this frame,
   PLAYER_DEAD this frame, else) in the dev build. Verify: in game: open the map, die, open the game menu by the micro
   button, talk to a flight master, press Escape; read the journal lines. If one of these does not close the window
   at all, its row is "already fine". Record the facts in
   docs/api-findings.md.
-- [ ] T2 (S): the fix (approach B) in `UI/Window.lua` + `Model.ClientClosed`. Verify: test_window "map show keeps it
+- [x] T2 (S): the fix (approach B) in `UI/Window.lua` + `Model.ClientClosed`. Verify: test_window "map show keeps it
   open", "death keeps it open", "Escape closes it", "Escape while dead closes it".
-- [ ] T2a (S): game menu and flight map (R7) with the same marks. Verify: test "game menu show keeps it open",
+- [x] T2a (S): game menu and flight map (R7) with the same marks. Verify: test "game menu show keeps it open",
   "taxi show keeps it open", "Escape that opens no menu closes it"; in game: both cases.
-- [ ] T2b (S): the battle view uses the helper for the map (R6). Verify: test "map during a duel keeps the battle
+- [x] T2b (S): the battle view uses the helper for the map (R6). Verify: test "map during a duel keeps the battle
   view", "map after the duel ended does not bring it back"; in game: open the map mid-duel.
 - [ ] T3 (S): pet view check for map and death (R4). Verify: in game.
-- [ ] T4 (S): docs: CHANGELOG, doc.md, verify.md, api-findings.
+- [x] T4 (S): docs: CHANGELOG, doc.md, verify.md, api-findings.
 
 ## Review Focus (failure modes a happy-path test would miss)
 1. RF1: the player presses Escape while dead (the death dialog is up) -> the window closes and stays closed. It does
@@ -84,17 +84,17 @@ closes it.
    client's own rule). A second Escape opens the menu, and the window does not come back. Pinned by: T2a.
 
 ## Cross-cutting checklist (answer every line; "n/a: reason" is fine)
-- [ ] Protocol: unchanged, no message involved.
-- [ ] Stored data: unchanged, `windowOpen` already exists.
-- [ ] Trust model: n/a, no peer data.
-- [ ] Localization: n/a, no new text.
-- [ ] Load order: unchanged.
-- [ ] Packaging: n/a.
-- [ ] UI layout: n/a, nothing moves.
-- [ ] 3D models: n/a.
-- [ ] Tests: add to `tests/test_load.lua` (window section) or a new `tests/test_window_close.lua`. Cases: map, death,
+- [x] Protocol: unchanged, no message involved.
+- [x] Stored data: unchanged, `windowOpen` already exists.
+- [x] Trust model: n/a, no peer data.
+- [x] Localization: n/a, no new text.
+- [x] Load order: unchanged.
+- [x] Packaging: n/a.
+- [x] UI layout: n/a, nothing moves.
+- [x] 3D models: n/a.
+- [x] Tests: add to `tests/test_load.lua` (window section) or a new `tests/test_window_close.lua`. Cases: map, death,
   Escape, Escape while dead, closing fade.
-- [ ] Docs: CHANGELOG, doc.md, docs/api-findings.md (which client paths close UISpecialFrames).
+- [x] Docs: CHANGELOG, doc.md, docs/api-findings.md (which client paths close UISpecialFrames).
 
 ## Decisions (user answers and design choices, newest last)
 - 2026-12-11 user: the GuildGames window must not close when the map opens or the player dies. Plan only for now.

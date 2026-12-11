@@ -791,10 +791,28 @@ end
 ---@type boolean true from PLAYER_LEAVING_WORLD until the world has loaded again
 UI.leavingWorld = false
 
+-- What closes the full window by the client without the player meaning it: it opens again at once.
+UI.KEEP_OPEN_ON = { map = true, menu = true, taxi = true, death = true }
+
 -- The full window was hidden: by the player it counts as closed; by the client while the world is left (loading
--- screen, /reload, logout) it stays remembered as open.
+-- screen, /reload, logout) it stays remembered as open; by the world map, the game menu, the flight map or the death
+-- it opens again on the next frame, without a fade. A hide during the closing fade stays closed.
 function UI.NoteFullHidden()
-    if not UI.leavingWorld then settings().windowOpen = nil end
+    if UI.leavingWorld then return end
+    settings().windowOpen = nil
+    local wasClosing = UI.closing
+    addon.UIHelpers.AfterHide({
+        name = "window", reasons = UI.KEEP_OPEN_ON,
+        wanted = function()
+            return not wasClosing and not fullShown() and not UI.leavingWorld and addon.PetView.Settings().mode ~= "minimal"
+        end,
+        reopen = function()
+            addon.Animate.FinishTween("window")
+            UI.closing = false
+            settings().windowOpen = true
+            mainFrame:SetAlpha(1); mainFrame:Show()
+        end,
+    })
 end
 
 function UI.OnWorldLeft() UI.leavingWorld = true end

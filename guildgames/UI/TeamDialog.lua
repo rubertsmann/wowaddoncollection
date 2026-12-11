@@ -520,15 +520,16 @@ end
 -- My roster as dialog rows (each with its fighter now).
 ---@return table[]
 function TeamDialog.Rows()
-    local rows, active = {}, addon.AzeCaught.Active()
+    local rows = {}
     for _, companion in ipairs(addon.AzeCaught.Roster()) do
         local fighter = addon.Arena.Fighter(companion)
-        if fighter then rows[#rows + 1] = { uid = companion.uid, fighter = fighter, active = companion == active } end
+        if fighter then rows[#rows + 1] = { uid = companion.uid, fighter = fighter, active = addon.AzeCaught.IsActive(companion.uid) } end
     end
     return rows
 end
 
--- The first `slots` companions of the roster (default TEAM_SIZE; the active one first): the pick the dialog starts with.
+-- The first `slots` companions of the roster (default TEAM_SIZE): the active ones first in activation order, then the
+-- resting ones. The pick the dialog starts with.
 -- `skipFainted` (an NPC duel) leaves fainted companions out.
 ---@param slots? integer
 ---@param skipFainted? boolean
