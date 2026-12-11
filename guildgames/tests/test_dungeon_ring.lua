@@ -39,6 +39,7 @@ local function withRing(harness, body)
         FinishTween = function(key) if tween.key == key then tween.onStep(tween.duration); tween.key = nil end end }
     addon.UIHelpers = { MakeRound = function() end }
     addon.DungeonBubble = { ICON = "icon" }
+    addon.DungeonDialogue = { Open = function(key, index) printed[#printed + 1] = ("dialogue %s %d"):format(key, index) end }
     local globals = {
         CreateFrame = function() local frame = fakeFrame(); frames[#frames + 1] = frame; return frame end,
         UIParent = fakeFrame(), UISpecialFrames = {}, GameTooltip = false,
@@ -144,18 +145,18 @@ return {
                 harness.truthy(math.abs(button(index).point[4] - layout.slots[index].x) < 1e-9, "slot " .. index .. " x")
                 harness.truthy(math.abs(-button(index).point[5] - layout.slots[index].y) < 1e-9, "slot " .. index .. " y")
             end
-            -- a locked boss ignores the click, the next one answers (a chat line until the dialogue exists)
+            -- a locked boss ignores the click, the next one opens its dialogue
             button(2).scripts.OnClick(button(2))
             harness.equal(#printed, 0, "a locked boss")
             button(1).scripts.OnClick(button(1))
-            harness.equal(printed[1], "Oggleflint is next. The boss duels come in a later version.")
+            harness.equal(printed[1], "dialogue ragefire 1")
             -- with progress: two beaten, the third is next
             addon.DungeonProgress = { Get = function() return { beaten = 2, at = { 1, 2 } } end }
             Ring.Close("test"); Ring.Open("ragefire")
             button(1).scripts.OnClick(button(1))
             harness.equal(#printed, 1, "a beaten boss ignores the click")
             button(3).scripts.OnClick(button(3))
-            harness.truthy(printed[2]:find("Jergosh the Invoker", 1, true), printed[2])
+            harness.equal(printed[2], "dialogue ragefire 3")
             addon.DungeonProgress = nil
             -- Escape hides the ring (the client), a click on the dimmed screen closes it
             ring:Hide()

@@ -19,6 +19,15 @@ local addonName, addon = ...
 --   won        lines the NPC says in chat when it won the duel (optional; one is picked)
 --   lost       lines the NPC says in chat when it lost (optional)
 --
+-- DUNGEON: what a dungeon boss without own lines says when I click it in the boss ring. Placeholders: {name} the boss,
+-- {player} my character, {level} its level, {dungeon} the dungeon's name. No {team} or {count}: the boss's team is put
+-- together for the duel. A dungeon boss's own NPCS entry may use the same placeholders.
+--   dialogues  one is picked per meeting
+--   fight      my reply that starts the boss duel (optional; else the generic one)
+--   leave      my reply that closes the window (optional)
+--   won        lines the boss says in chat when it won the duel (one is picked)
+--   lost       lines the boss says in chat when it lost
+--
 -- INNKEEPER: what an innkeeper says when I open the rest tab at its dialog (Core/Minigames/Innkeeper.lua). Placeholders:
 -- {name} the innkeeper, {player} my character, {wounded} how many of my companions are hurt (fainted ones included),
 -- {fainted} how many fainted. One dialogue is picked per visit.
@@ -100,6 +109,28 @@ addon.NpcDialogueData = {
             lost = { "No... this is not the end! The Legion will return!",
                      "You only delay the inevitable, mortal." },
         },
+    },
+
+    DUNGEON = {
+        dialogues = {
+            { "So, {player}, you made it this deep into {dungeon}. Most turn back long before they see me.",
+              "I am {name}. My creatures know every stone of this place.",
+              "Beat them, and the way ahead is yours. Lose, and you crawl back to the entrance." },
+            { "More intruders in {dungeon}? You walk in as if you owned it.",
+              "Your companions look brave. Bravery has never been enough down here.",
+              "Come, then. Show {name} what you brought." },
+            { "Stop right there. Nobody passes {name} without a fight.",
+              "Level {level}, {player}. Are your companions ready for that?" },
+            { "I heard you coming long before I saw you, {player}.",
+              "The ones before you fell. Their companions still wander these halls.",
+              "Perhaps you will be different. I doubt it." },
+        },
+        fight = "Stand aside, or fall!",
+        leave = "Not yet. I will be back.",
+        won = { "Back to the entrance with you, {player}. {dungeon} keeps its secrets.",
+                "Did you really think {name} would fall so easily?" },
+        lost = { "Impossible... Go on, then. The next one will not be so kind.",
+                 "You have earned the way forward, {player}. Enjoy it while it lasts." },
     },
 
     INNKEEPER = {

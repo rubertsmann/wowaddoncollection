@@ -39,6 +39,8 @@ NpcDuels.CLASS_ELEMENTS = {
 ---@field display? integer its look (CreatureDisplayInfo id), for the library and the Collection's Duels section
 ---@field x? number where it stands on `map` (0..1), nil when unknown
 ---@field y? number
+---@field dungeon? string a dungeon boss: its dungeon key (Dungeons.DialogNpc)
+---@field index? integer a dungeon boss: its place in the fighting order
 
 -- An NPC's tier, from its classification only: "normal", "elite", "rare" (rare and rare elite) or "boss" (world
 -- boss). A "??" level changes its level (FightLevel), not its tier.

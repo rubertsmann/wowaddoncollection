@@ -116,8 +116,14 @@ local function shippedPart()
     for _, creature in ipairs(type(data.CREATURES) == "table" and data.CREATURES or {}) do
         if type(creature) == "table" and type(creature.npc) == "number" then shipped.creatures[creature.npc] = creature end
     end
+    shipped.bossOf = {}
     for _, dungeon in ipairs(type(data.DUNGEONS) == "table" and data.DUNGEONS or {}) do
-        if type(dungeon) == "table" and type(dungeon.key) == "string" then shipped.dungeons[dungeon.key] = dungeon end
+        if type(dungeon) == "table" and type(dungeon.key) == "string" then
+            shipped.dungeons[dungeon.key] = dungeon
+            for _, npc in ipairs(type(dungeon.bosses) == "table" and dungeon.bosses or {}) do
+                if type(npc) == "number" and not shipped.bossOf[npc] then shipped.bossOf[npc] = dungeon.key end
+            end
+        end
     end
     return shipped
 end
@@ -168,4 +174,24 @@ end
 function Dungeons.BubbleDungeon(facts)
     local key = Dungeons.Inside(facts)
     return key and #Dungeons.Bosses(key) > 0 and key or nil
+end
+
+-- The dungeon whose boss `npc` is (the first one listing it), or nil.
+---@param npc integer|nil
+---@return string|nil key
+function Dungeons.BossOf(npc) return shippedPart().bossOf[npc] end
+
+-- The boss of `key` at `index` (fighting order) as a dialogue NPC: its npc id, name in `locale`, its level (a "??"
+-- boss: the dungeon's strongest boss level, as the data sets it), its classification and look, and where it belongs
+-- (dungeon, index). Nil when there is no such boss.
+---@param key string|nil
+---@param index integer|nil
+---@param locale string|nil
+---@return DialogNpc|nil
+function Dungeons.DialogNpc(key, index, locale)
+    local boss = Dungeons.Bosses(key)[index]
+    if not boss then return nil end
+    local level = math.floor(tonumber(boss.hi) or tonumber(boss.lo) or 1)
+    return { npc = boss.npc, name = addon.CreatureLibrary.Name(boss, locale), level = math.max(1, level), map = 0,
+        classification = boss.cls, display = boss.disp, dungeon = key, index = index }
 end

@@ -71,6 +71,6 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 118 | Dungeon boss moves | in-progress | - | - | [118-ability-books-from-dungeon-boss-abilities](118-ability-books-from-dungeon-boss-abilities/spec.md) |
 | 119 | Shipped dungeon boss data | done | - | 31ce923 | [119-shipped-dungeon-boss-data](119-shipped-dungeon-boss-data/spec.md) |
 | 120 | Dungeon boss ring | verifying | - | - | [120-dungeon-boss-ring](120-dungeon-boss-ring/spec.md) |
-| 121 | Dungeon boss dialogue | planned | - | - | [121-dungeon-boss-dialogue](121-dungeon-boss-dialogue/spec.md) |
+| 121 | Dungeon boss dialogue | done | - | - | [121-dungeon-boss-dialogue](121-dungeon-boss-dialogue/spec.md) |
 | 122 | Boss books: drop, shop slot and flavor | planned | - | - | [122-boss-books-drop-shop-slot-and-flavor](122-boss-books-drop-shop-slot-and-flavor/spec.md) |
 | 123 | Spellbook shop with 8 offers | verifying | - | - | [123-spellbook-shop-with-8-offers](123-spellbook-shop-with-8-offers/spec.md) |

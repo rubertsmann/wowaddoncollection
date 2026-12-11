@@ -33,17 +33,14 @@ function DungeonRing.Progress(key)
     return { beaten = 0, at = {} }
 end
 
--- The click on the next boss: its dialogue when the addon has one, else a chat line.
+-- The click on the next boss: its dialogue (which closes the ring).
 ---@param key string
 ---@param index integer
 function DungeonRing.Challenge(key, index)
     local boss = addon.Dungeons.Bosses(key)[index]
     if not boss then return end
     addon.Log.Information("dungeon.ring", "the next boss was clicked", { key = key, index = index, npc = boss.npc })
-    local dialogue = addon.DungeonDialogue
-    if type(dialogue) == "table" and type(dialogue.Open) == "function" then dialogue.Open(key, index) return end
-    local name = addon.Utility.Escape(addon.CreatureLibrary.Name(boss, addon.CreatureLibrary.clientLocale))
-    addon.Print(addon.Locale.Format(Text["{boss} is next. The boss duels come in a later version."], { boss = name }))
+    addon.DungeonDialogue.Open(key, index)
 end
 
 local function showTooltip(slot)

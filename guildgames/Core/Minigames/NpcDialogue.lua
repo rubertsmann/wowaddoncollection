@@ -2,7 +2,7 @@ local addonName, addon = ...
 
 -- What an NPC says around a companion duel (pure): the dialogue of an NPC from Core/Data/NpcDialogueData.lua (its own
 -- entry, else the generic ones of its tier), one picked per meeting, the placeholders filled, and the line it says in
--- chat after the duel. Check lists every problem of the data file (the offline suite runs it).
+-- chat after the duel. A dungeon boss (BuildDungeon) speaks its own lines or the generic DUNGEON ones. Check lists every problem of the data file (the offline suite runs it).
 ---@class NpcDialogueModule
 local NpcDialogue = {}
 addon.NpcDialogue = NpcDialogue
@@ -13,6 +13,8 @@ NpcDialogue.MAX_REPLY_CHARS = 40      -- one line of a reply row
 NpcDialogue.PLACEHOLDERS = { name = true, player = true, team = true, count = true, level = true }
 NpcDialogue.INNKEEPER_PLACEHOLDERS = { name = true, player = true, wounded = true, fainted = true }
 NpcDialogue.INNKEEPER_KINDS = { "hurt", "fainted", "well" }
+-- a dungeon boss's lines: its team comes with the duel, so {team} and {count} are not offered
+NpcDialogue.DUNGEON_PLACEHOLDERS = { name = true, player = true, level = true, dungeon = true }
 NpcDialogue.TIERS = { "normal", "elite", "rare", "boss" }
 
 ---@class NpcDialogueBuilt
@@ -129,6 +131,59 @@ function NpcDialogue.AfterLine(npc, npcWon, team, player, seed)
     return line and NpcDialogue.Fill(line, NpcDialogue.Values(npc, team, player)) or nil
 end
 
+------------------------------------------------------------------ a dungeon boss
+
+---@return table the DUNGEON section of the data (empty when missing)
+local function dungeonSection()
+    local section = data().DUNGEON
+    return type(section) == "table" and section or {}
+end
+
+-- The placeholder values for dungeon boss `npc` (Dungeons.DialogNpc) in `dungeonName`, with my name `player`.
+---@param npc DialogNpc
+---@param dungeonName string|nil
+---@param player string|nil
+---@return table<string, string>
+function NpcDialogue.DungeonValues(npc, dungeonName, player)
+    local values = NpcDialogue.Values(npc, {}, player)
+    values.team, values.count = nil, nil
+    values.dungeon = addon.Utility.Escape(tostring(dungeonName or "?"))
+    return values
+end
+
+-- The dialogue to show for dungeon boss `npc`: its own entry's lines, else the generic dungeon lines; my two replies.
+---@param npc DialogNpc
+---@param dungeonName string|nil
+---@param player string|nil
+---@param seed integer
+---@return NpcDialogueBuilt
+function NpcDialogue.BuildDungeon(npc, dungeonName, player, seed)
+    local entry, section = NpcDialogue.Entry(npc.npc), dungeonSection()
+    local raw = entry and pick(entry.dialogues, seed)
+    if not raw then entry = nil; raw = pick(section.dialogues, seed) or { "{name}." } end
+    local values = NpcDialogue.DungeonValues(npc, dungeonName, player)
+    local pages = {}
+    for index = 1, math.min(#raw, NpcDialogue.MAX_PAGES) do pages[index] = NpcDialogue.Fill(raw[index], values) end
+    local replies = data().REPLIES or {}
+    return { pages = pages, special = entry ~= nil,
+        fight = NpcDialogue.Fill((entry and entry.fight) or section.fight or replies.fight or "Fight!", values),
+        leave = NpcDialogue.Fill((entry and entry.leave) or section.leave or replies.leave or "Leave.", values) }
+end
+
+-- The line dungeon boss `npc` says in chat after a duel it `npcWon`: its own, else a generic dungeon line.
+---@param npc DialogNpc
+---@param npcWon boolean
+---@param dungeonName string|nil
+---@param player string|nil
+---@param seed integer
+---@return string|nil
+function NpcDialogue.DungeonAfterLine(npc, npcWon, dungeonName, player, seed)
+    local entry, section = NpcDialogue.Entry(npc.npc), dungeonSection()
+    local kind = npcWon and "won" or "lost"
+    local line = (entry and pick(entry[kind], seed)) or pick(section[kind], seed)
+    return line and NpcDialogue.Fill(line, NpcDialogue.DungeonValues(npc, dungeonName, player)) or nil
+end
+
 -- The seed of a meeting: the NPC and how often I met it, so each meeting may pick another dialogue.
 ---@param npcID integer
 ---@param met integer
@@ -208,6 +263,30 @@ local function checkInnkeeper(problems, section)
     end
 end
 
+-- The DUNGEON section: the generic dialogues of a dungeon boss, its replies and the lines after the duel.
+---@param problems string[]
+---@param section any
+local function checkDungeon(problems, section)
+    if type(section) ~= "table" then problems[#problems + 1] = "DUNGEON: missing" return end
+    local allowed = NpcDialogue.DUNGEON_PLACEHOLDERS
+    local fields = { dialogues = true, fight = true, leave = true, won = true, lost = true }
+    for key in pairs(section) do
+        if not fields[key] then problems[#problems + 1] = "DUNGEON: unknown field " .. tostring(key) end
+    end
+    checkDialogues(problems, "DUNGEON", section.dialogues, allowed)
+    for _, reply in ipairs({ "fight", "leave" }) do
+        if section[reply] ~= nil then checkText(problems, "DUNGEON." .. reply, section[reply], NpcDialogue.MAX_REPLY_CHARS, allowed) end
+    end
+    for _, after in ipairs({ "won", "lost" }) do
+        local lines = section[after]
+        if type(lines) ~= "table" or #lines == 0 then problems[#problems + 1] = "DUNGEON." .. after .. ": no line" else
+            for number, text in ipairs(lines) do
+                checkText(problems, ("DUNGEON.%s %d"):format(after, number), text, NpcDialogue.MAX_PAGE_CHARS, allowed)
+            end
+        end
+    end
+end
+
 -- Every problem of the dialogue data `source` (default: the shipped file), as sentences; empty when fine.
 ---@param source? table
 ---@return string[]
@@ -223,6 +302,7 @@ function NpcDialogue.Check(source)
     local fields = { name = true, class = true, dialogues = true, fight = true, leave = true, won = true, lost = true }
     for npcID, entry in pairs(source.NPCS or {}) do
         local where = "NPCS[" .. tostring(npcID) .. "]"
+        local allowed = addon.Dungeons.BossOf(npcID) and NpcDialogue.DUNGEON_PLACEHOLDERS or nil
         if type(npcID) ~= "number" or npcID < 1 or npcID % 1 ~= 0 then problems[#problems + 1] = where .. ": the key is no npc id" end
         if type(entry) ~= "table" then
             problems[#problems + 1] = where .. ": not a table"
@@ -230,22 +310,23 @@ function NpcDialogue.Check(source)
             for key in pairs(entry) do
                 if not fields[key] then problems[#problems + 1] = where .. ": unknown field " .. tostring(key) end
             end
-            if entry.name ~= nil then checkText(problems, where .. ".name", entry.name, 80) end
-            checkDialogues(problems, where, entry.dialogues)
+            if entry.name ~= nil then checkText(problems, where .. ".name", entry.name, 80, allowed) end
+            checkDialogues(problems, where, entry.dialogues, allowed)
             for _, reply in ipairs({ "fight", "leave" }) do
-                if entry[reply] ~= nil then checkText(problems, where .. "." .. reply, entry[reply], NpcDialogue.MAX_REPLY_CHARS) end
+                if entry[reply] ~= nil then checkText(problems, where .. "." .. reply, entry[reply], NpcDialogue.MAX_REPLY_CHARS, allowed) end
             end
             for _, after in ipairs({ "won", "lost" }) do
                 if entry[after] ~= nil then
                     if type(entry[after]) ~= "table" then problems[#problems + 1] = where .. "." .. after .. ": not a list" else
                         for number, text in ipairs(entry[after]) do
-                            checkText(problems, ("%s.%s %d"):format(where, after, number), text, NpcDialogue.MAX_PAGE_CHARS)
+                            checkText(problems, ("%s.%s %d"):format(where, after, number), text, NpcDialogue.MAX_PAGE_CHARS, allowed)
                         end
                     end
                 end
             end
         end
     end
+    checkDungeon(problems, source.DUNGEON)
     checkInnkeeper(problems, source.INNKEEPER)
     table.sort(problems)
     return problems
