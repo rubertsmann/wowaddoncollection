@@ -48,6 +48,7 @@ function Harness.addon(options)
         "Core/View/ColumnTable.lua", "Core/View/RecipeTable.lua", "Core/View/MiscTables.lua", "Core/View/ItemText.lua", "Core/View/Notify.lua", "Core/Net/Communication.lua", "Core/View/SyncStatus.lua", "Core/Debug/Diagnostics.lua" }) do
         loadAddonFile(addon, path)
     end
+    addon.BoxJobs.RESET_BEFORE = 0   -- the fake clock starts at 1000, long before the lockbox reset (test_box_jobs pins it)
     addon.Store.Init({})
     addon.Locale.Register("enUS")  -- (no-op re-register keeps tests independent of GetLocale)
     return addon

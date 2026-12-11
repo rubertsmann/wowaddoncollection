@@ -45,6 +45,10 @@ local MAXIMUM_LOOT_ENTRIES, MAXIMUM_LOOT_ITEMS, MAXIMUM_LOOT_COUNT = 24, 16, 100
 local MAXIMUM_COPPER = 100000000
 local MAXIMUM_ID = 2147483647
 BoxJobs.DIGEST_SIZE = 50
+-- Guild-wide reset of the lockbox jobs: a job created before this server time is dropped on load and refused from any
+-- peer, so older builds that still hold one cannot push it back. Raise it to the release day to clear stale jobs again
+-- (2.8.1: 2026-12-11 00:00 UTC, jobs from 2.6.0 to 2.8.0 had gone stale after the updates).
+BoxJobs.RESET_BEFORE = 1796947200
 BoxJobs.MAXIMUM_LOOT_ENTRIES = MAXIMUM_LOOT_ENTRIES
 
 -- who may write each event kind
@@ -213,7 +217,7 @@ local function sanitize(job)
     if type(job) ~= "table" then return nil, 0 end
     if not Utility.CleanString(job.id, MAXIMUM_ID_BYTES) or job.id == "" then return nil, 0 end
     if not Utility.IsSafeName(job.s) or not Utility.IsSafeName(job.r) or job.s == job.r then return nil, 0 end
-    if not Utility.SafeInteger(job.t, 0, addon.Store.Horizon()) then return nil, 0 end
+    if not Utility.SafeInteger(job.t, 0, addon.Store.Horizon()) or job.t < BoxJobs.RESET_BEFORE then return nil, 0 end
     local maximumBoxes = addon.Lockboxes.MAXIMUM_BOXES
     local boxes, boxesOk = flatList(job.bx, maximumBoxes, maximumBoxes)
     if not boxesOk or not boxes then return nil, 0 end

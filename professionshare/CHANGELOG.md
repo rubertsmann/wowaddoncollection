@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.8.1 (2026-12-11, protocol 3.3, schema 10, LibGuildSync MINOR 10)
+- Lockbox jobs reset: a job created before 2026-12-11 00:00 UTC (`BoxJobs.RESET_BEFORE`) is dropped on load and
+  refused from any peer, so older builds cannot push stale jobs back. Jobs from 2.6.0 to 2.8.0 had gone stale after the
+  updates. Boxes still in the mail are not touched; only their tracking goes. Protocol and schema unchanged.
+
 ## 2.8.0 (2026-12-10, protocol 3.3, schema 10, LibGuildSync MINOR 10)
 - Lockboxes are **off by default**, also for players who used them before. The options are grouped in a new Options
   section **Lockbox mail**, every one off by default: **Show the lockboxes at the mailbox** (the Sending/Unlocking view;

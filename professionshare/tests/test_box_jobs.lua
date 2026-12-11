@@ -235,6 +235,19 @@ return {
         harness.truthy(addon.Store.db.boxJobs["Sam-R:1000:1"]); harness.equal(addon.Store.db.boxJobs.bad, nil)
     end,
 
+    ["box jobs: the guild-wide reset drops older jobs on load and refuses them from peers, newer ones stay"] = function(harness)
+        local addon = harness.addon()
+        addon.BoxJobs.RESET_BEFORE = 5000
+        local old = { id = "Sam-R:4999:1", s = "Sam-R", r = "Rog-R", t = 4999, bx = { 4634, 1 } }
+        local new = { id = "Sam-R:5000:1", s = "Sam-R", r = "Rog-R", t = 5000, bx = { 4634, 1 } }
+        addon.Store.Init({ schema = 10, boxJobs = { [old.id] = old, [new.id] = new } })
+        harness.equal(addon.Store.db.boxJobs[old.id], nil, "a stale job is dropped on load")
+        harness.truthy(addon.Store.db.boxJobs[new.id], "a job from after the reset stays")
+        local jobs = addon.BoxJobs.New(function() return 6000 end, addon.Store.db.boxJobs)
+        harness.equal(jobs:Merge(old), false, "an older build pushing the stale job back is refused")
+        harness.equal(jobs:Get(old.id), nil)
+    end,
+
     ["box jobs: a rogue's Lockpicking skill is kept on the character record, anyone else's is left out"] = function(harness)
         local addon = harness.addon()
         local rogue = harness.character("Rog-R", 1); rogue.class = "ROGUE"; rogue.lp = 225

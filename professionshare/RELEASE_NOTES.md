@@ -1,3 +1,12 @@
+# ProfessionShare 2.8.1
+
+The lockbox list starts fresh. Lockbox jobs from earlier versions could show outdated states after the updates, so
+every job created before this version is cleared, and players who have not updated yet can no longer bring them back.
+New lockbox mails are tracked as usual.
+
+Lockboxes still sitting in a mailbox or a bag are not touched: if you hold boxes from an old job, send them back by
+hand. Rogues and the players who send them lockboxes should update; everyone else can update when convenient.
+
 # ProfessionShare 2.8.0
 
 Lockboxes are now switched off by default. At the mailbox you only see your order mails, as before, without the

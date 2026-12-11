@@ -74,6 +74,7 @@ return {
                         chunk(addonFolderName, addon)
                     end
                 end
+                addon.BoxJobs.RESET_BEFORE = 0   -- the fake clock lies before the lockbox reset
                 harness.truthy(addon.UI and addon.Communication and addon.Scanner and addon.Names and addon.Locale and addon.Text and addon.Model, "namespace incomplete")
                 harness.truthy(addon.SlashCommands.i18n and addon.SlashCommands.locale and addon.SlashCommands.scan and addon.SlashCommands.version and addon.SlashCommands.clean, "slash commands missing")
                 -- addon code must never try to open professions itself (blocked on Forever): the API must not exist
