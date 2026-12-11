@@ -27,6 +27,15 @@ local function place(region, rect)
     region:SetSize(rect.right - rect.left, rect.bottom - rect.top)
 end
 
+-- Pins the portrait holder by its centre at the portrait's middle. A frame's offsets are in its own scaled units,
+-- so they are divided by the scale: the holder shrinks in place instead of drifting to the window's corner.
+local function centerHolder(scale)
+    local rect = Model.DungeonCatchLayout().portrait
+    widgets.holder:ClearAllPoints()
+    widgets.holder:SetPoint("CENTER", widgets.frame, "TOPLEFT",
+        (rect.left + rect.right) / 2 / scale, -(rect.top + rect.bottom) / 2 / scale)
+end
+
 -- The text of a refused catch.
 ---@param reason string|nil
 ---@return string
@@ -160,7 +169,7 @@ function DungeonCatch.Open(key, index)
     local view = widgets.portrait.view
     addon.ModelView.SetFallbackIcon(view, addon.ModelView.TypeIcon(addon.Dungeons.Creature(npc.npc)))
     addon.ModelView.Show(view, { npc = npc.npc, disp = npc.display })
-    widgets.holder:SetScale(1); widgets.holder:SetAlpha(1); widgets.holder:Show()
+    widgets.holder:SetScale(1); centerHolder(1); widgets.holder:SetAlpha(1); widgets.holder:Show()
     widgets.rope:Show(); widgets.rope:Enable(); widgets.flyer:Hide()
     widgets.close:Show()
     frame:Show()
@@ -239,7 +248,9 @@ function DungeonCatch.Play()
         Animate.Burst("dungeonCatch:hit", effects, holder, 0, 0, { count = 26, color = GOLD, speed = 150, gravity = 140, size = 13, duration = 0.9 })
         Animate.Tween("dungeonCatch.shrink", DungeonCatch.SHRINK_SECONDS, function(elapsed)
             local share = elapsed / DungeonCatch.SHRINK_SECONDS
-            holder:SetScale(math.max(0.05, 1 - share * share * 0.95))
+            local scale = math.max(0.05, 1 - share * share * 0.95)
+            holder:SetScale(scale)
+            centerHolder(scale)
             holder:SetAlpha(1 - share * share)
         end, function()
             holder:Hide()
