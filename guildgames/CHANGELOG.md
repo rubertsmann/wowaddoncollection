@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- New: **dungeon browser**: a full-screen map of every dungeon (AZEcaught > collection, the dungeon button after
+  Duels): one icon per dungeon with your beaten and caught bosses; a click shows its boss ring with each boss's
+  results and boss move, without starting anything. The raids show as locked, not supported yet.
+- Fix: the catch animation shrinks the boss into the rope in the middle of the window; it drifted to the top left.
+
 ## 1.9.0 (2026-12-11, protocol 2.4, schema 4, LibGuildSync MINOR 10)
 - New: **catch a dungeon boss**: the first win against a dungeon boss catches it. Once the duel view closes, a window
   shows the boss and a glowing rope; a click throws it (the rope flies, the boss shrinks into it, a gold

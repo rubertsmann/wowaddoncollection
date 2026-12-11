@@ -1129,9 +1129,11 @@ local function buildConfirmDialog(panel)
     widgets.confirmDialog = dialog
 end
 
--- the collection's sections (caught companions, every NPC seen, the NPCs I dueled) and their switch buttons' width
+-- the collection's sections (caught companions, every NPC seen, the NPCs I dueled) and their switch buttons' width;
+-- after them a small dungeon button opens the dungeon browser
 Panel.COLLECTION_SECTIONS = { "caught", "seen", "duels" }
-Panel.SECTION_WIDTH = 94
+Panel.SECTION_WIDTH = 86
+Panel.DUNGEONS_BUTTON = 22
 
 -- Where a Duels row's NPC stands: "Zone (45.2, 61.8)", or nil when not known (fought before locations were kept).
 ---@param row table
@@ -1464,6 +1466,20 @@ local function buildCollectionView(panel)
         button:SetPoint("TOPLEFT", 4 + (index - 1) * (Panel.SECTION_WIDTH + 4), -24)
         widgets.sectionButtons[section] = button
     end
+    local dungeons = Widgets.CreateButton(panel, "", Panel.DUNGEONS_BUTTON, 18, function() addon.DungeonBrowser.Toggle() end)
+    dungeons:SetPoint("TOPLEFT", 4 + #Panel.COLLECTION_SECTIONS * (Panel.SECTION_WIDTH + 4), -24)
+    local dungeonsIcon = dungeons:CreateTexture(nil, "ARTWORK")
+    dungeonsIcon:SetSize(14, 14); dungeonsIcon:SetPoint("CENTER", 0, 0)
+    addon.UIHelpers.SetTextureOr(dungeonsIcon, addon.DungeonBubble.ICON, { 1, 0.82, 0.2 })
+    dungeons:HookScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText(Text["Dungeons"])
+        GameTooltip:AddLine(Text["Your dungeon results, and which dungeons are supported."], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    dungeons:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    widgets.dungeonsButton = dungeons
     widgets.collectionList = Widgets.CreateScrollList(panel, 190, Widgets.ROW_HEIGHT * 11, createCollectionRow, fillCollectionRow)
     widgets.collectionList:SetPoint("TOPLEFT", 4, -46)
     widgets.previewView = addon.ModelView.New(panel, { preset = "portrait", width = 104, height = 150, area = "preview" })

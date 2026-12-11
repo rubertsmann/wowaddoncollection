@@ -18,6 +18,20 @@ Dungeons.INSTANCES = {
     [533] = "naxxramas",
 }
 
+-- The instance ids read in game so far (the others are the Classic map ids above, not yet checked by a visit).
+Dungeons.CONFIRMED = { [389] = true, [229] = true }
+
+-- The raids, which have an instance id but no shipped bosses yet: key, names per client language, level range.
+Dungeons.RAIDS = {
+    { key = "zulgurub", n = { enUS = "Zul'Gurub", deDE = "Zul'Gurub" }, lo = 60, hi = 60 },
+    { key = "moltencore", n = { enUS = "Molten Core", deDE = "Geschmolzener Kern" }, lo = 60, hi = 60 },
+    { key = "onyxia", n = { enUS = "Onyxia's Lair", deDE = "Onyxias Hort" }, lo = 60, hi = 60 },
+    { key = "blackwing", n = { enUS = "Blackwing Lair", deDE = "Pechschwingenhort" }, lo = 60, hi = 60 },
+    { key = "aq20", n = { enUS = "Ruins of Ahn'Qiraj", deDE = "Ruinen von Ahn'Qiraj" }, lo = 60, hi = 60 },
+    { key = "aq40", n = { enUS = "Temple of Ahn'Qiraj", deDE = "Tempel von Ahn'Qiraj" }, lo = 60, hi = 60 },
+    { key = "naxxramas", n = { enUS = "Naxxramas", deDE = "Naxxramas" }, lo = 60, hi = 60 },
+}
+
 ---@class DungeonFacts
 ---@field instance? { kind?: string, id?: integer } what IsInInstance/GetInstanceInfo say (nil values: hidden)
 ---@field position? { x: number, y: number, continent?: integer } my world position (nil inside or when hidden)
@@ -53,6 +67,17 @@ local function shippedPart()
         end
     end
     return shipped
+end
+
+-- The shipped dungeons' keys in the data's order.
+---@return string[]
+function Dungeons.List()
+    local keys = {}
+    local data = type(addon.DungeonData) == "table" and addon.DungeonData or {}
+    for _, dungeon in ipairs(type(data.DUNGEONS) == "table" and data.DUNGEONS or {}) do
+        if type(dungeon) == "table" and shippedPart().dungeons[dungeon.key] == dungeon then keys[#keys + 1] = dungeon.key end
+    end
+    return keys
 end
 
 -- Forgets the index (tests swap the data).

@@ -1382,7 +1382,9 @@ end
 -- The tooltip of one boss on the ring: its name, then level and rank, then the state line.
 ---@param boss table a dungeon creature entry
 ---@param state string "beaten"|"catch"|"next"|"locked"
----@param details { day?: string, previous?: table, locale?: string } day: the beaten day, already formatted
+---@param details { day?: string, previous?: table, locale?: string, browse?: boolean, caughtDay?: string, move?: string }
+--- day / caughtDay: the beaten and caught days, already formatted; browse: the dungeon browser's wording (nothing
+--- there is clickable), with the boss move's name `move`
 ---@return string title
 ---@return { text: string, color?: number[] }[] lines
 function Model.DungeonRingBossLines(boss, state, details)
@@ -1391,7 +1393,23 @@ function Model.DungeonRingBossLines(boss, state, details)
     local level = Format(Text["Level {n}"], { n = tonumber(boss.hi) or tonumber(boss.lo) or 0 })
     local rank = boss.cls == "elite" and Text["Elite"] or boss.cls == "rare" and Text["Rare"] or nil
     local lines = { { text = rank and (level .. " · " .. rank) or level } }
-    if state == "beaten" then
+    if details.browse and type(details.move) == "string" and details.move ~= "" then
+        lines[#lines + 1] = { text = Format(Text["Boss move: {move}"], { move = escape(details.move) }), color = { 1, 0.5, 0.0 } }
+    end
+    if details.browse and state ~= "locked" then
+        local beatenDay = type(details.day) == "string" and details.day ~= "" and details.day or nil
+        if state == "next" then
+            lines[#lines + 1] = { text = Text["Next to beat."], color = { 1, 0.82, 0.2 } }
+        else
+            lines[#lines + 1] = { text = beatenDay and Format(Text["Beaten on {date}."], { date = beatenDay }) or Text["Beaten."],
+                color = { 0.35, 0.9, 0.35 } }
+            if state == "catch" then
+                lines[#lines + 1] = { text = Text["Not caught yet: catch it in the dungeon."], color = { 1, 0.82, 0.2 } }
+            elseif type(details.caughtDay) == "string" and details.caughtDay ~= "" then
+                lines[#lines + 1] = { text = Format(Text["Caught on {date}."], { date = details.caughtDay }), color = { 0.35, 0.9, 0.35 } }
+            end
+        end
+    elseif state == "beaten" then
         local when = type(details.day) == "string" and details.day ~= "" and details.day or nil
         lines[#lines + 1] = { text = when and Format(Text["Beaten on {date}."], { date = when }) or Text["Beaten."],
             color = { 0.35, 0.9, 0.35 } }
@@ -1404,4 +1422,224 @@ function Model.DungeonRingBossLines(boss, state, details)
         lines[#lines + 1] = { text = Format(Text["Locked: beat {boss} first."], { boss = previous }), color = { 0.6, 0.6, 0.6 } }
     end
     return escape(addon.CreatureLibrary.Name(boss, details.locale)), lines
+end
+
+------------------------------------------------------------------ the dungeon browser
+
+Model.DUNGEON_BROWSER_ICON = 52        -- a dungeon's icon on the map
+Model.DUNGEON_BROWSER_CELL_W = 150     -- from one icon's centre to the next in a row
+Model.DUNGEON_BROWSER_CELL_H = 118     -- from one row's centres to the next
+Model.DUNGEON_BROWSER_COLUMNS = 7
+Model.DUNGEON_BROWSER_LABEL_W = 136    -- the name and count under an icon
+Model.DUNGEON_BROWSER_OVERSHOOT = 40   -- how far a drag may pull the map past its edge before it springs back
+Model.DUNGEON_BROWSER_BAR = 36         -- the title bar above the map
+
+-- Every dungeon for the browser, by level range (the data's order among equals), the raids without data last: key,
+-- name, lo, hi, total bosses, how many are beaten (in a row from the first), caught and waiting to be caught,
+-- `complete` (every boss beaten and caught), `confirmed` (its instance id was read in game), `raid` (no data yet).
+---@param locale? string
+---@return table[]
+function Model.DungeonBrowserEntries(locale)
+    local Dungeons, Run = addon.Dungeons, addon.DungeonRun
+    local entries = {}
+    for order, key in ipairs(Dungeons.List()) do
+        local info, bosses = Dungeons.Info(key), Dungeons.Bosses(key)
+        if #bosses > 0 then
+            local beaten = math.min(#bosses, Run.Progress(key).beaten)
+            local pending = 0
+            for index = 1, beaten do
+                if Run.PendingCatch(key, index) then pending = pending + 1 end
+            end
+            entries[#entries + 1] = { key = key, name = Dungeons.Name(key, locale), lo = tonumber(info.lo) or 1,
+                hi = tonumber(info.hi) or tonumber(info.lo) or 1, total = #bosses, beaten = beaten, caught = beaten - pending,
+                pending = pending, complete = beaten == #bosses and pending == 0, order = order,
+                confirmed = Dungeons.CONFIRMED[info.instance] == true }
+        end
+    end
+    table.sort(entries, function(a, b)
+        if a.lo ~= b.lo then return a.lo < b.lo end
+        if a.hi ~= b.hi then return a.hi < b.hi end
+        return a.order < b.order
+    end)
+    for _, raid in ipairs(Dungeons.RAIDS) do
+        if not Dungeons.Info(raid.key) then
+            entries[#entries + 1] = { key = raid.key, name = addon.CreatureLibrary.Name(raid, locale), lo = raid.lo, hi = raid.hi,
+                total = 0, beaten = 0, caught = 0, pending = 0, complete = false, raid = true, confirmed = false }
+        end
+    end
+    return entries
+end
+
+-- The browser map's layout for `entries`: one cell per entry in a winding path (left to right, then right to left on
+-- the next row), each with the rectangles `icon`, `crown` (above it), `name` and `count` (below it) and its centre
+-- `cx`, `cy` (from the canvas's top left, y down). The margin around the cells is half the largest boss ring, so a
+-- ring opened on any icon stays on the canvas.
+---@param entries table[]
+---@return { width: number, height: number, margin: number, cells: table[] }
+function Model.DungeonBrowserLayout(entries)
+    local columns, icon = Model.DUNGEON_BROWSER_COLUMNS, Model.DUNGEON_BROWSER_ICON
+    local margin = Model.DUNGEON_BROWSER_CELL_W / 2
+    for _, entry in ipairs(entries) do
+        if (entry.total or 0) > 0 then margin = math.max(margin, Model.DungeonRingLayout(entry.total).width / 2) end
+    end
+    local cells = {}
+    for index = 1, #entries do
+        local row, column = math.floor((index - 1) / columns), (index - 1) % columns
+        if row % 2 == 1 then column = columns - 1 - column end
+        local cx = margin + column * Model.DUNGEON_BROWSER_CELL_W
+        local cy = margin + row * Model.DUNGEON_BROWSER_CELL_H
+        local half, label = icon / 2, Model.DUNGEON_BROWSER_LABEL_W / 2
+        local function rect(left, right, top, bottom) return { left = cx + left, right = cx + right, top = cy + top, bottom = cy + bottom } end
+        cells[index] = { cx = cx, cy = cy, icon = rect(-half, half, -half, half), crown = rect(-9, 9, -half - 20, -half - 4),
+            name = rect(-label, label, half + 3, half + 17), count = rect(-label, label, half + 19, half + 31) }
+    end
+    local rows = math.max(1, math.ceil(#entries / columns))
+    local used = math.min(columns, math.max(1, #entries))
+    return { width = 2 * margin + (used - 1) * Model.DUNGEON_BROWSER_CELL_W,
+        height = 2 * margin + (rows - 1) * Model.DUNGEON_BROWSER_CELL_H, margin = margin, cells = cells }
+end
+
+-- Where the view's top left corner may stand along one axis of a canvas `canvas` long in a view `view` long: from 0
+-- to the far edge; a canvas shorter than the view is centred (both bounds the same, negative).
+---@param canvas number
+---@param view number
+---@return number low
+---@return number high
+function Model.DungeonBrowserRange(canvas, view)
+    if canvas <= view then
+        local centred = (canvas - view) / 2
+        return centred, centred
+    end
+    return 0, canvas - view
+end
+
+-- The view's top left corner `x`, `y` (canvas coordinates) moved inside the map's bounds.
+---@param x number
+---@param y number
+---@param layout table Model.DungeonBrowserLayout
+---@param viewWidth number
+---@param viewHeight number
+---@return number x
+---@return number y
+function Model.DungeonBrowserClamp(x, y, layout, viewWidth, viewHeight)
+    local lowX, highX = Model.DungeonBrowserRange(layout.width, viewWidth)
+    local lowY, highY = Model.DungeonBrowserRange(layout.height, viewHeight)
+    return math.max(lowX, math.min(highX, tonumber(x) or 0)), math.max(lowY, math.min(highY, tonumber(y) or 0))
+end
+
+-- A dragged position past a bound: a third of the excess, at most DUNGEON_BROWSER_OVERSHOOT (the soft edge).
+---@param value number
+---@param low number
+---@param high number
+---@return number
+function Model.DungeonBrowserRubber(value, low, high)
+    local limit = Model.DUNGEON_BROWSER_OVERSHOOT
+    if value < low then return low - math.min(limit, (low - value) / 3) end
+    if value > high then return high + math.min(limit, (value - high) / 3) end
+    return value
+end
+
+-- The view's top left corner that centres cell `index` (clamped to the map).
+---@param layout table
+---@param index integer
+---@param viewWidth number
+---@param viewHeight number
+---@return number x
+---@return number y
+function Model.DungeonBrowserFocus(layout, index, viewWidth, viewHeight)
+    local cell = layout.cells[index] or { cx = layout.width / 2, cy = layout.height / 2 }
+    return Model.DungeonBrowserClamp(cell.cx - viewWidth / 2, cell.cy - viewHeight / 2, layout, viewWidth, viewHeight)
+end
+
+-- Where the browser starts: the dungeon I am inside (its ring opens), else the first dungeon whose level range holds
+-- `level`, else the one whose range is closest. Returns the entry's place and whether its ring opens.
+---@param entries table[]
+---@param insideKey? string
+---@param level? number
+---@return integer index
+---@return boolean open
+function Model.DungeonBrowserStart(entries, insideKey, level)
+    for index, entry in ipairs(entries) do
+        if insideKey and entry.key == insideKey and not entry.raid then return index, true end
+    end
+    level = tonumber(level) or 1
+    local best, bestDistance = 1, math.huge
+    for index, entry in ipairs(entries) do
+        if not entry.raid then
+            local distance = level < entry.lo and entry.lo - level or level > entry.hi and level - entry.hi or 0
+            if distance < bestDistance then best, bestDistance = index, distance end
+        end
+    end
+    return best, false
+end
+
+-- The radius of the dark disc behind a ring of `total` bosses (its portraits included).
+---@param total integer
+---@return number
+function Model.DungeonBrowserDisc(total)
+    local ring = Model.DungeonRingLayout(total)
+    return ring.radius + ring.size / 2 + 10
+end
+
+-- The cells hidden under the disc of the ring open on cell `open` (`total` bosses): every other icon that touches it.
+---@param layout table
+---@param open integer
+---@param total integer
+---@return table<integer, boolean>
+function Model.DungeonBrowserCovered(layout, open, total)
+    local covered, centre = {}, layout.cells[open]
+    if not centre then return covered end
+    local reach = Model.DungeonBrowserDisc(total) + Model.DUNGEON_BROWSER_ICON / 2 + 2
+    for index, cell in ipairs(layout.cells) do
+        if index ~= open and math.sqrt((cell.cx - centre.cx) ^ 2 + (cell.cy - centre.cy) ^ 2) < reach then covered[index] = true end
+    end
+    return covered
+end
+
+-- Whether canvas point `x`, `y` lies on the disc of the ring open on cell `open` (`total` bosses).
+---@param layout table
+---@param open integer
+---@param total integer
+---@param x number
+---@param y number
+---@return boolean
+function Model.DungeonBrowserOnDisc(layout, open, total, x, y)
+    local centre = layout.cells[open]
+    if not (centre and tonumber(x) and tonumber(y)) then return false end
+    return math.sqrt((x - centre.cx) ^ 2 + (y - centre.cy) ^ 2) <= Model.DungeonBrowserDisc(total)
+end
+
+-- The tooltip of a dungeon's icon: its name, then the level range and the results, or that it is not supported yet.
+---@param entry table a Model.DungeonBrowserEntries entry
+---@return string title
+---@return { text: string, color?: number[] }[] lines
+function Model.DungeonBrowserIconLines(entry)
+    local Text, Format = addon.Text, addon.Locale.Format
+    local lines = { { text = entry.lo == entry.hi and Format(Text["Level {n}"], { n = entry.lo })
+        or Format(Text["Level {lo}-{hi}"], { lo = entry.lo, hi = entry.hi }) } }
+    if entry.raid then
+        lines[#lines + 1] = { text = Text["Not supported yet."], color = { 0.6, 0.6, 0.6 } }
+        return escape(entry.name), lines
+    end
+    lines[#lines + 1] = { text = Format(Text["Bosses beaten: {n}/{total}"], { n = entry.beaten, total = entry.total }), color = { 0.35, 0.9, 0.35 } }
+    lines[#lines + 1] = { text = Format(Text["Bosses caught: {n}/{total}"], { n = entry.caught, total = entry.total }), color = { 0.35, 0.9, 0.35 } }
+    if entry.pending > 0 then
+        lines[#lines + 1] = { text = Format(Text["{n} waiting to be caught in the dungeon."], { n = entry.pending }), color = { 1, 0.82, 0.2 } }
+    end
+    if entry.complete then lines[#lines + 1] = { text = Text["Every boss caught."], color = { 1, 0.82, 0.2 } } end
+    lines[#lines + 1] = entry.confirmed and { text = Text["Recognised in game."], color = { 0.6, 0.8, 1 } }
+        or { text = Text["Not checked in game yet."], color = { 0.6, 0.6, 0.6 } }
+    lines[#lines + 1] = { text = Text["Click: show its bosses."], color = { 1, 0.82, 0.2 } }
+    return escape(entry.name), lines
+end
+
+-- The browser's summary over `entries`: beaten, caught and total bosses of the supported dungeons.
+---@param entries table[]
+---@return { beaten: integer, caught: integer, total: integer }
+function Model.DungeonBrowserSummary(entries)
+    local summary = { beaten = 0, caught = 0, total = 0 }
+    for _, entry in ipairs(entries) do
+        summary.beaten, summary.caught, summary.total = summary.beaten + entry.beaten, summary.caught + entry.caught, summary.total + entry.total
+    end
+    return summary
 end

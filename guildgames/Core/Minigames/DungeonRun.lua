@@ -157,6 +157,19 @@ function DungeonRun.PendingCatch(key, index)
     return got[boss.npc] == nil
 end
 
+-- When each boss of `key` was caught (npc id -> server time), a copy; only well-formed entries.
+---@param key string
+---@return table<integer, integer>
+function DungeonRun.Caught(key)
+    local dungeons = stored(false)
+    local got = dungeons and type(dungeons[key]) == "table" and type(dungeons[key].got) == "table" and dungeons[key].got or {}
+    local copy = {}
+    for npc, time in pairs(got) do
+        if type(npc) == "number" and tonumber(time) then copy[npc] = math.floor(tonumber(time)) end
+    end
+    return copy
+end
+
 -- Marks the catch of boss `npc` in `key` as done (server time `now`).
 ---@param key string
 ---@param npc integer

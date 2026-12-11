@@ -98,6 +98,7 @@ UI\DungeonBubble.lua
 UI\DungeonRing.lua
 UI\DungeonDialogue.lua
 UI\DungeonCatch.lua
+UI\DungeonBrowser.lua
 UI\DevProbe.lua
 UI\ChallengeDev.lua
 UI\DuelDev.lua

@@ -209,6 +209,13 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   win drops the boss's **book**; on a legendary shop day the second legendary slot sells a boss book. Their tooltips
   say where they came from. Escape, a click outside, combat or leaving the dungeon close it. Drag it anywhere (the
   spot is kept for the account); Ctrl-click hides it until your next visit. It hides in combat and outside dungeons. Raids have no bubble yet.
+- **Dungeon browser:** AZEcaught > collection, the small dungeon button after "Duels" opens a full-screen map of
+  every Classic dungeon, by level. Each dungeon is one icon with its beaten count (a rope while a catch waits, a crown
+  when every boss is caught); hover it for the level range and your results. Drag to move the map. A click on a
+  dungeon shows its boss ring around the icon (hover a boss for its level, boss move and the days you beat and caught
+  it); a click on another dungeon switches, a click on the open one or on empty map closes it. Nothing there starts a
+  fight or a catch: that stays inside the dungeon. The raids stand locked on the map ("not supported yet"). Opened
+  inside a dungeon, it starts on that dungeon's ring. Escape, the close button or combat close it.
 - **Spellbook shop:** Shop > Spellbooks offers 8 books a day, the same for the whole guild (4 common, 2 rare, 2 epic;
   on about one day in seven legendaries instead of the epics, marked with a gold star on the Shop tab until you open
   it). Prices 100 / 300 / 800 / 2000 AzeCoin; each offer once per character per day. New books at 00:00 UTC (the

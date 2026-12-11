@@ -77,6 +77,7 @@ The addon ships, for every Classic dungeon, its bosses in fighting order with ev
 - 2026-12-11: model ids stay required: every Wowhead Classic display id draws in this client, `SetCreature` with the
   npc id alone only for 25 of 172 bosses. (game)
 - 2026-12-11: raids are not in the shipped data for now; the test lists them as without data. (claude, to confirm)
+- 2026-12-11: confirmed: raids stay without data; their support is a separate later feature. (user, in 124)
 
 ## Open questions
-- Raids (MC, BWL, Onyxia, ZG, AQ, Naxx) in the shipped data? For now no (Decisions). (needs: user)
+- none (raids answered 2026-12-11 in 124: locked for now, own later feature)
