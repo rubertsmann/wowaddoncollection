@@ -74,4 +74,4 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 121 | Dungeon boss dialogue | done | - | 866a21a | [121-dungeon-boss-dialogue](121-dungeon-boss-dialogue/spec.md) |
 | 122 | Boss books: drop, shop slot and flavor | verifying | - | - | [122-boss-books-drop-shop-slot-and-flavor](122-boss-books-drop-shop-slot-and-flavor/spec.md) |
 | 123 | Spellbook shop with 8 offers | verifying | - | - | [123-spellbook-shop-with-8-offers](123-spellbook-shop-with-8-offers/spec.md) |
-| 124 | Dungeon browser | done (in-game QA run) | - | - | [124-dungeon-browser](124-dungeon-browser/spec.md) |
+| 124 | Dungeon browser | done (in-game QA run) | 1.10.0 | e20d417 | [124-dungeon-browser](124-dungeon-browser/spec.md) |
