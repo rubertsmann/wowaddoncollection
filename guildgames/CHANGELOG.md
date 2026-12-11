@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.9.0 (2026-12-11, protocol 2.4, schema 4, LibGuildSync MINOR 10)
+- New: **catch a dungeon boss**: the first win against a dungeon boss catches it. Once the duel view closes, a window
+  shows the boss and a glowing rope; a click throws it (the rope flies, the boss shrinks into it, a gold
+  celebration) and the boss joins your companions as a boss, with its dungeon as its origin. Closing the window keeps
+  the catch: the boss ring shows the boss with a rope until it is caught. Bosses beaten in 1.8.0 can be caught too.
+- New: **boss moves**: every dungeon boss (172) has its own legendary duel move named after it ("Oggleflint's
+  Onslaught"): 17 kinds with the boss's element, learnable by the boss's creature type, each with its spellbook. A
+  dungeon boss fights with its own move; its boost is now +3 arena levels (was +5), about the same difficulty. Boss
+  moves are not in the shop's rarity slots or random NPC teams.
+- Changed: buying a spellbook plays sparkles in its rarity colour on the book (a ring for a legendary).
+- New: **boss books**: the first win against a dungeon boss drops the book of its boss move; on a legendary shop day
+  the second legendary slot (slot 8) offers a boss book, slot 4 keeps the catalog's legendaries. Boss moves and books
+  say where they came from ("Learned from Oggleflint in Ragefire Chasm.").
+- Changed: the boss ring's portraits answer a click on their whole face (the model no longer takes the click).
+- Changed: a won duel celebrates with a gold shockwave and confetti.
+- Dev: `/ggd dungeon state | ring | talk | beat | catch | reset | moves | book` to check the boss progress, dialogue,
+  catch and boss moves anywhere; `/ggd caught setup` leaves the boss books out; the meeting stone code and
+  `/ggd dungeon stone` are removed (the dungeon bubble replaced them).
+
 ## 1.8.0 (2026-12-11, protocol 2.4, schema 4, LibGuildSync MINOR 10)
 - New: **dungeon bubble**: inside a Classic dungeon a glowing, draggable bubble shows the dungeon and its bosses in
   fighting order (shipped boss data for 19 dungeons). Its click opens the **boss ring**: the bosses as round portraits

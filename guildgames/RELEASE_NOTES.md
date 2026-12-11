@@ -1,3 +1,21 @@
+# GuildGames 1.9.0
+
+New: **catch the dungeon bosses**. The first time you beat a dungeon boss in a duel, a window opens with the boss and
+a glowing rope: click the rope to catch it, and the boss joins your companions with its dungeon as its origin. If you
+close the window, the boss waits on the boss ring with a rope badge until you catch it. Bosses you already beat in
+1.8.0 can be caught too.
+
+New: **boss moves and boss books**. Every dungeon boss has its own legendary move named after it, such as
+"Oggleflint's Onslaught", and fights with it. The first win against a boss drops the book of its move; companions of
+the boss's creature type can learn it. On a legendary day the spellbook shop now offers one regular legendary book and
+one boss book. Tooltips of boss moves and books say where they came from. Dungeon bosses are now +3 levels instead of
++5, since their own move makes them strong enough.
+
+Changed: the boss ring's portraits react to a click anywhere on the portrait, not only its edge. A won duel ends with a
+gold shockwave and confetti, and buying a spellbook sparkles in its rarity colour.
+
+Everyone in the guild should update so the shop shows the same books for all.
+
 # GuildGames 1.8.0
 
 New: **dungeon boss duels**. Inside a Classic dungeon a softly glowing bubble shows in the lower middle of the screen
