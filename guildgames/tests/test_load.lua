@@ -429,7 +429,7 @@ return {
                     harness.equal(ShopView.section, "books")
                     local day = BookShop.Today(addon.Utility.Now())
                     harness.equal(BookShopView.shownDay, day)
-                    harness.truthy(rawget(BookShopView.widgets.rows[4], "offer"), "four offers")
+                    harness.truthy(rawget(BookShopView.widgets.rows[8], "offer"), "eight offers")
                     local offer = BookShop.Offers(day)[1]
                     addon.Wallet.Earn(addon.Utility.Me(), offer.price, "test", addon.Utility.Now(), "test")   -- spent again below
                     local before = addon.Items.Count(offer.bookID)
@@ -1745,7 +1745,10 @@ return {
             local texts = {}
             for _, line in ipairs(lines) do texts[#texts + 1] = line.text end
             local all = table.concat(texts, "\n")
-            harness.truthy(all:find(addon.Model.MoneyText(addon.NpcDuels.Coins(63) * 2), 1, true), "double coins of level 63")
+            -- a boss pays double the coins of its fight level (at least BOSS_LEVEL; higher when the library knows a higher one)
+            local fightLevel = addon.NpcDuels.FightLevel(boss)
+            harness.truthy(fightLevel >= addon.NpcDuels.BOSS_LEVEL, "a boss fights at least at BOSS_LEVEL")
+            harness.truthy(all:find(addon.Model.MoneyText(addon.NpcDuels.Coins(fightLevel) * 2), 1, true), "double coins of level " .. fightLevel)
             addon.NpcDuels.Finish(boss, "a", {}, "Me-R", 1794873600)
             lines = addon.NpcDuelButton.TooltipLines(boss, nil)
             harness.equal(lines[#lines].text, Text["Trophy won."])
@@ -1995,17 +1998,17 @@ return {
     end,
 
     -- docs/ui-rules.md: the Shop view places its section switch, list and spellbook offers from ShopView.Layout
-    ["load: spellbook shop does not overlap (items, books 0-4 offers, sold and unsold)"] = function(harness)
+    ["load: spellbook shop does not overlap (items, books 0-8 offers, sold and unsold)"] = function(harness)
         withStubs(function()
             local addon = {}
             for _, file in ipairs(tocFiles("GuildGames.toc")) do
                 if not file:match("^Libs/") or isMinimapLibrary(file) then assert(loadfile(file), file)("GuildGames", addon) end
             end
             local states = { { section = "items" } }
-            for offers = 0, 4 do
+            for offers = 0, 8 do
                 states[#states + 1] = { section = "books", offers = offers }
-                states[#states + 1] = { section = "books", offers = offers, sold = { true, true, true, true } }
-                states[#states + 1] = { section = "books", offers = offers, sold = { true, false, true, false } }
+                states[#states + 1] = { section = "books", offers = offers, sold = { true, true, true, true, true, true, true, true } }
+                states[#states + 1] = { section = "books", offers = offers, sold = { true, false, true, false, false, true, false, true } }
             end
             for _, options in ipairs(states) do
                 local label = ("%s %s%s"):format(options.section, tostring(options.offers), options.sold and (" sold " .. tostring(options.sold[2])) or "")

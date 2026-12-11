@@ -43,9 +43,11 @@ Core\Minigames\DuelMoves.lua
 Core\Minigames\DuelAbilities.lua
 Core\Minigames\BookShop.lua
 Core\Data\CreatureData.lua
+Core\Data\DungeonData.lua
 Core\Minigames\CreatureLibrary.lua
 Core\Minigames\CreatureCollect.lua
 Core\Minigames\NpcDuels.lua
+Core\Minigames\Dungeons.lua
 Core\Data\NpcDialogueData.lua
 Core\Minigames\NpcDialogue.lua
 Core\Minigames\Innkeeper.lua
@@ -90,6 +92,8 @@ UI\DuelView.lua
 UI\NpcDuelButton.lua
 UI\NpcDialogueView.lua
 UI\InnkeeperTab.lua
+UI\DungeonBubble.lua
 UI\DevProbe.lua
 UI\ChallengeDev.lua
 UI\DuelDev.lua
+UI\DungeonDev.lua

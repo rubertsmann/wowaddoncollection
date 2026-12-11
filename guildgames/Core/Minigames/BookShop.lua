@@ -1,7 +1,8 @@
 local addonName, addon = ...
 
--- The daily spellbook shop: 4 offers per server day (UTC), the same for every member with the same catalog: slots 1-2
--- common, 3 rare, 4 epic (legendary on about one day in seven). Each offer can be bought once per character per day;
+-- The daily spellbook shop: 8 offers per server day (UTC), the same for every member with the same catalog: two rows of
+-- common, common, rare, epic; on about one day in seven both epic slots offer a legendary book. Each offer can be
+-- bought once per character per day;
 -- the bought marks live in db.caught.bookShop and count only for their day. Pure Lua; the Shop view shows it.
 ---@class BookShopModule
 local BookShop = {}
@@ -10,8 +11,9 @@ addon.BookShop = BookShop
 local SECONDS_PER_DAY = 86400
 local COIN = 10000   -- Games.COIN
 
-BookShop.SLOTS = { "common", "common", "rare", "epic" }   -- the rarity of each offer
-BookShop.LEGENDARY_EVERY = 7                               -- slot 4 is legendary when the day's seed % this is 0
+BookShop.SLOTS = { "common", "common", "rare", "epic", "common", "common", "rare", "epic" }   -- the rarity of each offer
+BookShop.LEGENDARY_SLOTS = { [4] = true, [8] = true }      -- these offer a legendary book on a legendary day
+BookShop.LEGENDARY_EVERY = 7                               -- a legendary day: the day's seed % this is 0
 BookShop.devOffset = 0                                     -- dev build: days added to today (preview another day)
 
 ---@class BookOffer
@@ -30,7 +32,7 @@ function BookShop.Today(now) return math.floor((tonumber(now) or 0) / SECONDS_PE
 ---@return integer
 function BookShop.SecondsLeft(now) return SECONDS_PER_DAY - math.floor(tonumber(now) or 0) % SECONDS_PER_DAY end
 
--- Whether `day` offers a legendary book in slot 4.
+-- Whether `day` offers legendary books (in LEGENDARY_SLOTS).
 ---@param day integer
 ---@return boolean
 function BookShop.IsLegendaryDay(day) return addon.Duel.Seed("books:" .. day) % BookShop.LEGENDARY_EVERY == 0 end
@@ -43,7 +45,7 @@ function BookShop.IsLegendaryDay(day) return addon.Duel.Seed("books:" .. day) % 
 function BookShop.Offers(day)
     local DuelAbilities, offers, taken = addon.DuelAbilities, {}, {}
     for slot, rarity in ipairs(BookShop.SLOTS) do
-        if slot == #BookShop.SLOTS and BookShop.IsLegendaryDay(day) then rarity = "legendary" end
+        if BookShop.LEGENDARY_SLOTS[slot] and BookShop.IsLegendaryDay(day) then rarity = "legendary" end
         local pool = DuelAbilities.OfRarity(rarity)
         local start = addon.Duel.Seed("books:" .. day .. ":" .. slot) % math.max(1, #pool)
         for step = 0, #pool - 1 do

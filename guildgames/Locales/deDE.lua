@@ -1241,5 +1241,10 @@ addon.Locale.Register("deDE", {
         ["All companions are well."] = "Alle Begleiter sind wohlauf.",
         ["Finish the duel first."] = "Beende zuerst das Duell.",
         ["{name}: your companions are rested ({count})."] = "{name}: deine Begleiter sind ausgeruht ({count}).",
+        -- the dungeon bubble
+        ["{count} bosses, fought in order"] = "{count} Bosse, der Reihe nach",
+        ["Click: show the bosses."] = "Klick: die Bosse zeigen.",
+        ["Ctrl-click: hide until you enter a dungeon again."] = "Strg-Klick: ausblenden, bis du wieder einen Dungeon betrittst.",
+        ["{dungeon}: {bosses}"] = "{dungeon}: {bosses}",
     },
 })

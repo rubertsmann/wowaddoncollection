@@ -45,3 +45,18 @@ non-innkeeper gossip NPC as a control. The icon is the binder icon, so no false 
   reason per hide.
 - `GetTime()` is the same for everything within one frame, so a hide and a panel's `OnShow` in the same frame match by
   time; the decision waits one frame (`C_Timer.After(0)`), because the panel's `OnShow` can come after the hide.
+
+## Dungeons: instance id, meeting stones, entrance pins (2026-12-11)
+Found with `/ggd dungeon` (dev), deDE client, at the Blackrock Mountain meeting stone and inside Blackrock Spire
+(details: `features/114-dungeon-duels-at-the-meeting-stone/evidence/stones.md`).
+
+| Question | Answer |
+|---|---|
+| Which dungeon am I in | `GetInstanceInfo()` 8th value, readable inside: 229 Blackrock Spire, 389 Ragefire Chasm (the Classic map ids) |
+| Position inside | `UnitPosition` and `C_Map.GetBestMapForUnit` give nothing inside |
+| Meeting stone tooltip | a hovered stone shows "Versammlungsstein" and its dungeon's name (localized); `GameTooltip:GetTooltipData()` type 4, id nil |
+| Dungeon entrance pins | `C_EncounterJournal.GetDungeonEntrancesForMap` exists but returns 0 pins (Burning Steppes, uiMap 1428) |
+| Position at the stone | outside readable: uiMap, map x/y, world yards with continent |
+
+Conclusion: inside, the instance id names the dungeon; outside, only a recorded position (with a uiMap) finds a
+meeting stone. The stone's tooltip names the dungeon but only as localized text.

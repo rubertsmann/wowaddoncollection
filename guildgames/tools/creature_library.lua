@@ -9,6 +9,9 @@
 -- power type, names and families per client language. A seen list has no language: an entry's language is guessed
 -- from its creature type name (English or German), else from the type names of the character's whole list. Writes only game data, sorted by npc id: no
 -- character names, counts, catches or dates. Run from the addon folder (guildgames/).
+-- The library only grows: the existing out file (or, when it does not exist yet, the shipped Core/Data/CreatureData.lua)
+-- is merged in first, so a creature that is no longer in any SavedVariables file stays; new data widens its levels and
+-- adds names and languages.
 
 local folder, outPath, dataVersion = arg[1], arg[2] or "Core/Data/CreatureData.lua", tonumber(arg[3])
 if not folder then
@@ -27,6 +30,18 @@ local GERMAN = { wildtier = true, drachkin = true, ["d\195\164mon"] = true, elem
 local LOCALES = { deDE = true, enUS = true, enGB = true, frFR = true, esES = true, esMX = true, ruRU = true, itIT = true,
     ptBR = true, koKR = true, zhCN = true, zhTW = true }
 
+-- the client's name for a unit whose name it has not loaded yet (UNKNOWNOBJECT): never a creature's name
+local PLACEHOLDER_NAMES = { unknown = true, unbekannt = true, inconnu = true, desconocido = true, sconosciuto = true,
+    desconhecido = true }
+
+-- names checked by hand on wowhead.com/forever, for creatures the data only knows by a placeholder; they win over
+-- collected names
+local NAMES = {
+    [5359] = { enUS = "Shore Strider" },
+    [5360] = { enUS = "Deep Strider" },
+    [267072] = { enUS = "Ravenous Shark" },
+}
+
 local function integer(value, low, high)
     value = tonumber(value)
     if not value or value ~= value or value < low or value > high then return nil end
@@ -36,7 +51,7 @@ end
 local function text(value)
     if type(value) ~= "string" then return nil end
     value = value:gsub("[%c|]", ""):match("^%s*(.-)%s*$")
-    if value == "" or value == "?" then return nil end
+    if value == "" or value == "?" or PLACEHOLDER_NAMES[value:lower()] then return nil end
     return value:sub(1, 64)
 end
 
@@ -109,6 +124,26 @@ local function merge(npc, raw, locale)
     add(entry.families, raw.fam or stats.family)
 end
 
+-- the previous library first: its look, type, sex and power win over later sightings (the first value is kept)
+local SHIPPED = "Core/Data/CreatureData.lua"
+local function loadLibrary(path)
+    local chunk = loadfile(path)
+    if not chunk then return nil end
+    local namespace = {}
+    setfenv(chunk, {})
+    if not pcall(chunk, "GuildGames", namespace) or type(namespace.CreatureData) ~= "table" then return nil end
+    return namespace.CreatureData
+end
+local basePath = io.open(outPath, "r") and outPath or SHIPPED
+local base = loadLibrary(basePath)
+if base then
+    local count = 0
+    for _, raw in ipairs(type(base.ENTRIES) == "table" and base.ENTRIES or {}) do
+        if type(raw) == "table" then merge(raw.npc, raw, nil) count = count + 1 end
+    end
+    sources[#sources + 1] = ("%s: %d creatures of the previous library"):format(basePath, count)
+end
+
 for _, file in ipairs({ "GuildGames.lua", "GuildGames-Dev.lua" }) do
     local environment = load(folder .. "/" .. file)
     for _, database in pairs(environment or {}) do
@@ -137,6 +172,12 @@ for _, file in ipairs({ "GuildGames.lua", "GuildGames-Dev.lua" }) do
             end
             sources[#sources + 1] = ("%s: %d seen, %d learned, %d collected from the guild"):format(file, seen, learned, collected)
         end
+    end
+end
+
+for npc, names in pairs(NAMES) do
+    if library[npc] then
+        for language, name in pairs(names) do library[npc].names[language] = name end
     end
 end
 

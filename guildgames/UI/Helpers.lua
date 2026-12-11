@@ -128,6 +128,18 @@ end
 ---@return integer
 function UIHelpers.FrameLevel(frame) return tonumber(frame:GetFrameLevel()) or 1 end
 
+-- Cuts `region` to a circle with a mask texture owned by `parent` (clients without masks keep the square).
+---@param region table
+---@param parent table
+function UIHelpers.MakeRound(region, parent)
+    pcall(function()
+        local mask = parent:CreateMaskTexture()
+        mask:SetTexture(addon.Catcher.CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        mask:SetAllPoints(region)
+        region:AddMaskTexture(mask)
+    end)
+end
+
 -- The level lines of a fighter's tooltip (every hover over a fighter or companion): its duel level with what it means,
 -- its arena level and its TLevel (older teams have none). Does not call Show.
 ---@param tooltip table

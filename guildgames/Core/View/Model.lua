@@ -1246,3 +1246,57 @@ function Model.WalletHistory(myName, limit)
     for index = #rows, (limit or 100) + 1, -1 do rows[index] = nil end
     return rows
 end
+
+------------------------------------------------------------------ the dungeon bubble
+
+Model.DUNGEON_BUBBLE_SIZE = 52
+Model.DUNGEON_BUBBLE_TOP = 230   -- the default spot: centred, its top this far above the screen's bottom (over the bars)
+
+-- The bubble's saved spot { left, top } (UIParent units), or an empty table for the default.
+---@param raw any db.ui.dungeonBubble
+---@return { left?: number, top?: number }
+function Model.DungeonBubbleSettings(raw)
+    if type(raw) == "table" and isNumber(raw.left) and isNumber(raw.top) then return { left = raw.left, top = raw.top } end
+    return {}
+end
+
+-- Where the bubble's top-left corner goes: the saved spot or the lower middle, kept on the screen.
+---@param saved { left?: number, top?: number }
+---@param size number
+---@param screenWidth number
+---@param screenHeight number
+---@return number left, number top
+function Model.DungeonBubbleSpot(saved, size, screenWidth, screenHeight)
+    local left, top = saved.left, saved.top
+    if not (isNumber(left) and isNumber(top)) then left, top = (screenWidth - size) / 2, Model.DUNGEON_BUBBLE_TOP end
+    return Model.KeepOnScreen(left, top, size, size, screenWidth, screenHeight)
+end
+
+-- The bubble's tooltip: the dungeon's name and its lines.
+---@param key string
+---@param locale string|nil
+---@return string title
+---@return { text: string, color?: number[] }[]
+function Model.DungeonBubbleLines(key, locale)
+    local Text, Format = addon.Text, addon.Locale.Format
+    local count = #addon.Dungeons.Bosses(key)
+    return escape(addon.Dungeons.Name(key, locale)), {
+        { text = Format(Text["{count} bosses, fought in order"], { count = count }) },
+        { text = Text["Click: show the bosses."], color = { 0.7, 0.7, 0.7 } },
+        { text = Text["Drag: move."], color = { 0.7, 0.7, 0.7 } },
+        { text = Text["Ctrl-click: hide until you enter a dungeon again."], color = { 0.7, 0.7, 0.7 } },
+    }
+end
+
+-- The dungeon's bosses in fighting order as one chat line.
+---@param key string
+---@param locale string|nil
+---@return string
+function Model.DungeonBossListText(key, locale)
+    local names = {}
+    for index, boss in ipairs(addon.Dungeons.Bosses(key)) do
+        names[#names + 1] = index .. ". " .. escape(addon.CreatureLibrary.Name(boss, locale))
+    end
+    return addon.Locale.Format(addon.Text["{dungeon}: {bosses}"], { dungeon = escape(addon.Dungeons.Name(key, locale)),
+        bosses = table.concat(names, ", ") })
+end

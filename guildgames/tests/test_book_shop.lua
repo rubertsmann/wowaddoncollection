@@ -1,4 +1,4 @@
--- The daily spellbook shop: 4 offers per UTC day, the same for everyone, each once per character per day.
+-- The daily spellbook shop: 8 offers per UTC day, the same for everyone, each once per character per day.
 local DAY = 86400
 local NOW = 1794873600 + 3600   -- 01:00 UTC
 local C = 10000
@@ -20,14 +20,15 @@ return {
         local day = first.BookShop.Today(NOW)
         harness.equal(day, math.floor(NOW / DAY))
         local offers, again = first.BookShop.Offers(day), second.BookShop.Offers(day)
-        harness.equal(#offers, 4)
+        harness.equal(#offers, 8)
         local seen = {}
         for index, offer in ipairs(offers) do
             harness.equal(offer.slot, index)
             harness.equal(offer.ability.id, again[index].ability.id, "same offer on another client")
             harness.truthy(not seen[offer.ability.id], "no repeat"); seen[offer.ability.id] = true
             harness.truthy(first.Items.Get(offer.bookID), "a known book")
-            local expected = index <= 2 and "common" or index == 3 and "rare"
+            local inRow = (index - 1) % 4 + 1
+            local expected = inRow <= 2 and "common" or inRow == 3 and "rare"
                 or (first.BookShop.IsLegendaryDay(day) and "legendary" or "epic")
             harness.equal(offer.ability.rarity, expected, "slot " .. index)
             harness.equal(offer.price, first.DuelAbilities.RARITIES[expected].bookPrice * C)
@@ -42,13 +43,37 @@ return {
         harness.equal(first.BookShop.SecondsLeft(NOW), DAY - 3600)
     end,
 
+    ["book shop: slots 1-4 offer what the four-book shop offered, on normal and legendary days; marks 5-8 are kept"] = function(harness)
+        local addon = fresh(harness)
+        local BookShop = addon.BookShop
+        local eight = BookShop.SLOTS
+        local legendaryDays = 0
+        for day = 20000, 20060 do
+            local now = BookShop.Offers(day)
+            BookShop.SLOTS = { eight[1], eight[2], eight[3], eight[4] }
+            local before = BookShop.Offers(day)
+            BookShop.SLOTS = eight
+            for index = 1, 4 do harness.equal(now[index].ability.id, before[index].ability.id, "day " .. day .. " slot " .. index) end
+            if BookShop.IsLegendaryDay(day) then legendaryDays = legendaryDays + 1 end
+        end
+        harness.truthy(legendaryDays > 0, "a legendary day was compared")
+        local caught = { bookShop = { d = 20000, b = { [5] = true, [8] = true, [9] = true } } }
+        harness.equal(BookShop.SanitizePersisted(caught), true, "slot 9 is dropped")
+        harness.equal(caught.bookShop.b[5], true)
+        harness.equal(caught.bookShop.b[8], true)
+        harness.equal(caught.bookShop.b[9], nil)
+    end,
+
     ["book shop: legendary about 1 in 7 over 700 days; retired abilities are never offered (RF2)"] = function(harness)
         local addon = fresh(harness)
         local legendary = 0
         for day = 20000, 20699 do
             if addon.BookShop.IsLegendaryDay(day) then
                 legendary = legendary + 1
-                harness.equal(addon.BookShop.Offers(day)[4].ability.rarity, "legendary")
+                local offers = addon.BookShop.Offers(day)
+                harness.equal(offers[4].ability.rarity, "legendary")
+                harness.equal(offers[8].ability.rarity, "legendary")
+                harness.truthy(offers[4].ability.id ~= offers[8].ability.id, "two different legendary books")
             end
         end
         harness.truthy(legendary >= 70 and legendary <= 130, "legendary days: " .. legendary)
@@ -57,7 +82,7 @@ return {
         end
         for day = 20000, 20030 do
             local offers = addon.BookShop.Offers(day)
-            harness.equal(#offers, 3, "no rare left: its slot is out")
+            harness.equal(#offers, 6, "no rare left: both rare slots are out")
             for _, offer in ipairs(offers) do harness.truthy(not offer.ability.retired) end
         end
     end,
@@ -84,9 +109,9 @@ return {
         harness.equal(BookShop.Sold(day, 3), false, "yesterday's marks are gone")
         -- saved data: a bad mark is dropped, a good one stays
         local caught = addon.AzeCaught.State()
-        caught.bookShop.b[7] = true; caught.bookShop.b[2] = "yes"
+        caught.bookShop.b[9] = true; caught.bookShop.b[2] = "yes"
         harness.equal(BookShop.SanitizePersisted(caught), true)
-        harness.equal(caught.bookShop.b[3], true); harness.equal(caught.bookShop.b[7], nil); harness.equal(caught.bookShop.b[2], nil)
+        harness.equal(caught.bookShop.b[3], true); harness.equal(caught.bookShop.b[9], nil); harness.equal(caught.bookShop.b[2], nil)
         caught.bookShop = "junk"
         harness.equal(BookShop.SanitizePersisted(caught), true)
         harness.equal(BookShop.Sold(day + 1, 3), false)

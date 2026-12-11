@@ -15,6 +15,7 @@ it), `/ggd creatures probe` (client listing calls), `/ggd creatures live` (what 
 Regenerate the shipped file (from `guildgames/`):
 `luajit tools/creature_library.lua "<WoW>/_forever_/WTF/Account/<account>/SavedVariables"` reads `GuildGames.lua` and
 `GuildGames-Dev.lua`, writes `Core/Data/CreatureData.lua` with the next data version. A new file changes NPC teams.
+The previous library is merged in first, so the library only grows (a creature no longer in any SavedVariables file stays).
 
 ## How it works
 - `Core/Data/CreatureData.lua` (generated): `addon.CreatureData = { DATA_VERSION, ENTRIES = { {npc, lo, hi, cls, disp,

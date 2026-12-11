@@ -4,7 +4,7 @@ local addonName, addon = ...
 -- price, owned count and a Buy button. Inventory: the owned items by group with a Use button (a trap is used on the
 -- current target, a charm is equipped in the one charm slot, a game item is used in its game). Refusals and results
 -- show in the view's status line. Logic: Core/Minigames/Items.lua. The Shop has two sections, switched at its top:
--- Items (the catalog list) and Spellbooks (today's 4 books, UI/BookShopView.lua); the Shop's parts are placed from
+-- Items (the catalog list) and Spellbooks (today's 8 books, UI/BookShopView.lua); the Shop's parts are placed from
 -- ShopView.Layout (docs/ui-rules.md).
 ---@class ShopViewModule
 local ShopView = {}
@@ -50,20 +50,22 @@ function ShopView.Layout(options)
     end
     add("clock", "view", 8, 50, 22, 64)
     add("countdown", "view", 26, 50, 180, 64)
-    for slot = 1, math.min(options.offers or 4, 4) do
-        local l, t = 8, 70 + (slot - 1) * 60
+    -- one line per offer: the book icon in its rarity border, element, name (in the rarity colour), the "nobody can
+    -- learn it" warning, price, Buy or the Sold mark
+    local slots = #addon.BookShop.SLOTS
+    for slot = 1, math.min(options.offers or slots, slots) do
+        local l, t = 8, 68 + (slot - 1) * 31
         local prefix = "offer" .. slot
-        add(prefix, "view", l, t, l + 278, t + 56)
-        add(prefix .. "Icon", "row", l + 4, t + 6, l + 48, t + 50)
-        add(prefix .. "Element", "row", l + 54, t + 6, l + 68, t + 20)
-        add(prefix .. "Name", "row", l + 72, t + 6, l + 196, t + 20)
-        add(prefix .. "Rarity", "row", l + 54, t + 24, l + 196, t + 38)
-        add(prefix .. "Fit", "row", l + 54, t + 40, l + 68, t + 54)
-        add(prefix .. "Price", "row", l + 200, t + 6, l + 274, t + 20)
+        add(prefix, "view", l, t, l + 278, t + 28)
+        add(prefix .. "Icon", "row", l + 3, t + 2, l + 27, t + 26)
+        add(prefix .. "Element", "row", l + 31, t + 7, l + 45, t + 21)
+        add(prefix .. "Name", "row", l + 49, t + 7, l + 147, t + 21)
+        add(prefix .. "Fit", "row", l + 151, t + 7, l + 165, t + 21)
+        add(prefix .. "Price", "row", l + 169, t + 7, l + 219, t + 21)
         if options.sold and options.sold[slot] then
-            add(prefix .. "Sold", "row", l + 226, t + 22, l + 258, t + 54)
+            add(prefix .. "Sold", "row", l + 238, t + 3, l + 260, t + 25)
         else
-            add(prefix .. "Buy", "row", l + 206, t + 26, l + 274, t + 50)
+            add(prefix .. "Buy", "row", l + 223, t + 3, l + 275, t + 25)
         end
     end
     return { width = ShopView.WIDTH, height = ShopView.HEIGHT, rects = rects, byName = byName }

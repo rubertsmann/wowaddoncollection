@@ -1,7 +1,8 @@
 local addonName, addon = ...
 
--- The Spellbooks section of the AZEcaught Shop: today's 4 books (rows with the ability icon in a rarity border, the
--- element, name, rarity, price, Buy or the Sold mark) and a clock with the time until the next day's books. A buy
+-- The Spellbooks section of the AZEcaught Shop: today's books (one line each: the ability icon in a rarity border, the
+-- element, the name in the rarity colour, price, Buy or the Sold mark; element and rarity by name in the tooltip) and
+-- a clock with the time until the next day's books. A buy
 -- makes the Abilities tab glow. Placed from ShopView.Layout; logic in Core/Minigames/BookShop.lua.
 ---@class BookShopViewModule
 local BookShopView = {}
@@ -79,7 +80,9 @@ local function offerLines(offer)
     if not offer then return nil end
     local ability = offer.ability
     local item = addon.Items.Get(offer.bookID)
-    local lines = { { addon.Model.DuelMoveStats(ability), { 1, 0.82, 0 } }, { ability.description } }
+    local info, rarity = addon.DuelAbilities.ELEMENT_INFO[ability.element], addon.DuelAbilities.RARITIES[ability.rarity]
+    local lines = { { info.name .. " - " .. rarity.name, rarity.color }, { addon.Model.DuelMoveStats(ability), { 1, 0.82, 0 } },
+        { ability.description } }
     local learners = addon.Model.DuelLearnersText(ability)
     if learners then lines[#lines + 1] = { learners, { 1, 0.5, 0.5 } } end
     if BookShopView.NoneFits(ability) then lines[#lines + 1] = { Text["None of your companions can learn it yet."], { 1, 0.5, 0.3 } } end
@@ -103,7 +106,6 @@ local function buildRow(panel, slot)
     row.element = panel:CreateTexture(nil, "ARTWORK")
     pcall(row.element.SetTexCoord, row.element, 0.08, 0.92, 0.08, 0.92)
     row.name = Widgets.CreateFontString(panel, "GameFontNormal", "LEFT")
-    row.rarity = Widgets.CreateFontString(panel, "GameFontHighlightSmall", "LEFT")
     row.fit = CreateFrame("Frame", nil, panel)
     row.fit.icon = row.fit:CreateTexture(nil, "ARTWORK"); row.fit.icon:SetAllPoints()
     addon.UIHelpers.SetTextureOr(row.fit.icon, BookShopView.FIT_ICON, { 1, 0.6, 0.1 })
@@ -163,7 +165,7 @@ function BookShopView.Refresh(layout, place)
         local shown = place(row, prefix)
         row.offer = shown and offer or nil
         place(row.holder, prefix .. "Icon"); place(row.element, prefix .. "Element"); place(row.name, prefix .. "Name")
-        place(row.rarity, prefix .. "Rarity"); place(row.price, prefix .. "Price")
+        place(row.price, prefix .. "Price")
         place(row.buy, prefix .. "Buy"); place(row.sold, prefix .. "Sold")
         local fits = place(row.fit, prefix .. "Fit")
         if shown and offer then
@@ -176,7 +178,6 @@ function BookShopView.Refresh(layout, place)
             SetTextureOr(row.element, info.icon, info.color)
             Widgets.FitText(row.name, ability.name, 0.75)
             row.name:SetTextColor(color[1], color[2], color[3])
-            Widgets.FitText(row.rarity, info.name .. " - " .. rarity.name, 0.8)
             row.price:SetText(addon.Model.MoneyText(offer.price))
             if fits then row.fit:SetShown(BookShopView.NoneFits(ability)) end
             -- Buy stays clickable: a refusal (not enough AzeCoin, ...) answers in the status line and its tooltip

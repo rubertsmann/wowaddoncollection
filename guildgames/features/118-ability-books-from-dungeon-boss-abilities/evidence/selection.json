@@ -1,0 +1,4614 @@
+[
+ {
+  "dungeon": "shadowfang",
+  "instance": 33,
+  "boss": "Rethilgore",
+  "npc": 3914,
+  "creature": "undead",
+  "level": 60,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Shadowfang Keep",
+  "flavor": "Learned from Rethilgore in Shadowfang Keep.",
+  "abilities_total": 1,
+  "abilities_original": 1,
+  "ability": "Soul Drain",
+  "description": "Immobilizes an enemy for 10 sec. and drains 35 health, transferring it to the caster.",
+  "section": "As a boss > Abilities",
+  "source_page": "Rethilgore",
+  "id": "soulDrain",
+  "element": "shadow",
+  "effects": [
+   {
+    "type": "lifesteal",
+    "pct": 50
+   },
+   {
+    "type": "heal",
+    "pct": 25
+   }
+  ],
+  "score": 9
+ },
+ {
+  "dungeon": "shadowfang",
+  "instance": 33,
+  "boss": "Razorclaw the Butcher",
+  "npc": 3886,
+  "creature": "undead",
+  "level": 60,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Shadowfang Keep",
+  "flavor": "Learned from Razorclaw the Butcher in Shadowfang Keep.",
+  "abilities_total": 0,
+  "abilities_original": 0
+ },
+ {
+  "dungeon": "shadowfang",
+  "instance": 33,
+  "boss": "Baron Silverlaine",
+  "npc": 3887,
+  "creature": "undead",
+  "level": 20,
+  "rank": "Boss",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Shadowfang Keep",
+  "flavor": "Learned from Baron Silverlaine in Shadowfang Keep.",
+  "abilities_total": 1,
+  "abilities_original": 1,
+  "ability": "Veil of Shadow",
+  "description": "Reduces healing effects for an enemy by 75% for 15 sec.",
+  "section": "Attacks and abilities",
+  "source_page": "Baron Silverlaine (Classic)",
+  "id": "veilOfShadow",
+  "element": "shadow",
+  "effects": [
+   {
+    "type": "heal",
+    "pct": 25
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "shadowfang",
+  "instance": 33,
+  "boss": "Commander Springvale",
+  "npc": 4278,
+  "creature": "undead",
+  "level": 24,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Shadowfang Keep",
+  "flavor": "Learned from Commander Springvale in Shadowfang Keep.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Hammer of Justice",
+  "description": "Stuns the target for 4 sec.",
+  "section": "Attacks and abilities",
+  "source_page": "Commander Springvale (Classic)",
+  "id": "hammerOfJustice",
+  "element": "holy",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "shadowfang",
+  "instance": 33,
+  "boss": "Odo the Blindwatcher",
+  "npc": 4279,
+  "creature": "undead",
+  "level": 60,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Shadowfang Keep",
+  "flavor": "Learned from Odo the Blindwatcher in Shadowfang Keep.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Howling Rage",
+  "description": "Physical damage dealt is increased by 10. (Once)",
+  "section": "As a boss > Abilities",
+  "source_page": "Odo the Blindwatcher",
+  "id": "howlingRage",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stage",
+    "who": "self",
+    "stat": "atk",
+    "stages": 2
+   }
+  ],
+  "score": 4
+ },
+ {
+  "dungeon": "shadowfang",
+  "instance": 33,
+  "boss": "Fenrus the Devourer",
+  "npc": 4274,
+  "creature": "beast",
+  "level": 21,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Shadowfang Keep",
+  "flavor": "Learned from Fenrus the Devourer in Shadowfang Keep.",
+  "abilities_total": 1,
+  "abilities_original": 1,
+  "ability": "Toxic Saliva",
+  "description": "Inflicted 17 Nature damage to an enemy every 6 sec. Also drained 20 mana every 6 sec., transferring it to the caster. Lasted 2 min.",
+  "section": "Abilities",
+  "source_page": "Fenrus the Devourer",
+  "id": "toxicSaliva",
+  "element": "shadow",
+  "effects": [
+   {
+    "type": "lifesteal",
+    "pct": 50
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "shadowfang",
+  "instance": 33,
+  "boss": "Wolf Master Nandos",
+  "npc": 3927,
+  "creature": "undead",
+  "level": 60,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Shadowfang Keep",
+  "flavor": "Learned from Wolf Master Nandos in Shadowfang Keep.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Call Lupine Horror",
+  "description": "Summons 1 Lupine Horror to aid the caster in battle for 4 min.",
+  "section": "As a boss > Abilities",
+  "source_page": "Wolf Master Nandos",
+  "id": "callLupineHorror",
+  "element": "shadow",
+  "effects": [
+   {
+    "type": "sleep",
+    "chance": 30
+   },
+   {
+    "type": "multiHit",
+    "minimum": 2,
+    "maximum": 3
+   }
+  ],
+  "score": 8
+ },
+ {
+  "dungeon": "shadowfang",
+  "instance": 33,
+  "boss": "Arugal",
+  "npc": null,
+  "creature": null,
+  "level": null,
+  "rank": null,
+  "rarity": "legendary",
+  "last": true,
+  "map": "Shadowfang Keep",
+  "flavor": "Learned from Arugal in Shadowfang Keep.",
+  "abilities_total": 0,
+  "abilities_original": 0
+ },
+ {
+  "dungeon": "deadmines",
+  "instance": 36,
+  "boss": "Rhahk'zor",
+  "npc": null,
+  "creature": null,
+  "level": null,
+  "rank": null,
+  "rarity": "legendary",
+  "last": false,
+  "map": "Deadmines",
+  "flavor": "Learned from Rhahk'zor in Deadmines.",
+  "abilities_total": 0,
+  "abilities_original": 0
+ },
+ {
+  "dungeon": "deadmines",
+  "instance": 36,
+  "boss": "Sneed",
+  "npc": 643,
+  "creature": "humanoid",
+  "level": 20,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Deadmines",
+  "flavor": "Learned from Sneed in Deadmines.",
+  "abilities_total": 1,
+  "abilities_original": 1,
+  "ability": "Disarm",
+  "description": "Disarmed an enemy, forcing it to stop wielding its weapon for 5 sec.",
+  "section": "Abilities",
+  "source_page": "Sneed",
+  "id": "disarm",
+  "element": "physical",
+  "effects": [],
+  "score": 1
+ },
+ {
+  "dungeon": "deadmines",
+  "instance": 36,
+  "boss": "Gilnid",
+  "npc": 1763,
+  "creature": "humanoid",
+  "level": 20,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Deadmines",
+  "flavor": "Learned from Gilnid in Deadmines.",
+  "abilities_total": 1,
+  "abilities_original": 1,
+  "ability": "Molten Metal",
+  "description": "Inflicted Fire damage every 3 sec. to an enemy, increasing the time between its attacks by 54% and its movement by 50% for 15 sec.",
+  "section": "Abilities",
+  "source_page": "Gilnid",
+  "id": "moltenMetal",
+  "element": "fire",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "burn",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "deadmines",
+  "instance": 36,
+  "boss": "Mr. Smite",
+  "npc": null,
+  "creature": "humanoid",
+  "level": 20,
+  "rank": null,
+  "rarity": "legendary",
+  "last": false,
+  "map": "Deadmines",
+  "flavor": "Learned from Mr. Smite in Deadmines.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Smite Slam",
+  "description": "Inflicts 50 damage to an enemy, stunning it for 3 sec.",
+  "section": "Abilities",
+  "source_page": "Mr. Smite",
+  "id": "smiteSlam",
+  "element": "holy",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "deadmines",
+  "instance": 36,
+  "boss": "Cookie",
+  "npc": 645,
+  "creature": "humanoid",
+  "level": 20,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Deadmines",
+  "flavor": "Learned from Cookie in Deadmines.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Cookie's Cooking",
+  "description": "Heals the caster for 111 to 129.",
+  "section": "Abilities",
+  "source_page": "Cookie",
+  "id": "cookiesCooking",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "heal",
+    "pct": 25
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "deadmines",
+  "instance": 36,
+  "boss": "Captain Greenskin",
+  "npc": 647,
+  "creature": "humanoid",
+  "level": 20,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Deadmines",
+  "flavor": "Learned from Captain Greenskin in Deadmines.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Poisoned Harpoon",
+  "description": "Inflicts normal damage plus 30 to an enemy, then an additional 45 Nature damage every 10 sec. for 1 min.",
+  "section": "Abilities",
+  "source_page": "Captain Greenskin",
+  "id": "poisonedHarpoon",
+  "element": "nature",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "poison",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "deadmines",
+  "instance": 36,
+  "boss": "Edwin VanCleef",
+  "npc": 639,
+  "creature": "humanoid",
+  "level": null,
+  "rank": null,
+  "rarity": "legendary",
+  "last": true,
+  "map": "Deadmines",
+  "flavor": "Learned from Edwin VanCleef in Deadmines.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Thrash",
+  "description": "Gave the caster 2 extra attacks.",
+  "section": "Abilities",
+  "source_page": "Edwin VanCleef (tactics)",
+  "id": "thrash",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "multiHit",
+    "minimum": 2,
+    "maximum": 3
+   }
+  ],
+  "score": 3
+ },
+ {
+  "dungeon": "wailing",
+  "instance": 43,
+  "boss": "Lady Anacondra",
+  "npc": 3671,
+  "creature": "humanoid",
+  "level": null,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Wailing Caverns",
+  "flavor": "Learned from Lady Anacondra in Wailing Caverns.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Druid's Slumber",
+  "description": "Lady Anacondra puts a player to sleep for 6 seconds. Any hostile action will awaken the target.",
+  "section": "Abilities",
+  "source_page": "Lady Anacondra",
+  "id": "druidsSlumber",
+  "element": "nature",
+  "effects": [
+   {
+    "type": "sleep",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "wailing",
+  "instance": 43,
+  "boss": "Lord Cobrahn",
+  "npc": 3669,
+  "creature": "humanoid",
+  "level": null,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Wailing Caverns",
+  "flavor": "Learned from Lord Cobrahn in Wailing Caverns.",
+  "abilities_total": 5,
+  "abilities_original": 5,
+  "ability": "Healing Touch",
+  "description": "Heals a friendly target for 363 to 445.",
+  "section": "Abilities",
+  "source_page": "Lord Cobrahn",
+  "id": "healingTouch",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "heal",
+    "pct": 25
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "wailing",
+  "instance": 43,
+  "boss": "Kresh",
+  "npc": 3653,
+  "creature": "beast",
+  "level": null,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Wailing Caverns",
+  "flavor": "Learned from Kresh in Wailing Caverns.",
+  "abilities_total": 1,
+  "abilities_original": 1,
+  "ability": "Crushing Bite",
+  "description": "Bites at an enemy's armor, reducing it by 10% for 20 sec.",
+  "section": "Abilities",
+  "source_page": "Kresh",
+  "id": "crushingBite",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stage",
+    "who": "target",
+    "stat": "def",
+    "stages": -1
+   }
+  ],
+  "score": 4
+ },
+ {
+  "dungeon": "wailing",
+  "instance": 43,
+  "boss": "Lord Pythas",
+  "npc": 3670,
+  "creature": "humanoid",
+  "level": null,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Wailing Caverns",
+  "flavor": "Learned from Lord Pythas in Wailing Caverns.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Lightning Bolt",
+  "description": "Lord Pythas hurls a bolt of lightning at his current target, inflicting Nature damage.",
+  "section": "Abilities",
+  "source_page": "Lord Pythas",
+  "id": "lightningBolt",
+  "element": "storm",
+  "effects": [
+   {
+    "type": "forceSwitch",
+    "chance": 30
+   }
+  ],
+  "score": 3
+ },
+ {
+  "dungeon": "wailing",
+  "instance": 43,
+  "boss": "Skum",
+  "npc": 3674,
+  "creature": "beast",
+  "level": null,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Wailing Caverns",
+  "flavor": "Learned from Skum in Wailing Caverns.",
+  "abilities_total": 1,
+  "abilities_original": 1,
+  "ability": "Chained Bolt",
+  "description": "Strikes an enemy with a lightning bolt that arcs to another nearby enemy. The spell affects up to 3 targets, causing 28 to 32 Nature damage to each.",
+  "section": "Abilities",
+  "source_page": "Skum",
+  "id": "chainedBolt",
+  "element": "storm",
+  "effects": [],
+  "score": 1
+ },
+ {
+  "dungeon": "wailing",
+  "instance": 43,
+  "boss": "Lord Serpentis",
+  "npc": 3673,
+  "creature": "humanoid",
+  "level": null,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Wailing Caverns",
+  "flavor": "Learned from Lord Serpentis in Wailing Caverns.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Sleep",
+  "description": "Puts the enemy target to sleep for up to 20 sec. Any damage caused will awaken the target. Only one target can be asleep at a time. Unreliable on targets above level 30.",
+  "section": "Abilities",
+  "source_page": "Lord Serpentis",
+  "id": "sleep",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "sleep",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "wailing",
+  "instance": 43,
+  "boss": "Verdan the Everliving",
+  "npc": 5775,
+  "creature": "elemental",
+  "level": null,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Wailing Caverns",
+  "flavor": "Learned from Verdan the Everliving in Wailing Caverns.",
+  "abilities_total": 1,
+  "abilities_original": 1,
+  "ability": "Grasping Vines",
+  "description": "Inflicts Physical damage to nearby enemies, knocking them down and immobilizing them for 10 sec.",
+  "section": "Abilities",
+  "source_page": "Verdan the Everliving",
+  "id": "graspingVines",
+  "element": "nature",
+  "effects": [],
+  "score": 1
+ },
+ {
+  "dungeon": "wailing",
+  "instance": 43,
+  "boss": "Mutanus the Devourer",
+  "npc": 3654,
+  "creature": "humanoid",
+  "level": null,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": true,
+  "map": "Wailing Caverns",
+  "flavor": "Learned from Mutanus the Devourer in Wailing Caverns.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Naralex's Nightmare",
+  "description": "Puts the enemy target to sleep for up to 15 sec. Any hostile action will awaken the target. Only one target can be slept at a time.",
+  "section": "Abilities",
+  "source_page": "Mutanus the Devourer",
+  "id": "naralexsNightmare",
+  "element": "nature",
+  "effects": [
+   {
+    "type": "sleep",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "razorfenkraul",
+  "instance": 47,
+  "boss": "Roogug",
+  "npc": 6168,
+  "creature": "humanoid",
+  "level": 34,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Razorfen Kraul",
+  "flavor": "Learned from Roogug in Razorfen Kraul.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Summon Earth Rumbler",
+  "description": "Summons 1 Stone Rumbler to accompany the caster until dismissed.",
+  "section": "Abilities",
+  "source_page": "Roogug (Classic)",
+  "id": "summonEarthRumbler",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "multiHit",
+    "minimum": 2,
+    "maximum": 3
+   }
+  ],
+  "score": 3
+ },
+ {
+  "dungeon": "razorfenkraul",
+  "instance": 47,
+  "boss": "Aggem Thorncurse",
+  "npc": 4424,
+  "creature": "humanoid",
+  "level": 30,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Razorfen Kraul",
+  "flavor": "Learned from Aggem Thorncurse in Razorfen Kraul.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Chain Heal",
+  "description": "Infuses a wounded ally with healing energy that spreads to another nearby ally. The spell affects up to 3 targets, but the healing energy is diminished by 50% for each successive target.",
+  "section": "Abilities",
+  "source_page": "Aggem Thorncurse (Classic)",
+  "id": "chainHeal",
+  "element": "storm",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "bleed",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   },
+   {
+    "type": "heal",
+    "pct": 25
+   }
+  ],
+  "score": 9
+ },
+ {
+  "dungeon": "razorfenkraul",
+  "instance": 47,
+  "boss": "Death Speaker Jargba",
+  "npc": 4428,
+  "creature": "humanoid",
+  "level": 30,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Razorfen Kraul",
+  "flavor": "Learned from Death Speaker Jargba in Razorfen Kraul.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Dominate Mind",
+  "description": "Takes control of a humanoid enemy up to level 25 for 15 sec.",
+  "section": "Attacks and abilities",
+  "source_page": "Death Speaker Jargba (Classic)",
+  "id": "dominateMind",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "sleep",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "razorfenkraul",
+  "instance": 47,
+  "boss": "Overlord Ramtusk",
+  "npc": 4420,
+  "creature": "humanoid",
+  "level": 35,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Razorfen Kraul",
+  "flavor": "Learned from Overlord Ramtusk in Razorfen Kraul.",
+  "abilities_total": 5,
+  "abilities_original": 5,
+  "ability": "Battle Shout",
+  "description": "Increases the melee attack power of nearby party members for 2 min.",
+  "section": "Abilities",
+  "source_page": "Overlord Ramtusk",
+  "id": "battleShout",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stage",
+    "who": "self",
+    "stat": "atk",
+    "stages": 2
+   }
+  ],
+  "score": 4
+ },
+ {
+  "dungeon": "razorfenkraul",
+  "instance": 47,
+  "boss": "Charlga Razorflank",
+  "npc": 4421,
+  "creature": "humanoid",
+  "level": 33,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Razorfen Kraul",
+  "flavor": "Learned from Charlga Razorflank in Razorfen Kraul.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Renew",
+  "description": "Heals the target for over 15 sec.",
+  "section": "Spells and abilities",
+  "source_page": "Charlga Razorflank (Classic)",
+  "id": "renew",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "hot",
+    "turns": 3,
+    "pct": 8
+   },
+   {
+    "type": "heal",
+    "pct": 25
+   }
+  ],
+  "score": 9
+ },
+ {
+  "dungeon": "razorfenkraul",
+  "instance": 47,
+  "boss": "Agathelos the Raging",
+  "npc": 4422,
+  "creature": "beast",
+  "level": 35,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": true,
+  "map": "Razorfen Kraul",
+  "flavor": "Learned from Agathelos the Raging in Razorfen Kraul.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Rampage",
+  "description": "Inflicts normal damage plus 7 to nearby enemies, stunning them for 2.50 sec.",
+  "section": "Abilities",
+  "source_page": "Agathelos the Raging",
+  "id": "rampage",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "blackfathom",
+  "instance": 48,
+  "boss": "Ghamoo-ra",
+  "npc": null,
+  "creature": null,
+  "level": null,
+  "rank": null,
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackfathom Deeps",
+  "flavor": "Learned from Ghamoo-ra in Blackfathom Deeps.",
+  "abilities_total": 0,
+  "abilities_original": 0
+ },
+ {
+  "dungeon": "blackfathom",
+  "instance": 48,
+  "boss": "Lady Sarevess",
+  "npc": 4831,
+  "creature": "humanoid",
+  "level": 24,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackfathom Deeps",
+  "flavor": "Learned from Lady Sarevess in Blackfathom Deeps.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Frost Nova",
+  "description": "Blasts enemies near the caster for 33 to 37 Frost damage and freezes them in place for up to 8 sec. Damage caused may interrupt the effect.",
+  "section": "Abilities",
+  "source_page": "Lady Sarevess",
+  "id": "frostNova",
+  "element": "frost",
+  "effects": [
+   {
+    "type": "silence",
+    "chance": 50
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "blackfathom",
+  "instance": 48,
+  "boss": "Gelihast",
+  "npc": 6243,
+  "creature": "humanoid",
+  "level": 25,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackfathom Deeps",
+  "flavor": "Learned from Gelihast in Blackfathom Deeps.",
+  "abilities_total": 1,
+  "abilities_original": 1,
+  "ability": "Net",
+  "description": "Immobilizes an enemy for 2 sec.",
+  "section": "Abilities",
+  "source_page": "Gelihast",
+  "id": "net",
+  "element": "physical",
+  "effects": [],
+  "score": 1
+ },
+ {
+  "dungeon": "blackfathom",
+  "instance": 48,
+  "boss": "Lorgus Jett",
+  "npc": 12902,
+  "creature": "humanoid",
+  "level": 25,
+  "rank": "Rare",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackfathom Deeps",
+  "flavor": "Learned from Lorgus Jett in Blackfathom Deeps.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Lightning Shield",
+  "description": "Surrounds the caster with 3 balls of lightning that have a 50% chance of striking melee or ranged attackers for Nature damage. Each time the lightning shield strikes, a ball of lightning dissipates. Thus, the shield expires after 10 min. or after it has struck 3 times.",
+  "section": "Abilities",
+  "source_page": "Lorgus Jett",
+  "id": "lightningShield",
+  "element": "storm",
+  "effects": [
+   {
+    "type": "shield",
+    "pct": 20
+   }
+  ],
+  "score": 4
+ },
+ {
+  "dungeon": "blackfathom",
+  "instance": 48,
+  "boss": "Old Serra'kis",
+  "npc": 4830,
+  "creature": "beast",
+  "level": 26,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackfathom Deeps",
+  "flavor": "Learned from Old Serra'kis in Blackfathom Deeps.",
+  "abilities_total": 1,
+  "abilities_original": 1,
+  "ability": "Leech Pulse",
+  "description": "Steals health from all nearby enemies.",
+  "section": "Abilities",
+  "source_page": "Old Serra'kis",
+  "id": "leechPulse",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "lifesteal",
+    "pct": 50
+   },
+   {
+    "type": "heal",
+    "pct": 25
+   }
+  ],
+  "score": 9
+ },
+ {
+  "dungeon": "blackfathom",
+  "instance": 48,
+  "boss": "Twilight Lord Kelris",
+  "npc": 4832,
+  "creature": "humanoid",
+  "level": 27,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackfathom Deeps",
+  "flavor": "Learned from Twilight Lord Kelris in Blackfathom Deeps.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Sleep",
+  "description": "Puts nearby enemies to sleep for up to 6 sec. Any damage caused will awaken them.",
+  "section": "Abilities",
+  "source_page": "Twilight Lord Kelris",
+  "id": "sleepTwilightlordkelris",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "sleep",
+    "chance": 30
+   }
+  ],
+  "score": 2
+ },
+ {
+  "dungeon": "blackfathom",
+  "instance": 48,
+  "boss": "Aku'mai",
+  "npc": 4829,
+  "creature": "beast",
+  "level": 28,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": true,
+  "map": "Blackfathom Deeps",
+  "flavor": "Learned from Aku'mai in Blackfathom Deeps.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Poison Cloud",
+  "description": "Inflicts 35 Nature damage to nearby enemies every 3 sec. for 15 sec.",
+  "section": "Abilities",
+  "source_page": "Aku'mai (Classic)",
+  "id": "poisonCloud",
+  "element": "nature",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "poison",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "uldaman",
+  "instance": 70,
+  "boss": "Revelosh",
+  "npc": 6910,
+  "creature": "humanoid",
+  "level": 52,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Uldaman",
+  "flavor": "Learned from Revelosh in Uldaman.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Chain Lightning",
+  "description": "Revelosh strikes his target with a lightning bolt that arcs to nearby players, inflicting Nature damage to 3 targets.",
+  "section": "Abilities",
+  "source_page": "Revelosh",
+  "id": "chainLightning",
+  "element": "storm",
+  "effects": [],
+  "score": 1
+ },
+ {
+  "dungeon": "uldaman",
+  "instance": 70,
+  "boss": "The Lost Dwarves",
+  "npc": 6906,
+  "creature": null,
+  "level": 52,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Uldaman",
+  "flavor": "Learned from The Lost Dwarves in Uldaman.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Shield Slam",
+  "description": "Olaf slams hit target, inflicting Physical damage and stunning them for 2 sec.",
+  "section": "Abilities > Olaf",
+  "source_page": "The Lost Dwarves",
+  "id": "shieldSlam",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   },
+   {
+    "type": "shield",
+    "pct": 20
+   }
+  ],
+  "score": 9
+ },
+ {
+  "dungeon": "uldaman",
+  "instance": 70,
+  "boss": "Ironaya",
+  "npc": 7228,
+  "creature": "giant",
+  "level": 53,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Uldaman",
+  "flavor": "Learned from Ironaya in Uldaman.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "War Stomp",
+  "description": "Ironaya stomps, inflicting Physical damage to all enemies within 0 yards and stunning them for 4 sec.",
+  "section": "Abilities",
+  "source_page": "Ironaya",
+  "id": "warStomp",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "uldaman",
+  "instance": 70,
+  "boss": "Ancient Stone Keeper",
+  "npc": 7206,
+  "creature": "elemental",
+  "level": 52,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Uldaman",
+  "flavor": "Learned from Ancient Stone Keeper in Uldaman.",
+  "abilities_total": 1,
+  "abilities_original": 1,
+  "ability": "Sand Storms",
+  "description": "Ancient Stone Keeper summons a sand storm that moves towards a player, inflicting physical damage and reducing movement speed of all players within 0 yards.",
+  "section": "Ability",
+  "source_page": "Ancient Stone Keeper",
+  "id": "sandStorms",
+  "element": "storm",
+  "effects": [
+   {
+    "type": "multiHit",
+    "minimum": 2,
+    "maximum": 3
+   }
+  ],
+  "score": 3
+ },
+ {
+  "dungeon": "uldaman",
+  "instance": 70,
+  "boss": "Galgann Firehammer",
+  "npc": 7291,
+  "creature": "humanoid",
+  "level": 54,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Uldaman",
+  "flavor": "Learned from Galgann Firehammer in Uldaman.",
+  "abilities_total": 6,
+  "abilities_original": 6,
+  "ability": "Flame Spike",
+  "description": "Shadowforge Geologist calls down a pillar of flame, inflicting Fire damage to all players within 5 yards of the targeted area and additional Fire damage every 3 seconds for 9 sec.",
+  "section": "Abilities",
+  "source_page": "Galgann Firehammer",
+  "id": "flameSpike",
+  "element": "fire",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "burn",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   },
+   {
+    "type": "counter"
+   }
+  ],
+  "score": 8
+ },
+ {
+  "dungeon": "uldaman",
+  "instance": 70,
+  "boss": "Grimlok",
+  "npc": 4854,
+  "creature": "humanoid",
+  "level": 54,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Uldaman",
+  "flavor": "Learned from Grimlok in Uldaman.",
+  "abilities_total": 7,
+  "abilities_original": 7,
+  "ability": "Crystalline Slumber",
+  "description": "Jadespine Basilisk inflicts Arcane damage to a player and stuns them for 3 sec.",
+  "section": "Abilities",
+  "source_page": "Grimlok",
+  "id": "crystallineSlumber",
+  "element": "nature",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "uldaman",
+  "instance": 70,
+  "boss": "Archaedas",
+  "npc": 2748,
+  "creature": "giant",
+  "level": 52,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": true,
+  "map": "Uldaman",
+  "flavor": "Learned from Archaedas in Uldaman.",
+  "abilities_total": 9,
+  "abilities_original": 9,
+  "ability": "Awaken Vault Warder",
+  "description": "When Archaedas reaches 33% health remaining, he awakens the 2 Vault Warders.",
+  "section": "Abilities",
+  "source_page": "Archaedas",
+  "id": "awakenVaultWarder",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "heal",
+    "pct": 25
+   },
+   {
+    "type": "shield",
+    "pct": 20
+   }
+  ],
+  "score": 8
+ },
+ {
+  "dungeon": "gnomeregan",
+  "instance": 90,
+  "boss": "Viscous Fallout",
+  "npc": 7079,
+  "creature": "elemental",
+  "level": null,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Gnomeregan",
+  "flavor": "Learned from Viscous Fallout in Gnomeregan.",
+  "abilities_total": 1,
+  "abilities_original": 1,
+  "ability": "Toxic Volley",
+  "description": "Viscous Fallout unleashes a volley of toxin, inflicting 56 Nature damage to all players within 0 yards and 7 Nature damage every 3 seconds for 15 sec.",
+  "section": "Abilities",
+  "source_page": "Viscous Fallout",
+  "id": "toxicVolley",
+  "element": "nature",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "poison",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   },
+   {
+    "type": "multiHit",
+    "minimum": 2,
+    "maximum": 3
+   }
+  ],
+  "score": 7
+ },
+ {
+  "dungeon": "gnomeregan",
+  "instance": 90,
+  "boss": "Grubbis",
+  "npc": 7361,
+  "creature": "humanoid",
+  "level": null,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Gnomeregan",
+  "flavor": "Learned from Grubbis in Gnomeregan.",
+  "abilities_total": 1,
+  "abilities_original": 1,
+  "ability": "Strike",
+  "description": "Grubbis inflicts Physical damage to his current target.",
+  "section": "Abilities",
+  "source_page": "Grubbis",
+  "id": "strike",
+  "element": "physical",
+  "effects": [],
+  "score": 1
+ },
+ {
+  "dungeon": "gnomeregan",
+  "instance": 90,
+  "boss": "Electrocutioner 6000",
+  "npc": 6235,
+  "creature": "mechanical",
+  "level": null,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Gnomeregan",
+  "flavor": "Learned from Electrocutioner 6000 in Gnomeregan.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Chain Bolt",
+  "description": "Strikes an enemy with a lightning bolt that arcs to another nearby enemy. The spell affects up to 3 targets, causing 138 to 156 Nature damage to each.",
+  "section": "Abilities",
+  "source_page": "Electrocutioner 6000",
+  "id": "chainBolt",
+  "element": "storm",
+  "effects": [],
+  "score": 1
+ },
+ {
+  "dungeon": "gnomeregan",
+  "instance": 90,
+  "boss": "Crowd Pummeler 9-60",
+  "npc": 6229,
+  "creature": "mechanical",
+  "level": null,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Gnomeregan",
+  "flavor": "Learned from Crowd Pummeler 9-60 in Gnomeregan.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Crowd Pummel",
+  "description": "Pummels nearby enemies for normal damage plus 10 and interrupts any spell being cast for 4 sec.",
+  "section": "Abilities",
+  "source_page": "Crowd Pummeler 9-60",
+  "id": "crowdPummel",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "silence",
+    "chance": 50
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "gnomeregan",
+  "instance": 90,
+  "boss": "Sicco Thermaplugg",
+  "npc": null,
+  "creature": null,
+  "level": null,
+  "rank": null,
+  "rarity": "legendary",
+  "last": true,
+  "map": "Gnomeregan",
+  "flavor": "Learned from Sicco Thermaplugg in Gnomeregan.",
+  "abilities_total": 0,
+  "abilities_original": 0
+ },
+ {
+  "dungeon": "sunkentemple",
+  "instance": 109,
+  "boss": "Dreamscythe",
+  "npc": 5721,
+  "creature": "dragonkin",
+  "level": 62,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Sunken Temple",
+  "flavor": "Learned from Dreamscythe in Sunken Temple.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Wing Flap",
+  "description": "The Wardens of the Dream thrash their wings, knocking all players in front of them backwards.",
+  "section": "Abilities",
+  "source_page": "Dreamscythe",
+  "id": "wingFlap",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "shield",
+    "pct": 20
+   },
+   {
+    "type": "multiHit",
+    "minimum": 2,
+    "maximum": 3
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "sunkentemple",
+  "instance": 109,
+  "boss": "Weaver",
+  "npc": 5720,
+  "creature": "dragonkin",
+  "level": 62,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Sunken Temple",
+  "flavor": "Learned from Weaver in Sunken Temple.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Acid Breath",
+  "description": "The Wardens of the Dream breath acid, inflicting Nature damage instantly and additional Nature damage every 3 seconds for 15 sec to all players in front of them.",
+  "section": "Abilities",
+  "source_page": "Weaver",
+  "id": "acidBreath",
+  "element": "nature",
+  "effects": [
+   {
+    "type": "shield",
+    "pct": 20
+   }
+  ],
+  "score": 4
+ },
+ {
+  "dungeon": "sunkentemple",
+  "instance": 109,
+  "boss": "Jammal'an the Prophet",
+  "npc": 5710,
+  "creature": "humanoid",
+  "level": 60,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Sunken Temple",
+  "flavor": "Learned from Jammal'an the Prophet in Sunken Temple.",
+  "abilities_total": 8,
+  "abilities_original": 8,
+  "ability": "Curse of Weakness",
+  "description": "Ogom the Wretched curses a player, reducing their Physical damage done.",
+  "section": "Abilities",
+  "source_page": "Jammal'an the Prophet",
+  "id": "curseOfWeakness",
+  "element": "shadow",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "decay",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   },
+   {
+    "type": "stage",
+    "who": "target",
+    "stat": "atk",
+    "stages": -1
+   }
+  ],
+  "score": 8
+ },
+ {
+  "dungeon": "sunkentemple",
+  "instance": 109,
+  "boss": "Morphaz",
+  "npc": 5719,
+  "creature": "dragonkin",
+  "level": 62,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Sunken Temple",
+  "flavor": "Learned from Morphaz in Sunken Temple.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Wing Flap",
+  "description": "The Wardens of the Dream thrash their wings, knocking all players in front of them backwards.",
+  "section": "Abilities",
+  "source_page": "Morphaz",
+  "id": "wingFlapMorphaz",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "shield",
+    "pct": 20
+   },
+   {
+    "type": "multiHit",
+    "minimum": 2,
+    "maximum": 3
+   }
+  ],
+  "score": 2
+ },
+ {
+  "dungeon": "sunkentemple",
+  "instance": 109,
+  "boss": "Hazzas",
+  "npc": 5722,
+  "creature": "dragonkin",
+  "level": 62,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Sunken Temple",
+  "flavor": "Learned from Hazzas in Sunken Temple.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Wing Flap",
+  "description": "The Wardens of the Dream thrash their wings, knocking all players in front of them backwards.",
+  "section": "Abilities",
+  "source_page": "Hazzas",
+  "id": "wingFlapHazzas",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "shield",
+    "pct": 20
+   },
+   {
+    "type": "multiHit",
+    "minimum": 2,
+    "maximum": 3
+   }
+  ],
+  "score": 2
+ },
+ {
+  "dungeon": "sunkentemple",
+  "instance": 109,
+  "boss": "Avatar of Hakkar",
+  "npc": 8443,
+  "creature": "undead",
+  "level": 54,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Sunken Temple",
+  "flavor": "Learned from Avatar of Hakkar in Sunken Temple.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Lash",
+  "description": "The Avatar of Hakkar lashes out at his current target, stunning them for 2 sec. In addition, Lash has a 10% chance of disarming its target for 5 sec.",
+  "section": "Abilities",
+  "source_page": "Avatar of Hakkar",
+  "id": "lash",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "sunkentemple",
+  "instance": 109,
+  "boss": "Shade of Eranikus",
+  "npc": 5709,
+  "creature": "dragonkin",
+  "level": 60,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": true,
+  "map": "Sunken Temple",
+  "flavor": "Learned from Shade of Eranikus in Sunken Temple.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Deep Slumber",
+  "description": "The Shade of Eranikus lulls a player into a deep sleep for 8 sec, stunning them and making them invulnerable.",
+  "section": "Abilities",
+  "source_page": "Shade of Eranikus",
+  "id": "deepSlumber",
+  "element": "nature",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   },
+   {
+    "type": "sleep",
+    "chance": 30
+   }
+  ],
+  "score": 11
+ },
+ {
+  "dungeon": "razorfendowns",
+  "instance": 129,
+  "boss": "Tuten'kash",
+  "npc": 7355,
+  "creature": "undead",
+  "level": 45,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Razorfen Downs",
+  "flavor": "Learned from Tuten'kash in Razorfen Downs.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Virulent Poison",
+  "description": "Inflicts Nature damage every 3 sec. Lasts 15 sec.",
+  "section": "Abilities",
+  "source_page": "Tuten'kash",
+  "id": "virulentPoison",
+  "element": "nature",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "poison",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "razorfendowns",
+  "instance": 129,
+  "boss": "Mordresh Fire Eye",
+  "npc": 7357,
+  "creature": "undead",
+  "level": 39,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Razorfen Downs",
+  "flavor": "Learned from Mordresh Fire Eye in Razorfen Downs.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Fire Nova",
+  "description": "Inflicts Fire damage to nearby enemies.",
+  "section": "Abilities",
+  "source_page": "Mordresh Fire Eye (Classic)",
+  "id": "fireNova",
+  "element": "fire",
+  "effects": [],
+  "score": 1
+ },
+ {
+  "dungeon": "razorfendowns",
+  "instance": 129,
+  "boss": "Glutton",
+  "npc": 8567,
+  "creature": "undead",
+  "level": 45,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Razorfen Downs",
+  "flavor": "Learned from Glutton in Razorfen Downs.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Disease Cloud",
+  "description": "A cloud of disease surrounds the bearer, causing 27 to 32 Nature damage to enemies within 5 yards every 3 sec.",
+  "section": "Abilities",
+  "source_page": "Glutton",
+  "id": "diseaseCloud",
+  "element": "nature",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "decay",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "razorfendowns",
+  "instance": 129,
+  "boss": "Amnennar the Coldbringer",
+  "npc": 7358,
+  "creature": "undead",
+  "level": 45,
+  "rank": "Boss",
+  "rarity": "legendary",
+  "last": true,
+  "map": "Razorfen Downs",
+  "flavor": "Learned from Amnennar the Coldbringer in Razorfen Downs.",
+  "abilities_total": 6,
+  "abilities_original": 6,
+  "ability": "Chilled",
+  "description": "If an enemy strikes the caster, they may have their movement slowed by 30% and the time between their attacks increased by 20% for 5 sec. Only one type of Armor spell can be active on the Mage at any time.",
+  "section": "Abilities",
+  "source_page": "Amnennar the Coldbringer (Classic)",
+  "id": "chilled",
+  "element": "frost",
+  "effects": [
+   {
+    "type": "stage",
+    "who": "target",
+    "stat": "def",
+    "stages": -1
+   }
+  ],
+  "score": 4
+ },
+ {
+  "dungeon": "scarlet",
+  "instance": 189,
+  "boss": "Interrogator Vishas",
+  "npc": 3983,
+  "creature": "humanoid",
+  "level": 32,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Scarlet Monastery of Old",
+  "flavor": "Learned from Interrogator Vishas in Scarlet Monastery of Old.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Immolate",
+  "description": "Burns an enemy, then inflicts additional Fire damage every 3 sec. for 15 sec.",
+  "section": "Abilities",
+  "source_page": "Interrogator Vishas",
+  "id": "immolate",
+  "element": "fire",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "burn",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "scarlet",
+  "instance": 189,
+  "boss": "Houndmaster Loksey",
+  "npc": 162955,
+  "creature": "undead",
+  "level": 60,
+  "rank": null,
+  "rarity": "legendary",
+  "last": false,
+  "map": "Scarlet Monastery of Old",
+  "flavor": "Learned from Houndmaster Loksey in Scarlet Monastery of Old.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Bloodlust",
+  "description": "Increases an ally's attack speed by 30% for 30 sec.",
+  "section": "Abilities",
+  "source_page": "Houndmaster Loksey (tactics)",
+  "id": "bloodlust",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stage",
+    "who": "self",
+    "stat": "atk",
+    "stages": 2
+   }
+  ],
+  "score": 4
+ },
+ {
+  "dungeon": "scarlet",
+  "instance": 189,
+  "boss": "Arcanist Doan",
+  "npc": 6487,
+  "creature": "humanoid",
+  "level": 34,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Scarlet Monastery of Old",
+  "flavor": "Learned from Arcanist Doan in Scarlet Monastery of Old.",
+  "abilities_total": 5,
+  "abilities_original": 5,
+  "ability": "Polymorph",
+  "description": "Transforms an enemy into a sheep, forcing it to wander around for up to 6 sec. While wandering, the sheep cannot attack or cast spells.",
+  "section": "Spells and abilities",
+  "source_page": "Arcanist Doan",
+  "id": "polymorph",
+  "element": "arcane",
+  "effects": [
+   {
+    "type": "sleep",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "scarlet",
+  "instance": 189,
+  "boss": "Herod",
+  "npc": 3975,
+  "creature": "humanoid",
+  "level": 37,
+  "rank": null,
+  "rarity": "legendary",
+  "last": false,
+  "map": "Scarlet Monastery of Old",
+  "flavor": "Learned from Herod in Scarlet Monastery of Old.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Frenzy",
+  "description": "Increases the caster's attack speed by 60% for 2 min.",
+  "section": "Abilities",
+  "source_page": "Herod",
+  "id": "frenzy",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stage",
+    "who": "self",
+    "stat": "atk",
+    "stages": 2
+   }
+  ],
+  "score": 4
+ },
+ {
+  "dungeon": "scarlet",
+  "instance": 189,
+  "boss": "High Inquisitor Fairbanks",
+  "npc": 4542,
+  "creature": null,
+  "level": null,
+  "rank": null,
+  "rarity": "legendary",
+  "last": false,
+  "map": "Scarlet Monastery of Old",
+  "flavor": "Learned from High Inquisitor Fairbanks in Scarlet Monastery of Old.",
+  "abilities_total": 6,
+  "abilities_original": 6,
+  "ability": "Power Word: Shield",
+  "description": "Wraps the caster in a shield that lasts up to 30 sec., absorbing a maximum of 801 Physical or magical damage. While the shield holds, spells will not be interrupted by Physical attacks.",
+  "section": "Abilities",
+  "source_page": "High Inquisitor Fairbanks",
+  "id": "powerWordShield",
+  "element": "arcane",
+  "effects": [
+   {
+    "type": "silence",
+    "chance": 50
+   },
+   {
+    "type": "shield",
+    "pct": 20
+   }
+  ],
+  "score": 9
+ },
+ {
+  "dungeon": "scarlet",
+  "instance": 189,
+  "boss": "Sally Whitemane",
+  "npc": null,
+  "creature": null,
+  "level": null,
+  "rank": null,
+  "rarity": "legendary",
+  "last": false,
+  "map": "Scarlet Monastery of Old",
+  "flavor": "Learned from Sally Whitemane in Scarlet Monastery of Old.",
+  "abilities_total": 1,
+  "abilities_original": 1,
+  "ability": "Champion: High Inquisitor Whitemane",
+  "description": "\"In life, High Inquisitor Whitemane was a zealous priestess of the Light who was enslaved by madness. Freed from the insanity of her mind through death, she is now a ruthless death knight with an unquenchable thirst for vengeance.\"",
+  "section": "Notes and trivia",
+  "source_page": "Sally Whitemane",
+  "id": "championHighInquisitorWhitemane",
+  "element": "shadow",
+  "effects": [],
+  "score": 1
+ },
+ {
+  "dungeon": "scarlet",
+  "instance": 189,
+  "boss": "Bloodmage Thalnos",
+  "npc": 4543,
+  "creature": "undead",
+  "level": 34,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": true,
+  "map": "Scarlet Monastery",
+  "flavor": "Learned from Bloodmage Thalnos in Scarlet Monastery.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Flame Shock",
+  "description": "Instantly burns an enemy, then inflicts additional Fire damage every 3 sec. for 12 sec.",
+  "section": "Spells and abilities",
+  "source_page": "Bloodmage Thalnos",
+  "id": "flameShock",
+  "element": "fire",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "burn",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "zulfarrak",
+  "instance": 209,
+  "boss": "Hydromancer Velratha",
+  "npc": 7795,
+  "creature": "humanoid",
+  "level": 54,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Zul'Farrak",
+  "flavor": "Learned from Hydromancer Velratha in Zul'Farrak.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Healing Wave",
+  "description": "She heals an ally.",
+  "section": "Abilities",
+  "source_page": "Hydromancer Velratha",
+  "id": "healingWave",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "heal",
+    "pct": 25
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "zulfarrak",
+  "instance": 209,
+  "boss": "Gahz'rilla",
+  "npc": 7273,
+  "creature": "beast",
+  "level": 62,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Zul'Farrak",
+  "flavor": "Learned from Gahz'rilla in Zul'Farrak.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Freeze Solid",
+  "description": "Stuns an enemy and inflicts Frost damage every 2 sec. for 6 sec.",
+  "section": "Abilities",
+  "source_page": "Gahz'rilla",
+  "id": "freezeSolid",
+  "element": "frost",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "zulfarrak",
+  "instance": 209,
+  "boss": "Antu'sul",
+  "npc": 8127,
+  "creature": "humanoid",
+  "level": 62,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Zul'Farrak",
+  "flavor": "Learned from Antu'sul in Zul'Farrak.",
+  "abilities_total": 8,
+  "abilities_original": 8,
+  "ability": "Healing Ward",
+  "description": "Antu'sul summons a Greater Healing Ward at his feet for 30 sec. The Greater Healing Ward heals all of Antu'sul's allies within 0 yards every 3 seconds until destroyed.",
+  "section": "Abilities",
+  "source_page": "Antu'sul",
+  "id": "healingWard",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "hot",
+    "turns": 3,
+    "pct": 8
+   },
+   {
+    "type": "heal",
+    "pct": 25
+   }
+  ],
+  "score": 9
+ },
+ {
+  "dungeon": "zulfarrak",
+  "instance": 209,
+  "boss": "Theka the Martyr",
+  "npc": 7272,
+  "creature": "undead",
+  "level": 54,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Zul'Farrak",
+  "flavor": "Learned from Theka the Martyr in Zul'Farrak.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Fevered Plague",
+  "description": "Inflicts 250 Nature damage to an enemy, then an additional 11 damage every 3 sec. for 30 sec.",
+  "section": "Abilities",
+  "source_page": "Theka the Martyr",
+  "id": "feveredPlague",
+  "element": "nature",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "decay",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "zulfarrak",
+  "instance": 209,
+  "boss": "Witch Doctor Zum'rah",
+  "npc": 7271,
+  "creature": "humanoid",
+  "level": 62,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Zul'Farrak",
+  "flavor": "Learned from Witch Doctor Zum'rah in Zul'Farrak.",
+  "abilities_total": 7,
+  "abilities_original": 7,
+  "ability": "Ward of Zum'rah",
+  "description": "Witch Doctor Zum'rah summons a Ward of Zum'rah at his feet for 20 sec. The Ward of Zum'rah summons a Skeleton of Zum'rah every 5 seconds.",
+  "section": "Abilities",
+  "source_page": "Witch Doctor Zum'rah",
+  "id": "wardOfZumrah",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "shield",
+    "pct": 20
+   },
+   {
+    "type": "multiHit",
+    "minimum": 2,
+    "maximum": 3
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "zulfarrak",
+  "instance": 209,
+  "boss": "Nekrum Gutchewer",
+  "npc": 7796,
+  "creature": "undead",
+  "level": 56,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Zul'Farrak",
+  "flavor": "Learned from Nekrum Gutchewer in Zul'Farrak.",
+  "abilities_total": 1,
+  "abilities_original": 1,
+  "ability": "Fevered Plague",
+  "description": "Inflicts 250 nature damage to an enemy, then an additional 11 nature damage every 5 sec. for 3 min.",
+  "section": "Abilities",
+  "source_page": "Nekrum Gutchewer",
+  "id": "feveredPlagueNekrumgutchewer",
+  "element": "nature",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "decay",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   }
+  ],
+  "score": 1
+ },
+ {
+  "dungeon": "zulfarrak",
+  "instance": 209,
+  "boss": "Shadowpriest Sezz'ziz",
+  "npc": 7275,
+  "creature": "humanoid",
+  "level": 56,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Zul'Farrak",
+  "flavor": "Learned from Shadowpriest Sezz'ziz in Zul'Farrak.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Renew",
+  "description": "Heals an ally every 3 sec. for 20 sec.",
+  "section": "Abilities",
+  "source_page": "Shadowpriest Sezz'ziz",
+  "id": "renewShadowpriestsezzziz",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "hot",
+    "turns": 3,
+    "pct": 8
+   },
+   {
+    "type": "heal",
+    "pct": 25
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "zulfarrak",
+  "instance": 209,
+  "boss": "Chief Ukorz Sandscalp",
+  "npc": 7267,
+  "creature": "humanoid",
+  "level": 62,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": true,
+  "map": "Zul'Farrak",
+  "flavor": "Learned from Chief Ukorz Sandscalp in Zul'Farrak.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Cleave",
+  "description": "Inflicts 110% of normal melee damage to an enemy and it's nearest ally.",
+  "section": "Abilities",
+  "source_page": "Chief Ukorz Sandscalp",
+  "id": "cleave",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "multiHit",
+    "minimum": 2,
+    "maximum": 3
+   }
+  ],
+  "score": 3
+ },
+ {
+  "dungeon": "blackrockspire",
+  "instance": 229,
+  "boss": "Highlord Omokk",
+  "npc": 9196,
+  "creature": "humanoid",
+  "level": 61,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Lower Blackrock Spire",
+  "flavor": "Learned from Highlord Omokk in Lower Blackrock Spire.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Knock Away",
+  "description": "Inflicts normal damage plus 30 to an enemy and knocks it back.",
+  "section": "Abilities",
+  "source_page": "Highlord Omokk",
+  "id": "knockAway",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "forceSwitch",
+    "chance": 30
+   }
+  ],
+  "score": 3
+ },
+ {
+  "dungeon": "blackrockspire",
+  "instance": 229,
+  "boss": "Shadow Hunter Vosh'gajin",
+  "npc": 9236,
+  "creature": "humanoid",
+  "level": 61,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Lower Blackrock Spire",
+  "flavor": "Learned from Shadow Hunter Vosh'gajin in Lower Blackrock Spire.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Curse of Blood",
+  "description": "Increases the Physical damage taken by nearby enemies by 2 for 10 min.",
+  "section": "Abilities",
+  "source_page": "Shadow Hunter Vosh'gajin",
+  "id": "curseOfBlood",
+  "element": "shadow",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "decay",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "blackrockspire",
+  "instance": 229,
+  "boss": "War Master Voone",
+  "npc": 9237,
+  "creature": "humanoid",
+  "level": 61,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Lower Blackrock Spire",
+  "flavor": "Learned from War Master Voone in Lower Blackrock Spire.",
+  "abilities_total": 7,
+  "abilities_original": 7,
+  "ability": "Snap Kick",
+  "description": "Inflicts 4 damage to an enemy, stunning it for 2 sec.",
+  "section": "Abilities > Stage Three: The War Master",
+  "source_page": "War Master Voone",
+  "id": "snapKick",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   },
+   {
+    "type": "silence",
+    "chance": 50
+   }
+  ],
+  "score": 11
+ },
+ {
+  "dungeon": "blackrockspire",
+  "instance": 229,
+  "boss": "Mother Smolderweb",
+  "npc": 10596,
+  "creature": "beast",
+  "level": 63,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Lower Blackrock Spire",
+  "flavor": "Learned from Mother Smolderweb in Lower Blackrock Spire.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Crystalize",
+  "description": "Stuns the target for 3 secs.",
+  "section": "Abilities",
+  "source_page": "Mother Smolderweb",
+  "id": "crystalize",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "blackrockspire",
+  "instance": 229,
+  "boss": "Urok Doomhowl",
+  "npc": 10584,
+  "creature": "humanoid",
+  "level": 61,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Lower Blackrock Spire",
+  "flavor": "Learned from Urok Doomhowl in Lower Blackrock Spire.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Intimidating Roar",
+  "description": "Urok Doomhowl roars, causing all players within 0 yards to flee in fear for 8 sec.",
+  "section": "Abilities",
+  "source_page": "Urok Doomhowl",
+  "id": "intimidatingRoar",
+  "element": "shadow",
+  "effects": [
+   {
+    "type": "sleep",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "blackrockspire",
+  "instance": 229,
+  "boss": "Quartermaster Zigris",
+  "npc": 9736,
+  "creature": "humanoid",
+  "level": 61,
+  "rank": "Rare Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Lower Blackrock Spire",
+  "flavor": "Learned from Quartermaster Zigris in Lower Blackrock Spire.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Stun Bomb",
+  "description": "Quartermaster Zigris hurls a bomb at a random player, inflicting Fire damage to all players in a 5 yard area and stunning them for 3 sec.",
+  "section": "Abilities",
+  "source_page": "Quartermaster Zigris",
+  "id": "stunBomb",
+  "element": "fire",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   },
+   {
+    "type": "forceSwitch",
+    "chance": 30
+   }
+  ],
+  "score": 8
+ },
+ {
+  "dungeon": "blackrockspire",
+  "instance": 229,
+  "boss": "Gizrul the Slavener",
+  "npc": 10268,
+  "creature": "beast",
+  "level": 61,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Lower Blackrock Spire",
+  "flavor": "Learned from Gizrul the Slavener in Lower Blackrock Spire.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Fatal Bite",
+  "description": "Gizrul the Slavener bites his current target, inflicting Physical damage and draining health. Gizrul is healed for twice the amount of the health drained.",
+  "section": "Abilities",
+  "source_page": "Gizrul the Slavener",
+  "id": "fatalBite",
+  "element": "shadow",
+  "effects": [
+   {
+    "type": "lifesteal",
+    "pct": 50
+   },
+   {
+    "type": "heal",
+    "pct": 25
+   }
+  ],
+  "score": 9
+ },
+ {
+  "dungeon": "blackrockspire",
+  "instance": 229,
+  "boss": "Halycon",
+  "npc": 10220,
+  "creature": "beast",
+  "level": 61,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Lower Blackrock Spire",
+  "flavor": "Learned from Halycon in Lower Blackrock Spire.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Rend",
+  "description": "Halycon rends her current target, inflicting Physical damage every 3 seconds.",
+  "section": "Abilities",
+  "source_page": "Halycon",
+  "id": "rend",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "bleed",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "blackrockspire",
+  "instance": 229,
+  "boss": "Overlord Wyrmthalak",
+  "npc": 9568,
+  "creature": "dragonkin",
+  "level": 61,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Lower Blackrock Spire",
+  "flavor": "Learned from Overlord Wyrmthalak in Lower Blackrock Spire.",
+  "abilities_total": 10,
+  "abilities_original": 10,
+  "ability": "Empower Will",
+  "description": "Spirestone Warlords empower their allies, dispelling Polymorph, Charm and Incapacitate from them.",
+  "section": "Abilities > Spirestone Warlord",
+  "source_page": "Overlord Wyrmthalak",
+  "id": "empowerWill",
+  "element": "arcane",
+  "effects": [
+   {
+    "type": "sleep",
+    "chance": 30
+   },
+   {
+    "type": "stage",
+    "who": "self",
+    "stat": "atk",
+    "stages": 2
+   }
+  ],
+  "score": 9
+ },
+ {
+  "dungeon": "blackrockspire",
+  "instance": 229,
+  "boss": "Pyroguard Emberseer",
+  "npc": 9816,
+  "creature": "elemental",
+  "level": 59,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackrock Spire",
+  "flavor": "Learned from Pyroguard Emberseer in Blackrock Spire.",
+  "abilities_total": 6,
+  "abilities_original": 3,
+  "ability": "Encage",
+  "description": "Blackhand Incarcerators encage a random player, stunning them for 10 sec.",
+  "section": "Abilities > Stage One: Imprisonment",
+  "source_page": "Pyroguard Emberseer",
+  "id": "encage",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "blackrockspire",
+  "instance": 229,
+  "boss": "Solakar Flamewreath",
+  "npc": 10264,
+  "creature": "dragonkin",
+  "level": 59,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackrock Spire",
+  "flavor": "Learned from Solakar Flamewreath in Blackrock Spire.",
+  "abilities_total": 1,
+  "abilities_original": 1,
+  "ability": "War Stomp",
+  "description": "Solakar Flamewreath stomps the ground, inflicting Physical damage to all players within 0 yards, stunning them for 4 sec.",
+  "section": "Abilities",
+  "source_page": "Solakar Flamewreath",
+  "id": "warStompSolakarflamewreath",
+  "element": "fire",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   }
+  ],
+  "score": 2
+ },
+ {
+  "dungeon": "blackrockspire",
+  "instance": 229,
+  "boss": "Dal'rend Blackhand",
+  "npc": null,
+  "creature": null,
+  "level": null,
+  "rank": null,
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackrock Spire",
+  "flavor": "Learned from Dal'rend Blackhand in Blackrock Spire.",
+  "abilities_total": 0,
+  "abilities_original": 0
+ },
+ {
+  "dungeon": "blackrockspire",
+  "instance": 229,
+  "boss": "The Beast",
+  "npc": 10430,
+  "creature": "beast",
+  "level": 60,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackrock Spire",
+  "flavor": "Learned from The Beast in Blackrock Spire.",
+  "abilities_total": 6,
+  "abilities_original": 6,
+  "ability": "Terrifying Roar",
+  "description": "The Beast roars, causing all players within 0 yards to flee in fear for 5 sec.",
+  "section": "Abilities",
+  "source_page": "The Beast",
+  "id": "terrifyingRoar",
+  "element": "shadow",
+  "effects": [
+   {
+    "type": "sleep",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "blackrockspire",
+  "instance": 229,
+  "boss": "General Drakkisath",
+  "npc": 10363,
+  "creature": "dragonkin",
+  "level": null,
+  "rank": "Boss",
+  "rarity": "legendary",
+  "last": true,
+  "map": "Blackrock Spire",
+  "flavor": "Learned from General Drakkisath in Blackrock Spire.",
+  "abilities_total": 9,
+  "abilities_original": 9,
+  "ability": "Knockdown",
+  "description": "Chromatic Elite Guard knocks their target down, inflicting Physical damage and stunning them for 2 sec.",
+  "section": "Abilities",
+  "source_page": "General Drakkisath",
+  "id": "knockdown",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "blackrockdepths",
+  "instance": 230,
+  "boss": "High Interrogator Gerstahn",
+  "npc": 9018,
+  "creature": "humanoid",
+  "level": 57,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackrock Depths",
+  "flavor": "Learned from High Interrogator Gerstahn in Blackrock Depths.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Shadow Shield",
+  "description": "Surrounds the caster with a shield woven of Shadow magic. The shield lasts 30 sec., absorbs up to 200 Physical or magical damage, and inflicts 10 Shadow damage to melee attackers.",
+  "section": "Abilities",
+  "source_page": "High Interrogator Gerstahn",
+  "id": "shadowShield",
+  "element": "shadow",
+  "effects": [
+   {
+    "type": "shield",
+    "pct": 20
+   }
+  ],
+  "score": 4
+ },
+ {
+  "dungeon": "blackrockdepths",
+  "instance": 230,
+  "boss": "Lord Roccor",
+  "npc": 9025,
+  "creature": "elemental",
+  "level": 59,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackrock Depths",
+  "flavor": "Learned from Lord Roccor in Blackrock Depths.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Ground Tremor",
+  "description": "Lord Roccor stuns all players within 20 yards for 2 sec.",
+  "section": "Abilities",
+  "source_page": "Lord Roccor",
+  "id": "groundTremor",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "blackrockdepths",
+  "instance": 230,
+  "boss": "Houndmaster Grebmar",
+  "npc": 9319,
+  "creature": "humanoid",
+  "level": 57,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackrock Depths",
+  "flavor": "Learned from Houndmaster Grebmar in Blackrock Depths.",
+  "abilities_total": 5,
+  "abilities_original": 5,
+  "ability": "Pummel",
+  "description": "Houndmaster Grembar inflicts Physical damage to a player and interrupts any spell casting for 4 sec.",
+  "section": "Abilities",
+  "source_page": "Houndmaster Grebmar",
+  "id": "pummel",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "silence",
+    "chance": 50
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "blackrockdepths",
+  "instance": 230,
+  "boss": "Ring of Law",
+  "npc": null,
+  "creature": null,
+  "level": null,
+  "rank": null,
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackrock Depths",
+  "flavor": "Learned from Ring of Law in Blackrock Depths.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "You Shall be Judged!",
+  "description": "High Justice Grimstone sentences players to death in the Ring of Law. Players must face randomly selected monsters and defeat them to proceed.",
+  "section": "Abilities",
+  "source_page": "Ring of Law",
+  "id": "youShallBeJudged",
+  "element": "shadow",
+  "effects": [],
+  "score": 1
+ },
+ {
+  "dungeon": "blackrockdepths",
+  "instance": 230,
+  "boss": "Pyromancer Loregrain",
+  "npc": 9024,
+  "creature": "humanoid",
+  "level": 59,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackrock Depths",
+  "flavor": "Learned from Pyromancer Loregrain in Blackrock Depths.",
+  "abilities_total": 5,
+  "abilities_original": 5,
+  "ability": "Fire Ward",
+  "description": "Surrounds the caster with a shield that lasts 1 min. and can absorb 120 Fire damage.",
+  "section": "Abilities",
+  "source_page": "Pyromancer Loregrain",
+  "id": "fireWard",
+  "element": "fire",
+  "effects": [
+   {
+    "type": "shield",
+    "pct": 20
+   }
+  ],
+  "score": 4
+ },
+ {
+  "dungeon": "blackrockdepths",
+  "instance": 230,
+  "boss": "Lord Incendius",
+  "npc": 9017,
+  "creature": "elemental",
+  "level": 57,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackrock Depths",
+  "flavor": "Learned from Lord Incendius in Blackrock Depths.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Fire Storm",
+  "description": "Calls down a pillar of flame, burning all enemies in a selected area for 324 to 376 Fire damage and an additional 185 to 215 damage every 3 sec. for 30 sec.",
+  "section": "Abilities",
+  "source_page": "Lord Incendius",
+  "id": "fireStorm",
+  "element": "fire",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "burn",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "blackrockdepths",
+  "instance": 230,
+  "boss": "Warder Stilgiss",
+  "npc": 9041,
+  "creature": "humanoid",
+  "level": 59,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackrock Depths",
+  "flavor": "Learned from Warder Stilgiss in Blackrock Depths.",
+  "abilities_total": 5,
+  "abilities_original": 5,
+  "ability": "Frost Ward",
+  "description": "Surrounds the caster with a shield that lasts 1 min. and can absorb 120 Frost damage.",
+  "section": "Abilities",
+  "source_page": "Warder Stilgiss",
+  "id": "frostWard",
+  "element": "frost",
+  "effects": [
+   {
+    "type": "shield",
+    "pct": 20
+   }
+  ],
+  "score": 4
+ },
+ {
+  "dungeon": "blackrockdepths",
+  "instance": 230,
+  "boss": "Fineous Darkvire",
+  "npc": 9056,
+  "creature": "humanoid",
+  "level": 62,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackrock Depths",
+  "flavor": "Learned from Fineous Darkvire in Blackrock Depths.",
+  "abilities_total": 5,
+  "abilities_original": 5,
+  "ability": "Kick",
+  "description": "Kicks an enemy dealing 2 damage, interrupting the spell being cast for 6 sec.",
+  "section": "Abilities",
+  "source_page": "Fineous Darkvire",
+  "id": "kick",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "silence",
+    "chance": 50
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "blackrockdepths",
+  "instance": 230,
+  "boss": "Bael'Gar",
+  "npc": 9016,
+  "creature": "giant",
+  "level": 59,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackrock Depths",
+  "flavor": "Learned from Bael'Gar in Blackrock Depths.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Magma Splash",
+  "description": "Deals Fire damage to the current target and additional Fire damage every 3 sec for 24 sec.",
+  "section": "Abilities",
+  "source_page": "Bael'Gar",
+  "id": "magmaSplash",
+  "element": "fire",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "burn",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "blackrockdepths",
+  "instance": 230,
+  "boss": "General Angerforge",
+  "npc": 9033,
+  "creature": "humanoid",
+  "level": 57,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackrock Depths",
+  "flavor": "Learned from General Angerforge in Blackrock Depths.",
+  "abilities_total": 15,
+  "abilities_original": 15,
+  "ability": "Intruder Alert!",
+  "description": "General Angerforge calls for reinforcements at 40% health remaining, summoning several Anvilrage Reservists and Anvilrage Medics to come to his aid.",
+  "section": "Abilities",
+  "source_page": "General Angerforge",
+  "id": "intruderAlert",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "heal",
+    "pct": 25
+   },
+   {
+    "type": "multiHit",
+    "minimum": 2,
+    "maximum": 3
+   }
+  ],
+  "score": 7
+ },
+ {
+  "dungeon": "blackrockdepths",
+  "instance": 230,
+  "boss": "Golem Lord Argelmach",
+  "npc": 8983,
+  "creature": "humanoid",
+  "level": 62,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackrock Depths",
+  "flavor": "Learned from Golem Lord Argelmach in Blackrock Depths.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Shock",
+  "description": "Instantly throws a bolt of lightning at an enemy, inflicting 273 to 293 Nature damage.",
+  "section": "Abilities",
+  "source_page": "Golem Lord Argelmach",
+  "id": "shock",
+  "element": "storm",
+  "effects": [],
+  "score": 1
+ },
+ {
+  "dungeon": "blackrockdepths",
+  "instance": 230,
+  "boss": "Hurley Blackbreath",
+  "npc": 9537,
+  "creature": "humanoid",
+  "level": 59,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackrock Depths",
+  "flavor": "Learned from Hurley Blackbreath in Blackrock Depths.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Drunken Rage",
+  "description": "Increases the caster's attack speed by 50% and increases the Physical damage it deals by 50 for 15 sec.",
+  "section": "Abilities",
+  "source_page": "Hurley Blackbreath",
+  "id": "drunkenRage",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stage",
+    "who": "self",
+    "stat": "atk",
+    "stages": 2
+   }
+  ],
+  "score": 4
+ },
+ {
+  "dungeon": "blackrockdepths",
+  "instance": 230,
+  "boss": "Chris Kaleiki",
+  "npc": null,
+  "creature": null,
+  "level": null,
+  "rank": null,
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackrock Depths",
+  "flavor": "Learned from Chris Kaleiki in Blackrock Depths.",
+  "abilities_total": 0,
+  "abilities_original": 0
+ },
+ {
+  "dungeon": "blackrockdepths",
+  "instance": 230,
+  "boss": "Ribbly Screwspigot",
+  "npc": 9543,
+  "creature": "humanoid",
+  "level": 59,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackrock Depths",
+  "flavor": "Learned from Ribbly Screwspigot in Blackrock Depths.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Gouge",
+  "description": "Inflicts 20 damage to an enemy and incapacitates it for up to 3 sec. You will automatically stop attacking. Target must be facing you. Any damage received by the stunned target will revive it.",
+  "section": "Abilities",
+  "source_page": "Ribbly Screwspigot",
+  "id": "gouge",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "blackrockdepths",
+  "instance": 230,
+  "boss": "Plugger Spazzring",
+  "npc": 9499,
+  "creature": "humanoid",
+  "level": 60,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackrock Depths",
+  "flavor": "Learned from Plugger Spazzring in Blackrock Depths.",
+  "abilities_total": 6,
+  "abilities_original": 6,
+  "ability": "Demon Armor",
+  "description": "Protects the caster, increasing armor by 210, Shadow resistance by 3 and health regeneration for 30 min.",
+  "section": "Abilities",
+  "source_page": "Plugger Spazzring",
+  "id": "demonArmor",
+  "element": "shadow",
+  "effects": [
+   {
+    "type": "heal",
+    "pct": 25
+   },
+   {
+    "type": "stage",
+    "who": "target",
+    "stat": "def",
+    "stages": -1
+   }
+  ],
+  "score": 8
+ },
+ {
+  "dungeon": "blackrockdepths",
+  "instance": 230,
+  "boss": "Ambassador Flamelash",
+  "npc": 9156,
+  "creature": "humanoid",
+  "level": 57,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackrock Depths",
+  "flavor": "Learned from Ambassador Flamelash in Blackrock Depths.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Burning Spirit",
+  "description": "Burning Spirits spawn at the 7 Flame Runes located around the edge of Ambassador Flamelash's room. Burning Spirits will move toward Ambassador Flamelash and cast Burning Spirit.",
+  "section": "Abilities",
+  "source_page": "Ambassador Flamelash",
+  "id": "burningSpirit",
+  "element": "fire",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "burn",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "blackrockdepths",
+  "instance": 230,
+  "boss": "The Seven",
+  "npc": null,
+  "creature": null,
+  "level": 59,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackrock Depths",
+  "flavor": "Learned from The Seven in Blackrock Depths.",
+  "abilities_total": 38,
+  "abilities_original": 38,
+  "ability": "Recklessness",
+  "description": "Gloom'rel gains Recklessness at 25% health remaining, this effect lasts for 15 sec. Recklessness increases Gloom'rel's chances of scoring a critical strike by 100%. Recklessness decreases Gloom'rel armor by 35%. Recklessness makes Gloom'rel immune to fear.",
+  "section": "Abilities > Gloom'rel",
+  "source_page": "The Seven",
+  "id": "recklessness",
+  "element": "shadow",
+  "effects": [
+   {
+    "type": "sleep",
+    "chance": 30
+   },
+   {
+    "type": "heal",
+    "pct": 25
+   }
+  ],
+  "score": 10
+ },
+ {
+  "dungeon": "blackrockdepths",
+  "instance": 230,
+  "boss": "Magmus",
+  "npc": 9938,
+  "creature": "giant",
+  "level": 59,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Blackrock Depths",
+  "flavor": "Learned from Magmus in Blackrock Depths.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "War Stomp",
+  "description": "Inflicts 50 Physical damage to nearby enemies, knocking them back and stunning them for 8 sec.",
+  "section": "Abilities",
+  "source_page": "Magmus",
+  "id": "warStompMagmus",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   }
+  ],
+  "score": 2
+ },
+ {
+  "dungeon": "blackrockdepths",
+  "instance": 230,
+  "boss": "Dagran Thaurissan",
+  "npc": 9019,
+  "creature": "humanoid",
+  "level": 57,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": true,
+  "map": "Blackrock Depths",
+  "flavor": "Learned from Dagran Thaurissan in Blackrock Depths.",
+  "abilities_total": 6,
+  "abilities_original": 6,
+  "ability": "Hand of Thaurissan",
+  "description": "Emperor Dagran Thaurissan inflicts Fire damage to a player and stuns them for 5 sec.",
+  "section": "In World of Warcraft > Abilities > Emperor Dagran Thaurissan",
+  "source_page": "Dagran Thaurissan",
+  "id": "handOfThaurissan",
+  "element": "fire",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "scholomance",
+  "instance": 289,
+  "boss": "Kirtonos the Herald (tactics)",
+  "npc": 10506,
+  "creature": "undead",
+  "level": 60,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Scholomance",
+  "flavor": "Learned from Kirtonos the Herald (tactics) in Scholomance.",
+  "abilities_total": 8,
+  "abilities_original": 8,
+  "ability": "Swoop",
+  "description": "Inflicts normal damage plus 54 to enemies in a cone in front of the caster, stunning them for 2 sec.",
+  "section": "Abilities",
+  "source_page": "Kirtonos the Herald (tactics)",
+  "id": "swoop",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "scholomance",
+  "instance": 289,
+  "boss": "Jandice Barov",
+  "npc": 10503,
+  "creature": "undead",
+  "level": 43,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Scholomance",
+  "flavor": "Learned from Jandice Barov in Scholomance.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Summon Illusions",
+  "description": "Summons 15 illusions to aid the caster in combat and distract the enemy. Illusions last 30 sec.",
+  "section": "Abilities",
+  "source_page": "Jandice Barov (Classic)",
+  "id": "summonIllusions",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "multiHit",
+    "minimum": 2,
+    "maximum": 3
+   }
+  ],
+  "score": 3
+ },
+ {
+  "dungeon": "scholomance",
+  "instance": 289,
+  "boss": "Rattlegore",
+  "npc": 11622,
+  "creature": "undead",
+  "level": 43,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Scholomance",
+  "flavor": "Learned from Rattlegore in Scholomance.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "War Stomp",
+  "description": "Inflicts normal damage plus 50 to nearby enemies, stunning them for 5 sec.",
+  "section": "Abilities",
+  "source_page": "Rattlegore (Classic)",
+  "id": "warStompRattlegore",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   }
+  ],
+  "score": 2
+ },
+ {
+  "dungeon": "scholomance",
+  "instance": 289,
+  "boss": "Marduk Blackpool",
+  "npc": 10433,
+  "creature": "undead",
+  "level": null,
+  "rank": null,
+  "rarity": "legendary",
+  "last": false,
+  "map": "Scholomance",
+  "flavor": "Learned from Marduk Blackpool in Scholomance.",
+  "abilities_total": 0,
+  "abilities_original": 0
+ },
+ {
+  "dungeon": "scholomance",
+  "instance": 289,
+  "boss": "Vectus",
+  "npc": 10432,
+  "creature": "undead",
+  "level": 42,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Scholomance",
+  "flavor": "Learned from Vectus in Scholomance.",
+  "abilities_total": 0,
+  "abilities_original": 0
+ },
+ {
+  "dungeon": "scholomance",
+  "instance": 289,
+  "boss": "Ras Frostwhisper",
+  "npc": 10508,
+  "creature": "undead",
+  "level": null,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Scholomance",
+  "flavor": "Learned from Ras Frostwhisper in Scholomance.",
+  "abilities_total": 7,
+  "abilities_original": 7,
+  "ability": "Fear",
+  "description": "Strikes fear in an enemy, causing it to flee in terror for up to 8 sec. Only 1 target can be feared at a time.",
+  "section": "Abilities",
+  "source_page": "Ras Frostwhisper",
+  "id": "fear",
+  "element": "shadow",
+  "effects": [
+   {
+    "type": "sleep",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "scholomance",
+  "instance": 289,
+  "boss": "Instructor Malicia",
+  "npc": 10505,
+  "creature": "humanoid",
+  "level": 60,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Scholomance",
+  "flavor": "Learned from Instructor Malicia in Scholomance.",
+  "abilities_total": 6,
+  "abilities_original": 6,
+  "ability": "Flash Heal",
+  "description": "Calls upon Holy magic to heal an ally.",
+  "section": "Abilities",
+  "source_page": "Instructor Malicia (Classic)",
+  "id": "flashHeal",
+  "element": "arcane",
+  "effects": [
+   {
+    "type": "heal",
+    "pct": 25
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "scholomance",
+  "instance": 289,
+  "boss": "Doctor Theolen Krastinov",
+  "npc": 11261,
+  "creature": "humanoid",
+  "level": 60,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Scholomance",
+  "flavor": "Learned from Doctor Theolen Krastinov in Scholomance.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Backhand",
+  "description": "Backhands an enemy, stunning it for 2 sec.",
+  "section": "Abilities",
+  "source_page": "Doctor Theolen Krastinov (Classic)",
+  "id": "backhand",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "scholomance",
+  "instance": 289,
+  "boss": "Lorekeeper Polkelt",
+  "npc": 10901,
+  "creature": "undead",
+  "level": 60,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Scholomance",
+  "flavor": "Learned from Lorekeeper Polkelt in Scholomance.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Corrosive Acid",
+  "description": "Reduces the armor of nearby enemies by 16 for 5 min.",
+  "section": "Abilities",
+  "source_page": "Lorekeeper Polkelt",
+  "id": "corrosiveAcid",
+  "element": "nature",
+  "effects": [
+   {
+    "type": "stage",
+    "who": "target",
+    "stat": "def",
+    "stages": -1
+   }
+  ],
+  "score": 4
+ },
+ {
+  "dungeon": "scholomance",
+  "instance": 289,
+  "boss": "The Ravenian",
+  "npc": 10507,
+  "creature": "undead",
+  "level": 60,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Scholomance",
+  "flavor": "Learned from The Ravenian in Scholomance.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Sundering Cleave",
+  "description": "Hacks at the armor of an enemy and its nearby allies, affecting up to 3 targets. A target's armor is reduced by 24 per Sunder Armor. Can be applied up to 5 times. Lasts 30 sec.",
+  "section": "Abilities",
+  "source_page": "The Ravenian (Classic)",
+  "id": "sunderingCleave",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stage",
+    "who": "target",
+    "stat": "def",
+    "stages": -1
+   },
+   {
+    "type": "multiHit",
+    "minimum": 2,
+    "maximum": 3
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "scholomance",
+  "instance": 289,
+  "boss": "Lord Alexei Barov",
+  "npc": 10504,
+  "creature": "undead",
+  "level": 60,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Scholomance",
+  "flavor": "Learned from Lord Alexei Barov in Scholomance.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Immolate",
+  "description": "Burns an enemy, then inflicts additional Fire damage every 3 sec. for 21 sec.",
+  "section": "Abilities",
+  "source_page": "Lord Alexei Barov",
+  "id": "immolateLordalexeibarov",
+  "element": "fire",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "burn",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   }
+  ],
+  "score": 1
+ },
+ {
+  "dungeon": "scholomance",
+  "instance": 289,
+  "boss": "Lady Illucia Barov",
+  "npc": 10502,
+  "creature": "undead",
+  "level": 60,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Scholomance",
+  "flavor": "Learned from Lady Illucia Barov in Scholomance.",
+  "abilities_total": 5,
+  "abilities_original": 5,
+  "ability": "Silence",
+  "description": "Silences nearby enemies, preventing them from casting spells for 10 sec.",
+  "section": "Abilities",
+  "source_page": "Lady Illucia Barov",
+  "id": "silence",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "silence",
+    "chance": 50
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "scholomance",
+  "instance": 289,
+  "boss": "Darkmaster Gandling",
+  "npc": 1853,
+  "creature": "humanoid",
+  "level": 61,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": true,
+  "map": "Scholomance",
+  "flavor": "Learned from Darkmaster Gandling in Scholomance.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Curse of the Darkmaster",
+  "description": "Reduces an enemy's Strength by 50 and Stamina by 50 for 1 min.",
+  "section": "Abilities",
+  "source_page": "Darkmaster Gandling (Classic)",
+  "id": "curseOfTheDarkmaster",
+  "element": "shadow",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "decay",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "stratholme",
+  "instance": 329,
+  "boss": "The Unforgiven",
+  "npc": 10516,
+  "creature": "undead",
+  "level": 62,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Stratholme",
+  "flavor": "Learned from The Unforgiven in Stratholme.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Unrelenting Anguish",
+  "description": "The Unforgiven channels a wave of pain and sorrow into the victim, inflicting Shadow damage over 5 sec.",
+  "section": "Spells and abilities",
+  "source_page": "The Unforgiven",
+  "id": "unrelentingAnguish",
+  "element": "shadow",
+  "effects": [],
+  "score": 1
+ },
+ {
+  "dungeon": "stratholme",
+  "instance": 329,
+  "boss": "Hearthsinger Forresten",
+  "npc": 10558,
+  "creature": "undead",
+  "level": 62,
+  "rank": "Rare Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Stratholme",
+  "flavor": "Learned from Hearthsinger Forresten in Stratholme.",
+  "abilities_total": 5,
+  "abilities_original": 5,
+  "ability": "Enchanting Lullaby",
+  "description": "Hearthsinger Forresten lulls a player to sleep, stunning them for 8 sec or until they take damage.",
+  "section": "Abilities",
+  "source_page": "Hearthsinger Forresten",
+  "id": "enchantingLullaby",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   },
+   {
+    "type": "sleep",
+    "chance": 30
+   }
+  ],
+  "score": 11
+ },
+ {
+  "dungeon": "stratholme",
+  "instance": 329,
+  "boss": "Timmy the Cruel",
+  "npc": 10808,
+  "creature": "undead",
+  "level": null,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Stratholme",
+  "flavor": "Learned from Timmy the Cruel in Stratholme.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Enrage",
+  "description": "When Timmy the Cruel reaches 50% remaining health, he enrages, increasing Physical damage dealt by 10% and melee attack speed by 30%.",
+  "section": "Abilities",
+  "source_page": "Timmy the Cruel",
+  "id": "enrage",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "heal",
+    "pct": 25
+   },
+   {
+    "type": "stage",
+    "who": "self",
+    "stat": "atk",
+    "stages": 2
+   }
+  ],
+  "score": 8
+ },
+ {
+  "dungeon": "stratholme",
+  "instance": 329,
+  "boss": "Willey Hopebreaker",
+  "npc": 10997,
+  "creature": "humanoid",
+  "level": 62,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Stratholme",
+  "flavor": "Learned from Willey Hopebreaker in Stratholme.",
+  "abilities_total": 6,
+  "abilities_original": 6,
+  "ability": "Summon Risen Riflemen",
+  "description": "Willey Hopebreaker calls for three Risen Riflemen to assist him in battle every 5 seconds.",
+  "section": "Abilities",
+  "source_page": "Willey Hopebreaker",
+  "id": "summonRisenRiflemen",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "multiHit",
+    "minimum": 2,
+    "maximum": 3
+   }
+  ],
+  "score": 3
+ },
+ {
+  "dungeon": "stratholme",
+  "instance": 329,
+  "boss": "Commander Malor",
+  "npc": 11032,
+  "creature": "humanoid",
+  "level": 62,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Stratholme",
+  "flavor": "Learned from Commander Malor in Stratholme.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Ground Smash",
+  "description": "Commander Malor smashes the ground, inflicting Physical damage to all players within 0 yards, stunning them for 2 sec.",
+  "section": "Abilities",
+  "source_page": "Commander Malor",
+  "id": "groundSmash",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "stratholme",
+  "instance": 329,
+  "boss": "Instructor Galford",
+  "npc": 10811,
+  "creature": "humanoid",
+  "level": 62,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Stratholme",
+  "flavor": "Learned from Instructor Galford in Stratholme.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Burning Winds",
+  "description": "Instructor Galford envelopes his current target in burning wind, inflicting Fire damage every second and stunning them for 5 sec.",
+  "section": "Abilities",
+  "source_page": "Instructor Galford",
+  "id": "burningWinds",
+  "element": "fire",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   },
+   {
+    "type": "dot",
+    "kind": "burn",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   }
+  ],
+  "score": 10
+ },
+ {
+  "dungeon": "stratholme",
+  "instance": 329,
+  "boss": "Balnazzar",
+  "npc": 10812,
+  "creature": "demon",
+  "level": 62,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Stratholme",
+  "flavor": "Learned from Balnazzar in Stratholme.",
+  "abilities_total": 9,
+  "abilities_original": 9,
+  "ability": "Crusader's Hammer",
+  "description": "Stuns nearby enemies, rendering them unable to move or attack for 4 sec.",
+  "section": "Abilities > Grand Crusader Dathrohan",
+  "source_page": "Balnazzar (Classic)",
+  "id": "crusadersHammer",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   },
+   {
+    "type": "dot",
+    "kind": "bleed",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   }
+  ],
+  "score": 10
+ },
+ {
+  "dungeon": "stratholme",
+  "instance": 329,
+  "boss": "Baroness Anastari",
+  "npc": 10436,
+  "creature": "undead",
+  "level": 62,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Stratholme",
+  "flavor": "Learned from Baroness Anastari in Stratholme.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Possess",
+  "description": "Baroness Anastari takes control of a random player, increasing their maximum health by 2000 and damage done by 100%. The target is controlled for 2 min or until they have reached 50% remaining health.",
+  "section": "Abilities",
+  "source_page": "Baroness Anastari",
+  "id": "possess",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "heal",
+    "pct": 25
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "stratholme",
+  "instance": 329,
+  "boss": "Nerub'enkan",
+  "npc": 10437,
+  "creature": "undead",
+  "level": 62,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Stratholme",
+  "flavor": "Learned from Nerub'enkan in Stratholme.",
+  "abilities_total": 6,
+  "abilities_original": 6,
+  "ability": "Undead Scarab",
+  "description": "Undead Scarabs aid Nerub'enkan in battle, poisoning their targets.",
+  "section": "Abilities",
+  "source_page": "Nerub'enkan",
+  "id": "undeadScarab",
+  "element": "nature",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "poison",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "stratholme",
+  "instance": 329,
+  "boss": "Maleki the Pallid",
+  "npc": 10438,
+  "creature": "humanoid",
+  "level": 62,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Stratholme",
+  "flavor": "Learned from Maleki the Pallid in Stratholme.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Drain Life",
+  "description": "Maleki the Pallid drains life from his current target, inflicting Shadow damage every second for 5 sec and healing himself for the amount of damage inflicted.",
+  "section": "Abilities",
+  "source_page": "Maleki the Pallid",
+  "id": "drainLife",
+  "element": "shadow",
+  "effects": [
+   {
+    "type": "lifesteal",
+    "pct": 50
+   },
+   {
+    "type": "heal",
+    "pct": 25
+   }
+  ],
+  "score": 9
+ },
+ {
+  "dungeon": "stratholme",
+  "instance": 329,
+  "boss": "Magistrate Barthilas",
+  "npc": 10435,
+  "creature": null,
+  "level": 62,
+  "rank": null,
+  "rarity": "legendary",
+  "last": false,
+  "map": "Stratholme",
+  "flavor": "Learned from Magistrate Barthilas in Stratholme.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Draining Blow",
+  "description": "Magistrate Barthilas drains health from his current target, inflicting Shadow damage and healing himself for the amount of damage dealt.",
+  "section": "Abilities",
+  "source_page": "Magistrate Barthilas",
+  "id": "drainingBlow",
+  "element": "shadow",
+  "effects": [
+   {
+    "type": "lifesteal",
+    "pct": 50
+   },
+   {
+    "type": "heal",
+    "pct": 25
+   }
+  ],
+  "score": 9
+ },
+ {
+  "dungeon": "stratholme",
+  "instance": 329,
+  "boss": "Ramstein the Gorger",
+  "npc": 10439,
+  "creature": "undead",
+  "level": null,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Stratholme",
+  "flavor": "Learned from Ramstein the Gorger in Stratholme.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Knockout",
+  "description": "Ramstein the Gorger inflicts Physical damage to his current target, knocking them back and stunning them for 4 sec.",
+  "section": "Abilities",
+  "source_page": "Ramstein the Gorger",
+  "id": "knockout",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "stratholme",
+  "instance": 329,
+  "boss": "Lord Aurius Rivendare",
+  "npc": 45412,
+  "creature": "undead",
+  "level": null,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": true,
+  "map": "Stratholme",
+  "flavor": "Learned from Lord Aurius Rivendare in Stratholme.",
+  "abilities_total": 7,
+  "abilities_original": 7,
+  "ability": "Death Pact",
+  "description": "Lord Aurius Rivendare sacrifices any Mindless Skeletons remaining after 12 sec, healing himself for their remaining health.",
+  "section": "Abilities",
+  "source_page": "Lord Aurius Rivendare",
+  "id": "deathPact",
+  "element": "shadow",
+  "effects": [
+   {
+    "type": "heal",
+    "pct": 25
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "maraudon",
+  "instance": 349,
+  "boss": "Noxxion",
+  "npc": 13282,
+  "creature": "elemental",
+  "level": null,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Maraudon",
+  "flavor": "Learned from Noxxion in Maraudon.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Summon Noxxion Spawn",
+  "description": "Noxxion's body divides into 5 Noxxion Spawn, rendering him unable to fight for up to 20 seconds. Once all 5 Noxxion Spawn are killed, Noxxion regains his original form.",
+  "section": "Abilities",
+  "source_page": "Noxxion",
+  "id": "summonNoxxionSpawn",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "bleed",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   },
+   {
+    "type": "multiHit",
+    "minimum": 2,
+    "maximum": 3
+   }
+  ],
+  "score": 7
+ },
+ {
+  "dungeon": "maraudon",
+  "instance": 349,
+  "boss": "Razorlash",
+  "npc": 12258,
+  "creature": "elemental",
+  "level": null,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Maraudon",
+  "flavor": "Learned from Razorlash in Maraudon.",
+  "abilities_total": 3,
+  "abilities_original": 3,
+  "ability": "Puncture",
+  "description": "Razorlash punctures its current target, inflicting Physical damage every 2 seconds for 10 sec.",
+  "section": "Abilities",
+  "source_page": "Razorlash",
+  "id": "puncture",
+  "element": "physical",
+  "effects": [],
+  "score": 1
+ },
+ {
+  "dungeon": "maraudon",
+  "instance": 349,
+  "boss": "Lord Vyletongue",
+  "npc": 12236,
+  "creature": "demon",
+  "level": null,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Maraudon",
+  "flavor": "Learned from Lord Vyletongue in Maraudon.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Smoke Bomb",
+  "description": "Casts a smoke bomb, stunning nearby enemies for 4 sec.",
+  "section": "Abilities",
+  "source_page": "Lord Vyletongue",
+  "id": "smokeBomb",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "maraudon",
+  "instance": 349,
+  "boss": "Celebras",
+  "npc": 12225,
+  "creature": "humanoid",
+  "level": null,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Maraudon",
+  "flavor": "Learned from Celebras in Maraudon.",
+  "abilities_total": 5,
+  "abilities_original": 5,
+  "ability": "Corrupt Force of Nature",
+  "description": "Celebras the Cursed summons 3 Corrupt Forces of Nature to aid him in battle for 1 min.",
+  "section": "Abilities",
+  "source_page": "Celebras",
+  "id": "corruptForceOfNature",
+  "element": "shadow",
+  "effects": [
+   {
+    "type": "multiHit",
+    "minimum": 2,
+    "maximum": 3
+   }
+  ],
+  "score": 3
+ },
+ {
+  "dungeon": "maraudon",
+  "instance": 349,
+  "boss": "Landslide (mountain giant)",
+  "npc": 12203,
+  "creature": "giant",
+  "level": null,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Maraudon",
+  "flavor": "Learned from Landslide (mountain giant) in Maraudon.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Landslide",
+  "description": "Summons Theradrim Shardlings every 2 seconds and stuns enemies in an area for 8 sec.",
+  "section": "Abilities",
+  "source_page": "Landslide (mountain giant)",
+  "id": "landslide",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   },
+   {
+    "type": "multiHit",
+    "minimum": 2,
+    "maximum": 3
+   }
+  ],
+  "score": 8
+ },
+ {
+  "dungeon": "maraudon",
+  "instance": 349,
+  "boss": "Tinkerer Gizlock",
+  "npc": 13601,
+  "creature": "humanoid",
+  "level": null,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Maraudon",
+  "flavor": "Learned from Tinkerer Gizlock in Maraudon.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Shoot",
+  "description": "Shoots at an enemy, inflicting Physical damage.",
+  "section": "Abilities",
+  "source_page": "Tinkerer Gizlock",
+  "id": "shoot",
+  "element": "physical",
+  "effects": [],
+  "score": 1
+ },
+ {
+  "dungeon": "maraudon",
+  "instance": 349,
+  "boss": "Rotgrip",
+  "npc": 13596,
+  "creature": "beast",
+  "level": null,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Maraudon",
+  "flavor": "Learned from Rotgrip in Maraudon.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Fatal Bite",
+  "description": "Rotgrip bites his current target, inflicting Physical damage and healing himself for twice the amount of damage dealt.",
+  "section": "Abilities",
+  "source_page": "Rotgrip",
+  "id": "fatalBiteRotgrip",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "decay",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   },
+   {
+    "type": "heal",
+    "pct": 25
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "maraudon",
+  "instance": 349,
+  "boss": "Theradras",
+  "npc": null,
+  "creature": "elemental",
+  "level": null,
+  "rank": null,
+  "rarity": "legendary",
+  "last": true,
+  "map": "Maraudon",
+  "flavor": "Learned from Theradras in Maraudon.",
+  "abilities_total": 0,
+  "abilities_original": 0
+ },
+ {
+  "dungeon": "ragefire",
+  "instance": 389,
+  "boss": "Oggleflint",
+  "npc": 11517,
+  "creature": "humanoid",
+  "level": 15,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Ragefire Chasm",
+  "flavor": "Learned from Oggleflint in Ragefire Chasm.",
+  "abilities_total": 1,
+  "abilities_original": 1,
+  "ability": "Cleave",
+  "description": "Inflicts 110% of normal melee damage to an enemy and its nearest ally.",
+  "section": "Abilities",
+  "source_page": "Oggleflint",
+  "id": "cleaveOggleflint",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "multiHit",
+    "minimum": 2,
+    "maximum": 3
+   }
+  ],
+  "score": -1
+ },
+ {
+  "dungeon": "ragefire",
+  "instance": 389,
+  "boss": "Taragaman the Hungerer",
+  "npc": 11520,
+  "creature": "demon",
+  "level": 16,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Ragefire Chasm",
+  "flavor": "Learned from Taragaman the Hungerer in Ragefire Chasm.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Uppercut",
+  "description": "Inflicts normal damage plus 50 to an enemy, knocking it back.",
+  "section": "Abilities",
+  "source_page": "Taragaman the Hungerer",
+  "id": "uppercut",
+  "element": "physical",
+  "effects": [],
+  "score": 1
+ },
+ {
+  "dungeon": "ragefire",
+  "instance": 389,
+  "boss": "Jergosh the Invoker",
+  "npc": 11518,
+  "creature": "humanoid",
+  "level": null,
+  "rank": null,
+  "rarity": "legendary",
+  "last": false,
+  "map": "Ragefire Chasm",
+  "flavor": "Learned from Jergosh the Invoker in Ragefire Chasm.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Curse of Weakness",
+  "description": "Reduces the Physical damage dealt by an enemy for 30 sec. Only one curse per warlock can be active on any one target.",
+  "section": "Removed content > Abilities",
+  "source_page": "Jergosh the Invoker",
+  "id": "curseOfWeaknessJergoshtheinvoker",
+  "element": "shadow",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "decay",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   },
+   {
+    "type": "stage",
+    "who": "target",
+    "stat": "atk",
+    "stages": -1
+   }
+  ],
+  "score": 4
+ },
+ {
+  "dungeon": "ragefire",
+  "instance": 389,
+  "boss": "Bazzalan",
+  "npc": 11519,
+  "creature": "demon",
+  "level": 16,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": true,
+  "map": "Ragefire Chasm",
+  "flavor": "Learned from Bazzalan in Ragefire Chasm.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Poison",
+  "description": "Inflicts Nature damage to an enemy every 3 sec. for 15 sec.",
+  "section": "Abilities",
+  "source_page": "Bazzalan",
+  "id": "poison",
+  "element": "nature",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "poison",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "diremaul",
+  "instance": 429,
+  "boss": "Zevrim Thornhoof",
+  "npc": 11490,
+  "creature": "demon",
+  "level": 62,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Dire Maul",
+  "flavor": "Learned from Zevrim Thornhoof in Dire Maul.",
+  "abilities_total": 2,
+  "abilities_original": 2,
+  "ability": "Sacrifice",
+  "description": "Teleports a player to Zevrim's altar, stunning them and leeching 300 health from them every second for 8 sec.",
+  "section": "Abilities",
+  "source_page": "Zevrim Thornhoof",
+  "id": "sacrifice",
+  "element": "arcane",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   },
+   {
+    "type": "lifesteal",
+    "pct": 50
+   }
+  ],
+  "score": 10
+ },
+ {
+  "dungeon": "diremaul",
+  "instance": 429,
+  "boss": "Hydrospawn",
+  "npc": 13280,
+  "creature": "elemental",
+  "level": 46,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Dire Maul",
+  "flavor": "Learned from Hydrospawn in Dire Maul.",
+  "abilities_total": 5,
+  "abilities_original": 5,
+  "ability": "Summon Hydroling",
+  "description": "Hydrospawn summons 2 Hydrolings at 50% health remaining.",
+  "section": "Abilities",
+  "source_page": "Hydrospawn",
+  "id": "summonHydroling",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "heal",
+    "pct": 25
+   },
+   {
+    "type": "multiHit",
+    "minimum": 2,
+    "maximum": 3
+   }
+  ],
+  "score": 7
+ },
+ {
+  "dungeon": "diremaul",
+  "instance": 429,
+  "boss": "Lethtendris",
+  "npc": 14327,
+  "creature": "humanoid",
+  "level": 62,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Dire Maul",
+  "flavor": "Learned from Lethtendris in Dire Maul.",
+  "abilities_total": 6,
+  "abilities_original": 6,
+  "ability": "Curse of Thorns",
+  "description": "Curses an enemy for 3 min., giving it 50% chance to take 38 to 82 damage on attack.",
+  "section": "Abilities",
+  "source_page": "Lethtendris",
+  "id": "curseOfThorns",
+  "element": "shadow",
+  "effects": [
+   {
+    "type": "dot",
+    "kind": "decay",
+    "chance": 60,
+    "turns": 3,
+    "pct": 6
+   },
+   {
+    "type": "counter"
+   }
+  ],
+  "score": 8
+ },
+ {
+  "dungeon": "diremaul",
+  "instance": 429,
+  "boss": "Alzzin the Wildshaper",
+  "npc": 11492,
+  "creature": "demon",
+  "level": 46,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Dire Maul",
+  "flavor": "Learned from Alzzin the Wildshaper in Dire Maul.",
+  "abilities_total": 10,
+  "abilities_original": 10,
+  "ability": "Wild Regeneration",
+  "description": "Heals the caster for 38 to 62 damage every 2 sec. for 16 sec.",
+  "section": "Abilities > Bear form",
+  "source_page": "Alzzin the Wildshaper",
+  "id": "wildRegeneration",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "hot",
+    "turns": 3,
+    "pct": 8
+   },
+   {
+    "type": "heal",
+    "pct": 25
+   }
+  ],
+  "score": 9
+ },
+ {
+  "dungeon": "diremaul",
+  "instance": 429,
+  "boss": "Illyanna Ravenoak",
+  "npc": 11488,
+  "creature": "undead",
+  "level": 46,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Dire Maul",
+  "flavor": "Learned from Illyanna Ravenoak in Dire Maul.",
+  "abilities_total": 7,
+  "abilities_original": 7,
+  "ability": "Charge",
+  "description": "Ferra charges a player, inflicting Physical damage and stunning them for 2 sec.",
+  "section": "Abilities",
+  "source_page": "Illyanna Ravenoak",
+  "id": "charge",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "diremaul",
+  "instance": 429,
+  "boss": "Magister Kalendris",
+  "npc": 11487,
+  "creature": "undead",
+  "level": 46,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Dire Maul",
+  "flavor": "Learned from Magister Kalendris in Dire Maul.",
+  "abilities_total": 5,
+  "abilities_original": 5,
+  "ability": "Shadowform",
+  "description": "Magister Kalendris assumes a form of Shadow at 50% health remaining. Shadowform reduces all melee damage received by 40% and increases Shadow damage inflicted by 40% for 4 min.",
+  "section": "Abilities",
+  "source_page": "Magister Kalendris",
+  "id": "shadowform",
+  "element": "shadow",
+  "effects": [
+   {
+    "type": "heal",
+    "pct": 25
+   }
+  ],
+  "score": 5
+ },
+ {
+  "dungeon": "diremaul",
+  "instance": 429,
+  "boss": "Immol'thar",
+  "npc": 11496,
+  "creature": "demon",
+  "level": 46,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Dire Maul",
+  "flavor": "Learned from Immol'thar in Dire Maul.",
+  "abilities_total": 6,
+  "abilities_original": 6,
+  "ability": "Gaze of Immol'thar",
+  "description": "Eyes of Immol'thar slow player movement speed by 40%, their melee attack speed by 100%, and their casting speed by 50% for 4 sec.",
+  "section": "Abilities",
+  "source_page": "Immol'thar",
+  "id": "gazeOfImmolthar",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stage",
+    "who": "self",
+    "stat": "atk",
+    "stages": 2
+   }
+  ],
+  "score": 4
+ },
+ {
+  "dungeon": "diremaul",
+  "instance": 429,
+  "boss": "Tendris Warpwood",
+  "npc": 11489,
+  "creature": "elemental",
+  "level": 46,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Dire Maul",
+  "flavor": "Learned from Tendris Warpwood in Dire Maul.",
+  "abilities_total": 7,
+  "abilities_original": 7,
+  "ability": "Trample",
+  "description": "The Ironbark Protector inflicts Physical damage to all players within 10 yards.",
+  "section": "Abilities > Ironbark Protector",
+  "source_page": "Tendris Warpwood",
+  "id": "trample",
+  "element": "physical",
+  "effects": [],
+  "score": 1
+ },
+ {
+  "dungeon": "diremaul",
+  "instance": 429,
+  "boss": "Prince Tortheldrin",
+  "npc": 11486,
+  "creature": "humanoid",
+  "level": 46,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Dire Maul",
+  "flavor": "Learned from Prince Tortheldrin in Dire Maul.",
+  "abilities_total": 5,
+  "abilities_original": 5,
+  "ability": "Counterspell",
+  "description": "Prince Tortheldrin interrupts the spellcasting of a player and prevents further spellcasting for 15 sec.",
+  "section": "Abilities",
+  "source_page": "Prince Tortheldrin",
+  "id": "counterspell",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "silence",
+    "chance": 50
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "diremaul",
+  "instance": 429,
+  "boss": "Guard Mol'dar",
+  "npc": 14326,
+  "creature": "humanoid",
+  "level": 62,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Dire Maul",
+  "flavor": "Learned from Guard Mol'dar in Dire Maul.",
+  "abilities_total": 5,
+  "abilities_original": 5,
+  "ability": "Shield Bash",
+  "description": "Guard Mol'dar inflicts Physical damage to a player and interrupts any spell being cast for 3 sec.",
+  "section": "Abilities",
+  "source_page": "Guard Mol'dar",
+  "id": "shieldBash",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   },
+   {
+    "type": "silence",
+    "chance": 50
+   }
+  ],
+  "score": 11
+ },
+ {
+  "dungeon": "diremaul",
+  "instance": 429,
+  "boss": "Stomper Kreeg",
+  "npc": 14322,
+  "creature": "humanoid",
+  "level": 46,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Dire Maul",
+  "flavor": "Learned from Stomper Kreeg in Dire Maul.",
+  "abilities_total": 6,
+  "abilities_original": 6,
+  "ability": "You Made Me Spill My Drink!",
+  "description": "Stomper Kreeg enters a Drunken Rage and casts Frenzy at 50% health remaining.",
+  "section": "Abilities",
+  "source_page": "Stomper Kreeg",
+  "id": "youMadeMeSpillMyDrink",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   },
+   {
+    "type": "heal",
+    "pct": 25
+   }
+  ],
+  "score": 10
+ },
+ {
+  "dungeon": "diremaul",
+  "instance": 429,
+  "boss": "Guard Fengus",
+  "npc": 14321,
+  "creature": "humanoid",
+  "level": 62,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Dire Maul",
+  "flavor": "Learned from Guard Fengus in Dire Maul.",
+  "abilities_total": 5,
+  "abilities_original": 5,
+  "ability": "Shield Bash",
+  "description": "Guard Fengus inflicts Physical damage to a player and interrupts any spell being cast for 3 sec.",
+  "section": "Attacks and abilities",
+  "source_page": "Guard Fengus",
+  "id": "shieldBashGuardfengus",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   },
+   {
+    "type": "silence",
+    "chance": 50
+   }
+  ],
+  "score": 7
+ },
+ {
+  "dungeon": "diremaul",
+  "instance": 429,
+  "boss": "Guard Slip'kik",
+  "npc": 14323,
+  "creature": "humanoid",
+  "level": 62,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Dire Maul",
+  "flavor": "Learned from Guard Slip'kik in Dire Maul.",
+  "abilities_total": 5,
+  "abilities_original": 5,
+  "ability": "Shield Bash",
+  "description": "Guard Slip'kik inflicts Physical damage to a player and interrupts any spell being cast for 3 sec.",
+  "section": "Abilities",
+  "source_page": "Guard Slip'kik",
+  "id": "shieldBashGuardslipkik",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "stun",
+    "chance": 30
+   },
+   {
+    "type": "silence",
+    "chance": 50
+   }
+  ],
+  "score": 7
+ },
+ {
+  "dungeon": "diremaul",
+  "instance": 429,
+  "boss": "Captain Kromcrush",
+  "npc": 14325,
+  "creature": "humanoid",
+  "level": 46,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Dire Maul",
+  "flavor": "Learned from Captain Kromcrush in Dire Maul.",
+  "abilities_total": 9,
+  "abilities_original": 9,
+  "ability": "Bring it on!",
+  "description": "Captain Kromcrush activates Retaliation with when he reaches 25% health remaining.",
+  "section": "Abilities",
+  "source_page": "Captain Kromcrush",
+  "id": "bringItOn",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "heal",
+    "pct": 25
+   },
+   {
+    "type": "counter"
+   }
+  ],
+  "score": 8
+ },
+ {
+  "dungeon": "diremaul",
+  "instance": 429,
+  "boss": "Cho'Rush the Observer",
+  "npc": 14324,
+  "creature": "humanoid",
+  "level": 62,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": false,
+  "map": "Dire Maul",
+  "flavor": "Learned from Cho'Rush the Observer in Dire Maul.",
+  "abilities_total": 13,
+  "abilities_original": 13,
+  "ability": "Psychic Scream",
+  "description": "Cho'Rush the Observer makes all players within 8 yards run in fear for 4 sec.",
+  "section": "Abilities > Priest",
+  "source_page": "Cho'Rush the Observer",
+  "id": "psychicScream",
+  "element": "shadow",
+  "effects": [
+   {
+    "type": "sleep",
+    "chance": 30
+   }
+  ],
+  "score": 6
+ },
+ {
+  "dungeon": "diremaul",
+  "instance": 429,
+  "boss": "King Gordok",
+  "npc": 11501,
+  "creature": "humanoid",
+  "level": 48,
+  "rank": "Elite",
+  "rarity": "legendary",
+  "last": true,
+  "map": "Dire Maul",
+  "flavor": "Learned from King Gordok in Dire Maul.",
+  "abilities_total": 4,
+  "abilities_original": 4,
+  "ability": "Mortal Strike",
+  "description": "King Gordok inflicts Physical damage on a player. Mortal Strike reduces healing received by 50% for 5 sec.",
+  "section": "Abilities",
+  "source_page": "King Gordok",
+  "id": "mortalStrike",
+  "element": "physical",
+  "effects": [
+   {
+    "type": "heal",
+    "pct": 25
+   }
+  ],
+  "score": 5
+ }
+]

@@ -666,6 +666,64 @@ function Api.PlayerPosition()
     return x, y, type(mapID) == "number" and mapID or nil
 end
 
+-- What GetInstanceInfo tells: name (localized), kind ("party", "raid", "none", ...), the instance map id, the
+-- difficulty id and the LFG dungeon id; a hidden or missing value is nil. nil without the API.
+---@return { name?: string, kind?: string, id?: integer, difficulty?: integer, lfg?: integer }|nil
+function Api.InstanceInfo()
+    if not GetInstanceInfo then return nil end
+    local ok, name, kind, difficulty, _, _, _, _, id, _, lfg = pcall(GetInstanceInfo)
+    if not ok then return nil end
+    local function number(value)
+        value = NotSecret(value)
+        return type(value) == "number" and value or nil
+    end
+    name, kind = NotSecret(name), NotSecret(kind)
+    return { name = type(name) == "string" and name or nil, kind = type(kind) == "string" and kind or nil,
+        id = number(id), difficulty = number(difficulty), lfg = number(lfg) }
+end
+
+-- The dungeon entrance pins the client knows on uiMap `mapID` (C_EncounterJournal): { name, journal (journal
+-- instance id), x, y (map fractions) } each; nil when the client has no such API or it raised.
+---@param mapID integer|nil
+---@return { name?: string, journal?: integer, x?: number, y?: number }[]|nil
+function Api.DungeonEntrances(mapID)
+    local journal = rawget(_G, "C_EncounterJournal")
+    if type(mapID) ~= "number" or not (journal and journal.GetDungeonEntrancesForMap) then return nil end
+    local ok, entrances = pcall(journal.GetDungeonEntrancesForMap, mapID)
+    if not ok or type(entrances) ~= "table" then return nil end
+    local list = {}
+    for _, entrance in ipairs(entrances) do
+        if type(entrance) == "table" then
+            local x, y
+            if type(entrance.position) == "table" then
+                local okXY, readX, readY = pcall(function() return entrance.position:GetXY() end)
+                if okXY then x, y = NotSecret(readX), NotSecret(readY) end
+            end
+            local name, id = NotSecret(entrance.name), NotSecret(entrance.journalInstanceID)
+            list[#list + 1] = { name = type(name) == "string" and name or nil, journal = type(id) == "number" and id or nil,
+                x = type(x) == "number" and x or nil, y = type(y) == "number" and y or nil }
+        end
+    end
+    return list
+end
+
+-- The zone and subzone names the client shows (localized: for probes and chat, never as a key), nil when hidden.
+---@return string|nil zone
+---@return string|nil subzone
+function Api.ZoneTexts()
+    local zone, subzone = read(rawget(_G, "GetRealZoneText")), read(rawget(_G, "GetSubZoneText"))
+    return type(zone) == "string" and zone ~= "" and zone or nil, type(subzone) == "string" and subzone ~= "" and subzone or nil
+end
+
+-- The facts Dungeons.Where and Dungeons.CanUseStone need: the instance, my world position, my uiMap, combat.
+---@return DungeonFacts
+function Api.DungeonFacts()
+    local information = Api.InstanceInfo()
+    local x, y, continent = Api.PlayerPosition()
+    return { instance = { kind = Api.InInstance() or (information and information.kind), id = information and information.id },
+        position = x and { x = x, y = y, continent = continent } or nil, map = Api.PlayerMapID(), combat = Api.InCombat() }
+end
+
 -- Whether I move on foot: not mounted, on a taxi, in a vehicle, flying, swimming, dead or a ghost. An unreadable state
 -- counts as not on foot; a missing function counts as not in that state.
 ---@return { onFoot: boolean }

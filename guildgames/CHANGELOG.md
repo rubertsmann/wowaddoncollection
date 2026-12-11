@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- New: **dungeon bubble**: inside a Classic dungeon a glowing, draggable bubble shows the dungeon and its bosses in
+  fighting order (shipped boss data for 19 dungeons).
+- Changed: the creature library knows 525 creatures (was 200), from the guild's collected creatures (data version 2).
+  NPC teams are rolled again from the larger library. The generator now keeps every creature of the previous library.
+
 ## 1.7.0 (2026-12-11, protocol 2.4, schema 4, LibGuildSync MINOR 10)
 - New: **Sleeping Bed** (700 AzeCoin), the first **trinket**: worn in its own Inventory slot, it puts an active
   companion to sleep when its energy turns critical (no hearts; never during a training or a duel).

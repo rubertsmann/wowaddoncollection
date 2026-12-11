@@ -43,10 +43,14 @@ return {
             harness.truthy(not text:find("[%s{,]" .. word .. " = "), "no field " .. word)
         end
         local fields = { npc = true, lo = true, hi = true, cls = true, disp = true, ty = true, sex = true, pw = true, cb = true,
-            n = true, fam = true, deDE = true, enUS = true, enGB = true, frFR = true, esES = true, esMX = true, ruRU = true,
+            hl = true, n = true, fam = true, deDE = true, enUS = true, enGB = true, frFR = true, esES = true, esMX = true, ruRU = true,
             itIT = true, ptBR = true, koKR = true, zhCN = true, zhTW = true, DATA_VERSION = true, ENTRIES = true,
             addon = true, CreatureData = true }   -- the file's header lines
         for key in text:gmatch("([%w_]+) = ") do harness.truthy(fields[key], "allowed field " .. key) end
+        -- the client's placeholder for a name it has not loaded yet is never a creature's name
+        for _, placeholder in ipairs({ "Unknown", "Unbekannt" }) do
+            harness.truthy(not text:find('"' .. placeholder .. '"', 1, true), "placeholder name " .. placeholder)
+        end
     end,
 
     ["creature library: broken entries are dropped alone, order and duplicates do not matter, names by language"] = function(harness)
