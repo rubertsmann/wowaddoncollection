@@ -31,3 +31,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
   ways are not reported yet.
 - Evidence: user message; verify.md R1 row
 - Next: user: checklist items 2-4 in verify.md; then commit 120 and mark it done.
+
+## 2026-12-11 18:26 | NOTE | committed c6a4567
+- Did: committed the ring (user: "commit"); status stays verifying.
+- Result: c6a4567 feat(guildgames): dungeon boss ring
+- Evidence: `luajit tests/run.lua` -> `622 passed, 0 failed`
+- Next: user: in-game checklist items 2-4 in verify.md; then mark 120 done with c6a4567.
