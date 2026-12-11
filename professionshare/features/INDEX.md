@@ -56,4 +56,4 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 084 | Lockbox sending to rogues | verifying | 2.6.0 (protocol 3.3 additive, schema 10) | - | [084-lockbox-sending-to-rogues](084-lockbox-sending-to-rogues/spec.md) |
 | 089 | Lockboxes: unlock and send back | verifying | 2.7.0 (protocol 3.3 and schema 10 unchanged; replaces 084 opening; in-game checks open) | - | [089-lockboxes-unlock-and-send-back](089-lockboxes-unlock-and-send-back/spec.md) |
 | 099 | Lockboxes at the mailbox off by default (order mails separate) | verifying | 2.8.0 (UI only; protocol and schema unchanged) | - | [099-mailbox-panel-off-by-default](099-mailbox-panel-off-by-default/spec.md) |
-| 125 | Player filter in the Recipes tab | verifying | 2.9.0 (UI only; protocol and schema unchanged; in-game check open) | - | [125-player-filter-in-the-recipes-tab](125-player-filter-in-the-recipes-tab/spec.md) |
+| 125 | Player filter in the Recipes tab | verifying | 2.9.0 (UI only; protocol and schema unchanged; in-game check open) | cfcaa59 | [125-player-filter-in-the-recipes-tab](125-player-filter-in-the-recipes-tab/spec.md) |

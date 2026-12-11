@@ -44,3 +44,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: offline rows pass; R1 menu, R6, R8, R9, R10 real fonts need the game.
 - Evidence: verify.md
 - Next: user runs the in-game checklist in verify.md (deploy, Players menu, min width in deDE) and reports; then done. Nothing committed yet.
+
+## 2026-12-12 00:02 | NOTE | released in 2.9.0
+- Did: feature commit cfcaa59; release 2.9.0 (TOC, Init fallbackVersion, CHANGELOG, RELEASE_NOTES, status.md).
+- Result: user reviewed ("looks good") and asked for the release; the in-game checklist in verify.md was not reported, rows stay as they are.
+- Evidence: luajit tests/run.lua -> 628 passed, 0 failed
+- Next: user runs the in-game checklist in verify.md on 2.9.0; then status done.

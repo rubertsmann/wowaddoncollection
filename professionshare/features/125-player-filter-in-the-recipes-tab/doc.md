@@ -1,6 +1,6 @@
 # Player filter in the Recipes tab
 
-Status: verifying | Since version: 2.9.0 (unreleased) | Spec: [spec](spec.md) | Verification: [verify](verify.md)
+Status: verifying | Since version: 2.9.0 | Spec: [spec](spec.md) | Verification: [verify](verify.md)
 
 ## What it does
 The Recipes tab has a **Players** menu next to **Category**. Tick one or more guild members to see only the recipes

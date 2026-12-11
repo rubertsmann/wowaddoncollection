@@ -1,3 +1,13 @@
+# ProfessionShare 2.9.0
+
+The Recipes tab has a new Players menu next to Category. Tick one or more guild members to see only the recipes they
+know; the crafters shown for each recipe are then just those members. It works together with the profession choice,
+Category, the search box, "Mine only" and "Not learned". Untick everyone, or pick "Show all", to see the whole guild
+again.
+
+To make room, the number of recipes found now sits in the Name column header, and the profession menu shows just the
+profession name. Nothing changes in what is shared, so you can update whenever it suits you.
+
 # ProfessionShare 2.8.1
 
 The lockbox list starts fresh. Lockbox jobs from earlier versions could show outdated states after the updates, so

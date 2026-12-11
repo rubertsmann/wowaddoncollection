@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.9.0 (2026-12-12, protocol 3.3, schema 10, LibGuildSync MINOR 10)
+- Recipes tab: a **Players** menu next to Category shows only the recipes the ticked guild members know (crafters
+  narrowed to them; works with Mine only, Not learned, Category and search). The recipe count moved into the Name
+  header ("Name (12)") and the profession dropdown shows just the profession, so the bar fits beside your profession
+  buttons (feature 125).
+
 ## 2.8.1 (2026-12-11, protocol 3.3, schema 10, LibGuildSync MINOR 10)
 - Lockbox jobs reset: a job created before 2026-12-11 00:00 UTC (`BoxJobs.RESET_BEFORE`) is dropped on load and
   refused from any peer, so older builds cannot push stale jobs back. Jobs from 2.6.0 to 2.8.0 had gone stale after the
