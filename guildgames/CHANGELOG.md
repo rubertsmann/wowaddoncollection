@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.10.0 (2026-12-12, protocol 2.4, schema 4, LibGuildSync MINOR 10)
 - New: **dungeon browser**: a full-screen map of every dungeon (AZEcaught > collection, the dungeon button after
   Duels): one icon per dungeon with your beaten and caught bosses; a click shows its boss ring with each boss's
   results and boss move, without starting anything. The raids show as locked, not supported yet.

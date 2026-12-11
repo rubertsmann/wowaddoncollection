@@ -1,3 +1,17 @@
+# GuildGames 1.10.0
+
+New: **dungeon browser**. In AZEcaught's collection, the small dragon-head button after "Duels" opens a full-screen
+map of every Classic dungeon, ordered by level. Each dungeon is one icon showing how many of its bosses you have beaten,
+with a rope while a catch is waiting and a crown once every boss is caught. Drag the map around; click a dungeon to see
+its boss ring with each boss's level, boss move and the days you beat and caught it. Click another dungeon to switch.
+The browser only shows your results: fights and catches still happen inside the dungeon. The raids are on the map too,
+locked, as they are not supported yet.
+
+Fixed: when you catch a dungeon boss, it now shrinks into the rope in the middle of the window instead of drifting to
+the top left corner.
+
+No need for the whole guild to update at once: nothing changes between players.
+
 # GuildGames 1.9.0
 
 New: **catch the dungeon bosses**. The first time you beat a dungeon boss in a duel, a window opens with the boss and
