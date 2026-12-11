@@ -55,11 +55,11 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 102 | Creature library collection from the guild | verifying (in-game 1-3 pass; guild collection after the release open) | 1.5.0 (protocol 2.4) | f242ae3 | [102-creature-library-collection-from-the-guild](102-creature-library-collection-from-the-guild/spec.md) |
 | 103 | Duel level and rarity scaling | done | 1.6.0 (unreleased) | 9683441 | [103-duel-level-and-rarity-scaling](103-duel-level-and-rarity-scaling/spec.md) |
 | 104 | Boss NPC duels | verifying | 1.6.0 (unreleased) | - | [104-boss-npc-duels](104-boss-npc-duels/spec.md) |
-| 105 | NPC duel icon at the nameplate | done | 1.6.0 (unreleased) | - | [105-npc-duel-icon-at-the-nameplate](105-npc-duel-icon-at-the-nameplate/spec.md) |
-| 106 | NPC duel dialogue | done | 1.6.0 (unreleased) | - | [106-npc-duel-dialogue](106-npc-duel-dialogue/spec.md) |
-| 107 | Innkeeper detection probe | done | - | - | [107-innkeeper-detection-probe](107-innkeeper-detection-probe/spec.md) |
-| 108 | Companion wounds between duels | done | 1.6.0 (unreleased) | - | [108-companion-wounds-between-duels](108-companion-wounds-between-duels/spec.md) |
-| 109 | Innkeeper healing | verifying | 1.6.0 (unreleased) | - | [109-innkeeper-healing](109-innkeeper-healing/spec.md) |
+| 105 | NPC duel icon at the nameplate | done | 1.6.0 (unreleased) | abae427 | [105-npc-duel-icon-at-the-nameplate](105-npc-duel-icon-at-the-nameplate/spec.md) |
+| 106 | NPC duel dialogue | done | 1.6.0 (unreleased) | abae427 | [106-npc-duel-dialogue](106-npc-duel-dialogue/spec.md) |
+| 107 | Innkeeper detection probe | done | - | abae427 | [107-innkeeper-detection-probe](107-innkeeper-detection-probe/spec.md) |
+| 108 | Companion wounds between duels | done | 1.6.0 (unreleased) | abae427 | [108-companion-wounds-between-duels](108-companion-wounds-between-duels/spec.md) |
+| 109 | Innkeeper healing | verifying | 1.6.0 (unreleased) | abae427 | [109-innkeeper-healing](109-innkeeper-healing/spec.md) |
 | 110 | Several active companions | planned | - | - | [110-several-active-companions](110-several-active-companions/spec.md) |
 | 111 | Window stays open on map and death | planned | - | - | [111-window-stays-open-on-map-and-death](111-window-stays-open-on-map-and-death/spec.md) |
-| 112 | Healing items outside duels | done | 1.6.0 (unreleased) | - | [112-healing-items-outside-duels](112-healing-items-outside-duels/spec.md) |
+| 112 | Healing items outside duels | done | 1.6.0 (unreleased) | abae427 | [112-healing-items-outside-duels](112-healing-items-outside-duels/spec.md) |
