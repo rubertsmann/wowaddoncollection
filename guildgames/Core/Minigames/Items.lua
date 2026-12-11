@@ -25,6 +25,7 @@ Items.GROUPS = {
     { id = "catch", name = Text["Catch items"] },
     { id = "charms", name = Text["Charms"] },
     { id = "care", name = Text["Care"] },
+    { id = "trinkets", name = Text["Trinkets"] },
     { id = "arena", name = Text["Arena"] },
     { id = "duel", name = Text["Duel items"] },
     { id = "games", name = Text["Games"] },
@@ -38,7 +39,7 @@ Items.CLASS_RANK = { normal = 1, elite = 2, rare = 3, rareelite = 3, worldboss =
 ---@class ItemDefinition
 ---@field id string stable, stored in SavedVariables
 ---@field group string Items.GROUPS id
----@field kind "booster"|"trap"|"charm"|"care"|"arenaBuff"|"runner"|"survivor"|"battle"|"spellbook" Items.EFFECTS key
+---@field kind "booster"|"trap"|"charm"|"trinket"|"care"|"arenaBuff"|"runner"|"survivor"|"battle"|"spellbook" Items.EFFECTS key
 -- (battle: used from a companion duel's Items menu; its duel effect is DuelMoves.ITEMS[id]; a battle item with `wound`
 -- also works outside a duel, on the companion the Abilities view shows; spellbook: teaches its
 -- ability in the Abilities view, generated from DuelAbilities by Items.RegisterBook)
@@ -54,6 +55,8 @@ Items.CLASS_RANK = { normal = 1, elite = 2, rare = 3, rareelite = 3, worldboss =
 ---@field stack? integer most a player can own (default MAXIMUM_STACK)
 ---@field charm? "reward"|"best"|"second"|"lure" charm: what the equipped charm changes
 ---@field value? number charm: its strength (reward/lure factor, best-moment seconds, extra throws)
+---@field trinket? "autoSleep" trinket: what the worn trinket does ("autoSleep": a companion whose energy turns critical goes
+-- to sleep on its own, AzeCaught.AutoSleep)
 ---@field fills? string[] care: the needs it fills to full
 ---@field stat? "atk"|"def"|"spd"|"vit" arenaBuff: the fighter stat it raises
 ---@field factor? number arenaBuff: the stat multiplier
@@ -103,6 +106,9 @@ Items.CATALOG = {
     { id = "elixir", group = "care", kind = "booster", boost = "care", duration = 4 * 3600, price = 1 * COIN,
       icon = "Interface\\Icons\\INV_Potion_27", name = Text["Care Elixir"],
       effect = Text["Hunger, thirst and affection don't drop for 4 hours."] },
+    { id = "sleepingBed", group = "trinkets", kind = "trinket", trinket = "autoSleep", stack = 1, price = 700 * COIN,
+      icon = "Interface\\Icons\\INV_Misc_Bag_EnchantedRunecloth", name = Text["Sleeping Bed"],
+      effect = Text["Worn: a companion whose energy turns critical goes to sleep on its own (no hearts). It never stops a training or a duel."] },
     { id = "warPaint", group = "arena", kind = "arenaBuff", stat = "atk", factor = 1.10, fights = 3, price = 63 * COIN,
       icon = "Interface\\Icons\\Ability_Warrior_BattleShout", name = Text["War Paint"],
       effect = Text["Attack +10% for your next 3 arena fights."] },
@@ -301,6 +307,37 @@ function Items.CharmValue(charm)
     return item and item.charm == charm and item.value or nil
 end
 
+------------------------------------------------------------------ the trinket slot
+
+-- The worn trinket (one slot, apart from the charm slot), or nil. A trinket that is no longer owned or known is not worn.
+---@return ItemDefinition|nil
+function Items.Worn()
+    local item = byID[addon.AzeCaught.State().trinket]
+    if item and item.kind == "trinket" and Items.Count(item.id) > 0 then return item end
+    return nil
+end
+
+-- Wears trinket `id` (nil: empties the slot). Returns true when the slot changed.
+---@param id string|nil
+---@return boolean
+function Items.Wear(id)
+    local item = id and byID[id]
+    if id ~= nil and not (item and item.kind == "trinket" and Items.Count(id) > 0) then return false end
+    local caught = addon.AzeCaught.State()
+    if caught.trinket == id then return false end
+    caught.trinket = id
+    addon.AzeCaught.Journal("INFORMATION", "item.wear", id and "a trinket was put on" or "the trinket was taken off", { item = id })
+    return true
+end
+
+-- Whether the worn trinket does `trinket` ("autoSleep").
+---@param trinket string
+---@return boolean
+function Items.TrinketActive(trinket)
+    local item = Items.Worn()
+    return item ~= nil and item.trinket == trinket
+end
+
 ------------------------------------------------------------------ arena buffs
 
 -- Fights left per running arena buff (db.caught.arenaBuffs: id -> fights).
@@ -429,6 +466,10 @@ Items.EFFECTS = {
         Items.Equip(Items.Equipped() ~= item and item.id or nil)
         return true, { equipped = Items.Equipped() == item }, true
     end,
+    trinket = function(item)
+        Items.Wear(Items.Worn() ~= item and item.id or nil)
+        return true, { worn = Items.Worn() == item }, true
+    end,
     care = function(item, context)
         local result, reason = addon.AzeCaught.CareItem(item.fills, context.now, context.uid)
         if not result then return nil, reason end
@@ -487,7 +528,7 @@ Items.EFFECTS = {
 }
 
 -- Uses one `id`. Returns true and the effect's result, or nil and why: "unknown", "readonly", "none" (not owned), or
--- the effect's refusal (the item is kept). A charm is not used up: using it equips or unequips it.
+-- the effect's refusal (the item is kept). A charm or trinket is not used up: using it puts it on or takes it off.
 ---@param id string
 ---@param context ItemUseContext
 ---@return boolean|nil
@@ -561,7 +602,7 @@ end
 
 ------------------------------------------------------------------ saved data
 
--- Re-validates db.caught.items, boosts, equipped, arenaBuffs and gifts (SavedVariables are untrusted on load): unknown ids and bad counts
+-- Re-validates db.caught.items, boosts, equipped, trinket, arenaBuffs and gifts (SavedVariables are untrusted on load): unknown ids and bad counts
 -- are dropped, counts kept within 1..MAXIMUM_STACK. Returns true when something had to be repaired.
 ---@param caught table db.caught
 ---@return boolean repaired
@@ -591,6 +632,12 @@ function Items.SanitizePersisted(caught)
         local item = byID[caught.equipped]
         if not (item and item.kind == "charm" and type(caught.items) == "table" and caught.items[caught.equipped]) then
             caught.equipped, repaired = nil, true
+        end
+    end
+    if caught.trinket ~= nil then
+        local item = byID[caught.trinket]
+        if not (item and item.kind == "trinket" and type(caught.items) == "table" and caught.items[caught.trinket]) then
+            caught.trinket, repaired = nil, true
         end
     end
     if caught.arenaBuffs ~= nil then

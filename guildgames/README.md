@@ -79,6 +79,9 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
       rope slips off because the enemy died too late, you can throw once more at it), **Rare Lure** (elite and rare catches pay +25%).
     - **Care** (1 AzeCoin each): **Feast** (hunger and thirst to full), **Squeaky Toy** (affection to full), **Care Elixir**
       (hunger, thirst and affection don't drop for 4 hours).
+    - **Trinkets** (owned once, one trinket slot in the Inventory beside the charm slot: Put on / Take off): **Sleeping
+      Bed** (700 AzeCoin: an active companion whose energy turns critical goes to sleep on its own, without hearts; never
+      during a training or a duel; a companion you wake stays awake until its energy was out of critical once).
     - **Arena**: **War Paint** (63 AzeCoin: attack +10% for 3 fights), **Bark Skin** (63: health +10% for 3 fights), **Swift
       Tonic** (25: speed +25% for one fight). A fight is used when your fighter is sent (a request or an accept); the
       buff icons show next to the fighter for everyone.

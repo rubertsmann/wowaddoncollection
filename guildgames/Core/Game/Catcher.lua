@@ -1079,7 +1079,7 @@ function Catcher.OnTick()
     local elapsedSeconds = Catcher.lastClock and (clock - Catcher.lastClock) or 0
     Catcher.lastClock = clock
     local serverNow = now()
-    local result = AzeCaught.Tick(elapsedSeconds, serverNow)
+    local result = AzeCaught.Tick(elapsedSeconds, serverNow, addon.Duels.Busy())
     AzeCaught.ExpireThrows(clock)
     for guid, stored in pairs(Catcher.dumps) do
         if clock - stored.at > 60 then Catcher.dumps[guid] = nil end
@@ -1088,6 +1088,10 @@ function Catcher.OnTick()
         addon.Print("|cffff4040" .. Format(Text["{name} died: it was left hungry or thirsty for too long."],
             { name = addon.Utility.ChatSafe(AzeCaught.ShownName(dead)) }) .. "|r")
         Catcher.lastZones[dead.uid] = nil
+    end
+    for _, slept in ipairs(result.autoSlept or {}) do
+        addon.Print(Format(Text["{name} lies down on the Sleeping Bed."], { name = addon.Utility.ChatSafe(AzeCaught.ShownName(slept)) }))
+        addon.Log.Protected("caught.autosleep", "showing the auto sleep failed", addon.AzeCaughtPanel.AutoSlept, slept)
     end
     local living = AzeCaught.ActiveList()
     if result.died then

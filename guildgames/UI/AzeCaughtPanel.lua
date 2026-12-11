@@ -401,6 +401,16 @@ local function panelTarget()
         status = function(text) widgets.statusText:SetText(text) end }
 end
 
+-- The Sleeping Bed put `companion` to sleep: the sleep burst on the panel when it shows that companion.
+---@param companion CompanionState
+function Panel.AutoSlept(companion)
+    if not (widgets.panel and widgets.panel:IsVisible() and widgets.modelView) then return end
+    if AzeCaught.Shown() ~= companion then return end
+    addon.Animate.Burst("care", widgets.companionView, widgets.modelView.frame, 0, -20,
+        { count = 18, color = ACTION_COLOR.sleep, speed = 120, duration = 1 })
+    widgets.modelView.Emote("sleep", "sleep")
+end
+
 -- care button -> AzeCaught.Care + effects on `target` (default this panel)
 ---@param action CareAction
 ---@param target? CareTarget

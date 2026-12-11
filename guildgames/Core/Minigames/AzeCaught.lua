@@ -129,6 +129,7 @@ AzeCaught.killed, AzeCaught.killedCount = {}, 0
 ---@field affection number
 ---@field energy number
 ---@field asleep number|nil seconds of sleep left; nil = awake
+---@field bedDone true|nil it slept in its current critical-energy stretch (the Sleeping Bed waits for the next one)
 ---@field hearts integer
 ---@field fedStreak integer
 ---@field careStreak integer
@@ -1778,15 +1779,57 @@ end
 ---@class TickResult
 ---@field died boolean
 ---@field dead CompanionState[] the companions that died in this tick
+---@field autoSlept CompanionState[] the companions the Sleeping Bed put to sleep in this tick
 ---@field changed boolean a zone or the hearts changed (the UI and the published record should refresh)
 
--- One active companion lives `elapsedSeconds`: needs, sleep, hearts, starving. Returns changed, died.
+-- A companion lies down: it sleeps SLEEP_DURATION. A sleeping companion cannot train: a running training stops (no
+-- refund); one whose time is up is left for the tick to finish. Returns true when a training was cancelled.
+---@param companion CompanionState
+---@return true|nil trainingCancelled
+local function startSleep(companion)
+    companion.asleep = AzeCaught.SLEEP_DURATION
+    if (addon.Arena.TrainingLeft(companion.uid) or 0) > 0 then
+        return addon.Arena.CancelTraining(companion.uid) and true or nil
+    end
+    return nil
+end
+
+-- The Sleeping Bed (worn trinket "autoSleep"): an active companion whose energy is critical or empty goes to sleep,
+-- free and without hearts or streaks. Once per critical stretch: a companion that slept in it (or was woken) is left
+-- awake until its energy rose out of critical. Never while it trains, a duel runs (`busy`) or the data is read-only
+-- (tried again next tick). Returns true when it put the companion to sleep.
+---@param companion CompanionState
+---@param busy? boolean a companion duel runs
+---@return boolean
+function AzeCaught.AutoSleep(companion, busy)
+    if not isCriticalOrEmpty(companion.zones.energy) then
+        companion.bedDone = nil
+        return false
+    end
+    if companion.bedDone then return false end
+    if companion.asleep then
+        companion.bedDone = true
+        return false
+    end
+    if not addon.Items.TrinketActive("autoSleep") or addon.Store.db.readonly then return false end
+    if (addon.Arena.TrainingLeft(companion.uid) or 0) > 0 then return false end
+    if busy then return false end
+    startSleep(companion)
+    companion.bedDone = true
+    AzeCaught.Journal("INFORMATION", "care.autosleep", "the Sleeping Bed put a companion to sleep",
+        { npc = companion.npc, uid = tostring(companion.uid), energy = round1(companion.energy) })
+    return true
+end
+
+-- One active companion lives `elapsedSeconds`: needs, sleep, hearts, starving. Returns changed, died, autoSlept.
 ---@param companion CompanionState
 ---@param elapsedSeconds number
 ---@param now integer|nil
+---@param busy? boolean a companion duel runs
 ---@return boolean changed
 ---@return boolean died
-local function live(companion, elapsedSeconds, now)
+---@return boolean autoSlept
+local function live(companion, elapsedSeconds, now, busy)
     local changed = false
     addon.Wounds.Settle(companion, AzeCaught.State().activeSeconds)   -- the recovery of this tick, by the needs before it
     local heartsBefore = companion.hearts
@@ -1794,19 +1837,22 @@ local function live(companion, elapsedSeconds, now)
     local anyCritical, anyZoneChanged = updateZones(companion)
     if anyZoneChanged then changed = true end
     if anyCritical then loseHeartsToNeglect(companion, elapsedSeconds) end
-    if starveOrRecover(companion, elapsedSeconds) then return true, true end
+    if starveOrRecover(companion, elapsedSeconds) then return true, true, false end
+    local autoSlept = AzeCaught.AutoSleep(companion, busy)
+    if autoSlept then changed = true end
     writeSnapshotWhenDue(companion, elapsedSeconds)
     if companion.hearts ~= heartsBefore then changed = true end
-    return changed, false
+    return changed, false, autoSlept
 end
 
 -- Advances active time by `elapsedSeconds`, clamped to MAXIMUM_TICK. Every active companion lives the same time.
 ---@param elapsedSeconds number
 ---@param now? integer server time (for the weekly peak)
+---@param busy? boolean a companion duel runs (the Sleeping Bed waits)
 ---@return TickResult
-function AzeCaught.Tick(elapsedSeconds, now)
+function AzeCaught.Tick(elapsedSeconds, now, busy)
     local caught = AzeCaught.State()
-    local result = { died = false, dead = {}, changed = false }
+    local result = { died = false, dead = {}, changed = false, autoSlept = {} }
     elapsedSeconds = tonumber(elapsedSeconds) or 0
     if elapsedSeconds ~= elapsedSeconds or elapsedSeconds <= 0 then return result end
     if elapsedSeconds > AzeCaught.MAXIMUM_TICK then
@@ -1817,8 +1863,9 @@ function AzeCaught.Tick(elapsedSeconds, now)
     local living = AzeCaught.ActiveList()
     if #living == 0 then return result end
     for _, companion in ipairs(living) do
-        local changed, died = live(companion, elapsedSeconds, now)
+        local changed, died, autoSlept = live(companion, elapsedSeconds, now, busy)
         if changed then result.changed = true end
+        if autoSlept then result.autoSlept[#result.autoSlept + 1] = companion end
         if died then result.died, result.dead[#result.dead + 1] = true, companion end
     end
     if now and AzeCaught.Strongest() then AzeCaught.NotePeak(nil, now) end
@@ -1913,12 +1960,7 @@ function AzeCaught.Care(action, myName, now, uid)
     elseif zone == "ok" and before <= profile.ok + (AzeCaught.DUE_LEVEL - AzeCaught.OK_LEVEL) then hearts = 2 end
     local trainingCancelled
     if action == "sleep" then
-        companion.asleep = AzeCaught.SLEEP_DURATION
-        -- a sleeping companion cannot train: a running training stops (no refund); one whose time is up is left for the
-        -- tick to finish
-        if (addon.Arena.TrainingLeft(companion.uid) or 0) > 0 then
-            trainingCancelled = addon.Arena.CancelTraining(companion.uid) and true or nil
-        end
+        trainingCancelled = startSleep(companion)
     else
         companion[need] = 100
     end
@@ -2107,6 +2149,7 @@ local function sanitizeCompanion(companion, collection)
     if companion.asleep ~= nil then
         clean.asleep = addon.Utility.IsFinite(companion.asleep) and clamp(companion.asleep, 0, AzeCaught.SLEEP_DURATION) or nil
     end
+    if companion.bedDone == true then clean.bedDone = true end
     return clean
 end
 
@@ -2368,7 +2411,7 @@ function AzeCaught.Reset(withWallet)
     caught.arena = nil   -- the arena progress, fights and bets
     caught.paidWeek, caught.firstCatchDone, caught.throwHintDone = nil, nil, nil
     if withWallet then
-        caught.ledger, caught.items, caught.boosts, caught.equipped, caught.arenaBuffs = nil, nil, nil, nil, nil
+        caught.ledger, caught.items, caught.boosts, caught.equipped, caught.trinket, caught.arenaBuffs = nil, nil, nil, nil, nil, nil
         caught.bookShop = nil
         caught.npcDuels, caught.trophies = nil, nil
     end

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.0 (2026-12-11, protocol 2.4, schema 4, LibGuildSync MINOR 10)
+- New: **Sleeping Bed** (700 AzeCoin), the first **trinket**: worn in its own Inventory slot, it puts an active
+  companion to sleep when its energy turns critical (no hearts; never during a training or a duel).
+
 ## 1.6.0 (2026-12-11, protocol 2.4, schema 4, LibGuildSync MINOR 10)
 - Fixed: the window stays open when the world map, the game menu or a flight map opens, or when you die (Escape still
   closes it); the duel battle view stays open when the world map opens.

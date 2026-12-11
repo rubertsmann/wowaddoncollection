@@ -57,6 +57,8 @@ return {
             elseif item.kind == "charm" then
                 local known = { reward = true, best = true, second = true, lure = true }
                 harness.truthy(known[item.charm] and type(item.value) == "number" and item.stack == 1, label .. ": charm fields")
+            elseif item.kind == "trinket" then
+                harness.truthy(item.trinket == "autoSleep" and item.stack == 1, label .. ": trinket fields")
             elseif item.kind == "care" then
                 harness.truthy(type(item.fills) == "table" and #item.fills > 0, label .. ": care fills")
                 for _, need in ipairs(item.fills or {}) do
@@ -267,9 +269,27 @@ return {
         local addon = fresh(harness)
         local expected = { meat = 13, trap = 125, trapElite = 250, trapRare = 375, trapFinal = 2500, charmLuck = 75, charmSteady = 75,
             charmSecond = 75, charmLure = 75, feast = 1, toy = 1, elixir = 1, warPaint = 63, barkSkin = 63, swiftTonic = 25,
-            dashShield = 3, headStart = 1, bomb = 25, healingDraught = 20, smellingSalts = 40 }
+            dashShield = 3, headStart = 1, bomb = 25, healingDraught = 20, smellingSalts = 40, sleepingBed = 700 }
         for id, coins in pairs(expected) do harness.equal(addon.Items.Get(id).price, coins * 10000, id) end
         for _, item in ipairs(addon.Items.CATALOG) do harness.equal(item.price % 10000, 0, item.id .. " whole AzeCoin") end
+    end,
+
+    ["items: the Sleeping Bed is bought once, worn in its own slot beside the charm, taken off, never used up"] = function(harness)
+        local addon = fresh(harness, 760)
+        local Items = addon.Items
+        harness.equal(Items.Buy("sleepingBed", ME, NOW), 1)
+        harness.equal(addon.Wallet.Balance(ME), 80 * 10000, "20 grant + 760 - 700")
+        harness.equal(select(2, Items.Buy("sleepingBed", ME, NOW)), "stack", "owned once")
+        harness.equal(Items.Buy("charmLuck", ME, NOW), 1)
+        assert(Items.Use("charmLuck", { myName = ME, now = NOW }))
+        local ok, result = Items.Use("sleepingBed", { myName = ME, now = NOW })
+        harness.truthy(ok and result.worn, "worn")
+        harness.equal(Items.Worn().id, "sleepingBed"); harness.equal(Items.Equipped().id, "charmLuck", "both slots")
+        harness.truthy(Items.TrinketActive("autoSleep"))
+        ok, result = Items.Use("sleepingBed", { myName = ME, now = NOW })
+        harness.truthy(ok and not result.worn, "taken off")
+        harness.equal(Items.Worn(), nil); harness.equal(Items.Count("sleepingBed"), 1, "kept")
+        harness.equal(Items.Owned("trinkets")[1].item.id, "sleepingBed")
     end,
 
     ["items: a battle item is only used by a duel: outside one it is refused and kept"] = function(harness)

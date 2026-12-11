@@ -1,3 +1,13 @@
+# GuildGames 1.7.0
+
+New: **Sleeping Bed**, the first **trinket** (Shop > Trinkets, 700 AzeCoin). Trinkets have their own slot in the
+Inventory, next to the charm slot, so you can wear a trinket and a charm at the same time. While the Sleeping Bed is
+worn, any active companion whose energy turns critical lies down and sleeps on its own. It is free but earns no hearts,
+so putting your companion to bed yourself in time is still worth it. It never stops a training or a duel: the companion
+lies down as soon as it is free. If you wake it, it stays awake until its energy was above critical again.
+
+Nothing changes for the guild: you can update whenever you like.
+
 # GuildGames 1.6.0
 
 New: **several active companions**. Up to six companions can be active at once (Collection > Caught: Activate or

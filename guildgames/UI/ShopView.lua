@@ -311,6 +311,11 @@ function ShopView.Refresh(view)
                 local equipped = Items.Equipped()
                 title = title .. "  |cffb0b0b0" .. (equipped and Format(Text["Equipped: {item}"], { item = equipped.name })
                     or Text["Nothing equipped (one slot)"]) .. "|r"
+            elseif view == "inventory" and entry.header.id == "trinkets" then
+                -- the trinket group is the one trinket slot: what is worn
+                local worn = Items.Worn()
+                title = title .. "  |cffb0b0b0" .. (worn and Format(Text["Worn: {item}"], { item = worn.name })
+                    or Text["Nothing worn (one slot)"]) .. "|r"
             end
             header:SetText(title); header:Show()
             y = y + HEADER_HEIGHT
@@ -342,6 +347,8 @@ function ShopView.Refresh(view)
                     local suffix = ""
                     if item.kind == "charm" and Items.Equipped() == item then
                         suffix = " |cff66ff66" .. Text["(equipped)"] .. "|r"
+                    elseif item.kind == "trinket" and Items.Worn() == item then
+                        suffix = " |cff66ff66" .. Text["(worn)"] .. "|r"
                     elseif item.kind == "arenaBuff" and (Items.ArenaBuffs()[item.id] or 0) > 0 then
                         suffix = " |cff66ff66" .. Format(Text["({n} fights left)"], { n = Items.ArenaBuffs()[item.id] }) .. "|r"
                     end
@@ -349,6 +356,8 @@ function ShopView.Refresh(view)
                     row.detail:SetText("x" .. entry.count)
                     if item.kind == "charm" then
                         row.action:SetLabel(Items.Equipped() == item and Text["Take off"] or Text["Equip"])
+                    elseif item.kind == "trinket" then
+                        row.action:SetLabel(Items.Worn() == item and Text["Take off"] or Text["Put on"])
                     else
                         row.action:SetLabel(Text["Use"])
                     end
@@ -416,6 +425,8 @@ function ShopView.Use(itemID)
         local text = Format(Text["Used {item}."], { item = item.name })
         if item.kind == "charm" then
             text = result.equipped and Format(Text["Equipped: {item}"], { item = item.name }) or Format(Text["Took off {item}."], { item = item.name })
+        elseif item.kind == "trinket" then
+            text = result.worn and Format(Text["Worn: {item}"], { item = item.name }) or Format(Text["Took off {item}."], { item = item.name })
         end
         ShopView.ShowStatus("inventory", "|cff66ff66" .. text .. "|r")
         addon.Api.PlaySound(addon.Api.SoundKitFor({ "IG_ABILITY_ICON_DROP", "IG_MAINMENU_OPTION_CHECKBOX_ON" }))

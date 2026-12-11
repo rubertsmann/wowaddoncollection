@@ -63,3 +63,4 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 110 | Several active companions | done | 1.6.0 | 0e8a50a | [110-several-active-companions](110-several-active-companions/spec.md) |
 | 111 | Window stays open on map and death | verifying | 1.6.0 | 0e8a50a | [111-window-stays-open-on-map-and-death](111-window-stays-open-on-map-and-death/spec.md) |
 | 112 | Healing items outside duels | done | 1.6.0 | abae427 | [112-healing-items-outside-duels](112-healing-items-outside-duels/spec.md) |
+| 113 | Sleeping bed trinket | verifying | 1.7.0 | - | [113-sleeping-bed-trinket](113-sleeping-bed-trinket/spec.md) |
