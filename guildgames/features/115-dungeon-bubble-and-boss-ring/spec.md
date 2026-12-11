@@ -1,6 +1,6 @@
 # 115 Dungeon bubble: spec
 
-- Status: verifying
+- Status: done
 - Created: 2026-12-11
 - Target version: next GuildGames minor (with 114-117)
 - Owner: claude

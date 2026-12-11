@@ -1,6 +1,6 @@
 # Dungeon bubble
 
-Status: verifying | Since version: next minor | Spec: [spec](spec.md) | Verification: [verify](verify.md)
+Status: done | Since version: next minor | Spec: [spec](spec.md) | Verification: [verify](verify.md)
 
 ## What it does
 Inside a Classic dungeon with shipped boss data (19 dungeons, feature 119) a round, softly glowing bubble shows in the

@@ -66,3 +66,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
   the commit hash is in the INDEX.
 - Evidence: the user's report in chat; verify.md
 - Next: set done with the commit hash once the user asks for a commit. Next feature: 120 (boss ring).
+
+## 2026-12-11 18:10 | DONE | committed
+- Did: committed with the other GuildGames work; status done in INDEX.md, spec.md and doc.md.
+- Result: done (every verify row passes offline and in game).
+- Evidence: commit 31ce923; `luajit tests/run.lua` -> 618 passed, 0 failed
+- Next: none for this feature. The dungeon chain continues with 120 (boss ring).

@@ -46,3 +46,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Evidence: `[caught.dungeon.models] models drawn: by display id 172/172, by npc id 25/172`
 - Next: set done with the commit hash once the user asks for a commit; raids stay out unless the user wants them.
   Then the next feature: 115 (dungeon bubble).
+
+## 2026-12-11 18:10 | DONE | committed
+- Did: committed with the other GuildGames work; status done in INDEX.md, spec.md and doc.md.
+- Result: done (every verify row passes offline and in game).
+- Evidence: commit 31ce923; `luajit tests/run.lua` -> 618 passed, 0 failed
+- Next: none for this feature. The dungeon chain continues with 120 (boss ring).

@@ -1,6 +1,6 @@
 # 119 Shipped dungeon boss data: spec
 
-- Status: verifying
+- Status: done
 - Created: 2026-12-11
 - Target version: next GuildGames minor
 - Owner: claude
