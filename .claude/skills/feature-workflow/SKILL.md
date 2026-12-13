@@ -65,6 +65,11 @@ One row per requirement `R*` and per Review Focus item. Each row has exactly one
 
 Rules: never write `IN-GAME` for something only the offline suite covered. Unknown stays `NOT-VERIFIED`. A feature may only become `done` when every requirement is `OFFLINE`, `IN-GAME` or `MULTI-CLIENT`, or the user explicitly accepts the remaining `NOT-VERIFIED` rows (record who accepted and when). Run `review-professionshare` on the change before `done` if it touches the network, the store or the display of peer text.
 
+Deploy before every in-game check: the game runs a copy of the addon, so code that is only in the repo is not in the
+game. Run `python tools/pipeline/deploy.py <addon>` from the repo root yourself after the offline suite is green and
+before handing over the in-game checklist, then tell the user it is deployed and whether `/reload` is enough or a game
+restart is needed (a TOC change: new or removed files, load order). Log the deploy line in log.md.
+
 Things that need the user (ask once, with exact steps, then log it as `BLOCKED`): starting the game, `/console scriptErrors 1`, slash commands and screenshots, a second guild member, CurseForge actions.
 
 ## Phase 4: Document (`doc.md` + shared docs)

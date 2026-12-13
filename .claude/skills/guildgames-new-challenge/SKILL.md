@@ -14,9 +14,12 @@ entry, so a finished challenge is one whose tests pass.
 - Weekly task or active run? [weekly task]
 - What counts: an existing metric (`kills`, `multikill`, `npcTalk`, `footDistance`) with which filter, or something
   new (then section 4 first)?
-- Goal (a target, paid once on completion) or best-of (podium after the week)? [goal]
-- Target and reward. Goal rewards are at most 60 AzeCoin (the test refuses more). Best-of podium is `BEST_REWARDS`
-  (60/40/25), runs `RUN_REWARDS` (150/100/60); a different podium needs the user's yes.
+- Goal (a target paid at once on reaching it, then keeps counting for a podium among those at the target) or
+  best-of (podium only, after the week)? [goal]
+- Target and reward. Goal rewards are at most 60 AzeCoin (the test refuses more). Goal and best-of podiums are
+  `BEST_REWARDS` (90/60/40), runs `RUN_REWARDS` (225/150/90); a different podium needs the user's yes.
+- Spellbook: does the goal task pay a duel spellbook (`book = "common"|"rare"|"epic"`) [no]. About 2 of the 4 weekly
+  tasks should carry one (today 6 of 13: 3 common, 2 rare, 1 epic). Legendary books come only from the book shop.
 
 ## 2. The entry
 Append at the END of its pool. Never reorder, never delete, never reuse an id.
@@ -26,9 +29,11 @@ Append at the END of its pool. Never reorder, never delete, never reuse an id.
 | `id` | letters/digits/underscore, at most 16 characters, not `run`, unique across both pools. It is the key in saved data, in every member's record and in the payout marks: never rename it. |
 | `metric` | one of `Challenges.METRICS` |
 | `kind` | `goal` / `best` (weekly), `run` (active) |
-| `target` | goal only; `maximum` = `target` for goals |
-| `maximum` | the highest value a record may carry (peer data above it is dropped) |
-| `reward` / `rewards` | goal: one amount `N * COIN`; best/run: three podium amounts |
+| `target` | goal only: the instant reward is paid on reaching it, counting goes on past it |
+| `maximum` | the highest value a record may carry (peer data above it is dropped); goals use the metric's limit (`KILLS_MAXIMUM`, `TALK_MAXIMUM`, `FOOT_MAXIMUM`), not the target |
+| `reward` | goal only: the instant amount `N * COIN` at the target |
+| `book` | goal only, optional: a spellbook of this rarity is paid with `reward` (same paid mark); `Challenges.BookFor(week, id)` picks the same book for every member (seed of week and id over `DuelAbilities.OfRarity`); the task row shows it, `tests/test_challenges.lua` "the same book for everyone" pins the rarities |
+| `rewards` | every entry: three podium amounts after the week (goal: `BEST_REWARDS`, ranked among members at or past the target; payout mark `<id>+:<week>`) |
 | `duration` | runs only, seconds (>= 60); the spec's runs are 300 |
 | `filter` | kills only: `family` (a key of `Challenges.FAMILIES`), `types` (creature type ids, 1 beast, 6 undead, 7 humanoid ...), `classes` (`elite`, `rareelite`, `rare`, ...) |
 | `stretch` | footDistance best-of only: the longest stretch instead of the total |
@@ -39,7 +44,7 @@ Then, in the same change:
   `tests/test_store_and_locale.lua` fails on a missing or unused key.
 - A family filter: the family names are the client's LOCALIZED names in lower case; add both enUS and deDE to
   `Challenges.FAMILIES`. This client knows families only for tameable beasts (spiders, scorpids, wolves, ...), not for
-  wasps, silithids or ravagers: a filter on those never matches. Check unknown ones in game first (feature 078 probe).
+  wasps, silithids or ravagers: a filter on those never matches. Check unknown ones in game first with a throwaway dev-only probe (section 4, step 6).
 
 **Rotation:** `WeekSet` takes `WEEKLY_COUNT` tasks in series from the live pool, starting at
 `weekIndex * WEEKLY_COUNT % #live`, and the active run `weekIndex % #live`. A week is frozen once a client has seen it,
@@ -54,6 +59,8 @@ old records for them are still read.
 
 ## 3. Checks
 1. From `guildgames/`: `luajit tests/run.lua` → `N passed, 0 failed`. "pools are valid" guards the fields above.
+   Then deploy (`python tools/pipeline/deploy.py guildgames` from the repo root) before any in-game check: the game
+   runs a copy, so an undeployed change is not in it. Tell the user: `/reload`, or a game restart after a TOC change.
    "rotation takes 4 weekly in series and wraps" pins the shipped week sets ON PURPOSE: appending or retiring makes
    it fail for every week whose set moved (one more weekly entry already changes 2026-W53). Update its expected lists
    to the new sets and name the changed upcoming weeks in the CHANGELOG line, so the shift is a decision, not an

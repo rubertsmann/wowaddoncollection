@@ -36,6 +36,8 @@
 - [ ] Localization: only IDs stored/sent; UI text through `ns.L`; notes limited in bytes (UTF-8 safe):
 - [ ] Load order: TOC updated, new file position justified:
 - [ ] Packaging: `.pkgmeta` / `tools/pipeline.json` (`ship`, `embeds`, `dev.replace`) still include/exclude correctly:
+- [ ] UI layout: no overlap (pure layout rects + overlap test for every state), icons first with tooltips (GuildGames: `docs/ui-rules.md`), or n/a:
+- [ ] 3D models: through the shared model helper (GuildGames: `UI/ModelView.lua` presets, `ModelView.FACING`, a journal `area`, `PetView.Portrait` for round portraits; guard `tests/test_model_view.lua`), or n/a:
 - [ ] Tests: new `tests/test_<slug>.lua`, adversarial cases listed:
 - [ ] Docs: README, CHANGELOG, docs/status.md, doc.md:
 

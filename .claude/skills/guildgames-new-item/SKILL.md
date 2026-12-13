@@ -37,8 +37,9 @@ checks every entry, so a finished item is one whose tests pass.
 5. `guildgames/tests/test_items.lua`: one test that uses the item (buy, use, its effect, one refusal).
 6. `guildgames/README.md` item list and `guildgames/CHANGELOG.md` `## Unreleased`: one line.
 7. Run `luajit tests/run.lua` in `guildgames/` (LuaJIT: `%LOCALAPPDATA%\Programs\LuaJIT\bin`). Done = `N passed, 0 failed`.
-8. For an in-game look, `python tools/pipeline/deploy.py guildgames` from the repo root (the dev install is a copy;
-   `addon-pipeline` skill), then `/reload` in game.
+8. Before any in-game check, deploy yourself: `python tools/pipeline/deploy.py guildgames` from the repo root (the
+   game runs a copy, so an undeployed change is not in it; `addon-pipeline` skill), then tell the user to `/reload`
+   (a game restart after a TOC change).
 
 ## 3. Battle items (kind `battle`, group `duel`)
 A battle item is used from the Items menu of a companion duel (`guildgames/UI/DuelView.lua`), never from the
