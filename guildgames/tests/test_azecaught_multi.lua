@@ -24,7 +24,8 @@ local function catch(addon, npc, serial)
     return result
 end
 
--- `count` companions of different NPCs, the first one active; returns them in catch order
+-- `count` companions of different NPCs, the first one active (the others are put into the box: a catch joins the
+-- party while it has room); returns them in catch order
 local function roster(addon, count)
     for index = 1, count do catch(addon, 100 + index, index) end
     local list = {}
@@ -32,6 +33,9 @@ local function roster(addon, count)
         for _, companion in pairs(addon.AzeCaught.State().roster) do
             if companion.npc == 100 + index then list[index] = companion end
         end
+    end
+    for index = 2, count do
+        if addon.AzeCaught.IsActive(list[index].uid) then assert(addon.AzeCaught.MoveToBox(list[index].uid, NOW)) end
     end
     return list
 end
@@ -278,13 +282,20 @@ return {
         harness.equal(loaded.arena.training, nil)
     end,
 
-    ["multi: a new catch is active at once only when none is; it does not fill free slots"] = function(harness)
+    ["multi: a new catch joins the party while it has room, else it goes into the box"] = function(harness)
         local addon = fresh(harness)
         local AzeCaught = addon.AzeCaught
         local first = catch(addon, 4711, 1)
         harness.truthy(first.companion, "none active: the catch is active")
         local second = catch(addon, 555, 2)
-        harness.truthy(not second.companion, "one active: the catch rests")
-        harness.equal(#AzeCaught.ActiveList(), 1)
+        harness.truthy(second.companion and not second.boxed, "room: the catch joins the party")
+        harness.equal(#AzeCaught.ActiveList(), 2)
+        harness.equal(AzeCaught.Shown().npc, 4711, "the shown one stays")
+        for index = 3, AzeCaught.MAXIMUM_ACTIVE do catch(addon, 600 + index, index) end
+        harness.equal(#AzeCaught.Party(), AzeCaught.MAXIMUM_ACTIVE)
+        local seventh = catch(addon, 700, 7)
+        harness.truthy(seventh.boxed and not seventh.companion, "a full party: the catch goes into the box")
+        harness.truthy(AzeCaught.IsBoxed(seventh.uid) and AzeCaught.Companion(seventh.uid).restAt ~= nil, "frozen in the box")
+        harness.equal(#AzeCaught.Party(), AzeCaught.MAXIMUM_ACTIVE)
     end,
 }

@@ -217,8 +217,8 @@ return {
         state = use(harness, Duel, state, "a", "divineAegis")   -- 35% of 350 = 123
         state, events = use(harness, Duel, state, "b", "attack")
         local hit = find(events, "hit")
-        harness.equal(hit.absorbed, 85); harness.equal(hit.d, 0)
-        harness.equal(DuelMoves.Status(Duel.Active(state, "a"), "shield").hp, 123 - 85)
+        harness.equal(hit.absorbed, 60); harness.equal(hit.d, 0)
+        harness.equal(DuelMoves.Status(Duel.Active(state, "a"), "shield").hp, 123 - 60)
         -- blink: guard 0
         state = duel(addon, with("blink"), BASE)
         state = use(harness, Duel, state, "a", "blink")

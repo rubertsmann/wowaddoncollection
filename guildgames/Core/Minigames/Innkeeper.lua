@@ -98,3 +98,21 @@ end
 function Innkeeper.Seed(npcID, now)
     return (tonumber(npcID) or 0) + math.floor((tonumber(now) or 0) / 3600)
 end
+
+-- The innkeeper's rest for the party: every wound healed and every need (food, water, pet, sleep) filled to 100. The box
+-- is not touched. Returns the parade list ({ companion, pct }): the healed ones, the most wounded first, then the ones
+-- whose needs were filled.
+---@param party CompanionState[]
+---@param now? number
+---@return table[]
+function Innkeeper.RestParty(party, now)
+    local rested = addon.Wounds.HealAll(party, now)
+    local listed = {}
+    for _, item in ipairs(rested) do listed[item.companion] = true end
+    for _, companion in ipairs(party or {}) do
+        if addon.AzeCaught.FillNeeds(companion) and not listed[companion] then
+            rested[#rested + 1] = { companion = companion, pct = addon.Wounds.FULL }
+        end
+    end
+    return rested
+end

@@ -16,6 +16,8 @@ Duels.mySides = {}
 -- by the screens that ask (the invite prompt, the team pick, the battle view; the dev build's chat commands use "*").
 ---@type table<string, fun(session: DuelSessionObject, side: "a"|"b", need: string)[]>
 Duels.promptHandlers = {}
+---@type boolean|nil the dev build's duel loop runs: my side picks with the chat command (UI/DuelPick.lua)
+Duels.chatPick = nil
 
 -- Adds a handler for `need` ("*": every need).
 ---@param need string
@@ -106,11 +108,11 @@ function Duels.Occupied()
     return false
 end
 
--- My companions as duel fighters (arena snapshots with their 4 moves), in roster order.
+-- My party as duel fighters (arena snapshots with their 4 moves), in party order.
 ---@return table[]
 function Duels.MyFighters()
     local fighters = {}
-    for _, companion in ipairs(addon.AzeCaught.Roster()) do
+    for _, companion in ipairs(addon.AzeCaught.Party()) do
         local fighter = addon.Arena.Fighter(companion)
         if fighter then
             fighter.mv = addon.DuelAbilities.MovesOf(companion)
@@ -146,7 +148,8 @@ end
 ---@return string|nil reason
 function Duels.StartNpc(npc)
     local NpcDuels = addon.NpcDuels
-    local reason = NpcDuels.Refusal(npc, { fighters = #Duels.MyFighters(), ready = addon.Wounds.Summary(addon.AzeCaught.Roster()).ready,
+    local reason = NpcDuels.Refusal(npc, { fighters = #Duels.MyFighters(), boxed = #addon.AzeCaught.Boxed(),
+        ready = addon.Wounds.Summary(addon.AzeCaught.Party()).ready,
         busy = Duels.Occupied(), combat = addon.Api.InCombat() })
     if reason then return nil, reason end
     local team = NpcDuels.Team(npc, addon.CreatureLibrary.clientLocale)

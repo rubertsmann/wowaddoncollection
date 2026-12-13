@@ -371,6 +371,8 @@ function Catcher.UseTrap(unit, itemID)
         addon.Print(Format(Text["{name} is now your companion."], { name = npcName }))
         Catcher.lastZones = {}
         Catcher.PublishSoon(true)
+    elseif result.boxed then
+        addon.Print(Format(Text["{name} went into your companion box: your party is full."], { name = npcName }))
     end
     Api.PlaySound(Api.SoundKitFor({ "UI_EPICLOOT_TOAST", "LOOTWINDOWCOINSOUND", "IG_QUEST_LIST_COMPLETE" }))
     addon.Events.Fire("CAUGHT_CHANGED")
@@ -391,10 +393,12 @@ function Catcher.OnDeath(guid, name)
         Catcher.LogCatchDump(guid, result)
         addon.Print("|cff66ff66" .. Format(Text["You caught {name}! (+{gold})"], { name = npcName, gold = money(result.reward) }) .. "|r"
             .. (result.first and (" " .. Text["(Your first catch always succeeds.)"]) or ""))
-        if result.companion then   -- no companion was active: the catch is it now
+        if result.companion then   -- the party had room: the catch joined it
             addon.Print(Format(Text["{name} is now your companion."], { name = npcName }))
             Catcher.lastZones = {}
             Catcher.PublishSoon(true)
+        elseif result.boxed then
+            addon.Print(Format(Text["{name} went into your companion box: your party is full."], { name = npcName }))
         end
         Api.PlaySound(Api.SoundKitFor({ "UI_EPICLOOT_TOAST", "LOOTWINDOWCOINSOUND", "IG_QUEST_LIST_COMPLETE" }))
         addon.Events.Fire("CAUGHT_CHANGED")

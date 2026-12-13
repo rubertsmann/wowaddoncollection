@@ -217,7 +217,8 @@ function DungeonCatch.Throw()
     widgets.rope:Disable(); widgets.close:Hide(); hideTooltip()
     local name = addon.Utility.ChatSafe(addon.AzeCaught.State().collection[result.npc].n or "?")
     addon.Print("|cff66ff66" .. Format(Text["You caught {name}! (+{gold})"], { name = name, gold = addon.Model.MoneyText(result.reward) }) .. "|r")
-    if result.companion then addon.Print(Format(Text["{name} is now your companion."], { name = name })) end
+    if result.companion then addon.Print(Format(Text["{name} is now your companion."], { name = name }))
+    elseif result.boxed then addon.Print(Format(Text["{name} went into your companion box: your party is full."], { name = name })) end
     addon.Events.Fire("CAUGHT_CHANGED")
     addon.Events.Fire("DUNGEON_CHANGED", key, index, false)
     DungeonCatch.Play()

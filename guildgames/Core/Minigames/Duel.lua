@@ -18,7 +18,7 @@ local Duel = {}
 addon.Duel = Duel
 
 Duel.TEAM_LIMIT = 6
-Duel.TURN_LIMIT = 100
+Duel.TURN_LIMIT = 150
 Duel.HEALTH_PER_VIT = 3.5
 Duel.ITEMS_PER_FIGHT = 3
 

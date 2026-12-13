@@ -9,6 +9,8 @@ end
 -- Universal widget stub: every method returns the stub itself, except the few that must return plain values.
 local PLAIN = { GetStringWidth = 40, GetWidth = 100, GetHeight = 20, GetText = "", IsShown = false, GetEffectiveScale = 1,
     GetCenter = 0, GetNumPoints = 0, GetAlpha = 1, GetFrameLevel = 1 }
+-- Textures and font strings are the frame itself by default; a test that hides one on its own sets this.
+local separateRegions = false
 local function stub()
     local widget = {}
     local shown, text = false, ""
@@ -21,6 +23,7 @@ local function stub()
             if key == "Hide" then return function() shown = false end end
             if key == "SetShown" then return function(_, value) shown = value and true or false end end
             if key == "GetFontString" then return function() return nil end end
+            if separateRegions and (key == "CreateTexture" or key == "CreateFontString") then return function() return stub() end end
             return function()
                 local value = PLAIN[key]
                 if value == nil then return widget end
@@ -305,9 +308,9 @@ return {
                 Panel.SelectRow(4711, addon.AzeCaught.Roster()[1].uid)
                 harness.equal(Panel.state.previewNpc, 4711, "a click selects the row")
                 harness.equal(addon.AzeCaught.Active(), nil, "a click alone does not switch")
-                Panel.RequestSwitch()
-                harness.equal(Panel.widgets.confirmDialog:IsShown(), false, "Activate needs no confirm: nothing is lost")
-                harness.truthy(addon.AzeCaught.Active(), "Activate makes it active")
+                harness.equal(Panel.widgets.switchButton, nil, "the Caught list has no Activate button: the box changes the party")
+                assert(addon.AzeCaught.MoveToParty(addon.AzeCaught.Roster()[1].uid, 1, addon.Utility.Now()))
+                harness.truthy(addon.AzeCaught.Active(), "a companion in the party is active")
                 harness.equal(Panel.ViewLocked("shop"), false, "a companion unlocks the tabs")
                 Panel.SelectView("shop"); harness.equal(Panel.state.view, "shop"); Panel.SelectView("collection")
                 -- Abilities: a card opens the teach dialog; nothing changes before Learn; Learn uses the book up
@@ -406,20 +409,16 @@ return {
                     harness.equal(Panel.widgets.teamsDialog.myRows[2]:IsShown(), false, "unused rows stay hidden")
                     -- each section shows only its own actions
                     local buttons = Panel.widgets
-                    harness.equal(buttons.switchButton:IsShown(), false, "duels: no Make companion")
-                    harness.equal(buttons.releaseButton:IsShown(), false, "duels: no Release")
                     harness.equal(buttons.mapButton:IsShown(), true, "duels: Show on map")
                     harness.equal(buttons.teamsButton:IsShown(), true, "duels: Duel teams")
                     Panel.SelectSection("seen")
-                    harness.equal(buttons.switchButton:IsShown(), false, "seen: no Make companion")
-                    harness.equal(buttons.releaseButton:IsShown(), false, "seen: no Release")
                     harness.equal(buttons.mapButton:IsShown(), false, "seen: no map button")
                     harness.equal(buttons.teamsButton:IsShown(), false, "seen: no teams button")
                     harness.equal(buttons.teamsDialog:IsShown(), false, "leaving Duels closes the teams dialog")
                     Panel.SelectSection("caught")
                     harness.equal(Panel.state.section, "caught")
-                    harness.equal(buttons.switchButton:IsShown(), true, "caught: Make companion")
-                    harness.equal(buttons.releaseButton:IsShown(), true, "caught: Release")
+                    harness.equal(buttons.switchButton, nil, "caught: read-only, no Activate")
+                    harness.equal(buttons.releaseButton, nil, "caught: read-only, no Release")
                     harness.equal(buttons.mapButton:IsShown(), false, "caught: no map button")
                 end
                 -- the Shop's Spellbooks section: today's 4 books, buy once, the Abilities tab glows
@@ -832,7 +831,8 @@ return {
                             -- resting a companion while its circle's training menu is open: the circle hides, the menu closes
                             harness.truthy(pcall(PetView.ToggleTraining, third))
                             harness.truthy(third.trainMenu:IsShown(), "the third circle's training menu opens")
-                            Panel.RestCompanion(third.uid)
+                            assert(addon.AzeCaught.MoveToBox(third.uid, addon.Utility.Now()))
+                            addon.Events.Fire("CAUGHT_CHANGED")
                             PetView.Refresh()
                             harness.equal(third.frame:IsShown(), false, "its circle hides")
                             harness.equal(third.trainMenu:IsShown(), false, "and its menu closes")
@@ -1852,6 +1852,7 @@ return {
             function tip.SetOwner(_, owner) tip.owner, tip.lines = owner, {} end
             function tip.SetText(_, text) tip.lines = { tostring(text) } end
             function tip.AddLine(_, text) tip.lines[#tip.lines + 1] = tostring(text) end
+            function tip.AddDoubleLine(_, left, right) tip.lines[#tip.lines + 1] = tostring(left) .. " | " .. tostring(right) end
             function tip.Show() end
             function tip.Hide() end
             function tip.GetOwner() return tip.owner end
@@ -1999,17 +2000,17 @@ return {
     end,
 
     -- docs/ui-rules.md: the Shop view places its section switch, list and spellbook offers from ShopView.Layout
-    ["load: spellbook shop does not overlap (items, books 0-8 offers, sold and unsold)"] = function(harness)
+    ["load: spellbook shop does not overlap (items, books 0-10 offers, sold and unsold)"] = function(harness)
         withStubs(function()
             local addon = {}
             for _, file in ipairs(tocFiles("GuildGames.toc")) do
                 if not file:match("^Libs/") or isMinimapLibrary(file) then assert(loadfile(file), file)("GuildGames", addon) end
             end
             local states = { { section = "items" } }
-            for offers = 0, 8 do
+            for offers = 0, 10 do
                 states[#states + 1] = { section = "books", offers = offers }
-                states[#states + 1] = { section = "books", offers = offers, sold = { true, true, true, true, true, true, true, true } }
-                states[#states + 1] = { section = "books", offers = offers, sold = { true, false, true, false, false, true, false, true } }
+                states[#states + 1] = { section = "books", offers = offers, sold = { true, true, true, true, true, true, true, true, true, true } }
+                states[#states + 1] = { section = "books", offers = offers, sold = { true, false, true, false, false, true, false, true, false, true } }
             end
             for _, options in ipairs(states) do
                 local label = ("%s %s%s"):format(options.section, tostring(options.offers), options.sold and (" sold " .. tostring(options.sold[2])) or "")
@@ -2028,7 +2029,7 @@ return {
                         end
                     end
                     if rect.layer == "row" then
-                        local owner = byName[rect.name:match("^(offer%d)")]
+                        local owner = byName[rect.name:match("^(offer%d+)")]
                         harness.truthy(owner and owner.left <= rect.left and owner.right >= rect.right and owner.top <= rect.top
                             and owner.bottom >= rect.bottom, label .. ": " .. rect.name .. " inside its row")
                     end
@@ -2092,7 +2093,7 @@ return {
         end)
     end,
 
-    ["load: the duel pick opens on my pick, sends counts, Confirm locks, the fight closes it; Cancel aborts; both asks A then B"] = function(harness)
+    ["load: my pick prompt sends the party at once (count, then team, party order), no window; an empty party aborts; both sides still pick A then B"] = function(harness)
         withStubs(function()
             local addon = {}
             for _, file in ipairs(tocFiles("GuildGames.toc")) do
@@ -2100,69 +2101,110 @@ return {
             end
             addon.Store.Init({}); addon.Store.BindCharacter("Bob-R")
             local now = addon.Utility.Now()
-            local entry = addon.AzeCaught.NoteFound({ npc = 100, name = "Npc100", level = 20, classification = "normal", stats = { type = 1 } }, now)
+            local AzeCaught = addon.AzeCaught
+            local entry = AzeCaught.NoteFound({ npc = 100, name = "Npc100", level = 20, classification = "normal", stats = { type = 1 } }, now)
             entry.caught = 7
-            assert(addon.AzeCaught.Select(100, now))
+            assert(AzeCaught.Select(100, now))
+            local boxed = AzeCaught.Boxed()
+            assert(AzeCaught.MoveToParty(boxed[1].uid, 2, now)); assert(AzeCaught.MoveToParty(boxed[2].uid, 3, now))
+            assert(AzeCaught.ReorderParty(boxed[2].uid, 1))
+            local party = {}
+            for index, companion in ipairs(AzeCaught.Party()) do party[index] = companion.uid end
             local Duels, DuelPick, TeamDialog, DuelSession = addon.Duels, addon.DuelPick, addon.TeamDialog, addon.DuelSession
-            local counts = {}
-            -- the opponent: a scripted seat that only sends what the test tells it
+            local actions = {}
+            addon.Events.On("DUEL_ACTION", function(_, side, action) if side == "a" then actions[#actions + 1] = action.k end end)
             local opponent = DuelSession.Scripted({})
             local session = assert(Duels.Start({ id = "Bob-R#1", seats = { a = Duels.LocalSeat(), b = opponent }, mySides = { a = true }, phase = "picking" }))
-            addon.Events.On("DUEL_ACTION", function(_, side, action) if action.k == "count" then counts[#counts + 1] = side .. action.c end end)
-            harness.truthy(TeamDialog.IsOpen(), "the pick opens on my pick prompt")
-            harness.equal(TeamDialog.state.request.mode, "duel")
-            harness.equal(#TeamDialog.state.picks, 6, "it starts with the first six")
-            harness.equal(session.counts.a, 6, "the start pick sent my count")
-            harness.truthy(not TeamDialog.widgets.wager:IsShown() and not TeamDialog.widgets.cards.left:IsShown(), "no wager, no carousel")
-            TeamDialog.ClearSlot(1); TeamDialog.ClearSlot(1); TeamDialog.ClearSlot(1); TeamDialog.ClearSlot(1); TeamDialog.ClearSlot(1)
-            harness.equal(#TeamDialog.state.picks, 1); harness.equal(session.counts.a, 1, "each change sends my count")
-            TeamDialog.ClearSlot(1)
-            harness.equal(TeamDialog.Confirm(), false, "no companion is no team")
-            local roster = TeamDialog.Rows()
-            TeamDialog.Toggle(roster[3].uid); TeamDialog.Toggle(roster[2].uid)
-            harness.equal(TeamDialog.state.picks[1], roster[3].uid, "pick order is fighting order")
-            -- their count fills the dots
-            session:Submit("b", { k = "count", c = 4 }, opponent)
-            local count, ready = TeamDialog.state.request.opponentStatus()
-            harness.equal(count, 4); harness.equal(ready, false)
-            harness.truthy(TeamDialog.Confirm(), "two companions confirm")
-            harness.truthy(TeamDialog.state.locked and TeamDialog.IsOpen(), "confirmed: locked, waiting")
-            harness.equal(#session.teams.a, 2)
-            TeamDialog.Toggle(roster[4].uid)
-            harness.equal(#TeamDialog.state.picks, 2, "the locked slots do not change")
-            -- their team: the fight starts and the window closes
-            session:Submit("b", { k = "team", f = { addon.Duel.Team({ roster[1].uid })[1] } }, opponent)
+            harness.truthy(not TeamDialog.IsOpen() and DuelPick.current == nil, "no pick window")
+            harness.equal(table.concat(actions, ","), "count,team", "my count, then my team")
+            harness.equal(session.counts.a, 3); harness.equal(#session.teams.a, 3)
+            harness.equal(table.concat(session.myUids.a, ","), table.concat(party, ","), "the party in party order")
+            session:Submit("b", { k = "team", f = { addon.Duel.Team({ party[1] })[1] } }, opponent)
             harness.equal(session.phase, "fighting")
-            harness.truthy(not TeamDialog.IsOpen() and DuelPick.current == nil, "the fight closes the pick")
             Duels.End("abort")
-            -- Cancel ends the duel without a winner
+            -- an empty party: the duel ends without a winner
+            for _, uid in ipairs(party) do assert(AzeCaught.MoveToBox(uid, now)) end
             session = assert(Duels.Start({ id = "Bob-R#2", seats = { a = Duels.LocalSeat(), b = DuelSession.Scripted({}) }, mySides = { a = true }, phase = "picking" }))
-            TeamDialog.Cancel()
             harness.equal(session.phase, "ended"); harness.equal(session.why, "abort"); harness.equal(session.winner, nil)
             harness.truthy(not TeamDialog.IsOpen())
-            -- Escape (the window hides): the same
-            session = assert(Duels.Start({ id = "Bob-R#3", seats = { a = Duels.LocalSeat(), b = DuelSession.Scripted({}) }, mySides = { a = true }, phase = "picking" }))
-            DuelPick.host:Hide(); DuelPick.OnHostHidden()   -- the stub frames run no OnHide script
-            harness.equal(session.why, "abort")
-            -- the time runs out: closes, no winner
-            session = assert(Duels.Start({ id = "Bob-R#4", seats = { a = Duels.LocalSeat(), b = DuelSession.Scripted({}) }, mySides = { a = true }, phase = "picking" }))
-            session:Tick(addon.Utility.Now() + DuelSession.TIMERS.pick + 1)
-            harness.equal(session.why, "timeout"); harness.truthy(not TeamDialog.IsOpen())
-            -- both sides mine: A first, then B in the same window
+            for slot, uid in ipairs(party) do assert(AzeCaught.MoveToParty(uid, slot, now)) end
+            -- both sides mine (the dev build): A first, then B in the same window
             session = assert(Duels.Start({ id = "Bob-R#5", seats = { a = Duels.LocalSeat(), b = Duels.LocalSeat() }, mySides = { a = true, b = true }, phase = "picking" }))
             harness.equal(DuelPick.current.side, "a"); harness.equal(TeamDialog.state.request.sideBadge, "A")
+            harness.equal(TeamDialog.state.request.mode, "duel")
+            harness.equal(TeamDialog.Open({ onConfirm = function() return true end }), false, "an arena request does not push the duel pick aside")
             harness.truthy(TeamDialog.Confirm())
             harness.equal(DuelPick.current.side, "b", "then side B"); harness.equal(TeamDialog.state.request.sideBadge, "B")
             harness.truthy(not TeamDialog.state.locked)
             harness.truthy(TeamDialog.Confirm())
             harness.equal(session.phase, "fighting"); harness.truthy(not TeamDialog.IsOpen())
             Duels.End("abort")
-            -- an arena request waits while a duel pick is open
-            session = assert(Duels.Start({ id = "Bob-R#6", seats = { a = Duels.LocalSeat(), b = DuelSession.Scripted({}) }, mySides = { a = true }, phase = "picking" }))
-            harness.equal(TeamDialog.Open({ onConfirm = function() return true end }), false, "the arena request does not push the duel pick aside")
-            Duels.End("abort")
-            harness.truthy(not TeamDialog.IsOpen())
+            -- Cancel in the both-sides pick ends the duel without a winner
+            session = assert(Duels.Start({ id = "Bob-R#6", seats = { a = Duels.LocalSeat(), b = Duels.LocalSeat() }, mySides = { a = true, b = true }, phase = "picking" }))
+            TeamDialog.Cancel()
+            harness.equal(session.why, "abort"); harness.truthy(not TeamDialog.IsOpen())
         end)
+    end,
+
+    ["load: the companion box opens at the innkeeper, refuses in a duel, drops swap/store/order, release asks first, closes with the dialog"] = function(harness)
+        separateRegions = true
+        local ok, failure = pcall(withStubs, function()
+            local addon = {}
+            for _, file in ipairs(tocFiles("GuildGames.toc")) do
+                if not file:match("^Libs/") or isMinimapLibrary(file) then assert(loadfile(file), file)("GuildGames", addon) end
+            end
+            addon.Store.Init({}); addon.Store.BindCharacter("Bob-R")
+            local lines = {}
+            addon.Print = function(text) lines[#lines + 1] = tostring(text) end
+            local now = addon.Utility.Now()
+            local AzeCaught, Box = addon.AzeCaught, addon.CompanionBox
+            local entry = AzeCaught.NoteFound({ npc = 100, name = "Npc100", level = 20, classification = "normal", stats = { type = 1 } }, now)
+            entry.caught = 5
+            assert(AzeCaught.Select(100, now))
+            -- refused in a duel
+            addon.Duels.session = { phase = "fighting" }
+            harness.equal(Box.Open(), false); harness.equal(lines[#lines], addon.Text["Finish the duel first."])
+            addon.Duels.session = nil
+            harness.truthy(Box.Open(), "it opens")
+            harness.truthy(Box.IsOpen())
+            harness.equal(Box.widgets.partyCount:GetText(), "1/" .. AzeCaught.MAXIMUM_ACTIVE)
+            harness.equal(Box.widgets.centre.count:GetText(), "4")
+            harness.truthy(Box.widgets.slots[4].uid and not Box.widgets.slots[5].uid, "four box portraits on the ring")
+            harness.truthy(Box.widgets.sockets[1].uid and not Box.widgets.sockets[2].uid, "one socket filled")
+            -- drops: a box companion onto a free socket joins, onto a party member swaps; a party member into the box
+            local first, boxed = AzeCaught.Party()[1], AzeCaught.Boxed(Box.Sort())
+            harness.equal(Box.Drop(boxed[1].uid, "box", { kind = "party", slot = 5 }), "join")
+            harness.equal(Box.Drop(boxed[2].uid, "box", { kind = "party", slot = 1 }), "swap")
+            harness.truthy(AzeCaught.IsBoxed(first.uid), "the swapped one went into the box")
+            harness.equal(Box.Drop(boxed[1].uid, "party", { kind = "party", slot = 1 }), "order")
+            harness.equal(AzeCaught.Party()[1].uid, boxed[1].uid)
+            harness.equal(Box.Drop(boxed[1].uid, "party", { kind = "box" }), "store")
+            harness.equal(Box.Drop(boxed[3].uid, "box", nil), nil, "no target: nothing")
+            -- a drag without a cursor ends without a drop
+            Box.StartDrag(boxed[3].uid, "box")
+            harness.truthy(Box.state.drag ~= nil)
+            harness.equal(Box.EndDrag(), nil); harness.equal(Box.state.drag, nil)
+            -- the sort cycles and is kept
+            Box.NextSort(); harness.equal(Box.Sort(), "level"); harness.equal(addon.Store.db.ui.box.sort, "level")
+            -- the menu and the release: asks first, Keep keeps, Release lets go
+            Box.OpenMenu(boxed[3].uid, Box.widgets.slots[1].button)
+            harness.truthy(Box.widgets.menu:IsShown())
+            Box.AskRelease(boxed[3].uid)
+            harness.truthy(Box.widgets.confirm:IsShown() and not Box.widgets.menu:IsShown(), "the confirm replaces the menu")
+            Box.CancelRelease()
+            harness.truthy(AzeCaught.Companion(boxed[3].uid), "Keep: still there")
+            Box.AskRelease(boxed[3].uid)
+            harness.truthy(Box.ConfirmRelease())
+            harness.equal(AzeCaught.Companion(boxed[3].uid), nil, "released")
+            -- the innkeeper's dialog closes: the box closes
+            addon.InnkeeperTab.Update("GOSSIP_CLOSED")
+            harness.truthy(not Box.IsOpen(), "closing the dialog closes the box")
+            -- the one-time hint
+            harness.truthy(Box.Introduce():find(tostring(#AzeCaught.Boxed()), 1, true))
+            harness.equal(Box.Introduce(), nil, "only once")
+        end)
+        separateRegions = false
+        if not ok then error(failure, 0) end
     end,
 
     -- docs/ui-rules.md: the battle view places every part from DuelView.Layout; every state of it is checked
@@ -2271,9 +2313,9 @@ return {
             end
             -- me against a scripted seat: the view opens when both teams are in
             local opponent = DuelSession.Scripted({})
+            assert(addon.AzeCaught.MoveToParty(addon.AzeCaught.Boxed()[1].uid, 2, now))
             local session = assert(Duels.Start({ id = "Bob-R#10", seats = { a = Duels.LocalSeat(), b = opponent }, mySides = { a = true }, phase = "picking" }))
-            TeamDialog.ClearSlot(3)
-            harness.truthy(TeamDialog.Confirm())
+            harness.equal(#session.teams.a, 2, "the party of two went out")
             harness.truthy(not DuelView.IsOpen(), "not before the fight")
             session:Submit("b", { k = "team", f = theirTeam(2) }, opponent)
             harness.equal(session.phase, "fighting")
@@ -2401,9 +2443,9 @@ return {
             end
             local roster = TeamDialog.Rows()
             local opponent = DuelSession.Scripted({})
+            assert(addon.AzeCaught.MoveToParty(addon.AzeCaught.Boxed()[1].uid, 2, now))
             local session = assert(Duels.Start({ id = "Bob-R#20", seats = { a = Duels.LocalSeat(), b = opponent }, mySides = { a = true }, phase = "picking" }))
-            TeamDialog.ClearSlot(3)
-            harness.truthy(TeamDialog.Confirm())
+            harness.equal(#session.teams.a, 2, "the party of two went out")
             session:Submit("b", { k = "team", f = assert(Duel.Team({ roster[1].uid, roster[2].uid })) }, opponent)
             run(DuelView.INTRO_SECONDS + 0.5)
             harness.truthy(DuelView.CanAct())
@@ -2482,7 +2524,8 @@ return {
             harness.truthy(DuelPrompt.widgets.frame:IsShown(), "the prompt shows")
             harness.equal(DuelPrompt.current.name, "Ann||cff-R", "the inviter's name is escaped")
             DuelPrompt.Answer(true)
-            harness.equal(session.phase, "picking")
+            harness.equal(session.why, "abort", "accepted; without a party my side cannot field a team")
+            harness.equal(lines[#lines], addon.Text["Your party is empty: take companions out of the box at an innkeeper."])
             harness.truthy(not DuelPrompt.widgets.frame:IsShown())
             Duels.End("abort")
             -- Escape: the frame hides without an answer -> declined
@@ -2595,6 +2638,7 @@ return {
             function tip.SetOwner(_, owner) tip.owner, tip.lines = owner, {} end
             function tip.SetText(_, text) tip.lines = { tostring(text) } end
             function tip.AddLine(_, text) tip.lines[#tip.lines + 1] = tostring(text) end
+            function tip.AddDoubleLine(_, left, right) tip.lines[#tip.lines + 1] = tostring(left) .. " | " .. tostring(right) end
             function tip.Show() end
             function tip.Hide() end
             function tip.GetOwner() return tip.owner end
@@ -2630,6 +2674,30 @@ return {
                 harness.equal(Panel.widgets.healthBar.tooltipText, "+25%/h")
                 Panel.ShowCompanionTooltip(tip, active)
                 harness.truthy(joined(tip.lines):find("Health 64% · +25%/h", 1, true), "the shared tooltip: " .. joined(tip.lines))
+                -- every companion hover is the full info: DLvl, TLevel, arena level under each other, the abilities, the
+                -- needs in one row of icons with their minutes, no history and no DLvl explanation
+                do
+                    local Format = addon.Locale.Format
+                    local function index(text)
+                        for position, line in ipairs(tip.lines) do if line:find(text, 1, true) then return position end end
+                    end
+                    local fighter = addon.Arena.Fighter(active)
+                    local dl = index(Format(Text["DLvl {n}"], { n = addon.Arena.DuelLevel(fighter) }))
+                    local tl = index(Format(Text["TLevel {level}"], { level = fighter.tl }))
+                    local al = index(Format(Text["Arena level {level}"], { level = fighter.al or 1 }))
+                    harness.truthy(dl and tl == dl + 1 and al == tl + 1, joined(tip.lines))
+                    harness.truthy(not index(Text["DLvl (duel level): strength in a fight, from attack and defense."]), "no DLvl explanation")
+                    harness.truthy(not index(Text["History"]), "no history")
+                    local abilities = index(Text["Abilities"])
+                    local first = addon.DuelMoves.MOVES[addon.DuelAbilities.MovesOf(active)[1]].name
+                    harness.truthy(abilities and tip.lines[abilities + 1]:find(first, 1, true), joined(tip.lines))
+                    local needs = index(Text["Needs"])
+                    local _, icons = tip.lines[needs + 1]:gsub("|T", "")
+                    harness.equal(icons, 4, "the four needs in one row: " .. tip.lines[needs + 1])
+                    Panel.ShowCompanionTooltip(tip, active, "hint")
+                    harness.equal(tip.lines[#tip.lines], "hint", "the hint closes it")
+                    Panel.ShowCompanionTooltip(tip, active)
+                end
                 -- the round pet view's ring
                 addon.PetView.Show(); addon.PetView.Refresh()
                 harness.truthy(addon.PetView.widgets.healthRing:IsShown(), "the pet view's health ring")
@@ -2658,13 +2726,11 @@ return {
                 harness.equal(#addon.TeamDialog.DefaultPicks(6), 2, "other fights pick as before")
                 -- healed: an NPC duel starts again; its pick shows the bars, the start health goes in
                 addon.SlashCommands.wounds("set 1 50")
+                for _, companion in ipairs(addon.AzeCaught.Boxed()) do assert(addon.AzeCaught.MoveToParty(companion.uid, 6, addon.Utility.Now())) end
+                addon.SlashCommands.wounds("set 2 0")
                 session = assert(addon.Duels.StartNpc({ npc = 6740, name = "Innkeeper", level = 30, map = 1 }))
-                local request = addon.TeamDialog.state.request
-                harness.truthy(addon.DuelPick.current and request and request.wounds, "the NPC duel pick knows about wounds")
-                harness.equal(#addon.TeamDialog.state.picks, 1, "only the healthy one is picked")
-                addon.TeamDialog.Toggle(roster[2].uid)
-                harness.equal(#addon.TeamDialog.state.picks, 1, "a fainted companion cannot be added")
-                addon.TeamDialog.Confirm()
+                harness.truthy(not addon.TeamDialog.IsOpen(), "no pick window: the party fights")
+                harness.equal(#session.myUids.a, 1, "the fainted party member sits out")
                 harness.equal(session.startHealth.a[1], 50, "the wounded fighter's start share")
                 -- its end without a winner keeps nothing; with a winner the remaining health is kept
                 session.phase, session.winner = "ended", nil
@@ -2722,14 +2788,18 @@ return {
                 harness.equal(Tab.Update("GOSSIP_SHOW"), false, "no tab without companions")
                 local entry = addon.AzeCaught.NoteFound({ npc = 5300, name = "Hippogryph", level = 60, classification = "normal",
                     display = 3210, stats = { type = 1 } }, 1794873600)
-                entry.caught = 2
+                entry.caught = 3
                 assert(addon.AzeCaught.Select(5300, 1794873600))
+                assert(addon.AzeCaught.MoveToParty(addon.AzeCaught.Boxed()[1].uid, 2, 1794873600))
+                local boxed = addon.AzeCaught.Boxed()[1]
+                boxed.hunger = 20
                 -- an innkeeper's dialog: the tab; a vendor's: none; closing hides it
                 harness.equal(Tab.events.scripts.OnEvent(Tab.events, "GOSSIP_SHOW"), nil)
                 harness.truthy(Tab.widgets.tab and Tab.widgets.tab:IsShown(), "the tab at the innkeeper's dialog")
+                harness.truthy(Tab.widgets.box and Tab.widgets.box:IsShown(), "the box tab under it")
                 harness.equal(Tab.npc.npc, 6741)
                 Tab.Update("GOSSIP_CLOSED")
-                harness.truthy(not Tab.widgets.tab:IsShown() and Tab.npc == nil, "closing the dialog hides it")
+                harness.truthy(not Tab.widgets.tab:IsShown() and not Tab.widgets.box:IsShown() and Tab.npc == nil, "closing the dialog hides both")
                 options = { { icon = 132060, gossipOptionID = 142300 } }
                 harness.equal(Tab.Update("GOSSIP_SHOW"), false, "a vendor's dialog: no tab")
                 _G.C_GossipInfo = { GetOptions = function() error("secret") end }
@@ -2738,7 +2808,7 @@ return {
                 _G.C_GossipInfo = { GetOptions = function() return options end }
                 harness.equal(Tab.Update("GOSSIP_SHOW"), true)
                 -- the tooltip counts the hurt ones
-                harness.equal(Tab.TooltipText(Wounds.Summary(addon.AzeCaught.Roster())), Text["Rest your companions"] .. "\n" .. Text["All companions are well."])
+                harness.equal(Tab.TooltipText(Wounds.Summary(addon.AzeCaught.Party())), Text["Rest your companions"] .. "\n" .. Text["All companions are well."])
                 addon.SlashCommands.wounds("set 1 40"); addon.SlashCommands.wounds("set 2 0")
                 Tab.widgets.tab.scripts.OnEnter(Tab.widgets.tab)
                 harness.truthy(Tab.widgets.tab.tooltip:find("2", 1, true) and Tab.widgets.tab.tooltip:find("1", 1, true), Tab.widgets.tab.tooltip)
@@ -2753,7 +2823,7 @@ return {
                 -- leave: nothing healed
                 View.widgets.leave.scripts.OnClick(View.widgets.leave)
                 harness.truthy(not View.widgets.frame:IsShown() and View.current == nil)
-                harness.equal(Wounds.Summary(addon.AzeCaught.Roster()).wounded, 2, "leave heals nothing")
+                harness.equal(Wounds.Summary(addon.AzeCaught.Party()).wounded, 2, "leave heals nothing")
                 -- refused during a duel
                 addon.Duels.session = { phase = "pick" }
                 harness.equal(Tab.Heal(Tab.npc), false)
@@ -2763,7 +2833,12 @@ return {
                 Tab.widgets.tab.scripts.OnClick(Tab.widgets.tab)
                 timers = {}
                 harness.equal(View.Reply("heal"), true, "heal heals")
-                harness.equal(Wounds.Summary(addon.AzeCaught.Roster()).wounded, 0, "every companion at full health")
+                harness.equal(Wounds.Summary(addon.AzeCaught.Party()).wounded, 0, "every party companion at full health")
+                for _, companion in ipairs(addon.AzeCaught.Party()) do
+                    harness.truthy(companion.hunger == 100 and companion.thirst == 100 and companion.affection == 100 and companion.energy == 100,
+                        "the rest fills every need of the party")
+                end
+                harness.equal(boxed.hunger, 20, "the box is not touched")
                 harness.truthy(printed[#printed]:find("Innkeeper Norman", 1, true) and printed[#printed]:find("(2)", 1, true), printed[#printed])
                 current = View.current
                 harness.truthy(View.widgets.frame:IsShown() and current and current.parade, "the parade plays in the window")

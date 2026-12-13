@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.11.0 (2026-12-13, protocol 2.4, schema 4, LibGuildSync MINOR 10)
+- New: **party of six and companion box**: you carry up to 6 companions; every other catch waits in the companion box,
+  which opens from a second tab at an innkeeper. Drag and drop on a 3D portrait ring adds, swaps, reorders and stores
+  companions; the gate in the ring's centre or right-click > Release lets one go (with a confirm). Boxed companions are
+  frozen. A new catch joins the party while it has room, else the box. Existing resting companions are in the box.
+- Changed: duels skip the team pick: the whole party fights in party order (fainted ones stay out of NPC duels).
+- Changed: the innkeeper's healing also fills water, food, petting and energy to 100 % (party only).
+- Changed: the spellbook shop offers 10 books a day with every rarity every day (5 common, 2 rare, 2 epic, 1
+  legendary); about one day in seven a dungeon boss's book takes the second epic slot.
+- Changed: the duel base moves are weaker, so learned abilities pay off: Attack power 40 -> 28, Block lets half of
+  the next hit through (was a quarter). Abilities are unchanged. Duels may last 150 turns (was 100).
+- Changed: every companion hover shows the full info (levels stacked, abilities, needs in one icon row with minutes);
+  no history and no DLvl explanation there.
+- Changed: the Collection > Caught list is read-only (no Activate, Rest, Release or Rename buttons); party rows are
+  gold, box rows carry a box icon.
+
 ## 1.10.0 (2026-12-12, protocol 2.4, schema 4, LibGuildSync MINOR 10)
 - New: **dungeon browser**: a full-screen map of every dungeon (AZEcaught > collection, the dungeon button after
   Duels): one icon per dungeon with your beaten and caught bosses; a click shows its boss ring with each boss's

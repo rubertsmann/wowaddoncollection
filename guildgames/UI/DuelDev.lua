@@ -185,6 +185,7 @@ local loop
 local function stopLoop()
     if loop and loop.ticker then loop.ticker:Cancel() end
     loop, DuelDev.loop = nil, nil
+    addon.Duels.chatPick = nil
 end
 
 ---@param incoming boolean the bot invites me
@@ -213,6 +214,7 @@ local function startLoop(incoming)
     bot.environment.send = channel.Join(LOOP_NAME, bot)
     loop = { channel = channel, bot = bot, holder = botHolder }
     DuelDev.loop = loop   -- read by the load test
+    addon.Duels.chatPick = true   -- my side picks with the chat command, as in a real duel before the party picked itself
     loop.ticker = C_Timer.NewTicker(0.2, function()
         addon.Log.Protected("duelDev.loop", "the duel loop failed", function()
             channel.Flush()

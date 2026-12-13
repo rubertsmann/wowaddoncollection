@@ -440,45 +440,6 @@ function Panel.Care(action, target)
     addon.Events.Fire("CAUGHT_CHANGED")
 end
 
--- Why a roster companion cannot be made active now (nil: it can).
----@param refusal string|nil
----@return string|nil
-local function activateRefusalText(refusal)
-    if refusal == "full" then
-        return Format(Text["{n} of {max} active: let one rest first."], { n = AzeCaught.MAXIMUM_ACTIVE, max = AzeCaught.MAXIMUM_ACTIVE })
-    elseif refusal == "notcaught" then
-        return Text["Only caught NPCs can be your companion."]
-    end
-    return nil
-end
-
--- Makes roster companion `uid` active as well (Activate); the others stay active. It is shown in the Companion view.
----@param uid string
-function Panel.SelectCompanion(uid)
-    local companion, refusal = AzeCaught.Activate(uid, addon.Utility.Now())
-    if not companion then
-        widgets.collectionStatus:SetText("|cffff6060" .. (activateRefusalText(refusal) or "") .. "|r")
-        return
-    end
-    addon.Catcher.PublishSoon(true)
-    addon.Events.Fire("CAUGHT_CHANGED")
-    Panel.SelectView("companion")
-    addon.Animate.Ring("select", widgets.companionView, widgets.model, 40, 220, { 1, 0.85, 0.3 })
-    addon.Animate.Burst("select", widgets.companionView, widgets.model, 0, -20, { count = 16, color = { 1, 0.85, 0.3 }, speed = 110, duration = 0.9 })
-end
-
--- Lets active companion `uid` rest (Rest); its running training stops (no refund). The others stay active.
----@param uid string
-function Panel.RestCompanion(uid)
-    local ok, _, trainingCancelled = AzeCaught.Rest(uid, addon.Utility.Now())
-    if not ok then return end
-    if trainingCancelled then addon.Print(Text["The running training was cancelled."]) end
-    addon.Catcher.lastZones[uid] = nil
-    addon.Catcher.PublishSoon(true)
-    widgets.collectionStatus:SetText("")
-    addon.Events.Fire("CAUGHT_CHANGED")
-end
-
 ------------------------------------------------------------------ hover panel: everything known about the NPC
 -- A tooltip-style panel BESIDE the model (the companion stays visible), grouped: header, values, needs, traits.
 -- Unknown values are only counted. Needs are coloured by how they compare with the normal schedule.
@@ -511,23 +472,53 @@ function Panel.StatBar(stat)
         .. barPiece(STAT_BAR_WIDTH - filled, STAT_EMPTY_COLOR)
 end
 
--- Fills `tooltip` (GameTooltip) with the NPC's info. Returns the number of lines added (tests).
+local entryOf
+
+-- The needs in one row: each need's icon with how many minutes it lasts (coloured by how it differs from the base).
+---@param needs table[] Model.BuildNpcInfo needs
+---@return string
+function Panel.NeedsRow(needs)
+    local parts = {}
+    for _, need in ipairs(needs) do
+        local color = TREND_COLOR[need.trend]
+        local value = need.minutes and Format(Text["{m}m"], { m = need.minutes }) or "-"
+        parts[#parts + 1] = ("|T%s:16:16:0:0:64:64:5:59:5:59|t|cff%02x%02x%02x%s|r"):format(NEED_ICON[need.need],
+            math.floor(color[1] * 255), math.floor(color[2] * 255), math.floor(color[3] * 255), value)
+    end
+    return table.concat(parts, "  ")
+end
+
+-- Fills `tooltip` (GameTooltip) with the NPC's info: the full info of every companion hover when `companion` is
+-- given (its name, origin, health, levels, stats, abilities, needs, traits; no history). Returns the lines added.
 ---@param tooltip table
----@param owner table
+---@param owner table|nil anchors the tooltip (nil: the caller already set the owner)
 ---@param npcID integer
 ---@param entry CollectionEntry
 ---@param extra? { label: string, value: string, color: number[] }[] rows under the subtitle
----@param companion? CompanionState my companion of this NPC: its own duel level instead of the wild creature's
+---@param companion? CompanionState my companion of this NPC: its own levels, origin, health and abilities
+---@param hint? string a last grey line
 ---@return integer lines
-function Panel.ShowNpcInfo(tooltip, owner, npcID, entry, extra, companion)
+function Panel.ShowNpcInfo(tooltip, owner, npcID, entry, extra, companion, hint)
     local npcView = addon.Model.BuildNpcInfo(npcID, entry)
     local count = 0
     local function line(...) tooltip:AddLine(...) count = count + 1 end
     local function double(...) tooltip:AddDoubleLine(...) count = count + 1 end
-    tooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    if owner then tooltip:SetOwner(owner, "ANCHOR_RIGHT") end
     local red, green, blue = hexColor(npcView.rarityColor)
-    tooltip:SetText(npcView.title, red, green, blue)
+    local Escape = addon.Utility.Escape
+    tooltip:SetText(companion and Escape(AzeCaught.ShownName(companion)) or npcView.title, red, green, blue)
+    if companion and AzeCaught.HasNickname(companion) then line(Escape(AzeCaught.SpeciesName(companion)), 0.85, 0.85, 0.85) end
     line(npcView.subtitle, 0.75, 0.75, 0.75)
+    if companion then
+        local at, map, dungeon = AzeCaught.CatchOrigin(companion)
+        local place = dungeon and addon.Dungeons.Name(dungeon, addon.CreatureLibrary.clientLocale) or addon.Api.MapName(map)
+        line(addon.Model.CatchOriginText(at, place, rawget(_G, "date")), 0.55, 0.8, 1)
+        local health = addon.Model.HealthView(companion)
+        if health.shown then
+            line(addon.Model.HealthBarMarkup(health))
+            line(health.line, health.color[1], health.color[2], health.color[3])
+        end
+    end
     -- extra rows right under the subtitle (a guild member's companion: its level and hearts)
     if extra and #extra > 0 then
         line(" ")
@@ -536,7 +527,7 @@ function Panel.ShowNpcInfo(tooltip, owner, npcID, entry, extra, companion)
     if #npcView.facts > 0 or npcView.hiddenCount > 0 then
         line(" ")
         for _, fact in ipairs(npcView.facts) do double(fact.label, fact.value, 0.65, 0.65, 0.65, 1, 1, 1) end
-        if npcView.hiddenCount > 0 then
+        if npcView.hiddenCount > 0 and not companion then
             line(addon.Locale.Plural(npcView.hiddenCount, Text["The game hides 1 more value."], Text["The game hides {n} more values."]),
                 0.5, 0.5, 0.5)
         end
@@ -544,7 +535,7 @@ function Panel.ShowNpcInfo(tooltip, owner, npcID, entry, extra, companion)
     -- the history: how often seen, killed, caught x/y, first and last seen (none for an NPC I never met: a guild
     -- member's companion)
     local history, timeAgo = npcView.history, addon.UI.Widgets.TimeAgo
-    if history.seen > 0 and history.first then
+    if not companion and history.seen > 0 and history.first then
         line(" ")
         line(Text["History"], 1, 0.82, 0)
         double(inlineIcon("seen") .. " " .. Text["Seen"], Format(Text["{n} times"], { n = history.seen }), 0.65, 0.65, 0.65, 1, 1, 1)
@@ -562,30 +553,39 @@ function Panel.ShowNpcInfo(tooltip, owner, npcID, entry, extra, companion)
         line(Format(Text["DLvl {n}"], { n = npcView.duelLevel }), 1, 0.82, 0.2)
     end
     for _, stat in ipairs(npcView.combat) do double(stat.label, stat.value .. " " .. Panel.StatBar(stat), 0.65, 0.65, 0.65, 1, 1, 1) end
+    if companion then
+        line(" ")
+        line(Text["Abilities"], 1, 0.82, 0)
+        for _, id in ipairs(addon.DuelAbilities.MovesOf(companion)) do
+            local move = addon.DuelMoves.MOVES[id]
+            if move then line("|T" .. move.icon .. ":14:14:0:0:64:64:5:59:5:59|t " .. move.name, 1, 1, 1) end
+        end
+    end
     line(" ")
     line(Text["Needs"], 1, 0.82, 0)
-    for _, need in ipairs(npcView.needs) do
-        local color = TREND_COLOR[need.trend]
-        local marker = need.trend == "more" and (" " .. Text["(more often)"]) or need.trend == "less" and (" " .. Text["(less often)"]) or ""
-        double("|T" .. NEED_ICON[need.need] .. ":14:14:0:0:64:64:5:59:5:59|t " .. need.label, need.text .. marker,
-            1, 1, 1, color[1], color[2], color[3])
-    end
+    line(Panel.NeedsRow(npcView.needs))
     line(npcView.thresholds, 0.65, 0.65, 0.65)
     if #npcView.traits > 0 then
         line(" ")
         line(Text["Traits"], 1, 0.82, 0)
         for _, trait in ipairs(npcView.traits) do line(trait, 0.85, 0.85, 0.85, true) end
     end
+    if hint then line(" "); line(hint, 0.6, 0.6, 0.6, true) end
     tooltip:Show()
     return count
 end
 
--- The tooltip of one of my companions: the shown name, the species when it has a nickname, where and when it was
--- caught, and an optional hint line.
+-- The tooltip of one of my companions: the full info (Panel.ShowNpcInfo) with an optional hint line. The caller sets
+-- the owner. Without a collection entry: the shown name, the species, where and when it was caught, levels, health.
 ---@param tooltip table
 ---@param companion CompanionState
 ---@param hint? string
 function Panel.ShowCompanionTooltip(tooltip, companion, hint)
+    local entry = entryOf(companion)
+    if entry then
+        Panel.ShowNpcInfo(tooltip, nil, companion.npc, entry, nil, companion, hint)
+        return
+    end
     local Escape = addon.Utility.Escape
     tooltip:SetText(Escape(AzeCaught.ShownName(companion)), 1, 0.82, 0)
     if AzeCaught.HasNickname(companion) then tooltip:AddLine(Escape(AzeCaught.SpeciesName(companion)), 0.85, 0.85, 0.85) end
@@ -620,7 +620,7 @@ end
 -- The collection entry of `companion`'s NPC for the info panel, with the companion's own gender (an NPC can be both).
 ---@param companion table
 ---@return CollectionEntry|nil
-local function entryOf(companion)
+function entryOf(companion)
     local entry = AzeCaught.State().collection[companion.npc]
     local sex = AzeCaught.CompanionSex(companion)
     if not entry or not sex then return entry end
@@ -919,7 +919,7 @@ local function createCollectionRow(list)
     end)
     row.selected = row:CreateTexture(nil, "BACKGROUND", nil, 2); row.selected:SetAllPoints(); row.selected:SetColorTexture(0.3, 0.6, 1, 0.22); row.selected:Hide()
     row:SetScript("OnLeave", function(self) self.hover:Hide(); if GameTooltip then GameTooltip:Hide() end end)
-    -- a click selects the row (preview + the switch button); switching needs the button and its confirm dialog
+    -- a click selects the row (preview); the party changes only in the companion box at an innkeeper
     row:SetScript("OnClick", function(self) if self.entry then Panel.SelectRow(self.entry.npc, self.entry.uid) end end)
     return row
 end
@@ -943,7 +943,9 @@ local function fillCollectionRow(row, entry)
     row.health:SetHealth(health)
     local fainted = health and health.state == "fainted"
     local color = (entry.caught > 0 and not fainted) and (RARITY_COLOR[entry.cls] or "ffffff") or "777777"
-    addon.UI.Widgets.FitText(row.name, (fainted and (addon.Model.FAINTED_BADGE .. " ") or "") .. "|cff" .. color .. entry.name .. "|r", 0.85)
+    local boxed = Panel.state.section == "caught" and entry.uid ~= nil and not entry.active
+    addon.UI.Widgets.FitText(row.name, (boxed and (addon.Model.BOX_BADGE .. " ") or "") .. (fainted and (addon.Model.FAINTED_BADGE .. " ") or "")
+        .. "|cff" .. color .. entry.name .. "|r", 0.85)
     if Panel.state.section == "seen" then   -- how often seen, then the level
         row.info:SetText(inlineIcon("seen", 11) .. "|cff88bbff" .. entry.history.seen .. "|r |cffaaaaaa" .. entry.lvl .. "|r")
     else   -- duel level (strength in a fight), then the TLevel (NPC level + rarity + hearts)
@@ -965,88 +967,6 @@ function Panel.SelectSection(section)
     Panel.Refresh()
 end
 
--- Activate / Rest: the selected roster companion's toggle (Activate is refused at MAXIMUM_ACTIVE: the button greys
--- out and says why). Release: any roster companion is selected.
-local function refreshSwitchButton()
-    if not widgets.switchButton then return end
-    local companion = Panel.state.section == "caught" and AzeCaught.Companion(Panel.state.selectedUid) or nil
-    local active = companion ~= nil and AzeCaught.IsActive(companion.uid)
-    local full = #AzeCaught.ActiveList() >= AzeCaught.MAXIMUM_ACTIVE
-    widgets.switchButton:SetLabel(active and Text["Rest"] or Text["Activate"])
-    widgets.switchButton:SetEnabled(companion ~= nil and (active or not full))
-    widgets.switchButton.refusal = (companion ~= nil and not active and full) and activateRefusalText("full") or nil
-    widgets.releaseButton:SetEnabled(companion ~= nil)
-    Panel.RefreshRosterRename(companion)
-end
-
--- The Activate / Rest button's tooltip: what it does, how many are active, and why it is greyed out.
----@param button table
-function Panel.SwitchTooltip(button)
-    if not GameTooltip then return end
-    local companion = AzeCaught.Companion(Panel.state.selectedUid)
-    if not companion then return end
-    local active = AzeCaught.IsActive(companion.uid)
-    GameTooltip:SetOwner(button, "ANCHOR_TOP")
-    GameTooltip:SetText(active and Text["Rest"] or Text["Activate"], 1, 0.82, 0)
-    GameTooltip:AddLine(active and Text["It rests: its needs wait until it is active again."]
-        or Text["It lives with your other active companions: needs, care and training of its own."], 1, 1, 1, true)
-    GameTooltip:AddLine(Format(Text["{n} of {max} active"], { n = #AzeCaught.ActiveList(), max = AzeCaught.MAXIMUM_ACTIVE }), 0.7, 0.7, 0.7)
-    if button.refusal then GameTooltip:AddLine(button.refusal, 1, 0.4, 0.4, true) end
-    GameTooltip:Show()
-end
-
------------------------------------------------------------------- collection: naming the selected companion (once)
-
--- The Rename button shows for a selected roster companion without a nickname. While editing, the box with the tick
--- and the cross stands in its place; it closes when the selection moves to another companion.
----@param companion CompanionState|nil the selected roster companion
-function Panel.RefreshRosterRename(companion)
-    local editor, button = widgets.renameEditor, widgets.renameRowButton
-    if not editor then return end
-    if editor:IsShown() and (not companion or companion.uid ~= editor.uid or not AzeCaught.CanRename(companion)) then
-        editor.uid = nil
-        editor:Hide()
-    end
-    button:SetShown(not editor:IsShown() and AzeCaught.CanRename(companion))
-end
-
-function Panel.StartRosterRename()
-    local companion = AzeCaught.Companion(Panel.state.selectedUid)
-    if not AzeCaught.CanRename(companion) then return end
-    local editor, box = widgets.renameEditor, widgets.renameRowBox
-    editor.uid = companion.uid
-    box:SetText("")
-    widgets.renameRowButton:Hide()
-    widgets.collectionStatus:SetText("")
-    editor:Show(); box:SetFocus()
-end
-
--- The tick (or Enter): names the companion; a refusal stays in the box with its reason under the list.
-function Panel.ConfirmRosterRename()
-    local editor, box = widgets.renameEditor, widgets.renameRowBox
-    local uid = editor.uid
-    if not uid then return end
-    local ok, refusal = addon.Catcher.Rename(uid, box:GetText() or "")
-    if not ok then
-        widgets.collectionStatus:SetText("|cffff6060" .. (refusal or "") .. "|r")
-        box:SetFocus()
-        return
-    end
-    editor.uid = nil
-    box:ClearFocus(); editor:Hide()
-    widgets.collectionStatus:SetText("")
-    Panel.Refresh()
-end
-
--- The cross (or Escape): back to the button, nothing changes.
-function Panel.CancelRosterRename()
-    local editor = widgets.renameEditor
-    editor.uid = nil
-    widgets.renameRowBox:ClearFocus(); editor:Hide()
-    widgets.collectionStatus:SetText("")
-    Panel.RefreshRosterRename(AzeCaught.Companion(Panel.state.selectedUid))
-end
-
 ---@param npcID integer
 ---@param uid? string the roster companion (caught section)
 function Panel.SelectRow(npcID, uid)
@@ -1056,77 +976,6 @@ function Panel.SelectRow(npcID, uid)
     widgets.collectionStatus:SetText(refused and Text["Only caught NPCs can be your companion."] or "")
     if widgets.collectionList then widgets.collectionList:Refresh() end
     Panel.RefreshPreview()
-    refreshSwitchButton()
-end
-
--- The Activate / Rest button: a resting companion becomes active at once (nothing is lost); an active one rests, after
--- asking first when that stops its running training.
-function Panel.RequestSwitch()
-    local companion = AzeCaught.Companion(Panel.state.selectedUid)
-    if not companion then return end
-    if not AzeCaught.IsActive(companion.uid) then Panel.SelectCompanion(companion.uid) return end
-    if not addon.Arena.TrainingOf(companion.uid) then Panel.RestCompanion(companion.uid) return end
-    widgets.confirmText:SetText(Format(Text["Let {name} rest? Its needs wait until it is active again."],
-        { name = addon.Utility.Escape(AzeCaught.ShownName(companion)) })
-        .. "\n|cffff8040" .. Text["The running training is cancelled (no refund)."] .. "|r")
-    Panel.state.confirmUid, Panel.state.confirmMode = companion.uid, "rest"
-    widgets.confirmDialog:Show()
-    AzeCaught.Journal("DEBUG", "ui.switch", "the rest dialog was opened", { uid = companion.uid })
-end
-
--- The release button: asks first, then the companion is gone for good.
-function Panel.RequestRelease()
-    local companion = AzeCaught.Companion(Panel.state.selectedUid)
-    if not companion then return end
-    widgets.confirmText:SetText(Format(Text["Release {name} for good? Its arena progress is lost."], { name = addon.Utility.Escape(AzeCaught.ShownName(companion)) }))
-    Panel.state.confirmUid, Panel.state.confirmMode = companion.uid, "release"
-    widgets.confirmDialog:Show()
-end
-
-function Panel.ConfirmSwitch()
-    local uid, mode = Panel.state.confirmUid, Panel.state.confirmMode
-    widgets.confirmDialog:Hide()
-    Panel.state.confirmUid, Panel.state.confirmMode = nil, nil
-    AzeCaught.Journal("DEBUG", "ui.switch", "the dialog was confirmed", { uid = uid, mode = mode })
-    if not uid then return end
-    if mode == "release" then
-        if AzeCaught.Release(uid) then
-            Panel.state.selectedUid = nil
-            addon.Catcher.PublishSoon(true)
-            addon.Events.Fire("CAUGHT_CHANGED")
-        end
-    elseif mode == "rest" then
-        Panel.RestCompanion(uid)
-    else
-        Panel.SelectCompanion(uid)
-    end
-end
-
-function Panel.CancelSwitch()
-    widgets.confirmDialog:Hide()
-    AzeCaught.Journal("DEBUG", "ui.switch", "the dialog was cancelled", { uid = Panel.state.confirmUid })
-    Panel.state.confirmUid, Panel.state.confirmMode = nil, nil
-end
-
----@param panel table
-local function buildConfirmDialog(panel)
-    local Widgets = addon.UI.Widgets
-    local dialog = CreateFrame("Frame", nil, panel)
-    dialog:SetAllPoints(); dialog:SetFrameLevel(panel:GetFrameLevel() + 40); dialog:EnableMouse(true); dialog:Hide()
-    local dim = dialog:CreateTexture(nil, "BACKGROUND"); dim:SetAllPoints(); dim:SetColorTexture(0, 0, 0, 0.6)
-    local box = CreateFrame("Frame", nil, dialog)
-    box:SetSize(260, 110); box:SetPoint("CENTER", 0, 10)
-    local plate = box:CreateTexture(nil, "BORDER"); plate:SetAllPoints(); plate:SetColorTexture(0.08, 0.08, 0.1, 0.96)
-    local line = box:CreateTexture(nil, "ARTWORK"); line:SetHeight(2); line:SetPoint("TOPLEFT"); line:SetPoint("TOPRIGHT")
-    line:SetColorTexture(1, 0.82, 0.2, 0.8)
-    widgets.confirmText = Widgets.CreateFontString(box, "GameFontHighlight", "CENTER")
-    widgets.confirmText:SetPoint("TOP", 0, -14); widgets.confirmText:SetWidth(240)
-    -- tick / X (the word is in the tooltip)
-    local yes = Widgets.CreateIconButton(box, "accept", 28, Text["Yes"], function() Panel.ConfirmSwitch() end)
-    yes:SetPoint("BOTTOMRIGHT", box, "BOTTOM", -8, 12)
-    local no = Widgets.CreateIconButton(box, "decline", 28, Text["No"], function() Panel.CancelSwitch() end)
-    no:SetPoint("BOTTOMLEFT", box, "BOTTOM", 8, 12)
-    widgets.confirmDialog = dialog
 end
 
 -- the collection's sections (caught companions, every NPC seen, the NPCs I dueled) and their switch buttons' width;
@@ -1490,51 +1339,22 @@ local function buildCollectionView(panel)
     widgets.previewText = Widgets.CreateFontString(panel, "GameFontHighlightSmall", "CENTER")
     widgets.previewText:SetPoint("TOP", preview, "BOTTOM", 0, -4); widgets.previewText:SetWidth(104)
     widgets.historyBadges = Panel.BuildHistoryBadges(panel, preview)
-    -- the button column: Rename (only for a selected companion without a nickname), Make companion, Release. Each has
-    -- its own slot, so nothing moves when Rename is hidden. While naming, a box with tick and cross takes the Rename
-    -- slot and reaches left under the list.
-    widgets.renameRowButton = Widgets.CreateButton(panel, Text["Rename"], 104, 18, function() Panel.StartRosterRename() end)
-    widgets.renameRowButton:SetPoint("TOPRIGHT", -2, -258)
-    widgets.renameRowButton:Hide()
-    widgets.switchButton = Widgets.CreateButton(panel, Text["Activate"], 104, 22, function() Panel.RequestSwitch() end)
-    widgets.switchButton:HookScript("OnEnter", function(self) Panel.SwitchTooltip(self) end)
-    widgets.switchButton:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-    widgets.switchButton:SetPoint("TOP", widgets.renameRowButton, "BOTTOM", 0, -3)
-    widgets.switchButton:SetEnabled(false)
-    widgets.releaseButton = Widgets.CreateButton(panel, Text["Release"], 104, 18, function() Panel.RequestRelease() end)
-    widgets.releaseButton:SetPoint("TOP", widgets.switchButton, "BOTTOM", 0, -3)
-    widgets.releaseButton:SetEnabled(false)
-    -- the Duels section's button in the switch button's slot: the selected NPC on the world map, with a map pin
+    -- the Duels section's buttons under the preview: the selected NPC on the world map, with a map pin
     widgets.mapButton = Widgets.CreateButton(panel, Text["Show on map"], 104, 22, function() Panel.ShowSelectedOnMap() end)
-    widgets.mapButton:SetPoint("TOPRIGHT", widgets.switchButton, "TOPRIGHT", 0, 0)
+    widgets.mapButton:SetPoint("TOPRIGHT", -2, -279)
     widgets.mapButton:SetEnabled(false)
     widgets.mapButton:Hide()
-    -- below it, in the Release slot: both teams of the last duel against the selected NPC
+    -- below it: both teams of the last duel against the selected NPC
     widgets.teamsButton = Widgets.CreateButton(panel, Text["Duel teams"], 104, 18, function() Panel.ShowSelectedTeams() end)
-    widgets.teamsButton:SetPoint("TOPRIGHT", widgets.releaseButton, "TOPRIGHT", 0, 0)
+    widgets.teamsButton:SetPoint("TOPRIGHT", -2, -304)
     widgets.teamsButton:SetEnabled(false)
     widgets.teamsButton:Hide()
-    local editor = CreateFrame("Frame", nil, panel)
-    editor:SetSize(190, 18); editor:SetPoint("TOPRIGHT", widgets.renameRowButton, "TOPRIGHT", 0, 0)
-    local no = Widgets.CreateIconButton(editor, "decline", 18, Text["Cancel"], function() Panel.CancelRosterRename() end)
-    no:SetPoint("RIGHT", 0, 0)
-    local yes = Widgets.CreateIconButton(editor, "accept", 18, Text["Save the nickname (once)"], function() Panel.ConfirmRosterRename() end)
-    yes:SetPoint("RIGHT", no, "LEFT", -3, 0)
-    local box = Widgets.CreateEditBox(editor, 148)
-    box:SetPoint("RIGHT", yes, "LEFT", -3, 0); box:SetJustifyH("LEFT"); box:SetAutoFocus(false)
-    if box.SetMaxLetters then box:SetMaxLetters(AzeCaught.MAXIMUM_NICK_CHARACTERS) end
-    box:SetScript("OnEnterPressed", function() Panel.ConfirmRosterRename() end)
-    box:SetScript("OnEscapePressed", function() Panel.CancelRosterRename() end)
-    box:SetScript("OnHide", function(self) self:ClearFocus() end)
-    editor:Hide()
-    widgets.renameEditor, widgets.renameRowBox = editor, box
     widgets.collectionStatus = Widgets.CreateFontString(panel, "GameFontHighlightSmall", "CENTER")
     widgets.collectionStatus:SetPoint("TOP", 0, -328); widgets.collectionStatus:SetWidth(290)
     local hint = Widgets.CreateFontString(panel, "GameFontDisableSmall", "CENTER")
     hint:SetPoint("TOP", 0, -342); hint:SetWidth(290)
-    hint:SetText(Format(Text["Every catch is its own companion: select one, then Activate. Up to {max} are active at once; resting ones wait with frozen needs."],
+    hint:SetText(Format(Text["Up to {max} companions travel in your party; the others wait frozen in the box. Swap and release them at an innkeeper."],
         { max = AzeCaught.MAXIMUM_ACTIVE }))
-    buildConfirmDialog(panel)
     buildTeamsDialog(panel)
     buildShelf(panel)
 end
@@ -2138,18 +1958,15 @@ function Panel.RefreshView()
         sections.duels = addon.NpcDuels.Fought(addon.CreatureLibrary.clientLocale)
         for _, row in ipairs(sections.duels) do row.duelRow = true end
         widgets.sectionButtons.duels:SetLabel(Format(Text["Duels {n}"], { n = #sections.duels }))
-        -- each section shows only its own actions: Caught the companion buttons (Rename, Activate / Rest, Release),
-        -- Duels "Show on map", Seen none
+        -- only the Duels section has actions here ("Show on map", the last teams); Caught is read-only (the box at an
+        -- innkeeper changes the party), Seen too
         local section = Panel.state.section
-        widgets.switchButton:SetShown(section == "caught"); widgets.releaseButton:SetShown(section == "caught")
         widgets.mapButton:SetShown(section == "duels"); widgets.teamsButton:SetShown(section == "duels")
         if section ~= "duels" then widgets.teamsDialog:Hide() end
-        if section ~= "caught" then widgets.renameRowButton:Hide() end
         local rows = sections[Panel.state.section] or sections.caught
         widgets.collectionList:SetData(rows)
         if not Panel.state.previewNpc and rows[1] then Panel.state.previewNpc, Panel.state.previewUid = rows[1].npc, rows[1].uid end
         Panel.RefreshPreview()
-        refreshSwitchButton()
         Panel.RefreshShelf()
     end
 end

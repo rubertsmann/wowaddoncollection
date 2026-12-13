@@ -14,6 +14,7 @@ local Text, Format = addon.Text, addon.Locale.Format
 ---@return string
 function NpcDuelButton.RefusalText(reason)
     if reason == "companion" then return Text["Catch a companion first."] end
+    if reason == "noparty" then return Text["Your party is empty: take companions out of the box at an innkeeper."] end
     if reason == "combat" then return Text["Not in combat."] end
     if reason == "busy" then return Text["A duel or a game is running."] end
     if reason == "team" then return Text["No creatures for a team in this version."] end
@@ -38,7 +39,7 @@ function NpcDuelButton.Facts()
     return { npc = target.npc, shown = addon.Duels.Settings().npcIcon, hostile = target.hostile, dead = target.dead,
         inInstance = instance ~= nil and instance ~= "none", duelOpen = addon.Duels.Busy(), meInCombat = meInCombat,
         targetInCombat = target.inCombat, inRange = target.inRange, fighters = #addon.Duels.MyFighters(),
-        ready = addon.Wounds.Summary(addon.AzeCaught.Roster()).ready,
+        boxed = #addon.AzeCaught.Boxed(), ready = addon.Wounds.Summary(addon.AzeCaught.Party()).ready,
         busy = addon.Duels.Occupied(), poolEmpty = #addon.CreatureLibrary.Pool() == 0 }
 end
 

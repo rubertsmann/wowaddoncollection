@@ -200,11 +200,11 @@ local state = AbilitiesView.state
 local widgets = {}
 AbilitiesView.widgets = widgets
 
--- The companion shown: the remembered one if still in the roster, else the first (the active one).
+-- The companion shown: the remembered one if still in the party, else the first.
 ---@return table|nil companion
----@return table[] roster
+---@return table[] roster the party
 function AbilitiesView.Shown()
-    local roster = addon.AzeCaught.Roster()
+    local roster = addon.AzeCaught.Party()
     for _, companion in ipairs(roster) do
         if companion.uid == state.uid then return companion, roster end
     end

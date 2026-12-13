@@ -33,11 +33,11 @@ function BookShopView.RefusalText(reason)
     return Text["This item is not sold."]
 end
 
--- Whether none of my companions may learn `ability` (its row warns, the offer stays).
+-- Whether none of my party may learn `ability` (its row warns, the offer stays).
 ---@param ability DuelAbility
 ---@return boolean
 function BookShopView.NoneFits(ability)
-    for _, companion in ipairs(addon.AzeCaught.Roster()) do
+    for _, companion in ipairs(addon.AzeCaught.Party()) do
         if addon.DuelAbilities.CanLearn(ability.id, addon.DuelAbilities.TypeOf(companion)) then return false end
     end
     return true

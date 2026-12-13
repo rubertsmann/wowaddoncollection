@@ -196,11 +196,11 @@ end
 -- Why I cannot duel `npc` now, or nil: "npc" (not an NPC), "companion" (no companion fights), "busy" (a duel, a pick
 -- or a game run), "combat", "team" (no library creature for its team).
 ---@param npc DialogNpc|nil
----@param context { fighters: integer, ready?: integer, busy: boolean, combat: boolean }
+---@param context { fighters: integer, boxed?: integer, ready?: integer, busy: boolean, combat: boolean }
 ---@return string|nil
 function NpcDuels.Refusal(npc, context)
     if not npc then return "npc" end
-    if (context.fighters or 0) < 1 then return "companion" end
+    if (context.fighters or 0) < 1 then return (context.boxed or 0) > 0 and "noparty" or "companion" end
     if context.ready and context.ready < 1 then return "fainted" end
     if context.combat then return "combat" end
     if context.busy then return "busy" end
@@ -218,7 +218,8 @@ end
 ---@field meInCombat? boolean
 ---@field targetInCombat? boolean
 ---@field inRange? boolean nil when unknown (not read in combat)
----@field fighters? integer my companions that can fight
+---@field fighters? integer my party companions that can fight
+---@field boxed? integer my companions in the box
 ---@field ready? integer of them, the ones not fainted (nil: all)
 ---@field busy? boolean a duel or a game is running
 ---@field poolEmpty? boolean no creatures for a team in this version
@@ -237,7 +238,7 @@ function NpcDuels.CanChallenge(facts)
     if facts.duelOpen then return "hidden", "open" end
     if facts.meInCombat or facts.targetInCombat then return "grey", "combat" end
     if not facts.inRange then return "grey", "range" end
-    if (facts.fighters or 0) < 1 then return "grey", "companion" end
+    if (facts.fighters or 0) < 1 then return "grey", (facts.boxed or 0) > 0 and "noparty" or "companion" end
     if facts.ready and facts.ready < 1 then return "grey", "fainted" end
     if facts.busy then return "grey", "busy" end
     if facts.poolEmpty then return "grey", "team" end

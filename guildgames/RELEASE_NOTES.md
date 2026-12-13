@@ -1,3 +1,28 @@
+# GuildGames 1.11.0
+
+New: **party of six and the companion box**. You now carry up to 6 companions; every other catch waits in the
+companion box. Open it at an innkeeper from the new second tab: drag and drop the round portraits to add, swap,
+reorder and store companions, or drop one on the gate in the middle (or right-click > Release) to let it go. Boxed
+companions are frozen and need no care. A new catch joins your party while there is room, otherwise it goes to the
+box. Companions that were resting before this update are now in the box.
+
+Duels no longer ask you to pick a team: your whole party fights, in party order.
+
+The innkeeper's healing now also fills water, food, petting and energy to full for your party.
+
+The spellbook shop now offers 10 books every day, with every rarity every day: 5 common, 2 rare, 2 epic and 1
+legendary. About one day a week a dungeon boss's book takes the second epic slot.
+
+Duel balance: the basic Attack and Block are weaker, so learned abilities pay off more. Attack hits for less, and
+Block now stops half of the next hit instead of three quarters. Learned abilities are unchanged. Duels may last longer
+before they end in a draw.
+
+Hovering any companion now shows its full info: the levels one under the other, its abilities and its needs as one
+row of icons with minutes. The duel level now shows on the round portraits in the box. The Collection's caught list
+only shows your companions now; managing them happens in the box.
+
+Companion duels between two players need both on 1.11.0 (the moves changed); everything else works across versions.
+
 # GuildGames 1.10.0
 
 New: **dungeon browser**. In AZEcaught's collection, the small dragon-head button after "Duels" opens a full-screen

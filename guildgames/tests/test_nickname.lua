@@ -194,6 +194,7 @@ return {
         local a = catch(addon, 100, 1)   -- active (first catch)
         local b = catch(addon, 200, 2)
         local c = catch(addon, 300, 3)
+        assert(AzeCaught.MoveToBox(b.uid, NOW)); assert(AzeCaught.MoveToBox(c.uid, NOW))
         AzeCaught.SetNickname(c.uid, "aardvark")
         local roster = AzeCaught.Roster()
         harness.equal(roster[1].uid, a.uid)

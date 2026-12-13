@@ -1,10 +1,11 @@
 local addonName, addon = ...
 
--- The team pick of a companion duel: when my seat is asked to pick, the team dialog (UI/TeamDialog.lua, duel mode)
--- opens in its own window in the middle of the screen. Every change of my picks sends my count, Confirm sends the team
--- and locks the slots until the opponent's team is in; the window closes when the fight starts or the duel ends.
--- Cancel, Escape or closing the window ends the duel without a winner. When I play both sides (the dev build's "both")
--- side A picks first, then the same window asks for side B.
+-- The team of a companion duel. When my seat is asked to pick, my party fights as it is: its companions in party order
+-- (in an NPC duel without the fainted ones) are sent at once, my count first, then the team, as the pick window would.
+-- No window opens. Only the dev build's chat duels keep the pick: when I play both sides ("both") or the loop over the
+-- in-memory channel runs, the team dialog (UI/TeamDialog.lua, duel mode) opens in its own window (both: side A picks
+-- first, then side B) and the chat command can pick; Confirm sends the team, Cancel, Escape or closing the window ends
+-- the duel without a winner.
 ---@class DuelPickModule
 local DuelPick = {}
 addon.DuelPick = DuelPick
@@ -82,6 +83,73 @@ function DuelPick.OnHostHidden()
     DuelPick.Cancel()
 end
 
+-- Sends `uids` as the team of `side`: refused "fainted" (an NPC duel) or by Duel.Team. Returns the submit's result.
+---@param session DuelSessionObject
+---@param side "a"|"b"
+---@param uids string[]
+---@return any
+---@return string|nil reason
+function DuelPick.Confirm(session, side, uids)
+    if session.npc then
+        for _, uid in ipairs(uids) do
+            if addon.Wounds.IsFainted(addon.AzeCaught.Companion(uid)) then return nil, "fainted" end
+        end
+    end
+    local team, reason = addon.Duel.Team(uids)
+    if not team then return nil, reason end
+    session.myUids = session.myUids or {}   -- local only: who of mine fought (NPC duel rewards, wounds)
+    session.myUids[side] = uids
+    if session.npc then   -- local only: wounded companions start an NPC duel below full health
+        session.startHealth = session.startHealth or {}
+        session.startHealth[side] = addon.Wounds.StartShares(uids)
+    end
+    return submit(session, side, { k = "team", f = team })
+end
+
+-- My team without a pick: the party in party order, at most the duel's team limit; an NPC duel leaves fainted ones out.
+---@param session DuelSessionObject
+---@return string[] uids
+function DuelPick.PartyTeam(session)
+    local uids = {}
+    for _, companion in ipairs(addon.AzeCaught.Party()) do
+        if #uids >= addon.Duel.TEAM_LIMIT then break end
+        if not (session.npc and addon.Wounds.IsFainted(companion)) and addon.Arena.Fighter(companion) then
+            uids[#uids + 1] = companion.uid
+        end
+    end
+    return uids
+end
+
+-- Sends my party as the team of `side` at once (count, then team). Without one that can fight, or when the team is
+-- refused, the duel ends without a winner. True when the team went out.
+---@param session DuelSessionObject
+---@param side "a"|"b"
+---@return boolean
+function DuelPick.SendParty(session, side)
+    local uids = DuelPick.PartyTeam(session)
+    local sent, reason
+    if #uids > 0 then
+        submit(session, side, { k = "count", c = #uids })
+        sent, reason = DuelPick.Confirm(session, side, uids)
+    else
+        reason = #addon.AzeCaught.Party() == 0 and "noparty" or "fainted"
+    end
+    addon.Log.Information("duel.pick", "my party was sent as the duel team", { id = session.id, side = side, count = #uids,
+        sent = sent and true or false, reason = reason })
+    if sent then
+        local other = OTHER[side]
+        if session.phase == "picking" and not session.teams[other] then
+            addon.Print(Format(Text["Your party is ready: waiting for {name} to pick a team."], { name = DuelPick.OpponentName(session, side) }))
+        end
+        return true
+    end
+    if reason == "noparty" then addon.Print(Text["Your party is empty: take companions out of the box at an innkeeper."])
+    elseif reason == "fainted" then addon.Print(Text["A fainted companion cannot fight: heal it at an innkeeper."])
+    else addon.Print(addon.ArenaView.RefusalText(reason)) end
+    if session == Duels.session then Duels.End("abort") end
+    return false
+end
+
 -- Opens the pick of `side` in `session`.
 ---@param session DuelSessionObject
 ---@param side "a"|"b"
@@ -109,22 +177,7 @@ function DuelPick.Open(session, side)
         onPicks = function(picks)
             if session.phase == "picking" and not session.teams[side] then submit(session, side, { k = "count", c = #picks }) end
         end,
-        onConfirm = function(uids)
-            if session.npc then
-                for _, uid in ipairs(uids) do
-                    if addon.Wounds.IsFainted(addon.AzeCaught.Companion(uid)) then return nil, "fainted" end
-                end
-            end
-            local team, reason = addon.Duel.Team(uids)
-            if not team then return nil, reason end
-            session.myUids = session.myUids or {}   -- local only: who of mine fought (NPC duel rewards, wounds)
-            session.myUids[side] = uids
-            if session.npc then   -- local only: wounded companions start an NPC duel below full health
-                session.startHealth = session.startHealth or {}
-                session.startHealth[side] = addon.Wounds.StartShares(uids)
-            end
-            return submit(session, side, { k = "team", f = team })
-        end,
+        onConfirm = function(uids) return DuelPick.Confirm(session, side, uids) end,
         onCancel = function() DuelPick.Cancel() end,
     })
     if not opened then
@@ -155,11 +208,21 @@ function DuelPick.Update()
     addon.TeamDialog.Refresh()
 end
 
--- The "pick" prompt of my seat.
+-- Whether a dev chat duel runs (both sides mine, or the dev loop): it keeps the pick window.
+---@return boolean
+function DuelPick.DevPick()
+    return (Duels.mySides.a and Duels.mySides.b) or Duels.chatPick == true
+end
+
+-- The "pick" prompt of my seat: my party goes out at once; only a dev chat duel opens the pick window.
 ---@param session DuelSessionObject
 ---@param side "a"|"b"
 function DuelPick.OnPrompt(session, side)
     if session ~= Duels.session or not Duels.mySides[side] then return end
+    if not DuelPick.DevPick() then
+        DuelPick.SendParty(session, side)
+        return
+    end
     local current = DuelPick.current
     if current and current.session == session and current.side ~= side and not session.teams[current.side] then
         DuelPick.waiting[side] = true

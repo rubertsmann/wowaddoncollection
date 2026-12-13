@@ -759,11 +759,13 @@ local function recordCatch(npcID, chance, myName, now, result, map, display)
         { npc = npcID, name = entry.n, timesCaught = entry.caught, reward = result.reward, trap = result.trap,
           uid = result.uid, display = display, npcDisplay = entry.disp })
     if result.reward > 0 then addon.Wallet.Earn(myName, result.reward, "catch", now, entry.n) end
-    -- without an active companion the catch becomes it at once (also after one died or ran away), so the guild sees it without a trip to the collection
-    if not AzeCaught.Shown() and AzeCaught.Select(npcID, now) then
-        result.companion = true
-        AzeCaught.Journal("INFORMATION", "companion.auto", "the catch became the companion (none was active)",
-            { npc = npcID, name = entry.n })
+    -- the catch joins the party when it has room, else it waits in the box
+    local companion = result.uid and caughtState.roster[result.uid]
+    local place = companion and AzeCaught.Welcome(companion, now)
+    if place then
+        result.companion, result.boxed = place == "party" or nil, place == "box" or nil
+        AzeCaught.Journal("INFORMATION", "companion.auto", place == "party" and "the catch joined the party" or "the catch went into the box (party full)",
+            { npc = npcID, name = entry.n, uid = result.uid })
     end
 end
 
@@ -1705,6 +1707,214 @@ function AzeCaught.Release(uid)
     return true
 end
 
+------------------------------------------------------------------ the party and the box
+
+-- The party is the active list (at most MAXIMUM_ACTIVE, in party order); every other roster companion is in the box,
+-- frozen like a resting one. The box orders: newest first, level, rarity, creature type.
+AzeCaught.BOX_SORTS = { "new", "level", "rarity", "type" }
+
+---@alias BoxRefusal "readonly"|"unknown"|"full"|"slot"|"same"|"boxed"
+
+-- The party in party order (the active list).
+---@return CompanionState[]
+function AzeCaught.Party() return AzeCaught.ActiveList() end
+
+---@param uid any
+---@return boolean
+function AzeCaught.IsBoxed(uid)
+    return AzeCaught.Companion(uid) ~= nil and not AzeCaught.IsActive(uid)
+end
+
+-- The next box sort after `sort` (wraps around; an unknown one starts over).
+---@param sort any
+---@return string
+function AzeCaught.NextBoxSort(sort)
+    for index, key in ipairs(AzeCaught.BOX_SORTS) do
+        if key == sort then return AzeCaught.BOX_SORTS[index % #AzeCaught.BOX_SORTS + 1] end
+    end
+    return AzeCaught.BOX_SORTS[1]
+end
+
+---@param companion CompanionState
+---@return integer
+local function creatureTypeOf(companion)
+    local entry = AzeCaught.State().collection[companion.npc]
+    return tonumber(companion.ty) or tonumber(entry and entry.ty) or 99
+end
+
+---@param companion CompanionState
+---@return integer
+local function caughtAt(companion)
+    return tonumber(companion.info and companion.info.at) or 0
+end
+
+-- The companions in the box, sorted by `sort` (BOX_SORTS; unknown = "new"). Ties go by catch order, newest first,
+-- so the order is stable.
+---@param sort? string
+---@return CompanionState[]
+function AzeCaught.Boxed(sort)
+    AzeCaught.Reconcile()
+    local caught, list = AzeCaught.State(), {}
+    for uid, companion in pairs(caught.roster) do
+        if not AzeCaught.IsActive(uid) then list[#list + 1] = companion end
+    end
+    local function newer(left, right)
+        local leftAt, rightAt = caughtAt(left), caughtAt(right)
+        if leftAt ~= rightAt then return leftAt > rightAt end
+        return uidNumber(left.uid) > uidNumber(right.uid)
+    end
+    local function duelLevel(companion) return addon.Arena.DuelLevel(addon.Arena.Fighter(companion)) end
+    local keys = {
+        level = function(companion) return -duelLevel(companion) end,
+        rarity = function(companion) return -(AzeCaught.RARITY_BONUS[AzeCaught.Classification(companion.cls)] or 0) end,
+        type = creatureTypeOf,
+    }
+    local key = keys[sort]
+    table.sort(list, function(left, right)
+        if key then
+            local leftKey, rightKey = key(left), key(right)
+            if leftKey ~= rightKey then return leftKey < rightKey end
+            if sort ~= "level" then
+                local leftLevel, rightLevel = duelLevel(left), duelLevel(right)
+                if leftLevel ~= rightLevel then return leftLevel > rightLevel end
+            end
+        end
+        return newer(left, right)
+    end)
+    return list
+end
+
+-- Puts box companion `uid` into party place `slot` (1..MAXIMUM_ACTIVE). An occupied place swaps: the companion in it
+-- goes into the box (its training stops) and the new one takes its place; when it was shown, the new one is shown.
+-- A free place (any slot past the party's end) adds it at the end. A party companion is moved within the party
+-- instead (ReorderParty). Returns the companion, or nil and the refusal; third: a training stopped.
+---@param uid string
+---@param slot integer
+---@param now integer server time
+---@return CompanionState|nil
+---@return BoxRefusal|nil
+---@return boolean|nil trainingCancelled
+function AzeCaught.MoveToParty(uid, slot, now)
+    local caught = AzeCaught.State()
+    if addon.Store.db.readonly then return nil, "readonly" end
+    local companion = AzeCaught.Companion(uid)
+    if not companion then return nil, "unknown" end
+    slot = addon.Utility.SafeInteger(slot, 1, AzeCaught.MAXIMUM_ACTIVE)
+    if not slot then return nil, "slot" end
+    if AzeCaught.IsActive(uid) then
+        local moved, refusal = AzeCaught.ReorderParty(uid, slot)
+        return moved and companion or nil, refusal
+    end
+    local occupant = caught.activeIDs[slot]
+    if not occupant then
+        if #caught.activeIDs >= AzeCaught.MAXIMUM_ACTIVE then return nil, "full" end
+        local shown = caught.shownID
+        wakeFromRest(caught, companion, now)
+        caught.activeIDs[#caught.activeIDs + 1] = uid
+        caught.shownID = shown or uid
+        shownChanged()
+        AzeCaught.NotePeak(companion, now)
+        AzeCaught.Journal("INFORMATION", "box.party", "a companion joined the party from the box",
+            { uid = uid, npc = companion.npc, slot = #caught.activeIDs })
+        return companion
+    end
+    local leaving = caught.roster[occupant]
+    local trainingCancelled = goToRest(caught, leaving)
+    wakeFromRest(caught, companion, now)
+    caught.activeIDs[slot] = uid
+    if caught.shownID == occupant then caught.shownID = uid end
+    shownChanged()
+    AzeCaught.NotePeak(companion, now)
+    AzeCaught.Journal("INFORMATION", "box.swap", "a box companion swapped with a party companion",
+        { uid = uid, npc = companion.npc, out = occupant, outNpc = leaving.npc, slot = slot, trainingCancelled = trainingCancelled })
+    return companion, nil, trainingCancelled
+end
+
+-- Puts party companion `uid` into the box (its training stops). Returns true, or nil and the refusal; third: a
+-- training stopped.
+---@param uid string
+---@param now integer
+---@return boolean|nil
+---@return BoxRefusal|nil
+---@return boolean|nil trainingCancelled
+function AzeCaught.MoveToBox(uid, now)
+    if addon.Store.db.readonly then return nil, "readonly" end
+    if not AzeCaught.Companion(uid) then return nil, "unknown" end
+    if not AzeCaught.IsActive(uid) then return nil, "boxed" end
+    local ok, _, trainingCancelled = AzeCaught.Rest(uid, now)
+    if ok then AzeCaught.Journal("INFORMATION", "box.store", "a party companion went into the box", { uid = uid }) end
+    return ok, nil, trainingCancelled
+end
+
+-- Moves party companion `uid` to party place `slot` (a place past the end = the last place); the others close up.
+-- The party order is the carousel order and the duel order. Returns true, or nil and the refusal.
+---@param uid string
+---@param slot integer
+---@return boolean|nil
+---@return BoxRefusal|nil
+function AzeCaught.ReorderParty(uid, slot)
+    local caught = AzeCaught.State()
+    if addon.Store.db.readonly then return nil, "readonly" end
+    if not AzeCaught.IsActive(uid) then return nil, AzeCaught.Companion(uid) and "boxed" or "unknown" end
+    slot = addon.Utility.SafeInteger(slot, 1, AzeCaught.MAXIMUM_ACTIVE)
+    if not slot then return nil, "slot" end
+    slot = math.min(slot, #caught.activeIDs)
+    local from
+    for index, activeUid in ipairs(caught.activeIDs) do if activeUid == uid then from = index end end
+    if from == slot then return nil, "same" end
+    table.remove(caught.activeIDs, from)
+    table.insert(caught.activeIDs, slot, uid)
+    shownChanged()
+    AzeCaught.Journal("INFORMATION", "box.order", "the party order changed", { uid = uid, from = from, to = slot })
+    return true
+end
+
+-- A new companion (a catch, a restore code): it joins the party when there is room (the shown one stays shown, or it
+-- becomes shown when none is), else it stays in the box. Returns "party" or "box" (nil: read-only saved data).
+---@param companion CompanionState
+---@param now integer
+---@return "party"|"box"|nil
+function AzeCaught.Welcome(companion, now)
+    local caught = AzeCaught.State()
+    if addon.Store.db.readonly then return nil end
+    if AzeCaught.IsActive(companion.uid) then return "party" end
+    if #caught.activeIDs >= AzeCaught.MAXIMUM_ACTIVE then
+        if not companion.restAt then companion.restAt = caught.activeSeconds end
+        return "box"
+    end
+    AzeCaught.MoveToParty(companion.uid, #caught.activeIDs + 1, now)
+    return AzeCaught.IsActive(companion.uid) and "party" or "box"
+end
+
+-- Fills every need of party companion `companion` to 100 and wakes it (the innkeeper's rest). Free, no hearts or
+-- streaks; starving stops. Returns true when something changed.
+---@param companion CompanionState
+---@return boolean
+function AzeCaught.FillNeeds(companion)
+    if type(companion) ~= "table" or addon.Store.db.readonly then return false end
+    local changed = companion.asleep ~= nil or (companion.starve or 0) > 0
+    for _, need in ipairs(AzeCaught.NEEDS) do
+        if (companion[need] or 0) < 100 then changed = true end
+        companion[need] = 100
+        companion.zones = type(companion.zones) == "table" and companion.zones or {}
+        companion.zones[need] = AzeCaught.ZoneOf(companion, need)
+    end
+    companion.asleep, companion.starve = nil, 0
+    return changed
+end
+
+-- The first load with the box: once per character, a journal line with the party and box counts. Returns the counts
+-- the first time (for the one-time chat hint), nil after.
+---@return { party: integer, box: integer }|nil
+function AzeCaught.BoxIntroduction()
+    local caught = AzeCaught.State()
+    if caught.boxHintShown or addon.Store.db.readonly then return nil end
+    caught.boxHintShown = true
+    local counts = { party = #AzeCaught.Party(), box = #AzeCaught.Boxed() }
+    AzeCaught.Journal("INFORMATION", "box.intro", "the companion box was introduced: resting companions are in the box", counts)
+    return counts
+end
+
 -- The companion dies: it leaves the roster and the active list; the other active companions stay.
 ---@param companion CompanionState
 ---@param cause string
@@ -2344,7 +2554,8 @@ end
 
 ---@alias RestoreRefusal "readonly"|"used"|"code"|"rosterfull"
 
--- Adds the companion of a restore code to the roster (also its collection entry when that is gone) and makes it active.
+-- Adds the companion of a restore code to the roster (also its collection entry when that is gone); it joins the party
+-- when there is room, else the box.
 -- Works once per character (`caught.restoredAt`).
 ---@param code string
 ---@param now integer server time
@@ -2387,8 +2598,8 @@ function AzeCaught.Restore(code, now)
     entry.got = math.max(entry.got or 0, entry.caught)
     caught.restoredAt = now
     AzeCaught.Reconcile()
-    if not AzeCaught.IsActive(companion.uid) then AzeCaught.Select(companion.uid, now) end
     local description = AzeCaught.Describe(companion)
+    description.place = AzeCaught.Welcome(companion, now)
     description.code = code
     AzeCaught.Journal("INFORMATION", "companion.restore", "a companion was restored from a restore code", description)
     return companion

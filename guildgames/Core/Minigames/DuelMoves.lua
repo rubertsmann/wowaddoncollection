@@ -15,7 +15,7 @@ DuelMoves.STAGE_STEP = 0.25        -- each stage: +-25%
 DuelMoves.STAGE_FLOOR = 0.4        -- the lowest stage factor
 DuelMoves.RATIO_LIMITS = { 0.25, 4 }   -- attack/defense ratio clamp, so a huge stat gap cannot one-shot
 DuelMoves.ROLL = { 0.85, 1 }       -- damage roll range
-DuelMoves.BLOCK_SHARE = 0.25       -- a blocked hit deals this share
+DuelMoves.BLOCK_SHARE = 0.5        -- a blocked hit deals this share
 DuelMoves.STATS = { atk = true, def = true }
 DuelMoves.SLOTS = 4                -- a companion knows exactly this many moves
 DuelMoves.DOT_KINDS = { "burn", "poison", "bleed", "decay" }
@@ -342,7 +342,7 @@ end
 ------------------------------------------------------------------ base moves
 
 DuelMoves.Register({
-    id = "attack", order = 1, name = Text["Attack"], base = true, element = "physical", power = 40,
+    id = "attack", order = 1, name = Text["Attack"], base = true, element = "physical", power = 28,
     description = Text["A plain hit."],
     icon = "Interface\\Icons\\INV_Sword_04",
     resolve = function(context) context.Damage(context.entry.power) end,
@@ -350,7 +350,7 @@ DuelMoves.Register({
 
 DuelMoves.Register({
     id = "block", order = 2, name = Text["Block"], base = true, element = "physical", power = 0,
-    description = Text["The next hit before your next turn deals only a quarter. Not twice in a row."],
+    description = Text["The next hit before your next turn deals only half. Not twice in a row."],
     icon = "Interface\\Icons\\INV_Shield_06",
     usable = function(duelist) if duelist.lastMove == "block" then return nil, "repeat" end return true end,
     resolve = function(context) context.Block() end,

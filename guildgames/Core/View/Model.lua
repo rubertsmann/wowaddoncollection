@@ -555,7 +555,8 @@ function Model.BuildNpcInfo(npcID, entry)
         elseif need == "energy" then
             text = Format(Text["{sleep} every {awake}"], { sleep = Model.Duration(AzeCaught.SLEEP_DURATION), awake = Model.Duration(interval) })
         else text = Format(Text["every {time}"], { time = Model.Duration(interval) }) end
-        npcView.needs[#npcView.needs + 1] = { need = need, label = labels[need], text = text, trend = trend }
+        npcView.needs[#npcView.needs + 1] = { need = need, label = labels[need], text = text, trend = trend,
+            minutes = interval and math.floor(interval / 60 + 0.5) or nil }
     end
     npcView.thresholds = Format(Text["Needy below {ok}%, critical below {critical}%"], { ok = profile.ok, critical = profile.critical })
     for _, trait in ipairs(profile.traits) do npcView.traits[#npcView.traits + 1] = Model.TraitText(trait) end
@@ -756,6 +757,7 @@ end
 ---@field line string the tooltip line: "Health 64% · +25%/h"
 
 Model.FAINTED_BADGE = "|TInterface\\RaidFrame\\ReadyCheck-NotReady:12:12|t"   -- before a fainted companion's name
+Model.BOX_BADGE = "|TInterface\\Icons\\INV_Box_01:12:12:0:0:64:64:5:59:5:59|t"   -- before a companion in the box (Caught list)
 -- health is always green, whatever the share; only a fainted companion turns grey
 Model.HEALTH_COLOR = { good = { 0.3, 0.85, 0.3 }, fainted = { 0.5, 0.5, 0.5 } }
 
@@ -1642,4 +1644,116 @@ function Model.DungeonBrowserSummary(entries)
         summary.beaten, summary.caught, summary.total = summary.beaten + entry.beaten, summary.caught + entry.caught, summary.total + entry.total
     end
     return summary
+end
+
+------------------------------------------------------------------ the companion box
+
+Model.BOX_WIDTH = 520
+Model.BOX_HEIGHT = 500
+Model.BOX_PER_PAGE = 12        -- box companions on one page of the ring
+Model.BOX_SOCKET = 52          -- a party socket's portrait
+Model.BOX_PORTRAIT = 46        -- a box portrait on the ring
+Model.BOX_RADIUS = 140         -- the ring's radius
+Model.BOX_CENTER = 84          -- the centre disc: the box count, the release gate while dragging
+Model.BOX_ICON = 24            -- the header's icon buttons
+
+-- The companion box window for `boxCount` boxed companions on page `page`. Rects are { name, left, right, top, bottom,
+-- layer } from the window's top left (y down). Layer "back": the belt and the ring disc; "hud": every control, socket,
+-- portrait and text. `sockets[1..MAXIMUM_ACTIVE]` and `slots[1..n]` (this page's box portraits, in sort order from
+-- the top, clockwise) point into the rects; `first` is the index of the page's first boxed companion minus one.
+---@param boxCount integer
+---@param page? integer
+---@return table
+function Model.CompanionBoxLayout(boxCount, page)
+    boxCount = math.max(0, math.floor(tonumber(boxCount) or 0))
+    local width, height = Model.BOX_WIDTH, Model.BOX_HEIGHT
+    local pages = math.max(1, math.ceil(boxCount / Model.BOX_PER_PAGE))
+    page = math.max(1, math.min(pages, math.floor(tonumber(page) or 1)))
+    local rects, byName, sockets, slots = {}, {}, {}, {}
+    local function add(name, layer, left, top, right, bottom)
+        local rect = { name = name, layer = layer, left = left, top = top, right = right, bottom = bottom }
+        rects[#rects + 1], byName[name] = rect, rect
+        return rect
+    end
+    local icon = Model.BOX_ICON
+    add("close", "hud", width - 8 - icon, 8, width - 8, 8 + icon)
+    add("sort", "hud", width - 8 - 2 * icon - 6, 8, width - 14 - icon, 8 + icon)
+    add("title", "hud", 40, 12, width - 8 - 2 * icon - 14, 28)
+    add("icon", "hud", 12, 8, 12 + icon, 8 + icon)
+    add("belt", "back", 16, 40, width - 16, 112)
+    add("partyCount", "hud", 24, 66, 62, 84)
+    local socket = Model.BOX_SOCKET
+    for slot = 1, addon.AzeCaught.MAXIMUM_ACTIVE do
+        local left = 70 + (slot - 1) * 74
+        -- the portrait's ring reaches 2 pixels past its frame
+        sockets[slot] = add("socket" .. slot, "hud", left, 50, left + socket, 50 + socket)
+    end
+    local cx, cy, radius = width / 2, 298, Model.BOX_RADIUS
+    local discHalf = radius + Model.BOX_PORTRAIT / 2 + 7
+    add("ring", "back", cx - discHalf, cy - discHalf, cx + discHalf, cy + discHalf)
+    local centre = Model.BOX_CENTER / 2
+    add("centre", "hud", cx - centre, cy - centre, cx + centre, cy + centre)
+    local first = (page - 1) * Model.BOX_PER_PAGE
+    local size = Model.BOX_PORTRAIT
+    for slot = 1, math.min(Model.BOX_PER_PAGE, boxCount - first) do
+        local angle = 2 * math.pi * (slot - 1) / Model.BOX_PER_PAGE
+        local x, y = cx + radius * math.sin(angle), cy - radius * math.cos(angle)
+        slots[slot] = add("slot" .. slot, "hud", math.floor(x - size / 2), math.floor(y - size / 2), math.floor(x - size / 2) + size, math.floor(y - size / 2) + size)
+    end
+    if pages > 1 then
+        add("previous", "hud", 24, cy - 16, 56, cy + 16)
+        add("next", "hud", width - 56, cy - 16, width - 24, cy + 16)
+        add("page", "hud", cx - 40, height - 24, cx + 40, height - 8)
+    end
+    return { width = width, height = height, pages = pages, page = page, first = first, cx = cx, cy = cy, radius = radius,
+        rects = rects, byName = byName, sockets = sockets, slots = slots }
+end
+
+---@param rect table
+---@param x number
+---@param y number
+---@param margin? number
+---@return boolean
+local function inside(rect, x, y, margin)
+    margin = margin or 0
+    return rect ~= nil and x >= rect.left - margin and x <= rect.right + margin and y >= rect.top - margin and y <= rect.bottom + margin
+end
+
+-- Where a drag from `from` ("party" or "box") ends at `x`, `y` (window pixels from its top left, y down):
+-- { kind = "party", slot } (a socket), { kind = "release" } (the centre), { kind = "box" } (the ring, from the party
+-- only), or nil (nothing: it snaps back). A socket answers a few pixels around it, the centre is a circle.
+---@param layout table Model.CompanionBoxLayout
+---@param from "party"|"box"
+---@param x number
+---@param y number
+---@return { kind: "party"|"release"|"box", slot?: integer }|nil
+function Model.CompanionBoxDrop(layout, from, x, y)
+    x, y = tonumber(x), tonumber(y)
+    if not (x and y) then return nil end
+    for slot, rect in ipairs(layout.sockets) do
+        if inside(rect, x, y, 6) then return { kind = "party", slot = slot } end
+    end
+    local distance = math.sqrt((x - layout.cx) ^ 2 + (y - layout.cy) ^ 2)
+    if distance <= Model.BOX_CENTER / 2 + 4 then return { kind = "release" } end
+    if from == "party" and inside(layout.byName.ring, x, y) and distance <= layout.radius + Model.BOX_PORTRAIT / 2 + 8 then
+        return { kind = "box" }
+    end
+    return nil
+end
+
+-- What a drop does, for the hint under the cursor and the tests: "swap" (a box companion onto a party member),
+-- "join" (onto a free socket), "order" (a party member onto another socket), "store" (a party member into the box),
+-- "release", or nil (nothing happens). `partyCount` is the party's size.
+---@param from "party"|"box"
+---@param drop table|nil Model.CompanionBoxDrop
+---@param partyCount integer
+---@param fromSlot? integer the party place the drag started at
+---@return "swap"|"join"|"order"|"store"|"release"|nil
+function Model.CompanionBoxAction(from, drop, partyCount, fromSlot)
+    if not drop then return nil end
+    if drop.kind == "release" then return "release" end
+    if drop.kind == "box" then return from == "party" and "store" or nil end
+    if from == "box" then return drop.slot <= partyCount and "swap" or "join" end
+    if drop.slot == fromSlot or (drop.slot > partyCount and fromSlot == partyCount) then return nil end
+    return "order"
 end

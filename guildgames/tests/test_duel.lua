@@ -116,7 +116,7 @@ return {
             local state = Duel.New(team(1), team(1), "A-R#" .. seed)
             local result, events = apply(harness, Duel, state, state.side, MOVE.attack)
             local hit = find(events, "hit")
-            harness.truthy(hit.d >= 85 and hit.d <= 100, "damage " .. hit.d)
+            harness.truthy(hit.d >= 60 and hit.d <= 70, "damage " .. hit.d)
             local target = Duel.Active(result, state.side == "a" and "b" or "a")
             harness.equal(target.hp, target.mhp - hit.d)
         end
@@ -130,7 +130,7 @@ return {
         harness.truthy(damage >= 1 and damage == math.floor(damage), "damage " .. tostring(damage))
     end,
 
-    ["duel: block cuts the next hit to a quarter and ends at the blocker's next turn"] = function(harness)
+    ["duel: block cuts the next hit to half and ends at the blocker's next turn"] = function(harness)
         local Duel = harness.addon().Duel
         local state = Duel.New(team(1), team(1), "x")
         state = apply(harness, Duel, state, "a", MOVE.block)
@@ -138,7 +138,7 @@ return {
         local events
         state, events = apply(harness, Duel, state, "b", MOVE.attack)
         local hit = find(events, "hit")
-        harness.truthy(hit.blocked); harness.truthy(hit.d >= 22 and hit.d <= 25, "blocked damage " .. hit.d)
+        harness.truthy(hit.blocked); harness.truthy(hit.d >= 30 and hit.d <= 35, "blocked damage " .. hit.d)
         harness.equal(Duel.Active(state, "a").block, false, "a block absorbs one hit")
         -- an unused block ends when the blocker acts again
         state = Duel.New(team(1), team(1), "y")
@@ -175,7 +175,7 @@ return {
         -- +3 attack against +3 defense: the stages cancel out
         local _, events = apply(harness, Duel, state, "a", MOVE.attack)
         local damage = find(events, "hit").d
-        harness.truthy(damage >= 85 and damage <= 100, "damage " .. damage)
+        harness.truthy(damage >= 60 and damage <= 70, "damage " .. damage)
     end,
 
     ["duel: illegal actions are refused and leave the state unchanged"] = function(harness)
@@ -312,7 +312,7 @@ return {
         harness.equal(first.phase, "ended"); harness.equal(first.winner, second.winner)
     end,
 
-    ["duel: balance, equal duelists faint after 3 to 5 hits on average"] = function(harness)
+    ["duel: balance, equal duelists faint after 5.5 to 7.5 base Attacks on average (learned abilities hit harder)"] = function(harness)
         local Duel = harness.addon().Duel
         local hits, faints = 0, 0
         for seed = 1, 200 do
@@ -333,7 +333,7 @@ return {
         end
         local average = hits / faints
         if os.getenv("DUEL_BALANCE") then print("hits per faint " .. average) end
-        harness.truthy(average >= 3 and average <= 5, "hits per faint " .. average)
+        harness.truthy(average >= 5.5 and average <= 7.5, "hits per faint " .. average)
     end,
 
     -- battle items: the effects of the catalog's battle items, each a turn; three per side and fight

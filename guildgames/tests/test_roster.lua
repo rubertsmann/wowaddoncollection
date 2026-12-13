@@ -104,6 +104,7 @@ return {
         catch(addon, 4711, 2)
         catch(addon, 4711, 3)
         local roster = AzeCaught.Roster()
+        assert(AzeCaught.MoveToBox(roster[2].uid, NOW)); assert(AzeCaught.MoveToBox(roster[3].uid, NOW))
         local resting = roster[2]
         assert(AzeCaught.Release(resting.uid))
         harness.equal(AzeCaught.State().collection[4711].caught, 2)
@@ -198,8 +199,8 @@ return {
         harness.equal(select(2, AzeCaught.Restore("XXX1;6500;55;elite;19;5;0;89;83;89;100;40;1;0;10;1;0;0;Saur", NOW)), "code")
         harness.equal(select(2, AzeCaught.Restore("GGR1;6500;55;boss;19;5;0;89;83;89;100;40;1;0;10;1;0;0;Saur", NOW)), "code")
         local saur = assert(AzeCaught.Restore(code, NOW))
-        harness.truthy(AzeCaught.Active() == saur, "the restored companion is active")
-        harness.truthy(other.restAt ~= nil, "the other one rests")
+        harness.truthy(AzeCaught.IsActive(saur.uid), "the restored companion joins the party (it has room)")
+        harness.truthy(AzeCaught.Active() == other and other.restAt == nil, "the shown one stays shown and active")
         harness.equal(saur.hearts, 19); harness.equal(saur.fedStreak, 5); harness.equal(saur.hunger, 89)
         harness.equal(saur.n, "Tyrant Saur"); harness.equal(saur.lvl, 55)
         harness.equal(saur.ar.xp, 40); harness.equal(saur.ar.w, 1); harness.equal(saur.ar.tr.atk, 10); harness.equal(saur.ar.tr.def, 1)
@@ -209,7 +210,8 @@ return {
         harness.equal(select(2, AzeCaught.Restore(code, NOW)), "used", "once per character")
         local again = harness.load(harness.addon({ now = NOW }), { schema = 3, games = {}, me = ME,
             caught = addon.Utility.DeepCopy(AzeCaught.State()) })
-        harness.equal(again.caught.active.uid, saur.uid); harness.equal(again.caught.active.ar.tr.atk, 10)
+        harness.equal(again.caught.active.uid, other.uid); harness.equal(again.caught.roster[saur.uid].ar.tr.atk, 10)
+        harness.truthy(again.caught.activeIDs[2] == saur.uid, "the restored one stays in the party")
         harness.equal(again.caught.collection[6500].caught, 1)
         harness.equal(again.caught.restoredAt, NOW)
     end,

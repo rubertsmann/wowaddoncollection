@@ -88,6 +88,8 @@ local ICON_BUTTON = {
     nextpage = { texture = "Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up", color = { 0.9, 0.9, 0.9 } },
     -- the innkeeper's rest tab at its dialog
     rest = { texture = "Interface\\Icons\\Spell_Holy_Heal", color = { 0.3, 0.85, 0.3 }, crop = true },
+    -- the innkeeper's companion box tab, and the box's own buttons
+    box = { texture = "Interface\\Icons\\INV_Box_01", color = { 1, 0.82, 0.2 }, crop = true },
     -- the Collection's trophy shelf (boss trophies)
     trophy = { texture = addon.NpcDuels.TROPHY_ICON, color = { 1, 0.82, 0.2 }, crop = true },
     -- dev build tools: add a debug thing / make a timer run out / the fake arena events

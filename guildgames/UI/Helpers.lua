@@ -140,8 +140,8 @@ function UIHelpers.MakeRound(region, parent)
     end)
 end
 
--- The level lines of a fighter's tooltip (every hover over a fighter or companion): its duel level with what it means,
--- its arena level and its TLevel (older teams have none). Does not call Show.
+-- The level lines of a fighter's tooltip (every hover over a fighter or companion), one under the other: its duel
+-- level, its TLevel (older teams have none) and its arena level. Does not call Show.
 ---@param tooltip table
 ---@param fighter table|nil a fighter snapshot (Arena.Fighter or a peer's)
 ---@return integer lines added
@@ -149,11 +149,13 @@ function UIHelpers.AddLevelLines(tooltip, fighter)
     if type(fighter) ~= "table" then return 0 end
     local Text, Format = addon.Text, addon.Locale.Format
     tooltip:AddLine(Format(Text["DLvl {n}"], { n = addon.Arena.DuelLevel(fighter) }), 1, 0.82, 0.2)
-    tooltip:AddLine(Text["DLvl (duel level): strength in a fight, from attack and defense."], 0.7, 0.7, 0.7, true)
+    local count = 1
+    if fighter.tl then
+        tooltip:AddLine(Format(Text["TLevel {level}"], { level = fighter.tl }), 0.85, 0.85, 0.85)
+        count = count + 1
+    end
     tooltip:AddLine(Format(Text["Arena level {level}"], { level = fighter.al or 1 }), 0.85, 0.85, 0.85)
-    if not fighter.tl then return 3 end
-    tooltip:AddLine(Format(Text["TLevel {level}"], { level = fighter.tl }), 0.85, 0.85, 0.85)
-    return 4
+    return count + 1
 end
 
 ------------------------------------------------------------------ keyboard capture of a game area

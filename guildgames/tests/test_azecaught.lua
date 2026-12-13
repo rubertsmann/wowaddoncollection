@@ -719,8 +719,8 @@ return {
         harness.equal(Model.ShortAge(nil, NOW), nil)
     end,
 
-    -- a catch becomes the companion at once (only when none is active)
-    ["azecaught: a catch becomes the companion when none is active, never replaces one"] = function(harness)
+    -- a catch joins the party at once while it has room; the shown companion stays shown
+    ["azecaught: a catch joins the party, never replaces the shown one"] = function(harness)
         local addon = fresh(harness)
         local AzeCaught = addon.AzeCaught
         harness.equal(AzeCaught.Active(), nil)
@@ -734,8 +734,9 @@ return {
         assert(AzeCaught.Throw({ guid = other, health = 0.1, name = "Bear", level = 12 }, 10, 200, NOW))
         AzeCaught.forceNextCatch = true
         result = assert(AzeCaught.OnDeath(other, "Me-R", 201, NOW, constant(0)))
-        harness.truthy(result.caught and not result.companion, "an active companion stays")
-        harness.equal(AzeCaught.Active().npc, 4711)
+        harness.truthy(result.caught and result.companion and not result.boxed, "the party has room: it joins")
+        harness.equal(AzeCaught.Active().npc, 4711, "the shown companion stays shown")
+        harness.equal(#AzeCaught.Party(), 2)
         -- read-only saved data: caught, but nothing selected
         local readOnly = fresh(harness)
         readOnly.Store.db.readonly = true

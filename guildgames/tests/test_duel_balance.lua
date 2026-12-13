@@ -85,7 +85,7 @@ return {
             for index, other in ipairs(legendaries) do
                 for round = 1, (FULL and 4 or 2) do
                     local level = 60 + ((index * 41 + round * 13) % 300)
-                    local mine, theirs = { id, "attack", "block", "guard" }, { other, "attack", "block", "guard" }
+                    local mine, theirs = { id, "rake", "headbutt", "block" }, { other, "rake", "headbutt", "block" }   -- learned filler, as a real boss
                     local a, b = mine, theirs
                     if round % 2 == 0 then a, b = theirs, mine end
                     local state, counts = DuelBot.Simulate({ fighter(level), fighter(level) }, { fighter(level), fighter(level) },

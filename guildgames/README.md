@@ -102,20 +102,21 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
     of the 3 seconds (the health does not count); elite, rare, rare elite and boss NPCs subtract 5, 10, 15 and 25 points. A catch pays a reward into the money pool (whole AzeCoin): the riskier the catch, the more.
   - The collection has two sections: **Caught** (no limit; duplicates count) and **Seen** (every enemy you fought with
     its highest level and how often you met it, the 100 seen most recently). The preview and the hover panel show
-    the history: seen, killed, caught x/y, first and last seen. Select a caught one and press **Activate**.
+    the history: seen, killed, caught x/y, first and last seen. The Caught list is read-only: party rows are
+    highlighted in gold and box rows carry a box icon; the party is changed in the companion box at an innkeeper.
   - Hover the model to see everything known about the NPC. Its needs come from its stats: e.g. beasts are hungrier,
     undead and mechanical companions never get thirsty, rage users and rare NPCs get needy sooner.
   - Every catch is its own companion in your **roster** (Collection > Caught: one row per companion, its arena level
-    and NPC level). Up to **6 are active at the same time**: **Activate** adds one (greyed out at 6: rest one first),
-    **Rest** takes one out (it asks first only while that one trains: its training is cancelled). Every active one
+    and NPC level). You carry a **party of up to 6**; every other companion waits in the **companion box** (see below).
+    A new catch joins the party while it has room, else it goes into the box (the catch message says so). Every party member
     lives on its own: needs, hearts, streaks, XP, its own training and death. Resting companions are frozen: no
     needs, no death. The Companion view shows the active ones as a carousel: arrows beside the model and one dot per
     companion (gold = shown, red pulsing = needs care, a click shows it). Care, care items and training act on the
     companion shown or clicked; the games (arena, Companion Dash, Lane Runner, Survivor) use the shown one, and the
-    duel team pick starts with the active ones. The guild sees your strongest active companion (highest TLevel).
-    **Release** lets one go for good. Every companion can be given a nickname **once** (up to 24 characters): select it
-    in Collection > Caught and press **Rename** (above Activate), type the name and press the tick (the cross cancels). The same works
-    by clicking the active companion's name or with `/gg caught name <text>`. Once named, the Rename button is gone. Guild members see the nickname in the guild list and in fights, with
+    duels use the whole party. The guild sees your strongest active companion (highest TLevel).
+    Every companion can be given a nickname **once** (up to 24 characters): right-click it in the companion box and
+    choose **Rename**, type the name and press the tick (the cross cancels). The same works by clicking the shown
+    companion's name or with `/gg caught name <text>`. Guild members see the nickname in the guild list and in fights, with
     the species on hover. Hover over the name (or a roster row) to see where and when it was caught (companions caught
     before 0.12.0 have no record of it). In play time only, the active one needs water every hour, food every 2 hours,
     petting every 2 hours and 1 hour of sleep every 4 hours; the bars show the thresholds.
@@ -146,8 +147,8 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
     the replay in the Arena view (`/gg arena`), or on their own an hour after the fight.
 - **Companion duels:** target a guild member near you and click the crossed swords next to their name (both need
   the same GuildGames version, and both need a companion; not in a dungeon or in combat). They get a prompt (Accept /
-  Decline, 30 s). Each side then picks 1 to 6 different companions in fighting order (90 s; the other side's team stays
-  hidden, only how many they picked). The fight has its own window: the opponent's companion top right, yours from
+  Decline, 30 s). Each side's whole party fights, in party order, with no pick step (the other side's team stays
+  hidden, only how many there are). The fight has its own window: the opponent's companion top right, yours from
   behind bottom left, each with health, team dots and an icon row (block, attack and defense stages). On your turn
   (60 s, the ring turns red in the last 10 s): **Fight** opens your companion's four moves (first Attack, Block,
   Defense Up, Attack Up; a greyed one says why in its tooltip), **Switch** sends in another companion, **Items** uses a battle item (at most 3 per fight,
@@ -190,7 +191,14 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
 - **Innkeepers heal:** talk to an innkeeper (any one that can set your hearthstone) and a green rest tab shows on the
   right edge of its dialog; its tooltip counts your wounded and fainted companions. A click opens the dialogue window,
   where the innkeeper talks about your companions; "Please, tend to my companions." heals and revives all of them for
-  free, and each healed companion gets up in the portrait one after another (a click skips it). Not during a duel.
+  free and fills their water, food, petting and energy to 100 %, and each healed companion gets up in the portrait one
+  after another (a click skips it). Only the party is healed; the box is not touched. Not during a duel.
+- **Companion box:** the innkeeper's dialog has a second tab (box icon) that opens the companion box: your party as a
+  belt of six sockets on top, the box as a ring of 3D portraits below (pages, an icon sorts by newest / level / rarity
+  / type). Drag a box companion onto a socket to add it or swap it with the one there, drag party members to reorder
+  them or onto the ring to store them. Dropping on the gate in the ring's centre, or right-click > **Release**, lets a
+  companion go for good (it asks first). Moves are free. Boxed companions are frozen: no needs, no wounds, no training
+  (a training stops when its companion goes into the box). Not during a duel or in combat; it closes with the dialog.
   On the road, a Healing Draught or Smelling Salts from the Abilities view's Healing tab helps one companion.
 - **Creature library:** NPC teams come from a creature library shipped with the addon, built from real player data.
   When the addon's maintainer asks, your client sends the creatures you have met (npc id, level, look, creature type,
@@ -216,9 +224,9 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   it); a click on another dungeon switches, a click on the open one or on empty map closes it. Nothing there starts a
   fight or a catch: that stays inside the dungeon. The raids stand locked on the map ("not supported yet"). Opened
   inside a dungeon, it starts on that dungeon's ring. Escape, the close button or combat close it.
-- **Spellbook shop:** Shop > Spellbooks offers 8 books a day, the same for the whole guild (4 common, 2 rare, 2 epic;
-  on about one day in seven legendaries instead of the epics, marked with a gold star on the Shop tab until you open
-  it). Prices 100 / 300 / 800 / 2000 AzeCoin; each offer once per character per day. New books at 00:00 UTC (the
+- **Spellbook shop:** Shop > Spellbooks offers 10 books a day, the same for the whole guild: every rarity every
+  day (5 common, 2 rare, 2 epic, 1 legendary); on about one day in seven a dungeon boss's book takes the second epic
+  slot, marked with a gold star on the Shop tab until you open it). Prices 100 / 300 / 800 / 2000 AzeCoin; each offer once per character per day. New books at 00:00 UTC (the
   clock shows when); a row with a warning sign is a book none of your companions can learn yet.
 - **Challenges (world events):** every week (Monday 00:00 UTC) brings 4 tasks out in the world and one timed run, the
   same for every member. Tasks count kills of enemies that fought you (some only beasts, undead, spiders or scorpids,

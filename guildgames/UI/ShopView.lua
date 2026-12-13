@@ -54,18 +54,18 @@ function ShopView.Layout(options)
     -- learn it" warning, price, Buy or the Sold mark
     local slots = #addon.BookShop.SLOTS
     for slot = 1, math.min(options.offers or slots, slots) do
-        local l, t = 8, 68 + (slot - 1) * 31
+        local l, t = 8, 68 + (slot - 1) * 25
         local prefix = "offer" .. slot
-        add(prefix, "view", l, t, l + 278, t + 28)
-        add(prefix .. "Icon", "row", l + 3, t + 2, l + 27, t + 26)
-        add(prefix .. "Element", "row", l + 31, t + 7, l + 45, t + 21)
-        add(prefix .. "Name", "row", l + 49, t + 7, l + 147, t + 21)
-        add(prefix .. "Fit", "row", l + 151, t + 7, l + 165, t + 21)
-        add(prefix .. "Price", "row", l + 169, t + 7, l + 219, t + 21)
+        add(prefix, "view", l, t, l + 278, t + 23)
+        add(prefix .. "Icon", "row", l + 3, t + 1, l + 24, t + 22)
+        add(prefix .. "Element", "row", l + 28, t + 5, l + 42, t + 19)
+        add(prefix .. "Name", "row", l + 46, t + 5, l + 147, t + 19)
+        add(prefix .. "Fit", "row", l + 151, t + 5, l + 165, t + 19)
+        add(prefix .. "Price", "row", l + 169, t + 5, l + 219, t + 19)
         if options.sold and options.sold[slot] then
-            add(prefix .. "Sold", "row", l + 238, t + 3, l + 260, t + 25)
+            add(prefix .. "Sold", "row", l + 239, t + 1, l + 260, t + 22)
         else
-            add(prefix .. "Buy", "row", l + 223, t + 3, l + 275, t + 25)
+            add(prefix .. "Buy", "row", l + 223, t + 1, l + 275, t + 22)
         end
     end
     return { width = ShopView.WIDTH, height = ShopView.HEIGHT, rects = rects, byName = byName }
