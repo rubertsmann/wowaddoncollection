@@ -1,3 +1,16 @@
+# GuildGames 1.12.0
+
+New: **care items look after your companions on their own**. When food, water, petting or energy of a companion in
+your party is about to turn critical, a Feast, Squeaky Toy or Energy Drink you own is used on it right away, so its
+streaks stay and it loses no hearts. A chat line tells you when it happens. A sleeping companion is fed once it wakes up.
+
+New: **Energy Drink** in the shop's Care group (1 AzeCoin): fills your companion's energy. If you own one, it is used
+before the Sleeping Bed puts your companion to sleep.
+
+You can now keep up to 100 of each care item.
+
+This update is optional: nothing changes for guild members who have not updated yet.
+
 # GuildGames 1.11.0
 
 New: **party of six and the companion box**. You now carry up to 6 companions; every other catch waits in the

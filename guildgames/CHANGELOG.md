@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.12.0 (2026-12-14, protocol 2.4, schema 4, LibGuildSync MINOR 10)
 - New: care items use themselves: when a need of an active, awake companion is about to turn critical, an owned Feast,
   Squeaky Toy or Energy Drink that fills it is used on it (chat line and care burst), before streaks or hearts are lost.
 - New: **Energy Drink** (care, 1 AzeCoin): fills a companion's energy.
