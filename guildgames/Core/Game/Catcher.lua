@@ -1097,6 +1097,10 @@ function Catcher.OnTick()
         addon.Print(Format(Text["{name} lies down on the Sleeping Bed."], { name = addon.Utility.ChatSafe(AzeCaught.ShownName(slept)) }))
         addon.Log.Protected("caught.autosleep", "showing the auto sleep failed", addon.AzeCaughtPanel.AutoSlept, slept)
     end
+    for _, cared in ipairs(result.autoCared or {}) do
+        addon.Print(Format(Text["{name} used {item}."], { name = addon.Utility.ChatSafe(AzeCaught.ShownName(cared.companion)), item = cared.item.name }))
+        addon.Log.Protected("caught.autocare", "showing the auto care failed", addon.AzeCaughtPanel.AutoCared, cared.companion, cared.item)
+    end
     local living = AzeCaught.ActiveList()
     if result.died then
         Catcher.PublishSoon(true)

@@ -77,8 +77,10 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
     - **Charms** (75 AzeCoin each, owned once): one charm slot in the Inventory (Equip / Take off, free). **Lucky Charm**
       (catch rewards +10%), **Steady Hand** (the best moment lasts 1.5 seconds after the throw instead of 1 second), **Second Chance** (when the
       rope slips off because the enemy died too late, you can throw once more at it), **Rare Lure** (elite and rare catches pay +25%).
-    - **Care** (1 AzeCoin each): **Feast** (hunger and thirst to full), **Squeaky Toy** (affection to full), **Care Elixir**
-      (hunger, thirst and affection don't drop for 4 hours).
+    - **Care** (1 AzeCoin each, up to 100 of each): **Feast** (hunger and thirst to full), **Squeaky Toy** (affection to
+      full), **Energy Drink** (energy to full), **Care Elixir** (hunger, thirst and affection don't drop for 4 hours).
+      Feast, Squeaky Toy and Energy Drink use themselves: when a need of an active, awake companion is about to turn
+      critical, an owned item that fills it is used on it (a chat line says so), so no streak breaks and no heart is lost.
     - **Trinkets** (owned once, one trinket slot in the Inventory beside the charm slot: Put on / Take off): **Sleeping
       Bed** (700 AzeCoin: an active companion whose energy turns critical goes to sleep on its own, without hearts; never
       during a training or a duel; a companion you wake stays awake until its energy was out of critical once).

@@ -411,6 +411,17 @@ function Panel.AutoSlept(companion)
     widgets.modelView.Emote("sleep", "sleep")
 end
 
+-- A care item used itself on `companion`: the care burst in the colour of what it fills, when the panel shows it.
+---@param companion CompanionState
+---@param item ItemDefinition
+function Panel.AutoCared(companion, item)
+    if not (widgets.panel and widgets.panel:IsVisible() and widgets.modelView) then return end
+    if AzeCaught.Shown() ~= companion then return end
+    local color = ACTION_COLOR[CARE_OF_NEED[item.fills and item.fills[1] or "hunger"] or "feed"] or ACTION_COLOR.feed
+    addon.Animate.Burst("care", widgets.companionView, widgets.modelView.frame, 0, -20,
+        { count = 18, color = color, speed = 120, duration = 1 })
+end
+
 -- care button -> AzeCaught.Care + effects on `target` (default this panel)
 ---@param action CareAction
 ---@param target? CareTarget

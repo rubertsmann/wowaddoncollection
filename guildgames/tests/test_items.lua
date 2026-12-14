@@ -60,9 +60,9 @@ return {
             elseif item.kind == "trinket" then
                 harness.truthy(item.trinket == "autoSleep" and item.stack == 1, label .. ": trinket fields")
             elseif item.kind == "care" then
-                harness.truthy(type(item.fills) == "table" and #item.fills > 0, label .. ": care fills")
+                harness.truthy(type(item.fills) == "table" and #item.fills > 0 and item.stack == Items.CARE_STACK, label .. ": care fills and stack")
                 for _, need in ipairs(item.fills or {}) do
-                    harness.truthy(need == "hunger" or need == "thirst" or need == "affection", label .. ": unknown need " .. tostring(need))
+                    harness.truthy(need == "hunger" or need == "thirst" or need == "affection" or need == "energy", label .. ": unknown need " .. tostring(need))
                 end
             elseif item.kind == "arenaBuff" then
                 local stats = { atk = true, def = true, spd = true, vit = true }
@@ -268,7 +268,7 @@ return {
     ["items: every price is whole AzeCoin, a quarter of the old gold price; the Final Trap costs 2500"] = function(harness)
         local addon = fresh(harness)
         local expected = { meat = 13, trap = 125, trapElite = 250, trapRare = 375, trapFinal = 2500, charmLuck = 75, charmSteady = 75,
-            charmSecond = 75, charmLure = 75, feast = 1, toy = 1, elixir = 1, warPaint = 63, barkSkin = 63, swiftTonic = 25,
+            charmSecond = 75, charmLure = 75, feast = 1, toy = 1, energyDrink = 1, elixir = 1, warPaint = 63, barkSkin = 63, swiftTonic = 25,
             dashShield = 3, headStart = 1, bomb = 25, healingDraught = 20, smellingSalts = 40, sleepingBed = 700 }
         for id, coins in pairs(expected) do harness.equal(addon.Items.Get(id).price, coins * 10000, id) end
         for _, item in ipairs(addon.Items.CATALOG) do harness.equal(item.price % 10000, 0, item.id .. " whole AzeCoin") end

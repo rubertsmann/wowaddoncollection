@@ -2040,6 +2040,7 @@ end
 ---@field died boolean
 ---@field dead CompanionState[] the companions that died in this tick
 ---@field autoSlept CompanionState[] the companions the Sleeping Bed put to sleep in this tick
+---@field autoCared { companion: CompanionState, item: ItemDefinition }[] care items that used themselves in this tick
 ---@field changed boolean a zone or the hearts changed (the UI and the published record should refresh)
 
 -- A companion lies down: it sleeps SLEEP_DURATION. A sleeping companion cannot train: a running training stops (no
@@ -2081,7 +2082,8 @@ function AzeCaught.AutoSleep(companion, busy)
     return true
 end
 
--- One active companion lives `elapsedSeconds`: needs, sleep, hearts, starving. Returns changed, died, autoSlept.
+-- One active companion lives `elapsedSeconds`: needs, owned care items used on their own, sleep, hearts, starving.
+-- Returns changed, died, autoSlept, the care items used.
 ---@param companion CompanionState
 ---@param elapsedSeconds number
 ---@param now integer|nil
@@ -2089,20 +2091,23 @@ end
 ---@return boolean changed
 ---@return boolean died
 ---@return boolean autoSlept
+---@return ItemDefinition[] autoCared
 local function live(companion, elapsedSeconds, now, busy)
     local changed = false
     addon.Wounds.Settle(companion, AzeCaught.State().activeSeconds)   -- the recovery of this tick, by the needs before it
     local heartsBefore = companion.hearts
     if decayNeedsAndSleep(companion, elapsedSeconds, now) then changed = true end
+    local autoCared = addon.Items.AutoCare(companion, now)
+    if #autoCared > 0 then changed = true end
     local anyCritical, anyZoneChanged = updateZones(companion)
     if anyZoneChanged then changed = true end
     if anyCritical then loseHeartsToNeglect(companion, elapsedSeconds) end
-    if starveOrRecover(companion, elapsedSeconds) then return true, true, false end
+    if starveOrRecover(companion, elapsedSeconds) then return true, true, false, autoCared end
     local autoSlept = AzeCaught.AutoSleep(companion, busy)
     if autoSlept then changed = true end
     writeSnapshotWhenDue(companion, elapsedSeconds)
     if companion.hearts ~= heartsBefore then changed = true end
-    return changed, false, autoSlept
+    return changed, false, autoSlept, autoCared
 end
 
 -- Advances active time by `elapsedSeconds`, clamped to MAXIMUM_TICK. Every active companion lives the same time.
@@ -2112,7 +2117,7 @@ end
 ---@return TickResult
 function AzeCaught.Tick(elapsedSeconds, now, busy)
     local caught = AzeCaught.State()
-    local result = { died = false, dead = {}, changed = false, autoSlept = {} }
+    local result = { died = false, dead = {}, changed = false, autoSlept = {}, autoCared = {} }
     elapsedSeconds = tonumber(elapsedSeconds) or 0
     if elapsedSeconds ~= elapsedSeconds or elapsedSeconds <= 0 then return result end
     if elapsedSeconds > AzeCaught.MAXIMUM_TICK then
@@ -2123,7 +2128,8 @@ function AzeCaught.Tick(elapsedSeconds, now, busy)
     local living = AzeCaught.ActiveList()
     if #living == 0 then return result end
     for _, companion in ipairs(living) do
-        local changed, died, autoSlept = live(companion, elapsedSeconds, now, busy)
+        local changed, died, autoSlept, autoCared = live(companion, elapsedSeconds, now, busy)
+        for _, item in ipairs(autoCared) do result.autoCared[#result.autoCared + 1] = { companion = companion, item = item } end
         if changed then result.changed = true end
         if autoSlept then result.autoSlept[#result.autoSlept + 1] = companion end
         if died then result.died, result.dead[#result.dead + 1] = true, companion end

@@ -13,6 +13,8 @@ local Text = addon.Text
 local COIN = 10000   -- Games.COIN: base units per AzeCoin
 
 Items.MAXIMUM_STACK = 99
+-- care items (the bought food) stack higher: they are used up on their own (Items.AutoCare)
+Items.CARE_STACK = 100
 Items.MAXIMUM_ID_BYTES = 24
 
 ---@class ItemGroup
@@ -97,13 +99,17 @@ Items.CATALOG = {
     { id = "charmLure", group = "charms", kind = "charm", charm = "lure", value = 1.25, stack = 1, price = 75 * COIN,
       icon = "Interface\\Icons\\INV_Misc_Rune_09", name = Text["Rare Lure"],
       effect = Text["Equipped: elite and rare catches pay +25%."] },
-    { id = "feast", group = "care", kind = "care", fills = { "hunger", "thirst" }, price = 1 * COIN,
+    { id = "feast", group = "care", kind = "care", fills = { "hunger", "thirst" }, stack = Items.CARE_STACK, price = 1 * COIN,
       icon = "Interface\\Icons\\INV_Misc_Food_63", name = Text["Feast"],
       effect = Text["Fills the hunger and thirst of your companion."] },
-    { id = "toy", group = "care", kind = "care", fills = { "affection" }, price = 1 * COIN,
+    { id = "toy", group = "care", kind = "care", fills = { "affection" }, stack = Items.CARE_STACK, price = 1 * COIN,
       icon = "Interface\\Icons\\INV_Misc_Toy_01", name = Text["Squeaky Toy"],
       effect = Text["Fills the affection of your companion."] },
-    { id = "elixir", group = "care", kind = "booster", boost = "care", duration = 4 * 3600, price = 1 * COIN,
+    { id = "energyDrink", group = "care", kind = "care", fills = { "energy" }, stack = Items.CARE_STACK, price = 1 * COIN,
+      icon = "Interface\\Icons\\INV_Drink_04", name = Text["Energy Drink"],
+      effect = Text["Fills the energy of your companion."] },
+    { id = "elixir", group = "care", kind = "booster", boost = "care", duration = 4 * 3600, stack = Items.CARE_STACK,
+      price = 1 * COIN,
       icon = "Interface\\Icons\\INV_Potion_27", name = Text["Care Elixir"],
       effect = Text["Hunger, thirst and affection don't drop for 4 hours."] },
     { id = "sleepingBed", group = "trinkets", kind = "trinket", trinket = "autoSleep", stack = 1, price = 700 * COIN,
@@ -454,6 +460,7 @@ end
 ---@field teach? { uid: string, slot: integer } spellbook: the companion and the move slot it replaces
 ---@field busy? boolean spellbook, battle outside a duel: a companion duel or team pick runs (no teaching, no healing)
 ---@field companion? table battle outside a duel: the companion it heals or revives
+---@field uid? string care: the active companion it is for (default: the shown one)
 
 -- The effect of each kind: returns true (and a result), or nil and why. The item is only removed on success.
 ---@type table<string, fun(item: ItemDefinition, context: ItemUseContext): any, any>
@@ -552,6 +559,49 @@ function Items.Use(id, context)
     return true, result
 end
 
+------------------------------------------------------------------ care items on their own
+
+-- Care items use themselves: for each need of `companion` that is about to turn critical (or empty), the first owned
+-- care item in catalog order that fills it is used on it, before the zone change, so no streak breaks and no heart is
+-- lost. One item can fill several low needs at once (a Feast for hunger and thirst). Nothing for a sleeping companion,
+-- a need its profile never has, or read-only data. Returns the items used, in order.
+---@param companion CompanionState an active companion
+---@param now integer|nil server time
+---@return ItemDefinition[]
+function Items.AutoCare(companion, now)
+    local used = {}
+    if addon.Store.db.readonly or companion.asleep then return used end
+    local AzeCaught = addon.AzeCaught
+    local intervals = AzeCaught.ProfileOf(companion).intervals
+    for _, need in ipairs(AzeCaught.NEEDS) do
+        local zone = intervals[need] and AzeCaught.ZoneOf(companion, need)
+        if zone == "critical" or zone == "empty" then
+            for _, item in ipairs(Items.CATALOG) do
+                if item.kind == "care" and Items.Count(item.id) > 0 and Items.Fills(item, need) then
+                    if Items.Use(item.id, { now = now or 0, uid = companion.uid }) then
+                        used[#used + 1] = item
+                        AzeCaught.Journal("INFORMATION", "care.auto", "a care item was used on its own",
+                            { item = item.id, need = need, uid = tostring(companion.uid), left = Items.Count(item.id) })
+                        break
+                    end
+                end
+            end
+        end
+    end
+    return used
+end
+
+-- Whether care item `item` fills `need`.
+---@param item ItemDefinition
+---@param need string
+---@return boolean
+function Items.Fills(item, need)
+    for _, filled in ipairs(item.fills or {}) do
+        if filled == need then return true end
+    end
+    return false
+end
+
 ------------------------------------------------------------------ healing outside a duel
 
 -- Why battle item `id` cannot heal `companion` outside a duel now, or nil when it can: "unknown" (not a healing item),
@@ -603,7 +653,7 @@ end
 ------------------------------------------------------------------ saved data
 
 -- Re-validates db.caught.items, boosts, equipped, trinket, arenaBuffs and gifts (SavedVariables are untrusted on load): unknown ids and bad counts
--- are dropped, counts kept within 1..MAXIMUM_STACK. Returns true when something had to be repaired.
+-- are dropped, counts kept within 1..MAXIMUM_STACK (an item's higher stack, care items: CARE_STACK). Returns true when something had to be repaired.
 ---@param caught table db.caught
 ---@return boolean repaired
 function Items.SanitizePersisted(caught)
@@ -613,7 +663,7 @@ function Items.SanitizePersisted(caught)
         local clean = {}
         for id, count in pairs(type(caught.items) == "table" and caught.items or {}) do
             local whole = byID[id] and SafeInteger(count, 1, 1000000000)
-            if whole then clean[id] = math.min(whole, Items.MAXIMUM_STACK) end
+            if whole then clean[id] = math.min(whole, math.max(byID[id].stack or 0, Items.MAXIMUM_STACK)) end
             if clean[id] ~= count then repaired = true end
         end
         if type(caught.items) ~= "table" then repaired = true end
