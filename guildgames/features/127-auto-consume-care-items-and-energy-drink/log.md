@@ -26,3 +26,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: deployed: "GuildGames-Dev: 120 files, 6 written, 0 removed" (no TOC change: /reload is enough)
 - Evidence: deploy output above
 - Next: user runs the in-game checklist in verify.md (icon INV_Drink_04, auto use chat line and burst)
+
+## 2026-12-14 21:45 | NOTE | Released in 1.12.0
+- Did: feature commit 7a4962b, release commit ba1ba6e, tag guildgames/v1.12.0 pushed, CurseForge file 10312142
+- Result: shipped; in-game checklist still open
+- Evidence: build.py --check "reproducible ... sha256 3a8712691815da7473033ff8079a7f7bead6aa7d584a2a4df09b9261b9b0ff95"
+- Next: user runs the verify.md in-game checklist (icon, auto-use chat line and burst, 100 stack), then status done
