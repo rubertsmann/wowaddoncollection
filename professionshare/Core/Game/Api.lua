@@ -1241,6 +1241,108 @@ function Api.ItemLink(itemID)
     return nil
 end
 
+------------------------------------------------------------------ modified clicks (chat link, auction search, dressing room, /who)
+
+-- The modifiers of the click being handled: the player's own "chat link" and "dressing room" modifier settings
+-- (Shift and Ctrl by default), read through IsModifiedClick like the client's own windows do.
+---@return boolean chatLink, boolean dressUp
+function Api.ClickModifiers()
+    if type(IsModifiedClick) == "function" then
+        return tryCall("IsModifiedClick", IsModifiedClick, "CHATLINK") and true or false,
+            tryCall("IsModifiedClick", IsModifiedClick, "DRESSUP") and true or false
+    end
+    return (IsShiftKeyDown and IsShiftKeyDown()) and true or false, (IsControlKeyDown and IsControlKeyDown()) and true or false
+end
+
+---@return table|nil editBox the chat edit box that has the focus
+function Api.ActiveChatBox()
+    return tryCall("ChatEdit_GetActiveWindow", ChatEdit_GetActiveWindow)
+end
+
+-- Puts text (a link or a name) into the focused chat box. False when no chat box has the focus.
+---@param text string
+---@return boolean
+function Api.InsertIntoChat(text)
+    if type(text) ~= "string" or text == "" then return false end
+    local editBox = Api.ActiveChatBox()
+    if not editBox then return false end
+    if type(ChatEdit_InsertLink) == "function" and tryCall("ChatEdit_InsertLink", ChatEdit_InsertLink, text) then return true end
+    if editBox.Insert then return tryCall("EditBox:Insert", editBox.Insert, editBox, text) ~= false end
+    return false
+end
+
+-- The shown Auction House search box as a setter (nil when the Auction House is closed or on another tab): the
+-- classic browse box (BrowseName) or the modern search bar.
+---@return fun(text: string)|nil
+local function auctionSearchSetter()
+    local browseName = _G.BrowseName
+    if type(browseName) == "table" and browseName.IsVisible and browseName:IsVisible() and browseName.SetText then
+        return function(text)
+            browseName:SetText(text)
+            if browseName.SetFocus then browseName:SetFocus() end
+        end
+    end
+    local auctionHouse = _G.AuctionHouseFrame
+    local searchBar = type(auctionHouse) == "table" and auctionHouse.SearchBar
+    if type(searchBar) == "table" and searchBar.IsVisible and searchBar:IsVisible() then
+        if searchBar.SetSearchText then return function(text) searchBar:SetSearchText(text) end end
+        local searchBox = searchBar.SearchBox
+        if type(searchBox) == "table" and searchBox.SetText then return function(text) searchBox:SetText(text) end end
+    end
+    return nil
+end
+
+---@return boolean
+function Api.AuctionSearchShown() return auctionSearchSetter() ~= nil end
+
+-- Fills the Auction House search box with a plain name (the player presses Search). False when it is not shown.
+---@param text string
+---@return boolean
+function Api.FillAuctionSearch(text)
+    local setter = auctionSearchSetter()
+    if not setter or type(text) ~= "string" or text == "" then return false end
+    local ok, errorMessage = pcall(setter, text)
+    if not ok then addon.Log.Debug("api.call", "filling the auction search box failed", { error = tostring(errorMessage) }) end
+    return ok
+end
+
+---@param itemID any
+---@return boolean
+function Api.IsEquippable(itemID)
+    if type(itemID) ~= "number" then return false end
+    local isEquippable = (C_Item and C_Item.IsEquippableItem) or IsEquippableItem
+    if type(isEquippable) == "function" then return tryCall("IsEquippableItem", isEquippable, itemID) and true or false end
+    local getItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+    local _, _, _, equipLocation = tryCall("GetItemInfoInstant", getItemInfoInstant, itemID)
+    return type(equipLocation) == "string" and equipLocation ~= "" and equipLocation ~= "INVTYPE_NON_EQUIP_IGNORE"
+end
+
+-- Opens the Dressing Room with the item (its link, else "item:<id>").
+---@param itemID integer
+---@return boolean
+function Api.DressUp(itemID)
+    if type(itemID) ~= "number" then return false end
+    local link = Api.ItemLink(itemID) or ("item:" .. itemID)
+    if type(DressUpItemLink) ~= "function" then return false end
+    local ok, errorMessage = pcall(DressUpItemLink, link)
+    if not ok then addon.Log.Debug("api.call", "a client function raised an error", { call = "DressUpItemLink", error = tostring(errorMessage) }) end
+    return ok
+end
+
+-- Sends a /who query (the exact-name text from ClickAction.WhoQuery).
+---@param query string
+---@return boolean
+function Api.SendWho(query)
+    if type(query) ~= "string" or query == "" then return false end
+    if C_FriendList and type(C_FriendList.SendWho) == "function" then
+        local origin = Enum and Enum.SocialWhoOrigin and Enum.SocialWhoOrigin.Chat
+        local ok = pcall(C_FriendList.SendWho, query, origin)
+        if ok then return true end
+    end
+    if type(SendWho) == "function" then return pcall(SendWho, query) end
+    return false
+end
+
 -- Name of the profession whose window is open (nil when none). Same client, so it equals the spellbook name.
 ---@return string|nil
 function Api.OpenProfessionName()

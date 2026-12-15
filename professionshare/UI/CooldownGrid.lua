@@ -131,7 +131,11 @@ local function createTile(parent, grid)
         if GameTooltip then GameTooltip:Hide() end
     end)
     tile:SetScript("OnClick", function(self, mouseButton)
-        if self.tileData then grid:Click(self, self.tileData, mouseButton) end
+        local tileData = self.tileData
+        if tileData and addon.ItemClicks.Item(function()
+            return { itemID = tileData.group.produces, link = addon.Api.CraftLink(tileData.group), name = tileData.name }
+        end, mouseButton) then return end
+        if tileData then grid:Click(self, tileData, mouseButton) end
     end)
     return tile
 end
@@ -381,6 +385,7 @@ function CooldownGrid.Create(parent, options)
         if not self.expanded and #tileData.crafters > 0 then
             GameTooltip:AddLine(Text["Right-click: choose a crafter"], 0.6, 0.8, 1, true)
         end
+        addon.ItemClicks.AddTooltipHint(GameTooltip, { itemID = tileData.group.produces })
         GameTooltip:Show()
     end
 

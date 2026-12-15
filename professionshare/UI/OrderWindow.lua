@@ -385,6 +385,25 @@ local function buildFrame()
     frame.icon = frame:CreateTexture(nil, "ARTWORK"); frame.icon:SetSize(32, 32); frame.icon:SetPoint("TOPLEFT", 14, -30)
     frame.titleText = createFontString(frame, "GameFontNormalLarge"); frame.titleText:SetPoint("LEFT", frame.icon, "RIGHT", 8, 0)
     frame.titleText:SetPoint("RIGHT", -14, 0); frame.titleText:SetJustifyH("LEFT")
+    -- the order's recipe icon: hover shows it, Shift/Ctrl click links or previews it
+    local iconButton = CreateFrame("Button", nil, frame)
+    iconButton:SetAllPoints(frame.icon)
+    iconButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    iconButton:SetScript("OnEnter", function(self)
+        local order = currentOrder()
+        if not (order and GameTooltip) then return end
+        local catalogEntry = addon.Store.GetRecipe(order.recipeID)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if catalogEntry and catalogEntry.produces then GameTooltip:SetHyperlink("item:" .. catalogEntry.produces)
+        else GameTooltip:SetText(addon.Model.OrderRecipeName(addon.Store, order), 1, 0.82, 0) end
+        addon.ItemClicks.AddTooltipHint(GameTooltip, { recipeID = order.recipeID })
+        GameTooltip:Show()
+    end)
+    iconButton:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    iconButton:SetScript("OnClick", function(_, mouseButton)
+        local order = currentOrder()
+        if order then addon.ItemClicks.Item({ recipeID = order.recipeID }, mouseButton) end
+    end)
 
     frame.tabButtons, frame.panels = {}, {}
     local tabLabels = { overview = Text["Overview"], chat = Text["Chat"], history = Text["History"] }

@@ -45,7 +45,13 @@ shared crafting-order board.
   their AH price, else the vendor price), **Best cost** (each mat bought or crafted from its own mats, whichever is
   cheaper), and **Flip** / **Best flip** (the item's AH price minus that cost, green + or red -). What you hold is not
   counted. Switch it all off in `/ps options` > Recipe list > "Craft prices in the Recipes table".
+* **Buy from the recipe** – with **Auctionator**, the detail panel of a selected recipe has two icons next to
+  **Request**: put the **crafted item**, or its **reagents**, times the quantity on the same buy list the order actions
+  fill (one Auctionator list, searched at your next auction house visit).
 * Hover a recipe icon in any list to see the recipe; click it to whisper the crafter/requester with the link typed in.
+* **Shift / Ctrl clicks** – Shift-click any recipe, item or player name in ProfessionShare to link it into the open
+  chat box (no chat box: the name goes into the Auction House search box; a player name: `/who`). Ctrl-click a
+  wearable item, or a recipe that makes one, to preview it in the Dressing Room.
 * **Notifications** – new orders for your professions (and claims/completions of your own orders) show as a number on the
   minimap button, plus a sound and a chat line; screen message and taskbar flash optional. `/ps options` to configure;
   "Tell me about" picks which orders count: recipes you know, recipes your profession rank is high enough for, your

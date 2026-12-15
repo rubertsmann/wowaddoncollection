@@ -239,6 +239,7 @@ local function showBoxTooltip(button)
     local skill = addon.Lockboxes.Skill(button.itemID)
     GameTooltip:AddLine(Format(Text["Needs Lockpicking {skill}"], { skill = skill and tostring(skill) or "?" }), 1, 0.82, 0)
     GameTooltip:AddLine(selected[button.itemID] and Text["Included: click to leave it out."] or Text["Click to include it."], 0.6, 0.6, 0.6)
+    addon.ItemClicks.AddTooltipHint(GameTooltip, { itemID = button.itemID })
     GameTooltip:Show()
 end
 
@@ -254,7 +255,10 @@ local function createBoxButton(index)
     button.glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border"); button.glow:SetBlendMode("ADD")
     button.glow:SetSize(ICON_SIZE * 1.8, ICON_SIZE * 1.8); button.glow:SetPoint("CENTER")
     button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-    button:SetScript("OnClick", function(self)
+    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    button:SetScript("OnClick", function(self, mouseButton)
+        if self.itemID and addon.ItemClicks.Item({ itemID = self.itemID }, mouseButton) then return end
+        if mouseButton == "RightButton" then return end
         selected[self.itemID] = not selected[self.itemID] or nil
         LockboxPanel.Refresh()
         if GameTooltip and GameTooltip:IsOwned(self) then showBoxTooltip(self) end
@@ -336,6 +340,10 @@ local function rowSlot(row, index)
         GameTooltip:Show()
     end)
     slot:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    slot:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    slot:SetScript("OnClick", function(self, mouseButton)
+        if self.itemID then addon.ItemClicks.Item({ itemID = self.itemID }, mouseButton) end
+    end)
     row.slots[index] = slot
     return slot
 end

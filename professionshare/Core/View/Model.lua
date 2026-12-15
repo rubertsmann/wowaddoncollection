@@ -2396,6 +2396,26 @@ function Model.RecipeSourceLines(store, recipeID, itemNameFunction, mapNameFunct
     return lines
 end
 
+-- The request row at the bottom of the Recipes detail panel, left to right: quantity box, note box, Request button and,
+-- with Auctionator, the two buy-list icons. The note box gives up width for the icons so the row stays inside the panel.
+-- Returns { key = { x, width } } with x from the panel's left edge, in drawing order under `order`.
+---@param withBuyButtons boolean
+---@return table<string, { x: number, width: number }>|{ order: string[] }
+function Model.RequestRowLayout(withBuyButtons)
+    local widths = { quantity = 30, note = withBuyButtons and 100 or 130, request = 70, buyItem = 22, buyMats = 22 }
+    local gaps = { quantity = 6, note = 12, request = 8, buyItem = 6, buyMats = 4 }
+    local order = withBuyButtons and { "quantity", "note", "request", "buyItem", "buyMats" } or { "quantity", "note", "request" }
+    local layout, x = { order = order }, 0
+    for _, key in ipairs(order) do
+        x = x + gaps[key]
+        layout[key] = { x = x, width = widths[key] }
+        x = x + widths[key]
+    end
+    return layout
+end
+
+Model.REQUEST_ROW_PANEL_WIDTH = 304
+
 -- The lines that fit in `room` lines: all of them, or the first ones and a last line from moreText(hidden count).
 ---@param lines string[]
 ---@param room integer

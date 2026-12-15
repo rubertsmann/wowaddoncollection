@@ -266,4 +266,88 @@ return {
         harness.equal(calls[1].strings[1], '"Copper Bar";;;;;;;;;;;#;;1')
         Auctionator = nil
     end,
+
+    ["buy list: recipe entries add the crafted item or the reagents, summed with the orders"] = function(harness)
+        local addon, board = setup(harness)
+        addon.Store.PutCatalog({ [400] = { name = "Copper Bar", produces = 2840, reagents = { { itemID = 2770, count = 1 } } } })
+        NAMES[2770] = "Copper Ore"
+        local order = board:Create("Bob-R", 100, 1)
+        local entries = { { r = 400, q = 3, m = "item" }, { r = 200, q = 2, m = "mats" } }
+        local result = addon.BuyList.Build(addon.Store, board, { order.id }, { itemName = itemName, owned = noneOwned }, entries)
+        local items = byItem(result)
+        harness.equal(items[2840].buy, 2 + 3)      -- order reagent + crafted item of the recipe entry, one line
+        harness.equal(items[2589].buy, 1 + 6)      -- order reagent + 3 x 2 from the mats entry
+        harness.equal(items[2770], nil, "item mode does not add the reagents")
+        harness.equal(result.recipeCount, 2); harness.equal(result.orderCount, 1)
+        harness.equal(#result.missingRecipeEntries, 0)
+        NAMES[2770] = nil
+    end,
+
+    ["buy list: subtract mode applies once to the summed need of orders and recipes"] = function(harness)
+        local addon, board = setup(harness)
+        local order = board:Create("Bob-R", 200, 1)                     -- 3 linen
+        local result = addon.BuyList.Build(addon.Store, board, { order.id },
+            { subtract = true, itemName = itemName, owned = function(itemID) return itemID == 2589 and 4 or 0 end },
+            { { r = 200, q = 1, m = "mats" } })                         -- 3 more linen
+        local items = byItem(result)
+        harness.equal(items[2589].need, 6); harness.equal(items[2589].owned, 4); harness.equal(items[2589].buy, 2)
+    end,
+
+    ["buy list: recipe entries without produces or reagents are reported, not added"] = function(harness)
+        local addon, board = setup(harness)
+        local result = addon.BuyList.Build(addon.Store, board, {}, { itemName = itemName, owned = noneOwned },
+            { { r = 100, q = 1, m = "item" }, { r = 300, q = 1, m = "mats" }, { r = 999, q = 1, m = "mats" } })
+        harness.equal(#result.items, 0)
+        harness.equal(#result.missingRecipeEntries, 3)
+        harness.equal(result.recipeCount, 3)
+    end,
+
+    ["buy list: a crafted item that is also a reagent is one summed line"] = function(harness)
+        local addon, board = setup(harness)
+        addon.Store.PutCatalog({ [500] = { name = "Transmute", produces = 2840, reagents = { { itemID = 2840, count = 2 } } } })
+        local result = addon.BuyList.Build(addon.Store, board, {}, { itemName = itemName, owned = noneOwned },
+            { { r = 500, q = 1, m = "item" }, { r = 500, q = 2, m = "mats" } })
+        harness.equal(#result.items, 1)
+        harness.equal(result.items[1].buy, 1 + 4)
+    end,
+
+    ["buy list: adding a recipe entry again adds its quantity up to 99, per mode"] = function(harness)
+        local addon = setup(harness)
+        local entries = {}
+        addon.BuyList.RecipeEntryAdd(entries, 100, "mats", 5)
+        addon.BuyList.RecipeEntryAdd(entries, 100, "mats", 4)
+        addon.BuyList.RecipeEntryAdd(entries, 100, "item", 1)
+        harness.equal(#entries, 2)
+        harness.equal(entries[1].q, 9); harness.equal(entries[2].m, "item")
+        addon.BuyList.RecipeEntryAdd(entries, 100, "mats", 95)
+        harness.equal(entries[1].q, 99)
+        harness.equal(addon.BuyList.RecipeEntryAdd(entries, 100, "junk", 1), nil)
+        harness.equal(addon.BuyList.RecipeEntryAdd(entries, 100, "mats", 0), nil)
+        harness.equal(#entries, 2)
+    end,
+
+    ["buy list: garbage recipe entries are pruned and Build ignores them"] = function(harness)
+        local addon, board = setup(harness)
+        local entries = { "text", { r = 100, q = -1, m = "mats" }, { r = 100, q = 2, m = "both" }, { r = 999, q = 1, m = "mats" },
+            { r = "100", q = 1, m = "mats" }, { r = 200, q = 1, m = "mats" } }
+        local result = addon.BuyList.Build(addon.Store, board, {}, { itemName = itemName, owned = noneOwned }, entries)
+        harness.equal(#result.items, 1); harness.equal(result.items[1].buy, 3)
+        harness.equal(addon.BuyList.RecipeEntryPrune(entries, addon.Store), 5)
+        harness.equal(#entries, 1); harness.equal(entries[1].r, 200)
+    end,
+
+    ["buy list: the detail request row stays inside the panel and nothing overlaps, with and without the buy icons"] = function(harness)
+        local addon = setup(harness)
+        for _, withBuyButtons in ipairs({ false, true }) do
+            local layout = addon.Model.RequestRowLayout(withBuyButtons)
+            local previousRight = 0
+            for _, key in ipairs(layout.order) do
+                harness.truthy(layout[key].x >= previousRight + 4, key .. " keeps a gap to its left neighbour")
+                previousRight = layout[key].x + layout[key].width
+            end
+            harness.truthy(previousRight <= addon.Model.REQUEST_ROW_PANEL_WIDTH, "the row fits the detail panel")
+            harness.equal(layout.buyItem ~= nil, withBuyButtons)
+        end
+        harness.equal(addon.Model.RequestRowLayout(false).note.width, 130, "no icons: the note box keeps its width")
+    end,
 }

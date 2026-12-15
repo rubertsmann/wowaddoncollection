@@ -550,6 +550,25 @@ local function refreshDetail()
     if recipeDetail then
         if nobodyKnows then detailPanel.requestButton:Disable() else detailPanel.requestButton:Enable() end
     end
+    local withBuyButtons = recipeDetail ~= nil and addon.AuctionatorBridge.IsAvailable()
+    local rowLayout = addon.Model.RequestRowLayout(withBuyButtons)
+    detailPanel.noteBox:SetWidth(rowLayout.note.width)
+    local craftedItemID = catalogEntry and catalogEntry.produces
+    local reasons = {
+        buyItem = not craftedItemID and Text["This recipe makes no item that can be bought."] or nil,
+        buyMats = recipeDetail and #recipeDetail.reagents == 0 and Text["No reagent data for this recipe yet."] or nil,
+    }
+    for key, buyButton in pairs(detailPanel.buyButtons) do
+        buyButton:SetShown(withBuyButtons)
+        if withBuyButtons then
+            buyButton:ClearAllPoints()
+            buyButton:SetPoint("BOTTOMLEFT", detailPanel.frame, "BOTTOMLEFT", rowLayout[key].x, 7)
+            buyButton.reason = reasons[key]
+            buyButton:SetEnabled(reasons[key] == nil)
+            if buyButton.icon.SetDesaturated then buyButton.icon:SetDesaturated(reasons[key] ~= nil) end
+            buyButton.icon:SetAlpha(reasons[key] and 0.4 or 1)
+        end
+    end
 end
 
 ------------------------------------------------------------------ Craft button
@@ -1088,6 +1107,7 @@ function UI.OrdersVisible() return (mainFrame and mainFrame:IsShown() and window
 ---@param playerName string|nil
 ---@param insertText? string|fun(): string|nil
 local function whisper(playerName, insertText)
+    if addon.ItemClicks.Player(playerName) then return end   -- Shift: the name into the open chat box, else /who
     if not playerName or playerName == me() then   -- you cannot whisper yourself: the game answers "no player named ... online"
         addon.Log.Debug("window.whisper", "nobody to whisper (no other player for this row)", { player = playerName })
         return
@@ -1171,6 +1191,7 @@ local function showRecipeTooltip(owner, recipeID, clickHint)
         end
     end
     if clickHint then GameTooltip:AddLine(clickHint, 0.6, 0.8, 1, true) end
+    addon.ItemClicks.AddTooltipHint(GameTooltip, { recipeID = recipeID })
     GameTooltip:Show()
 end
 
@@ -1632,7 +1653,7 @@ local function buildRecipesTab(recipesTab)
     -- the detail panel, which keeps a fixed width at the right
     local detailFrame = CreateFrame("Frame", nil, recipesTab)
     detailFrame:SetPoint("TOPRIGHT", recipesTab, "TOPRIGHT", 0, -34); detailFrame:SetPoint("BOTTOMRIGHT", recipesTab, "BOTTOMRIGHT", 0, 0)
-    detailFrame:SetWidth(304)
+    detailFrame:SetWidth(addon.Model.REQUEST_ROW_PANEL_WIDTH)
     local recipeHeader = Table.CreateHeader(recipesTab, function(columnKey)
         RecipeTable.ClickHeader(interfaceSettings(), columnKey)
         refreshRecipes()
@@ -1661,7 +1682,9 @@ local function buildRecipesTab(recipesTab)
         Table.SetCell(row, "flip", flipText(recipeRow.flip))
         Table.SetCell(row, "bestFlip", flipText(recipeRow.bestFlip))
         row.selectionHighlight:SetShown(recipeRow.recipeID == windowState.selectedRecipe)
-        row:SetScript("OnClick", function()
+        row.clickTarget = { recipeID = recipeRow.recipeID }
+        row:SetScript("OnClick", function(self, mouseButton)
+            if Table.ModifiedRowClick(self, mouseButton) then return end
             windowState.selectedRecipe = recipeRow.recipeID
             recipeList:Refresh(); refreshDetail()
         end)
@@ -1708,6 +1731,19 @@ local function buildRecipesTab(recipesTab)
     detailPanel.icon = detailFrame:CreateTexture(nil, "ARTWORK"); detailPanel.icon:SetSize(32, 32); detailPanel.icon:SetPoint("TOPLEFT", 0, 0)
     detailPanel.title = createFontString(detailFrame, "GameFontNormalLarge")
     detailPanel.title:SetPoint("LEFT", detailPanel.icon, "RIGHT", 8, 0); detailPanel.title:SetPoint("RIGHT", 0, 0)
+    -- the recipe's icon and title: hover shows the recipe, Shift/Ctrl click links or previews it
+    local titleButton = CreateFrame("Button", nil, detailFrame)
+    titleButton:SetPoint("TOPLEFT", detailPanel.icon, "TOPLEFT", 0, 0); titleButton:SetPoint("BOTTOM", detailPanel.icon, "BOTTOM", 0, 0)
+    titleButton:SetPoint("RIGHT", detailPanel.title, "RIGHT", 0, 0)
+    titleButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    titleButton:SetScript("OnEnter", function(self)
+        if windowState.selectedRecipe then showRecipeTooltip(self, windowState.selectedRecipe) end
+    end)
+    titleButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    titleButton:SetScript("OnClick", function(_, mouseButton)
+        if windowState.selectedRecipe then addon.ItemClicks.Item({ recipeID = windowState.selectedRecipe }, mouseButton) end
+    end)
+    detailPanel.titleButton = titleButton
     detailPanel.effectText = createFontString(detailFrame, "GameFontGreenSmall")
     detailPanel.effectText:SetPoint("TOPLEFT", detailPanel.icon, "BOTTOMLEFT", 0, -2); detailPanel.effectText:SetPoint("RIGHT", 0, 0)
     detailPanel.effectText:SetWordWrap(false)
@@ -1756,9 +1792,13 @@ local function buildRecipesTab(recipesTab)
                     or Text["From its reagents: no price for every part"], 0.6, 0.8, 1)
             end
             if treeLine.covered then GameTooltip:AddLine(Text["You hold the item above in full: not counted in To buy."], 0.6, 0.6, 0.6, true) end
+            addon.ItemClicks.AddTooltipHint(GameTooltip, { itemID = treeLine.itemID })
             GameTooltip:Show()
         end)
         line:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        line:SetScript("OnMouseUp", function(self, mouseButton)
+            if self.treeLine and self:IsMouseOver() then addon.ItemClicks.Item({ itemID = self.treeLine.itemID }, mouseButton) end
+        end)
         return line
     end
     -- the cost rows under the list, stacked (refreshReagentTree places the shown ones); hover explains each
@@ -1853,45 +1893,82 @@ local function buildRecipesTab(recipesTab)
         end
     end)
     detailPanel.requestButton:SetPoint("LEFT", detailPanel.noteBox, "RIGHT", 8, 0)
+    -- with Auctionator: buy the crafted item, or the reagents, for the quantity in the box (placed by refreshDetail)
+    detailPanel.buyButtons = {}
+    for _, buyAction in ipairs({
+        { key = "buyItem", mode = "item", icon = "Interface\\Icons\\INV_Misc_Coin_01", tooltip = Text["Buy the crafted item with Auctionator"] },
+        { key = "buyMats", mode = "mats", icon = "Interface\\Icons\\INV_Fabric_Linen_01", tooltip = Text["Buy the reagents with Auctionator"] },
+    }) do
+        local buyButton = CreateFrame("Button", nil, detailFrame)
+        buyButton:SetSize(22, 22)
+        buyButton.icon = buyButton:CreateTexture(nil, "ARTWORK"); buyButton.icon:SetAllPoints(); buyButton.icon:SetTexture(buyAction.icon)
+        buyButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+        if buyButton.SetMotionScriptsWhileDisabled then buyButton:SetMotionScriptsWhileDisabled(true) end
+        buyButton:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(buyAction.tooltip, 1, 1, 1)
+            if self.reason then GameTooltip:AddLine(self.reason, 1, 0.3, 0.3, true) end
+            GameTooltip:Show()
+        end)
+        buyButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        buyButton:SetScript("OnClick", function()
+            local recipeID = windowState.selectedRecipe
+            if not recipeID then return end
+            local quantity = math.max(1, tonumber(detailPanel.quantityBox:GetText()) or 1)
+            UI.ShowRecipeBuyDialog(recipeID, buyAction.mode, quantity)
+        end)
+        detailPanel.buyButtons[buyAction.key] = buyButton
+    end
 end
 
------------------------------------------------------------------- Auctionator buy list (collected orders)
+------------------------------------------------------------------ Auctionator buy list (collected orders and recipes)
 
--- the orders collected for the next auction house visit (saved per character)
----@return string[]|nil
-local function buyCollection()
+-- `settings[key][character]`, created on first use (saved per character)
+---@param key string
+---@return table|nil
+local function perCharacterList(key)
     local settings, myName = interfaceSettings(), me()
     if not settings or not myName then return nil end
-    if type(settings.buyListOrders) ~= "table" then settings.buyListOrders = {} end
-    if type(settings.buyListOrders[myName]) ~= "table" then settings.buyListOrders[myName] = {} end
-    return settings.buyListOrders[myName]
+    if type(settings[key]) ~= "table" then settings[key] = {} end
+    if type(settings[key][myName]) ~= "table" then settings[key][myName] = {} end
+    return settings[key][myName]
 end
+
+-- the orders collected for the next auction house visit
+---@return string[]|nil
+local function buyCollection() return perCharacterList("buyListOrders") end
+
+-- the recipes (crafted item or reagents) collected for the next auction house visit
+---@return BuyListRecipeEntry[]|nil
+local function buyRecipeCollection() return perCharacterList("buyListRecipes") end
 
 -- the collection starts fresh (Core/Game/Events.lua, when the auction house closes after its search ran)
 function UI.ClearBuyCollection()
-    local collection = buyCollection()
+    local collection, recipeCollection = buyCollection(), buyRecipeCollection()
     if collection then addon.Utility.Wipe(collection) end
+    if recipeCollection then addon.Utility.Wipe(recipeCollection) end
     addon.Log.Information("window.buylist", "the collected buy list was cleared after the auction house visit", {})
 end
 
--- Adds an order to the collected buy list and rebuilds the Auctionator list from every collected order: searched at
--- once at the auction house, else the next time it opens. On failure a copy box with the import text.
----@param orderID string
-local function addToBuyCollection(orderID)
-    local collection = buyCollection()
-    if not collection then return end
-    addon.BuyList.CollectionAdd(collection, orderID)
+-- Rebuilds the Auctionator list from every collected order and recipe: searched at once at the auction house, else the
+-- next time it opens. On failure a copy box with the import text.
+---@param reason string what was added, for the log
+local function rebuildBuyList(reason)
+    local collection, recipeCollection = buyCollection(), buyRecipeCollection()
+    if not collection or not recipeCollection then return end
     addon.BuyList.CollectionPrune(collection, addon.orders)
+    addon.BuyList.RecipeEntryPrune(recipeCollection, addon.Store)
     local settings = interfaceSettings()
     local subtract = settings and settings.buyListSubtract or false
     local buyList = addon.BuyList.Build(addon.Store, addon.orders, collection,
-        { subtract = subtract, owned = addon.Api.ItemCount, itemName = addon.Api.ItemName })
+        { subtract = subtract, owned = addon.Api.ItemCount, itemName = addon.Api.ItemName }, recipeCollection)
     local listName, Bridge = Text["ProfessionShare buy list"], addon.AuctionatorBridge
     local created, failure, searchState = false, nil, "none"
+    local withData = (buyList.orderCount - #buyList.missingRecipes) + (buyList.recipeCount - #buyList.missingRecipeEntries)
     if #buyList.items == 0 then
-        if #buyList.missingRecipes < buyList.orderCount and #buyList.unnamed == 0 then
-            addon.Print(subtract and Text["Nothing to buy: you already have every reagent of the collected orders."]
-                or Text["Nothing to buy for the collected orders."])
+        if withData > 0 and #buyList.unnamed == 0 then
+            addon.Print(subtract and Text["Nothing to buy: you already have everything on the collected buy list."]
+                or Text["Nothing to buy for the collected buy list."])
         end
     else
         local ok, errorText, importText = Bridge.Export(listName, buyList.items)
@@ -1909,8 +1986,8 @@ local function addToBuyCollection(orderID)
         elseif ok and not (settings and settings.buyListSearchOnOpen == false) then
             Bridge.SetPendingSearch(buyList.items)
             searchState = "pending"
-            addon.Print(Format(Text["Buy list: {orders} orders, {n} items. The search starts when you open the auction house."],
-                { orders = #collection, n = #buyList.items }))
+            addon.Print(Format(Text["Buy list: {orders} orders, {recipes} recipes, {n} items. The search starts when you open the auction house."],
+                { orders = #collection, recipes = #recipeCollection, n = #buyList.items }))
         elseif ok then
             addon.Print(Format(Text["Auctionator shopping list {name} created with {n} items. Open the auction house, Shopping tab."],
                 { name = listName, n = #buyList.items }))
@@ -1924,77 +2001,139 @@ local function addToBuyCollection(orderID)
         addon.Print(Format(Text["No reagent data for {n} collected orders: nobody who knows the recipe has shared it yet."],
             { n = #buyList.missingRecipes }))
     end
+    if #buyList.missingRecipeEntries > 0 then
+        addon.Print(Format(Text["{n} collected recipes were left out: their item or reagent data is missing."],
+            { n = #buyList.missingRecipeEntries }))
+    end
     if #buyList.unnamed > 0 then
         addon.Print(Format(Text["{n} reagents were left out: their item names are not loaded yet. Try again in a moment."],
             { n = #buyList.unnamed }))
     end
-    addon.Log.Information("window.buylist", "an order was added to the Auctionator buy list", { orders = #collection,
+    addon.Log.Information("window.buylist", reason, { orders = #collection, recipes = #recipeCollection,
         items = #buyList.items, subtract = subtract, created = created, failure = failure, search = searchState })
+end
+
+-- Adds an order to the collected buy list and rebuilds the Auctionator list.
+---@param orderID string
+local function addToBuyCollection(orderID)
+    local collection = buyCollection()
+    if not collection then return end
+    addon.BuyList.CollectionAdd(collection, orderID)
+    rebuildBuyList("an order was added to the Auctionator buy list")
 end
 
 UI.AddToBuyList = addToBuyCollection
 
+-- Adds a recipe (its crafted item, or its reagents) to the collected buy list and rebuilds the Auctionator list.
+---@param recipeID integer
+---@param mode "item"|"mats"
+---@param quantity integer
+local function addRecipeToBuyCollection(recipeID, mode, quantity)
+    local recipeCollection = buyRecipeCollection()
+    if not recipeCollection then return end
+    if not addon.BuyList.RecipeEntryAdd(recipeCollection, recipeID, mode, quantity) then return end
+    rebuildBuyList("a recipe was added to the Auctionator buy list")
+end
+
 ---@type table|nil
 local buyDialog
+
+---@return table
+local function ensureBuyDialog()
+    if buyDialog then return buyDialog end
+    local frameName = addon.FRAME_PREFIX .. "BuyListDialog"
+    buyDialog = createDialogFrame(frameName)
+    buyDialog:SetSize(380, 210); buyDialog:SetPoint("CENTER"); buyDialog:SetFrameStrata("DIALOG")
+    buyDialog:SetMovable(true); buyDialog:EnableMouse(true); buyDialog:RegisterForDrag("LeftButton")
+    buyDialog:SetScript("OnDragStart", buyDialog.StartMoving); buyDialog:SetScript("OnDragStop", buyDialog.StopMovingOrSizing)
+    table.insert(UISpecialFrames, frameName)
+    buyDialog.title = createFontString(buyDialog, "GameFontNormalLarge"); buyDialog.title:SetPoint("TOP", 0, -6)
+    buyDialog.orderText = createFontString(buyDialog, "GameFontHighlight")
+    buyDialog.orderText:SetPoint("TOPLEFT", 14, -34); buyDialog.orderText:SetPoint("RIGHT", -14, 0); buyDialog.orderText:SetJustifyH("LEFT")
+    buyDialog.reagentsText = createFontString(buyDialog, "GameFontHighlightSmall")
+    buyDialog.reagentsText:SetPoint("TOPLEFT", buyDialog.orderText, "BOTTOMLEFT", 0, -6); buyDialog.reagentsText:SetPoint("RIGHT", -14, 0)
+    buyDialog.reagentsText:SetJustifyH("LEFT")
+    local subtractCheck = CreateFrame("CheckButton", nil, buyDialog, "UICheckButtonTemplate")
+    subtractCheck:SetSize(24, 24); subtractCheck:SetPoint("TOPLEFT", buyDialog.reagentsText, "BOTTOMLEFT", -4, -8)
+    local subtractLabel = createFontString(subtractCheck, "GameFontHighlightSmall")
+    subtractLabel:SetPoint("LEFT", subtractCheck, "RIGHT", 2, 0); subtractLabel:SetText(Text["Subtract what I have"])
+    subtractCheck:SetScript("OnClick", function(self)
+        local settings = interfaceSettings()
+        if settings then settings.buyListSubtract = self:GetChecked() and true or nil end
+    end)
+    buyDialog.subtractCheck = subtractCheck
+    buyDialog.hintText = createFontString(buyDialog, "GameFontDisableSmall")
+    buyDialog.hintText:SetPoint("TOPLEFT", subtractCheck, "BOTTOMLEFT", 4, -6); buyDialog.hintText:SetPoint("RIGHT", -14, 0)
+    buyDialog.hintText:SetJustifyH("LEFT"); if buyDialog.hintText.SetWordWrap then buyDialog.hintText:SetWordWrap(true) end
+    buyDialog.addButton = createButton(buyDialog, Text["Add"], 90, 22, function()
+        buyDialog:Hide()
+        if buyDialog.onAdd then buyDialog.onAdd() end
+    end)
+    buyDialog.addButton:SetPoint("BOTTOMRIGHT", -12, 10)
+    local cancelButton = createButton(buyDialog, Text["Cancel"], 90, 22, function() buyDialog:Hide() end)
+    cancelButton:SetPoint("RIGHT", buyDialog.addButton, "LEFT", -6, 0)
+    return buyDialog
+end
+
+-- Fills and shows the buy dialog: title, the subject line, what is added (itemCounts by item id), the subtract option,
+-- when the list is searched, and what Add does.
+---@param title string
+---@param subjectText string
+---@param itemCounts table<integer, integer>
+---@param emptyText string shown (and Add disabled) when itemCounts is empty
+---@param onAdd function
+local function openBuyDialog(title, subjectText, itemCounts, emptyText, onAdd)
+    local dialog = ensureBuyDialog()
+    dialog.title:SetText(title)
+    dialog.onAdd = onAdd
+    dialog.orderText:SetText(subjectText)
+    dialog.reagentsText:SetText(next(itemCounts) and addon.Model.ItemListText(itemCounts, addon.Api.ItemName) or emptyText)
+    local settings = interfaceSettings()
+    dialog.subtractCheck:SetChecked(settings and settings.buyListSubtract or false)
+    local hint
+    if addon.AuctionatorBridge.IsAuctionHouseOpen() then hint = Text["The auction house is open: the search starts at once."]
+    elseif settings and settings.buyListSearchOnOpen == false then hint = Text["The list waits in Auctionator's Shopping tab."]
+    else hint = Text["The buy list is searched the next time you open the auction house."] end
+    dialog.hintText:SetText(hint .. " " .. Format(Text["Collected so far: {orders} orders, {recipes} recipes."],
+        { orders = #(buyCollection() or {}), recipes = #(buyRecipeCollection() or {}) }))
+    dialog.addButton:SetEnabled(next(itemCounts) ~= nil)
+    dialog:Show()
+end
 
 -- The dialog of the row's Auctionator action: the order, its reagents, "Subtract what I have", when the list is searched.
 ---@param orderID string
 local function showBuyDialog(orderID)
     local order = addon.orders:Get(orderID)
     if not order then return end
-    if not buyDialog then
-        local frameName = addon.FRAME_PREFIX .. "BuyListDialog"
-        buyDialog = createDialogFrame(frameName)
-        buyDialog:SetSize(380, 210); buyDialog:SetPoint("CENTER"); buyDialog:SetFrameStrata("DIALOG")
-        buyDialog:SetMovable(true); buyDialog:EnableMouse(true); buyDialog:RegisterForDrag("LeftButton")
-        buyDialog:SetScript("OnDragStart", buyDialog.StartMoving); buyDialog:SetScript("OnDragStop", buyDialog.StopMovingOrSizing)
-        table.insert(UISpecialFrames, frameName)
-        local title = createFontString(buyDialog, "GameFontNormalLarge"); title:SetPoint("TOP", 0, -6)
-        title:SetText(Text["Add to the Auctionator buy list"])
-        buyDialog.orderText = createFontString(buyDialog, "GameFontHighlight")
-        buyDialog.orderText:SetPoint("TOPLEFT", 14, -34); buyDialog.orderText:SetPoint("RIGHT", -14, 0); buyDialog.orderText:SetJustifyH("LEFT")
-        buyDialog.reagentsText = createFontString(buyDialog, "GameFontHighlightSmall")
-        buyDialog.reagentsText:SetPoint("TOPLEFT", buyDialog.orderText, "BOTTOMLEFT", 0, -6); buyDialog.reagentsText:SetPoint("RIGHT", -14, 0)
-        buyDialog.reagentsText:SetJustifyH("LEFT")
-        local subtractCheck = CreateFrame("CheckButton", nil, buyDialog, "UICheckButtonTemplate")
-        subtractCheck:SetSize(24, 24); subtractCheck:SetPoint("TOPLEFT", buyDialog.reagentsText, "BOTTOMLEFT", -4, -8)
-        local subtractLabel = createFontString(subtractCheck, "GameFontHighlightSmall")
-        subtractLabel:SetPoint("LEFT", subtractCheck, "RIGHT", 2, 0); subtractLabel:SetText(Text["Subtract what I have"])
-        subtractCheck:SetScript("OnClick", function(self)
-            local settings = interfaceSettings()
-            if settings then settings.buyListSubtract = self:GetChecked() and true or nil end
-        end)
-        buyDialog.subtractCheck = subtractCheck
-        buyDialog.hintText = createFontString(buyDialog, "GameFontDisableSmall")
-        buyDialog.hintText:SetPoint("TOPLEFT", subtractCheck, "BOTTOMLEFT", 4, -6); buyDialog.hintText:SetPoint("RIGHT", -14, 0)
-        buyDialog.hintText:SetJustifyH("LEFT"); if buyDialog.hintText.SetWordWrap then buyDialog.hintText:SetWordWrap(true) end
-        buyDialog.addButton = createButton(buyDialog, Text["Add"], 90, 22, function()
-            buyDialog:Hide()
-            if buyDialog.orderID then addToBuyCollection(buyDialog.orderID) end
-        end)
-        buyDialog.addButton:SetPoint("BOTTOMRIGHT", -12, 10)
-        local cancelButton = createButton(buyDialog, Text["Cancel"], 90, 22, function() buyDialog:Hide() end)
-        cancelButton:SetPoint("RIGHT", buyDialog.addButton, "LEFT", -6, 0)
-    end
-    buyDialog.orderID = orderID
     local catalogEntry = addon.Store.GetRecipe(order.recipeID)
     local reagents = {}
     for _, reagent in ipairs(catalogEntry and catalogEntry.reagents or {}) do
         reagents[reagent.itemID] = (reagents[reagent.itemID] or 0) + reagent.count * order.qty
     end
-    buyDialog.orderText:SetText(("%dx %s"):format(order.qty, addon.Model.OrderRecipeName(addon.Store, order)))
-    buyDialog.reagentsText:SetText(next(reagents) and addon.Model.ItemListText(reagents, addon.Api.ItemName)
-        or Text["No reagent data for this recipe yet."])
-    local settings = interfaceSettings()
-    buyDialog.subtractCheck:SetChecked(settings and settings.buyListSubtract or false)
-    local collection = buyCollection() or {}
-    local hint
-    if addon.AuctionatorBridge.IsAuctionHouseOpen() then hint = Text["The auction house is open: the search starts at once."]
-    elseif settings and settings.buyListSearchOnOpen == false then hint = Text["The list waits in Auctionator's Shopping tab."]
-    else hint = Text["The buy list is searched the next time you open the auction house."] end
-    buyDialog.hintText:SetText(hint .. " " .. Format(Text["Orders collected so far: {n}."], { n = #collection }))
-    buyDialog.addButton:SetEnabled(next(reagents) ~= nil)
-    buyDialog:Show()
+    openBuyDialog(Text["Add to the Auctionator buy list"], ("%dx %s"):format(order.qty, addon.Model.OrderRecipeName(addon.Store, order)),
+        reagents, Text["No reagent data for this recipe yet."], function() addToBuyCollection(orderID) end)
+end
+
+-- The dialog of the detail panel's buy icons: the crafted item ("item") or the reagents ("mats") of `quantity` crafts.
+---@param recipeID integer
+---@param mode "item"|"mats"
+---@param quantity integer
+function UI.ShowRecipeBuyDialog(recipeID, mode, quantity)
+    quantity = math.min(addon.BuyList.MAXIMUM_RECIPE_QUANTITY, math.max(1, math.floor(tonumber(quantity) or 1)))
+    local catalogEntry = addon.Store.GetRecipe(recipeID)
+    local itemCounts, title, emptyText = {}, nil, nil
+    if mode == "item" then
+        title, emptyText = Text["Buy the crafted item with Auctionator"], Text["This recipe makes no item that can be bought."]
+        local craftedItemID = catalogEntry and catalogEntry.produces
+        if craftedItemID then itemCounts[craftedItemID] = quantity end
+    else
+        title, emptyText = Text["Buy the reagents with Auctionator"], Text["No reagent data for this recipe yet."]
+        for _, reagent in ipairs(catalogEntry and catalogEntry.reagents or {}) do
+            itemCounts[reagent.itemID] = (itemCounts[reagent.itemID] or 0) + reagent.count * quantity
+        end
+    end
+    openBuyDialog(title, ("%dx %s"):format(quantity, addon.Model.RecipeName(addon.Store, recipeID)), itemCounts, emptyText,
+        function() addRecipeToBuyCollection(recipeID, mode, quantity) end)
 end
 
 ------------------------------------------------------------------ order actions (right-click menu)
@@ -2170,6 +2309,7 @@ local function buildOrdersTab(ordersTab)
     local function createOrderRow(list)
         local row = createSelectableRow(list)
         row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        Table.EnableModifiedClicks(row)
         addRowActionButtons(row, ACTION_SLOTS)
         return row
     end
@@ -2184,7 +2324,9 @@ local function buildOrdersTab(ordersTab)
         row.rightText:SetText((orderRow.status == "mailed" and MAILED_ICON or "") .. "|cff" .. (STATUS_COLOR[orderRow.status] or "ffffff")
             .. statusLabel(orderRow.status) .. "|r  " .. timeAgo(orderRow.createdAt))
         row.selectionHighlight:SetShown(orderRow.id == windowState.selectedOrder)
+        row.clickTarget = { recipeID = orderRow.recipeID }
         row:SetScript("OnClick", function(self, mouseButton)
+            if Table.ModifiedRowClick(self, mouseButton) then return end
             windowState.selectedOrder = orderRow.id
             refreshOrders()
             if mouseButton == "RightButton" then showOrderMenu(self, orderRow) end
@@ -2410,8 +2552,10 @@ local function buildAvailableTab(availableTab)
             if offerRow.canDib then
                 GameTooltip:AddLine(Format(Text["Click the icon: whisper {name} with this item"], { name = offerRow.ownerName }), 0.6, 0.8, 1, true)
             end
+            addon.ItemClicks.AddTooltipHint(GameTooltip, { itemID = offerRow.itemID })
             GameTooltip:Show()
         end
+        row.clickTarget = { itemID = offerRow.itemID }
         row:SetScript("OnEnter", showItemTooltip)
         row.onIconEnter = showItemTooltip
         row.onIconClick = function()
@@ -2438,8 +2582,10 @@ local function buildAvailableTab(availableTab)
                 GameTooltip:AddLine(Format(Text["Click the icon: whisper {name} about this key"], { name = shortName(contactName) }),
                     0.6, 0.8, 1, true)
             end
+            addon.ItemClicks.AddTooltipHint(GameTooltip, { itemID = keyRow.itemID })
             GameTooltip:Show()
         end
+        row.clickTarget = { itemID = keyRow.itemID }
         row:SetScript("OnEnter", showKeyTooltip)
         row.onIconEnter = showKeyTooltip
         row.onIconClick = function()
@@ -2480,6 +2626,7 @@ local function buildAvailableTab(availableTab)
         Table.SetCell(row, "finder", foundRow.finderRaw == me() and ("|cff33ff99" .. foundRow.finder .. "|r") or foundRow.finder)
         Table.SetCell(row, "at", "|cff999999" .. foundRow.when .. "|r")
         local function showFoundTooltip(owner) showRecipeTooltip(owner, foundRow.recipeID) end
+        row.clickTarget = { recipeID = foundRow.recipeID }
         row:SetScript("OnEnter", showFoundTooltip)
         row.onIconEnter = showFoundTooltip
         row.onIconClick = nil
@@ -2591,7 +2738,11 @@ local function buildAvailableTab(availableTab)
         Table.LayoutRow(row, miscCells)
         row.icon:SetTexture(miscRow.icon or QUESTION_MARK_ICON)
         row.selectionHighlight:SetShown(miscRow.key == selectedMiscKey(mode))
-        row:SetScript("OnClick", function() selectMiscRow(mode, miscRow.key); refreshOffers() end)
+        row.clickTarget = nil   -- set below by the modes that show a recipe or an item
+        row:SetScript("OnClick", function(self, mouseButton)
+            if Table.ModifiedRowClick(self, mouseButton) then return end
+            selectMiscRow(mode, miscRow.key); refreshOffers()
+        end)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
         if mode == "keys" then fillKeyRow(row, miscRow)
         elseif mode == "attunements" then fillAttunementRow(row, miscRow)

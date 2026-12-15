@@ -240,7 +240,29 @@ function Table.CreateTableRow(list)
     local row = Widgets.CreateSelectableRow(list)
     row.rightText:Hide()
     row.cellTexts = {}
+    Table.EnableModifiedClicks(row)
     return row
+end
+
+-- For a selectable row: row.clickTarget (a ClickTarget, set by the fill function, nil for rows without a recipe or
+-- item) makes Shift and Ctrl clicks on the icon link and preview it (ItemClicks); the fill function's own row OnClick
+-- starts with Table.ModifiedRowClick.
+---@param row table
+function Table.EnableModifiedClicks(row)
+    row.iconButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row.iconButton:SetScript("OnClick", function(_, mouseButton)
+        if row.clickTarget and addon.ItemClicks.Item(row.clickTarget, mouseButton) then return end
+        if mouseButton == "RightButton" then return end   -- only Ctrl + right-click does something on the icon
+        if row.onIconClick then row.onIconClick() else row:Click() end
+    end)
+end
+
+-- The start of a row's OnClick: true when the click was a Shift/Ctrl click on the row's recipe or item and is done.
+---@param row table
+---@param mouseButton string|nil
+---@return boolean
+function Table.ModifiedRowClick(row, mouseButton)
+    return row.clickTarget ~= nil and addon.ItemClicks.Item(row.clickTarget, mouseButton)
 end
 
 -- Positions the name label and the column texts of a row for `cells`; texts of columns not in `cells` are hidden.

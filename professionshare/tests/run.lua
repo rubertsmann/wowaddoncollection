@@ -45,7 +45,7 @@ function Harness.addon(options)
     for _, path in ipairs({ "Core/Base/Utility.lua", "Core/Base/Log.lua", "Core/Debug/Trace.lua", "Core/Base/Locale.lua",
         "Locales/enUS.lua", "Locales/deDE.lua", "Core/Data/Store.lua", "Core/View/Names.lua", "Core/Data/Orders.lua", "Core/Data/BuyList.lua", "Core/Data/MailQueue.lua", "Core/Data/Lockboxes.lua", "Core/Data/BoxJobs.lua",
         "Core/Data/Offers.lua", "Core/Data/Access.lua", "Core/Data/FactionHints.lua", "Core/Data/Reputation.lua", "Core/Data/CraftCooldowns.lua", "Core/Data/RecipeCheck.lua", "Core/Data/RecipeDrops.lua", "Core/Data/Privacy.lua", "Core/Data/Feedback.lua", "Core/Data/ProfessionSpells.lua", "Core/Data/RecipeDataset.lua", "Core/Data/RecipeIndex.lua", "Core/Data/Discovery.lua", "Core/Net/Codec.lua", "Core/Net/Guard.lua", "Core/Net/Sync.lua", "Core/View/Model.lua", "Core/View/BoxRows.lua",
-        "Core/View/ColumnTable.lua", "Core/View/RecipeTable.lua", "Core/View/MiscTables.lua", "Core/View/ItemText.lua", "Core/View/Notify.lua", "Core/Net/Communication.lua", "Core/View/SyncStatus.lua", "Core/Debug/Diagnostics.lua" }) do
+        "Core/View/ColumnTable.lua", "Core/View/RecipeTable.lua", "Core/View/MiscTables.lua", "Core/View/ItemText.lua", "Core/View/ClickAction.lua", "Core/View/Notify.lua", "Core/Net/Communication.lua", "Core/View/SyncStatus.lua", "Core/Debug/Diagnostics.lua" }) do
         loadAddonFile(addon, path)
     end
     addon.BoxJobs.RESET_BEFORE = 0   -- the fake clock starts at 1000, long before the lockbox reset (test_box_jobs pins it)

@@ -52,6 +52,10 @@ offline suite green (615); options page and mailbox confirmed in game by the use
 **2.9.0:** 125 Players filter in the Recipes tab (UI only; protocol and schema unchanged): offline suite
 green (628), simulator screenshot at the minimum width; in-game check open (its verify.md).
 
+**2.10.0:** 131 modifier clicks on recipes, items and player names (UI only) and 132 buy list from the recipe overview
+(UI + local setting `db.ui.buyListRecipes`; protocol and schema unchanged): offline suite green (647); in-game checks
+open (their verify.md).
+
 **Bugs:** `bugs/INDEX.md` (B003: the cooldowns grid is sometimes confusing; what exactly is open).
 
 Never run: two real members syncing over a full evening (the original soak test).

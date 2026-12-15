@@ -101,7 +101,8 @@ local function createLine(parent)
     line.label:SetPoint("LEFT", line.icon, "RIGHT", 4, 0); line.label:SetPoint("RIGHT", line.price, "LEFT", -6, 0)
     line.label:SetJustifyH("LEFT")
     if line.label.SetWordWrap then line.label:SetWordWrap(false) end
-    line:SetScript("OnClick", function(self)
+    line:SetScript("OnClick", function(self, mouseButton)
+        if self.itemID and addon.ItemClicks.Item({ itemID = self.itemID }, mouseButton) then return end
         if self.key and addon.Model.ComposeToggle(state.entries, state.selection, self.key) then selectionChanged() end
     end)
     line:SetScript("OnEnter", function(self)
@@ -109,6 +110,7 @@ local function createLine(parent)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.itemID) else GameTooltip:SetText(self.label:GetText() or "") end
         GameTooltip:AddLine(self.inSend and Text["Click: take it out of the mail."] or Text["Click: put it into the mail."], 0.6, 0.8, 1, true)
+        addon.ItemClicks.AddTooltipHint(GameTooltip, { itemID = self.itemID })
         GameTooltip:Show()
     end)
     line:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
