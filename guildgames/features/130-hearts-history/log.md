@@ -32,3 +32,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: green; deployed
 - Evidence: `luajit tests/run.lua` -> `685 passed, 0 failed`
 - Next: /reload, check the window
+
+## 2026-12-15 10:15 | NOTE | Released in GuildGames 1.13.0
+- Did: release commit c8107ab, tag guildgames/v1.13.0 pushed, dist zip built (reproducible), CurseForge file 10322455
+- Result: user confirmed the in-game look and use of the Items tab before the release; the remaining in-game rows stay open
+- Evidence: `luajit tests/run.lua` -> `686 passed, 0 failed`
+- Next: in-game checks of verify.md on the live build, then status done
