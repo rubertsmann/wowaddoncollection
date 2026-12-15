@@ -1,3 +1,16 @@
+# ProfessionShare 2.10.0
+
+Shift-click now works everywhere in ProfessionShare like it does in the game's own windows: Shift-click a recipe, an
+item or a player name to link it in your open chat box. With no chat box open but the Auction House search shown, the
+name goes into the search box instead. Ctrl-click something you can wear, or a recipe that makes it, to preview it in
+the Dressing Room. Normal clicks do the same as before.
+
+With Auctionator installed, the recipe details on the Recipes tab have two new icons next to Request: one puts the
+crafted item on your Auctionator buy list, the other the reagents to craft it, for the quantity you entered. They go
+on the same buy list as the orders you add, which Auctionator searches the next time you visit the auction house.
+
+Nothing changes in what is shared, so you can update whenever it suits you.
+
 # ProfessionShare 2.9.0
 
 The Recipes tab has a new Players menu next to Category. Tick one or more guild members to see only the recipes they

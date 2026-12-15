@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.10.0 (2026-12-15, protocol 3.3, schema 10, LibGuildSync MINOR 10)
+- **Modifier clicks** on every recipe, item and player name ProfessionShare shows (Recipes and Orders rows, detail
+  panel, Misc Items, order window, order mail compose, lockbox panel, cooldown grid): Shift-click links into the open
+  chat box, else puts the plain name into the Auction House search box (a player name: `/who`); Ctrl-click previews
+  wearables in the Dressing Room. Plain clicks are unchanged; tooltips name the clicks (feature 131; UI only).
+- **Buy list from the recipe overview**: with Auctionator, the Recipes tab detail panel has two icons next to
+  **Request**: put the crafted item, or its reagents, times the quantity on the same Auctionator buy list the order
+  actions fill. Greyed out with the reason when the recipe makes no item or has no reagent data; the same recipe adds
+  up (max 99) (feature 132; local setting `db.ui.buyListRecipes`, protocol and schema unchanged).
+
 ## 2.9.0 (2026-12-12, protocol 3.3, schema 10, LibGuildSync MINOR 10)
 - Recipes tab: a **Players** menu next to Category shows only the recipes the ticked guild members know (crafters
   narrowed to them; works with Mine only, Not learned, Category and search). The recipe count moved into the Name
