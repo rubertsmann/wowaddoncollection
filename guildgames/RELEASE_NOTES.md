@@ -1,3 +1,20 @@
+# GuildGames 1.13.0
+
+New: **Heart Medallion** in the shop's Care group (200 AzeCoin, at most 2 per day): gives a companion 1 heart.
+
+New: special weekly task **Kiss 15 NPCs**, from Wednesday 2026-12-16 (01:00 German time) in every week as a fifth task.
+Target an NPC and type `/kiss`; each NPC counts once a week, only while you are not in a group. Reaching 15 pays
+25 Heart Medallions.
+
+New: **heart history**. Click a companion's heart (in the AZEcaught panel or on the pet view) to see why its hearts
+went up or down: the last 50 changes with time, reason and the hearts after it.
+
+Changed: the Abilities view's Healing tab is now **Items**. Feast, Squeaky Toy, Energy Drink, Heart Medallion,
+Healing Draught and Smelling Salts show as icons with their count; a click uses one on the companion shown.
+
+Update to take part in the kiss task: older versions do not see or count it. Nothing breaks for guild members who
+have not updated yet.
+
 # GuildGames 1.12.0
 
 New: **care items look after your companions on their own**. When food, water, petting or energy of a companion in

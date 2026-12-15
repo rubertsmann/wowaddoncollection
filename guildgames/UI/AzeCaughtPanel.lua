@@ -857,6 +857,22 @@ local function buildCompanionView(panel)
     widgets.heartIcon = heart
     widgets.heartText = Widgets.CreateFontString(panel, "GameFontNormalLarge", "LEFT")
     widgets.heartText:SetPoint("LEFT", heart, "RIGHT", 4, 0)
+    -- a click on the hearts opens the shown companion's heart history
+    local heartButton = CreateFrame("Button", nil, panel)
+    heartButton:SetPoint("TOPLEFT", heart, "TOPLEFT", 0, 0); heartButton:SetSize(70, 18)
+    heartButton:SetScript("OnClick", function()
+        local companion = addon.AzeCaught.Shown()
+        if companion then addon.HeartHistory.Toggle(companion.uid) end
+    end)
+    heartButton:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(Text["Hearts"], 1, 0.3, 0.4)
+        GameTooltip:AddLine(Text["Click: heart history"], 0.6, 0.6, 0.6)
+        GameTooltip:Show()
+    end)
+    heartButton:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    widgets.heartButton = heartButton
     widgets.streakText = Widgets.CreateFontString(panel, "GameFontHighlightSmall", "RIGHT")
     widgets.streakText:SetPoint("TOPRIGHT", -8, -(Panel.HEARTS_TOP + 2)); widgets.streakText:SetWidth(200)
 

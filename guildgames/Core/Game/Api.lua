@@ -794,6 +794,27 @@ function Api.TargetNpcFacts(meInCombat)
     return facts
 end
 
+-- Calls `callback(token, target, source)` after every emote I do (slash emotes like /kiss and the emote menu): through
+-- the global DoEmote and through C_ChatInfo.PerformEmote (newer clients send slash emotes there; DoEmote may only be an
+-- alias). `source` names the function. Returns the names of the functions hooked (empty without hooksecurefunc).
+---@param callback fun(token: any, target: any, source: string)
+---@return string[]
+function Api.HookEmote(callback)
+    local hooked = {}
+    local hook = rawget(_G, "hooksecurefunc")
+    if type(hook) ~= "function" then return hooked end
+    if type(rawget(_G, "DoEmote")) == "function"
+        and pcall(hook, "DoEmote", function(token, target) callback(token, target, "DoEmote") end) then
+        hooked[#hooked + 1] = "DoEmote"
+    end
+    local chatInfo = rawget(_G, "C_ChatInfo")
+    if type(chatInfo) == "table" and type(chatInfo.PerformEmote) == "function"
+        and pcall(hook, chatInfo, "PerformEmote", function(token, target) callback(token, target, "C_ChatInfo.PerformEmote") end) then
+        hooked[#hooked + 1] = "C_ChatInfo.PerformEmote"
+    end
+    return hooked
+end
+
 -- The NPC id of a creature or vehicle unit (players, pets and objects: nil).
 ---@param unit string
 ---@return integer|nil

@@ -14,8 +14,8 @@ local Challenges, Api = addon.Challenges, addon.Api
 local me, now = addon.Utility.Me, addon.Utility.Now
 
 local NOTE_BYTES = 200
-local USAGE = "usage: ch state | week [<YYYY-Www> | +n] | reset week|run | run short [seconds] | circle | peer <taskID>|run | pay"
-    .. " | v [<step> ok|fail [note]]"
+local USAGE = "usage: ch state | week [<YYYY-Www> | +n] | reset week|run | run short [seconds] | circle | special [now]"
+    .. " | add <taskID> | emote on|off | peer <taskID>|run | pay | v [<step> ok|fail [note]]"
 
 -- The validation steps (the full text is in the feature's spec); /ggd ch v lists them with their result.
 Dev.STEPS = {
@@ -111,6 +111,61 @@ function commands.circle()
     week.tasks[#week.tasks] = "circle"
     changed()
     say(("circle replaces %s in %s (dev database only)"):format(replaced, weekKey))
+end
+
+-- /ggd ch special [now]: lists the special tasks (start, in this week?); "now" moves every special's start to now for
+-- this session (memory only), so it joins this week at once.
+function commands.special(rest)
+    if rest ~= "" and rest ~= "now" then say(USAGE) return end
+    local at = now()
+    if rest == "now" then
+        for _, entry in ipairs(Challenges.SPECIAL) do
+            if not entry.retired and entry.from > at then entry.from = at end
+        end
+    end
+    local weekKey = addon.Games.PeriodKey(at)
+    Challenges.Week(weekKey, at)
+    for _, entry in ipairs(Challenges.SPECIAL) do
+        local formatDate = rawget(_G, "date") or (os and os.date)
+        say(("%s: starts %s, %s, %s this week"):format(entry.id, formatDate and formatDate("!%Y-%m-%d %H:%M UTC", entry.from) or tostring(entry.from),
+            entry.retired and "retired" or (entry.from <= at and "started" or "not started"),
+            Challenges.InWeek(at, entry.id) and "in" or "not in"))
+    end
+    if rest == "now" then changed() end
+end
+
+-- /ggd ch add <taskID>: adds a weekly or special task to this week's tasks (dev database only), to try it before its week.
+function commands.add(rest)
+    local entry = Challenges.BY_ID[rest]
+    local weekKey = addon.Games.PeriodKey(now())
+    local week = Challenges.Week(weekKey)
+    if not entry or entry.kind == "run" then
+        local ids = {}
+        for _, pool in ipairs({ Challenges.WEEKLY, Challenges.SPECIAL }) do
+            for _, candidate in ipairs(pool) do ids[#ids + 1] = candidate.id end
+        end
+        say("add: give a weekly task id: " .. table.concat(ids, " "))
+        return
+    end
+    if Challenges.InWeek(now(), rest) then say(rest .. " is already a task of " .. weekKey) return end
+    if #week.tasks >= Challenges.MAXIMUM_TASKS then say("add: the week holds the most tasks already") return end
+    week.tasks[#week.tasks + 1] = rest
+    changed()
+    local rows = Challenges.WEEKLY_COUNT + #Challenges.SPECIAL   -- the panel's task rows (ChallengesView.TASK_ROWS)
+    say(("%s added to %s (dev database only)%s"):format(rest, weekKey,
+        #week.tasks > rows and (": the panel shows only the first %d rows"):format(rows) or ""))
+end
+
+-- /ggd ch emote on|off: prints every emote the tracker sees (token, target text, the target's NPC id), also the
+-- ones that do not count.
+function commands.emote(rest)
+    if rest ~= "on" and rest ~= "off" then say(USAGE) return end
+    addon.ChallengeTracker.emoteProbe = rest == "on" and function(token, target, source)
+        say(("emote (%s): token %s, target text %q, target npc %s"):format(tostring(source), tostring(token), tostring(target),
+            tostring(Api.NpcID("target"))))
+    end or nil
+    local hooks = addon.ChallengeTracker.emoteHooks or {}
+    say(("emote probe %s; hooked: %s"):format(rest, #hooks > 0 and table.concat(hooks, ", ") or "nothing (no emote function found)"))
 end
 
 Dev.simulatedCount = 0

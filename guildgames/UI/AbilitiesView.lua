@@ -2,7 +2,7 @@ local addonName, addon = ...
 
 -- The Abilities view of the AZEcaught panel: one companion at a time (arrows through the roster, the active one first)
 -- with its portrait, creature type, weakness and resistance, its 4 moves as cards and, under two tabs, my spellbooks or
--- the healing items (a click uses one on the companion shown, outside a duel). A click on a card
+-- the items used on one companion (care, hearts, healing; a click uses one on the companion shown). A click on a card
 -- opens the teach dialog over the panel: choose an owned book, compare the old and the new move, learn (the old move
 -- and the book are gone). Nothing changes before Learn. Every part is placed from AbilitiesView.Layout
 -- (docs/ui-rules.md); a 3D model only through ModelView (PetView.Portrait).
@@ -16,7 +16,9 @@ AbilitiesView.BOOK_ROWS = 5         -- spellbook rows of the view (the mouse whe
 AbilitiesView.CHOICE_ROWS = 12      -- book rows of the teach dialog's first step
 AbilitiesView.TYPE_SLOTS = 3        -- creature type icons on a card of a type-bound ability
 AbilitiesView.FLIP_SECONDS = 0.4
-AbilitiesView.TABS = { "books", "healing" }   -- the bottom list's tabs, left to right
+AbilitiesView.TABS = { "books", "items" }   -- the bottom list's tabs, left to right
+AbilitiesView.ITEM_COLUMNS = 6     -- item tiles per row of the Items tab
+AbilitiesView.ITEM_TILE, AbilitiesView.ITEM_STEP = 40, 46
 AbilitiesView.HEAL_SOUND = { "LEVELUP", "UI_EPICLOOT_TOAST" }
 AbilitiesView.HEAL_BURST_COLOR = { 0.4, 1, 0.5 }
 
@@ -29,7 +31,7 @@ AbilitiesView.ICONS = {
     known = "Interface\\RaidFrame\\ReadyCheck-Ready", refused = "Interface\\RaidFrame\\ReadyCheck-NotReady",
     warning = "Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew", swap = "Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up",
     close = "Interface\\RaidFrame\\ReadyCheck-NotReady",
-    books = ICON .. "INV_Misc_Book_11", healing = ICON .. "Spell_Holy_Heal",
+    books = ICON .. "INV_Misc_Book_11", items = ICON .. "INV_Misc_Bag_08",
 }
 
 ------------------------------------------------------------------ layout
@@ -37,16 +39,16 @@ AbilitiesView.ICONS = {
 ---@class AbilitiesLayoutOptions
 ---@field noCompanion? boolean
 ---@field books? integer owned spellbook kinds (rows shown: at most BOOK_ROWS)
----@field tab? "books"|"healing" the bottom list (default books)
----@field heals? integer the Healing page's item rows (default: the healing items of the catalog)
+---@field tab? "books"|"items" the bottom list (default books)
+---@field items? integer the Items page's tiles (default: the companion items of the catalog)
 ---@field modal? "choose"|"compare"
 ---@field choices? integer the dialog's book rows (0: the hint)
 ---@field noAttack? boolean the compare step's second warning
 
 ---@class AbilitiesRect
 ---@field name string
----@field layer string chrome, view, card (inside a card), tab (inside a list tab), row (inside a book row), healRow (inside
--- a healing row), modal, modalPart, choiceRow, modalCard
+---@field layer string chrome, view, card (inside a card), tab (inside a list tab), row (inside a book row), itemTile (inside
+-- an item tile), modal, modalPart, choiceRow, modalCard
 ---@field left number
 ---@field top number
 ---@field right number
@@ -104,22 +106,22 @@ function AbilitiesView.Layout(options)
             add(prefix .. "Icon", "tab", l + 3, 218, l + 17, 232)
             add(prefix .. "Text", "tab", l + 20, 219, l + 73, 231)
         end
-        local healing = options.tab == "healing"
-        local books = healing and 0 or math.min(options.books or 0, AbilitiesView.BOOK_ROWS)
-        if not healing then add("booksHeader", "view", 172, 218, 292, 232) end
-        if not healing and books == 0 then add("booksEmpty", "view", 8, 238, 292, 254) end
-        local heals = healing and (options.heals or #addon.Items.WoundItems()) or 0
-        for row = 1, heals do
-            local t = 238 + (row - 1) * 20
-            local prefix = "heal" .. row
-            add(prefix, "view", 8, t, 292, t + 18)
-            add(prefix .. "Icon", "healRow", 10, t + 1, 26, t + 17)
-            add(prefix .. "Name", "healRow", 30, t + 2, 136, t + 16)
-            add(prefix .. "Effect", "healRow", 140, t + 2, 226, t + 16)
-            add(prefix .. "Count", "healRow", 230, t + 2, 266, t + 16)
-            add(prefix .. "Mark", "healRow", 272, t + 2, 286, t + 16)
+        local itemsTab = options.tab == "items"
+        local books = itemsTab and 0 or math.min(options.books or 0, AbilitiesView.BOOK_ROWS)
+        if not itemsTab then add("booksHeader", "view", 172, 218, 292, 232) end
+        if not itemsTab and books == 0 then add("booksEmpty", "view", 8, 238, 292, 254) end
+        local tiles = itemsTab and (options.items or #addon.Items.CompanionItems()) or 0
+        local size, step, columns = AbilitiesView.ITEM_TILE, AbilitiesView.ITEM_STEP, AbilitiesView.ITEM_COLUMNS
+        for index = 1, tiles do
+            local l = 8 + ((index - 1) % columns) * step
+            local t = 238 + math.floor((index - 1) / columns) * step
+            local prefix = "item" .. index
+            add(prefix, "view", l, t, l + size, t + size)
+            add(prefix .. "Count", "itemTile", l + 2, t + size - 13, l + size - 2, t + size - 1)
+            add(prefix .. "Mark", "itemTile", l + size - 15, t + 1, l + size - 1, t + 15)
         end
-        if healing then add("healHint", "view", 8, 238 + heals * 20 + 2, 292, 238 + heals * 20 + 18) end
+        local hintTop = 238 + math.ceil(tiles / columns) * step
+        if itemsTab and hintTop + 16 <= 338 then add("itemHint", "view", 8, hintTop, 292, hintTop + 16) end
         for row = 1, books do
             local t = 238 + (row - 1) * 20
             local prefix = "book" .. row
@@ -192,7 +194,7 @@ end
 ---@class AbilitiesViewState
 ---@field uid string|nil the companion shown
 ---@field offset integer first book row shown
----@field tab "books"|"healing" the bottom list shown (kept for the session)
+---@field tab "books"|"items" the bottom list shown (kept for the session)
 ---@field modal { step: "choose"|"compare", uid: string, slot: integer, bookID: string|nil, offset: integer }|nil
 ---@field flip { slot: integer, uid: string }|nil the card that turns over after learning
 AbilitiesView.state = { offset = 0, tab = "books" }
@@ -242,60 +244,74 @@ function AbilitiesView.BookRows(companion)
     return rows
 end
 
--- The healing items as rows, catalog order: { item, count, refusal (Items.WoundRefusal for `companion`) }.
+-- The companion items as tiles, catalog order: { item, count, refusal (Items.CompanionRefusal for `companion`) }.
 ---@param companion table|nil
 ---@return table[]
-function AbilitiesView.HealRows(companion)
+function AbilitiesView.ItemRows(companion)
     local rows, busy = {}, AbilitiesView.Busy()
-    for _, item in ipairs(addon.Items.WoundItems()) do
+    for _, item in ipairs(addon.Items.CompanionItems()) do
         rows[#rows + 1] = { item = item, count = addon.Items.Count(item.id),
-            refusal = addon.Items.WoundRefusal(item.id, companion, busy) }
+            refusal = addon.Items.CompanionRefusal(item.id, companion, busy) }
     end
     return rows
 end
 
--- Why a healing item cannot be used on the companion called `nick` (greyed rows and the result line).
+-- Why `item` cannot be used on the companion called `nick` (greyed tiles and the result line).
 ---@param reason string|nil
 ---@param nick string escaped
+---@param item? ItemDefinition
 ---@return string
-function AbilitiesView.HealRefusalText(reason, nick)
+function AbilitiesView.ItemRefusalText(reason, nick, item)
     if reason == "busy" then return Text["Not during a duel."] end
     if reason == "none" then return Text["You have none. The Shop sells it."] end
+    if reason == "full" and not (item and item.wound) then
+        return Format(Text["{nick} needs nothing of it now."], { nick = nick })
+    end
     if reason == "full" then return Format(Text["{nick} is at full health."], { nick = nick }) end
+    if reason == "asleep" then return Format(Text["{nick} is asleep."], { nick = nick }) end
+    if reason == "maximum" then return Format(Text["{nick} cannot get more hearts."], { nick = nick }) end
     if reason == "fainted" then return Format(Text["{nick} has fainted: Smelling Salts revive it."], { nick = nick }) end
     if reason == "notfainted" then return Text["Only for a fainted companion."] end
     if reason == "readonly" then return Text["Saved data is read-only in this session."] end
     return Text["This cannot be used now."]
 end
 
--- Shows the bottom list `tab` ("books" or "healing").
+-- Shows the bottom list `tab` ("books" or "items").
 ---@param tab string
 function AbilitiesView.SelectTab(tab)
-    if tab ~= "books" and tab ~= "healing" then return end
+    if tab ~= "books" and tab ~= "items" then return end
     state.tab = tab
     AbilitiesView.Refresh()
 end
 
--- Uses healing item `id` on the companion shown: the bar, sparks on the portrait, a sound and the result line.
--- Returns whether it healed.
+-- Uses companion item `id` on the companion shown: sparks on the portrait, a sound and the result line (a healing
+-- item: the new health). Returns whether it was used.
 ---@param id string
 ---@return boolean
-function AbilitiesView.UseHealing(id)
+function AbilitiesView.UseItem(id)
     local companion = AbilitiesView.Shown()
-    if not (companion and addon.Items.Get(id)) then return false end
+    local item = addon.Items.Get(id)
+    if not (companion and item) then return false end
     local nick = addon.Utility.Escape(addon.AzeCaught.ShownName(companion))
     local ok, result = addon.Items.UseOnCompanion(id, companion, AbilitiesView.Busy())
     if not ok then
-        AbilitiesView.ShowStatus("|cffff6060" .. AbilitiesView.HealRefusalText(result, nick) .. "|r")
+        AbilitiesView.ShowStatus("|cffff6060" .. AbilitiesView.ItemRefusalText(result, nick, item) .. "|r")
         AbilitiesView.Refresh()
         return false
     end
-    local pct = math.floor(result.after + 0.5)
-    local line = result.revived and Text["{nick} is back on its feet ({pct}%)."] or Text["{nick} is healed to {pct}%."]
-    AbilitiesView.ShowStatus("|cff66ff66" .. Format(line, { nick = nick, pct = pct }) .. "|r")
+    local line
+    if item.wound then
+        local pct = math.floor(result.after + 0.5)
+        line = Format(result.revived and Text["{nick} is back on its feet ({pct}%)."] or Text["{nick} is healed to {pct}%."],
+            { nick = nick, pct = pct })
+    else
+        line = Format(Text["Used {item} on {nick}."], { item = item.name, nick = nick })
+    end
+    AbilitiesView.ShowStatus("|cff66ff66" .. line .. "|r")
     addon.Api.PlaySoundNamed(AbilitiesView.HEAL_SOUND)
     addon.Events.Fire("ITEMS_CHANGED")
     addon.Events.Fire("CAUGHT_CHANGED")
+    if item.kind == "heart" then addon.Catcher.PublishSoon(false) end
     AbilitiesView.Refresh()
     if widgets.portrait then
         addon.Animate.Burst("abilities:heal", widgets.flipLayer, widgets.portrait.frame, 0, 0,
@@ -492,22 +508,20 @@ local function buildTab(parent, tab)
     return button
 end
 
+-- An item tile of the Items tab: the icon, the count in its corner, a red mark while it cannot be used.
 ---@param parent table
----@return table row
-local function buildHealRow(parent)
+---@return table tile
+local function buildItemTile(parent)
     local row = CreateFrame("Button", nil, parent)
-    row.back = row:CreateTexture(nil, "BACKGROUND"); row.back:SetAllPoints(); row.back:SetColorTexture(1, 1, 1, 0.04)
-    row.hover = row:CreateTexture(nil, "BORDER"); row.hover:SetAllPoints(); row.hover:SetColorTexture(0.4, 1, 0.5, 0.12)
+    row.icon = icon(row, "BACKGROUND"); row.icon:SetAllPoints()
+    row.hover = row:CreateTexture(nil, "BORDER"); row.hover:SetAllPoints(); row.hover:SetColorTexture(0.4, 1, 0.5, 0.2)
     row.hover:Hide()
-    row.icon = icon(row)
-    row.name = label(row)
-    row.effect = label(row, "GameFontHighlightSmall")
-    row.count = label(row, "GameFontHighlightSmall", "RIGHT")
+    row.count = addon.UI.Widgets.CreateFontString(row, "NumberFontNormalSmall", "RIGHT")
     row.mark = row:CreateTexture(nil, "ARTWORK")
     row:SetScript("OnClick", function()
         local data = row.data
         if data and not data.refusal then
-            addon.Log.Protected("caught.ui", "a healing item use failed", AbilitiesView.UseHealing, data.item.id)
+            addon.Log.Protected("caught.ui", "a companion item use failed", AbilitiesView.UseItem, data.item.id)
         end
     end)
     tooltip(row, function()
@@ -515,7 +529,7 @@ local function buildHealRow(parent)
         if not data then return nil end
         local companion = AbilitiesView.Shown()
         local nick = companion and addon.Utility.Escape(addon.AzeCaught.ShownName(companion)) or "?"
-        local warning = data.refusal and AbilitiesView.HealRefusalText(data.refusal, nick) or nil
+        local warning = data.refusal and AbilitiesView.ItemRefusalText(data.refusal, nick, data.item) or nil
         local extra = not data.refusal and Format(Text["Click to use it on {nick}."], { nick = nick }) or nil
         return data.item.name, data.item.effect, extra, warning
     end)
@@ -590,9 +604,9 @@ function AbilitiesView.Build(panel)
     for index = 1, addon.DuelMoves.SLOTS do widgets.cards[index] = buildCard(panel, index) end
     widgets.tabs = {}
     for _, tab in ipairs(AbilitiesView.TABS) do widgets.tabs[tab] = buildTab(panel, tab) end
-    widgets.heals = {}
-    for index = 1, #addon.Items.WoundItems() do widgets.heals[index] = buildHealRow(panel) end
-    widgets.healHint = label(panel, "GameFontDisableSmall")
+    widgets.items = {}
+    for index = 1, #addon.Items.CompanionItems() do widgets.items[index] = buildItemTile(panel) end
+    widgets.itemHint = label(panel, "GameFontDisableSmall")
     widgets.booksHeader = label(panel, "GameFontNormalSmall", "RIGHT")
     widgets.booksEmpty = label(panel, "GameFontDisableSmall")
     widgets.books = {}
@@ -1032,35 +1046,29 @@ function AbilitiesView.Refresh()
             end
         end
     end
-    -- the tabs and the healing items
+    -- the tabs and the companion items
     for _, tab in ipairs(AbilitiesView.TABS) do
         local button, prefix = widgets.tabs[tab], tab .. "Tab"
         place(button, prefix); place(button.icon, prefix .. "Icon")
         if place(button.text, prefix .. "Text") then
-            Widgets.FitText(button.text, tab == "books" and Text["Books"] or Text["Healing"], 0.75)
+            Widgets.FitText(button.text, tab == "books" and Text["Books"] or Text["Items"], 0.75)
         end
         button:Paint()
     end
     local nick = companion and addon.Utility.Escape(addon.AzeCaught.ShownName(companion)) or "?"
-    if place(widgets.healHint, "healHint") then
-        Widgets.FitText(widgets.healHint, Format(Text["Click to use it on {nick}."], { nick = nick }), 0.75)
+    if place(widgets.itemHint, "itemHint") then
+        Widgets.FitText(widgets.itemHint, Format(Text["Click to use it on {nick}."], { nick = nick }), 0.75)
     end
-    local heals = AbilitiesView.HealRows(companion)
-    for index, row in ipairs(widgets.heals) do
-        local data = heals[index]
-        local prefix = "heal" .. index
+    local tiles = AbilitiesView.ItemRows(companion)
+    for index, row in ipairs(widgets.items) do
+        local data = tiles[index]
+        local prefix = "item" .. index
         local shown = place(row, prefix)
         row.data = shown and data or nil
-        place(row.icon, prefix .. "Icon"); place(row.name, prefix .. "Name"); place(row.effect, prefix .. "Effect")
         place(row.count, prefix .. "Count"); place(row.mark, prefix .. "Mark")
         if shown and data then
-            local item = data.item
-            SetTextureOr(row.icon, item.icon, { 0.4, 1, 0.5 })
-            Widgets.FitText(row.name, item.name, 0.75)
-            local shares = item.wound == "heal" and addon.DuelMoves.HEALING_DRAUGHT_SHARE or addon.DuelMoves.SMELLING_SALTS_SHARE
-            local short = item.wound == "heal" and Text["Heals {n}%"] or Text["Revives at {n}%"]
-            Widgets.FitText(row.effect, Format(short, { n = math.floor(shares * 100 + 0.5) }), 0.75)
-            row.count:SetText("x" .. data.count)
+            SetTextureOr(row.icon, data.item.icon, { 0.4, 1, 0.5 })
+            row.count:SetText(data.count)
             row:SetAlpha(data.refusal and 0.45 or 1)
             if data.refusal then
                 SetTextureOr(row.mark, AbilitiesView.ICONS.refused, { 0.95, 0.3, 0.25 })

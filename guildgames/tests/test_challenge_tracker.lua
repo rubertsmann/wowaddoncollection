@@ -25,7 +25,13 @@ local function setup(harness, before)
     }
     local saved = {}
     local globals = { CreateFrame = function() local frame = frameStub(); world.frames[#world.frames + 1] = frame; return frame end,
-        C_Timer = { After = function() end, NewTicker = function() return { Cancel = function() end } end } }
+        C_Timer = { After = function() end, NewTicker = function() return { Cancel = function() end } end },
+        DoEmote = function() end,
+        C_ChatInfo = { PerformEmote = function() end },
+        hooksecurefunc = function(first, second, third)
+            if first == "DoEmote" then world.emote = second end
+            if type(first) == "table" and second == "PerformEmote" then world.performEmote = third end
+        end }
     for key, value in pairs(globals) do saved[key] = rawget(_G, key); rawset(_G, key, value) end
     local ok, errorMessage = pcall(function()
         for _, path in ipairs({ "Core/Game/Api.lua", "Core/Game/Catcher.lua", "Core/Game/ChallengeTracker.lua" }) do
@@ -363,5 +369,64 @@ return {
         Tracker.StopCircle()
         harness.equal(Tracker.circleResult.reason, "loop")
         harness.equal(addon.Challenges.Week("2026-W53").progress.circle, nil)
+    end,
+
+    ["tracker: a plain /kiss on a targeted NPC counts once per NPC; no target, a name, other emotes do not"] = function(harness)
+        local addon, world = setup(harness)
+        harness.clock = 1797379200 + 3600   -- 2026-W51, after the kiss task started
+        harness.truthy(world.emote, "DoEmote is hooked")
+        world.npc = 7737
+        world.emote("KISS", ""); world.emote("kiss", nil)
+        world.npc = 8115
+        world.emote("KISS", "Somebody")
+        world.emote("WAVE", "")
+        world.npc = nil
+        world.emote("KISS", "")
+        harness.equal(addon.Challenges.Week("2026-W51").progress.kiss15, 1)
+        world.npc, world.grouped = 8115, true
+        world.emote("KISS", "")
+        harness.equal(addon.Challenges.Week("2026-W51").progress.kiss15, 1, "grouped")
+        world.grouped = false
+        world.emote("KISS", "")
+        harness.equal(addon.Challenges.Week("2026-W51").progress.kiss15, 2)
+    end,
+
+    ["tracker: the reward line names the medallions"] = function(harness)
+        local addon, world = setup(harness)
+        harness.clock = 1797379200 + 3600
+        local printed = {}
+        addon.Print = function(text) printed[#printed + 1] = text end
+        for npc = 1, 15 do world.npc = npc; world.emote("KISS", "") end
+        local found = false
+        for _, line in ipairs(printed) do if line:find("25 Heart Medallion", 1, true) then found = true end end
+        harness.truthy(found, "chat: " .. table.concat(printed, " | "))
+        harness.equal(addon.Items.Count("heartMedallion"), 25)
+    end,
+
+    ["tracker: no emote hook on a client without DoEmote or hooksecurefunc"] = function(harness)
+        local addon = setup(harness)
+        local savedDo, savedHook = rawget(_G, "DoEmote"), rawget(_G, "hooksecurefunc")
+        rawset(_G, "DoEmote", nil); rawset(_G, "hooksecurefunc", function() error("must not be called") end)
+        local savedChat = rawget(_G, "C_ChatInfo")
+        rawset(_G, "C_ChatInfo", {})
+        local ok, result = pcall(addon.Api.HookEmote, function() end)
+        rawset(_G, "DoEmote", function() end); rawset(_G, "hooksecurefunc", nil)
+        local ok2, result2 = pcall(addon.Api.HookEmote, function() end)
+        rawset(_G, "DoEmote", savedDo); rawset(_G, "hooksecurefunc", savedHook); rawset(_G, "C_ChatInfo", savedChat)
+        harness.truthy(ok and #result == 0, "no DoEmote, no PerformEmote")
+        harness.truthy(ok2 and #result2 == 0, "no hooksecurefunc")
+    end,
+
+    ["tracker: a /kiss through C_ChatInfo.PerformEmote counts too; the hooks are journaled"] = function(harness)
+        local addon, world = setup(harness)
+        harness.clock = 1797379200 + 3600
+        harness.truthy(world.performEmote, "C_ChatInfo.PerformEmote is hooked")
+        harness.equal(table.concat(addon.ChallengeTracker.emoteHooks, ","), "DoEmote,C_ChatInfo.PerformEmote")
+        world.npc = 7737
+        world.performEmote("KISS", "")
+        world.emote("KISS", "")   -- a client whose PerformEmote also calls DoEmote: the same NPC still counts once
+        harness.equal(addon.Challenges.Week("2026-W51").progress.kiss15, 1)
+        local lines = addon.AzeCaught.JournalLines(20, "emote hooks")
+        harness.truthy(lines[1] and lines[1]:find("DoEmote,C_ChatInfo.PerformEmote", 1, true), tostring(lines[1]))
     end,
 }

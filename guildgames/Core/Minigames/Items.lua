@@ -41,7 +41,7 @@ Items.CLASS_RANK = { normal = 1, elite = 2, rare = 3, rareelite = 3, worldboss =
 ---@class ItemDefinition
 ---@field id string stable, stored in SavedVariables
 ---@field group string Items.GROUPS id
----@field kind "booster"|"trap"|"charm"|"trinket"|"care"|"arenaBuff"|"runner"|"survivor"|"battle"|"spellbook" Items.EFFECTS key
+---@field kind "booster"|"trap"|"charm"|"trinket"|"care"|"heart"|"arenaBuff"|"runner"|"survivor"|"battle"|"spellbook" Items.EFFECTS key
 -- (battle: used from a companion duel's Items menu; its duel effect is DuelMoves.ITEMS[id]; a battle item with `wound`
 -- also works outside a duel, on the companion the Abilities view shows; spellbook: teaches its
 -- ability in the Abilities view, generated from DuelAbilities by Items.RegisterBook)
@@ -67,6 +67,8 @@ Items.CLASS_RANK = { normal = 1, elite = 2, rare = 3, rareelite = 3, worldboss =
 ---@field ability? string spellbook: the DuelAbilities id it teaches
 ---@field wound? "heal"|"revive" battle: outside a duel it heals a wounded companion or revives a fainted one (the
 -- share is the duel's: DuelMoves.HEALING_DRAUGHT_SHARE, DuelMoves.SMELLING_SALTS_SHARE)
+---@field hearts? integer heart: the hearts one use gives the companion
+---@field daily? integer most that can be bought per day (Wallet.DayOf); rewards (Items.Give) are not counted
 ---@field unlisted? true not in the Shop list (spellbooks: weekly task rewards and the book shop)
 
 ---@type ItemDefinition[]
@@ -112,6 +114,9 @@ Items.CATALOG = {
       price = 1 * COIN,
       icon = "Interface\\Icons\\INV_Potion_27", name = Text["Care Elixir"],
       effect = Text["Hunger, thirst and affection don't drop for 4 hours."] },
+    { id = "heartMedallion", group = "care", kind = "heart", hearts = 1, daily = 2, price = 200 * COIN,
+      icon = "Interface\\Icons\\INV_ValentinesCandy", name = Text["Heart Medallion"],
+      effect = Text["Gives your companion 1 heart. At most 2 can be bought per day."] },
     { id = "sleepingBed", group = "trinkets", kind = "trinket", trinket = "autoSleep", stack = 1, price = 700 * COIN,
       icon = "Interface\\Icons\\INV_Misc_Bag_EnchantedRunecloth", name = Text["Sleeping Bed"],
       effect = Text["Worn: a companion whose energy turns critical goes to sleep on its own (no hearts). It never stops a training or a duel."] },
@@ -206,18 +211,50 @@ function Items.Owned(group)
     return owned
 end
 
--- Why `id` cannot be bought now, or nil: "unknown", "readonly", "unlisted", "stack", "funds".
+-- How many of `id` were bought on the day of `now` (db.caught.bought keeps only one day).
+---@param id string
+---@param now integer|nil server time (default: now)
+---@return integer
+function Items.BoughtToday(id, now)
+    local bought = addon.AzeCaught.State().bought
+    if type(bought) ~= "table" or bought.day ~= addon.Wallet.DayOf(now or addon.Utility.Now()) then return 0 end
+    local count = type(bought.counts) == "table" and bought.counts[id]
+    return type(count) == "number" and count or 0
+end
+
+-- How many more of a daily-limited `id` can be bought today, or nil when it has no daily limit.
+---@param id string
+---@param now integer|nil
+---@return integer|nil
+function Items.DailyLeft(id, now)
+    local item = byID[id]
+    if not (item and item.daily) then return nil end
+    return math.max(0, item.daily - Items.BoughtToday(id, now))
+end
+
+-- Why `id` cannot be bought now, or nil: "unknown", "readonly", "unlisted", "stack", "daily", "funds".
 ---@param id string
 ---@param myName string|nil
+---@param now integer|nil server time (default: now)
 ---@return string|nil
-function Items.BuyRefusal(id, myName)
+function Items.BuyRefusal(id, myName, now)
     local item = byID[id]
     if not item then return "unknown" end
     if addon.Store.db.readonly then return "readonly" end
     if item.unlisted then return "unlisted" end
     if Items.Count(id) >= (item.stack or Items.MAXIMUM_STACK) then return "stack" end
+    if item.daily and Items.DailyLeft(id, now) <= 0 then return "daily" end
     if item.price > addon.Wallet.Balance(myName) then return "funds" end
     return nil
+end
+
+-- Counts one purchase of `id` for the day of `now` (a counter from an earlier day starts over).
+---@param id string
+---@param now integer
+local function countPurchase(id, now)
+    local caught, day = addon.AzeCaught.State(), addon.Wallet.DayOf(now)
+    if type(caught.bought) ~= "table" or caught.bought.day ~= day then caught.bought = { day = day, counts = {} } end
+    caught.bought.counts[id] = Items.BoughtToday(id, now) + 1
 end
 
 -- Buys one `id`: the price is spent from the wallet (ledger kind "shop"), the count goes up. Returns the new count, or
@@ -228,7 +265,7 @@ end
 ---@return integer|nil count
 ---@return string|nil reason
 function Items.Buy(id, myName, now)
-    local refusal = Items.BuyRefusal(id, myName)
+    local refusal = Items.BuyRefusal(id, myName, now)
     if refusal then
         addon.AzeCaught.Journal("DEBUG", "item.buy", "a purchase was refused", { item = tostring(id), reason = refusal })
         return nil, refusal
@@ -238,6 +275,7 @@ function Items.Buy(id, myName, now)
     if not balance then return nil, problem end
     local inventory = Items.Inventory()
     inventory[id] = Items.Count(id) + 1
+    if item.daily then countPurchase(id, now) end
     addon.AzeCaught.Journal("INFORMATION", "item.buy", "an item was bought", { item = id, count = inventory[id], price = item.price })
     return inventory[id]
 end
@@ -432,21 +470,27 @@ function Items.ClaimGift(id)
     return inventory[id]
 end
 
--- Gives one `id` as a reward (a weekly task's spellbook): the count goes up, at most to the item's stack. Returns the
--- new count, or nil when it is unknown, the data is read-only or the stack is full.
+-- Gives `count` (default 1) of `id` as a reward (a weekly task's spellbook or items): the count goes up, at most to the
+-- item's stack. Returns how many were given (fewer when the stack fills up), or nil when it is unknown, the data is
+-- read-only or the stack is already full. A daily purchase limit does not apply.
 ---@param id string
 ---@param why string journal reason ("challenge")
----@return integer|nil
-function Items.Give(id, why)
+---@param count? integer
+---@return integer|nil given
+function Items.Give(id, why, count)
     local item = byID[id]
-    if not item or addon.Store.db.readonly or Items.Count(id) >= (item.stack or Items.MAXIMUM_STACK) then
+    count = math.max(1, math.floor(tonumber(count) or 1))
+    local room = item and (item.stack or Items.MAXIMUM_STACK) - Items.Count(id) or 0
+    if not item or addon.Store.db.readonly or room <= 0 then
         addon.AzeCaught.Journal("WARNING", "item.give", "a reward item was not given", { item = tostring(id), why = why })
         return nil
     end
+    local given = math.min(count, room)
     local inventory = Items.Inventory()
-    inventory[id] = Items.Count(id) + 1
-    addon.AzeCaught.Journal("INFORMATION", "item.give", "a reward item was given", { item = id, count = inventory[id], why = why })
-    return inventory[id]
+    inventory[id] = Items.Count(id) + given
+    addon.AzeCaught.Journal(given < count and "WARNING" or "INFORMATION", "item.give", "a reward item was given",
+        { item = id, given = given, due = count, count = inventory[id], why = why })
+    return given
 end
 
 ---@class ItemUseContext
@@ -479,6 +523,11 @@ Items.EFFECTS = {
     end,
     care = function(item, context)
         local result, reason = addon.AzeCaught.CareItem(item.fills, context.now, context.uid)
+        if not result then return nil, reason end
+        return true, result
+    end,
+    heart = function(item, context)
+        local result, reason = addon.AzeCaught.GiveHearts(item.hearts, item.id, context.uid)
         if not result then return nil, reason end
         return true, result
     end,
@@ -627,27 +676,64 @@ function Items.WoundRefusal(id, companion, busy)
     return nil
 end
 
--- The battle items that heal outside a duel, catalog order.
+------------------------------------------------------------------ items used on one companion
+
+-- Whether `item` acts on one companion chosen by the player: a healing item, a care item or a heart item.
+---@param item ItemDefinition|nil
+---@return boolean
+local function onCompanion(item)
+    return item ~= nil and (item.wound ~= nil or item.kind == "care" or item.kind == "heart")
+end
+
+-- The items used on one companion (the Abilities view's Items tab), catalog order.
 ---@return ItemDefinition[]
-function Items.WoundItems()
+function Items.CompanionItems()
     local list = {}
     for _, item in ipairs(Items.CATALOG) do
-        if item.wound then list[#list + 1] = item end
+        if onCompanion(item) then list[#list + 1] = item end
     end
     return list
 end
 
--- Uses healing item `id` on `companion` outside a duel (Items.Use: used up only when it heals). Returns true and
--- { before, after, revived }, or nil and the refusal (Items.WoundRefusal's reasons, "readonly").
+-- Why item `id` cannot be used on `companion` now, or nil when it can: a healing item gives Items.WoundRefusal's
+-- reasons; a care or heart item "unknown", "nocompanion", "none" (not owned), "asleep" (care), "full" (care: none of
+-- its needs is low), "maximum" (hearts).
+---@param id string
+---@param companion table|nil
+---@param busy? boolean
+---@return string|nil
+function Items.CompanionRefusal(id, companion, busy)
+    local item = byID[id]
+    if not onCompanion(item) then return "unknown" end
+    if item.wound then return Items.WoundRefusal(id, companion, busy) end
+    if type(companion) ~= "table" then return "nocompanion" end
+    if Items.Count(id) < 1 then return "none" end
+    local AzeCaught = addon.AzeCaught
+    if item.kind == "heart" then
+        return companion.hearts + item.hearts > AzeCaught.MAXIMUM_HEARTS and "maximum" or nil
+    end
+    if companion.asleep then return "asleep" end
+    local intervals = AzeCaught.ProfileOf(companion).intervals
+    for _, need in ipairs(item.fills or {}) do
+        if intervals[need] and companion[need] < AzeCaught.FULL_LEVEL then return nil end
+    end
+    return "full"
+end
+
+-- Uses item `id` on `companion` (Items.Use: used up only when it acts). A healing item works outside a duel and
+-- returns { before, after, revived }; a care item { filled }; a heart item { before, after }. Nil and the refusal
+-- otherwise (the effect's reasons, "unknown", "nocompanion", "readonly").
 ---@param id string
 ---@param companion table|nil
 ---@param busy? boolean
 ---@return boolean|nil
 ---@return any
 function Items.UseOnCompanion(id, companion, busy)
-    if not (byID[id] and byID[id].wound) then return nil, "unknown" end
+    local item = byID[id]
+    if not onCompanion(item) then return nil, "unknown" end
     if type(companion) ~= "table" then return nil, "nocompanion" end
-    return Items.Use(id, { companion = companion, busy = busy, now = 0 })
+    if item.wound then return Items.Use(id, { companion = companion, busy = busy, now = 0 }) end
+    return Items.Use(id, { uid = companion.uid, now = addon.Utility.Now(), myName = addon.Utility.Me() })
 end
 
 ------------------------------------------------------------------ saved data
@@ -707,6 +793,21 @@ function Items.SanitizePersisted(caught)
         end
         if type(caught.gifts) ~= "table" then repaired = true end
         caught.gifts = clean
+    end
+    if caught.bought ~= nil then
+        local bought, clean = caught.bought, nil
+        local day = type(bought) == "table" and SafeInteger(bought.day, 0)
+        if day then
+            clean = { day = day, counts = {} }
+            for id, count in pairs(type(bought.counts) == "table" and bought.counts or {}) do
+                local whole = byID[id] and byID[id].daily and SafeInteger(count, 1, byID[id].daily)
+                if whole then clean.counts[id] = whole else repaired = true end
+            end
+            if type(bought.counts) ~= "table" then repaired = true end
+        else
+            repaired = true
+        end
+        caught.bought = clean
     end
     return repaired
 end

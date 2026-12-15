@@ -1,7 +1,8 @@
 local addonName, addon = ...
 
 -- The client side of Challenges (Core/Data/Challenges.lua): reads what happens in the world and forwards it. Kills come
--- from Catcher.CheckKill (ENEMY_KILLED, the kills AZEcaught counts), NPC dialogs from their open events, the distance on
+-- from Catcher.CheckKill (ENEMY_KILLED, the kills AZEcaught counts), NPC dialogs from their open events, kisses from a
+-- hook on DoEmote and C_ChatInfo.PerformEmote, the distance on
 -- foot from a position sample every 0.5 s, a circle attempt from its own sample every 0.1 s while it runs. Also the active run's countdown, the run end on a group join, the record
 -- writes, the weekly payout and my guild chat line. WoW reads go through Core/Game/Api.lua; the counting rules stay pure.
 -- It loads before Core/Game/Events.lua, so it subscribes in Start (PLAYER_LOGIN), not at load.
@@ -29,6 +30,7 @@ Tracker.chatQueue = {}
 Tracker.lastChat = -math.huge
 Tracker.seen = {}            -- PeerCompletions' memory
 Tracker.dirty = false        -- progress changed and is not in my record yet
+Tracker.emoteProbe = nil     -- dev: called with every emote the hook sees
 
 ------------------------------------------------------------------ my announcements
 
@@ -66,6 +68,14 @@ local function announce(event)
     if book then
         addon.Print(Format(Text["You got {book}. Teach it in AZEcaught > Abilities."],
             { book = addon.Items.Get(addon.Items.BookID(book.id)).name }))
+        addon.Events.Fire("ITEMS_CHANGED")
+    end
+    local entry = Challenges.BY_ID[event.id]
+    if event.items and entry and entry.items then
+        local item = addon.Items.Get(entry.items.id)
+        local line = event.items < entry.items.count
+            and Text["You got {n} of {due} {item}: your bags hold no more."] or Text["You got {n} {item}."]
+        addon.Print("|cff66ff66" .. Format(line, { n = event.items, due = entry.items.count, item = item and item.name or entry.items.id }) .. "|r")
         addon.Events.Fire("ITEMS_CHANGED")
     end
     addon.Events.Fire("CHALLENGE_COMPLETED", event)
@@ -114,6 +124,20 @@ end
 function Tracker.OnDialog()
     local npcID = Api.NpcID("npc")
     if npcID then handle(Challenges.Note(me(), "npcTalk", 1, { npc = npcID }, now(), Api.Clock(), Api.IsGrouped())) end
+end
+
+-- I used an emote (DoEmote): a plain /kiss on a targeted NPC counts once per NPC and week. An emote with a name
+-- after it ("/kiss Name") or without an NPC target does not count.
+---@param token any
+---@param target any
+---@param source? string the hooked function that saw it
+function Tracker.OnEmote(token, target, source)
+    if Tracker.emoteProbe then Tracker.emoteProbe(token, target, source) end
+    if type(token) ~= "string" or token:upper() ~= "KISS" or (target ~= nil and target ~= "") then return end
+    local npcID = Api.NpcID("target")
+    if not npcID then return end
+    addon.AzeCaught.Journal("DEBUG", "challenge.kiss", "a kiss on an NPC", { npc = npcID })
+    handle(Challenges.Note(me(), "kiss", 1, { npc = npcID }, now(), Api.Clock(), Api.IsGrouped()))
 end
 
 -- My group changed: a group stops the countdown, the run and a circle attempt.
@@ -393,6 +417,10 @@ function Tracker.Start()
         addon.Log.Protected("challenge.kill", "counting a kill failed", Tracker.OnKill, npcID, clock)
     end)
     addon.Events.On("DATA_CHANGED", function() addon.Log.Protected("challenge.peers", "checking other members' challenges failed", Tracker.CheckPeers) end)
+    Tracker.emoteHooks = Api.HookEmote(function(token, target, source)
+        addon.Log.Protected("challenge.kiss", "counting a kiss failed", Tracker.OnEmote, token, target, source)
+    end)
+    addon.AzeCaught.Journal("INFORMATION", "challenge.kiss", "emote hooks", { hooked = table.concat(Tracker.emoteHooks, ",") })
     local frame = CreateFrame("Frame")
     for eventName in pairs(onEvent) do pcall(frame.RegisterEvent, frame, eventName) end
     frame:SetScript("OnEvent", function(_, eventName, ...)

@@ -162,7 +162,8 @@ return {
             View.Build(newWidget(world, "Frame"))
             addon.Challenges.Week("2026-W50").progress.bugs20 = 14
             View.Refresh()
-            harness.equal(#View.widgets.taskRows, 4)
+            harness.equal(#View.widgets.taskRows, 5, "4 weekly tasks and the special task's row")
+            harness.equal(View.widgets.taskRows[5].shown, false, "before the special task starts its row is hidden")
             local bugs
             for _, row in ipairs(View.widgets.taskRows) do if row.taskID == "bugs20" then bugs = row end end
             harness.truthy(bugs, "the bugs task has a row")
@@ -289,6 +290,19 @@ return {
             world.clock = world.clock + 7
             Banner.RefreshCircle()
             harness.equal(Banner.widgets.circle.shown, false, "the result goes after a few seconds")
+        end)
+    end,
+
+    ["challenges ui: from its start the kiss task is the fifth row, paying 25 medallions; the card still fits the stage"] = function(harness)
+        withSetup(harness, 1797379200 + 3600, function(addon, world)
+            local View = addon.ChallengesView
+            View.Build(newWidget(world, "Frame"))
+            View.Refresh()
+            local row = View.widgets.taskRows[5]
+            harness.equal(row.shown, true); harness.equal(row.taskID, "kiss15")
+            harness.equal(row.progress.text, "0 / 15")
+            harness.truthy(row.reward.text:find("25 x |T", 1, true) and row.reward.text:find("INV_ValentinesCandy", 1, true), row.reward.text)
+            harness.truthy(View.LayoutBottom() <= View.STAGE_HEIGHT, "card bottom " .. View.LayoutBottom())
         end)
     end,
 }

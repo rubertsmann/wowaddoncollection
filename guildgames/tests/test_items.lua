@@ -64,6 +64,8 @@ return {
                 for _, need in ipairs(item.fills or {}) do
                     harness.truthy(need == "hunger" or need == "thirst" or need == "affection" or need == "energy", label .. ": unknown need " .. tostring(need))
                 end
+            elseif item.kind == "heart" then
+                harness.truthy(addon.Utility.SafeInteger(item.hearts, 1, 10), label .. ": heart count")
             elseif item.kind == "arenaBuff" then
                 local stats = { atk = true, def = true, spd = true, vit = true }
                 harness.truthy(stats[item.stat] and type(item.factor) == "number" and item.factor > 1, label .. ": buff stat and factor")
@@ -73,6 +75,7 @@ return {
             elseif item.kind == "battle" then
                 harness.truthy(addon.DuelMoves.ITEMS[item.id], label .. ": no duel effect (DuelMoves.RegisterItemEffect)")
             end
+            if item.daily ~= nil then harness.truthy(addon.Utility.SafeInteger(item.daily, 1, 99), label .. ": daily limit") end
             harness.truthy(type(item.name) == "string" and item.name ~= "", label .. ": name")
             harness.truthy(type(item.effect) == "string" and item.effect ~= "", label .. ": effect")
         end
@@ -269,7 +272,8 @@ return {
         local addon = fresh(harness)
         local expected = { meat = 13, trap = 125, trapElite = 250, trapRare = 375, trapFinal = 2500, charmLuck = 75, charmSteady = 75,
             charmSecond = 75, charmLure = 75, feast = 1, toy = 1, energyDrink = 1, elixir = 1, warPaint = 63, barkSkin = 63, swiftTonic = 25,
-            dashShield = 3, headStart = 1, bomb = 25, healingDraught = 20, smellingSalts = 40, sleepingBed = 700 }
+            dashShield = 3, headStart = 1, bomb = 25, healingDraught = 20, smellingSalts = 40, sleepingBed = 700,
+            heartMedallion = 200 }
         for id, coins in pairs(expected) do harness.equal(addon.Items.Get(id).price, coins * 10000, id) end
         for _, item in ipairs(addon.Items.CATALOG) do harness.equal(item.price % 10000, 0, item.id .. " whole AzeCoin") end
     end,

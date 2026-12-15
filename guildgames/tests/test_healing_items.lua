@@ -67,7 +67,7 @@ return {
         harness.equal(Wounds.Pct(companion), 40, "the duel use leaves the stored share alone")
         harness.equal(Items.Count("healingDraught"), 0)
         local ids = {}
-        for _, item in ipairs(Items.WoundItems()) do ids[#ids + 1] = item.id end
+        for _, item in ipairs(Items.CompanionItems()) do if item.wound then ids[#ids + 1] = item.id end end
         harness.equal(table.concat(ids, ","), "healingDraught,smellingSalts")
     end,
 
@@ -85,5 +85,35 @@ return {
         harness.truthy(Items.UseOnCompanion("healingDraught", companion))
         local text = table.concat(lines, " ")
         harness.truthy(text:find("wounds.item", 1, true), "the heal is journaled: " .. text)
+    end,
+
+    ["companion items: care, heart and healing items in catalog order; care and hearts on the companion given"] = function(harness)
+        local addon, companion = withCompanion(harness, 0, 0)
+        local Items, AzeCaught = addon.Items, addon.AzeCaught
+        local ids = {}
+        for _, item in ipairs(Items.CompanionItems()) do ids[#ids + 1] = item.id end
+        harness.equal(table.concat(ids, " "), "feast toy energyDrink heartMedallion healingDraught smellingSalts",
+            "the Care Elixir acts on every companion and is not one of them")
+        harness.equal(Items.CompanionRefusal("feast", companion), "none")
+        Items.Give("feast", "test")
+        companion.hunger, companion.thirst = 100, 100
+        harness.equal(Items.CompanionRefusal("feast", companion), "full")
+        companion.thirst = 10
+        harness.equal(Items.CompanionRefusal("feast", companion), nil)
+        companion.asleep = 1
+        harness.equal(Items.CompanionRefusal("feast", companion), "asleep")
+        companion.asleep = nil
+        harness.truthy(Items.UseOnCompanion("feast", companion))
+        harness.equal(companion.thirst, 100)
+        Items.Give("heartMedallion", "test")
+        local hearts = companion.hearts
+        companion.hearts = AzeCaught.MAXIMUM_HEARTS
+        harness.equal(Items.CompanionRefusal("heartMedallion", companion), "maximum")
+        companion.hearts = hearts
+        harness.equal(Items.CompanionRefusal("heartMedallion", companion), nil)
+        harness.truthy(Items.UseOnCompanion("heartMedallion", companion))
+        harness.equal(companion.hearts, hearts + 1)
+        harness.equal(Items.CompanionRefusal("meat", companion), "unknown")
+        harness.equal(Items.CompanionRefusal("toy", nil), "nocompanion")
     end,
 }

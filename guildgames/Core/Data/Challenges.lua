@@ -9,6 +9,7 @@ local addonName, addon = ...
 -- Pools are append-only: a new entry goes at the end, an old one is retired with `retired = true` (skipped by the
 -- rotation), never reordered or deleted, so every client on any version picks the same set for a week. A client freezes
 -- the week's set the first time it sees the week (State().weeks), so an update mid-week does not change its tasks.
+-- Special tasks (SPECIAL) are outside the rotation: each joins the current week's tasks from its start time on.
 ---@class ChallengesModule
 local Challenges = {}
 addon.Challenges = Challenges
@@ -22,7 +23,7 @@ Challenges.START_WEEK = "2026-W50"   -- the rotation's first week (position 0)
 Challenges.START_DAYS = 20794        -- its Monday, days since 1970-01-01
 Challenges.MAXIMUM_WEEKS = 3         -- weeks kept (current and two before, like Boards.MAXIMUM_WEEKS)
 Challenges.MAXIMUM_TASKS = 16        -- task ids per week in a record section
-Challenges.MAXIMUM_TALKED = 500      -- distinct NPCs remembered per week
+Challenges.MAXIMUM_TALKED = 500      -- distinct NPCs remembered per week (talked to, and kissed)
 Challenges.CHAIN_WINDOW = 1.0        -- seconds between two kills of one chain (multikill)
 Challenges.FOOT_SAMPLE = 0.5         -- seconds between two position samples
 Challenges.FOOT_JUMP_CAP = 15        -- yards per sample; more is a teleport, portal or knockback and is dropped
@@ -32,7 +33,7 @@ Challenges.COUNTDOWN = 3             -- seconds of "3, 2, 1" before an active ru
 Challenges.PUBLISH_GAP = 30          -- seconds between two record writes while progress changes
 
 ---@type table<string, true> metrics a pool entry may use
-Challenges.METRICS = { kills = true, multikill = true, npcTalk = true, footDistance = true, circle = true }
+Challenges.METRICS = { kills = true, multikill = true, npcTalk = true, footDistance = true, circle = true, kiss = true }
 
 -- Creature family names (lower case) per filter. UnitCreatureFamily returns the client's localized name, so each list
 -- holds enUS and deDE. This client knows families only for tameable beasts: wasps, silithids and ravagers have none.
@@ -42,12 +43,14 @@ Challenges.FAMILIES = {
 
 ---@class ChallengeEntry
 ---@field id string
----@field metric "kills"|"multikill"|"npcTalk"|"footDistance"|"circle"
+---@field metric "kills"|"multikill"|"npcTalk"|"footDistance"|"circle"|"kiss"
 ---@field kind "goal"|"best"|"run"
 ---@field target? integer goal tasks: the count that pays `reward` and the threshold to be ranked
 ---@field maximum integer highest valid value
 ---@field reward? integer base units, goal tasks, paid when the target is reached
 ---@field book? "common"|"rare"|"epic" goal tasks: a spellbook of this rarity is paid with `reward` (Challenges.BookFor)
+---@field items? { id: string, count: integer } goal tasks: items paid with `reward` (Items.Give; `reward` may then be 0)
+---@field from? integer special tasks: server time from which the task joins the current week
 ---@field rewards integer[] base units for places 1-3 after the week (goal tasks: among those at the target)
 ---@field duration? integer seconds, runs
 ---@field filter? { family?: string, types?: integer[], classes?: table<string, true> }
@@ -114,9 +117,20 @@ Challenges.ACTIVE = {
         name = Text["Multikill rush"], description = Text["Your highest multikill in 5 minutes: kills less than a second apart in a row."] },
 }
 
+-- 2026-12-16 00:00 UTC
+local KISS_FROM = 1797379200
+
+---@type ChallengeEntry[] special weekly tasks, outside the rotation: from `from` on, each joins every week it is not in
+-- yet (also a week already frozen), until it is retired (append only)
+Challenges.SPECIAL = {
+    { id = "kiss15", metric = "kiss", kind = "goal", target = 15, maximum = TALK_MAXIMUM, reward = 0, from = KISS_FROM,
+        items = { id = "heartMedallion", count = 25 }, rewards = BEST_REWARDS,
+        name = Text["Kiss 15 NPCs"], description = Text["Target a different NPC and type /kiss. Pays 25 Heart Medallions."] },
+}
+
 ---@type table<string, ChallengeEntry>
 Challenges.BY_ID = {}
-for _, pool in ipairs({ Challenges.WEEKLY, Challenges.ACTIVE }) do
+for _, pool in ipairs({ Challenges.WEEKLY, Challenges.ACTIVE, Challenges.SPECIAL }) do
     for _, entry in ipairs(pool) do Challenges.BY_ID[entry.id] = entry end
 end
 
@@ -181,6 +195,8 @@ end
 ---@field done table<string, true> completed goal tasks
 ---@field talked table<integer, true> NPC ids talked to this week
 ---@field talkedCount integer
+---@field kissed table<integer, true> NPC ids kissed this week
+---@field kissedCount integer
 ---@field run? ChallengeRun my active run of this week (one per week)
 
 ---@class ChallengeRun
@@ -225,19 +241,43 @@ end
 ---@return string the current week key
 local function currentWeekKey() return addon.Games.PeriodKey(addon.Utility.Now()) end
 
--- The week's local state, frozen from WeekSet the first time it is asked for. Nil for a bad key.
+-- Adds the special tasks that have started to `week` when it is the week of `now` (an ended week stays as it was).
+---@param week ChallengeWeek
 ---@param weekKey string
+---@param now integer
+local function joinSpecials(week, weekKey, now)
+    if weekKey ~= addon.Games.PeriodKey(now) then return end
+    for _, entry in ipairs(Challenges.SPECIAL) do
+        if not entry.retired and now >= entry.from and #week.tasks < Challenges.MAXIMUM_TASKS then
+            local present = false
+            for _, id in ipairs(week.tasks) do if id == entry.id then present = true end end
+            if not present then week.tasks[#week.tasks + 1] = entry.id end
+        end
+    end
+end
+
+-- The week's local state, frozen from WeekSet the first time it is asked for; the special tasks that have started by
+-- `now` (default: now) join it. Nil for a bad key.
+---@param weekKey string
+---@param now? integer server time
 ---@return ChallengeWeek|nil
-function Challenges.Week(weekKey)
+function Challenges.Week(weekKey, now)
     local state = Challenges.State()
+    now = now or addon.Utility.Now()
     local week = state.weeks[weekKey]
-    if week then return week end
-    local set = Challenges.WeekSet(weekKey)
-    if not set then return nil end
-    week = { tasks = set.tasks, active = set.active, progress = {}, done = {}, talked = {}, talkedCount = 0 }
-    state.weeks[weekKey] = week
-    pruneWeeks(state.weeks, currentWeekKey())
-    return state.weeks[weekKey]
+    if not week then
+        local set = Challenges.WeekSet(weekKey)
+        if not set then return nil end
+        week = { tasks = set.tasks, active = set.active, progress = {}, done = {}, talked = {}, talkedCount = 0,
+            kissed = {}, kissedCount = 0 }
+        state.weeks[weekKey] = week
+        pruneWeeks(state.weeks, currentWeekKey())
+        week = state.weeks[weekKey]
+        if not week then return nil end
+    end
+    if type(week.kissed) ~= "table" then week.kissed, week.kissedCount = {}, 0 end
+    joinSpecials(week, weekKey, now)
+    return week
 end
 
 ------------------------------------------------------------------ validation of the saved state
@@ -294,6 +334,7 @@ local function cleanWeek(raw, weekKey)
         if flag == true and entry and entry.kind == "goal" then week.done[id] = true end
     end
     week.talked, week.talkedCount = cleanTalked(raw.talked)
+    week.kissed, week.kissedCount = cleanTalked(raw.kissed)
     week.run = cleanRun(raw.run, weekKey)
     return week
 end
@@ -415,6 +456,11 @@ local function scopeStep(scopeKey, holder, metric, amount, details, clock)
         if npcID and not holder.talked[npcID] and holder.talkedCount < Challenges.MAXIMUM_TALKED then
             holder.talked[npcID], holder.talkedCount, step.newNpc = true, holder.talkedCount + 1, true
         end
+    elseif metric == "kiss" then
+        local npcID = addon.Utility.SafeInteger(details.npc, 1, addon.AzeCaught.MAXIMUM_ID)
+        if npcID and type(holder.kissed) == "table" and not holder.kissed[npcID] and holder.kissedCount < Challenges.MAXIMUM_TALKED then
+            holder.kissed[npcID], holder.kissedCount, step.newKiss = true, holder.kissedCount + 1, true
+        end
     elseif metric == "footDistance" then
         local stretch = details.broken and 0 or (session.stretches[scopeKey] or 0) + amount
         session.stretches[scopeKey] = stretch
@@ -440,6 +486,7 @@ local function nextValue(entry, old, metric, details, step)
     if entry.metric == "kills" and metric == "kills" and Challenges.Matches(entry, details) then value = old + 1
     elseif entry.metric == "multikill" and step.chain and step.chain > old then value = step.chain
     elseif entry.metric == "npcTalk" and step.newNpc then value = old + 1
+    elseif entry.metric == "kiss" and step.newKiss then value = old + 1
     elseif entry.metric == "footDistance" and metric == "footDistance" then
         if entry.stretch then value = step.stretch > old and step.stretch or nil
         elseif step.yards > 0 then value = old + step.yards end
@@ -463,7 +510,8 @@ function Challenges.BookFor(weekKey, taskID)
     return pool[addon.Duel.Seed(weekKey .. ":" .. taskID) % #pool + 1]
 end
 
--- Pays a completed goal task once (paid mark "<id>:<weekKey>"): its AzeCoin and, for a book task, its spellbook.
+-- Pays a completed goal task once (paid mark "<id>:<weekKey>"): its AzeCoin, for a book task its spellbook, for an
+-- item task its items. Returns how many items were given (nil: none were due).
 ---@param myName string|nil
 ---@param entry ChallengeEntry
 ---@param weekKey string
@@ -471,11 +519,15 @@ end
 local function payGoal(myName, entry, weekKey, now)
     local paid = Challenges.State().paid
     local key = entry.id .. ":" .. weekKey
-    if paid[key] ~= nil then return end
+    if paid[key] ~= nil then return nil end
     paid[key] = math.floor(now / SECONDS_PER_DAY)
-    addon.Wallet.Earn(myName, entry.reward, "challenge", now, entry.id .. " " .. weekKey)
+    if entry.reward > 0 then addon.Wallet.Earn(myName, entry.reward, "challenge", now, entry.id .. " " .. weekKey) end
     local book = Challenges.BookFor(weekKey, entry.id)
     if book then addon.Items.Give(addon.Items.BookID(book.id), "challenge " .. entry.id .. " " .. weekKey) end
+    if entry.items then
+        return addon.Items.Give(entry.items.id, "challenge " .. entry.id .. " " .. weekKey, entry.items.count) or 0
+    end
+    return nil
 end
 
 ---@class ChallengeEvent
@@ -483,8 +535,9 @@ end
 ---@field id string
 ---@field week string
 ---@field value integer
+---@field items? integer completed item task: how many of its items were given
 
--- One tracked event: `metric` "kills" (details { type, family, cls }), "npcTalk" (details { npc }), "footDistance"
+-- One tracked event: `metric` "kills" (details { type, family, cls }), "npcTalk" or "kiss" (details { npc }), "footDistance"
 -- (amount = yards, details { broken }) or "circle" (amount = a finished attempt's value, kept when it beats the best). Counts for the current week's tasks and, while a run is on, for the run.
 -- Nothing counts while grouped (and a grouped event breaks every chain and stretch). Returns the completions and
 -- whether any value changed.
@@ -507,7 +560,7 @@ function Challenges.Note(myName, metric, amount, details, now, clock, grouped)
     details = type(details) == "table" and details or {}
     amount = math.max(0, tonumber(amount) or 0)
     local weekKey = addon.Games.PeriodKey(now)
-    local week = Challenges.Week(weekKey)
+    local week = Challenges.Week(weekKey, now)
     if week then
         local step = scopeStep(weekKey, week, metric, amount, details, clock)
         for _, id in ipairs(week.tasks) do
@@ -518,8 +571,8 @@ function Challenges.Note(myName, metric, amount, details, now, clock, grouped)
                 week.progress[id], changed = value, true
                 if entry.kind == "goal" and value >= entry.target and not week.done[id] then
                     week.done[id] = true
-                    payGoal(myName, entry, weekKey, now)
-                    events[#events + 1] = { kind = "completed", id = id, week = weekKey, value = value }
+                    local items = payGoal(myName, entry, weekKey, now)
+                    events[#events + 1] = { kind = "completed", id = id, week = weekKey, value = value, items = items }
                 end
             end
         end
@@ -563,7 +616,7 @@ end
 ---@param id string
 ---@return boolean
 function Challenges.InWeek(now, id)
-    local week = Challenges.Week(addon.Games.PeriodKey(now))
+    local week = Challenges.Week(addon.Games.PeriodKey(now), now)
     for _, taskID in ipairs(week and week.tasks or {}) do if taskID == id then return true end end
     return false
 end

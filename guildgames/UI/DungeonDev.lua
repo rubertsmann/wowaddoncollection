@@ -250,7 +250,7 @@ local function book(arguments)
     local boss = Dungeons.Bosses(key)[index]
     local move = boss and addon.DuelAbilities.BossMove(boss.npc)
     if not move then say("dungeon.dev", ("%s: no boss move for boss %d"):format(key, index)) return end
-    local count = addon.Items.Give(addon.Items.BookID(move.id), "dev")
+    local count = addon.Items.Give(addon.Items.BookID(move.id), "dev") and addon.Items.Count(addon.Items.BookID(move.id))
     addon.Events.Fire("ITEMS_CHANGED")
     say("dungeon.dev", ("%s: the book of %s: %s"):format(key, move.name, count and ("now " .. count .. " in the bags") or "not given (full or read-only)"))
 end

@@ -192,4 +192,44 @@ return {
         local reloaded = fresh(harness)
         harness.equal(reloaded.Challenges.devRunSeconds, nil, "a /reload forgets it")
     end,
+
+    ["challenge dev: /ggd ch special now starts the kiss task in this week at once; a kiss then counts"] = function(harness)
+        local addon, world = devSetup(harness)
+        local Challenges = addon.Challenges
+        local before = world.run("special")
+        harness.truthy(before:find("kiss15: starts 2026-12-16 00:00 UTC, not started, not in this week", 1, true), before)
+        harness.equal(Challenges.InWeek(addon.Utility.Now(), "kiss15"), false)
+        local text = world.run("special now")
+        harness.truthy(text:find("kiss15: starts", 1, true) and text:find("started, in this week", 1, true), text)
+        harness.equal(Challenges.Week("2026-W50").tasks[5], "kiss15")
+        harness.truthy(#world.firedNames("CHALLENGES_CHANGED") > 0, "the panel is told")
+        addon.Api.NpcID = function() return 7737 end
+        addon.ChallengeTracker.OnEmote("KISS", "")
+        harness.equal(Challenges.Week("2026-W50").progress.kiss15, 1)
+        harness.truthy(world.run("special later"):find("usage", 1, true))
+    end,
+
+    ["challenge dev: /ggd ch add puts a weekly task into this week, once; runs and unknown ids are refused"] = function(harness)
+        local addon, world = devSetup(harness)
+        local text = world.run("add walk2000")
+        harness.truthy(text:find("walk2000 added to 2026-W50", 1, true), text)
+        harness.equal(addon.Challenges.Week("2026-W50").tasks[5], "walk2000")
+        harness.truthy(world.run("add walk2000"):find("already", 1, true))
+        harness.truthy(world.run("add rush_kills"):find("give a weekly task id", 1, true), "a run is no weekly task")
+        harness.truthy(world.run("add nope"):find("kiss15", 1, true), "the list names the ids")
+    end,
+
+    ["challenge dev: /ggd ch emote on prints every emote the tracker sees, also those that do not count"] = function(harness)
+        local addon, world = devSetup(harness)
+        addon.Api.NpcID = function() return nil end
+        world.run("emote on")
+        world.printed = {}
+        addon.ChallengeTracker.OnEmote("WAVE", "Bob")
+        local text = table.concat(world.printed, "\n")
+        harness.truthy(text:find('token WAVE, target text "Bob", target npc nil', 1, true), text)
+        world.run("emote off")
+        world.printed = {}
+        addon.ChallengeTracker.OnEmote("KISS", "")
+        harness.equal(#world.printed, 0, "off: silent")
+    end,
 }

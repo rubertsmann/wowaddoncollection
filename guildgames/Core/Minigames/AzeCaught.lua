@@ -1230,6 +1230,66 @@ function AzeCaught.Describe(companion)
             - (AzeCaught.State().activeSeconds - companion.streakAt))) or 0 }
 end
 
+------------------------------------------------------------------ the hearts ledger
+
+AzeCaught.HEART_LEDGER = 50          -- newest heart changes kept per companion (companion.hl)
+AzeCaught.HEART_MERGE_GAP = 1800     -- seconds: neglect losses closer than this to the last one share its line
+AzeCaught.MAXIMUM_REASON_BYTES = 24
+
+---@class HeartLedgerEntry
+---@field t integer server time of the (last) change
+---@field d integer hearts gained (+) or lost (-)
+---@field r string reason id (a care action, "neglect", an item id)
+---@field a integer hearts after it
+---@field n? integer neglect losses merged into this line (2 or more)
+
+-- Books one heart change in the companion's own ledger (local only, never sent). Neglect losses in a row share one
+-- line, so a long neglect does not push the older changes out.
+---@param companion CompanionState
+---@param delta integer
+---@param reason string
+---@param now integer
+local function bookHearts(companion, delta, reason, now)
+    if type(companion.hl) ~= "table" then companion.hl = {} end
+    local ledger = companion.hl
+    local last = ledger[#ledger]
+    if reason == "neglect" and last and last.r == "neglect" and now - last.t <= AzeCaught.HEART_MERGE_GAP then
+        last.d, last.a, last.t, last.n = last.d + delta, companion.hearts, now, (last.n or 1) + 1
+        return
+    end
+    ledger[#ledger + 1] = { t = now, d = delta, r = reason, a = companion.hearts }
+    while #ledger > AzeCaught.HEART_LEDGER do table.remove(ledger, 1) end
+end
+
+-- A clean copy of a hearts ledger from saved data: bad entries dropped alone, the newest HEART_LEDGER kept.
+---@param raw any
+---@return HeartLedgerEntry[]|nil
+function AzeCaught.CleanHeartLedger(raw)
+    if type(raw) ~= "table" then return nil end
+    local SafeInteger, limit = addon.Utility.SafeInteger, AzeCaught.MAXIMUM_HEARTS
+    local clean = {}
+    for _, entry in ipairs(raw) do
+        if type(entry) == "table" then
+            local t, d, a = SafeInteger(entry.t, 0), SafeInteger(entry.d, -2 * limit, 2 * limit), SafeInteger(entry.a, -limit, limit)
+            local r = entry.r
+            local n = entry.n == nil or SafeInteger(entry.n, 2, 1000000)
+            if t and d and d ~= 0 and a and n and type(r) == "string" and #r <= AzeCaught.MAXIMUM_REASON_BYTES and r:match("^%a[%w]*$") then
+                clean[#clean + 1] = { t = t, d = d, r = r, a = a, n = entry.n }
+            end
+        end
+    end
+    while #clean > AzeCaught.HEART_LEDGER do table.remove(clean, 1) end
+    return clean
+end
+
+-- The hearts ledger of companion `uid` (any companion of the roster), oldest first; empty when it has none.
+---@param uid any
+---@return HeartLedgerEntry[]
+function AzeCaught.HeartLedger(uid)
+    local companion = type(uid) == "string" and AzeCaught.State().roster[uid]
+    return companion and type(companion.hl) == "table" and companion.hl or {}
+end
+
 ---@param companion CompanionState
 ---@param delta integer
 ---@param reason string
@@ -1239,7 +1299,25 @@ local function changeHearts(companion, delta, reason)
     companion.hearts = clamp(before + delta, -AzeCaught.MAXIMUM_HEARTS, AzeCaught.MAXIMUM_HEARTS)
     AzeCaught.Journal("INFORMATION", "hearts", "hearts changed",
         { delta = delta, reason = reason, before = before, after = companion.hearts, npc = companion.npc })
+    if companion.hearts ~= before then bookHearts(companion, companion.hearts - before, reason, addon.Utility.Now()) end
     AzeCaught.NotePeak(companion)
+end
+
+-- Gives `delta` hearts to active companion `uid` (nil: the shown one), outside the care rules (an item). Returns
+-- { before, after }, or nil and why: "none" (no such active companion), "readonly", "maximum" (no room left).
+---@param delta integer
+---@param reason string journal reason
+---@param uid? string
+---@return { before: integer, after: integer }|nil
+---@return string|nil reason
+function AzeCaught.GiveHearts(delta, reason, uid)
+    local companion = AzeCaught.CareTarget(uid)
+    if not companion then return nil, "none" end
+    if addon.Store.db.readonly then return nil, "readonly" end
+    if companion.hearts + delta > AzeCaught.MAXIMUM_HEARTS then return nil, "maximum" end
+    local before = companion.hearts
+    changeHearts(companion, delta, reason)
+    return { before = before, after = companion.hearts }
 end
 
 -- Remembers my best companion level of this week (the weekly ranking): the highest of `companion` and the active ones.
@@ -2416,6 +2494,7 @@ local function sanitizeCompanion(companion, collection)
         clean.asleep = addon.Utility.IsFinite(companion.asleep) and clamp(companion.asleep, 0, AzeCaught.SLEEP_DURATION) or nil
     end
     if companion.bedDone == true then clean.bedDone = true end
+    clean.hl = AzeCaught.CleanHeartLedger(companion.hl)
     return clean
 end
 

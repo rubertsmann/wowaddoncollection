@@ -101,6 +101,7 @@ end
 local function buyRefusalText(reason)
     if reason == "funds" then return Text["Not enough AzeCoin."] end
     if reason == "stack" then return Text["You cannot carry more of it."] end
+    if reason == "daily" then return Text["You bought the most for today. More tomorrow."] end
     if reason == "readonly" then return Text["Saved data is read-only in this session."] end
     return Text["This item is not sold."]
 end
@@ -114,6 +115,7 @@ local function useRefusalText(reason)
     if reason == "asleep" then return Text["Your companion is asleep."] end
     if reason == "full" then return Text["Your companion needs nothing of it now."] end
     if reason == "running" then return Text["It is still running."] end
+    if reason == "maximum" then return Text["Your companion cannot get more hearts."] end
     if reason == "readonly" then return Text["Saved data is read-only in this session."] end
     return Text["This item cannot be used here."]
 end
@@ -342,6 +344,11 @@ function ShopView.Refresh(view)
                 row.itemID = item.id
                 addon.UIHelpers.SetTextureOr(row.icon, item.icon, { 0.8, 0.6, 0.3 })
                 row.effect:SetText(Items.EffectText(item))
+                local dailyLeft = view == "shop" and Items.DailyLeft(item.id)
+                if dailyLeft then
+                    row.effect:SetText(Items.EffectText(item) .. " |cffb0b0b0" .. Format(Text["Left today: {n} of {max}"],
+                        { n = dailyLeft, max = item.daily }) .. "|r")
+                end
                 if view == "shop" then
                     -- the owned count after the name: the right side holds the price and the Buy button
                     row.name:SetText(item.name .. (entry.count > 0 and (" |cffb0b0b0" .. Format(Text["Owned: {n}"], { n = entry.count }) .. "|r") or ""))
@@ -436,6 +443,10 @@ function ShopView.Use(itemID)
         addon.Api.PlaySound(addon.Api.SoundKitFor({ "IG_ABILITY_ICON_DROP", "IG_MAINMENU_OPTION_CHECKBOX_ON" }))
         addon.Events.Fire("ITEMS_CHANGED")
         if item.kind == "care" or item.boost == "care" then addon.Events.Fire("CAUGHT_CHANGED") end
+        if item.kind == "heart" then
+            addon.Events.Fire("CAUGHT_CHANGED")
+            addon.Catcher.PublishSoon(false)
+        end
     else
         ShopView.ShowStatus("inventory", "|cffff4040" .. useRefusalText(result) .. "|r")
     end

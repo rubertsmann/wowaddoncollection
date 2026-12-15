@@ -81,6 +81,11 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
       full), **Energy Drink** (energy to full), **Care Elixir** (hunger, thirst and affection don't drop for 4 hours).
       Feast, Squeaky Toy and Energy Drink use themselves: when a need of an active, awake companion is about to turn
       critical, an owned item that fills it is used on it (a chat line says so), so no streak breaks and no heart is lost.
+      **Heart Medallion** (200 AzeCoin, at most 2 bought per UTC day; rewarded ones don't count): Use gives the shown
+      companion 1 heart (also asleep; it counts for the TLevel like a heart from care).
+      A click on a companion's heart (the AZEcaught panel or the pet view) opens its **heart history**: the last 50
+      changes with time, reason (fed, watered, petted, neglect, Heart Medallion ...), +/- and the hearts after it;
+      neglect losses in a row share one line ("x3"). Kept per companion, never sent to the guild.
     - **Trinkets** (owned once, one trinket slot in the Inventory beside the charm slot: Put on / Take off): **Sleeping
       Bed** (700 AzeCoin: an active companion whose energy turns critical goes to sleep on its own, without hearts; never
       during a training or a duel; a companion you wake stays awake until its energy was out of critical once).
@@ -91,8 +96,9 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
       **Healing Draught** (20 AzeCoin: heals the active companion by 35% of its health; not at full health) and
       **Smelling Salts** (40: a fainted companion of your team gets up with 25% and waits on the bench; you pick it
       from round portraits). An item is only used up when the duel took it. Both also work outside a duel, from the
-      **Healing** tab of the Abilities view (next to the spellbooks): a click heals the companion shown by 35% or gets a
-      fainted one up with 25%; a greyed row says why not (none owned, full health, not fainted, a duel runs).
+      **Items** tab of the Abilities view (next to the spellbooks): a click heals the companion shown by 35% or gets a
+      fainted one up with 25%; a greyed icon says why not (none owned, full health, not fainted, a duel runs). The same tab also
+      uses the care items and the Heart Medallion on the companion shown.
     - **Games**: **Dash Shield** (3 AzeCoin: the next Companion Dash run survives one hit) and **Head Start** (1: the next run
       starts at 200 m; those 200 m do not count on the guild board), armed with the two buttons beside the Start button; **Survivor Bomb**
       (25: a button during a Survivor run with a stake of at most 250 AzeCoin, clears every monster on the screen, once per
@@ -201,7 +207,7 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   them or onto the ring to store them. Dropping on the gate in the ring's centre, or right-click > **Release**, lets a
   companion go for good (it asks first). Moves are free. Boxed companions are frozen: no needs, no wounds, no training
   (a training stops when its companion goes into the box). Not during a duel or in combat; it closes with the dialog.
-  On the road, a Healing Draught or Smelling Salts from the Abilities view's Healing tab helps one companion.
+  On the road, a Healing Draught or Smelling Salts from the Abilities view's Items tab helps one companion.
 - **Creature library:** NPC teams come from a creature library shipped with the addon, built from real player data.
   When the addon's maintainer asks, your client sends the creatures you have met (npc id, level, look, creature type,
   sex, names; nothing about you or your characters) after a short pause and says so in chat. Turn it off in the options
@@ -235,7 +241,9 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   elites, rares), NPCs you talk to (each once a week) and yards walked on foot; they count **only while you are not in
   a group**. A goal task pays its reward once when you reach the target (up to 60 AzeCoin) and keeps counting:
   after the week the top 3 of everyone who reached the target get 90 / 60 / 40 on top. Some goal tasks also pay a
-  duel spellbook (its icon on the task row; the same book for everyone that week). Best-of tasks (highest
+  duel spellbook (its icon on the task row; the same book for everyone that week). From 2026-12-16 (00:00 UTC) a fifth,
+  special task joins every week: **Kiss 15 NPCs** (target an NPC and type a plain `/kiss`; each NPC counts once a
+  week, a kiss with a name after it does not) pays **25 Heart Medallions** instead of AzeCoin. Best-of tasks (highest
   multikill, longest walk) pay the week's top 3 (90 / 60 / 40). The **active challenge** is a 5-minute run you start once a week from the
   Challenges panel ("3, 2, 1, Go!"); joining a group ends it, a /reload does not; the week's top 3 scores win
   225 / 150 / 90. The best-of task **Perfect circle** has its own Start on its row: after "3, 2, 1, Go!" the spot
@@ -308,7 +316,8 @@ send budget for every addon that embeds it, the guild-only gate, record pulls wi
   on both sides of the selected open fight), `latebet` (a fake bet after the selected fight's fight time),
   `members` (a fake member that can be challenged and answers like the dummy, plus one for every greyed reason), `expire` / `reveal` (fake fights past their time
   to live / past the one hour reveal), `clear` (all of it gone).
-- Dev only, Challenges: `/ggd ch state` (week, tasks, run, paid marks, record in sync, what the client reads),
+- Dev only, Challenges: `/ggd ch special [now]` (the special tasks; `now` starts them this session), `/ggd ch add <taskID>`
+  (a weekly task into this week), `/ggd ch emote on|off` (prints every emote the kiss tracking sees), `/ggd ch state` (week, tasks, run, paid marks, record in sync, what the client reads),
   `week [YYYY-Www|+n]` (a week's set, shown only), `reset week|run` (dev database only), `run short <s>` (runs last
   10-300 s this session), `circle` (the perfect circle replaces this week's last task, dev database only),
   `peer <taskID>|run` (a simulated member completes: banner test), `pay` (payout now),

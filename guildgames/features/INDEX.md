@@ -77,3 +77,6 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 124 | Dungeon browser | done (in-game QA run) | 1.10.0 | e20d417 | [124-dungeon-browser](124-dungeon-browser/spec.md) |
 | 126 | Companion box and party of six | verifying | 1.11.0 | - | [126-companion-box-and-party-of-six](126-companion-box-and-party-of-six/spec.md) |
 | 127 | Auto-consume care items and energy drink | verifying | 1.12.0 | 7a4962b | [127-auto-consume-care-items-and-energy-drink](127-auto-consume-care-items-and-energy-drink/spec.md) |
+| 128 | Heart Medallion item | verifying | - | - | [128-heart-medallion-item](128-heart-medallion-item/spec.md) |
+| 129 | Kiss challenge with medallion reward | verifying | - | - | [129-kiss-challenge-with-medallion-reward](129-kiss-challenge-with-medallion-reward/spec.md) |
+| 130 | Hearts history | verifying | - | - | [130-hearts-history](130-hearts-history/spec.md) |

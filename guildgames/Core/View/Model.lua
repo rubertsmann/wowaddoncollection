@@ -1016,6 +1016,12 @@ end
 ---@param entry ChallengeEntry
 ---@return string what the task pays: one amount (goal) or the three podium amounts
 local function challengeRewardText(entry)
+    if entry.kind == "goal" and entry.items then
+        local item = addon.Items.Get(entry.items.id)
+        local text = entry.items.count .. " x |T" .. (item and item.icon or "Interface\\Icons\\INV_Misc_QuestionMark") .. ":14:14|t"
+        if entry.reward > 0 then text = Model.MoneyWords(entry.reward) .. " + " .. text end
+        return text
+    end
     if entry.kind == "goal" then return Model.MoneyWords(entry.reward) end
     return podiumText(entry.rewards)
 end
@@ -1029,7 +1035,7 @@ end
 function Model.ChallengeRows(myName, now, records)
     local Text, Format, Challenges = addon.Text, addon.Locale.Format, addon.Challenges
     local weekKey = addon.Games.PeriodKey(now)
-    local week = Challenges.Week(weekKey)
+    local week = Challenges.Week(weekKey, now)
     local rows = {}
     for _, id in ipairs(week.tasks) do
         local entry = Challenges.BY_ID[id]
@@ -1246,6 +1252,45 @@ function Model.WalletHistory(myName, limit)
         return left.amount > right.amount   -- a win before its limit cut
     end)
     for index = #rows, (limit or 100) + 1, -1 do rows[index] = nil end
+    return rows
+end
+
+------------------------------------------------------------------ the hearts history
+
+---@class HeartHistoryRow
+---@field t integer server time
+---@field text string what changed the hearts (display text)
+---@field delta integer
+---@field after integer hearts after it
+
+-- The display text of a heart change's reason (an unknown id is shown escaped).
+---@param entry HeartLedgerEntry
+---@return string
+function Model.HeartReasonText(entry)
+    local Text, Format = addon.Text, addon.Locale.Format
+    local labels = { feed = Text["Fed"], water = Text["Watered"], pet = Text["Petted"], sleep = Text["Put to sleep"],
+        wake = Text["Woken up"] }
+    if entry.r == "neglect" then
+        local text = Text["Neglected: a need was critical"]
+        if entry.n then text = text .. " " .. Format(Text["(x{n})"], { n = entry.n }) end
+        return text
+    end
+    if labels[entry.r] then return labels[entry.r] end
+    local item = addon.Items.Get(entry.r)
+    if item then return item.name end
+    return addon.Utility.Escape(entry.r)
+end
+
+-- The heart changes of companion `uid`, newest first.
+---@param uid any
+---@return HeartHistoryRow[]
+function Model.HeartHistory(uid)
+    local rows = {}
+    local ledger = addon.AzeCaught.HeartLedger(uid)
+    for index = #ledger, 1, -1 do
+        local entry = ledger[index]
+        rows[#rows + 1] = { t = entry.t, text = Model.HeartReasonText(entry), delta = entry.d, after = entry.a }
+    end
     return rows
 end
 

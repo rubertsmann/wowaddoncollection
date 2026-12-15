@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.13.0 (2026-12-15, protocol 2.4, schema 4, LibGuildSync MINOR 10)
+- New: **Heart Medallion** (care, 200 AzeCoin, at most 2 bought per day): gives your companion 1 heart.
+- New: special weekly task **Kiss 15 NPCs** (`/kiss` on a targeted NPC, each NPC once a week), from 2026-12-16 00:00 UTC
+  in every week as a fifth task, outside the rotation (the rotation of the other 4 is unchanged): pays 25 Heart Medallions.
+- New: **heart history**: click a companion's heart to see why its hearts went up or down (the last 50 changes).
+- Changed: the Abilities view's **Healing** tab is now **Items**: Feast, Squeaky Toy, Energy Drink, Heart Medallion,
+  Healing Draught and Smelling Salts as icons with their count; a click uses one on the companion shown.
+
 ## 1.12.0 (2026-12-14, protocol 2.4, schema 4, LibGuildSync MINOR 10)
 - New: care items use themselves: when a need of an active, awake companion is about to turn critical, an owned Feast,
   Squeaky Toy or Energy Drink that fills it is used on it (chat line and care burst), before streaks or hearts are lost.

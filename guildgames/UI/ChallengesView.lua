@@ -11,7 +11,17 @@ local Challenges = addon.Challenges
 local Text, Format = addon.Text, addon.Locale.Format
 
 local WIDTH = 290
-local ROW_HEIGHT = 46
+local ROW_HEIGHT = 40
+local LIST_TOP = 26
+local CARD_HEIGHT = 128
+local STAGE_HEIGHT = 376
+-- one row per weekly task and per special task that can join the week
+View.TASK_ROWS = Challenges.WEEKLY_COUNT + #Challenges.SPECIAL
+
+-- The bottom edge of the active card below the task rows (must stay within the stage).
+---@return integer
+function View.LayoutBottom() return LIST_TOP + View.TASK_ROWS * ROW_HEIGHT + 8 + CARD_HEIGHT end
+View.STAGE_HEIGHT = STAGE_HEIGHT
 local BAR_WIDTH = 200
 local ACCENT = { 1, 0.82, 0.2 }
 local DONE_COLOR = { 0.35, 0.85, 0.35 }
@@ -36,7 +46,7 @@ local function createTaskRow(parent, index)
     local Widgets = addon.UI.Widgets
     local row = CreateFrame("Frame", nil, parent)
     row:SetSize(WIDTH, ROW_HEIGHT - 4)
-    row:SetPoint("TOPLEFT", 4, -26 - (index - 1) * ROW_HEIGHT)
+    row:SetPoint("TOPLEFT", 4, -LIST_TOP - (index - 1) * ROW_HEIGHT)
     row:EnableMouse(true)
     row.background = row:CreateTexture(nil, "BACKGROUND")
     row.background:SetAllPoints(); row.background:SetColorTexture(1, 1, 1, 0.04)
@@ -45,7 +55,7 @@ local function createTaskRow(parent, index)
     row.reward = Widgets.CreateFontString(row, "GameFontHighlightSmall", "RIGHT")
     row.reward:SetPoint("TOPRIGHT", -6, -5); row.reward:SetWidth(90)
     row.barBack = row:CreateTexture(nil, "ARTWORK")
-    row.barBack:SetPoint("BOTTOMLEFT", 6, 5); row.barBack:SetSize(BAR_WIDTH, 12)
+    row.barBack:SetPoint("BOTTOMLEFT", 6, 4); row.barBack:SetSize(BAR_WIDTH, 12)
     row.barBack:SetColorTexture(0, 0, 0, 0.5)
     row.barFill = row:CreateTexture(nil, "ARTWORK", nil, 1)
     row.barFill:SetPoint("BOTTOMLEFT", row.barBack, "BOTTOMLEFT", 0, 0); row.barFill:SetHeight(12)
@@ -132,9 +142,9 @@ end
 
 local function buildActiveCard(panel)
     local Widgets = addon.UI.Widgets
-    local top = -26 - 4 * ROW_HEIGHT - 8
+    local top = -LIST_TOP - View.TASK_ROWS * ROW_HEIGHT - 8
     local card = CreateFrame("Frame", nil, panel)
-    card:SetPoint("TOPLEFT", 4, top); card:SetSize(WIDTH, 128)
+    card:SetPoint("TOPLEFT", 4, top); card:SetSize(WIDTH, CARD_HEIGHT)
     local plate = card:CreateTexture(nil, "BACKGROUND")
     plate:SetAllPoints(); plate:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 0.06)
     local heading = Widgets.CreateFontString(card, "GameFontNormalSmall", "LEFT")
@@ -268,7 +278,7 @@ function View.Build(panel)
     widgets.timeLeft = Widgets.CreateFontString(content, "GameFontHighlightSmall", "RIGHT")
     widgets.timeLeft:SetPoint("TOPRIGHT", -8, -6); widgets.timeLeft:SetWidth(120)
     widgets.taskRows = {}
-    for index = 1, Challenges.WEEKLY_COUNT do widgets.taskRows[index] = createTaskRow(content, index) end
+    for index = 1, View.TASK_ROWS do widgets.taskRows[index] = createTaskRow(content, index) end
     buildActiveCard(content)
     buildOverlay(panel)
 end

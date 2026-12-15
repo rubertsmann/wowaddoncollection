@@ -345,38 +345,61 @@ return {
                     AbilitiesView.OpenTeach(1); AbilitiesView.ChooseBook("tomeRake")
                     harness.equal(AbilitiesView.state.modal.step, "choose", "a book no longer owned is not chosen")
                     AbilitiesView.CloseTeach()
-                    -- the Healing tab: the items as rows, why one is greyed, a use on the companion shown
+                    -- the Items tab: every companion item as a tile, why one is greyed, a use on the companion shown
                     local burst, bursts = addon.Animate.Burst, 0
                     addon.Animate.Burst = function() bursts = bursts + 1 end
                     local companion = addon.AzeCaught.Companion(uid)
-                    AbilitiesView.SelectTab("healing")
-                    harness.equal(AbilitiesView.state.tab, "healing")
-                    local heals = AbilitiesView.widgets.heals
-                    harness.equal(rawget(AbilitiesView.widgets.books[1], "data"), nil, "no book rows on the Healing tab")
-                    harness.equal(rawget(heals[1], "data").item.id, "healingDraught")
-                    harness.equal(rawget(heals[2], "data").item.id, "smellingSalts")
-                    harness.equal(rawget(heals[1], "data").refusal, "none")
+                    AbilitiesView.SelectTab("items")
+                    harness.equal(AbilitiesView.state.tab, "items")
+                    local tiles = AbilitiesView.widgets.items
+                    local function tileOf(id)
+                        for _, tile in ipairs(tiles) do
+                            local data = rawget(tile, "data")
+                            if data and data.item.id == id then return data end
+                        end
+                    end
+                    harness.equal(rawget(AbilitiesView.widgets.books[1], "data"), nil, "no book rows on the Items tab")
+                    local ids = {}
+                    for _, tile in ipairs(tiles) do ids[#ids + 1] = rawget(tile, "data") and rawget(tile, "data").item.id or "-" end
+                    harness.equal(table.concat(ids, " "), "feast toy energyDrink heartMedallion healingDraught smellingSalts")
+                    harness.equal(tileOf("healingDraught").refusal, "none")
                     Items.Give("healingDraught", "test"); AbilitiesView.Refresh()
-                    harness.equal(rawget(heals[1], "data").refusal, "full", "greyed at full health")
-                    harness.equal(AbilitiesView.UseHealing("healingDraught"), false)
+                    harness.equal(tileOf("healingDraught").refusal, "full", "greyed at full health")
+                    harness.equal(AbilitiesView.UseItem("healingDraught"), false)
                     harness.equal(Items.Count("healingDraught"), 1, "kept")
                     addon.Wounds.Set(companion, 40); AbilitiesView.Refresh()
-                    harness.equal(rawget(heals[1], "data").refusal, nil)
-                    harness.equal(rawget(heals[2], "data").refusal, "none")
-                    harness.equal(AbilitiesView.UseHealing("healingDraught"), true)
+                    harness.equal(tileOf("healingDraught").refusal, nil)
+                    harness.equal(tileOf("smellingSalts").refusal, "none")
+                    harness.equal(AbilitiesView.UseItem("healingDraught"), true)
                     harness.equal(addon.Wounds.Pct(companion), 75)
                     harness.equal(Items.Count("healingDraught"), 0, "used up")
                     harness.equal(bursts, 1, "sparks on the portrait")
                     harness.truthy(tostring(AbilitiesView.widgets.statusText):find("75", 1, true), "the result line")
                     Items.Give("smellingSalts", "test"); addon.Wounds.Set(companion, 0); AbilitiesView.Refresh()
-                    harness.equal(rawget(heals[2], "data").refusal, nil)
-                    harness.equal(AbilitiesView.UseHealing("smellingSalts"), true)
+                    harness.equal(tileOf("smellingSalts").refusal, nil)
+                    harness.equal(AbilitiesView.UseItem("smellingSalts"), true)
                     harness.equal(addon.Wounds.Pct(companion), 25, "revived")
                     harness.equal(bursts, 2)
                     addon.Wounds.Set(companion, 100)
+                    -- a Heart Medallion and a care item on the companion shown
+                    local hearts = companion.hearts
+                    Items.Give("heartMedallion", "test"); AbilitiesView.Refresh()
+                    harness.equal(tileOf("heartMedallion").refusal, nil)
+                    harness.equal(AbilitiesView.UseItem("heartMedallion"), true)
+                    harness.equal(companion.hearts, hearts + 1, "one heart more")
+                    harness.equal(Items.Count("heartMedallion"), 0)
+                    Items.Give("toy", "test"); companion.affection = 100; AbilitiesView.Refresh()
+                    harness.equal(tileOf("toy").refusal, "full", "nothing to fill")
+                    harness.equal(AbilitiesView.UseItem("toy"), false)
+                    harness.equal(Items.Count("toy"), 1, "kept")
+                    companion.affection = 20; AbilitiesView.Refresh()
+                    harness.equal(tileOf("toy").refusal, nil)
+                    harness.equal(AbilitiesView.UseItem("toy"), true)
+                    harness.equal(companion.affection, 100)
+                    harness.truthy(tostring(AbilitiesView.widgets.statusText):find("Squeaky Toy", 1, true), "the result line names the item")
                     AbilitiesView.SelectTab("books")
                     harness.truthy(rawget(AbilitiesView.widgets.books[1], "data"), "the books are back")
-                    harness.equal(rawget(heals[1], "data"), nil, "no healing rows on the Books tab")
+                    harness.equal(rawget(tiles[1], "data"), nil, "no item tiles on the Books tab")
                     addon.Animate.Burst = burst
                     Panel.SelectView("companion")
                     harness.equal(rawget(Panel.widgets.moveIcons[2], "moveID"), "rake", "the Companion view shows the 4 moves")
@@ -541,6 +564,17 @@ return {
                     harness.equal(#played, 0, "a stale timer is ignored")
                     rawset(frame, "HasAnimation", nil); rawset(frame, "SetAnimation", nil)
                     C_Timer.After = realAfter
+                end
+                do
+                    -- the heart history opens for the companion (its care just booked hearts), toggles shut, and closes for none
+                    local companion = addon.AzeCaught.Active()
+                    local History = addon.HeartHistory
+                    harness.equal(History.Toggle(companion.uid), true, "the heart history opens")
+                    harness.truthy(History.widgets.frame:IsShown() and History.widgets.title:GetText():find(tostring(companion.hearts), 1, true),
+                        "its title: " .. tostring(History.widgets.title:GetText()))
+                    harness.equal(History.Toggle(companion.uid), false, "a second click closes it")
+                    harness.equal(History.Open("nope"), false)
+                    harness.truthy(Panel.widgets.heartButton, "the panel's hearts take a click")
                 end
                 addon.Catcher.Start(); addon.Catcher.OnTick(); addon.Catcher.PollThrows(); addon.Catcher.CheckDeath("target"); addon.Catcher.RefreshIcons()
                 -- a catch logs the dump taken at the throw
@@ -1643,16 +1677,17 @@ return {
             end
             local AbilitiesView, Panel = addon.AbilitiesView, addon.AzeCaughtPanel
             local OWNER = { card = "^(card%d)", row = "^(book%d)", choiceRow = "^(choice%d+)", modalCard = "^(%a+Card)",
-                tab = "^(%a+Tab)", healRow = "^(heal%d)" }
+                tab = "^(%a+Tab)", itemTile = "^(item%d+)" }
             local states = { { noCompanion = true }, { noCompanion = true, modal = "choose" } }
             for _, books in ipairs({ 0, 1, 5, 40 }) do
                 states[#states + 1] = { books = books }
                 for _, choices in ipairs({ 0, 1, 12, 40 }) do states[#states + 1] = { books = books, modal = "choose", choices = choices } end
                 states[#states + 1] = { books = books, modal = "compare" }
                 states[#states + 1] = { books = books, modal = "compare", noAttack = true }
-                states[#states + 1] = { books = books, tab = "healing" }
-                states[#states + 1] = { books = books, tab = "healing", heals = 0 }
-                states[#states + 1] = { books = books, tab = "healing", modal = "choose", choices = 12 }
+                states[#states + 1] = { books = books, tab = "items" }
+                states[#states + 1] = { books = books, tab = "items", items = 0 }
+                states[#states + 1] = { books = books, tab = "items", items = 12 }
+                states[#states + 1] = { books = books, tab = "items", modal = "choose", choices = 12 }
             end
             for _, options in ipairs(states) do
                 local label = ("books %s %s choices %s%s%s %s"):format(tostring(options.books), tostring(options.modal), tostring(options.choices),
@@ -1687,10 +1722,11 @@ return {
                 harness.truthy(not byName["book" .. (AbilitiesView.BOOK_ROWS + 1)], label .. ": at most BOOK_ROWS rows")
                 harness.truthy(not byName["choice" .. (AbilitiesView.CHOICE_ROWS + 1)], label .. ": at most CHOICE_ROWS rows")
                 harness.equal(byName.noAttack ~= nil, options.noAttack == true and options.modal == "compare", label .. ": the second warning")
-                local healing = options.tab == "healing" and not options.noCompanion
-                harness.equal(byName.heal1 ~= nil, healing and options.heals ~= 0, label .. ": the healing rows only on their tab")
+                local healing = options.tab == "items" and not options.noCompanion
+                harness.equal(byName.item1 ~= nil, healing and options.items ~= 0, label .. ": the item tiles only on their tab")
+                harness.truthy(healing or not byName.itemHint, label .. ": the hint only on the Items tab")
                 harness.equal(byName.book1 ~= nil, not healing and not options.noCompanion and (options.books or 0) > 0, label .. ": the books only on theirs")
-                harness.equal(byName.booksTab ~= nil and byName.healingTab ~= nil, not options.noCompanion, label .. ": both tabs")
+                harness.equal(byName.booksTab ~= nil and byName.itemsTab ~= nil, not options.noCompanion, label .. ": both tabs")
             end
             -- the six tab buttons fit the 300 px panel with 2 px between them; the Companion view's move row fits too
             local last = 4 + (#Panel.VIEWS - 1) * Panel.TAB_STEP + Panel.TAB_WIDTH

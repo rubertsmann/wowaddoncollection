@@ -2,7 +2,7 @@
 ## Title: GuildGames
 ## Notes: Coin flip, slot machine and survivor with guild leaderboards. For fun only: no gold changes hands.
 ## Author: rubertsmann
-## Version: 1.12.0
+## Version: 1.13.0
 ## SavedVariables: GuildGamesDB
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01
 ## X-Category: Minigames
@@ -83,6 +83,7 @@ UI\AbilitiesView.lua
 UI\CatchItems.lua
 UI\AzeCaughtPanel.lua
 UI\PetView.lua
+UI\HeartHistory.lua
 UI\ArenaView.lua
 UI\TeamDialog.lua
 UI\AzeCaughtOptions.lua

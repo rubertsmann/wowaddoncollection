@@ -13,6 +13,14 @@ end
 local function joined(list) return table.concat(list, " ") end
 
 local W51 = W50 + WEEK
+local KISS_FROM = 1797379200   -- 2026-12-16 00:00 UTC, Wednesday of 2026-W51
+
+local function addon_safe_time(value) return type(value) == "number" and value >= W50 and value % 1 == 0 end
+
+-- one kiss on NPC `npc`
+local function kiss(addon, npc, now, grouped)
+    return addon.Challenges.Note(ME, "kiss", 1, { npc = npc }, now, 0, grouped or false)
+end
 
 -- one kill seen at `clock` (details: type, family, cls)
 local function kill(addon, details, clock, grouped, now)
@@ -106,7 +114,7 @@ return {
     ["challenges: pools are valid"] = function(harness)
         local Challenges = fresh(harness).Challenges
         local seen = {}
-        for poolName, pool in pairs({ weekly = Challenges.WEEKLY, active = Challenges.ACTIVE }) do
+        for poolName, pool in pairs({ weekly = Challenges.WEEKLY, active = Challenges.ACTIVE, special = Challenges.SPECIAL }) do
             local live = 0
             for _, entry in ipairs(pool) do
                 local id = entry.id
@@ -115,10 +123,22 @@ return {
                 harness.truthy(Challenges.METRICS[entry.metric], id .. ": unknown metric")
                 harness.truthy(type(entry.name) == "string" and entry.name ~= "" and type(entry.description) == "string", id .. ": text")
                 harness.truthy(type(entry.maximum) == "number" and entry.maximum >= 1, id .. ": maximum")
+                if poolName == "special" then
+                    harness.truthy(entry.kind == "goal" or entry.kind == "best", id .. ": a special task is a weekly task")
+                    harness.truthy(addon_safe_time(entry.from), id .. ": start time")
+                else
+                    harness.equal(entry.from, nil, id .. ": only special tasks have a start time")
+                end
                 if entry.kind == "goal" then
-                    harness.equal(poolName, "weekly")
+                    harness.truthy(poolName ~= "active", id .. ": goal in a weekly pool")
                     harness.truthy(entry.target >= 1 and entry.target <= entry.maximum, id .. ": target")
-                    harness.truthy(entry.reward >= 1 and entry.reward <= 60 * C, id .. ": goal reward at most 60")
+                    harness.truthy(entry.reward >= 0 and entry.reward <= 60 * C, id .. ": goal reward at most 60")
+                    harness.truthy(entry.reward >= 1 or entry.items ~= nil, id .. ": a goal pays AzeCoin or items")
+                    if entry.items then
+                        local item = fresh(harness).Items.Get(entry.items.id)
+                        harness.truthy(item and not item.unlisted or item ~= nil, id .. ": reward item exists")
+                        harness.truthy(entry.items.count >= 1 and entry.items.count <= (item and (item.stack or 99) or 0), id .. ": item count")
+                    end
                 else
                     harness.truthy(entry.kind == (poolName == "active" and "run" or "best"), id .. ": kind")
                     harness.equal(#entry.rewards, 3, id .. ": three podium rewards")
@@ -596,5 +616,74 @@ return {
         harness.truthy(first.Utility.Count(picks) > 10, "the pick changes with the week")
         for _, entry in ipairs(first.DuelAbilities.LIST) do if entry.rarity == "common" then entry.retired = true end end
         harness.equal(first.Challenges.BookFor("2026-W51", "bugs20"), nil, "no live ability of the rarity: no book")
+    end,
+
+    ["challenges: the kiss task joins the running week from its start time, also a week frozen before"] = function(harness)
+        local addon = fresh(harness, KISS_FROM - 60)
+        local Challenges = addon.Challenges
+        local before = Challenges.Week("2026-W51", KISS_FROM - 60)
+        local rotation = joined(Challenges.WeekSet("2026-W51").tasks)
+        harness.equal(joined(before.tasks), rotation, "frozen W51 without it")
+        harness.equal(joined(Challenges.Week("2026-W51", KISS_FROM).tasks), rotation .. " kiss15", "joins at its start")
+        harness.equal(#Challenges.Week("2026-W51", KISS_FROM + 60).tasks, 5, "only once")
+        harness.equal(joined(Challenges.Week("2026-W50", KISS_FROM).tasks), joined(Challenges.WeekSet("2026-W50").tasks),
+            "an ended week stays as it was")
+        local nextWeek = Challenges.Week("2026-W52", W51 + WEEK + 60)
+        harness.equal(nextWeek.tasks[#nextWeek.tasks], "kiss15", "and every later week")
+        harness.equal(#nextWeek.tasks, 5)
+        Challenges.BY_ID.kiss15.retired = true
+        harness.equal(#Challenges.Week("2026-W53", W51 + 2 * WEEK + 60).tasks, 4, "a retired special joins no new week")
+    end,
+
+    ["challenges: each kissed NPC counts once a week, not grouped; 15 pay 25 Heart Medallions once, no AzeCoin"] = function(harness)
+        local now = KISS_FROM + 3600
+        local addon = fresh(harness, now)
+        local Challenges, Items = addon.Challenges, addon.Items
+        local balance = addon.Wallet.Balance(ME)
+        kiss(addon, 100, now); kiss(addon, 100, now)
+        kiss(addon, 101, now, true)
+        local week = Challenges.Week("2026-W51", now)
+        harness.equal(week.progress.kiss15, 1, "the same NPC once, a grouped kiss not at all")
+        harness.equal(week.progress.talk15, nil, "a kiss is no talk")
+        local events
+        for npc = 101, 114 do events = kiss(addon, npc, now) end
+        harness.equal(week.progress.kiss15, 15)
+        harness.equal(#events, 1); harness.equal(events[1].kind, "completed"); harness.equal(events[1].items, 25)
+        harness.equal(Items.Count("heartMedallion"), 25)
+        harness.equal(addon.Wallet.Balance(ME), balance, "no AzeCoin")
+        harness.equal(Items.BoughtToday("heartMedallion", now), 0, "a reward is no purchase")
+        events = kiss(addon, 115, now)
+        harness.equal(week.progress.kiss15, 16, "counts on for the podium")
+        harness.equal(#events, 0); harness.equal(Items.Count("heartMedallion"), 25, "paid once")
+        -- the next week starts over
+        local later = W51 + WEEK + 60
+        kiss(addon, 100, later)
+        harness.equal(Challenges.Week("2026-W52", later).progress.kiss15, 1)
+    end,
+
+    ["challenges: the kiss reward fills the bags up and says how many were given"] = function(harness)
+        local now = KISS_FROM + 3600
+        local addon = fresh(harness, now)
+        addon.Items.Inventory().heartMedallion = addon.Items.MAXIMUM_STACK - 9
+        local events
+        for npc = 1, 15 do events = kiss(addon, npc, now) end
+        harness.equal(events[1].items, 9)
+        harness.equal(addon.Items.Count("heartMedallion"), addon.Items.MAXIMUM_STACK)
+    end,
+
+    ["challenges: kissed NPCs survive a reload, garbage is dropped; a peer's kiss15 value is kept"] = function(harness)
+        local now = KISS_FROM + 3600
+        local addon = fresh(harness, now)
+        local Challenges = addon.Challenges
+        kiss(addon, 100, now); kiss(addon, 101, now)
+        local caught = { challenges = Challenges.State() }
+        caught.challenges.weeks["2026-W51"].kissed[0] = true
+        caught.challenges.weeks["2026-W51"].kissed.x = true
+        Challenges.SanitizePersisted(caught)
+        local week = caught.challenges.weeks["2026-W51"]
+        harness.equal(week.kissedCount, 2); harness.truthy(week.kissed[100] and week.kissed[101])
+        harness.equal(week.progress.kiss15, 2)
+        local clean = Challenges.SanitizeSection({ ["2026-W51"] = { kiss15 = 7, nope = 3 } }, now)
+        harness.equal(clean["2026-W51"].kiss15, 7); harness.equal(clean["2026-W51"].nope, nil)
     end,
 }

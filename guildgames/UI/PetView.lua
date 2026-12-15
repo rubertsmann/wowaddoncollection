@@ -387,9 +387,14 @@ local function buildCircle(index)
         local companion = AzeCaught.CareTarget(circle.uid)
         if not companion then return end
         showTooltip(self, { { Format(Text["Hearts: {n}"], { n = companion.hearts }), companion.hearts < 0 and { 0.7, 0.2, 0.2 } or { 1, 0.3, 0.4 } },
-            { addon.Utility.Escape(addon.Utility.ShortText(AzeCaught.ShownName(companion), 28)), { 1, 0.82, 0.2 } } })
+            { addon.Utility.Escape(addon.Utility.ShortText(AzeCaught.ShownName(companion), 28)), { 1, 0.82, 0.2 } },
+            { Text["Click: heart history"], { 0.6, 0.6, 0.6 } } })
     end)
     heart:SetScript("OnLeave", hideTooltip)
+    heart:SetScript("OnMouseUp", function()
+        local companion = AzeCaught.CareTarget(circle.uid)
+        if companion then addon.HeartHistory.Toggle(companion.uid) end
+    end)
     circle.heart, circle.heartIcon = heart, heartIcon
 
     PetView.BuildTraining(circle, layout.train, at)
