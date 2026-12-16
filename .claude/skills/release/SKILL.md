@@ -35,6 +35,10 @@ else (unrelated working-tree changes) goes into it unless the user says so.
    paragraphs in player language (what changes for them, whether everyone must update). English only: no `**English:**`
    label, no German or other translation (older sections keep theirs; leave them as they are). No internals, no
    MINOR/protocol numbers, no real character or realm names. This section is the CurseForge changelog.
+   ProfessionShare also shows the history in game: add `{ version = "X.Y.Z", date = "YYYY-MM-DD", lines = { ... } }`
+   at the TOP of `professionshare/Core/Data/ChangeLog.lua` (1-5 English lines for players, each <= 90 characters, no
+   `|` codes). `tests/test_change_log.lua` fails until every CHANGELOG.md version has its entry and the newest is the TOC
+   version.
 4. **Tests:** `export PATH="$PATH:$(cygpath "$LOCALAPPDATA")/Programs/LuaJIT/bin"`, then `luajit tests/run.lua` in the
    addon folder AND in `libguildsync` when it changed. Quote the "N passed, 0 failed" line. A failure stops the release.
 5. **Commit** only the release files plus the reviewed changes: `release(<addon>): X.Y.Z (<short summary>)`, trailer

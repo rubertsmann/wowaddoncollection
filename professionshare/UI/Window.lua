@@ -22,6 +22,8 @@ local createSelectableRow = Widgets.CreateSelectableRow
 -- lists that follow the (resizable) window, the Recipes table
 local Table, RecipeTable = addon.Table, addon.RecipeTable
 local createScrollList = Table.CreateResizableList
+-- the tab content starts below the title (the tabs are flaps on the right edge, UI/SideTabs.lua)
+local TAB_CONTENT_TOP = 36
 ---@return table|nil the SavedVariables ui table (column, sort and window size settings)
 local function interfaceSettings() return addon.db and addon.db.ui end
 -- the four templates Widgets.TimeAgo reads from Text: Text["just now"], Text["{n}m ago"], Text["{n}h ago"], Text["{n}d ago"]
@@ -47,7 +49,7 @@ local noticeState = { count = 0, showIcon = false, hideNumber = false, drops = 0
 ---@class WindowState
 local windowState = {
     tab = "recipes",
-    professionIndex = 0,           -- 0 = all, else index into the professions list ({ key, name })
+    professions = {},              -- ticked canonical profession keys (Recipes tab profession menu); empty = all
     text = "",
     mineOnly = false,
     notLearned = false,            -- also the recipes nobody in scope knows (proven on Forever by the discovery data)
@@ -245,7 +247,7 @@ local function createProfessionButton(parent, buttonIndex)
         addon.Log.Error("window.professionBar", "a secure profession button could not be created", { error = tostring(professionButton) })
         return nil
     end
-    professionButton:SetSize(24, 24)
+    professionButton:SetSize(RecipeTable.PROFESSION_ICONS.size, RecipeTable.PROFESSION_ICONS.size)
     professionButton:RegisterForClicks("AnyDown")   -- one cast per click (a second cast toggles the window closed); on Forever a secure action runs on the press, an "AnyUp"-only button casts nothing
     professionButton.icon = professionButton:CreateTexture(nil, "ARTWORK"); professionButton.icon:SetAllPoints()
     professionButton.recipeCountText = createFontString(professionButton, "GameFontNormalSmall", "RIGHT")
@@ -263,9 +265,10 @@ local function createProfessionButton(parent, buttonIndex)
     end)
     professionButton:Hide()
     local previousButton = professionBar.buttons[buttonIndex - 1]
+    -- in the footer, left to right from the slot UI.LayoutFooter places (a plain frame: moving it needs no secure call)
     addon.SecureDock.Register(professionButton, parent, function(button)
-        if buttonIndex == 1 or not previousButton then button:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
-        else button:SetPoint("RIGHT", previousButton, "LEFT", -4, 0) end
+        if buttonIndex == 1 or not previousButton then button:SetPoint("LEFT", mainFrame.professionSlot, "LEFT", 0, 0)
+        else button:SetPoint("LEFT", previousButton, "RIGHT", RecipeTable.PROFESSION_ICONS.gap, 0) end
     end)
     return professionButton
 end
@@ -296,6 +299,18 @@ local function logSpellbookProfessions(liveProfessions)
         professionBar.loggedSpellbookSummary = summary
         addon.Log.Debug("window.professionBar", "own professions as the spellbook reports them", { professions = summary })
     end
+end
+
+-- Places the profession buttons' slot in the footer: right of the sync light, or at the footer's left end while the
+-- light is switched off.
+function UI.LayoutFooter()
+    if not (mainFrame and mainFrame.professionSlot) then return end
+    local slotLeft = 0
+    for _, rect in ipairs(RecipeTable.FooterLayout(1, addon.SyncStatusButton.Shown())) do
+        if rect.key == "icon1" then slotLeft = rect.left end
+    end
+    mainFrame.professionSlot:ClearAllPoints()
+    mainFrame.professionSlot:SetPoint("LEFT", mainFrame.footer, "LEFT", slotLeft, 0)
 end
 
 -- Attributes and visibility of secure frames may not change in combat: then only the counters are updated and the
@@ -330,12 +345,12 @@ local function refreshProfessionBar()
         end
     end
     if not inCombat then professionBar.needsUpdateAfterCombat = false end
-    -- pulsing "CLICK HERE ->" to the left of the leftmost button while every profession is still at 0
-    local leftmostButton = professionBar.buttons[math.min(#professionBar.rows, MAXIMUM_PROFESSION_BUTTONS)]
+    -- pulsing "<- CLICK HERE" to the right of the rightmost button while every profession is still at 0
+    local rightmostButton = professionBar.buttons[math.min(#professionBar.rows, MAXIMUM_PROFESSION_BUTTONS)]
     if mainFrame.scanHint then
-        if leftmostButton and addon.Model.NeedsScanHint(professionBar.rows) then
+        if rightmostButton and addon.Model.NeedsScanHint(professionBar.rows) then
             mainFrame.scanHintText:ClearAllPoints()
-            mainFrame.scanHintText:SetPoint("RIGHT", leftmostButton, "LEFT", -10, 0)
+            mainFrame.scanHintText:SetPoint("LEFT", rightmostButton, "RIGHT", RecipeTable.FOOTER.hintGap, 0)
             mainFrame.scanHint:Show()
         else
             mainFrame.scanHint:Hide()
@@ -346,23 +361,22 @@ local function refreshProfessionBar()
     end
 end
 
--- the current Recipes tab filter; also used to build the category menu
+-- the current Recipes tab filter; also used to build the category menu. Ticks of professions nobody holds any more
+-- are dropped here.
 ---@return RecipeFilterState filter
----@return ProfessionChoice|nil selectedProfession
 ---@return ProfessionChoice[] choices
 local function currentRecipeFilter()
     local choices = professionChoices()
-    if windowState.professionIndex > #choices then windowState.professionIndex = 0 end
-    local selectedProfession = choices[windowState.professionIndex]
-    return { profession = selectedProfession and selectedProfession.key, text = windowState.text, mineOnly = windowState.mineOnly,
+    windowState.professions = addon.Model.LiveProfessions(windowState.professions, choices) or {}
+    return { professions = windowState.professions, text = windowState.text, mineOnly = windowState.mineOnly,
         notLearned = windowState.notLearned, me = me(), categories = windowState.categories, players = windowState.players },
-        selectedProfession, choices
+        choices
 end
 
 local function refreshRecipes()
     if not mainFrame or windowState.tab ~= "recipes" then return end
-    local filter, selectedProfession, choices = currentRecipeFilter()
-    setDropdownText(mainFrame.professionButton, selectedProfession and selectedProfession.name or Text["All professions"])
+    local filter, choices = currentRecipeFilter()
+    setDropdownText(mainFrame.professionButton, addon.Model.ProfessionFilterLabel(windowState.professions, choices))
     local selectedCategoryCount = addon.Utility.Count(windowState.categories)
     setDropdownText(mainFrame.categoryButton, selectedCategoryCount > 0
         and Format(Text["Category ({n})"], { n = selectedCategoryCount }) or Text["Category"])
@@ -548,11 +562,17 @@ local function refreshDetail()
         requestWidget:SetShown(recipeDetail ~= nil)
     end
     if recipeDetail then
-        if nobodyKnows then detailPanel.requestButton:Disable() else detailPanel.requestButton:Enable() end
+        local requestButton = detailPanel.requestButton
+        requestButton.reason = nobodyKnows and Text["Nobody in the guild knows this recipe."] or nil
+        requestButton:SetEnabled(not nobodyKnows)
+        if requestButton.icon.SetDesaturated then requestButton.icon:SetDesaturated(nobodyKnows) end
+        requestButton.icon:SetAlpha(nobodyKnows and 0.4 or 1)
     end
     local withBuyButtons = recipeDetail ~= nil and addon.AuctionatorBridge.IsAvailable()
     local rowLayout = addon.Model.RequestRowLayout(withBuyButtons)
     detailPanel.noteBox:SetWidth(rowLayout.note.width)
+    detailPanel.requestButton:ClearAllPoints()
+    detailPanel.requestButton:SetPoint("BOTTOMLEFT", detailPanel.frame, "BOTTOMLEFT", rowLayout.request.x, 7)
     local craftedItemID = catalogEntry and catalogEntry.produces
     local reasons = {
         buyItem = not craftedItemID and Text["This recipe makes no item that can be bought."] or nil,
@@ -976,8 +996,9 @@ end
 
 ---@class TabDefinition
 ---@field key TabName
----@field label string display text
----@field width number minimum button width
+---@field label string display text (the flap's tooltip title)
+---@field body string the flap's tooltip line
+---@field icon string the flap's icon
 
 -- The window's tabs, in button order. A function, so the labels are read in the language active when the window is
 -- built.
@@ -1021,12 +1042,18 @@ end
 
 local function tabDefinitions()
     return {
-        { key = "recipes", label = Text["Recipes"], width = 90 },
-        { key = "orders", label = Text["Orders"], width = 90 },
-        { key = "mail", label = Text["Mail"], width = 70 },
-        { key = "available", label = Text["Misc Items"], width = 100 },
-        { key = "feedback", label = Text["Feedback"], width = 90 },
-        { key = "debug", label = Text["Debug"], width = 70 },
+        { key = "recipes", label = Text["Recipes"], icon = "Interface\\Icons\\INV_Scroll_03",
+          body = Text["Every recipe the guild knows: filter, search, see crafters and reagents, request a craft."] },
+        { key = "orders", label = Text["Orders"], icon = "Interface\\Icons\\INV_Crate_01",
+          body = Text["The guild's order board: requests, claims and their state."] },
+        { key = "mail", label = Text["Mail"], icon = "Interface\\Icons\\INV_Letter_18",
+          body = Text["The mails your orders need: reagents and crafted items to send."] },
+        { key = "available", label = Text["Misc Items"], icon = "Interface\\Icons\\INV_Misc_Bag_10",
+          body = Text["Recipe items, keys, attunements, reputations, profession levels and trainers of the guild."] },
+        { key = "feedback", label = Text["Feedback"], icon = "Interface\\Icons\\INV_Misc_Note_01",
+          body = Text["Send feedback, a feature request or a bug to the developer."] },
+        { key = "debug", label = Text["Debug"], icon = "Interface\\Icons\\Trade_Engineering",
+          body = Text["Network trace and diagnostic export."] },
     }
 end
 UI.TabDefinitions = tabDefinitions
@@ -1053,19 +1080,20 @@ local function tabAvailable(tabKey)
     return true
 end
 
--- shows the available tab buttons side by side, in tabDefinitions order (a hidden one leaves no gap)
+-- The window's actions below its tab flaps, top to bottom.
+local SIDE_ACTIONS = { "options", "changelog" }
+
+-- shows the available tab flaps on the window's right edge, in tabDefinitions order (a hidden one leaves no gap), and
+-- the action flaps below them (RecipeTable.SideTabLayout)
 local function layoutTabButtons()
-    local previousButton
+    local shownTabs = {}
     for _, tab in ipairs(tabDefinitions()) do
-        local tabButton = mainFrame.tabButtons[tab.key]
-        tabButton:ClearAllPoints()
-        if tabAvailable(tab.key) then
-            if previousButton then tabButton:SetPoint("LEFT", previousButton, "RIGHT", 4, 0) else tabButton:SetPoint("TOPLEFT", 12, -30) end
-            tabButton:Show()
-            previousButton = tabButton
-        else
-            tabButton:Hide()
-        end
+        if tabAvailable(tab.key) then shownTabs[#shownTabs + 1] = tab.key else mainFrame.tabButtons[tab.key]:Hide() end
+    end
+    for _, flap in ipairs(RecipeTable.SideTabLayout(shownTabs, SIDE_ACTIONS)) do
+        local flapButton = flap.kind == "tab" and mainFrame.tabButtons[flap.key] or mainFrame.actionButtons[flap.key]
+        addon.SideTabs.Place(flapButton, mainFrame, flap.top)
+        flapButton:Show()
     end
 end
 
@@ -1085,7 +1113,7 @@ selectTab = function(tabName)
     if not tabAvailable(tabName) then tabName = "recipes" end
     windowState.tab = tabName
     for key, tabFrame in pairs(mainFrame.tabs) do tabFrame:SetShown(key == tabName) end
-    for tabKey, tabButton in pairs(mainFrame.tabButtons) do tabButton:SetEnabled(tabName ~= tabKey) end
+    for tabKey, tabButton in pairs(mainFrame.tabButtons) do tabButton:SetChecked(tabName == tabKey) end
     UI.Refresh()
 end
 ---@param tabName TabName
@@ -1411,7 +1439,7 @@ end
 function UI.ShowExport(reportText) UI.ShowCopyDialog(reportText) end
 
 local function buildDebugTab()
-    local debugTab = CreateFrame("Frame", nil, mainFrame); debugTab:SetPoint("TOPLEFT", 12, -58); debugTab:SetPoint("BOTTOMRIGHT", -12, 12)
+    local debugTab = CreateFrame("Frame", nil, mainFrame); debugTab:SetPoint("TOPLEFT", 12, -TAB_CONTENT_TOP); debugTab:SetPoint("BOTTOMRIGHT", -12, RecipeTable.TabBottomInset())
     mainFrame.tabs.debug = debugTab
     mainFrame.debugFilterButton = createButton(debugTab, Format(Text["Show: {filter}"], { filter = Text["All"] }), 150, 22, function()
         windowState.debugFilterIndex = windowState.debugFilterIndex % #DEBUG_FILTERS + 1
@@ -1481,31 +1509,73 @@ end
 ---@param recipesTab table
 local function buildRecipesTab(recipesTab)
     local function barControl(key) return RecipeTable.FilterBarControl(key) end
-    -- profession: dropdown with one entry per profession; old cycle button if the client has no menus
-    local function chooseProfession(professionIndex)
-        if windowState.professionIndex ~= professionIndex then windowState.categories = {} end   -- categories differ per profession
-        windowState.professionIndex = professionIndex
+    -- free-text search: words in any order over name, profession, reagents, category and the effect text (Model.BuildRecipeRows).
+    -- What it searches is its placeholder text and its tooltip.
+    local searchTemplateOk, searchBox = pcall(CreateFrame, "EditBox", nil, recipesTab, "SearchBoxTemplate")
+    if not searchTemplateOk or type(searchBox) ~= "table" then searchBox = CreateFrame("EditBox", nil, recipesTab, "InputBoxTemplate") end
+    searchBox:SetSize(barControl("search").width, 20); searchBox:SetPoint("TOPLEFT", 4, -1)
+    searchBox:SetAutoFocus(false)
+    if type(searchBox.Instructions) == "table" and searchBox.Instructions.SetText then
+        searchBox.Instructions:SetText(Text["fulltext search"])
+    end
+    searchBox:SetScript("OnTextChanged", function(self)
+        if SearchBoxTemplate_OnTextChanged and self.clearButton then pcall(SearchBoxTemplate_OnTextChanged, self) end
+        windowState.text = self:GetText()
+        refreshRecipes()
+    end)
+    searchBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    searchBox:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText(Text["search name, reagent, slot or effect"], 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    searchBox:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    mainFrame.searchBox = searchBox
+
+    -- profession: checkbox menu, any number ticked, none = all; old cycle button (all, then each one) if the client has no menus
+    local function pruneCategories()   -- a ticked category no ticked profession has any more is dropped
+        local present = {}
+        for _, categoryGroup in ipairs(addon.Model.RecipeCategories(addon.Store, (currentRecipeFilter()), itemLookups)) do
+            for _, categoryChoice in ipairs(categoryGroup.categories) do present[categoryChoice.key] = true end
+        end
+        for categoryKey in pairs(windowState.categories) do
+            if not present[categoryKey] then windowState.categories[categoryKey] = nil end
+        end
+    end
+    local function setProfessions(professions)
+        windowState.professions = professions
+        pruneCategories()
         refreshRecipes()
     end
-    local professionDropdown = createMenuDropdown(recipesTab, "WowStyle1DropdownTemplate", barControl("profession").width)
+    local function toggleProfession(professionKey)
+        windowState.professions[professionKey] = (not windowState.professions[professionKey]) or nil
+        setProfessions(windowState.professions)
+    end
+    local professionDropdown = createMenuDropdown(recipesTab, "WowStyle1FilterDropdownTemplate", barControl("profession").width)
     if professionDropdown then
         mainFrame.professionButton = professionDropdown
         mainFrame.professionButton:SetupMenu(function(_, rootMenu)
-            local function isSelectedProfession(professionIndex) return windowState.professionIndex == professionIndex end
-            rootMenu:CreateRadio(Text["All professions"], isSelectedProfession, chooseProfession, 0)
-            for professionIndex, choice in ipairs(professionChoices()) do
-                rootMenu:CreateRadio(choice.name, isSelectedProfession, chooseProfession, professionIndex)
+            if rootMenu.SetScrollMode then rootMenu:SetScrollMode(420) end
+            local choices = professionChoices()
+            if #choices == 0 then rootMenu:CreateTitle(Text["No recipes"]); return end
+            rootMenu:CreateButton(Text["Show all"], function() setProfessions({}) end)
+            local function isSelectedProfession(professionKey) return windowState.professions[professionKey] == true end
+            for _, choice in ipairs(choices) do
+                rootMenu:CreateCheckbox(choice.name, isSelectedProfession, toggleProfession, choice.key)
             end
         end)
     else
         mainFrame.professionButton = createButton(recipesTab, Text["All professions"], barControl("profession").width, 22, function() end)
         mainFrame.professionButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         mainFrame.professionButton:SetScript("OnClick", function(_, mouseButton)
-            local choiceCount = #professionChoices()
-            chooseProfession((windowState.professionIndex + (mouseButton == "RightButton" and -1 or 1)) % (choiceCount + 1))
+            local choices = professionChoices()
+            local currentKey, currentPosition = next(windowState.professions), 0
+            for position, choice in ipairs(choices) do if choice.key == currentKey then currentPosition = position end end
+            local nextPosition = (currentPosition + (mouseButton == "RightButton" and -1 or 1)) % (#choices + 1)
+            setProfessions(choices[nextPosition] and { [choices[nextPosition].key] = true } or {})
         end)
     end
-    mainFrame.professionButton:SetPoint("TOPLEFT", 0, 0)
+    mainFrame.professionButton:SetPoint("LEFT", searchBox, "RIGHT", barControl("profession").gap, 0)
 
     -- category: checkbox menu built from the items the recipes of this profession make
     local function toggleCategory(categoryKey)
@@ -1587,20 +1657,6 @@ local function buildRecipesTab(recipesTab)
     end
     mainFrame.playerButton:SetPoint("LEFT", mainFrame.categoryButton, "RIGHT", barControl("players").gap, 0)
 
-    -- free-text search: words in any order over name, profession, reagents, category and the effect text (Model.BuildRecipeRows)
-    local searchTemplateOk, searchBox = pcall(CreateFrame, "EditBox", nil, recipesTab, "SearchBoxTemplate")
-    if not searchTemplateOk or type(searchBox) ~= "table" then searchBox = CreateFrame("EditBox", nil, recipesTab, "InputBoxTemplate") end
-    searchBox:SetSize(barControl("search").width, 20); searchBox:SetPoint("LEFT", mainFrame.playerButton, "RIGHT", barControl("search").gap, 0)
-    searchBox:SetAutoFocus(false)
-    searchBox:SetScript("OnTextChanged", function(self)
-        if SearchBoxTemplate_OnTextChanged and self.clearButton then pcall(SearchBoxTemplate_OnTextChanged, self) end
-        windowState.text = self:GetText()
-        refreshRecipes()
-    end)
-    searchBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    mainFrame.searchBox = searchBox
-    local searchHintText = createFontString(recipesTab, "GameFontDisableSmall"); searchHintText:SetPoint("BOTTOMLEFT", searchBox, "TOPLEFT", 0, 0)
-    searchHintText:SetText(Text["search name, reagent, slot or effect"])
 
     -- effect texts are read 8 at a time every 0.2 s while this tab is open, so the first search does not freeze the game
     local secondsSinceRead, secondsSincePrefetch, secondsSinceRefresh, newTextArrived = 0, 3, 0, false
@@ -1647,7 +1703,7 @@ local function buildRecipesTab(recipesTab)
             refreshRecipes()
         end)
     end
-    mainFrame.showButton:SetPoint("LEFT", searchBox, "RIGHT", barControl("show").gap, 0)
+    mainFrame.showButton:SetPoint("LEFT", mainFrame.playerButton, "RIGHT", barControl("show").gap, 0)
 
     -- a table (header + columns from the options, name in item-quality colour); it fills the space left of
     -- the detail panel, which keeps a fixed width at the right
@@ -1713,14 +1769,14 @@ local function buildRecipesTab(recipesTab)
     recipeList.onHorizontalScroll = function(offset) recipeHeader:SetHorizontalOffset(offset) end
     mainFrame.recipesEmptyText = createFontString(recipesTab, "GameFontDisable", "CENTER")
     mainFrame.recipesEmptyText:SetPoint("CENTER", recipeList, "CENTER", 0, 0); mainFrame.recipesEmptyText:SetWidth(380)
-    mainFrame.recipesEmptyText:SetText(Text["No recipes known yet. Click your profession icons at the top right once."])
+    mainFrame.recipesEmptyText:SetText(Text["No recipes known yet. Click your profession icons at the bottom left once."])
     -- one secure button per own profession (see "profession scan buttons" above)
     for buttonIndex = 1, MAXIMUM_PROFESSION_BUTTONS do professionBar.buttons[buttonIndex] = createProfessionButton(recipesTab, buttonIndex) end
     -- attention label next to the buttons (positioned and shown by refreshProfessionBar)
     local scanHint = CreateFrame("Frame", nil, recipesTab)
-    scanHint:SetSize(1, 1); scanHint:SetPoint("TOPRIGHT", recipesTab, "TOPRIGHT", 0, 0)
-    local scanHintText = createFontString(scanHint, "GameFontNormalLarge", "RIGHT")
-    scanHintText:SetText(Text["CLICK HERE ->"]); scanHintText:SetTextColor(1, 0.82, 0)
+    scanHint:SetSize(1, 1); scanHint:SetPoint("BOTTOMLEFT", mainFrame.footer, "BOTTOMLEFT", 0, 0)
+    local scanHintText = createFontString(scanHint, "GameFontNormalLarge", "LEFT")
+    scanHintText:SetText(Text["<- CLICK HERE"]); scanHintText:SetTextColor(1, 0.82, 0)
     scanHint:SetScript("OnUpdate", function()
         scanHintText:SetAlpha(0.55 + 0.45 * math.abs(math.sin((GetTime and GetTime() or 0) * 3)))
     end)
@@ -1876,7 +1932,24 @@ local function buildRecipesTab(recipesTab)
     detailPanel.noteBox:SetMaxLetters(80)
     -- the order note limit is 80 BYTES (Orders.lua); multi-byte characters (umlauts, Cyrillic, CJK) count 2-4 bytes each
     if detailPanel.noteBox.SetMaxBytes then detailPanel.noteBox:SetMaxBytes(80) end
-    detailPanel.requestButton = createButton(detailFrame, Text["Request"], 70, 22, function()
+    -- the request icon, placed by refreshDetail from Model.RequestRowLayout like the buy icons
+    local requestButton = CreateFrame("Button", nil, detailFrame)
+    requestButton:SetSize(22, 22)
+    requestButton.icon = requestButton:CreateTexture(nil, "ARTWORK"); requestButton.icon:SetAllPoints()
+    requestButton.icon:SetTexture("Interface\\Icons\\INV_Crate_01")
+    requestButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    if requestButton.SetMotionScriptsWhileDisabled then requestButton:SetMotionScriptsWhileDisabled(true) end
+    requestButton:SetScript("OnEnter", function(self)
+        local quantity = math.max(1, tonumber(detailPanel.quantityBox:GetText()) or 1)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(Text["Request"], 1, 1, 1)
+        GameTooltip:AddLine(Format(Text["Post an order for {qty}x this recipe to the guild"], { qty = quantity }), nil, nil, nil, true)
+        if self.reason then GameTooltip:AddLine(self.reason, 1, 0.3, 0.3, true) end
+        GameTooltip:Show()
+    end)
+    requestButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    detailPanel.requestButton = requestButton
+    requestButton:SetScript("OnClick", function()
         local recipeID = windowState.selectedRecipe
         if not recipeID or not UI.RequireSharing() then return end
         local quantity = tonumber(detailPanel.quantityBox:GetText()) or 1
@@ -1892,7 +1965,7 @@ local function buildRecipesTab(recipesTab)
             addon.Print(Format(Text["Requested {qty}x {name}"], { qty = quantity, name = addon.Model.RecipeName(addon.Store, recipeID) }))
         end
     end)
-    detailPanel.requestButton:SetPoint("LEFT", detailPanel.noteBox, "RIGHT", 8, 0)
+    requestButton:SetPoint("BOTTOMLEFT", detailFrame, "BOTTOMLEFT", addon.Model.RequestRowLayout(false).request.x, 7)
     -- with Auctionator: buy the crafted item, or the reagents, for the quantity in the box (placed by refreshDetail)
     detailPanel.buyButtons = {}
     for _, buyAction in ipairs({
@@ -3241,7 +3314,7 @@ end
 ---@return table tabFrame
 local function createTabFrame()
     local tabFrame = CreateFrame("Frame", nil, mainFrame)
-    tabFrame:SetPoint("TOPLEFT", 12, -58); tabFrame:SetPoint("BOTTOMRIGHT", -12, 12)
+    tabFrame:SetPoint("TOPLEFT", 12, -TAB_CONTENT_TOP); tabFrame:SetPoint("BOTTOMRIGHT", -12, RecipeTable.TabBottomInset())
     return tabFrame
 end
 
@@ -3279,13 +3352,14 @@ local function buildResizeGrip()
     mainFrame.resizeGrip = resizeGrip
 end
 
--- Bottom left: a small button for one maintainer character (Model.IsBuildViewer) whose tooltip lists who sent me addon
+-- Footer, right end: a small button for one maintainer character (Model.IsBuildViewer) whose tooltip lists who sent me addon
 -- messages and the build each announced in its HELLO.
 local MEMBER_BUILDS_TOOLTIP_ROWS = 25
 local function buildMemberBuildsButton()
     local buildsButton = CreateFrame("Button", nil, mainFrame)
     buildsButton:SetSize(14, 14)
-    buildsButton:SetPoint("BOTTOMLEFT", mainFrame, "BOTTOMLEFT", 4, 4)
+    local footer = RecipeTable.FOOTER
+    buildsButton:SetPoint("BOTTOMRIGHT", mainFrame, "BOTTOMRIGHT", -footer.right, footer.bottom + (footer.height - 14) / 2)
     buildsButton:SetFrameLevel(mainFrame:GetFrameLevel() + 20)
     buildsButton:SetNormalTexture("Interface\\FriendsFrame\\InformationIcon")
     buildsButton:SetHighlightTexture("Interface\\FriendsFrame\\InformationIcon")
@@ -3407,16 +3481,40 @@ local function buildMainFrame()
     end)
 
     local titleText = createFontString(mainFrame, "GameFontNormalLarge"); titleText:SetPoint("TOP", 0, -6); titleText:SetText(addon.TITLE)
-    mainFrame.syncStatusButton = addon.SyncStatusButton.Attach(mainFrame, titleText)
+    -- footer along the bottom edge (RecipeTable.FOOTER): the sync light at its left end on every tab, the Recipes tab's
+    -- profession buttons right of it from professionSlot
+    local footer = RecipeTable.FOOTER
+    local footerFrame = CreateFrame("Frame", nil, mainFrame)
+    footerFrame:SetPoint("BOTTOMLEFT", mainFrame, "BOTTOMLEFT", RecipeTable.TAB_INSET, footer.bottom)
+    footerFrame:SetPoint("BOTTOMRIGHT", mainFrame, "BOTTOMRIGHT", -footer.right, footer.bottom)
+    footerFrame:SetHeight(footer.height)
+    mainFrame.footer = footerFrame
+    mainFrame.syncStatusButton = addon.SyncStatusButton.Attach(mainFrame)
+    mainFrame.syncStatusButton:SetPoint("LEFT", footerFrame, "LEFT", 0, 0)
+    mainFrame.professionSlot = CreateFrame("Frame", nil, footerFrame)
+    mainFrame.professionSlot:SetSize(1, footer.height)
+    UI.LayoutFooter()
 
+    -- tabs and actions are flaps outside the right edge: the screen clamp includes them
+    mainFrame:SetClampRectInsets(0, RecipeTable.SIDE_TABS.outside, 0, 0)
+    local flapSize = RecipeTable.SIDE_TABS.size
     mainFrame.tabButtons = {}
     for _, tab in ipairs(tabDefinitions()) do
         local tabKey = tab.key
-        mainFrame.tabButtons[tabKey] = createButton(mainFrame, tab.label, tab.width, 22, function() selectTab(tabKey) end)
+        mainFrame.tabButtons[tabKey] = addon.SideTabs.Create({ parent = mainFrame, size = flapSize, icon = tab.icon,
+            title = tab.label, body = tab.body, onClick = function() selectTab(tabKey) end })
     end
+    mainFrame.actionButtons = {
+        options = addon.SideTabs.Create({ parent = mainFrame, size = flapSize, icon = "Interface\\Icons\\INV_Misc_Gear_01",
+            title = Text["Options"], body = Text["Notifications, columns, sharing and mailbox settings."],
+            onClick = function(self) self:SetChecked(false); addon.Alerts.OpenOptions() end }),
+        changelog = addon.SideTabs.Create({ parent = mainFrame, size = flapSize, icon = "Interface\\Icons\\INV_Misc_Book_09",
+            title = Text["Change log"], body = Format(Text["Version {version}. What changed in every version."], { version = addon.VERSION }),
+            onClick = function(self)
+                self:SetChecked(addon.ChangeLogWindow.Toggle(mainFrame, function(shown) self:SetChecked(shown) end))
+            end }),
+    }
     layoutTabButtons()   -- again on every refresh: Debug after /ps debug, Feedback when the roster changes
-    mainFrame.optionsButton = createButton(mainFrame, Text["Options"], 80, 22, function() addon.Alerts.OpenOptions() end)
-    mainFrame.optionsButton:SetPoint("TOPRIGHT", -30, -30)
     mainFrame.tabs = {}
     UI.SetNotice(noticeState.count, noticeState.showIcon, noticeState.hideNumber)
 
@@ -3481,7 +3579,7 @@ end
 ------------------------------------------------------------------ minimap button
 
 -- Unseen orders as a number on the minimap button and the Orders tab, a letter icon while count > 0.
-local DEFAULT_ICON, NEWS_ICON = "Interface\\Icons\\INV_Misc_Note_01", "Interface\\Icons\\INV_Letter_15"
+local DEFAULT_ICON, NEWS_ICON = "Interface\\Icons\\INV_Hammer_20", "Interface\\Icons\\INV_Letter_15"
 ---@type table|nil
 local minimapButton
 
@@ -3492,8 +3590,7 @@ local minimapButton
 function UI.SetNotice(unseenCount, showIcon, hideNumber)
     noticeState.count, noticeState.showIcon, noticeState.hideNumber = unseenCount or 0, showIcon and true or false, hideNumber and true or false
     if mainFrame and mainFrame.tabButtons then
-        mainFrame.tabButtons.orders:SetLabel(noticeState.count > 0 and not noticeState.hideNumber
-            and Format(Text["Orders ({n})"], { n = noticeState.count }) or Text["Orders"])
+        addon.SideTabs.SetBadge(mainFrame.tabButtons.orders, not noticeState.hideNumber and noticeState.count or 0)
     end
     if not minimapButton then return end
     -- through the LibDataBroker object, so LibDBIcon and data displays (Titan Panel, ...) show the same icon

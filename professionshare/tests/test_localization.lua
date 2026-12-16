@@ -126,7 +126,7 @@ return {
             [2] = { name = "Roast Boar", loc = "enUS", reagents = {} }, [3] = { name = "Spiced Wolf", loc = "enUS", reagents = {} } })
         local profs = addon.Model.Professions(addon.Store)
         harness.equal(#profs, 1); harness.equal(profs[1].name, "Cooking"); harness.equal(profs[1].key, 185)
-        harness.equal(#addon.Model.BuildRecipeRows(addon.Store, { profession = 185, text = "" }), 3)
+        harness.equal(#addon.Model.BuildRecipeRows(addon.Store, { professions = { [185] = true }, text = "" }), 3)
         local rows = addon.Model.BuildRecipeRows(addon.Store, { text = "" })
         for _, r in ipairs(rows) do harness.equal(r.profession, "Cooking") end
 

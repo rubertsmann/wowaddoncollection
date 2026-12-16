@@ -68,19 +68,44 @@ do
 end
 RecipeTable.MINIMUM_WIDTH, RecipeTable.MINIMUM_HEIGHT = 780, 520
 
+------------------------------------------------------------------ side flaps
+
+-- The window's tabs and its actions (Options, change log) as square icon flaps outside its right edge, like the
+-- spellbook's skill line tabs: tabs from the top, then a wider gap, then the actions. `size` is the flap edge, `outside`
+-- how far a flap reaches past the window's right edge (the clamp inset).
+RecipeTable.SIDE_TABS = { size = 32, gap = 12, top = 36, actionGap = 28, outside = 34 }
+
+-- Top and bottom of every flap, in pixels below the window's top edge, for the shown tabs and the actions in order.
+---@param tabKeys string[] shown tabs, top to bottom (a hidden tab is left out, so it leaves no gap)
+---@param actionKeys string[] actions below the tabs
+---@return { key: string, kind: "tab"|"action", top: number, bottom: number }[]
+function RecipeTable.SideTabLayout(tabKeys, actionKeys)
+    local sideTabs, layout, top = RecipeTable.SIDE_TABS, {}, RecipeTable.SIDE_TABS.top
+    for index, tabKey in ipairs(tabKeys or {}) do
+        if index > 1 then top = top + sideTabs.gap end
+        layout[#layout + 1] = { key = tabKey, kind = "tab", top = top, bottom = top + sideTabs.size }
+        top = top + sideTabs.size
+    end
+    for index, actionKey in ipairs(actionKeys or {}) do
+        top = top + ((index == 1 and #layout > 0) and sideTabs.actionGap or (index > 1 and sideTabs.gap or 0))
+        layout[#layout + 1] = { key = actionKey, kind = "action", top = top, bottom = top + sideTabs.size }
+        top = top + sideTabs.size
+    end
+    return layout
+end
+
 ------------------------------------------------------------------ filter bar
 
--- The Recipes tab filter bar, left to right: width of each control and the gap before it. My profession buttons sit at
--- the right end of the same row (PROFESSION_ICONS), so the bar ends before the leftmost of them.
+-- The Recipes tab filter bar, left to right: width of each control and the gap before it. The search box is wide enough
+-- for its placeholder hint ("fulltext search") in every language.
 ---@type { key: string, width: number, gap: number }[]
 RecipeTable.FILTER_BAR = {
-    { key = "profession", width = 130, gap = 0 },
+    { key = "search", width = 245, gap = 0 },
+    { key = "profession", width = 130, gap = 10 },
     { key = "category", width = 115, gap = 8 },
     { key = "players", width = 95, gap = 8 },
-    { key = "search", width = 120, gap = 10 },
     { key = "show", width = 105, gap = 8 },
 }
-RecipeTable.PROFESSION_ICONS = { size = 24, gap = 4, maximum = 5, margin = 8 }
 -- The tab frame is inset 12 px on each side of the window.
 RecipeTable.TAB_INSET = 12
 
@@ -93,24 +118,52 @@ function RecipeTable.FilterBarControl(key)
     return nil
 end
 
--- Left and right edge of every filter bar control and of the profession buttons ("icon1" is the rightmost) in a tab of
--- the given width.
----@param tabWidth number
----@param iconCount integer profession buttons shown (0 .. PROFESSION_ICONS.maximum)
+-- Left and right edge of every filter bar control.
 ---@return { key: string, left: number, right: number }[]
-function RecipeTable.FilterBarLayout(tabWidth, iconCount)
+function RecipeTable.FilterBarLayout()
     local layout, right = {}, 0
     for _, control in ipairs(RecipeTable.FILTER_BAR) do
         local left = right + control.gap
         right = left + control.width
         layout[#layout + 1] = { key = control.key, left = left, right = right }
     end
-    local icons = RecipeTable.PROFESSION_ICONS
-    local iconRight = tabWidth
-    for iconIndex = 1, math.min(iconCount or 0, icons.maximum) do
-        layout[#layout + 1] = { key = "icon" .. iconIndex, left = iconRight - icons.size, right = iconRight }
-        iconRight = iconRight - icons.size - icons.gap
+    return layout
+end
+
+------------------------------------------------------------------ footer
+
+-- A strip along the window's bottom edge, below every tab: the sync status light at its left end, on the Recipes tab my
+-- profession buttons right of it and, while every profession is at 0, the "<- CLICK HERE" hint right of those.
+-- `bottom` is its distance from the window's bottom edge, `gap` the space between it and the tab above, `right` the
+-- room kept free at its right end for the resize grip.
+RecipeTable.FOOTER = { bottom = 8, height = 20, gap = 6, right = 24, light = 16, lightGap = 8, hintGap = 10 }
+RecipeTable.PROFESSION_ICONS = { size = 20, gap = 4, maximum = 5 }
+
+-- How far every tab ends above the window's bottom edge.
+---@return number
+function RecipeTable.TabBottomInset()
+    local footer = RecipeTable.FOOTER
+    return footer.bottom + footer.height + footer.gap
+end
+
+-- Left and right edge (pixels from the footer's left end) of the light, of every profession button ("icon1" leftmost)
+-- and where the hint starts ("hint", right = left: its width is the text's).
+---@param iconCount integer profession buttons shown (0 .. PROFESSION_ICONS.maximum)
+---@param lightShown boolean
+---@return { key: string, left: number, right: number }[]
+function RecipeTable.FooterLayout(iconCount, lightShown)
+    local footer, icons, layout, right = RecipeTable.FOOTER, RecipeTable.PROFESSION_ICONS, {}, 0
+    if lightShown then
+        layout[1] = { key = "light", left = 0, right = footer.light }
+        right = footer.light + footer.lightGap
     end
+    local count = math.max(0, math.min(iconCount or 0, icons.maximum))
+    for iconIndex = 1, count do
+        local left = right + (iconIndex > 1 and icons.gap or 0)
+        layout[#layout + 1] = { key = "icon" .. iconIndex, left = left, right = left + icons.size }
+        right = left + icons.size
+    end
+    if count > 0 then layout[#layout + 1] = { key = "hint", left = right + footer.hintGap, right = right + footer.hintGap } end
     return layout
 end
 

@@ -1,3 +1,19 @@
+# ProfessionShare 2.11.0
+
+The ProfessionShare window has a cleaner look. Its tabs and the Options button are now icon flaps on the right edge
+of the window, like the spellbook tabs, each with a tooltip; the Orders flap shows how many orders you have not seen
+yet. The minimap button shows a hammer.
+
+A new book flap below the Options gear opens the change log: every version of ProfessionShare, newest first, in a few
+short lines.
+
+On the Recipes tab the search box comes first and is wider. The profession menu lets you tick several professions at
+once; with none ticked you see them all. Your own profession buttons and the sync light moved below the recipe table,
+which leaves the filter row its full width. In the recipe details, Request is now a crate icon next to the buy
+icons, and its tooltip says why when it is greyed out.
+
+Nothing changes in what is shared, so you can update whenever it suits you.
+
 # ProfessionShare 2.10.0
 
 Shift-click now works everywhere in ProfessionShare like it does in the game's own windows: Shift-click a recipe, an

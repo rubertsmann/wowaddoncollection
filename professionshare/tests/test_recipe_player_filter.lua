@@ -77,8 +77,8 @@ return {
     ["recipe players: combines with profession, Category and search"] = function(harness)
         local addon = fresh(harness)
         local players = { ["Me-R"] = true }
-        harness.equal(ids(addon.Model.BuildRecipeRows(addon.Store, { text = "", players = players, profession = 197 })), "3")
-        harness.equal(ids(addon.Model.BuildRecipeRows(addon.Store, { text = "", players = players, profession = 185 })), "1,2")
+        harness.equal(ids(addon.Model.BuildRecipeRows(addon.Store, { text = "", players = players, professions = { [197] = true } })), "3")
+        harness.equal(ids(addon.Model.BuildRecipeRows(addon.Store, { text = "", players = players, professions = { [185] = true } })), "1,2")
         harness.equal(ids(addon.Model.BuildRecipeRows(addon.Store,
             { text = "", players = players, categories = { [addon.Model.CATEGORY_NONE] = true } })), "1,2,3")
         harness.equal(ids(addon.Model.BuildRecipeRows(addon.Store,
@@ -123,7 +123,7 @@ return {
         local byKey = choicesByKey(choices)
         harness.equal(byKey["Anna-R"].count, 1); harness.equal(byKey["Ben-R"].count, 3); harness.equal(byKey["Me-R"].count, 3)
         harness.equal(byKey["Me-R"].name, addon.Utility.Escape(addon.Utility.ShortName("Me-R") or "Me-R"))
-        byKey = choicesByKey(addon.Model.RecipePlayerChoices(addon.Store, { profession = 197 }))
+        byKey = choicesByKey(addon.Model.RecipePlayerChoices(addon.Store, { professions = { [197] = true } }))
         harness.equal(byKey["Anna-R"], nil, "no tailoring recipe: not offered")
         harness.equal(byKey["Me-R"].count, 1); harness.equal(byKey["Ben-R"].count, 3)
         byKey = choicesByKey(addon.Model.RecipePlayerChoices(addon.Store, { me = "Me-R", mineOnly = true }))
@@ -133,7 +133,7 @@ return {
     ["recipe players: a checked player with no recipe in scope stays in the menu with 0, so it can be unchecked"] = function(harness)
         local addon = fresh(harness)
         local byKey = choicesByKey(addon.Model.RecipePlayerChoices(addon.Store,
-            { profession = 197, players = { ["Anna-R"] = true, ["Gone-R"] = true } }))
+            { professions = { [197] = true }, players = { ["Anna-R"] = true, ["Gone-R"] = true } }))
         harness.equal(byKey["Anna-R"].count, 0)
         harness.equal(byKey["Gone-R"].count, 0)
         harness.equal(byKey["Ben-R"].count, 3, "the other players are still offered with their full count")

@@ -5,7 +5,8 @@ and reagents, shares them with online guild members (cached locally, so offline 
 shared crafting-order board.
 
 * **Recipes tab** – filter by profession, search recipe or reagent names, see reagents (with how many you have), see
-  who can craft it (click to whisper), request it. The list is a table: names in item-quality colour, columns Item level,
+  who can craft it (click to whisper), request it (crate icon at the bottom of the detail panel; the tooltip names the
+  quantity). The list is a table: names in item-quality colour, columns Item level,
   Req. level, Profession, Skill and Category (each switchable in `/ps options` -> "Recipe list"), sorted by item level
   (highest first) until you click another column title. Enchantments (no item) show their effect in the tooltip and
   the detail panel and are found by it in the search.
@@ -46,7 +47,7 @@ shared crafting-order board.
   cheaper), and **Flip** / **Best flip** (the item's AH price minus that cost, green + or red -). What you hold is not
   counted. Switch it all off in `/ps options` > Recipe list > "Craft prices in the Recipes table".
 * **Buy from the recipe** – with **Auctionator**, the detail panel of a selected recipe has two icons next to
-  **Request**: put the **crafted item**, or its **reagents**, times the quantity on the same buy list the order actions
+  the **Request** icon: put the **crafted item**, or its **reagents**, times the quantity on the same buy list the order actions
   fill (one Auctionator list, searched at your next auction house visit).
 * Hover a recipe icon in any list to see the recipe; click it to whisper the crafter/requester with the link typed in.
 * **Shift / Ctrl clicks** – Shift-click any recipe, item or player name in ProfessionShare to link it into the open
@@ -56,8 +57,9 @@ shared crafting-order board.
   minimap button, plus a sound and a chat line; screen message and taskbar flash optional. `/ps options` to configure;
   "Tell me about" picks which orders count: recipes you know, recipes your profession rank is high enough for, your
   professions, or all.
-* **Find recipes by what they make** – profession dropdown, category checkboxes (head, chest, food, ...) and a free-text
-  search that also matches item effects and stats ("intellect", "agility"). The Name header shows how many recipes match.
+* **Find recipes by what they make** – a free-text search at the left of the filter row that also matches item
+  effects and stats ("intellect", "agility"), a "Professions" checkbox menu (tick any number; none ticked = all) and
+  category checkboxes (head, chest, food, ...). The Name header shows how many recipes match.
 * **Find recipes by who knows them** – the "Players" menu next to "Category": tick guild members to see only the recipes
   they know, with only them as crafters; nothing ticked shows everybody.
 * **Recipes nobody knows yet** – "Not learned" (in the "Show" menu next to "Mine only", off by default) adds the recipes known to exist on
@@ -140,12 +142,14 @@ after `build.py` (settings in `tools/curseforge.json`; token in `$env:CF_API_TOK
 
 ## Use
 
-`/ps` (or the minimap button) opens the window. Click each profession icon at the top right of the Recipes tab once so the recipes are read.
+`/ps` (or the hammer minimap button) opens the window. The tabs (Recipes, Orders, Mail, Misc Items, Feedback, Debug) and
+the Options gear are icon flaps on the window's right edge; hover one for its name. The book flap below the gear opens
+the change log: every version, newest first, in a few short lines. Click each profession icon at the bottom left of the Recipes tab (below the table) once so the recipes are read.
 `/ps recipes` (the recipe list read from the game and the found recipe sources; `/ps recipes rescan` reads it again),
 `/ps offers` (what the item scan sees; `/ps offers scan` forces a scan), `/ps access` (keys and attunements the scan sees; `/ps access scan` stores them), `/ps rep` (faction standings the scan sees; `/ps rep scan` shares them now), `/ps drops` (recipe drop alert switches), `/ps scan`, `/ps dump`, `/ps chars`, `/ps comm`, `/ps hello`, `/ps debug [n]`, `/ps version`,
 `/ps export` (diagnostic report to copy for the addon author; also the **Debug** tab, which the live build shows after `/ps debug`), `/ps trace [n] [problems]`, `/ps ident`,
 `/ps locale <code>|auto` (UI language, then `/reload`), `/ps i18n` (what the client reports),
-profession icons at the top right of the Recipes tab (one click opens that profession and reads its recipes),
+profession icons at the bottom left of the Recipes tab (one click opens that profession and reads its recipes),
 `/ps clean` then `/ps clean confirm` (deletes everything stored locally). In the dev build use `/psd`.
 The UI is available in English and German; profession and recipe names always follow your own game client.
 
@@ -194,7 +198,7 @@ received data is validated before it is stored or shown.
 Everyone in the guild should run the same ProfessionShare **major** protocol (shown by `/ps version`, e.g. `protocol 3.0`).
 2.0 is a hard cut: members on 1.x (protocol 2) and 2.x (protocol 3) do not see each other's data until everyone updates.
 
-The round light next to the window title shows the sync state: green in sync, yellow syncing, red stuck, grey off
+The round light at the window's bottom left shows the sync state: green in sync, yellow syncing, red stuck, grey off
 (not in a guild). Hover it to see what is still left (messages waiting, records being fetched, members on another
 version); click it for the network trace, shift-click for `/ps comm`. It can be hidden on the settings page (Sync).
 A different minor still syncs; a different major does not, and you get a one-time notice that a guild member runs a newer or

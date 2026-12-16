@@ -128,6 +128,32 @@ function Model.Professions(store)
     return professionChoices
 end
 
+-- The part of a profession selection (set of canonical keys) that is still in the menu; nil when none of it is, so a
+-- ticked profession whose last crafter left drops out instead of leaving an empty list.
+---@param selection table<integer|string, boolean>|nil
+---@param choices ProfessionChoice[] Model.Professions
+---@return table<integer|string, boolean>|nil
+function Model.LiveProfessions(selection, choices)
+    local present = {}
+    for _, choice in ipairs(choices) do present[choice.key] = true end
+    return liveFilter(selection, present)
+end
+
+-- The profession filter button's text: "All professions", the one ticked profession's name, or "Professions (n)".
+---@param selection table<integer|string, boolean>|nil live selection (Model.LiveProfessions)
+---@param choices ProfessionChoice[]
+---@return string
+function Model.ProfessionFilterLabel(selection, choices)
+    local count = addon.Utility.Count(selection or {})
+    if count == 0 then return addon.Text["All professions"] end
+    if count == 1 then
+        for _, choice in ipairs(choices) do
+            if selection[choice.key] then return choice.name end
+        end
+    end
+    return addon.Locale.Format(addon.Text["Professions ({n})"], { n = count })
+end
+
 ---@class OwnProfessionRow
 ---@field key integer|string
 ---@field id integer|nil skill line id
@@ -164,7 +190,7 @@ function Model.OwnProfessions(store, myName, liveProfessions)
     return professionRows
 end
 
--- True while the player has professions but none of them has any stored recipe: the UI then shows a "CLICK HERE ->"
+-- True while the player has professions but none of them has any stored recipe: the UI then shows a "<- CLICK HERE"
 -- hint next to the profession buttons. It disappears as soon as one profession has been read.
 ---@param professionRows OwnProfessionRow[]
 ---@return boolean
@@ -282,7 +308,7 @@ function Model.TooltipSearchText(tooltipLines, maximumBytes)
 end
 
 ---@class RecipeFilterState
----@field profession? integer|string canonical profession key (nil = all)
+---@field professions? table<integer|string, boolean> ticked canonical profession keys; nil or empty = all
 ---@field text? string free-text search
 ---@field mineOnly? boolean
 ---@field me? string
@@ -359,6 +385,13 @@ local function recipeScopeOwners(store, state)
     return players
 end
 
+-- The ticked professions as a set, nil when none is ticked (= all).
+---@param state RecipeFilterState
+---@return table<integer|string, boolean>|nil
+local function professionSet(state)
+    return type(state.professions) == "table" and next(state.professions) and state.professions or nil
+end
+
 -- "Not learned" rows: every recipe proven to exist on Forever (dataset, a found fact, or a member knows it) that has no
 -- row yet, i.e. nobody in scope knows it. With "Mine only" only my professions count. A recipe this client's index does
 -- not hold is skipped (its profession is not known here). Checked players work the same way: their professions count.
@@ -369,7 +402,8 @@ end
 ---@param recipeRows RecipeRow[]
 ---@param costs? CraftCosts
 ---@param scopeOwners table<string, boolean>|nil recipeScopeOwners
-local function addNotLearnedRows(store, state, lookups, rowByRecipe, recipeRows, costs, scopeOwners)
+---@param professions table|nil professionSet
+local function addNotLearnedRows(store, state, lookups, rowByRecipe, recipeRows, costs, scopeOwners, professions)
     local RecipeIndex, Discovery = addon.RecipeIndex, addon.Discovery
     if not RecipeIndex or not Discovery then return end
     local scopeProfessions
@@ -386,7 +420,7 @@ local function addNotLearnedRows(store, state, lookups, rowByRecipe, recipeRows,
     for recipeID in pairs(Discovery.ProvenRecipes(store)) do
         local indexEntry = not rowByRecipe[recipeID] and RecipeIndex.Get(recipeID)
         local professionID = indexEntry and RecipeIndex.Profession(indexEntry.s)
-        if professionID and (state.profession == nil or state.profession == professionID)
+        if professionID and (not professions or professions[professionID])
             and (not scopeProfessions or scopeProfessions[professionID]) then
             local catalogEntry = recipeDetails(store, recipeID)
             local recipeRow = { recipeID = recipeID, name = recipeName(store, recipeID), icon = catalogEntry and catalogEntry.icon,
@@ -415,10 +449,11 @@ function Model.BuildRecipeRows(store, state, itemNameFunction, lookups)
     local rowByRecipe, recipeRows = {}, {}
     local costs = lookups.matPrice and Model.CraftCosts(store, lookups.matPrice) or nil
     local scopeOwners = recipeScopeOwners(store, state)
+    local professions = professionSet(state)
     for owner, characterRecord in pairs(store.db.chars) do
         for professionKey, profession in pairs(characterRecord.professions or {}) do
             local canonicalKey = addon.Names.ProfessionKey(professionKey, profession)
-            if state.profession == nil or state.profession == canonicalKey then
+            if not professions or professions[canonicalKey] then
                 for recipeID in pairs(profession.recipes or {}) do
                     if not scopeOwners or scopeOwners[owner] then
                         local recipeRow = rowByRecipe[recipeID]
@@ -440,7 +475,7 @@ function Model.BuildRecipeRows(store, state, itemNameFunction, lookups)
             end
         end
     end
-    if state.notLearned then addNotLearnedRows(store, state, lookups, rowByRecipe, recipeRows, costs, scopeOwners) end
+    if state.notLearned then addNotLearnedRows(store, state, lookups, rowByRecipe, recipeRows, costs, scopeOwners, professions) end
     local keptRows = {}
     for _, recipeRow in ipairs(recipeRows) do
         local keep = not selectedCategories or selectedCategories[recipeRow.category] == true
@@ -481,7 +516,7 @@ end
 ---@field label string
 ---@field categories CategoryChoice[]
 
--- The categories present for the current profession / "mine only" / players choice (ignores text and the category choice itself),
+-- The categories present for the ticked professions / "mine only" / players choice (ignores text and the category choice itself),
 -- in display order.
 ---@param store StoreModule
 ---@param state RecipeFilterState
@@ -489,7 +524,7 @@ end
 ---@return CategoryGroup[]
 function Model.RecipeCategories(store, state, lookups)
     lookups = lookups or {}
-    local recipeRows = Model.BuildRecipeRows(store, { profession = state.profession, mineOnly = state.mineOnly, me = state.me,
+    local recipeRows = Model.BuildRecipeRows(store, { professions = state.professions, mineOnly = state.mineOnly, me = state.me,
         notLearned = state.notLearned, players = state.players, text = "" }, nil, { class = lookups.class })
     local categoryGroups, groupByID, choiceByKey = {}, {}, {}
     for _, recipeRow in ipairs(recipeRows) do
@@ -530,16 +565,16 @@ end
 ---@class RecipePlayerChoice
 ---@field key string character key
 ---@field name string escaped short name
----@field count integer recipes this player knows in the current profession / "Mine only" scope
+---@field count integer recipes this player knows in the ticked professions / "Mine only" scope
 
--- The players for the Recipes tab Players menu: everybody who knows a recipe in the current profession / "Mine only"
+-- The players for the Recipes tab Players menu: everybody who knows a recipe in the ticked professions / "Mine only"
 -- scope (search, Category, Not learned and the player choice itself ignored), with how many; a checked player without
 -- one stays listed with 0 so it can be unchecked. Sorted by name.
 ---@param store StoreModule
 ---@param state RecipeFilterState
 ---@return RecipePlayerChoice[]
 function Model.RecipePlayerChoices(store, state)
-    local recipeRows = Model.BuildRecipeRows(store, { profession = state.profession, mineOnly = state.mineOnly, me = state.me,
+    local recipeRows = Model.BuildRecipeRows(store, { professions = state.professions, mineOnly = state.mineOnly, me = state.me,
         text = "" })
     local choiceByKey, choices = {}, {}
     local function choiceFor(owner)
@@ -2396,25 +2431,28 @@ function Model.RecipeSourceLines(store, recipeID, itemNameFunction, mapNameFunct
     return lines
 end
 
--- The request row at the bottom of the Recipes detail panel, left to right: quantity box, note box, Request button and,
--- with Auctionator, the two buy-list icons. The note box gives up width for the icons so the row stays inside the panel.
+Model.REQUEST_ROW_PANEL_WIDTH = 304
+
+-- The request row at the bottom of the Recipes detail panel, left to right: quantity box, note box, Request icon and,
+-- with Auctionator, the two buy-list icons. The icons sit at the panel's right edge and the note box takes the room
+-- left between them and the quantity box.
 -- Returns { key = { x, width } } with x from the panel's left edge, in drawing order under `order`.
 ---@param withBuyButtons boolean
 ---@return table<string, { x: number, width: number }>|{ order: string[] }
 function Model.RequestRowLayout(withBuyButtons)
-    local widths = { quantity = 30, note = withBuyButtons and 100 or 130, request = 70, buyItem = 22, buyMats = 22 }
-    local gaps = { quantity = 6, note = 12, request = 8, buyItem = 6, buyMats = 4 }
+    local iconSize, edgeGap, iconGap, noteGap = 22, 4, 6, 8
     local order = withBuyButtons and { "quantity", "note", "request", "buyItem", "buyMats" } or { "quantity", "note", "request" }
-    local layout, x = { order = order }, 0
-    for _, key in ipairs(order) do
-        x = x + gaps[key]
-        layout[key] = { x = x, width = widths[key] }
-        x = x + widths[key]
+    local layout = { order = order, quantity = { x = 6, width = 30 } }
+    local right = Model.REQUEST_ROW_PANEL_WIDTH - edgeGap
+    for index = #order, 3, -1 do
+        right = right - iconSize
+        layout[order[index]] = { x = right, width = iconSize }
+        right = right - (index == 3 and noteGap or iconGap)
     end
+    local noteX = layout.quantity.x + layout.quantity.width + 12
+    layout.note = { x = noteX, width = right - noteX }
     return layout
 end
-
-Model.REQUEST_ROW_PANEL_WIDTH = 304
 
 -- The lines that fit in `room` lines: all of them, or the first ones and a last line from moreText(hidden count).
 ---@param lines string[]

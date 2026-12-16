@@ -193,24 +193,19 @@ return {
         harness.truthy(coloured:find("Evil||cffff0000Red||r", 1, true), "the peer's colour code is escaped (shown as text)")
         harness.truthy(coloured:find("^|cff1eff00"), "our colour code wraps it")
     end,
-    ["recipe table: the filter bar fits the narrowest window beside every number of profession buttons"] = function(harness)
+    ["recipe table: the filter bar fits the narrowest window"] = function(harness)
         local addon = harness.addon()
         local RecipeTable, Text, Format = addon.RecipeTable, addon.Text, addon.Locale.Format
         local tabWidth = RecipeTable.MINIMUM_WIDTH - 2 * RecipeTable.TAB_INSET
-        local icons = RecipeTable.PROFESSION_ICONS
-        for iconCount = 0, icons.maximum do
-            local layout = RecipeTable.FilterBarLayout(tabWidth, iconCount)
-            harness.equal(#layout, #RecipeTable.FILTER_BAR + iconCount)
-            table.sort(layout, function(left, right) return left.left < right.left end)
-            for index = 2, #layout do
-                local before, control = layout[index - 1], layout[index]
-                local gap = control.key:match("^icon") and not before.key:match("^icon") and icons.margin or 0
-                harness.truthy(control.left >= before.right + gap,
-                    ("%d buttons: %s does not touch %s"):format(iconCount, control.key, before.key))
-            end
-            harness.truthy(layout[#layout].right <= tabWidth, "nothing past the tab edge")
+        local layout = RecipeTable.FilterBarLayout()
+        harness.equal(#layout, #RecipeTable.FILTER_BAR, "no profession buttons in the filter row")
+        for index = 2, #layout do
+            harness.truthy(layout[index].left >= layout[index - 1].right,
+                ("%s does not touch %s"):format(layout[index].key, layout[index - 1].key))
         end
-        harness.equal(#RecipeTable.FilterBarLayout(tabWidth, 99), #RecipeTable.FILTER_BAR + icons.maximum, "at most 5 buttons")
+        harness.truthy(layout[#layout].right <= tabWidth, "nothing past the tab edge")
+        harness.equal(layout[1].key, "search", "search comes first")
+        harness.equal(layout[1].left, 0)
         -- text width estimate: 5.5 px per character in the small fonts, 24 px for the dropdown arrow and padding
         local CHAR, CHROME = 5.5, 24
         local function fits(key, text)
@@ -223,6 +218,8 @@ return {
             for _, skillLineID in ipairs({ 164, 165, 171, 185, 186, 197, 202, 333, 129, 356, 393 }) do
                 fits("profession", addon.Names.Profession(skillLineID))
             end
+            fits("profession", Format(Text["Professions ({n})"], { n = 11 }))
+            fits("search", Text["fulltext search"])   -- the placeholder, after the magnifier icon
             fits("category", Format(Text["Category ({n})"], { n = 99 }))
             fits("players", Format(Text["Players ({n})"], { n = 99 }))
             fits("show", Format(Text["Show ({n})"], { n = 2 }))

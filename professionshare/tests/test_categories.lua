@@ -75,7 +75,7 @@ return {
         end
         harness.equal(table.concat(got, " | "),
             "Rüstung:Brust=2/Taille=1/Füße=1 | Verbrauchbar:Essen & Trinken=1 | Handwerkswaren:Leder=1 | Andere:Kein Gegenstand=1")
-        harness.equal(#addon.Model.RecipeCategories(addon.Store, { profession = addon.Names.ProfessionKey("Tailoring") }, FNS), 0)
+        harness.equal(#addon.Model.RecipeCategories(addon.Store, { professions = { [addon.Names.ProfessionKey("Tailoring")] = true } }, FNS), 0)
     end,
 
     ["search: free text, words in any order, across name, reagent, category and effect text"] = function(harness)

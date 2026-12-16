@@ -56,6 +56,11 @@ green (628), simulator screenshot at the minimum width; in-game check open (its 
 (UI + local setting `db.ui.buyListRecipes`; protocol and schema unchanged): offline suite green (647); in-game checks
 open (their verify.md).
 
+**2.11.0:** 133 side flaps with icons and the hammer minimap icon, 134 change log window, 135 footer (sync light and
+profession buttons below the table), 136 filter row (search first, profession multiselect), 137 request icon (all UI
+only; protocol and schema unchanged): offline suite green (661); the user looked at them in game and signed off
+(2026-12-16).
+
 **Bugs:** `bugs/INDEX.md` (B003: the cooldowns grid is sometimes confusing; what exactly is open).
 
 Never run: two real members syncing over a full evening (the original soak test).

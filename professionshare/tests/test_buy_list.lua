@@ -336,7 +336,7 @@ return {
         harness.equal(#entries, 1); harness.equal(entries[1].r, 200)
     end,
 
-    ["buy list: the detail request row stays inside the panel and nothing overlaps, with and without the buy icons"] = function(harness)
+    ["buy list: the detail request row (request icon) stays inside the panel and nothing overlaps, with and without the buy icons"] = function(harness)
         local addon = setup(harness)
         for _, withBuyButtons in ipairs({ false, true }) do
             local layout = addon.Model.RequestRowLayout(withBuyButtons)
@@ -348,6 +348,14 @@ return {
             harness.truthy(previousRight <= addon.Model.REQUEST_ROW_PANEL_WIDTH, "the row fits the detail panel")
             harness.equal(layout.buyItem ~= nil, withBuyButtons)
         end
-        harness.equal(addon.Model.RequestRowLayout(false).note.width, 130, "no icons: the note box keeps its width")
+        local withoutIcons, withIcons = addon.Model.RequestRowLayout(false), addon.Model.RequestRowLayout(true)
+        for _, layout in ipairs({ withoutIcons, withIcons }) do
+            harness.equal(layout.request.width, 22, "the request control is a square icon like the buy icons")
+            local last = layout[layout.order[#layout.order]]
+            harness.truthy(last.x + last.width <= addon.Model.REQUEST_ROW_PANEL_WIDTH - 4, "the last icon keeps 4 px to the panel edge")
+        end
+        harness.truthy(withoutIcons.note.width >= 200, "no buy icons: the note box takes the freed room")
+        harness.truthy(withIcons.note.width >= 150, "with buy icons: the note box still gets more room than the old 100 px")
+        harness.equal(withIcons.request.x + 22 + 6, withIcons.buyItem.x, "the request icon sits next to the buy icons")
     end,
 }

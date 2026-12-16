@@ -56,41 +56,17 @@ end
 ---@param view MailTabView
 ---@return table
 local function createTab(view)
-    local tab = CreateFrame("CheckButton", nil, MailFrame)
-    tab:SetSize(TAB_SIZE, TAB_SIZE)
+    local tab = addon.SideTabs.Create({
+        parent = MailFrame, size = TAB_SIZE,
+        icon = (view.itemIcon and addon.Api.ItemIcon(view.itemIcon)) or view.icon or FALLBACK_ICON,
+        title = view.title, body = view.body,
+        onClick = function(self)
+            MailTabs.SetView(self.view)
+            self:SetChecked(MailTabs.View() == self.view)
+        end,
+    })
     tab:SetFrameStrata("HIGH")
-    local background = tab:CreateTexture(nil, "BACKGROUND")
-    background:SetTexture("Interface\\SpellBook\\SpellBook-SkillLineTab")
-    background:SetSize(64, 64); background:SetPoint("TOPLEFT", -3, 11)
-    local icon = (view.itemIcon and addon.Api.ItemIcon(view.itemIcon)) or view.icon or FALLBACK_ICON
-    tab:SetNormalTexture(icon)
-    tab:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-    -- the checked glow is drawn additive (its black middle shows the icon); SetCheckedTexture takes no blend mode
-    local checked = tab:CreateTexture(nil, "OVERLAY")
-    checked:SetTexture("Interface\\Buttons\\CheckButtonHilight")
-    checked:SetBlendMode("ADD")
-    checked:SetAllPoints()
-    tab:SetCheckedTexture(checked)
     tab.view = view.key
-    -- the count of lockbox jobs waiting for me (same look as the minimap button's)
-    local badge = CreateFrame("Frame", nil, tab); badge:SetSize(18, 14); badge:SetPoint("TOPRIGHT", 6, 4)
-    badge:SetFrameLevel((tonumber(tab:GetFrameLevel()) or 1) + 3)
-    local badgeBackground = badge:CreateTexture(nil, "BACKGROUND"); badgeBackground:SetAllPoints(); badgeBackground:SetColorTexture(0.75, 0.05, 0.05, 0.95)
-    badge.text = badge:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); badge.text:SetPoint("CENTER", 0, 0)
-    badge:Hide()
-    tab.badge = badge
-    tab:SetScript("OnClick", function(self)
-        MailTabs.SetView(self.view)
-        self:SetChecked(MailTabs.View() == self.view)
-    end)
-    tab:SetScript("OnEnter", function(self)
-        if not GameTooltip then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(view.title)
-        GameTooltip:AddLine(view.body, 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    tab:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     return tab
 end
 
@@ -114,13 +90,9 @@ function MailTabs.Refresh()
     end
     local current = MailTabs.View()
     for index, tab in ipairs(tabs) do
-        tab:ClearAllPoints()
-        tab:SetPoint("TOPLEFT", frame, "TOPRIGHT", 0, -TAB_TOP - (index - 1) * (TAB_SIZE + TAB_GAP))
-        tab:SetFrameLevel((tonumber(frame:GetFrameLevel()) or 1) + 5)
+        addon.SideTabs.Place(tab, frame, TAB_TOP + (index - 1) * (TAB_SIZE + TAB_GAP))
         tab:SetChecked(tab.view == current)
-        local count = tab.view == "boxes" and addon.LockboxPanel and addon.LockboxPanel.TodoCount() or 0
-        tab.badge:SetShown(count > 0)
-        tab.badge.text:SetText(count > 99 and "99+" or tostring(count))
+        addon.SideTabs.SetBadge(tab, tab.view == "boxes" and addon.LockboxPanel and addon.LockboxPanel.TodoCount() or 0)
         tab:Show()
     end
 end

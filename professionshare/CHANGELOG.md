@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.11.0 (2026-12-16, protocol 3.3, schema 10, LibGuildSync MINOR 10)
+- **Side flaps**: the window's tabs and the Options button are icon flaps on its right edge (like the spellbook
+  tabs), with a tooltip each; the Orders flap carries the unseen count as a badge. The tab content gains the freed
+  top row. The minimap button shows a hammer (feature 133; UI only).
+- **Change log in game**: a book flap below the Options gear opens the whole version history, newest first, a
+  few short lines per version (`Core/Data/ChangeLog.lua`, English; feature 134; UI + static data only).
+- **Footer**: the sync light moved from the title to the window's bottom left (every tab); on the Recipes tab your
+  profession buttons (now 20 px) and the "<- CLICK HERE" hint sit right of it, below the table, so the filter row
+  has its full width (feature 135; UI only).
+- **Filter row**: the recipe search comes first (wider, its hint inside the box), and the profession dropdown is a
+  checkbox menu: tick several professions at once, none ticked shows all (feature 136; UI only).
+- **Request icon**: the Request button of the recipe detail panel is a crate icon next to the buy icons; the note box
+  gets the freed width, and a greyed icon says why in its tooltip (feature 137; UI only).
+
 ## 2.10.0 (2026-12-15, protocol 3.3, schema 10, LibGuildSync MINOR 10)
 - **Modifier clicks** on every recipe, item and player name ProfessionShare shows (Recipes and Orders rows, detail
   panel, Misc Items, order window, order mail compose, lockbox panel, cooldown grid): Shift-click links into the open

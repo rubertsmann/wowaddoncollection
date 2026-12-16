@@ -1,6 +1,6 @@
 local addonName, addon = ...
 
--- The sync status button: a small round light next to the window title, coloured by Core/View/SyncStatus.lua (green in
+-- The sync status button: a small round light at the left end of the window's footer, coloured by Core/View/SyncStatus.lua (green in
 -- sync, yellow syncing, red stuck, grey off). Hovering shows what is left, refreshed every second while the tooltip is
 -- open; the colour is refreshed every few seconds while the window is shown (a hidden frame runs no OnUpdate).
 -- Click: the network trace (Debug tab); shift-click: /ps comm in the chat. Hidden with ui.hideSyncButton.
@@ -37,6 +37,7 @@ end
 function SyncStatusButton.SetShown(shown)
     if addon.db and type(addon.db.ui) == "table" then addon.db.ui.hideSyncButton = (not shown) or nil end
     if button then button:SetShown(shown and true or false) end
+    if addon.UI and addon.UI.LayoutFooter then addon.UI.LayoutFooter() end   -- the profession buttons take its place
 end
 
 ---@param tooltip table
@@ -58,14 +59,12 @@ local function paint(view)
     if button then button.icon:SetTexture(SyncStatusButton.TEXTURES[view.state] or SyncStatusButton.TEXTURES.off) end
 end
 
--- Builds the button on `parent` to the right of `anchor` (the window title). Call once.
+-- Builds the button on `parent`; the caller places it. Call once.
 ---@param parent table
----@param anchor table
 ---@return table button
-function SyncStatusButton.Attach(parent, anchor)
+function SyncStatusButton.Attach(parent)
     button = CreateFrame("Button", nil, parent)
     button:SetSize(SyncStatusButton.SIZE, SyncStatusButton.SIZE)
-    button:SetPoint("LEFT", anchor, "RIGHT", 6, 0)
     button:SetFrameLevel(parent:GetFrameLevel() + 20)
     button.icon = button:CreateTexture(nil, "ARTWORK")
     button.icon:SetAllPoints()
@@ -84,7 +83,7 @@ function SyncStatusButton.Attach(parent, anchor)
         self.hovered = true
         local view = addon.SyncStatus.Current()
         paint(view)
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+        GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
         fillTooltip(GameTooltip, view)
     end)
     button:SetScript("OnLeave", function(self)
