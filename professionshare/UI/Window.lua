@@ -1,7 +1,8 @@
 local addonName, addon = ...
 
 -- Standalone window: "Recipes" tab (filter, search, reagents, crafters, request), "Orders" tab (shared board),
--- "Misc Items" tab (recipe items with dibs, dungeon keys, raid attunements of guild members), "Feedback" tab (messages
+-- "Misc Items" tab (recipe items with dibs, dungeon keys, raid attunements of guild members), "Quests" tab (quest
+-- lines, each opened in UI/QuestLineWindow.lua), "Feedback" tab (messages
 -- for the developer) and "Debug" tab (network trace, diagnostic export; in the live build only after /ps debug). The
 -- tabs are one ordered list (tabDefinitions).
 -- Plain frames only, except the secure profession and Craft buttons. Those live in UI/SecureDock.lua's holder while in
@@ -123,6 +124,7 @@ local mainFrame
 local recipeList, orderList, miscList
 local refreshDebug   -- Debug tab (defined with the tab below)
 local refreshFeedback   -- Feedback tab (defined with the tab below)
+local refreshQuests   -- Quests tab (defined with the tab below)
 -- the live build shows the Debug tab only after /ps debug (this session); the development build always
 local debugTabUnlocked = false
 ---@return boolean
@@ -992,7 +994,7 @@ local function refreshOffers()
     mainFrame.offersEmptyText:SetShown(#miscRows == 0)
 end
 
----@alias TabName "recipes"|"orders"|"available"|"feedback"|"debug"
+---@alias TabName "recipes"|"orders"|"available"|"quests"|"feedback"|"debug"
 
 ---@class TabDefinition
 ---@field key TabName
@@ -1050,6 +1052,8 @@ local function tabDefinitions()
           body = Text["The mails your orders need: reagents and crafted items to send."] },
         { key = "available", label = Text["Misc Items"], icon = "Interface\\Icons\\INV_Misc_Bag_10",
           body = Text["Recipe items, keys, attunements, reputations, profession levels and trainers of the guild."] },
+        { key = "quests", label = Text["Quests"], icon = "Interface\\Icons\\INV_Misc_Map_01",
+          body = Text["Quest lines such as the dungeon set 2 quests: each quest, where it starts, and who has or crafts its items."] },
         { key = "feedback", label = Text["Feedback"], icon = "Interface\\Icons\\INV_Misc_Note_01",
           body = Text["Send feedback, a feature request or a bug to the developer."] },
         { key = "debug", label = Text["Debug"], icon = "Interface\\Icons\\Trade_Engineering",
@@ -1105,7 +1109,7 @@ function UI.Refresh()
     layoutTabButtons()
     refreshDropsButton()
     if not tabAvailable(windowState.tab) then selectTab("recipes") return end   -- selectTab refreshes again
-    refreshRecipes(); refreshDetail(); refreshOrders(); refreshMail(); refreshOffers(); refreshFeedback(); refreshDebug(); refreshProfessionBar()
+    refreshRecipes(); refreshDetail(); refreshOrders(); refreshMail(); refreshOffers(); refreshQuests(); refreshFeedback(); refreshDebug(); refreshProfessionBar()
 end
 
 ---@param tabName TabName
@@ -1235,6 +1239,25 @@ end
 local function afterOrderChange(order)
     if order then addon.Communication.BroadcastOrder(order) end
     UI.Refresh()
+end
+
+-- Posts an order for `quantity` crafts of a recipe to the guild (the Recipes tab's request icon, the quest line
+-- window's item menu). Nil when sharing is off or the order did not pass validation.
+---@param recipeID integer
+---@param quantity integer
+---@param note string|nil
+---@return table|nil order
+function UI.CreateOrder(recipeID, quantity, note)
+    if not UI.RequireSharing() then return nil end
+    quantity = math.min(99, math.max(1, math.floor(tonumber(quantity) or 1)))
+    local catalogEntry = addon.Store.GetRecipe(recipeID)
+    local order = addon.orders:Create(me(), recipeID, quantity, note or "",
+        catalogEntry and catalogEntry.name, catalogEntry and catalogEntry.loc)
+    if not order then return nil end
+    addon.Log.Information("window.request", "an order was created", { orderID = order.id, recipeID = recipeID, quantity = quantity })
+    afterOrderChange(order)
+    addon.Print(Format(Text["Requested {qty}x {name}"], { qty = quantity, name = addon.Model.RecipeName(addon.Store, recipeID) }))
+    return order
 end
 
 ------------------------------------------------------------------ Debug tab: network trace + export
@@ -1951,18 +1974,11 @@ local function buildRecipesTab(recipesTab)
     detailPanel.requestButton = requestButton
     requestButton:SetScript("OnClick", function()
         local recipeID = windowState.selectedRecipe
-        if not recipeID or not UI.RequireSharing() then return end
-        local quantity = tonumber(detailPanel.quantityBox:GetText()) or 1
-        if quantity < 1 then quantity = 1 end
-        local catalogEntry = addon.Store.GetRecipe(recipeID)
-        local order = addon.orders:Create(me(), recipeID, quantity, detailPanel.noteBox:GetText() or "",
-            catalogEntry and catalogEntry.name, catalogEntry and catalogEntry.loc)
+        if not recipeID then return end
+        local order = UI.CreateOrder(recipeID, tonumber(detailPanel.quantityBox:GetText()) or 1, detailPanel.noteBox:GetText() or "")
         if order then
             detailPanel.noteBox:SetText(""); detailPanel.quantityBox:SetText("1")
-            addon.Log.Information("window.request", "an order was created", { orderID = order.id, recipeID = recipeID, quantity = quantity })
-            afterOrderChange(order)
             selectTab("orders")
-            addon.Print(Format(Text["Requested {qty}x {name}"], { qty = quantity, name = addon.Model.RecipeName(addon.Store, recipeID) }))
         end
     end)
     requestButton:SetPoint("BOTTOMLEFT", detailFrame, "BOTTOMLEFT", addon.Model.RequestRowLayout(false).request.x, 7)
@@ -3107,6 +3123,66 @@ local function buildMailTab(mailTab)
     helpText:SetText(Text["At a mailbox the planned mails are listed next to the inbox: Create mail opens a mail to choose the items, create it and send it."])
 end
 
+-- Quests tab: a search box and one row per quest line (title, my quests done, items asked for); a click opens the line
+-- in its own window (UI/QuestLineWindow.lua).
+local questLineList
+local questSearchText = ""
+refreshQuests = function()
+    if not questLineList or windowState.tab ~= "quests" then return end
+    local Api = addon.Api
+    local viewer = { class = Api.PlayerClass(), side = addon.QuestLines.SideOf(Api.PlayerFaction()), me = me() }
+    local rows = addon.QuestLineView.LineRows(viewer, questSearchText, { questState = Api.QuestState })
+    questLineList:SetData(rows)
+    mainFrame.questsEmptyText:SetShown(#rows == 0)
+end
+
+---@param questsTab table
+local function buildQuestsTab(questsTab)
+    local searchTemplateOk, searchBox = pcall(CreateFrame, "EditBox", nil, questsTab, "SearchBoxTemplate")
+    if not searchTemplateOk or type(searchBox) ~= "table" then searchBox = CreateFrame("EditBox", nil, questsTab, "InputBoxTemplate") end
+    searchBox:SetSize(RecipeTable.FilterBarControl("search").width, 20); searchBox:SetPoint("TOPLEFT", 4, -1)
+    searchBox:SetAutoFocus(false)
+    if type(searchBox.Instructions) == "table" and searchBox.Instructions.SetText then searchBox.Instructions:SetText(Text["Search quest lines"]) end
+    searchBox:SetScript("OnTextChanged", function(self)
+        questSearchText = self:GetText() or ""
+        refreshQuests()
+    end)
+    searchBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    local privacyHint = createFontString(questsTab, "GameFontDisableSmall", "RIGHT")
+    privacyHint:SetPoint("LEFT", searchBox, "RIGHT", 12, 0); privacyHint:SetPoint("RIGHT", 0, 0)
+    if privacyHint.SetWordWrap then privacyHint:SetWordWrap(false) end
+    mainFrame.questsPrivacyHint = privacyHint
+    questLineList = createScrollList(questsTab, createSelectableRow, function(row, lineRow)
+        row.icon:SetTexture("Interface\\Icons\\INV_Misc_Map_01")
+        row.label:SetText(lineRow.title)
+        local doneColor = (lineRow.quests > 0 and lineRow.done == lineRow.quests) and "|cff33ff99" or "|cffffffff"
+        row.rightText:SetText(Format(Text["{done}/{total} quests, {items} items"],
+            { done = doneColor .. lineRow.done .. "|r", total = lineRow.quests, items = lineRow.items }))
+        row.selectionHighlight:SetShown(addon.QuestLineWindow.ShownKey() == lineRow.key)
+        local function open()
+            addon.QuestLineWindow.Toggle(lineRow.key, mainFrame, function() refreshQuests() end)
+            refreshQuests()
+        end
+        row:SetScript("OnClick", open)
+        row.onIconClick = open
+        row.onIconEnter = nil
+        row:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(lineRow.title)
+            GameTooltip:AddLine(Text["Click: open the quest line"], 0.5, 0.5, 0.5)
+            GameTooltip:Show()
+        end)
+        row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end)
+    questLineList:SetPoint("TOPLEFT", 0, -28); questLineList:SetPoint("BOTTOMRIGHT", 0, 0)
+    mainFrame.questsEmptyText = createFontString(questsTab, "GameFontDisable")
+    mainFrame.questsEmptyText:SetPoint("CENTER", 0, 0); mainFrame.questsEmptyText:SetText(Text["No quest line matches the search."])
+    questsTab:SetScript("OnShow", function()
+        local sharing = addon.Privacy.Shares(addon.db and addon.db.ui, "qitems")
+        privacyHint:SetText(sharing and "" or Text["Your item counts are not shared (Options, Privacy)."])
+    end)
+end
+
 ---@param feedbackTab table
 local function buildFeedbackTab(feedbackTab)
     local Feedback = addon.Feedback
@@ -3526,6 +3602,8 @@ local function buildMainFrame()
     buildMailTab(mainFrame.tabs.mail)
     mainFrame.tabs.available = createTabFrame()
     buildAvailableTab(mainFrame.tabs.available)
+    mainFrame.tabs.quests = createTabFrame()
+    buildQuestsTab(mainFrame.tabs.quests)
     mainFrame.tabs.feedback = createTabFrame()
     buildFeedbackTab(mainFrame.tabs.feedback)
     buildDebugTab()

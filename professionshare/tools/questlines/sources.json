@@ -1,0 +1,23 @@
+{
+  "lines": [
+    {
+      "key": "dungeon_set2",
+      "title": {
+        "enUS": "Dungeon Set 2 (Tier 0.5)",
+        "deDE": "Dungeonset 2 (Tier 0.5)"
+      },
+      "url": "https://www.wowhead.com/classic/guide/dungeon-sets-1-2-quests-wow-classic",
+      "section": "Dungeon 2",
+      "sets": "Set Lists",
+      "corrections": [
+        {
+          "part": 2,
+          "step": 7,
+          "class": "ROGUE",
+          "side": "A",
+          "id": 8935
+        }
+      ]
+    }
+  ]
+}

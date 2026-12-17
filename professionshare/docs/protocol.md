@@ -442,3 +442,18 @@ unknown types ("unknown message type") and its allow-list copies leave out `bdig
 - Stored: schema 10 adds an empty `boxJobs` (migration 9 -> 10); re-validated on every load; names canonicalized like
   orders; emptied by `/ps clean`; closed jobs pruned 30 days after their last entry, any job after 90 days.
 - Tests: `tests/test_box_jobs.lua`, `tests/test_box_sync.lua`, `tests/test_lockboxes.lua`.
+
+## 25. Quest line items (protocol 3.4, schema 11; feature 173)
+Additive minor change: one new LibGuildSync record kind. A 3.3 peer drops the unknown types and its HELLO allow-list
+leaves out `qrev`, so it neither asks for nor answers quest item records; everything else keeps syncing.
+- Record (`Core/Data/QuestItems.lua`, stored as `qitems[name]`): `{ name, rev, items = { [itemID] = { bag = n,
+  bank = n } } }`, authored only by its owner and replaced whole by the newer `rev`. `rev` rises only on a real change.
+- `HELLO.qrev` = the sender's revision; a member holding an older one asks `WANTQ {names}` and gets `QITEMS {qitems}`
+  (priority / replaceable queue like the other record kinds).
+- Only the item ids of the shipped quest lines are read (`QuestLines.IsTracked`). An untracked id (a newer peer's
+  line), an unknown place, or a count outside 1..100000 is skipped and the rest kept (at most 400 items, 8 places).
+  The record is rejected whole only for a bad owner, rev or item map. The owner must be the sender.
+- Privacy: switch `qitems`, **off by default** even with sharing on. While off, HELLO carries no `qrev` and WANTQ for
+  me stays unanswered; records of others are still read and shown.
+- Stored: schema 11 adds an empty `qitems` (migration 10 -> 11); re-validated on every load.
+- Tests: `tests/test_quest_items.lua`, `tests/test_quest_lines.lua`, `tests/test_quest_line_dataset.lua`.

@@ -918,6 +918,142 @@ function Api.ScanAccess()
     return { keys = keysByLocation, att = attunements }
 end
 
+------------------------------------------------------------------ quest lines (QuestLines, QuestItems)
+
+---@class QuestItemScanStatistics
+---@field tracked integer items the shipped quest lines track
+---@field held integer tracked items found in the read places
+---@field bank boolean the bank was read
+
+---@type QuestItemScanStatistics of the last ScanQuestItems (for /ps qitems)
+Api.questItemStatistics = { tracked = 0, held = 0, bank = false }
+
+-- counts of the tracked items in these bags, or nil when none of them is readable
+---@param bagIDs integer[]
+---@return table<integer, integer>|nil
+local function scanTrackedContainers(bagIDs)
+    local countByItem, anyReadable = {}, false
+    for _, bagID in ipairs(bagIDs) do
+        local slotCount = containerSlotCount(bagID)
+        if slotCount > 0 then anyReadable = true end
+        for slotIndex = 1, slotCount do
+            local itemID, itemCount = containerItem(bagID, slotIndex)
+            if itemID and addon.QuestLines.IsTracked(itemID) then
+                countByItem[itemID] = (countByItem[itemID] or 0) + (tonumber(itemCount) or 1)
+            end
+        end
+    end
+    return anyReadable and countByItem or nil
+end
+
+-- Counts of the quest line items by readable place: bags always, the bank only while it is open (a place that cannot be
+-- read is left out, so its last known counts stay).
+---@return table<string, table<integer, integer>>
+function Api.ScanQuestItems()
+    local scan = {}
+    local bagSlotCount = NUM_BAG_SLOTS or 4
+    local bagIDs = {}
+    for bagID = 0, bagSlotCount do bagIDs[#bagIDs + 1] = bagID end
+    scan.bag = scanTrackedContainers(bagIDs)
+    if Api.open.bank then
+        local bankBagIDs = { BANK_CONTAINER or -1 }
+        for bagID = bagSlotCount + 1, bagSlotCount + (NUM_BANKBAGSLOTS or 7) do bankBagIDs[#bankBagIDs + 1] = bagID end
+        scan.bank = scanTrackedContainers(bankBagIDs)
+    end
+    local held = {}
+    for _, counts in pairs(scan) do for itemID in pairs(counts) do held[itemID] = true end end
+    Api.questItemStatistics = { tracked = addon.Utility.Count(addon.QuestLines.TrackedItems()), held = addon.Utility.Count(held),
+        bank = scan.bank ~= nil }
+    return scan
+end
+
+-- whether a quest is in my quest log, or nil when the client offers no way to ask
+---@param questID integer
+---@return boolean|nil
+local function questInLog(questID)
+    if C_QuestLog and C_QuestLog.GetLogIndexForQuestID then
+        local logIndex = tryCall("C_QuestLog.GetLogIndexForQuestID", C_QuestLog.GetLogIndexForQuestID, questID)
+        return type(logIndex) == "number" and logIndex > 0
+    end
+    if GetQuestLogIndexByID then
+        local logIndex = tryCall("GetQuestLogIndexByID", GetQuestLogIndexByID, questID)
+        return type(logIndex) == "number" and logIndex > 0
+    end
+    if GetNumQuestLogEntries and GetQuestLogTitle then
+        local entryCount = tonumber(tryCall("GetNumQuestLogEntries", GetNumQuestLogEntries)) or 0
+        for logIndex = 1, math.min(entryCount, 100) do
+            local loggedID = select(8, tryCall("GetQuestLogTitle", GetQuestLogTitle, logIndex))
+            if loggedID == questID then return true end
+        end
+        return false
+    end
+    return nil
+end
+
+-- "done" (completed), "log" (in my quest log), "open", or nil when the client can tell neither
+---@param questID integer
+---@return "done"|"log"|"open"|nil
+function Api.QuestState(questID)
+    local done = Api.QuestDone(questID)
+    if done then return "done" end
+    local inLog = questInLog(questID)
+    if inLog then return "log" end
+    if done == nil and inLog == nil then return nil end
+    return "open"
+end
+
+-- a quest's name in this client's language, or nil while the client does not know it yet
+---@param questID integer
+---@return string|nil
+function Api.QuestName(questID)
+    if type(questID) ~= "number" then return nil end
+    for _, callName in ipairs({ "GetTitleForQuestID", "GetQuestInfo" }) do
+        local getTitle = C_QuestLog and C_QuestLog[callName]
+        if getTitle then
+            local title = tryCall("C_QuestLog." .. callName, getTitle, questID)
+            if type(title) == "string" and title ~= "" then return title end
+        end
+    end
+    local tooltipLines = scanTooltip("quest:" .. questID)
+    local title = tooltipLines and tooltipLines[1] and tooltipLines[1].text
+    return type(title) == "string" and title ~= "" and title or nil
+end
+
+-- my class token ("SHAMAN"), or nil
+---@return string|nil
+function Api.PlayerClass()
+    if not UnitClass then return nil end
+    local _, classToken = tryCall("UnitClass", UnitClass, "player")
+    return type(classToken) == "string" and classToken or nil
+end
+
+-- my faction group ("Alliance", "Horde"), or nil
+---@return string|nil
+function Api.PlayerFaction()
+    if not UnitFactionGroup then return nil end
+    local factionGroup = tryCall("UnitFactionGroup", UnitFactionGroup, "player")
+    return type(factionGroup) == "string" and factionGroup or nil
+end
+
+-- an area's (zone's) name in this client's language, or nil
+---@param areaID any
+---@return string|nil
+function Api.AreaName(areaID)
+    if type(areaID) ~= "number" or not (C_Map and C_Map.GetAreaInfo) then return nil end
+    local areaName = tryCall("C_Map.GetAreaInfo", C_Map.GetAreaInfo, areaID)
+    return type(areaName) == "string" and areaName ~= "" and areaName or nil
+end
+
+-- a creature's name in this client's language, or nil while the client has not seen it
+---@param npcID any
+---@return string|nil
+function Api.CreatureName(npcID)
+    if type(npcID) ~= "number" then return nil end
+    local tooltipLines = scanTooltip(("unit:Creature-0-0-0-0-%d-0000000000"):format(npcID))
+    local creatureName = tooltipLines and tooltipLines[1] and tooltipLines[1].text
+    return type(creatureName) == "string" and creatureName ~= "" and creatureName or nil
+end
+
 ------------------------------------------------------------------ faction standings (Reputation)
 
 ---@class FactionInformation

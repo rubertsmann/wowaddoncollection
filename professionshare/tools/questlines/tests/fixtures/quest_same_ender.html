@@ -1,0 +1,27 @@
+<!-- Hand-written fixture in the shape of a Wowhead classic quest page (names invented). -->
+<html><body>
+<script>WH.markup.printHtml(
+  WH.getPageData("x"), "ignored");</script>
+<script>WH.Gatherer.addData(5, 4, {"501":{"name_enus":"Earlier","reqclass":0}});</script>
+<script>
+WH.markup.printHtml("[ul][li]Level: 60[\/li][li][icon name=quest-start]Start: [url=\/classic\/npc=7001\/some-npc]Some Npc[\/url][\/icon][\/li][li][icon name=quest-end]End: [url=\/classic\/npc=7001\/some-npc]Some Npc[\/url][\/icon][\/li][\/ul]", "infobox-contents-0", {});
+</script>
+<table class="infobox-inner-table"><tr class="infobox-heading"><th>Requires</th></tr><tr><td>
+<script>WH.markup.printHtml("[quest=501 icon=false][br][quest=502 icon=false][br]", "infobox-contents-2", {});</script>
+</td></tr></table>
+<script>g_quests[500], {"category":440,"id":500,"itemrewards":[[9100,1]],"level":60,"side":3}); </script>
+Return to Some Npc with things.
+<table class="icon-list">
+<tr data-icon-list-quantity="1"><th></th><td><a href="/classic/item=9001/thing-one" class="q1">Thing One</a><span class="icon-list-quantity-wrapper" data-icon-list-quantity="1">&nbsp;(<span class="icon-list-quantity">1</span>)</span></td></tr>
+<tr data-icon-list-quantity="25"><th></th><td><a href="/classic/item=9002/thing-two" class="q1">Thing Two</a><span class="icon-list-quantity-wrapper" data-icon-list-quantity="25">&nbsp;(<span class="icon-list-quantity">25</span>)</span></td></tr>
+<tr data-icon-list-quantity="1"><th></th><td><span>Required money: </span><span class="moneygold">40</span><span class="moneysilver">5</span><span class="icon-list-quantity-wrapper" data-icon-list-quantity="1"></span></td></tr>
+</table>
+<div>Provided item:</div>
+<table class="icon-list">
+<tr data-icon-list-quantity="1"><th></th><td><a href="/classic/item=9009/given" class="q1">Given</a><span class="icon-list-quantity-wrapper" data-icon-list-quantity="1"></span></td></tr>
+</table>
+<script>new Mapper({"objectives":{"440":{"zone":"Somewhere","levels":[[{"point":"start","coord":[52.4,27.2],"id":7001},{"point":"end","coord":[52.4,27.2],"id":7001},{"point":"sourcerequirement","coord":[1,2],"id":8000}]]},"46":{"zone":"Elsewhere","levels":[[{"point":"sourcerequirement","coord":[47.6,43.2],"id":8001}]]}}});</script>
+<h2 class="heading-size-3">Description</h2>Text.
+<h2 class="heading-size-3">Rewards</h2>
+<table class="icon-list"><tr><td><a href="/classic/item=9100/reward" class="q3">Reward</a><span class="icon-list-quantity-wrapper" data-icon-list-quantity="1"></span></td></tr></table>
+</body></html>

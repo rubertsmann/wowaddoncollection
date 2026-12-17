@@ -32,6 +32,7 @@ local addonName, addon = ...
 --                               kept by the developer's client (ProfessionSpells)
 --   DROP {item}                 a recipe item dropped into my bags
 --   DROPA {item, s, r, to}      a member's answer to the recipe drop of `to`; everyone else ignores it
+--   HELLO.qrev, WANTQ {names}, QITEMS {qitems}   a character's counts of quest line items (protocol 3.4, QuestItems.lua)
 --   HELLO.bdig, bdigFrom?       versions of my newest 50 lockbox jobs (protocol 3.3, BoxJobs.lua), like odig/odigFrom
 --   BPUSH {jobs}                lockbox jobs a member lacks (<= 10 per message)
 --   BOX {job}                   one lockbox job changed
@@ -45,7 +46,7 @@ local addonName, addon = ...
 ---@field store StoreModule
 ---@field orders OrderBoard
 ---@field boxJobs? BoxJobBoard lockbox jobs (protocol 3.3); absent = none sent or kept
----@field onChange fun(kind: "chars"|"offers"|"orders"|"boxes"|"access"|"rep"|"cds"|"feedback")
+---@field onChange fun(kind: "chars"|"offers"|"orders"|"boxes"|"access"|"rep"|"cds"|"qitems"|"feedback")
 ---@field me string|fun(): string|nil my canonical name, or a function returning it
 ---@field windowSpells? fun(): string|nil my HELLO.wsp
 ---@field onWindowSpells? fun(sender: string, decoded: table) a peer's HELLO.wsp, decoded
@@ -147,7 +148,7 @@ end
 -- the kind of my data each outgoing message carries (Privacy.Shares); a type not listed carries none of mine (HELLO,
 -- the pull requests WANT*, WANTCAT) or is decided per order (OPUSH)
 local MESSAGE_KIND = { SNAP = "char", CATALOG = "char", OFFERS = "offers", ACCESS = "access", REP = "rep", CDS = "cds",
-    FOUND = "found", FEEDBACK = "feedback", ORDER = "orders", OMSG = "orders", BOX = "orders", DROP = "drops", DROPA = "drops" }
+    QITEMS = "qitems", FOUND = "found", FEEDBACK = "feedback", ORDER = "orders", OMSG = "orders", BOX = "orders", DROP = "drops", DROPA = "drops" }
 -- pushes that carry many members' records: while my orders are not shared, only the records I take no part in go out
 local PUSH_LISTS = { OPUSH = { field = "orders", involves = function(order, me) return addon.Orders.Involves(order, me) end },
     BPUSH = { field = "jobs", involves = function(job, me) return addon.BoxJobs.Involves(job, me) end } }
@@ -435,6 +436,26 @@ local function accessKind(environment)
         myRecord = function(myName) return shared(environment, "access") and Access.Get(myName) or nil end,
         sanitize = notingSkips("access", Access.Sanitize),
         store = function(_, accessRecord) return Access.Put(accessRecord) end,
+    }
+end
+
+-- The quest line items record (protocol 3.4): counts of the items the shipped quest lines ask for. Its own privacy
+-- switch is off by default; while it is off, HELLO carries no `qrev` and WANTQ for me stays unanswered.
+---@return RecordKind
+---@param environment ProfessionShareSyncEnvironment
+local function questItemsKind(environment)
+    local QuestItems = addon.QuestItems
+    return {
+        name = "qitems", label = "qitems", helloField = "qrev", absentNote = "qitems: peer has none",
+        requestType = "WANTQ", answerType = "QITEMS", recordField = "qitems",
+        noneNote = "asked for my quest item record but I have none",
+        heldRevision = function(playerName)
+            local record = QuestItems.Get(playerName)
+            return record and record.rev or 0
+        end,
+        myRecord = function(myName) return shared(environment, "qitems") and QuestItems.Get(myName) or nil end,
+        sanitize = notingSkips("qitems", QuestItems.Sanitize),
+        store = function(_, record) return QuestItems.Put(record) end,
     }
 end
 
@@ -868,6 +889,7 @@ function Sync.New(environment)
     sync.wantedCooldowns = sync:AddRecordKind(cooldownKind(environment))
     sync.wantedFeedback = sync:AddRecordKind(feedbackKind(environment))
     sync.wantedFound = sync:AddRecordKind(foundKind(environment))
+    sync.wantedQuestItems = sync:AddRecordKind(questItemsKind(environment))
     sync:AddHelloHook(ordersHelloHook(environment))
     sync:AddHelloHook(windowSpellsHelloHook(environment))
     sync:AddHelloHook(boxJobsHelloHook(environment))

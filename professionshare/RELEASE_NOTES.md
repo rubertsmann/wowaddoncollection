@@ -1,3 +1,17 @@
+# ProfessionShare 2.12.0
+
+New Quests flap (beta): pick a pre-BiS quest line, starting with the Dungeon Set 1 to 2 quests ("Tier 0.5"), and
+scroll through its quests in order. Each quest shows whether you have done it, where it starts and ends, and the items
+it needs, with how many you already have. For items a profession makes you see which guild members can craft them.
+Left-click an item to open its recipe; right-click it to create a guild order or, with Auctionator, put the item or its
+reagents on your buy list.
+
+If you like, you can let your guild see how many of these quest items you hold: tick "Share how many quest line items
+I hold" in the options. It is off unless you turn it on.
+
+Members on older versions keep syncing everything else, so you can update whenever it suits you. This feature is in
+beta: please report anything that looks wrong through the Feedback tab.
+
 # ProfessionShare 2.11.0
 
 The ProfessionShare window has a cleaner look. Its tabs and the Options button are now icon flaps on the right edge

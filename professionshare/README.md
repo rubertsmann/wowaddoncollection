@@ -142,7 +142,7 @@ after `build.py` (settings in `tools/curseforge.json`; token in `$env:CF_API_TOK
 
 ## Use
 
-`/ps` (or the hammer minimap button) opens the window. The tabs (Recipes, Orders, Mail, Misc Items, Feedback, Debug) and
+`/ps` (or the hammer minimap button) opens the window. The tabs (Recipes, Orders, Mail, Misc Items, Quests, Feedback, Debug) and
 the Options gear are icon flaps on the window's right edge; hover one for its name. The book flap below the gear opens
 the change log: every version, newest first, in a few short lines. Click each profession icon at the bottom left of the Recipes tab (below the table) once so the recipes are read.
 `/ps recipes` (the recipe list read from the game and the found recipe sources; `/ps recipes rescan` reads it again),
@@ -156,6 +156,13 @@ The UI is available in English and German; profession and recipe names always fo
 **Lockboxes:** (off by default: Options > Lockbox mail, every option there starts off) at the mailbox the Lockboxes panel sends your lockboxes to a guild rogue (Create mail, Send). The rogue
 sees every mail of boxes with its boxes (grey = still locked) and one button per mail: Unlock (one click per box),
 then Create mail (the boxes back to the sender), then Send. You open the unlocked boxes yourself. `/ps boxes` lists your lockbox jobs.
+
+**Quests (beta):** the Quests flap lists pre-BiS quest lines (first: Dungeon Set 1 to 2) for a class and faction you
+pick. A line opens a window that walks its quests in order: state, where each starts and ends, the items it needs,
+your count, guild crafters and (if they share it) who holds them. Left-click an item for its recipe, right-click to
+create an order or add it (or its reagents) to the Auctionator buy list. Sharing your own counts is off by default
+(Options > Privacy). `/ps qitems [scan]` shows your record. The data comes from `tools/questlines/` (skill
+`update-quest-lines`).
 
 **Games:** the coin flip and the slot machine of 0.6.0 moved to their own addon, **GuildGames** (`/gg`), in 0.7.0.
 

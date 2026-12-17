@@ -1,7 +1,7 @@
 local addonName, addon = ...
 
 -- Internal pub/sub + WoW event wiring. Scans are debounced; the guild gets a HELLO when my data changes.
--- Internal events: DATA_CHANGED(kind), LOCAL_CHANGED, OFFERS_CHANGED, ACCESS_CHANGED, REPUTATION_CHANGED, COOLDOWNS_CHANGED, FEEDBACK_CHANGED, WINDOW_OPENED, TRADESKILL(isOpen), ITEM_INFO, SPELL_INFO.
+-- Internal events: DATA_CHANGED(kind), LOCAL_CHANGED, OFFERS_CHANGED, ACCESS_CHANGED, REPUTATION_CHANGED, QUEST_ITEMS_CHANGED, COOLDOWNS_CHANGED, FEEDBACK_CHANGED, QUESTS_CHANGED, WINDOW_OPENED, TRADESKILL(isOpen), ITEM_INFO, SPELL_INFO.
 -- Every handler runs protected: an error in one handler is logged (Log.Exception, with stack) and the others still run.
 ---@class EventsModule
 local Events = {}
@@ -96,6 +96,13 @@ local function scheduleItemScan(delaySeconds)
             Events.Fire("ACCESS_CHANGED")
             Events.Fire("DATA_CHANGED", "access-local")
         end
+        -- quest line items as well: the record only gets a new rev when a count changed, so looting stays quiet
+        local questItemsScanned, questItemScan = addon.Log.Protected("events.questItemScan", "the quest item scan failed",
+            addon.Api.ScanQuestItems)
+        if questItemsScanned and addon.QuestItems.Update(myName, questItemScan, addon.Utility.Now()) then
+            Events.Fire("QUEST_ITEMS_CHANGED")
+            Events.Fire("DATA_CHANGED", "qitems-local")
+        end
     end)
 end
 Events.ScanItems = scheduleItemScan
@@ -173,6 +180,7 @@ Events.On("LOCAL_CHANGED", function() addon.Communication.RequestHelloSoon() end
 Events.On("OFFERS_CHANGED", function() addon.Communication.RequestHelloSoon() end)
 Events.On("ACCESS_CHANGED", function() addon.Communication.RequestHelloSoon() end)
 Events.On("REPUTATION_CHANGED", function() addon.Communication.RequestHelloSoon() end)
+Events.On("QUEST_ITEMS_CHANGED", function() addon.Communication.RequestHelloSoon() end)
 Events.On("COOLDOWNS_CHANGED", function() addon.Communication.RequestHelloSoon() end)
 Events.On("FEEDBACK_CHANGED", function() addon.Communication.RequestHelloSoon() end)
 -- a record from a peer arrived: drop MY dibs on items that are gone (the new record may have removed them)
@@ -331,6 +339,10 @@ function onGameEvent.TRADE_SKILL_DATA_SOURCE_CHANGED() scheduleProfessionScan(1.
 function onGameEvent.SKILL_LINES_CHANGED() scheduleProfessionScan(2.0) end
 function onGameEvent.NEW_RECIPE_LEARNED() scheduleProfessionScan(1.5) end   -- keeps the cache current without reopening the window
 function onGameEvent.GET_ITEM_INFO_RECEIVED(itemID) Events.Fire("ITEM_INFO", itemID) end
+-- quest state and quest names for the Quests tab (QUEST_DATA_LOAD_RESULT: a quest's data arrived on request)
+function onGameEvent.QUEST_LOG_UPDATE() Events.Fire("QUESTS_CHANGED") end
+function onGameEvent.QUEST_TURNED_IN() Events.Fire("QUESTS_CHANGED") end
+function onGameEvent.QUEST_DATA_LOAD_RESULT() Events.Fire("QUESTS_CHANGED") end
 -- a spell the client loaded on request (enchant effect texts)
 function onGameEvent.SPELL_DATA_LOAD_RESULT(_, success) if success ~= false then Events.Fire("SPELL_INFO") end end
 -- the game blocked one of our calls (protected action in combat, taint): recorded so /ps export shows what and where
@@ -522,6 +534,46 @@ addon.SlashCommands.access = function(arguments)
     local recordCount, keyCount = Access.Counts()
     addon.Print(("record rev %s; %d access records (%d keys) known from the guild"):format(
         tostring(myRecord and myRecord.rev), recordCount, keyCount))
+end
+
+-- /ps qitems [scan]: the quest line items this client counts, my record, and what the client tells about the line's
+-- quests (state, quest, zone and giver names); the in-game probe for those APIs
+addon.SlashCommands.qitems = function(arguments)
+    local Api, QuestItems, QuestLines = addon.Api, addon.QuestItems, addon.QuestLines
+    local myName = addon.Utility.Me()
+    local ok, scan = addon.Log.Protected("events.questItemsCommand", "the quest item scan failed", Api.ScanQuestItems)
+    if not ok then addon.Print("scan failed: " .. tostring(scan)) return end
+    if (arguments or ""):match("^%s*scan") and myName then
+        local changed = QuestItems.Update(myName, scan, addon.Utility.Now())
+        if changed then Events.Fire("QUEST_ITEMS_CHANGED") end
+        Events.Fire("DATA_CHANGED", "qitems-local")
+        addon.Print("scan: " .. (changed and "updated" or "unchanged"))
+    end
+    local statistics = Api.questItemStatistics
+    addon.Print(("%d items tracked, %d held in the read places (bank read: %s); sharing: %s"):format(statistics.tracked,
+        statistics.held, statistics.bank and "yes" or "no (open the bank)",
+        addon.Privacy.Shares(addon.db and addon.db.ui, "qitems") and "on" or "off"))
+    for _, location in ipairs(QuestItems.LOCATION_ORDER) do
+        local itemTexts = {}
+        for itemID, count in pairs(scan[location] or {}) do itemTexts[#itemTexts + 1] = ("%s x%d"):format(Api.ItemName(itemID) or ("item:" .. itemID), count) end
+        table.sort(itemTexts)
+        if scan[location] then addon.Print(("%s: %s"):format(location, #itemTexts > 0 and table.concat(itemTexts, ", ") or "-")) end
+    end
+    local myRecord = myName and QuestItems.Get(myName)
+    local recordCount, itemCount = QuestItems.Counts()
+    addon.Print(("record rev %s; %d records (%d items) known from the guild"):format(tostring(myRecord and myRecord.rev), recordCount, itemCount))
+    local classToken = Api.PlayerClass()
+    local side = QuestLines.SideOf(Api.PlayerFaction())
+    for _, line in ipairs(QuestLines.Lines()) do
+        local steps = QuestLines.Steps(line.key, classToken, side)
+        local first = steps[1] and steps[1].quests[1]
+        local firstQuest = first and QuestLines.Quest(first)
+        local giver = first and QuestLines.Place(first, "giver")
+        addon.Print(("%s: %d steps for %s/%s; first quest %s %s (%s), zone %s, giver %s"):format(line.key, #steps,
+            tostring(classToken), tostring(side), tostring(first), tostring(first and Api.QuestName(first)),
+            tostring(first and Api.QuestState(first)), tostring(firstQuest and Api.AreaName(firstQuest.zone)),
+            tostring(giver and giver.npc and Api.CreatureName(giver.npc))))
+    end
 end
 
 -- /ps rep [scan]: what the reputation scan sees on this client (also the in-game probe for the API and the faction ids)

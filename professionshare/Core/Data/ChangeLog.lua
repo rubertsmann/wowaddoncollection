@@ -15,6 +15,12 @@ addon.ChangeLog = ChangeLog
 
 ---@type ChangeLogEntry[]
 ChangeLog.ENTRIES = {
+    { version = "2.12.0", date = "2026-12-17", lines = {
+        "New Quests flap (beta): walk pre-BiS quest lines like the Dungeon Set 1 to 2 quests.",
+        "Each quest shows where it starts and ends, the items it needs and who can craft them.",
+        "Right-click a quest item to create an order or put it on your Auctionator buy list.",
+        "Optional: share how many quest items you hold (off unless you turn it on).",
+    } },
     { version = "2.11.0", date = "2026-12-16", lines = {
         "Tabs and Options are icon flaps on the window's right edge; the minimap shows a hammer.",
         "New book flap: the whole change log, newest version first.",

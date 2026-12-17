@@ -1,0 +1,46 @@
+[toc]
+[h2 type=bar]Dungeon 1[/h2]
+[h3 type=bar]Shaman[/h3]
+[item=1] [item=2]
+[h2 type=bar]Dungeon 2[/h2]
+[h3 type=bar]Givers[/h3]
+[npc=16013] and [npc=16012].
+[h3 type=bar]Part 1: Wrists[/h3]
+[box][ul][li]2x [item=50][/li][li][quest=999] repeatable[/li][/ul][/box]
+[h4]Quests:[/h4]
+[color=q8][b][color=r3][ 1 ]:[/color][/b] Alliance:[/color][quest=100].
+[color=q10][b][color=r3][ 1 ]:[/color] [/b]Horde:[/color][quest=101].
+[small][toggler id=p1 hidden][color=q0]Show All Class Quests:[/color][/toggler][/small]
+[div id="p1" hidden]
+[small][color=q2]Note:[/color] The two quests linked above are the [b]Hunter[/b] versions.[/small]
+[table]
+[tr]
+[td width="5px" align=right][icon name=side_alliance][color=c8]Alliance:[/color][/icon][/td]
+[td][url=/quest=102]Mage[/url] - [url=/quest=103]Paladin[/url] - [url=/quest=104]Rogue[/url] - [url=/quest=104]Warlock[/url][/td]
+[/tr]
+[tr]
+[td width="5px" align=right][icon name=side_horde][color=q10]Horde:[/color][/icon][/td]
+[td][url=/quest=105]Mage[/url] - [url=/quest=106]Shaman[/url][/td]
+[/tr]
+[/table]
+[/div]
+[h3 type=bar]Part 2: Belt[/h3]
+[h4]Quests:[/h4]
+[b][color=r3][ 1 ]:[/color][/b][quest=200].
+Mentions [quest=299] in the text, which is not a step.
+[b][color=r3][ 2 ]:[/color][/b] Four components.
+[ul]
+[li][quest=201]: [item=60] somewhere.[/li]
+[li][quest=202]: [item=61] elsewhere.[/li]
+[/ul]
+[color=q8][b][color=r3][ 3 ]:[/color][/b] Alliance:[/color][quest=203].
+[color=q10][b][color=r3][ 3 ]:[/color] [/b]Horde:[/color][quest=204].
+[h3 type=bar]Set Lists[/h3]
+[h4][icon name=class_shaman][/icon][color=shaman]Shaman[/color][/h4]
+[item=300] [item=301] [item=300]
+[h4][icon name=class_mage][/icon][color=mage]Mage[/color][/h4]
+[item=310]
+[h2 type=bar]Other[/h2]
+[h3 type=bar]Part 9[/h3]
+[h4]Quests:[/h4]
+[b][color=r3][ 1 ]:[/color][/b][quest=900].

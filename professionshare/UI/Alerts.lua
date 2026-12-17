@@ -437,6 +437,8 @@ local function buildOptionsPanel()
         Text["Off: your drops are not announced and you do not answer when a member's recipe drops."])
     dropShareCheck:SetPoint("TOPLEFT", 36, nextTop + 28)
     refreshers[#refreshers + 1] = function() dropShareCheck:SetEnabled(sharing()) end
+    addPrivacyCheck("qitems", Text["Share how many quest line items I hold"],
+        Text["Off by default. Your counts of the items the quest lines in the Quests tab ask for, in bags and bank."])
     addPrivacyCheck("diagnostics", Text["Send diagnostics to the addon developer"],
         Text["Which spells opened your profession windows. It helps the developer recognise professions; only the developer's client keeps it."])
 

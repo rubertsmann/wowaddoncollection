@@ -1,7 +1,7 @@
 -- The window's side flaps (Core/View/RecipeTable.lua SideTabLayout): tabs top to bottom, a wider gap before the
 -- actions, nothing overlaps, and every flap fits beside the window at its minimum height.
 
-local ALL_TABS = { "recipes", "orders", "mail", "available", "feedback", "debug" }
+local ALL_TABS = { "recipes", "orders", "mail", "available", "quests", "feedback", "debug" }
 local ACTIONS = { "options", "changelog" }
 
 local function checkNoOverlap(harness, layout, windowHeight)

@@ -78,3 +78,7 @@ Never run: two real members syncing over a full evening (the original soak test)
 * No AceComm / LibSerialize / ChatThrottleLib. Messages are chunked at 225 bytes with header `id|idx|total|`; sends are
   paced (now through LibGuildSync).
 * Sync is pull-based: HELLO carries my record revision; peers `WANT` my snapshot when theirs is older.
+
+**2.12.0 (2026-12-17, beta):** 173 pre-BiS quest lines (Quests flap, quest line popup, item right-click menu, quest
+item sharing off by default; protocol 3.4 additive, schema 11): offline suite green, the Quests tab and popup checked
+in game by the user; bag/bank scan with real items, the right-click menu and two-member sync still open (its verify.md).
