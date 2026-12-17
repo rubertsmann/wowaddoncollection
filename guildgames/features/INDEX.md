@@ -88,7 +88,7 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 143 | Player duels inside dungeons | verifying | - | - | [143-player-duels-inside-dungeons](143-player-duels-inside-dungeons/spec.md) |
 | 144 | Ability view without the spellbooks header | verifying | - | - | [144-ability-view-without-the-spellbooks-header](144-ability-view-without-the-spellbooks-header/spec.md) |
 | 145 | Survivor endless runs past nine minutes | verifying | - | - | [145-survivor-endless-runs-past-nine-minutes](145-survivor-endless-runs-past-nine-minutes/spec.md) |
-| 146 | Survivor Dash obstacles drawn in time | planned | - | - | [146-survivor-dash-obstacles-drawn-in-time](146-survivor-dash-obstacles-drawn-in-time/spec.md) |
+| 146 | Survivor Dash obstacles drawn in time | verifying | - | - | [146-survivor-dash-obstacles-drawn-in-time](146-survivor-dash-obstacles-drawn-in-time/spec.md) |
 | 147 | Challenge task text fits its row | verifying | - | - | [147-challenge-task-text-fits-its-row](147-challenge-task-text-fits-its-row/spec.md) |
 | 148 | Guild companions page text fits | verifying | - | - | [148-guild-companions-page-text-fits](148-guild-companions-page-text-fits/spec.md) |
 | 149 | Ten more weekly challenges | in-progress | - | - | [149-ten-more-weekly-challenges](149-ten-more-weekly-challenges/spec.md) |

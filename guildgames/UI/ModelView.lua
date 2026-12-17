@@ -795,6 +795,22 @@ function ModelView.PropSize(fileID, fit, yaw)
     return along, across, up
 end
 
+-- Whether this scene's first actor of a drawn `fileID` is drawn too (each actor loads its model on its own). `create`
+-- makes that actor (invisible, it starts loading) when there is none yet. Second result: an actor exists.
+---@param scene PropScene
+---@param fileID integer
+---@param create? boolean
+---@return boolean drawn
+---@return boolean exists
+function ModelView.SceneWarm(scene, fileID, create)
+    if not ModelView.propBoxes[fileID] then return false, false end
+    local actor = actorsOf(scene, fileID)[1]
+    if not actor and create then actor = newActor(scene, fileID) end
+    if not actor then return false, false end
+    if not actor.drawn and readBox(actor) then actor.drawn = true end
+    return actor.drawn == true, true
+end
+
 -- Starts a frame of props: every actor is free again.
 ---@param scene PropScene
 function ModelView.SceneBegin(scene)
@@ -878,6 +894,7 @@ function ModelView.NewScene(parent, options)
     function scene.Begin() return ModelView.SceneBegin(scene) end
     function scene.Finish() return ModelView.SceneFinish(scene) end
     function scene.Ready(fileID) return ModelView.SceneReady(scene, fileID) end
+    function scene.Warm(fileID, create) return ModelView.SceneWarm(scene, fileID, create) end
     function scene.Put(fileID, forward, right, up, fit, yaw, alpha)
         return ModelView.ScenePut(scene, fileID, forward, right, up, fit, yaw, alpha)
     end

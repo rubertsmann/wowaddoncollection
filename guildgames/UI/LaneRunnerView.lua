@@ -25,7 +25,10 @@ local CHASER_SIZE = 92
 local CHASER_DEPTH = -2.4             -- meters: between the camera and the runner
 local CHASER = { npc = 448, disp = 0 }   -- Hogger
 local OBSTACLE_FRAMES = 24
-local PROP_SCENES = 36                -- model pieces drawn at once (a train is several cars, a high barrier three parts)
+local PROP_SCENES = 64                -- model pieces drawn or loading at once (a train is several cars, a high barrier three parts)
+local PREFETCH_DEPTH = 40             -- meters beyond VISIBLE_DEPTH where pieces get their scene and load unseen (1 s at the top
+                                      -- speed against an oncoming train)
+local PREFETCH_PER_FRAME = 4          -- pieces ahead of view that may start loading their model in one frame
 local PROP_LOAD_SECONDS = 5           -- a model not drawn by then is passed over for the part's next file
 local COIN_FRAMES = 40
 local COIN_METERS = 0.7
@@ -388,11 +391,27 @@ local function releasePieces()
     pool.alive = {}
 end
 
--- Draws `obstacle` from its game models, one scene per piece; false (nothing drawn) while one of them is not drawn yet.
+-- dev counters of the current (or last) run, `/ggd lane stats`: obstacles seen as textures although their model files
+-- were drawn (`late`), the frames they spent so (`lateFrames`), pieces per frame that found no free scene (`poolEmpty`), the most
+-- scenes in use at once (`peak`), pieces that started loading ahead of view (`prefetched`)
+LaneRunnerView.stats = { late = 0, lateFrames = 0, poolEmpty = 0, peak = 0, prefetched = 0, scenes = PROP_SCENES }
+local lateSeen = {}       -- obstacle id -> true once counted in stats.late
+local prefetchBudget = 0  -- new loads ahead of view left this frame
+
+local function resetStats()
+    LaneRunnerView.stats = { late = 0, lateFrames = 0, poolEmpty = 0, peak = 0, prefetched = 0, scenes = PROP_SCENES }
+    lateSeen = {}
+end
+LaneRunnerView.ResetStats = resetStats
+
+-- Draws `obstacle` from its game models, one scene per piece, when every piece in view is drawn; otherwise the pieces
+-- keep their scenes and load invisibly and false says the caller draws the texture stand-in. Pieces in the prefetch
+-- band beyond view load the same way, at most PREFETCH_PER_FRAME new ones a frame.
 ---@param obstacle LaneRunnerObstacle
 ---@param distance number
----@return boolean
-local function drawProps(obstacle, distance)
+---@param visible boolean some of the obstacle is in view
+---@return boolean drawn
+local function drawProps(obstacle, distance, visible)
     local loader, parts = widgets.propLoader, PROPS[obstacle.kind]
     if not loader or not parts or LaneRunnerView.state.flat then return false end
     local files = {}
@@ -400,7 +419,9 @@ local function drawProps(obstacle, distance)
         files[index] = partFile(part)
         if not files[index] then return false end
     end
+    local stats = LaneRunnerView.stats
     local laneX, cameraX = LaneRunner.LaneX(obstacle.lane), LaneRunnerView.state.cameraX
+    local pieces, ready = {}, true
     for partIndex, part in ipairs(parts) do
         local file = files[partIndex]
         local yaw = partYaw(part, file) + (obstacle.moving and math.pi or 0)
@@ -413,25 +434,74 @@ local function drawProps(obstacle, distance)
         for index = 1, count do
             local depth = obstacle.z + step * (index - 0.5) - distance
             local nearEnd = depth - step / 2
-            if depth + step / 2 > -LaneRunner.CAMERA_BACK + LaneRunner.NEAR and nearEnd < LaneRunner.VISIBLE_DEPTH then
+            if depth + step / 2 > -LaneRunner.CAMERA_BACK + LaneRunner.NEAR and nearEnd < LaneRunner.VISIBLE_DEPTH + PREFETCH_DEPTH then
+                local inView = visible and nearEnd < LaneRunner.VISIBLE_DEPTH
                 local scene = pieceScene(obstacle.id .. ":" .. partIndex .. ":" .. index, nearEnd)
-                if scene then
-                    local forward, right, up = LaneRunner.CameraPoint(distance, depth, laneX + (part.x or 0), part.up or 0, cameraX)
-                    scene.Begin()
-                    scene.Put(file, forward, right, up, part.fit, yaw)
-                    scene.Finish()
-                    local trace = LaneRunnerView.trace
-                    if trace then
-                        local fitScale, along, across, high = addon.ModelView.FitProp(addon.ModelView.propBoxes[file], part.fit, yaw)
-                        trace[#trace + 1] = ("%s %s file %d level %d near %.1f | fwd %.2f right %.2f up %.2f | scale %.4f size %.2f x %.2f x %.2f yaw %.2f | fov %.3f lateral %d shift %.3f %.3f")
-                            :format(obstacle.kind, scene.key, file, scene.frame:GetFrameLevel(), nearEnd, forward, right, up,
-                                fitScale, along, across, high, yaw, scene.fieldOfView, scene.lateral, scene.shift[1], scene.shift[2])
+                if not scene then
+                    if inView then ready = false end
+                    if stats.poolEmpty == 0 then
+                        addon.AzeCaught.Journal("WARNING", "model.lanes", "no free scene for an obstacle piece",
+                            { scenes = PROP_SCENES, kind = obstacle.kind })
+                    end
+                    stats.poolEmpty = stats.poolEmpty + 1
+                else
+                    local drawn, exists = scene.Warm(file, false)
+                    if not exists and (inView or prefetchBudget > 0) then
+                        if not inView then prefetchBudget = prefetchBudget - 1; stats.prefetched = stats.prefetched + 1 end
+                        drawn, exists = scene.Warm(file, true)
+                    end
+                    if not drawn and inView then ready = false end
+                    if exists then
+                        pieces[#pieces + 1] = { scene = scene, file = file, depth = depth, nearEnd = nearEnd, part = part, yaw = yaw,
+                            inView = inView }
                     end
                 end
             end
         end
     end
-    return true
+    local show = ready and visible
+    for _, piece in ipairs(pieces) do
+        local scene, part = piece.scene, piece.part
+        local forward, right, up = LaneRunner.CameraPoint(distance, piece.depth, laneX + (part.x or 0), part.up or 0, cameraX)
+        scene.Begin()
+        scene.Put(piece.file, forward, right, up, part.fit, piece.yaw, (show and piece.inView) and 1 or 0)
+        scene.Finish()
+        local trace = LaneRunnerView.trace
+        if trace and show and piece.inView then
+            local fitScale, along, across, high = addon.ModelView.FitProp(addon.ModelView.propBoxes[piece.file], part.fit, piece.yaw)
+            trace[#trace + 1] = ("%s %s file %d level %d near %.1f | fwd %.2f right %.2f up %.2f | scale %.4f size %.2f x %.2f x %.2f yaw %.2f | fov %.3f lateral %d shift %.3f %.3f")
+                :format(obstacle.kind, scene.key, piece.file, scene.frame:GetFrameLevel(), piece.nearEnd, forward, right, up,
+                    fitScale, along, across, high, piece.yaw, scene.fieldOfView, scene.lateral, scene.shift[1], scene.shift[2])
+        end
+    end
+    if visible and not show then
+        stats.lateFrames = stats.lateFrames + 1
+        if not lateSeen[obstacle.id] then lateSeen[obstacle.id] = true; stats.late = stats.late + 1 end
+    end
+    return show
+end
+
+-- Gives free scenes an invisible actor of every obstacle model the loader has drawn, with what is left of this frame's
+-- load budget, so a scene handed to a piece (at a run's start too) already holds its model.
+local function warmPool()
+    local pool = widgets.propScenes
+    if not pool or prefetchBudget <= 0 then return end
+    for _, scene in ipairs(pool.free) do
+        for _, parts in pairs(PROPS) do
+            for _, part in ipairs(parts) do
+                for _, file in ipairs(part.files or { part.file }) do
+                    if addon.ModelView.propBoxes[file] then
+                        local _, exists = scene.Warm(file, false)
+                        if not exists then
+                            scene.Warm(file, true)
+                            prefetchBudget = prefetchBudget - 1
+                            if prefetchBudget <= 0 then return end
+                        end
+                    end
+                end
+            end
+        end
+    end
 end
 
 ---@param run table|nil
@@ -442,10 +512,11 @@ local function drawObstacles(run, distance)
     for _, slot in ipairs(widgets.obstacleSlots) do
         if slot.id then used[slot.id] = slot else free[#free + 1] = slot end
     end
+    prefetchBudget = PREFETCH_PER_FRAME
     local alive = {}
     for _, obstacle in ipairs(run and run.course.obstacles or {}) do
         local near, far = visibleSpan(distance, obstacle)
-        if near and drawProps(obstacle, distance) then
+        if near and drawProps(obstacle, distance, true) then
             local slot = used[obstacle.id]
             if slot then hideSlot(slot); used[obstacle.id] = nil end
         elseif near then
@@ -467,10 +538,18 @@ local function drawObstacles(run, distance)
                     drawBarrier(slot, distance, obstacle, near)
                 end
             end
+        elseif obstacle.z - distance < LaneRunner.VISIBLE_DEPTH + PREFETCH_DEPTH and obstacle.z + obstacle.length - distance > 0 then
+            drawProps(obstacle, distance, false)
         end
     end
     for id, slot in pairs(used) do if not alive[id] then hideSlot(slot) end end
-    if widgets.propScenes then releasePieces() end
+    if widgets.propScenes then
+        local pool = widgets.propScenes
+        local inUse = PROP_SCENES - #pool.free
+        if inUse > LaneRunnerView.stats.peak then LaneRunnerView.stats.peak = inUse end
+        releasePieces()
+        warmPool()
+    end
 end
 
 -- A coin's frame level: by its depth, but a coin on a train's roof lies above that train (the train is ordered by its
@@ -666,6 +745,9 @@ local function finish(run)
     showResult(result, run)
     addon.Log.Debug("games.lanes", "a run ended", { meters = result.meters, best = result.best, net = result.net,
         reason = run.endReason, coins = run.coins })
+    local stats = LaneRunnerView.stats
+    addon.AzeCaught.Journal("DEBUG", "model.lanes", "a run's obstacle models", { late = stats.late, lateFrames = stats.lateFrames,
+        poolEmpty = stats.poolEmpty, peak = stats.peak, scenes = stats.scenes, prefetched = stats.prefetched, meters = result.meters })
     addon.GamesTab.SetBusy(false)
     addon.Events.Fire("GAMES_CHANGED"); addon.Events.Fire("CAUGHT_CHANGED")
     LaneRunnerView.Refresh()
@@ -694,6 +776,7 @@ function LaneRunnerView.Start()
     end
     if betting then addon.UIHelpers.Settings().lastDashStakeCopper = stake end
     state.run, state.cameraX = run, 0
+    resetStats()
     widgets.resultText:SetText(""); widgets.hintText:Hide()
     for _, slot in ipairs(widgets.obstacleSlots) do hideSlot(slot) end
     setKeyboard(true)

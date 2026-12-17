@@ -787,6 +787,87 @@ return {
         end)
     end,
 
+    ["games ui: Survivor Dash loads obstacle models ahead of view; an undrawn piece is never shown"] = function(harness)
+        withSetup(harness, nil, function(addon, world)
+            local View, LaneRunner = addon.LaneRunnerView, addon.LaneRunner
+            local frame, actors = 0, {}
+            world.loadFrames = 3
+            -- a ModelScene whose actors are drawn `world.loadFrames` frames after they were made (the tram car's box as the client
+            -- reports it: 3.4 m long once fitted)
+            local savedCreate = _G.CreateFrame
+            _G.CreateFrame = function(kind, ...)
+                local widget = savedCreate(kind, ...)
+                if kind ~= "ModelScene" then return widget end
+                function widget:CreateActor()
+                    local actor = { alpha = 1, made = frame }
+                    function actor:GetActiveBoundingBox()
+                        if frame - self.made < world.loadFrames then return nil end
+                        return { x = -9.18, y = -5.68, z = -16.88 }, { x = 9.18, y = 5.68, z = 0.51 }
+                    end
+                    function actor:SetAlpha(value) self.alpha = value end
+                    actors[#actors + 1] = actor
+                    return actor
+                end
+                return widget
+            end
+            addon.Api.Clock = function() return frame / 60 end
+            local ok, problem = pcall(function()
+                View.Build(newWidget(world, "Frame"))
+                _G.CreateFrame = savedCreate
+                harness.truthy(View.widgets.propLoader and View.widgets.propScenes, "the prop scenes were built")
+                for _ = 1, 10 do frame = frame + 1; View.PreloadProps() end
+                -- the idle track warms the free scenes, a few loads a frame
+                for _ = 1, 120 do frame = frame + 1; View.Update(1 / 60) end
+                local warmed = 0
+                for _, scene in ipairs(View.widgets.propScenes.free) do
+                    if scene.Warm(197751, false) then warmed = warmed + 1 end
+                end
+                harness.equal(warmed, #View.widgets.propScenes.free, "every free scene holds a drawn train car")
+                local speed = LaneRunner.MAXIMUM_SPEED
+                LaneRunner.Step = function(stepped, seconds)
+                    stepped.distance = stepped.distance + speed * seconds
+                    LaneRunner.Extend(stepped.course, stepped.distance + LaneRunner.LOOKAHEAD)
+                end
+                -- the start, the staked distances and the densest course (shortest gaps), each at the top speed
+                for _, stretch in ipairs({ { seed = 7, from = 0 }, { seed = 4, from = 3000 }, { seed = 1, from = 12000 } }) do
+                    local run = LaneRunner.New(stretch.seed)
+                    run.distance = stretch.from
+                    LaneRunner.Extend(run.course, run.distance + LaneRunner.LOOKAHEAD)
+                    View.state.run = run
+                    View.ResetStats()
+                    local shownUndrawn, ahead = 0, 0
+                    for _ = 1, 60 * 40 do
+                        frame = frame + 1
+                        View.Update(1 / 60)
+                        for _, obstacle in ipairs(run.course.obstacles) do
+                            if obstacle.z - run.distance > LaneRunner.VISIBLE_DEPTH + 1
+                                and View.widgets.propScenes.byKey[obstacle.id .. ":1:1"] then ahead = ahead + 1 end
+                        end
+                        for _, actor in ipairs(actors) do
+                            if actor.alpha > 0 and actor.placed and frame - actor.made < world.loadFrames then shownUndrawn = shownUndrawn + 1 end
+                        end
+                    end
+                    local stats, label = View.stats, "from " .. stretch.from .. " m: "
+                    harness.equal(shownUndrawn, 0, label .. "no piece is shown before its model is drawn")
+                    harness.truthy(ahead > 0, label .. "pieces beyond view hold a scene before they come into view")
+                    harness.equal(stats.poolEmpty, 0, label .. ("the pool never ran dry (peak %d of %d)"):format(stats.peak, stats.scenes))
+                    harness.equal(stats.late, 0, label .. ("no obstacle came into view before its models (late %d, %d frames)")
+                        :format(stats.late, stats.lateFrames))
+                    world.peak = math.max(world.peak or 0, stats.peak)
+                    View.state.run = nil
+                    View.Update(1 / 60)
+                end
+                local stats = View.stats
+                -- the run ended: every piece's scene is free again
+                harness.equal(#View.widgets.propScenes.free, stats.scenes, "all scenes are free after the run")
+            end)
+            _G.CreateFrame = savedCreate
+            View.state.run = nil
+            if not ok then error(problem, 0) end
+            print(("    lane prefetch: peak %d scenes"):format(world.peak or -1))
+        end)
+    end,
+
     ["games ui: the Challenges game shows this week's run ranking in the sidebar, without day/week buttons"] = function(harness)
         withSetup(harness, nil, function(addon, world)
             local GamesTab = addon.GamesTab

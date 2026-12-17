@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Survivor Dash: obstacles load before they come into view, so none pops in late or misses a part; one whose
+  model is not ready yet shows its flat stand-in instead of an empty spot.
 - Survivor: every run is endless and pays by the time survived: x1.05 at 1:00 rising linearly to x1.5 at 10:00 (in
   whole percent steps), then the run goes on for the guild board. The fixed bets (1:00 to 3:00) are gone; cash out at
   any time from 1:00. A 3:00 run now pays x1.15 instead of the old 3:00 bet's x1.4, a 10:00 run x1.5 instead of x1.3.

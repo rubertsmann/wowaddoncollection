@@ -719,12 +719,17 @@ if addon.IS_DEVELOPMENT_BUILD then
     -- /ggd lane props       candidate game models for Survivor Dash's obstacles (L7)
     -- /ggd lane flat        Survivor Dash draws its obstacles from textures (again), to compare
     -- /ggd lane scenes      hand-made Survivor Dash scenes, models and flat, a screenshot each (L8); again: stop
+    -- /ggd lane stats       the obstacle model counters of the current or last run (late models, scene pool)
     addon.SlashCommands.lane = function(arguments)
         local word = tostring(arguments or ""):match("^%s*(%S*)")
         if word == "props" then
             addon.Log.Protected("devProbe.lane", "the lane props probe failed", DevProbe.LanePropsProbe)
         elseif word == "scenes" then
             addon.Log.Protected("devProbe.lane", "the lane scenes failed", DevProbe.LaneScenes)
+        elseif word == "stats" then
+            local stats = addon.LaneRunnerView.stats
+            addon.Print(("lane stats: late %d obstacles (%d frames), pool empty %d, peak %d of %d scenes, prefetched %d")
+                :format(stats.late, stats.lateFrames, stats.poolEmpty, stats.peak, stats.scenes, stats.prefetched))
         elseif word == "flat" then
             local state = addon.LaneRunnerView.state
             state.flat = not state.flat
