@@ -100,3 +100,11 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Evidence: `luajit tests/run.lua` -> 711 passed, 0 failed
 - Next: the probe run (`/ggd ch probe on`, P1-P5) and the in-game checks of 162-172; drop any entry whose probe fails;
   then T12 (one `from` for all, rotation lists, simulator shots, CHANGELOG) at release
+
+## 2026-12-17 22:31 | BLOCKED | probe run and in-game checks of 162-172 handed to the user
+- Did: deployed (GuildGames-Dev: 121 files, 0 written, 0 removed; the copy was already current); no probe lines
+  from `/ggd ch probe on` on disk yet (db.challengeProbe only holds an older jumps/kills probe)
+- Result: waiting on the user's run: `/ggd ch probe on`, P1-P5, then the checklists of 162-172 with `/ggd ch add <id>`
+- Evidence: SavedVariables GuildGames-Dev.lua, challengeProbe has only the jumps/kills keys
+- Next: read db.challengeProbe after a logout/reload, write P1-P5 into docs/api-findings.md and verify.md R3; drop or
+  adjust any entry whose probe fails (DEVIATION); then the 162-172 verify rows
