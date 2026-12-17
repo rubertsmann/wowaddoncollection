@@ -1,0 +1,27 @@
+Survivor board bests from the local SavedVariables (GuildGames.lua, written 2026-12-16 09:48), own and synced guild records.
+Period keys: D<days since 1970> = UTC day, YYYY-Www = ISO week. Player names removed.
+
+   52.0 s  0:52  D20792
+   52.0 s  0:52  2026-W49
+   70.0 s  1:10  D20793
+   75.0 s  1:15  D20801
+   92.0 s  1:32  D20800
+   97.0 s  1:37  D20798
+  136.0 s  2:16  D20795
+  180.0 s  3:00  D20792
+  180.0 s  3:00  2026-W49
+  375.0 s  6:15  D20797
+  375.0 s  6:15  2026-W50
+  376.0 s  6:16  D20792
+  450.0 s  7:30  D20791
+  450.0 s  7:30  2026-W49
+  506.0 s  8:26  D20797
+  553.0 s  9:13  D20802
+  581.0 s  9:41  D20802
+  581.0 s  9:41  2026-W51
+  698.0 s  11:38  2026-W50
+  698.0 s  11:38  D20796
+  732.0 s  12:12  2026-W51
+  732.0 s  12:12  D20801
+
+Own journal: 2026-12-15 survivor run ended :: result=lost time=581.4 (endless, stake 5g)

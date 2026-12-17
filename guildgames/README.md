@@ -16,7 +16,8 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   others are greyed out; a click anywhere else closes them. The heart at the top right pulses on a gain and turns dark below 0. The icon at
   the top left switches to the full window and back, at the same screen spot. Hover anything for the details. Options
   > AddOns > GuildGames AZEcaught set the start view (minimal or full), the opacity (20-100%, full while hovered), the
-  size (50-200%), a position lock, hiding in combat (on by default) and the layout for several active companions:
+  size (50-200%), a position lock, hiding in combat (on by default), **always open** (off by default: on, closing
+  the full window by Escape or its x brings the minimal view back; only `/gg` and the minimap button hide it) and the layout for several active companions:
   **carousel** (one circle, arrows in its bottom corners with a red badge when another companion needs care; the default)
   or **one circle each** (every circle moved on its own and keeps its spot). The view stays open across reloads, and so does the full window: open before a loading screen, /reload or logout, it opens again once the world has loaded. Every few
   minutes an awake companion does something on its own: a roar, a dance, a wave, a swing, whatever its model can do.
@@ -25,22 +26,32 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
 - **Slot machine:** 3 reels x 3 rows with 5 paylines (the rows and both diagonals). Three equal symbols on a line pay
   3x to 75x the stake, and lines add up (about 94% return). Press **Spin** or click the lever's knob. Hover the
   machine to see the paytable. The guild board counts the highest multiplier you hit on one spin.
-- **Survivor:** a tower in the middle of the arena fights monsters that walk in from the edges. Bet a stake on how
-  long it survives: your stake comes back with a small bonus, 1:00 x1.05, 1:30 x1.1, 2:00 x1.2, 3:00 x1.4. The tower starts with a fire bolt. Every level-up pauses
-  the run and offers three items to pick from: 13 weapons and 12 passives. Offence: might, haste, volley (+1 projectile),
-  penetration (+1 pierce), reach (+15% area). Defence: armor, vitality, regeneration, thorns (damage to monsters touching
-  the tower), deflect (turns damage away and hits the attacker with 3x of it), barrier (a shield that refills after 3 s)
-  and leech (kills heal).
-  Weapons: fire bolt, cleave (melee), frost nova, and the ranged arcane missiles (homing), shadow bolt (piercing),
-  multi-shot (arrow fan), chain lightning, fireball (explodes), ice lance (pierces and slows), smite and starfall
-  (strike from above), throwing knives (spiral) and throwing axe (flies out and comes back). The tower holds at most
-  6 weapons. Reach the time and you win; if the tower falls first, you lose the stake. **Give up**
-  ends the run as a loss. The stake is booked when the run starts, so a /reload or logout mid-run counts as a loss.
+- **Survivor:** a tower in the middle of the arena fights monsters that walk in from the edges. Every run is endless and
+  pays by the time survived: nothing before 1:00, then x1.05 at 1:00 rising linearly (+5% a minute, in whole percent
+  steps) to x1.5 at 10:00, where the payout stops rising. The run goes on after 10:00 for the guild board. **Cash out**
+  (the Give up button once 1:00 is reached) takes the percent reached at any time; if the tower falls, the percent
+  reached is still paid; before 1:00 the stake is lost. The timer shows the live percent (grey until 1:00, then gold).
+  The stake and the percent reached are kept in the saved data, so a /reload or logout mid-run pays what was reached.
   Closing the window pauses the run.
-  **Endless** mode has no end time: 1:00 pays x1.05 and every further minute 5% more, up to x1.3 at 6:00, and
-  **Cash out** takes it at any time. If the tower falls, the last minute reached is still paid; before 1:00 the stake is lost.
-  From 4:00 the monsters grow much stronger every minute (x2.5); from 6:00, where the payout stops rising, only x1.25 a
-  minute, so long runs still tell players apart on the guild board, and every run still ends.
+  The tower starts with a fire bolt. Every level-up pauses the run and offers three abilities in three groups, at most
+  five of each (a card shows its group as a coloured corner and, for a new ability, the slots it fills, e.g. 3/5):
+  - **Attacks** (13): fire bolt, cleave (melee), frost nova, and the ranged arcane missiles (homing), shadow bolt
+    (piercing), multi-shot (arrow fan), chain lightning, fireball (explodes), ice lance (pierces and slows), smite and
+    starfall (strike from above), throwing knives (spiral) and throwing axe (flies out and comes back).
+  - **Upgrades** (11) make owned abilities better and are offered only while the tower owns something they upgrade:
+    might (+20% damage), haste, volley (+1 projectile), penetration (+1 pierce), reach (+15% area), venom spikes
+    (thorns and deflect poison attackers), bramble ring (thorns reach monsters before they touch), siphon (thorns,
+    deflect and venom damage heals), bulwark (a bigger barrier that refills sooner and faster), retribution (a
+    breaking barrier explodes) and overgrowth (healing at full health becomes a green shield).
+  - **Passive effects** (11) act on their own: armor, vitality, regeneration, thorns (damage to monsters touching the
+    tower), deflect (turns damage away and hits the attacker with 3x of it), barrier (a shield that refills after 3 s),
+    leech (kills heal), revenge (every 30 damage taken strikes back around the tower), last stand (below 40% health:
+    less damage, more healing), frost aura (monsters near the tower are slower) and undying (once per run the tower
+    rises again).
+  When nothing can level any more, the card is a plain heal (+25 health).
+  From 4:00 the monsters grow much stronger every minute (x2.5); from 6:00 only x1.05 a minute, so long runs still tell
+  players apart on the guild board, and every run still ends (the best builds last about 13 minutes). At most 120
+  monsters are alive at once, and every one of them is drawn; more wait at the edge until a place frees up.
   With a companion, your companion stands in the tower's place and attacks whenever a weapon fires. The guild board
   counts the longest time your tower survived (the game has no waves).
 - **Companion Dash:** your companion runs through a scrolling landscape; the monsters you have found or caught come at
@@ -83,21 +94,31 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
       critical, an owned item that fills it is used on it (a chat line says so), so no streak breaks and no heart is lost.
       **Heart Medallion** (200 AzeCoin, at most 2 bought per UTC day; rewarded ones don't count): Use gives the shown
       companion 1 heart (also asleep; it counts for the TLevel like a heart from care).
+      **Campfire Kit** (100 AzeCoin): Use rests the party anywhere like at an inn (wounds healed, fainted ones up, all
+      needs full); refused during a duel or when the party is already rested. Never used on its own.
       A click on a companion's heart (the AZEcaught panel or the pet view) opens its **heart history**: the last 50
       changes with time, reason (fed, watered, petted, neglect, Heart Medallion ...), +/- and the hearts after it;
       neglect losses in a row share one line ("x3"). Kept per companion, never sent to the guild.
     - **Trinkets** (owned once, one trinket slot in the Inventory beside the charm slot: Put on / Take off): **Sleeping
       Bed** (700 AzeCoin: an active companion whose energy turns critical goes to sleep on its own, without hearts; never
-      during a training or a duel; a companion you wake stays awake until its energy was out of critical once).
+      during a training or a duel; a companion you wake stays awake until its energy was out of critical once),
+      **Field Surgeon's Satchel** (700: wounds of the party heal at 50% per hour instead of 25%) and **Heart Locket**
+      (900: the first heart each companion would lose to neglect per UTC day is kept; the heart history shows it with 0).
     - **Arena**: **War Paint** (63 AzeCoin: attack +10% for 3 fights), **Bark Skin** (63: health +10% for 3 fights), **Swift
       Tonic** (25: speed +25% for one fight). A fight is used when your fighter is sent (a request or an accept); the
       buff icons show next to the fighter for everyone.
     - **Duel items** (used from the Items menu of a companion duel, at most 3 per fight, each uses your turn):
-      **Healing Draught** (20 AzeCoin: heals the active companion by 35% of its health; not at full health) and
+      **Healing Draught** (20 AzeCoin: heals the active companion by 35% of its health; not at full health),
+      **Greater Healing Draught** (50: the same with 65%, for long boss duels),
       **Smelling Salts** (40: a fainted companion of your team gets up with 25% and waits on the bench; you pick it
-      from round portraits). An item is only used up when the duel took it. Both also work outside a duel, from the
-      **Items** tab of the Abilities view (next to the spellbooks): a click heals the companion shown by 35% or gets a
-      fainted one up with 25%; a greyed icon says why not (none owned, full health, not fainted, a duel runs). The same tab also
+      from round portraits), **Phoenix Feather** (90: the same with 60%), **Rallying Horn** (30: attack +2 stages),
+      **Stoneskin Flask** (30: defense +2 stages), **Throwing Caltrops** (25: a physical power-40 hit that never misses),
+      **Purifying Salts** (25: removes burn, poison, bleed, decay, silence and taunt and undoes lowered stats) and
+      **Mirror Shard** (80: your companion uses the opponent's last move with its own strength; not a move that charges
+      first, not twice in a row). An item is only used up when the duel took it. The draughts, the salts and the feather
+      also work outside a duel, from the
+      **Items** tab of the Abilities view (next to the spellbooks): a click heals the companion shown by 35% / 65% or gets a
+      fainted one up with 25% / 60%; a greyed icon says why not (none owned, full health, not fainted, a duel runs). The same tab also
       uses the care items and the Heart Medallion on the companion shown.
     - **Games**: **Dash Shield** (3 AzeCoin: the next Companion Dash run survives one hit) and **Head Start** (1: the next run
       starts at 200 m; those 200 m do not count on the guild board), armed with the two buttons beside the Start button; **Survivor Bomb**
@@ -134,7 +155,8 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
     trains that stat.
   - Food and water cost 1 AzeCoin each from the pool; petting and sleep are free. Care in time earns hearts (red heart counter) and a care streak (at most +1 per hour);
     a critical need costs a heart every 10 minutes, into the negatives. Two hours without food or water and it dies.
-  - **Guild** view: everyone's companion, ranked by its **TLevel** (training level = NPC level + rarity + hearts). The highest
+  - **Guild** view: everyone's companion, ranked by its **TLevel** (training level = NPC level + rarity + hearts; each row
+    shows it and the hearts as icons with numbers, large ones short as "1.2k"). The highest
     TLevel of the day and of the week is the sixth guild board (see Guild boards). The minimap button shows a badge when a need is due; `/gg notify off` turns reminders off.
   - **Arena:** every fight is **3 against 3**. Request a fight on the **Fights** page: pick a guild member in the
     dropdown (members on another version, with fewer than 3 companions, in a fight or offline are greyed out; hover
@@ -154,16 +176,20 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
     and Fights pages. A decided fight shows "watch!": its result, the pot and the bets are paid only after you watched
     the replay in the Arena view (`/gg arena`), or on their own an hour after the fight.
 - **Companion duels:** target a guild member near you and click the crossed swords next to their name (both need
-  the same GuildGames version, and both need a companion; not in a dungeon or in combat). They get a prompt (Accept /
+  the same GuildGames version, and both need a companion; not in combat, not in a raid, battleground or arena). In a
+  5-player dungeon the distance does not matter: anyone in the dungeon can be invited. They get a prompt (Accept /
   Decline, 30 s). Each side's whole party fights, in party order, with no pick step (the other side's team stays
   hidden, only how many there are). The fight has its own window: the opponent's companion top right, yours from
   behind bottom left, each with health, team dots and an icon row (block, attack and defense stages). On your turn
   (60 s, the ring turns red in the last 10 s): **Fight** opens your companion's four moves (first Attack, Block,
   Defense Up, Attack Up; a greyed one says why in its tooltip), **Switch** sends in another companion, **Items** uses a battle item (at most 3 per fight,
   each uses your turn), **Give up** asks first. Every move plays with poses, particles and floating numbers. A fainted companion is replaced from the switch
-  list. The end shows Victory, Defeat, Draw or Duel cancelled for 5 s. Duels cost nothing and change no stats; combat,
-  leaving or running out of time ends them. Options > AddOns > GuildGames AZEcaught > Companion duels: invites on/off,
-  battle effects full or reduced.
+  list. The end shows Victory, Defeat, Draw or Duel cancelled for 5 s. Duels cost nothing and change no stats; leaving
+  or running out of time ends them. Combat pauses them by default: while either player fights, the timers stand, a
+  Paused box names who is in combat, and the duel goes on when both are out of it (5 minutes paused in total end it
+  without a winner). The inviter's choice counts for both (a pause icon on the invite); against NPCs your own does.
+  Options > AddOns > GuildGames AZEcaught > Companion duels: invites on/off, battle effects full or reduced, in combat
+  pause or end the duel.
 - **Duel level ("DLvl"):** every fight context (duel plate, NPC duel icon, team picker, Abilities tab, roster row,
   a creature's info panel) shows one level for a fighter's strength: the level of an untrained normal creature with
   the same attack and defense, so rarity, training, arena level, hearts and buffs are all in it. Rarity adds only a
@@ -175,7 +201,8 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   time (arrows through your roster) with its type, weakness and resistance, its 4 move cards and your spellbooks.
   Click a card to replace that move: choose a spellbook, compare old and new (green and red arrows), **Learn**; the
   old move and the book are gone for good. Some creature types learn abilities others cannot. Books come from weekly
-  tasks (below) and the Shop's **Spellbooks** section, and are not giftable; no teaching during a duel.
+  tasks (below), the Shop's **Spellbooks** section and the **Mystery Tome** (200 AzeCoin in the Shop's item list: Use
+  turns it into a random book, 75% common, 20% rare, 5% epic), and are not giftable; no teaching during a duel.
 - **NPC duels:** target an NPC you cannot attack and click the crossed swords right of its nameplate (or the target
   frame), like for a guild member; greyed with a badge when too far away (about 28 yards) or in combat. Turn the icon
   off in Options > AddOns > GuildGames AZEcaught > Companion duels or with `/gg caught duelicon on|off`. Its team is the same every time and for everyone (seeded by the NPC, its zone and level). The first win
@@ -207,7 +234,8 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   them or onto the ring to store them. Dropping on the gate in the ring's centre, or right-click > **Release**, lets a
   companion go for good (it asks first). Moves are free. Boxed companions are frozen: no needs, no wounds, no training
   (a training stops when its companion goes into the box). Not during a duel or in combat; it closes with the dialog.
-  On the road, a Healing Draught or Smelling Salts from the Abilities view's Items tab helps one companion.
+  On the road, a (Greater) Healing Draught, Smelling Salts or a Phoenix Feather from the Abilities view's Items tab helps
+  one companion; a Campfire Kit rests the whole party.
 - **Creature library:** NPC teams come from a creature library shipped with the addon, built from real player data.
   When the addon's maintainer asks, your client sends the creatures you have met (npc id, level, look, creature type,
   sex, names; nothing about you or your characters) after a short pause and says so in chat. Turn it off in the options
@@ -238,17 +266,21 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   clock shows when); a row with a warning sign is a book none of your companions can learn yet.
 - **Challenges (world events):** every week (Monday 00:00 UTC) brings 4 tasks out in the world and one timed run, the
   same for every member. Tasks count kills of enemies that fought you (some only beasts, undead, spiders or scorpids,
-  elites, rares), NPCs you talk to (each once a week) and yards walked on foot; they count **only while you are not in
-  a group**. A goal task pays its reward once when you reach the target (up to 60 AzeCoin) and keeps counting:
+  dragonkin, giants and elementals, elites, rares, enemies 3+ levels above you, level 1 enemies, any enemy while your health is below 25%), NPCs you talk to,
+  dance with (a plain `/dance` on a targeted NPC) or beat in a companion duel (each NPC once a week), yards walked on
+  foot (in total, or 100 yards in each of several zones), yards swum and fishing catches; they count **only while you are not in a group**. A goal task pays its reward once when you reach the target (up to 60 AzeCoin) and keeps counting:
   after the week the top 3 of everyone who reached the target get 90 / 60 / 40 on top. Some goal tasks also pay a
   duel spellbook (its icon on the task row; the same book for everyone that week). From 2026-12-16 (00:00 UTC) a fifth,
   special task joins every week: **Kiss 15 NPCs** (target an NPC and type a plain `/kiss`; each NPC counts once a
   week, a kiss with a name after it does not) pays **25 Heart Medallions** instead of AzeCoin. Best-of tasks (highest
-  multikill, longest walk) pay the week's top 3 (90 / 60 / 40). The **active challenge** is a 5-minute run you start once a week from the
-  Challenges panel ("3, 2, 1, Go!"); joining a group ends it, a /reload does not; the week's top 3 scores win
+  multikill, longest walk, longest kill streak: kills in a row without dying or joining a group) pay the week's top 3 (90 / 60 / 40). The **active challenge** is a 5-minute run you start once a week from the
+  Challenges panel (its button counts "3, 2, 1", then reads Running, Done after the run, or Solo only while grouped
+  with the reason in its tooltip; for example the most kills, NPCs talked to, yards on foot, or **Bunny hop**: jumps,
+  each after 3 yards on foot since the last counted one); joining a group ends it, a /reload does not; the week's top 3 scores win
   225 / 150 / 90. The best-of task **Perfect circle** has its own Start on its row: after "3, 2, 1, Go!" the spot
   you stand on is the centre; walk out at least 25 yards (the display turns green), then walk a loop around it on foot
-  while the display shows your radius, how far off you are and the loop so far. Stop (or 60 seconds) ends the attempt;
+  while the display shows your radius, how far off you are and the loop so far. Stop (on the banner or the row's
+  button, which counts down and then reads Stop) or 60 seconds end the attempt;
   one full loop is needed, the roundest circle of the week wins (a tie goes to the bigger circle), and you can try as
   often as you like. A mount, a group, a loading screen or a zone change aborts it. Click a task (or the run card) to see every member's progress. Completions show a banner with a
   sound; if you turn it on, yours also post one line to guild chat (out of combat; off by default). All three are on
@@ -316,8 +348,8 @@ send budget for every addon that embeds it, the guild-only gate, record pulls wi
   on both sides of the selected open fight), `latebet` (a fake bet after the selected fight's fight time),
   `members` (a fake member that can be challenged and answers like the dummy, plus one for every greyed reason), `expire` / `reveal` (fake fights past their time
   to live / past the one hour reveal), `clear` (all of it gone).
-- Dev only, Challenges: `/ggd ch special [now]` (the special tasks; `now` starts them this session), `/ggd ch add <taskID>`
-  (a weekly task into this week), `/ggd ch emote on|off` (prints every emote the kiss tracking sees), `/ggd ch state` (week, tasks, run, paid marks, record in sync, what the client reads),
+- Dev only, Challenges: `/ggd ch special [now]` (the special tasks; `now` starts them this session), `/ggd ch add <taskID>|<runID>`
+  (a weekly task into this week, or a run as this week's run, its used run cleared), `/ggd ch emote on|off` (prints every emote the kiss and dance tracking sees), `/ggd ch state` (week, tasks, run, paid marks, record in sync, what the client reads),
   `week [YYYY-Www|+n]` (a week's set, shown only), `reset week|run` (dev database only), `run short <s>` (runs last
   10-300 s this session), `circle` (the perfect circle replaces this week's last task, dev database only),
   `peer <taskID>|run` (a simulated member completes: banner test), `pay` (payout now),

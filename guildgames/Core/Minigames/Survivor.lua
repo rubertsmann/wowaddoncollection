@@ -4,28 +4,22 @@ local addonName, addon = ...
 -- draws a run and forwards the item choices.
 --
 -- A tower stands in the middle of the arena. Monsters walk in from the edges and hurt the tower while they touch it. The
--- tower fights on its own with its weapons: it starts with a bolt (projectile at the nearest monster); more weapons
--- (cleave, frost nova, chain lightning, ...) and passives come from level-ups. Kills give experience; every level offers
--- up to 3 items (a new weapon, a weapon level, or a passive) and the run pauses until one is picked.
+-- tower fights on its own with its attacks: it starts with a bolt (projectile at the nearest monster); more abilities
+-- come from level-ups. Kills give experience; every level offers up to 3 abilities (new ones or a level of an owned one)
+-- and the run pauses until one is picked. Abilities come in three groups of at most five each (Survivor.MAXIMUM):
+-- attacks (deal damage on their own cooldown), upgrades (make owned abilities better; offered only while the tower owns
+-- something they upgrade, `requires`) and passive effects (act on their own all the time).
 --
--- Betting: the stake goes on a survival time (Survivor.TARGETS). Survive until then and the payout is pct % of the stake
--- (stake included: 105 pays the stake back plus 5%, at least 1c more);
--- fall earlier (or give up, or leave the game mid-run) and the stake is lost. A run is a game of skill (the item picks),
--- so it cannot be decided before it is played like the coin flip: instead the stake is marked PENDING in the saved data
--- when the run starts. A /reload or logout mid-run then still books the loss (Survivor.ResolvePending, at login).
---
--- Endless mode (Survivor.ENDLESS): no fixed end. The first full minute pays 105%, every further minute 5% more, capped
--- at ENDLESS_MAXIMUM_PERCENT. The run ends when the tower falls or the player cashes out (the Give up
--- button); either way the last minute reached is paid, and before 1:00 the stake is lost. The reached percent is kept
--- in the pending mark (pct), so a /reload mid-run pays what was already reached, no more.
+-- Betting: every run is endless. The payout rises with the time survived (Survivor.PercentAt): nothing before 1:00, then
+-- 105% of the stake (stake included, at least 1 AzeCoin more), rising linearly by PAYOUT_STEP percent per minute in
+-- whole percent steps up to MAXIMUM_PERCENT at MAXIMUM_SECONDS. The run goes on after that (the guild board counts the
+-- seconds) until the tower falls or the player cashes out (the Give up button); either way the percent reached is paid.
+-- A run is a game of skill (the item picks), so it cannot be decided before it is played like the coin flip: instead
+-- the stake is marked PENDING in the saved data when the run starts, and the reached percent is kept in that mark (pct).
+-- A /reload or logout mid-run then books what was reached, no more (Survivor.ResolvePending, at login).
 --
 -- Stake 0 is free play: the run is played, nothing is marked pending, stored or paid. Every win goes through the daily
 -- win limit of the money pool (Wallet.BookCasino, via Games.RecordPlay).
-
----@class SurvivorTarget
----@field seconds number the time to survive (math.huge in endless mode)
----@field pct integer payout in percent of the stake (stake included); 0 in endless mode (Survivor.EndlessPercent)
----@field endless? boolean
 
 ---@class SurvivorEnemy
 ---@field id integer
@@ -39,6 +33,8 @@ local addonName, addon = ...
 ---@field damage number per second while touching the tower
 ---@field slow number seconds of nova slow left
 ---@field flash number seconds of hit flash left (drawing only)
+---@field poison? number seconds of venom left
+---@field poisonDps? number venom damage per second
 
 ---@class SurvivorProjectile
 ---@field weapon string
@@ -58,23 +54,22 @@ local addonName, addon = ...
 ---@field maxLife number
 
 ---@class SurvivorEvent
----@field kind "shot"|"hit"|"kill"|"cleave"|"nova"|"blast"|"zap"|"hurt"|"shieldbreak"|"levelup"|"milestone"|"won"|"lost"
----@field weapon? string shot, blast, zap: the weapon key
+---@field kind "shot"|"hit"|"kill"|"cleave"|"nova"|"blast"|"zap"|"hurt"|"shieldbreak"|"levelup"|"milestone"|"capped"|"revive"|"lost"
+---@field weapon? string shot, blast, zap: the ability key (blast: also "retribution" and "revenge", around the tower)
 ---@field points? number[][] zap: the chain's points { x, y }, from the tower
----@field pct? integer milestone: the endless payout percent reached
+---@field pct? integer milestone, capped: the payout percent reached
 ---@field x? number
 ---@field y? number
 ---@field radius? number
 ---@field enemy? string
 
 ---@class SurvivorChoice
----@field key string item key (Survivor.ITEM_BY_KEY)
----@field level integer the level it reaches when picked
+---@field key string item key (Survivor.ITEM_BY_KEY), or "heal" (the fallback when nothing can level)
+---@field level integer the level it reaches when picked (0 for the heal)
 
 ---@class SurvivorRun
 ---@field name string
 ---@field stake integer copper
----@field target SurvivorTarget
 ---@field random fun(): number
 ---@field time number seconds survived
 ---@field hp number
@@ -88,17 +83,25 @@ local addonName, addon = ...
 ---@field enemies SurvivorEnemy[]
 ---@field projectiles SurvivorProjectile[]
 ---@field spawnTimer number
+---@field backlog integer spawns that wait for a free place (more than MAXIMUM_ENEMIES would be alive)
+---@field maxAlive integer the most monsters alive at once in this run
 ---@field nextID integer
 ---@field choices SurvivorChoice[]|nil set while a level-up waits for a pick (the run is paused)
 ---@field pendingLevels integer level-ups still to offer after the current choice
----@field finished "won"|"lost"|nil
+---@field finished "lost"|nil set when the run ended (the tower fell, the player cashed out or gave up)
 ---@field events SurvivorEvent[] what happened since the UI last took them
 ---@field accumulator number unsimulated seconds (fixed step)
----@field reachedPercent? integer endless: the payout percent reached so far
+---@field reachedPercent? integer the payout percent reached so far
+---@field minutesReached? integer whole minutes announced so far (milestone events, up to the cap)
 ---@field paid? integer after Settle: what the money pool got (a win cut to the daily limit left)
 ---@field spirals table<string, number> spiral weapons: the angle of the next volley
 ---@field shield number barrier points left
 ---@field shieldPause number seconds until the barrier refills
+---@field overgrowth number green shield points left (overgrowth: healing above full health)
+---@field revengeCharge number damage taken towards the next revenge shockwave
+---@field revengeCooldown number seconds until revenge may strike again
+---@field undyingUsed? boolean undying has risen the tower in this run
+---@field invulnerable number seconds the tower takes no damage (after undying)
 ---@field net? integer set by Settle
 ---@field bombed? boolean a Survivor Bomb was used (the play is marked)
 
@@ -110,30 +113,28 @@ Survivor.STEP = 1 / 30                     -- fixed simulation step (seconds)
 Survivor.HALF_WIDTH, Survivor.HALF_HEIGHT = 145, 100   -- arena, tower at (0, 0); y grows upwards
 Survivor.TOWER_RADIUS = 14
 Survivor.BASE_HP = 100
+-- At most this many monsters are alive at once; the arena draws exactly this many, so every monster that can hurt the
+-- tower is on screen. A spawn past the cap waits in a backlog and walks in when a place frees up.
+Survivor.MAXIMUM_ENEMIES = 120
+Survivor.MAXIMUM_BACKLOG = 1000   -- the waiting spawns are only counted; past this the oldest are dropped
 
----@type SurvivorTarget[] shortest first; a win nets at most the stake (Games.KINDS.survivor.maximumWinFactor = 1)
-Survivor.TARGETS = {
-    { seconds = 60, pct = 105 },
-    { seconds = 90, pct = 110 },
-    { seconds = 120, pct = 120 },
-    { seconds = 180, pct = 140 },
-}
+-- The payout curve; a win nets at most half the stake (inside Games.KINDS.survivor.maximumWinFactor = 1)
+Survivor.MILESTONE_SECONDS = 60      -- a ring and a burst every whole minute until the cap
+Survivor.PAYOUT_FROM = 60            -- seconds: before this the stake is lost
+Survivor.PAYOUT_FIRST = 105          -- percent at PAYOUT_FROM
+Survivor.PAYOUT_STEP = 5             -- percent more per minute after that
+Survivor.MAXIMUM_PERCENT = 150
+Survivor.MAXIMUM_SECONDS = Survivor.PAYOUT_FROM + 60 * (Survivor.MAXIMUM_PERCENT - Survivor.PAYOUT_FIRST) / Survivor.PAYOUT_STEP
 
----@type SurvivorTarget endless mode: index #TARGETS + 1 (Survivor.Target)
-Survivor.ENDLESS = { seconds = math.huge, pct = 0, endless = true }
-Survivor.ENDLESS_INDEX = #Survivor.TARGETS + 1
-Survivor.MILESTONE_SECONDS = 60
-Survivor.ENDLESS_STEP_PERCENT = 5
-Survivor.ENDLESS_MAXIMUM_PERCENT = 130   -- 6 minutes
-
--- The payout of an endless run after `time` seconds, in percent of the stake: 0 before the first minute, then 105, 110,
--- ... (capped).
+-- The payout after `time` seconds, in percent of the stake: 0 before 1:00, then 105 rising by PAYOUT_STEP per minute,
+-- floored to a whole percent (a new percent every 12 s), capped at MAXIMUM_PERCENT from MAXIMUM_SECONDS on.
 ---@param time number
 ---@return integer
-function Survivor.EndlessPercent(time)
-    local minutes = math.floor((time or 0) / Survivor.MILESTONE_SECONDS)
-    if minutes < 1 then return 0 end
-    return math.min(Survivor.ENDLESS_MAXIMUM_PERCENT, 100 + Survivor.ENDLESS_STEP_PERCENT * minutes)
+function Survivor.PercentAt(time)
+    time = time or 0
+    if time < Survivor.PAYOUT_FROM then return 0 end
+    local rise = math.floor(Survivor.PAYOUT_STEP * (time - Survivor.PAYOUT_FROM) / 60 + 1e-9)
+    return math.min(Survivor.MAXIMUM_PERCENT, Survivor.PAYOUT_FIRST + rise)
 end
 
 -- The net of a won run: what `pct` percent pays above the stake, in whole AzeCoin, at least 1 AzeCoin (a win must net
@@ -146,13 +147,13 @@ function Survivor.WinNet(stake, pct)
 end
 
 -- A pending mark written before the percent payouts carries `factor` (2, 4, ... 64 = the endless minute reached as a
--- power of two): the percent of the same minute today.
+-- power of two): the percent of the same minute today (the curve is unchanged up to 6:00).
 ---@param factor integer
 ---@return integer pct
 local function percentOfOldFactor(factor)
     local minutes = 0
     while 2 ^ (minutes + 1) <= factor do minutes = minutes + 1 end
-    return Survivor.EndlessPercent(minutes * Survivor.MILESTONE_SECONDS)
+    return Survivor.PercentAt(minutes * 60)
 end
 
 ---@class SurvivorEnemyKind
@@ -182,51 +183,87 @@ for _, kind in ipairs(Survivor.ENEMIES) do Survivor.ENEMY_BY_KEY[kind.key] = kin
 
 ---@class SurvivorItem
 ---@field key string
----@field kind "weapon"|"passive"
+---@field kind "active"|"upgrade"|"passive" attack, upgrade of owned abilities, passive effect
 ---@field maximum integer highest level
 ---@field icon string
 ---@field color number[]
+---@field requires? string[] upgrades only: offered while the tower owns at least one of these
+
+-- what the upgrades upgrade (Survivor.Unlocked)
+local PROJECTILES = { "bolt", "arcane", "shadow", "arrows", "fireball", "icelance", "knives", "axe" }
+local AREAS = { "cleave", "nova", "fireball", "smite", "starfall", "bramble", "frostaura", "revenge", "retribution" }
+local ATTACKS = { "bolt", "cleave", "nova", "arcane", "shadow", "arrows", "lightning", "fireball", "icelance", "smite",
+    "knives", "axe", "starfall" }
+local DAMAGING = { "thorns", "deflect", "revenge", "retribution" }
+for _, key in ipairs(ATTACKS) do DAMAGING[#DAMAGING + 1] = key end
 
 ---@type SurvivorItem[] (names and descriptions: UI/SurvivorArena.lua, localized)
 Survivor.ITEMS = {
-    { key = "bolt", kind = "weapon", maximum = 5, icon = "Interface\\Icons\\Spell_Fire_FireBolt02", color = { 1, 0.6, 0.2 } },
-    { key = "cleave", kind = "weapon", maximum = 5, icon = "Interface\\Icons\\Ability_Warrior_Cleave", color = { 0.8, 0.8, 0.9 } },
-    { key = "nova", kind = "weapon", maximum = 4, icon = "Interface\\Icons\\Spell_Frost_FrostNova", color = { 0.4, 0.7, 1 } },
-    { key = "arcane", kind = "weapon", maximum = 5, icon = "Interface\\Icons\\Spell_Nature_StarFall", color = { 0.85, 0.45, 1 } },
-    { key = "shadow", kind = "weapon", maximum = 5, icon = "Interface\\Icons\\Spell_Shadow_ShadowBolt", color = { 0.6, 0.25, 0.85 } },
-    { key = "arrows", kind = "weapon", maximum = 5, icon = "Interface\\Icons\\Ability_UpgradeMoonGlaive", color = { 0.85, 0.8, 0.55 } },
-    { key = "lightning", kind = "weapon", maximum = 5, icon = "Interface\\Icons\\Spell_Nature_ChainLightning", color = { 0.55, 0.8, 1 } },
-    { key = "fireball", kind = "weapon", maximum = 5, icon = "Interface\\Icons\\Spell_Fire_FlameBolt", color = { 1, 0.4, 0.1 } },
-    { key = "icelance", kind = "weapon", maximum = 5, icon = "Interface\\Icons\\Spell_Frost_FrostBolt02", color = { 0.6, 0.9, 1 } },
-    { key = "smite", kind = "weapon", maximum = 5, icon = "Interface\\Icons\\Spell_Holy_HolySmite", color = { 1, 0.95, 0.6 } },
-    { key = "knives", kind = "weapon", maximum = 5, icon = "Interface\\Icons\\INV_ThrowingKnife_02", color = { 0.8, 0.85, 0.8 } },
-    { key = "axe", kind = "weapon", maximum = 5, icon = "Interface\\Icons\\INV_ThrowingAxe_01", color = { 0.75, 0.55, 0.35 } },
-    { key = "starfall", kind = "weapon", maximum = 5, icon = "Interface\\Icons\\Spell_Arcane_StarFire", color = { 0.7, 0.6, 1 } },
-    { key = "might", kind = "passive", maximum = 5, icon = "Interface\\Icons\\Spell_Nature_Strength", color = { 1, 0.3, 0.3 } },
-    { key = "haste", kind = "passive", maximum = 5, icon = "Interface\\Icons\\Spell_Nature_Invisibilty", color = { 1, 1, 0.4 } },
+    { key = "bolt", kind = "active", maximum = 5, icon = "Interface\\Icons\\Spell_Fire_FireBolt02", color = { 1, 0.6, 0.2 } },
+    { key = "cleave", kind = "active", maximum = 5, icon = "Interface\\Icons\\Ability_Warrior_Cleave", color = { 0.8, 0.8, 0.9 } },
+    { key = "nova", kind = "active", maximum = 4, icon = "Interface\\Icons\\Spell_Frost_FrostNova", color = { 0.4, 0.7, 1 } },
+    { key = "arcane", kind = "active", maximum = 5, icon = "Interface\\Icons\\Spell_Nature_StarFall", color = { 0.85, 0.45, 1 } },
+    { key = "shadow", kind = "active", maximum = 5, icon = "Interface\\Icons\\Spell_Shadow_ShadowBolt", color = { 0.6, 0.25, 0.85 } },
+    { key = "arrows", kind = "active", maximum = 5, icon = "Interface\\Icons\\Ability_UpgradeMoonGlaive", color = { 0.85, 0.8, 0.55 } },
+    { key = "lightning", kind = "active", maximum = 5, icon = "Interface\\Icons\\Spell_Nature_ChainLightning", color = { 0.55, 0.8, 1 } },
+    { key = "fireball", kind = "active", maximum = 5, icon = "Interface\\Icons\\Spell_Fire_FlameBolt", color = { 1, 0.4, 0.1 } },
+    { key = "icelance", kind = "active", maximum = 5, icon = "Interface\\Icons\\Spell_Frost_FrostBolt02", color = { 0.6, 0.9, 1 } },
+    { key = "smite", kind = "active", maximum = 5, icon = "Interface\\Icons\\Spell_Holy_HolySmite", color = { 1, 0.95, 0.6 } },
+    { key = "knives", kind = "active", maximum = 5, icon = "Interface\\Icons\\INV_ThrowingKnife_02", color = { 0.8, 0.85, 0.8 } },
+    { key = "axe", kind = "active", maximum = 5, icon = "Interface\\Icons\\INV_ThrowingAxe_01", color = { 0.75, 0.55, 0.35 } },
+    { key = "starfall", kind = "active", maximum = 5, icon = "Interface\\Icons\\Spell_Arcane_StarFire", color = { 0.7, 0.6, 1 } },
+    { key = "might", kind = "upgrade", maximum = 5, icon = "Interface\\Icons\\Spell_Nature_Strength", color = { 1, 0.3, 0.3 },
+        requires = DAMAGING },
+    { key = "haste", kind = "upgrade", maximum = 5, icon = "Interface\\Icons\\Spell_Nature_Invisibilty", color = { 1, 1, 0.4 },
+        requires = ATTACKS },
+    { key = "volley", kind = "upgrade", maximum = 2, icon = "Interface\\Icons\\Ability_Marksmanship", color = { 1, 0.85, 0.4 },
+        requires = PROJECTILES },
+    { key = "pierce", kind = "upgrade", maximum = 3, icon = "Interface\\Icons\\Ability_ImpalingBolt", color = { 0.85, 0.85, 1 },
+        requires = PROJECTILES },
+    { key = "reach", kind = "upgrade", maximum = 4, icon = "Interface\\Icons\\Spell_Nature_WispSplode", color = { 0.6, 0.6, 1 },
+        requires = AREAS },
+    { key = "venom", kind = "upgrade", maximum = 5, icon = "Interface\\Icons\\Ability_Creature_Poison_02", color = { 0.45, 0.9, 0.3 },
+        requires = { "thorns", "deflect" } },
+    { key = "bramble", kind = "upgrade", maximum = 4, icon = "Interface\\Icons\\Spell_Nature_StrangleVines", color = { 0.4, 0.65, 0.25 },
+        requires = { "thorns" } },
+    { key = "siphon", kind = "upgrade", maximum = 5, icon = "Interface\\Icons\\Spell_Shadow_DeathPact", color = { 0.75, 0.3, 0.55 },
+        requires = { "thorns", "deflect" } },
+    { key = "bulwark", kind = "upgrade", maximum = 4, icon = "Interface\\Icons\\Ability_Warrior_ShieldWall", color = { 0.55, 0.75, 1 },
+        requires = { "barrier" } },
+    { key = "retribution", kind = "upgrade", maximum = 4, icon = "Interface\\Icons\\Spell_Holy_AuraOfLight", color = { 1, 0.9, 0.45 },
+        requires = { "barrier" } },
+    { key = "overgrowth", kind = "upgrade", maximum = 4, icon = "Interface\\Icons\\Spell_Nature_Tranquility", color = { 0.35, 0.95, 0.45 },
+        requires = { "regen", "leech", "siphon" } },
     { key = "armor", kind = "passive", maximum = 5, icon = "Interface\\Icons\\INV_Shield_06", color = { 0.7, 0.7, 0.7 } },
     { key = "vitality", kind = "passive", maximum = 5, icon = "Interface\\Icons\\Spell_Holy_Heal", color = { 0.3, 1, 0.4 } },
     { key = "regen", kind = "passive", maximum = 5, icon = "Interface\\Icons\\Spell_Nature_Rejuvenation", color = { 0.3, 0.9, 0.6 } },
-    { key = "volley", kind = "passive", maximum = 2, icon = "Interface\\Icons\\Ability_Marksmanship", color = { 1, 0.85, 0.4 } },
-    { key = "pierce", kind = "passive", maximum = 3, icon = "Interface\\Icons\\Ability_ImpalingBolt", color = { 0.85, 0.85, 1 } },
-    { key = "reach", kind = "passive", maximum = 4, icon = "Interface\\Icons\\Spell_Nature_WispSplode", color = { 0.6, 0.6, 1 } },
     { key = "thorns", kind = "passive", maximum = 5, icon = "Interface\\Icons\\Spell_Nature_Thorns", color = { 0.5, 0.8, 0.3 } },
     { key = "deflect", kind = "passive", maximum = 5, icon = "Interface\\Icons\\Ability_Parry", color = { 0.9, 0.9, 0.6 } },
     { key = "barrier", kind = "passive", maximum = 5, icon = "Interface\\Icons\\Spell_Holy_PowerWordShield", color = { 0.4, 0.7, 1 } },
     { key = "leech", kind = "passive", maximum = 5, icon = "Interface\\Icons\\Spell_Shadow_LifeDrain02", color = { 0.8, 0.2, 0.3 } },
+    { key = "revenge", kind = "passive", maximum = 5, icon = "Interface\\Icons\\Ability_Warrior_Revenge", color = { 1, 0.45, 0.3 } },
+    { key = "laststand", kind = "passive", maximum = 3, icon = "Interface\\Icons\\Spell_Holy_AshesToAshes", color = { 1, 0.7, 0.35 } },
+    { key = "frostaura", kind = "passive", maximum = 4, icon = "Interface\\Icons\\Spell_Frost_FrostArmor02", color = { 0.6, 0.85, 1 } },
+    { key = "undying", kind = "passive", maximum = 3, icon = "Interface\\Icons\\Spell_Holy_Resurrection", color = { 1, 0.85, 0.3 } },
 }
+-- a tower holds at most this many abilities of each group; a full group offers only its owned ones that can still level
+Survivor.MAXIMUM = { active = 5, upgrade = 5, passive = 5 }
+---@type string[] the groups in drawing order (HUD rows bottom up, card corner colours)
+Survivor.GROUPS = { "active", "passive", "upgrade" }
+Survivor.HEAL_AMOUNT = 25   -- the card offered when nothing can level: heals, adds no ability
 ---@type table<string, SurvivorItem>
 Survivor.ITEM_BY_KEY = {}
 ---@type string[] every texture the game uses (the dev probe checks they exist on this client)
 Survivor.ICONS = {}
----@type string[] weapon keys in item order (the order they fire in)
+---@type string[] attack keys in item order (the order they fire in)
 Survivor.WEAPON_KEYS = {}
 for _, item in ipairs(Survivor.ITEMS) do
     Survivor.ITEM_BY_KEY[item.key] = item
     Survivor.ICONS[#Survivor.ICONS + 1] = item.icon
-    if item.kind == "weapon" then Survivor.WEAPON_KEYS[#Survivor.WEAPON_KEYS + 1] = item.key end
+    if item.kind == "active" then Survivor.WEAPON_KEYS[#Survivor.WEAPON_KEYS + 1] = item.key end
 end
-Survivor.MAXIMUM_WEAPONS = 6   -- a tower holds at most this many weapons; then only owned ones are offered
+Survivor.HEAL = { key = "heal", kind = "heal", maximum = 0, icon = "Interface\\Icons\\Spell_Holy_FlashHeal", color = { 0.4, 1, 0.5 } }
+Survivor.ICONS[#Survivor.ICONS + 1] = Survivor.HEAL.icon
 for _, kind in ipairs(Survivor.ENEMIES) do Survivor.ICONS[#Survivor.ICONS + 1] = kind.icon end
 Survivor.TOWER_ICON = "Interface\\Icons\\Spell_Holy_DivineIntervention"
 Survivor.ICONS[#Survivor.ICONS + 1] = Survivor.TOWER_ICON
@@ -310,19 +347,67 @@ local function area(run) return 1 + 0.15 * (run.items.reach or 0) end
 ---@field armor number share of contact damage taken after armor
 ---@field deflect number share of contact damage turned away (and sent back to the attacker)
 ---@field reflect number damage multiplier of what is deflected
----@field thorns number damage per second to every monster touching the tower
+---@field thorns number damage per second to every monster touching the tower (or within bramble of it)
 ---@field shield number barrier capacity (absorbs damage first; refills after a pause)
+---@field shieldPause number seconds without damage before the barrier refills
+---@field shieldRefill number barrier points refilled per second
 ---@field leech number health per kill
+---@field venom number venom damage per second on monsters hit by thorns or deflect
+---@field bramble number px beyond the wall that thorns still reach
+---@field siphon number share of thorns, deflect and venom damage healed
+---@field retribution number damage of the blast when the barrier breaks
+---@field overgrowth number most green shield points from healing at full health
+---@field revenge number damage of a revenge shockwave
+---@field laststandTaken number damage taken multiplier below LASTSTAND_HEALTH
+---@field laststandHealing number healing multiplier below LASTSTAND_HEALTH
+---@field frostRadius number frost aura reach around the tower (px, from the wall of the monster)
+---@field frostSlow number share of speed lost inside the frost aura
+---@field undying number health share the tower rises with (0: not owned)
 
 Survivor.BARRIER_PAUSE, Survivor.BARRIER_REFILL = 3, 20   -- seconds without damage, then refill per second
+Survivor.VENOM_SECONDS = 3
+Survivor.RETRIBUTION_RADIUS = 55
+-- revenge has no push: with cleave and the nova it held every monster off the tower and a run never ended
+Survivor.REVENGE_THRESHOLD, Survivor.REVENGE_RADIUS = 30, 60
+Survivor.REVENGE_COOLDOWN = 1   -- at most one shockwave a second, whatever the damage taken
+Survivor.LASTSTAND_HEALTH = 0.4
+Survivor.UNDYING_SECONDS = 2
+Survivor.UNDYING_HEALTH = { 0.2, 0.35, 0.5 }
 
 -- The tower's defensive numbers from its items (one place, also shown in the UI).
 ---@param run SurvivorRun
 ---@return DefenseStats
 function Survivor.DefenseStats(run)
     local items = run.items
+    local bulwark = items.bulwark or 0
+    local shield = (items.barrier or 0) > 0 and 15 * items.barrier + 5 * bulwark or 0
+    local laststand = items.laststand or 0
+    local frost = items.frostaura or 0
     return { armor = 0.85 ^ (items.armor or 0), deflect = math.min(0.6, 0.1 * (items.deflect or 0)), reflect = 3,
-        thorns = 5 * (items.thorns or 0) * might(run), shield = 15 * (items.barrier or 0), leech = 0.6 * (items.leech or 0) }
+        thorns = 5 * (items.thorns or 0) * might(run), shield = shield,
+        shieldPause = Survivor.BARRIER_PAUSE - 0.5 * bulwark, shieldRefill = Survivor.BARRIER_REFILL * (1 + 0.25 * bulwark),
+        leech = 0.6 * (items.leech or 0), venom = 4 * (items.venom or 0) * might(run), bramble = 8 * (items.bramble or 0) * area(run),
+        siphon = 0.04 * (items.siphon or 0),
+        retribution = (items.retribution or 0) > 0 and shield * (0.6 + 0.3 * items.retribution) * might(run) or 0,
+        overgrowth = 10 * (items.overgrowth or 0), revenge = 12 * (items.revenge or 0) * might(run),
+        laststandTaken = 1 - 0.1 * laststand, laststandHealing = 1 + 0.5 * laststand,
+        frostRadius = frost > 0 and (45 + 5 * frost) * area(run) or 0, frostSlow = 0.08 * frost,
+        undying = Survivor.UNDYING_HEALTH[items.undying or 0] or 0 }
+end
+
+-- Heals the tower by `amount` (last stand makes it more below 40% health); what goes past full health fills the
+-- overgrowth shield up to its cap.
+---@param run SurvivorRun
+---@param amount number
+---@param defense? DefenseStats
+local function heal(run, amount, defense)
+    if amount <= 0 or run.hp <= 0 then return end
+    defense = defense or Survivor.DefenseStats(run)
+    if run.hp < Survivor.LASTSTAND_HEALTH * run.maxHp then amount = amount * defense.laststandHealing end
+    local room = run.maxHp - run.hp
+    if amount <= room then run.hp = run.hp + amount return end
+    run.hp = run.maxHp
+    if defense.overgrowth > 0 then run.overgrowth = math.min(defense.overgrowth, (run.overgrowth or 0) + amount - room) end
 end
 
 -- The current numbers of a weapon (nil when not owned).
@@ -364,14 +449,14 @@ local function experienceFor(level) return 3 + 2 * level end
 -- A new run (no storage; Survivor.Begin also books the stake as pending).
 ---@param name string
 ---@param stake integer
----@param target SurvivorTarget
 ---@param randomFunction fun(): number
 ---@return SurvivorRun
-function Survivor.NewRun(name, stake, target, randomFunction)
-    return { name = name, stake = stake, target = target, random = randomFunction, time = 0, hp = Survivor.BASE_HP,
+function Survivor.NewRun(name, stake, randomFunction)
+    return { name = name, stake = stake, random = randomFunction, time = 0, hp = Survivor.BASE_HP,
         maxHp = Survivor.BASE_HP, level = 1, xp = 0, xpNext = experienceFor(1), kills = 0, items = { bolt = 1 },
         cooldowns = { bolt = 0.4 }, spirals = {}, enemies = {}, projectiles = {}, spawnTimer = 0.5, nextID = 0,
-        choices = nil, pendingLevels = 0, finished = nil, events = {}, accumulator = 0, shield = 0, shieldPause = 0 }
+        backlog = 0, maxAlive = 0, choices = nil, pendingLevels = 0, finished = nil, events = {}, accumulator = 0,
+        shield = 0, shieldPause = 0, overgrowth = 0, revengeCharge = 0, revengeCooldown = 0, invulnerable = 0 }
 end
 
 ---@param run SurvivorRun
@@ -380,10 +465,10 @@ local function emit(run, event) run.events[#run.events + 1] = event end
 
 Survivor.FRENZY_FROM = 240     -- seconds: from here monsters grow stronger every minute, so every run ends
 Survivor.FRENZY_GROWTH = 2.5   -- health and damage multiplier per minute of frenzy, until FRENZY_GENTLE_FROM
--- the endless payout stops rising here: later minutes only count on the guild board, so the frenzy grows slowly and
--- long runs still tell players apart
-Survivor.FRENZY_GENTLE_FROM = Survivor.MILESTONE_SECONDS * (Survivor.ENDLESS_MAXIMUM_PERCENT - 100) / Survivor.ENDLESS_STEP_PERCENT
-Survivor.FRENZY_GENTLE_GROWTH = 1.25
+-- from here the frenzy grows slowly, so long runs still tell players apart (difficulty only: the payout curve has its
+-- own constants)
+Survivor.FRENZY_GENTLE_FROM = 360
+Survivor.FRENZY_GENTLE_GROWTH = 1.05   -- the best builds then last about 13 minutes (tools/survivor_sim.lua)
 
 -- The frenzy multiplier at `time`: 1 until FRENZY_FROM, then FRENZY_GROWTH per minute, from FRENZY_GENTLE_FROM on
 -- FRENZY_GENTLE_GROWTH per minute (continuous).
@@ -459,7 +544,7 @@ local function hurtEnemy(run, enemy, damage)
     enemy.flash = 0.12
     if enemy.hp <= 0 then
         run.kills = run.kills + 1
-        if (run.items.leech or 0) > 0 then run.hp = math.min(run.maxHp, run.hp + Survivor.DefenseStats(run).leech) end
+        if (run.items.leech or 0) > 0 then heal(run, Survivor.DefenseStats(run).leech) end
         run.xp = run.xp + Survivor.ENEMY_BY_KEY[enemy.kind].xp
         emit(run, { kind = "kill", x = enemy.x, y = enemy.y, enemy = enemy.kind })
     else
@@ -483,16 +568,41 @@ function Survivor.Bomb(run)
     return { killed = killed }
 end
 
--- Up to three different items that can still level up, drawn at random; "vitality" (a heal) when everything is maxed.
+-- How many abilities of each group the tower owns.
+---@param run SurvivorRun
+---@return table<string, integer>
+function Survivor.GroupCounts(run)
+    local counts = { active = 0, upgrade = 0, passive = 0 }
+    for _, item in ipairs(Survivor.ITEMS) do
+        if (run.items[item.key] or 0) > 0 then counts[item.kind] = counts[item.kind] + 1 end
+    end
+    return counts
+end
+
+-- True when an ability may be offered as new: attacks and passive effects always, an upgrade while the tower owns at
+-- least one ability it upgrades.
+---@param run SurvivorRun
+---@param item SurvivorItem
+---@return boolean
+function Survivor.Unlocked(run, item)
+    if not item.requires then return true end
+    for _, key in ipairs(item.requires) do
+        if (run.items[key] or 0) > 0 then return true end
+    end
+    return false
+end
+
+-- Up to three different abilities that can still level up, drawn at random: owned ones below their maximum, and new
+-- ones whose group has room and that are unlocked. A plain heal when nothing can level.
 ---@param run SurvivorRun
 ---@return SurvivorChoice[]
 function Survivor.Offer(run)
-    local open, weaponCount = {}, 0
-    for _, key in ipairs(Survivor.WEAPON_KEYS) do if (run.items[key] or 0) > 0 then weaponCount = weaponCount + 1 end end
+    local open, counts = {}, Survivor.GroupCounts(run)
     for _, item in ipairs(Survivor.ITEMS) do
         local level = run.items[item.key] or 0
-        local blocked = item.kind == "weapon" and level == 0 and weaponCount >= Survivor.MAXIMUM_WEAPONS
-        if level < item.maximum and not blocked then open[#open + 1] = item.key end
+        local new = level == 0
+        local allowed = not new or (counts[item.kind] < Survivor.MAXIMUM[item.kind] and Survivor.Unlocked(run, item))
+        if level < item.maximum and allowed then open[#open + 1] = item.key end
     end
     local choices = {}
     while #choices < 3 and #open > 0 do
@@ -500,7 +610,7 @@ function Survivor.Offer(run)
         local key = table.remove(open, index)
         choices[#choices + 1] = { key = key, level = (run.items[key] or 0) + 1 }
     end
-    if #choices == 0 then choices[1] = { key = "vitality", level = run.items.vitality or 0 } end
+    if #choices == 0 then choices[1] = { key = Survivor.HEAL.key, level = 0 } end
     return choices
 end
 
@@ -511,12 +621,16 @@ end
 function Survivor.Choose(run, index)
     local choice = run.choices and run.choices[index]
     if not choice then return false end
-    local item = Survivor.ITEM_BY_KEY[choice.key]
-    run.items[choice.key] = math.min(item.maximum, (run.items[choice.key] or 0) + 1)
-    if choice.key == "barrier" then run.shield = Survivor.DefenseStats(run).shield end
-    if choice.key == "vitality" then
-        run.maxHp = Survivor.BASE_HP + 25 * run.items.vitality
-        run.hp = math.min(run.maxHp, run.hp + 25)
+    if choice.key == Survivor.HEAL.key then
+        run.hp = math.min(run.maxHp, run.hp + Survivor.HEAL_AMOUNT)
+    else
+        local item = Survivor.ITEM_BY_KEY[choice.key]
+        run.items[choice.key] = math.min(item.maximum, (run.items[choice.key] or 0) + 1)
+        if choice.key == "barrier" or choice.key == "bulwark" then run.shield = Survivor.DefenseStats(run).shield end
+        if choice.key == "vitality" then
+            run.maxHp = Survivor.BASE_HP + 25 * run.items.vitality
+            run.hp = math.min(run.maxHp, run.hp + 25)
+        end
     end
     run.choices = nil
     if run.pendingLevels > 0 then
@@ -718,6 +832,19 @@ local function moveProjectiles(run, stepSeconds)
     run.projectiles = kept
 end
 
+-- Thorns, deflect and venom hit `enemy` for `damage`: venom poisons it, siphon heals a share of what was dealt.
+---@param run SurvivorRun
+---@param enemy SurvivorEnemy
+---@param damage number
+---@param defense DefenseStats
+---@param poisons boolean thorns or deflect (venom applies), false for the venom tick itself
+local function strikeBack(run, enemy, damage, defense, poisons)
+    local dealt = math.min(damage, enemy.hp)
+    hurtEnemy(run, enemy, damage)
+    if poisons and defense.venom > 0 and enemy.hp > 0 then enemy.poison, enemy.poisonDps = Survivor.VENOM_SECONDS, defense.venom end
+    if defense.siphon > 0 then heal(run, dealt * defense.siphon, defense) end
+end
+
 ---@param run SurvivorRun
 ---@param stepSeconds number
 local function moveEnemies(run, stepSeconds)
@@ -728,34 +855,66 @@ local function moveEnemies(run, stepSeconds)
         if enemy.hp > 0 then
             enemy.flash = math.max(0, enemy.flash - stepSeconds)
             enemy.slow = math.max(0, enemy.slow - stepSeconds)
+            if (enemy.poison or 0) > 0 then   -- venom ticks
+                enemy.poison = math.max(0, enemy.poison - stepSeconds)
+                strikeBack(run, enemy, enemy.poisonDps * stepSeconds, defense, false)
+            end
+        end
+        if enemy.hp > 0 then
             local length = distance(enemy)
             local contact = Survivor.TOWER_RADIUS + enemy.radius
             if length > contact then
-                local step = enemy.speed * stepSeconds * (enemy.slow > 0 and Survivor.NOVA_SLOW_FACTOR or 1)
-                step = math.min(step, length - contact)
+                local factor = enemy.slow > 0 and Survivor.NOVA_SLOW_FACTOR or 1
+                if defense.frostSlow > 0 and length - enemy.radius <= Survivor.TOWER_RADIUS + defense.frostRadius then
+                    factor = factor * (1 - defense.frostSlow)
+                end
+                local step = math.min(enemy.speed * stepSeconds * factor, length - contact)
                 enemy.x, enemy.y = enemy.x - enemy.x / length * step, enemy.y - enemy.y / length * step
+                -- bramble: thorns reach monsters before they touch
+                if defense.thorns > 0 and defense.bramble > 0 and length - step - contact <= defense.bramble then
+                    strikeBack(run, enemy, defense.thorns * stepSeconds, defense, true)
+                end
             else
                 touching = true
                 local damage = enemy.damage * defense.armor * stepSeconds
                 local deflected = damage * defense.deflect
                 incoming = incoming + damage - deflected
                 local back = deflected * defense.reflect + defense.thorns * stepSeconds
-                if back > 0 then hurtEnemy(run, enemy, back) end
+                if back > 0 then strikeBack(run, enemy, back, defense, true) end
             end
-            if enemy.hp > 0 then kept[#kept + 1] = enemy end
         end
+        if enemy.hp > 0 then kept[#kept + 1] = enemy end
     end
     run.enemies = kept
-    -- the barrier takes the hit first; it refills after a pause without damage
+    if run.invulnerable > 0 then incoming = 0 end
+    if incoming > 0 and run.hp < Survivor.LASTSTAND_HEALTH * run.maxHp then incoming = incoming * defense.laststandTaken end
+    -- the barrier takes the hit first, then the overgrowth shield, then health; the barrier refills after a pause
+    local broke = false
     if incoming > 0 then
         local absorbed = math.min(run.shield, incoming)
-        if absorbed > 0 and absorbed == run.shield and defense.shield > 0 then emit(run, { kind = "shieldbreak" }) end
+        if absorbed > 0 and absorbed == run.shield and defense.shield > 0 then
+            emit(run, { kind = "shieldbreak" })
+            broke = true
+        end
         run.shield = run.shield - absorbed
-        run.hp = run.hp - (incoming - absorbed)
-        run.shieldPause = Survivor.BARRIER_PAUSE
+        local rest = incoming - absorbed
+        local green = math.min(run.overgrowth, rest)
+        run.overgrowth = run.overgrowth - green
+        run.hp = run.hp - (rest - green)
+        run.shieldPause = defense.shieldPause
+        if defense.revenge > 0 then run.revengeCharge = math.min(Survivor.REVENGE_THRESHOLD, run.revengeCharge + incoming) end
     else
         run.shieldPause = math.max(0, run.shieldPause - stepSeconds)
-        if run.shieldPause == 0 then run.shield = math.min(defense.shield, run.shield + Survivor.BARRIER_REFILL * stepSeconds) end
+        if run.shieldPause == 0 then run.shield = math.min(defense.shield, run.shield + defense.shieldRefill * stepSeconds) end
+    end
+    -- blasts after the monster loop: what they kill is counted once and leaves the list next step
+    if broke and defense.retribution > 0 then
+        blast(run, 0, 0, Survivor.RETRIBUTION_RADIUS * area(run), defense.retribution, "retribution")
+    end
+    run.revengeCooldown = math.max(0, run.revengeCooldown - stepSeconds)
+    if defense.revenge > 0 and run.revengeCharge >= Survivor.REVENGE_THRESHOLD and run.revengeCooldown == 0 then
+        run.revengeCharge, run.revengeCooldown = 0, Survivor.REVENGE_COOLDOWN
+        blast(run, 0, 0, Survivor.REVENGE_RADIUS * area(run), defense.revenge, "revenge")
     end
     return touching
 end
@@ -764,17 +923,30 @@ end
 ---@param stepSeconds number
 local function step(run, stepSeconds)
     run.time = run.time + stepSeconds
+    run.invulnerable = math.max(0, run.invulnerable - stepSeconds)
     -- spawning
     run.spawnTimer = run.spawnTimer - stepSeconds
     while run.spawnTimer <= 0 do
-        spawn(run)
+        run.backlog = math.min(Survivor.MAXIMUM_BACKLOG, run.backlog + 1)
         run.spawnTimer = run.spawnTimer + Survivor.Difficulty(run.time)
     end
+    while run.backlog > 0 and #run.enemies < Survivor.MAXIMUM_ENEMIES do
+        run.backlog = run.backlog - 1
+        spawn(run)
+    end
+    run.maxAlive = math.max(run.maxAlive, #run.enemies)
     fire(run, stepSeconds)
     moveProjectiles(run, stepSeconds)
     local wasHp = run.hp
     if moveEnemies(run, stepSeconds) and math.floor(wasHp / 5) ~= math.floor(run.hp / 5) then emit(run, { kind = "hurt" }) end
-    run.hp = math.min(run.maxHp, run.hp + 0.8 * (run.items.regen or 0) * stepSeconds)
+    if (run.items.regen or 0) > 0 then heal(run, 0.8 * run.items.regen * stepSeconds) end
+    -- undying: once per run the fallen tower rises again and takes no damage for a moment
+    if run.hp <= 0 and not run.undyingUsed and (run.items.undying or 0) > 0 then
+        run.undyingUsed = true
+        run.hp = run.maxHp * Survivor.DefenseStats(run).undying
+        run.invulnerable = Survivor.UNDYING_SECONDS
+        emit(run, { kind = "revive" })
+    end
     -- levels
     while run.xp >= run.xpNext do
         run.xp = run.xp - run.xpNext
@@ -783,23 +955,25 @@ local function step(run, stepSeconds)
         if run.choices then run.pendingLevels = run.pendingLevels + 1 else run.choices = Survivor.Offer(run) end
         emit(run, { kind = "levelup" })
     end
-    -- endless: a new minute raises the payout (and the pending mark, so a reload pays what was reached)
-    if run.target.endless then
-        local pct = Survivor.EndlessPercent(run.time)
-        if pct > (run.reachedPercent or 0) then
-            run.reachedPercent = pct
-            local pending = addon.Store.Character().survivorPending
-            if run.stake > 0 and type(pending) == "table" and pending.name == run.name then pending.pct = pct end
-            emit(run, { kind = "milestone", pct = pct })
-        end
+    -- a new whole percent raises the payout and the pending mark (a reload pays what was reached); every whole minute
+    -- up to the cap is a milestone, the cap itself one more
+    local pct = Survivor.PercentAt(run.time)
+    if pct > (run.reachedPercent or 0) then
+        run.reachedPercent = pct
+        local pending = addon.Store.Character().survivorPending
+        if run.stake > 0 and type(pending) == "table" and pending.name == run.name then pending.pct = pct end
+    end
+    local lastMinute = Survivor.MAXIMUM_SECONDS / Survivor.MILESTONE_SECONDS
+    local minute = math.min(lastMinute, math.floor(run.time / Survivor.MILESTONE_SECONDS + 1e-9))
+    if minute > (run.minutesReached or 0) then
+        run.minutesReached = minute
+        local reached = Survivor.PercentAt(minute * Survivor.MILESTONE_SECONDS)
+        emit(run, { kind = minute == lastMinute and "capped" or "milestone", pct = reached })
     end
     -- the end
     if run.hp <= 0 then
         run.hp, run.finished = 0, "lost"
         emit(run, { kind = "lost" })
-    elseif run.time >= run.target.seconds then
-        run.time, run.finished = run.target.seconds, "won"
-        emit(run, { kind = "won" })
     end
 end
 
@@ -830,20 +1004,11 @@ end
 -- the bound character's state: the pending stake mark lives there
 local function settings() return addon.Store.Character() end
 
--- A target by index (1 = shortest), or nil.
----@param index any
----@return SurvivorTarget|nil
-function Survivor.Target(index)
-    if index == Survivor.ENDLESS_INDEX then return Survivor.ENDLESS end
-    return type(index) == "number" and Survivor.TARGETS[index] or nil
-end
-
--- The payout in percent if the run ended now: a won fixed target -> its pct; endless -> the minute reached; else 0.
+-- The payout in percent if the run ended now (Survivor.PercentAt of the time survived).
 ---@param run SurvivorRun
 ---@return integer
 function Survivor.Percent(run)
-    if run.target.endless then return Survivor.EndlessPercent(run.time) end
-    return run.finished == "won" and run.target.pct or 0
+    return Survivor.PercentAt(run.time)
 end
 
 -- The net of a run if it ended now: a payout above 100% nets Survivor.WinNet, anything else loses the stake. 0 in free
@@ -860,23 +1025,20 @@ end
 -- starts a free run: no checks, nothing pending. Returns the run, or nil and the refusal.
 ---@param myName string|nil
 ---@param stake any copper, 0 (free play) or 1..Games.MAXIMUM_STAKE
----@param targetIndex integer
 ---@param now integer
 ---@param randomFunction fun(): number
 ---@return SurvivorRun|nil
----@return FlipRefusal|"target"|nil
-function Survivor.Begin(myName, stake, targetIndex, now, randomFunction)
-    local target = Survivor.Target(targetIndex)
-    if not target then return nil, "target" end
-    Survivor.ResolvePending(now)   -- a run left open by a crash is lost before the next one starts (and before the funds check)
-    if stake == 0 then return Survivor.NewRun(myName, 0, target, randomFunction) end
+---@return FlipRefusal|nil
+function Survivor.Begin(myName, stake, now, randomFunction)
+    Survivor.ResolvePending(now)   -- a run left open by a crash is booked before the next one starts (and before the funds check)
+    if stake == 0 then return Survivor.NewRun(myName, 0, randomFunction) end
     local refused = addon.Games.Refusal(myName, stake, true)
     if refused then return nil, refused end
     settings().survivorPending = { name = myName, c = stake, t = now }
-    return Survivor.NewRun(myName, stake, target, randomFunction)
+    return Survivor.NewRun(myName, stake, randomFunction)
 end
 
--- Books the end of a run (Survivor.Net; a run not won counts as lost) and clears the pending mark. Returns the signed net
+-- Books the end of a run (Survivor.Net: the percent reached, or the stake lost before 1:00) and clears the pending mark. Returns the signed net
 -- in copper (the record's value) and what the money pool got (a win cut to the daily limit left); 0, 0 in free play.
 ---@param run SurvivorRun
 ---@param now integer
@@ -894,8 +1056,8 @@ function Survivor.Settle(run, now)
     return net, run.paid
 end
 
--- A run that was still pending (the game was closed or reloaded mid-run) is booked as lost, or for an endless run as
--- the percent it had reached (a mark written before the percent payouts carries `factor` and is converted). Returns
+-- A run that was still pending (the game was closed or reloaded mid-run) is booked at the percent it had reached, or as
+-- lost before 1:00 (a mark written before the percent payouts carries `factor` and is converted). Returns
 -- true when one was booked.
 ---@param now integer
 ---@return boolean
@@ -907,7 +1069,7 @@ function Survivor.ResolvePending(now)
     if type(pending) ~= "table" or addon.Store.db.readonly then return false end
     local stake = addon.Utility.SafeInteger(pending.c, 1, addon.Games.MAXIMUM_STAKE)
     if not stake or not addon.Utility.IsSafeName(pending.name) then return false end
-    local pct = addon.Utility.SafeInteger(pending.pct, 101, Survivor.ENDLESS_MAXIMUM_PERCENT)
+    local pct = addon.Utility.SafeInteger(pending.pct, 101, Survivor.MAXIMUM_PERCENT)
     if not pct then
         local factor = addon.Utility.SafeInteger(pending.factor, 2, addon.Games.SURVIVOR_MAXIMUM_FACTOR)
         pct = factor and percentOfOldFactor(factor) or nil

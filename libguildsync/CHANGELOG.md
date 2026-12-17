@@ -1,5 +1,11 @@
 # Changelog
 
+## MINOR 11 (unreleased, GuildGames 1.14.0)
+- Channel option `holdOnLockdown` (message types, off by default): a chunk of such a message that the client refuses
+  with AddOnMessageLockdown (combat in an instance) stays first in the queue and is tried again, for at most
+  `Channel.LOCKDOWN_HOLD_SECONDS` (300) after it was queued; then it fails as before. Other types are unchanged.
+  GuildGames holds DUEL messages. Test: `tests/test_channel.lua`.
+
 ## MINOR 10 (2026-12-05, ProfessionShare 2.5.3, GuildGames 1.2.1)
 - A HELLO the client refuses (e.g. AddOnMessageLockdown) schedules the next one for the end of the HELLO interval
   (`channel.helloDueAt`, sent by `SendDueHello`) instead of being lost until the next change; other refused messages

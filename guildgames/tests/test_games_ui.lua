@@ -188,6 +188,7 @@ return {
             world.random = nil
             addon.Api.Random = function() seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 end
             local GamesTab, Arena = addon.GamesTab, addon.SurvivorArena
+            addon.UIHelpers.Settings().survivorTarget = 2   -- a saved bet target from before is ignored
             GamesTab.Build(newWidget(world, "Frame"))
             local failures = {}
             local protected = addon.Log.Protected
@@ -198,25 +199,15 @@ return {
             GamesTab.widgets.gameButtons.survivor.scripts.OnClick()
             harness.equal(GamesTab.state.game, "survivor"); harness.equal(GamesTab.widgets.playsHeader.text, "Reward")
             local widgets = Arena.widgets
-            -- the target dropdown: opens, a pick closes it and is saved
-            harness.equal(widgets.targetMenu.shown, false)
-            widgets.targetDropdown.scripts.OnClick()
-            harness.equal(widgets.targetMenu.shown, true, "the dropdown opens its list")
-            widgets.targetRows[2].scripts.OnClick()
-            harness.equal(Arena.state.targetIndex, 2); harness.equal(addon.db.ui.survivorTarget, 2)
-            harness.equal(widgets.targetMenu.shown, false, "a pick closes the list")
-            harness.equal(widgets.targetDropdown.text, "1:30 x1.1", "the dropdown shows the pick")
+            -- no bet target to pick: every run is endless, the hint says the rule
+            harness.equal(widgets.targetDropdown, nil); harness.equal(widgets.targetMenu, nil)
+            harness.truthy(widgets.hintText.text:find("10:00", 1, true), "the hint names the cap: " .. tostring(widgets.hintText.text))
             harness.equal(widgets.startButton.kind, "start")
-            widgets.targetDropdown.scripts.OnClick()
             widgets.stake.Write(4 * 10000)
             local run = assert(Arena.Start())
             harness.equal(addon.Store.Character().survivorPending.c, 4 * 10000, "the stake is pending while the run is open")
             harness.equal(widgets.startButton.kind, "giveup"); harness.equal(widgets.startButton.tooltip, "Give up")
             harness.equal(GamesTab.widgets.gameButtons.coin.enabled, false, "selector locked during the run")
-            harness.equal(widgets.targetDropdown.enabled, false, "target locked during the run")
-            harness.equal(widgets.targetMenu.shown, false, "an open list closes when the run starts")
-            widgets.targetDropdown.scripts.OnClick()
-            harness.equal(widgets.targetMenu.shown, false, "the list stays shut during a run")
             local sawCards, frames = false, 0
             while Arena.state.run and frames < 20000 do
                 frames = frames + 1
@@ -234,7 +225,6 @@ return {
             local section = addon.Games.Get("Me-R").tower
             harness.equal(section.total.wins + section.total.losses, 1)
             harness.equal(widgets.startButton.kind, "start"); harness.equal(GamesTab.widgets.gameButtons.coin.enabled, true)
-            harness.equal(widgets.targetDropdown.enabled, true)
             harness.equal(#GamesTab.widgets.leaderboardList.entries, 1, "my run is on the survivor board")
             -- give up: the same button ends an open run as a loss
             assert(Arena.Start())
@@ -254,9 +244,7 @@ return {
             end
             harness.equal(#failures, 0, table.concat(failures, "; "))
             Arena.Start()   -- give up
-            -- endless: the button cashes out once a minute was reached
-            widgets.targetRows[addon.Survivor.ENDLESS_INDEX].scripts.OnClick()
-            harness.equal(Arena.state.targetIndex, addon.Survivor.ENDLESS_INDEX)
+            -- the button cashes out once 1:00 was reached; the live percent turns gold
             local endless = assert(Arena.Start())
             for _ = 1, 1300 do
                 endless.hp, endless.maxHp = 1e9, 1e9   -- unkillable: only the clock matters
@@ -264,12 +252,81 @@ return {
                 if endless.choices then widgets.cards[1].scripts.OnClick() end
             end
             harness.truthy(endless.time >= 60, "a minute passed"); harness.equal(widgets.startButton.kind, "cashout")
+            harness.equal(widgets.percentText.text, addon.Model.PercentText(addon.Survivor.PercentAt(endless.time)))
             local before = addon.Games.Get("Me-R").tower.total.won
             Arena.Start()
             harness.equal(Arena.state.run, nil)
             harness.equal(addon.Games.Get("Me-R").tower.total.won, before + 10000, "105% of 4 AzeCoin is less than one: a win pays at least 1 AzeCoin")
             harness.equal(#failures, 0, table.concat(failures, "; "))
             addon.Log.Protected = protected
+        end)
+    end,
+
+    ["games ui: survivor shows three rows of at most five abilities; cards show the group and its slots; the heal card"] = function(harness)
+        withSetup(harness, nil, function(addon, world)
+            local seed = 9
+            addon.Api.Random = function() seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 end
+            local GamesTab, Arena, Survivor = addon.GamesTab, addon.SurvivorArena, addon.Survivor
+            GamesTab.Build(newWidget(world, "Frame"))
+            GamesTab.widgets.gameButtons.survivor.scripts.OnClick()
+            local widgets = Arena.widgets
+            for _, group in ipairs(Survivor.GROUPS) do harness.equal(#widgets.itemSlots[group], 5, group .. " row") end
+            widgets.stake.Write(0)
+            local run = assert(Arena.Start())
+            run.items = { bolt = 2, cleave = 1, thorns = 1, might = 1 }
+            -- a new attack: "3/5" (two attacks owned), a new upgrade "2/5"; a level of an owned one: no slots
+            local Update = Arena.Update
+            run.xp = run.xpNext
+            local offer = Survivor.Offer
+            Survivor.Offer = function() return { { key = "nova", level = 1 }, { key = "venom", level = 1 }, { key = "bolt", level = 3 } } end
+            Update(0.05)
+            Survivor.Offer = offer
+            harness.truthy(widgets.cards[1].shown, "cards shown")
+            harness.equal(widgets.cards[1].slotsText.text, "3/5"); harness.equal(widgets.cards[1].groupName, "Attack")
+            harness.equal(widgets.cards[2].slotsText.text, "2/5"); harness.equal(widgets.cards[2].groupName, "Upgrade")
+            harness.equal(widgets.cards[3].slotsText.text, "", "an owned ability fills no slot")
+            widgets.cards[2].scripts.OnClick()
+            harness.equal(run.items.venom, 1)
+            Update(0.05)
+            local shown = 0
+            for _, slot in ipairs(widgets.itemSlots.upgrade) do if slot.shown then shown = shown + 1 end end
+            harness.equal(shown, 2, "might and venom in the upgrade row")
+            -- everything maxed: the heal card, no group corner
+            for _, item in ipairs(Survivor.ITEMS) do run.items[item.key] = item.maximum end
+            run.hp, run.xp = 10, run.xpNext
+            Update(0.05)
+            harness.truthy(run.choices and run.choices[1].key == "heal", "the heal card is offered")
+            harness.equal(widgets.cards[1].nameText.text, "Heal"); harness.equal(widgets.cards[1].groupName, false)
+            harness.equal(widgets.cards[1].groupMark.shown, false)
+            widgets.cards[1].scripts.OnClick()
+            harness.truthy(run.hp > 10, "healed"); harness.equal(run.items.heal, nil)
+            Arena.Start()   -- give up
+        end)
+    end,
+
+    ["games ui: survivor draws every alive monster; the draw pool is the alive cap"] = function(harness)
+        withSetup(harness, nil, function(addon, world)
+            local seed = 5
+            addon.Api.Random = function() seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 end
+            local GamesTab, Arena, Survivor = addon.GamesTab, addon.SurvivorArena, addon.Survivor
+            harness.equal(Arena.MAXIMUM_DRAWN_ENEMIES, Survivor.MAXIMUM_ENEMIES, "the draw pool is the alive cap")
+            GamesTab.Build(newWidget(world, "Frame"))
+            GamesTab.widgets.gameButtons.survivor.scripts.OnClick()
+            Arena.widgets.stake.Write(0)
+            local run = assert(Arena.Start())
+            run.items, run.time = {}, 300   -- no weapons, the fastest spawns: monsters pile up to the cap
+            local frames = 0
+            while run.backlog == 0 and frames < 2000 do
+                frames = frames + 1
+                run.hp, run.maxHp = 1e9, 1e9
+                Arena.Update(0.05)
+            end
+            harness.equal(#run.enemies, Survivor.MAXIMUM_ENEMIES, "the cap is reached")
+            harness.truthy(run.backlog > 0, "more spawns wait")
+            local shown = 0
+            for _, texture in ipairs(Arena.widgets.enemyPool) do if texture.shown then shown = shown + 1 end end
+            harness.equal(shown, #run.enemies, "every alive monster is drawn")
+            Arena.Start()   -- give up
         end)
     end,
 

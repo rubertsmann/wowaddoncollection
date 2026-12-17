@@ -373,6 +373,27 @@ function Model.ShortAge(timestamp, now)
     return Format(Text["{n}d"], { n = math.floor(seconds / 86400) })
 end
 
+-- A count in at most four characters for a fixed number column: "12", "-12", "1.2k", "12k", "1.2M"; "0" when unknown.
+---@param value any
+---@return string
+function Model.CompactCount(value)
+    value = tonumber(value)
+    if not value or value ~= value then return "0" end
+    local sign, size = value < 0 and "-" or "", math.floor(math.abs(value) + 0.5)
+    local function scaled(divisor, unit)
+        local amount = size / divisor
+        if amount < 10 then
+            local text = ("%.1f"):format(math.floor(amount * 10) / 10):gsub("%.0$", "")
+            return sign .. text .. unit
+        end
+        return sign .. math.floor(amount) .. unit
+    end
+    if size == 0 then return "0" end
+    if size < 1000 then return sign .. size end
+    if size < 1000000 then return scaled(1000, "k") end
+    return scaled(1000000, "M")
+end
+
 -- "Caught <date> in <zone>" for one of my companions. `mapName` is the client's name of its uiMapID (nil when not
 -- recorded or unknown); `formatDate` turns server time into a date (the client's date(); nil in the offline tests).
 ---@param at integer|nil server time of the catch
@@ -575,7 +596,8 @@ end
 
 ------------------------------------------------------------------ the pet view (minimal window)
 
-Model.PET_VIEW_DEFAULTS = { startMode = "minimal", opacity = 1, scale = 1, locked = false, hideInCombat = true, layout = "carousel" }
+Model.PET_VIEW_DEFAULTS = { startMode = "minimal", opacity = 1, scale = 1, locked = false, hideInCombat = true, layout = "carousel",
+    neverClose = false }
 Model.PET_VIEW_LAYOUTS = { "carousel", "circles" }   -- one circle with previous/next, or one circle per active companion
 Model.PET_VIEW_LIMITS = { opacity = { 0.2, 1 }, scale = { 0.5, 2 } }
 Model.PET_VIEW_GAUGES = { "feed", "water", "pet", "sleep" }
@@ -612,6 +634,7 @@ function Model.PetViewSettings(raw)
         scale = clampOr(raw.scale, limits.scale, defaults.scale),
         locked = flag(raw.locked, defaults.locked),
         hideInCombat = flag(raw.hideInCombat, defaults.hideInCombat),
+        neverClose = flag(raw.neverClose, defaults.neverClose),
         open = raw.open == true,
         left = isNumber(raw.left) and raw.left or nil,
         top = isNumber(raw.top) and raw.top or nil,
@@ -774,7 +797,7 @@ function Model.HealthView(companion, now)
     if pct > 0 and shown < 1 then shown = 1 elseif pct < Wounds.FULL and shown >= Wounds.FULL then shown = Wounds.FULL - 1 end
     local valueText = shown .. "%"
     local stateText = ""
-    if state == "recovering" then stateText = Format(Text["+{n}%/h"], { n = Wounds.REGEN_PER_HOUR })
+    if state == "recovering" then stateText = Format(Text["+{n}%/h"], { n = Wounds.RegenPerHour() })
     elseif state == "paused" then stateText = Text["paused: a need is low"]
     elseif state == "fainted" then stateText = Text["fainted: needs healing"] end
     local line = state == "fainted" and Text["Fainted: heal it at an innkeeper"]
@@ -1074,6 +1097,68 @@ function Model.ChallengeTimeLeft(now)
     local days, hours, minutes = math.floor(left / 86400), math.floor(left % 86400 / 3600), math.floor(left % 3600 / 60)
     if days > 0 then return Format(Text["{days}d {hours}h"], { days = days, hours = hours }) end
     return Format(Text["{hours}h {minutes}m"], { hours = hours, minutes = minutes })
+end
+
+---@class ChallengeStartView
+---@field state "ready"|"countdown"|"running"|"done"|"grouped"|"circle"
+---@field label string the button's word: "Start", the countdown digit, "Running", "Done", "Solo only"
+---@field enabled boolean
+---@field status string the card's status line
+---@field tooltip string|nil why the button is off, in full
+
+-- The active card's Start button and status line from the run's real state; the order matters: a run on or used beats
+-- a group (the group ends a run on its own), a group beats a countdown still shown (the tracker drops it on its next
+-- tick).
+---@param facts { now: integer, minutes: integer, running: ChallengeRun|nil, run: ChallengeRun|nil, rank: integer|nil, grouped: boolean, countdown: integer|nil, circle: boolean }
+---@return ChallengeStartView
+function Model.ChallengeStartState(facts)
+    local Format, Text = addon.Locale.Format, addon.Text
+    local solo = Text["Leave your group to start the challenge: it counts only solo."]
+    if facts.running then
+        local left = math.max(0, (facts.running.endsAt or facts.now) - facts.now)
+        return { state = "running", label = Text["Running"], enabled = false,
+            status = Format(Text["Running: {time} left, score {score}"], { time = ("%d:%02d"):format(math.floor(left / 60), left % 60),
+                score = facts.running.score or 0 }) }
+    end
+    if facts.run then
+        return { state = "done", label = Text["Done"], enabled = false, tooltip = Text["You already ran this week's challenge."],
+            status = Format(Text["Your score: {score} (#{rank}). Next run next week."], { score = facts.run.score or 0, rank = facts.rank or "-" }) }
+    end
+    if facts.grouped then return { state = "grouped", label = Text["Solo only"], enabled = false, tooltip = solo, status = solo } end
+    local seconds = facts.countdown
+    if seconds and seconds > 0 then
+        return { state = "countdown", label = tostring(seconds), enabled = false,
+            status = Format(Text["The run starts in {seconds}..."], { seconds = seconds }) }
+    end
+    local ready = Format(Text["{minutes} minutes after a 3 second countdown. Joining a group ends it."], { minutes = facts.minutes })
+    if facts.circle then
+        return { state = "circle", label = Text["Start"], enabled = false, tooltip = Text["Your circle attempt is already on."], status = ready }
+    end
+    return { state = "ready", label = Text["Start"], enabled = true, status = ready }
+end
+
+---@class CircleStartView
+---@field state "ready"|"countdown"|"attempt"|"blocked"
+---@field label string
+---@field enabled boolean
+---@field tooltip string|nil
+
+-- The circle row's button: Start, the countdown digit, Stop while the attempt runs; off during the active run or its
+-- countdown and while grouped. Other refusals (mounted, indoors) stay a click away: the click says why in chat.
+---@param facts { countdown: integer|nil, attempt: boolean, blocked: "run"|"grouped"|nil }
+---@return CircleStartView
+function Model.CircleStartState(facts)
+    local Text = addon.Text
+    if facts.attempt then return { state = "attempt", label = Text["Stop"], enabled = true } end
+    if facts.countdown then
+        return { state = "countdown", label = tostring(math.max(1, facts.countdown)), enabled = false }
+    end
+    if facts.blocked then
+        local reasons = { run = Text["Not during your challenge run."],
+            grouped = Text["Leave your group to start the challenge: it counts only solo."] }
+        return { state = "blocked", label = Text["Start"], enabled = false, tooltip = reasons[facts.blocked] }
+    end
+    return { state = "ready", label = Text["Start"], enabled = true }
 end
 
 ---@class ChallengeProgressRow : ChallengeRow

@@ -172,6 +172,7 @@ function DuelPick.Open(session, side)
         refusalText = function(reason)
             if reason == "team" then return Format(Text["Pick 1 to {count} different companions."], { count = addon.Duel.TEAM_LIMIT }) end
             if reason == "fainted" then return Text["A fainted companion cannot fight: heal it at an innkeeper."] end
+            if reason == "paused" then return Text["The duel is paused: a player is in combat."] end
             return addon.ArenaView.RefusalText(reason)
         end,
         onPicks = function(picks)

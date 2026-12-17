@@ -1,7 +1,8 @@
 local addonName, addon = ...
 
 -- The duel invite prompt: a small fixed frame at the top centre when a guild member invites me. The duel icon with a
--- 30 s ring, the inviter's name (one line, truncated), Accept and Decline as icons; the sentence is the tooltip.
+-- 30 s ring, the inviter's name (one line, truncated), Accept and Decline as icons; the sentence is the tooltip. A
+-- pause icon next to the seconds says that combat pauses this duel (the inviter's choice).
 -- Escape (or closing it any other way) declines. It closes by itself when the invite ends (the inviter cancelled or went
 -- offline, the 30 s ran out).
 ---@class DuelPromptModule
@@ -14,6 +15,7 @@ DuelPrompt.WIDTH, DuelPrompt.HEIGHT = 220, 64
 DuelPrompt.TOP_OFFSET = -120
 DuelPrompt.ACCEPT_ICON = "Interface\\RaidFrame\\ReadyCheck-Ready"
 DuelPrompt.DECLINE_ICON = "Interface\\RaidFrame\\ReadyCheck-NotReady"
+DuelPrompt.PAUSE_ICON = "Interface\\TimeManager\\PauseButton"
 
 -- The prompt's rectangles (pixels from its top left, y down).
 ---@return { width: number, height: number, rects: table[] }
@@ -21,7 +23,8 @@ function DuelPrompt.Layout()
     return { width = DuelPrompt.WIDTH, height = DuelPrompt.HEIGHT, rects = {
         { name = "icon", layer = "panel", left = 8, right = 48, top = 12, bottom = 52 },
         { name = "name", layer = "panel", left = 56, right = 160, top = 14, bottom = 30 },
-        { name = "seconds", layer = "panel", left = 56, right = 160, top = 34, bottom = 50 },
+        { name = "seconds", layer = "panel", left = 56, right = 136, top = 34, bottom = 50 },
+        { name = "pause", layer = "panel", left = 142, right = 158, top = 34, bottom = 50 },
         { name = "accept", layer = "panel", left = 164, right = 188, top = 20, bottom = 44 },
         { name = "decline", layer = "panel", left = 192, right = 216, top = 20, bottom = 44 },
     } }
@@ -112,6 +115,14 @@ local function build()
     widgets.accept = iconButton(rects.accept, DuelPrompt.ACCEPT_ICON, true, Text["Accept"])
     widgets.decline = iconButton(rects.decline, DuelPrompt.DECLINE_ICON, false, Text["Decline"])
     widgets.name, widgets.seconds = name, seconds
+    local pause = CreateFrame("Frame", nil, frame)
+    place(pause, rects.pause)
+    local pauseTexture = pause:CreateTexture(nil, "ARTWORK")
+    pauseTexture:SetAllPoints()
+    addon.UIHelpers.SetTextureOr(pauseTexture, DuelPrompt.PAUSE_ICON, { 0.9, 0.82, 0.3 })
+    tooltip(pause, function() return Text["Combat pauses this duel"] end,
+        function() return Text["While a player fights, the duel waits and goes on when both are out of combat."] end)
+    widgets.pause = pause
     -- closed without an answer (Escape, a UI reset): that is a decline
     frame:SetScript("OnHide", function()
         addon.Log.Protected("duel.prompt.hide", "declining the duel failed", DuelPrompt.Answer, false)
@@ -134,6 +145,7 @@ function DuelPrompt.Show(session, side)
     local frame = build()
     DuelPrompt.current = { session = session, side = side, name = addon.Utility.Escape(inviter), answered = false }
     widgets.name:SetText(DuelPrompt.current.name)
+    widgets.pause:SetShown(session.pause == true)
     if widgets.ring then pcall(widgets.ring.SetCooldown, widgets.ring, GetTime and GetTime() or 0, addon.DuelSession.TIMERS.accept) end
     frame:Show()
     addon.Api.PlaySoundNamed({ "READY_CHECK" })

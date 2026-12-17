@@ -209,14 +209,22 @@ return {
         harness.truthy(world.run("special later"):find("usage", 1, true))
     end,
 
-    ["challenge dev: /ggd ch add puts a weekly task into this week, once; runs and unknown ids are refused"] = function(harness)
+    ["challenge dev: /ggd ch add puts a weekly task into this week, once, or makes a run this week's run; unknown ids are refused"] = function(harness)
         local addon, world = devSetup(harness)
         local text = world.run("add walk2000")
         harness.truthy(text:find("walk2000 added to 2026-W50", 1, true), text)
         harness.equal(addon.Challenges.Week("2026-W50").tasks[5], "walk2000")
         harness.truthy(world.run("add walk2000"):find("already", 1, true))
-        harness.truthy(world.run("add rush_kills"):find("give a weekly task id", 1, true), "a run is no weekly task")
-        harness.truthy(world.run("add nope"):find("kiss15", 1, true), "the list names the ids")
+        local Challenges = addon.Challenges
+        harness.truthy(Challenges.Start(ME, addon.Utility.Now(), false))
+        harness.truthy(world.run("add rush_hop"):find("not while a run is on", 1, true))
+        Challenges.Tick(addon.Utility.Now() + 1000, false)
+        harness.truthy(world.run("add rush_hop"):find("rush_hop is the active run of 2026-W50", 1, true))
+        harness.equal(Challenges.Week("2026-W50").active, "rush_hop")
+        harness.equal(Challenges.RunOf("2026-W50"), nil, "the used run is cleared, so it can start")
+        harness.equal(Challenges.Week("2026-W50").tasks[5], "walk2000", "the tasks stay")
+        local text = world.run("add nope")
+        harness.truthy(text:find("kiss15", 1, true) and text:find("rush_hop", 1, true), "the list names task and run ids")
     end,
 
     ["challenge dev: /ggd ch emote on prints every emote the tracker sees, also those that do not count"] = function(harness)

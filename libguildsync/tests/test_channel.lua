@@ -21,7 +21,7 @@ local function newChannel(harness, lib, prefix, me, roster, major, extra)
     local codec = lib.Codec.New({ major = major or 1, minor = 0 })
     local channel = lib.Channel.New({
         prefix = prefix, codec = codec, log = log, trace = trace, me = function() return me end,
-        priorityTypes = { HELLO = true }, replaceableTypes = extra.replaceableTypes, guildOnly = extra.guildOnly,
+        priorityTypes = { HELLO = true }, replaceableTypes = extra.replaceableTypes, guildOnly = extra.guildOnly, holdOnLockdown = extra.holdOnLockdown,
         guild = { IsGuilded = function() return true end, GetGuildRoster = function() return roster or {} end, RequestRoster = function() end,
             IsOnline = extra.isOnline },
         newSync = function()
@@ -217,6 +217,51 @@ return {
             lib.Channel.SendQueued(channel)
             harness.equal(channel.helloDueAt, nil, "other refused messages schedule no HELLO")
         end)
+    end,
+
+    ["channel: a message type held on lockdown stays queued until the client takes it, for a limited time"] = function(harness)
+        local lib = harness.library()
+        local result = 11   -- AddOnMessageLockdown
+        local saved = C_ChatInfo
+        local calls = {}
+        C_ChatInfo = { SendAddonMessage = function(_, text) calls[#calls + 1] = text; return result end,
+            RegisterAddonMessagePrefix = function() return true end }
+        local ok, errorMessage = pcall(function()
+            local channel, _, db = newChannel(harness, lib, "GGames", "A-R", {}, nil, { holdOnLockdown = { DUEL = true } })
+            channel.Send({ t = "DUEL", k = "pz" }, "GUILD")
+            lib.Channel.shared.tokens = lib.Channel.BUCKET_CAPACITY
+            lib.Channel.SendQueued(channel)
+            harness.equal(#channel.queue, 1, "held, not dropped"); harness.equal(channel.sendFailures, 0, "no failure counted")
+            lib.Channel.shared.tokens = lib.Channel.BUCKET_CAPACITY
+            lib.Channel.SendQueued(channel)
+            harness.equal(#channel.queue, 1, "still held"); harness.equal(#calls, 2, "tried again")
+            result = 0   -- combat is over
+            lib.Channel.shared.tokens = lib.Channel.BUCKET_CAPACITY
+            lib.Channel.SendQueued(channel)
+            harness.equal(#channel.queue, 0, "sent after the lockdown"); harness.equal(channel.sendFailures, 0)
+            local entry = db.trace and db.trace[#db.trace]
+            if entry then harness.equal(entry.st, "sent") end
+
+            result = 11
+            channel.Send({ t = "OTHER" }, "GUILD")
+            lib.Channel.shared.tokens = lib.Channel.BUCKET_CAPACITY
+            lib.Channel.SendQueued(channel)
+            harness.equal(#channel.queue, 0, "a type not held is dropped as before"); harness.equal(channel.sendFailures, 1)
+
+            channel.Send({ t = "DUEL", k = "rs" }, "GUILD")
+            channel.queue[1].queuedAt = channel.queue[1].queuedAt - lib.Channel.LOCKDOWN_HOLD_SECONDS
+            lib.Channel.shared.tokens = lib.Channel.BUCKET_CAPACITY
+            lib.Channel.SendQueued(channel)
+            harness.equal(#channel.queue, 0, "held too long: given up"); harness.equal(channel.sendFailures, 2)
+
+            local plain = newChannel(harness, lib, "PShare", "B-R", {})
+            plain.Send({ t = "DUEL" }, "GUILD")
+            lib.Channel.shared.tokens = lib.Channel.BUCKET_CAPACITY
+            lib.Channel.SendQueued(plain)
+            harness.equal(#plain.queue, 0, "without the option nothing is held")
+        end)
+        C_ChatInfo = saved
+        if not ok then error(errorMessage, 0) end
     end,
 
     ["channel: not in a guild -> not started, sends are ignored"] = function(harness)

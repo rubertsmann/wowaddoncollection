@@ -108,7 +108,6 @@ function AbilitiesView.Layout(options)
         end
         local itemsTab = options.tab == "items"
         local books = itemsTab and 0 or math.min(options.books or 0, AbilitiesView.BOOK_ROWS)
-        if not itemsTab then add("booksHeader", "view", 172, 218, 292, 232) end
         if not itemsTab and books == 0 then add("booksEmpty", "view", 8, 238, 292, 254) end
         local tiles = itemsTab and (options.items or #addon.Items.CompanionItems()) or 0
         local size, step, columns = AbilitiesView.ITEM_TILE, AbilitiesView.ITEM_STEP, AbilitiesView.ITEM_COLUMNS
@@ -484,7 +483,7 @@ local function buildBookRow(parent)
     return row
 end
 
--- A tab over the bottom list: icon, name, a gold underline while selected.
+-- A tab over the bottom list: icon, name, a gold underline while selected; its tooltip text, if set, shows on hover.
 ---@param parent table
 ---@param tab string
 ---@return table
@@ -503,8 +502,18 @@ local function buildTab(parent, tab)
         self.text:SetTextColor(selected and 1 or 0.75, selected and 0.82 or 0.75, selected and 0 or 0.75)
     end
     button:SetScript("OnClick", function() AbilitiesView.SelectTab(tab) end)
-    button:SetScript("OnEnter", function(self) self.hovered = true; self:Paint() end)
-    button:SetScript("OnLeave", function(self) self.hovered = false; self:Paint() end)
+    button:SetScript("OnEnter", function(self)
+        self.hovered = true; self:Paint()
+        if self.tooltip and GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(self.tooltip, 1, 1, 1)
+            GameTooltip:Show()
+        end
+    end)
+    button:SetScript("OnLeave", function(self)
+        self.hovered = false; self:Paint()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
     return button
 end
 
@@ -607,7 +616,6 @@ function AbilitiesView.Build(panel)
     widgets.items = {}
     for index = 1, #addon.Items.CompanionItems() do widgets.items[index] = buildItemTile(panel) end
     widgets.itemHint = label(panel, "GameFontDisableSmall")
-    widgets.booksHeader = label(panel, "GameFontNormalSmall", "RIGHT")
     widgets.booksEmpty = label(panel, "GameFontDisableSmall")
     widgets.books = {}
     for index = 1, AbilitiesView.BOOK_ROWS do widgets.books[index] = buildBookRow(panel) end
@@ -1012,11 +1020,9 @@ function AbilitiesView.Refresh()
     -- my spellbooks
     local rows = AbilitiesView.BookRows(companion)
     state.offset = math.max(0, math.min(state.offset, math.max(0, #rows - AbilitiesView.BOOK_ROWS)))
-    if place(widgets.booksHeader, "booksHeader") then
-        local total = 0
-        for _, row in ipairs(rows) do total = total + row.count end
-        widgets.booksHeader:SetText(Format(Text["Your spellbooks ({n})"], { n = total }))
-    end
+    local total = 0
+    for _, row in ipairs(rows) do total = total + row.count end
+    widgets.tabs.books.tooltip = Format(Text["Your spellbooks: {n}"], { n = total })
     if place(widgets.booksEmpty, "booksEmpty") then
         Widgets.FitText(widgets.booksEmpty, Text["No spellbooks yet. Weekly tasks pay them."], 0.8)
     end

@@ -1,7 +1,8 @@
 local addonName, addon = ...
 
 -- The client side of companion duels: holds the one running session (Core/Minigames/DuelSession.lua), runs its timers
--- once a second, gives bots their thinking time (C_Timer) and ends the duel when I enter combat. One duel at a time.
+-- once a second, gives bots their thinking time (C_Timer) and pauses the duel while I am in combat (or ends it, by the
+-- duel's rule: the inviter's option, or mine against an NPC or a bot). One duel at a time.
 -- Messages to and from the opponent go through Duels.endpoint (Core/Minigames/DuelRemote.lua) on the guild channel.
 -- Internal events: DUEL_ACTION(session, side, action, events) after every accepted action, DUEL_CHANGED(session).
 ---@class DuelsModule
@@ -41,14 +42,20 @@ function Duels.LocalSeat()
 end
 
 -- The duel settings (db.ui.duels, shared by the account's characters): `allow` = take duel invites, `npcIcon` = the
--- duel icon at a targeted NPC (both default on).
----@return { allow: boolean, npcIcon: boolean }
+-- duel icon at a targeted NPC (both default on), `combat` = what combat does to the duels I start: "pause" (default)
+-- or "end".
+---@return { allow: boolean, npcIcon: boolean, combat: "pause"|"end" }
 function Duels.Settings()
     local ui = addon.Store.db.ui
     local settings = type(ui.duels) == "table" and ui.duels or {}
-    ui.duels = { allow = settings.allow ~= false, npcIcon = settings.npcIcon ~= false }
+    ui.duels = { allow = settings.allow ~= false, npcIcon = settings.npcIcon ~= false,
+        combat = settings.combat == "end" and "end" or "pause" }
     return ui.duels
 end
+
+-- True when combat pauses the duels I start (my option).
+---@return boolean
+function Duels.PauseOnCombat() return Duels.Settings().combat ~= "end" end
 
 -- My seat for an incoming invite, or nil to decline it (invites turned off, or nobody can show the prompt).
 ---@type fun(side: "a"|"b", opponent: string): DuelController|nil
@@ -64,10 +71,36 @@ local function stopTicker()
     ticker = nil
 end
 
+-- The opponent of a guild duel is in my group and the client shows them in combat, but their own word ("pz", or the
+-- end of a duel that does not pause) has not come: in a dungeon the client may refuse it until their fight is over.
+-- Pauses their side (their "rs" resumes it) or ends the duel ("combat"), as their client does, so their silence never
+-- runs out as "left". A side that resumed less than OPPONENT_RESUME_QUIET seconds ago is left alone: the group unit can
+-- still show the fight that just ended.
+local OPPONENT_RESUME_QUIET = 5
+
+---@param session DuelSessionObject
+---@param now number
+function Duels.WatchOpponent(session, now)
+    if session.phase ~= "picking" and session.phase ~= "fighting" then return end
+    local remote = addon.DuelRemote.RemoteSeat(session)
+    if not remote or session.paused[remote.side] then return end
+    if now - (session.resumedAt[remote.side] or -math.huge) < OPPONENT_RESUME_QUIET then return end
+    if addon.Api.GroupMemberInCombat(remote.opponent) ~= true then return end
+    if session.pause then
+        session:Pause(remote.side, now)
+        addon.Log.Information("duel.pause", "the duel paused: my opponent is in combat (group)", { id = session.id })
+    else
+        Duels.End("combat")
+    end
+end
+
 local function tick()
     local session = Duels.session
     if not session or session.phase == "ended" then stopTicker() return end
-    session:Tick(addon.Utility.Now())
+    local now = addon.Utility.Now()
+    Duels.WatchOpponent(session, now)
+    if session.phase == "ended" then return end
+    session:Tick(now)
     if Duels.endpoint then Duels.endpoint:Tick() end
 end
 
@@ -123,14 +156,16 @@ function Duels.MyFighters()
 end
 
 -- Starts a session with the given seats; `mySides` names the sides my own input plays. Refused while one runs.
----@param options { id: string, seats: table, mySides: table<string, boolean>, phase?: string, npc?: DialogNpc }
+---@param options { id: string, seats: table, mySides: table<string, boolean>, phase?: string, npc?: DialogNpc, pause?: boolean }
 ---@return DuelSessionObject|nil
 ---@return string|nil reason
 function Duels.Start(options)
     if Duels.Busy() then return nil, "busy" end
     if addon.Api.InCombat() then return nil, "combat" end
+    local pause = options.pause
+    if pause == nil then pause = Duels.PauseOnCombat() end
     local session = addon.DuelSession.New({ id = options.id, seats = options.seats, phase = options.phase,
-        environment = Duels.Environment() })
+        environment = Duels.Environment(), pause = pause })
     Duels.session, Duels.mySides = session, options.mySides or {}
     session.npc = options.npc   -- before the first prompt: the pick of an NPC duel shows wounds
     stopTicker()
@@ -173,11 +208,32 @@ function Duels.End(why)
     addon.Log.Information("duel.end", "a duel ended from here", { id = session.id, why = why })
 end
 
--- Entering combat ends the duel (pick or fight) without a winner.
+-- I entered (`inCombat` true) or left combat. A duel whose rule pauses (in its pick or fight) pauses my sides and
+-- tells the opponent; every other running duel ends without a winner when I enter combat.
+---@param inCombat boolean
+function Duels.OnCombat(inCombat)
+    local session = Duels.session
+    if not Duels.Busy() then return end
+    local now = addon.Utility.Now()
+    if inCombat then
+        if not (session.pause and (session.phase == "picking" or session.phase == "fighting")) then Duels.End("combat") return end
+        for side in pairs(Duels.mySides) do session:Pause(side, now) end
+        addon.Log.Information("duel.pause", "the duel paused: I am in combat", { id = session.id })
+    else
+        local changed = false
+        for side in pairs(Duels.mySides) do changed = session:Resume(side, now) or changed end
+        if not changed then return end
+        addon.Log.Information("duel.resume", "I left combat", { id = session.id, paused = session:IsPaused() and 1 or 0 })
+    end
+    local remote = addon.DuelRemote.RemoteSeat(session)
+    if remote then remote.endpoint:SendState(session) end
+end
+
 local combatFrame = CreateFrame("Frame")
 pcall(combatFrame.RegisterEvent, combatFrame, "PLAYER_REGEN_DISABLED")
-combatFrame:SetScript("OnEvent", function()
-    addon.Log.Protected("duel.combat", "ending the duel on combat failed", Duels.End, "combat")
+pcall(combatFrame.RegisterEvent, combatFrame, "PLAYER_REGEN_ENABLED")
+combatFrame:SetScript("OnEvent", function(_, event)
+    addon.Log.Protected("duel.combat", "the duel's combat handling failed", Duels.OnCombat, event == "PLAYER_REGEN_DISABLED")
 end)
 
 -- The guild-channel door of my duels.
@@ -191,6 +247,7 @@ Duels.endpoint = addon.DuelRemote.Endpoint({
     start = function(options) return Duels.Start(options) end,
     localSeat = function(side, opponent) return Duels.localSeatFor and Duels.localSeatFor(side, opponent) or nil end,
     isOnline = function(name) return addon.Api.IsOnline(name) end,
+    pauseOnCombat = function() return Duels.PauseOnCombat() end,
     log = addon.Log,
 })
 

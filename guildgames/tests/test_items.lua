@@ -58,7 +58,8 @@ return {
                 local known = { reward = true, best = true, second = true, lure = true }
                 harness.truthy(known[item.charm] and type(item.value) == "number" and item.stack == 1, label .. ": charm fields")
             elseif item.kind == "trinket" then
-                harness.truthy(item.trinket == "autoSleep" and item.stack == 1, label .. ": trinket fields")
+                local known = { autoSleep = true, fastMend = true, heartGuard = true }
+                harness.truthy(known[item.trinket] and item.stack == 1, label .. ": trinket fields")
             elseif item.kind == "care" then
                 harness.truthy(type(item.fills) == "table" and #item.fills > 0 and item.stack == Items.CARE_STACK, label .. ": care fills and stack")
                 for _, need in ipairs(item.fills or {}) do
@@ -272,8 +273,9 @@ return {
         local addon = fresh(harness)
         local expected = { meat = 13, trap = 125, trapElite = 250, trapRare = 375, trapFinal = 2500, charmLuck = 75, charmSteady = 75,
             charmSecond = 75, charmLure = 75, feast = 1, toy = 1, energyDrink = 1, elixir = 1, warPaint = 63, barkSkin = 63, swiftTonic = 25,
-            dashShield = 3, headStart = 1, bomb = 25, healingDraught = 20, smellingSalts = 40, sleepingBed = 700,
-            heartMedallion = 200 }
+            dashShield = 3, headStart = 1, bomb = 25, healingDraught = 20, greaterDraught = 50, smellingSalts = 40, sleepingBed = 700,
+            heartMedallion = 200, phoenixFeather = 90, rallyingHorn = 30, stoneskinFlask = 30, caltrops = 25, purifyingSalts = 25,
+            mirrorShard = 80, surgeonSatchel = 700, heartLocket = 900, campfireKit = 100, mysteryTome = 200 }
         for id, coins in pairs(expected) do harness.equal(addon.Items.Get(id).price, coins * 10000, id) end
         for _, item in ipairs(addon.Items.CATALOG) do harness.equal(item.price % 10000, 0, item.id .. " whole AzeCoin") end
     end,

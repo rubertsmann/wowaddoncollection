@@ -13,6 +13,8 @@ local addonName, addon = ...
 --   learn <n> random                 gives companion n 4 random abilities its type may learn
 --   book <ability id> | random | all   gives me spellbooks (all: one of each; random: 5 random ones) to test teaching
 --   icons   checks that every ability, element, status and Abilities view icon exists in this client
+--   probe on|off   sends one guild addon message (own prefix: no member's addon reads it) when I enter combat and 3 s
+--           later, and prints and journals what the client answered (can a paused duel tell the opponent in combat?)
 -- /ggd books [+n | -n | 0 | legendary]  previews the spellbook shop n days ahead (the Shop shows that day; 0 back to
 --   today; legendary: the next legendary day) and lists its offers; a buy then counts for the previewed day
 -- The bot seat gives each of its companions 4 random abilities its type may learn.
@@ -30,6 +32,7 @@ local Duels, Duel, DuelMoves, DuelBot, DuelSession = addon.Duels, addon.Duel, ad
 
 local USAGE = "usage: duel bot | both | watch | loop [in] | stop | status | accept | decline | pick [n ...] | <move> | switch <slot>"
     .. " | replace <slot> | forfeit | win | moves | learn <n> <slot> <ability> | learn <n> random | book <ability> | book random | book all | icons"
+    .. " | probe on|off"
 local LOOP_NAME = "Bot-Loop"   -- the loop bot's name (no guild member has a name with this realm)
 local SIDE_NAMES = { a = "A", b = "B" }
 
@@ -198,18 +201,19 @@ local function startLoop(incoming)
     local mine = addon.DuelRemote.Endpoint({ me = addon.Utility.Me, now = now, version = version, send = function() end,
         busy = Duels.Occupied, current = function() return Duels.session end,
         start = function(options) return Duels.Start(options) end,
-        localSeat = function() return localSeat() end, log = addon.Log })
+        localSeat = function() return localSeat() end, pauseOnCombat = Duels.PauseOnCombat, log = addon.Log })
     local bot = addon.DuelRemote.Endpoint({ me = function() return LOOP_NAME end, now = now, version = version, send = function() end,
         busy = function() return botHolder.session ~= nil and botHolder.session.phase ~= "ended" end,
         current = function() return botHolder.session end,
         start = function(options)
             local environment = Duels.Environment()
             environment.onAction, environment.onChange = nil, nil   -- only my own session talks to the UI
-            botHolder.session = DuelSession.New({ id = options.id, seats = options.seats, phase = options.phase, environment = environment })
+            botHolder.session = DuelSession.New({ id = options.id, seats = options.seats, phase = options.phase, environment = environment,
+                pause = options.pause })
             botHolder.session:Refresh()
             return botHolder.session
         end,
-        localSeat = function() return botSeat() end, log = addon.Log })
+        localSeat = function() return botSeat() end, pauseOnCombat = Duels.PauseOnCombat, log = addon.Log })
     mine.environment.send = channel.Join(addon.Utility.Me(), mine)
     bot.environment.send = channel.Join(LOOP_NAME, bot)
     loop = { channel = channel, bot = bot, holder = botHolder }
@@ -385,6 +389,47 @@ function commands.win()
     local other = mine == "a" and "b" or "a"
     if Duels.mySides[other] then say("both sides are mine: forfeit the side that should lose") return end
     submit(other, { k = "forfeit" })
+end
+
+------------------------------------------------------------------ combat send probe
+
+local PROBE_PREFIX = "GGamesProbe"
+local combatProbe = { on = false }
+
+-- One guild addon message on the probe prefix; prints and journals the client's answer.
+---@param moment string
+local function probeSend(moment)
+    local Channel = LibStub("LibGuildSync-1.0").Channel
+    local ok, result = pcall(C_ChatInfo.SendAddonMessage, PROBE_PREFIX, "probe " .. moment, "GUILD")
+    local delivered, reason = Channel.InterpretResult(ok, result)
+    local instance = addon.Api.InInstance() and "instance" or "open world"
+    local line = ("send probe %s (%s, combat %s): %s"):format(moment, instance, tostring(addon.Api.InCombat()),
+        delivered and "sent" or tostring(reason))
+    say(line)
+    addon.Log.Information("duelDev.probe", line, { delivered = delivered and 1 or 0, reason = reason, instance = instance })
+end
+
+local probeFrame = CreateFrame("Frame")
+probeFrame:SetScript("OnEvent", function()
+    if not combatProbe.on then return end
+    addon.Log.Protected("duelDev.probe", "the send probe failed", probeSend, "at combat start")
+    C_Timer.After(3, function()
+        if combatProbe.on then addon.Log.Protected("duelDev.probe", "the send probe failed", probeSend, "3 s into combat") end
+    end)
+end)
+
+function commands.probe(rest)
+    local word = tostring(rest or ""):match("^(%a+)")
+    if word ~= "on" and word ~= "off" then say("probe " .. (combatProbe.on and "on" or "off") .. ": /ggd duel probe on|off") return end
+    combatProbe.on = word == "on"
+    if combatProbe.on then
+        pcall(C_ChatInfo.RegisterAddonMessagePrefix, PROBE_PREFIX)
+        pcall(probeFrame.RegisterEvent, probeFrame, "PLAYER_REGEN_DISABLED")
+        probeSend("out of combat")
+    else
+        pcall(probeFrame.UnregisterEvent, probeFrame, "PLAYER_REGEN_DISABLED")
+    end
+    say("probe " .. word)
 end
 
 addon.SlashCommands.duel = function(arguments)

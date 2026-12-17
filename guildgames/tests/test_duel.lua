@@ -357,6 +357,24 @@ return {
         harness.equal(Duel.Active(topped, "a").hp, duelist.mhp)
     end,
 
+    ["duel: Greater Healing Draught heals 65% of the active one, refused at full health and past three items"] = function(harness)
+        local Duel = harness.addon().Duel
+        local state = Duel.New(team(2), team(2), "x")
+        local greater = { k = "item", id = "greaterDraught" }
+        harness.equal(select(2, Duel.Apply(state, "a", greater)), "full", "full health refuses")
+        harness.equal(state.turn, 1); harness.equal(state.sides.a.items, 0)
+        Duel.Active(state, "a").hp = 10
+        local after, events = apply(harness, Duel, state, "a", greater)
+        local healed = Duel.Active(after, "a")
+        harness.equal(healed.hp, 10 + math.floor(healed.mhp * 0.65 + 0.5))
+        harness.equal(events[1].id, "greaterDraught")
+        harness.equal(after.sides.a.items, 1); harness.equal(after.side, "b", "the item used the turn")
+        after.sides.a.items = 3
+        Duel.Active(after, "a").hp = 10
+        after.side = "a"
+        harness.equal(select(2, Duel.Apply(after, "a", greater)), "items", "RF3: a fourth item is refused")
+    end,
+
     ["duel: Smelling Salts revive a fainted bench member at 25%, refused without one or on a standing one"] = function(harness)
         local Duel = harness.addon().Duel
         local state = Duel.New(team(3), team(2), "x")
@@ -410,5 +428,97 @@ return {
             harness.equal(entry.name, item and item.name, id .. ": the catalog name")
         end
         harness.truthy(battle >= 2)
+    end,
+    ["duel: Phoenix Feather revives a fainted bench member at 60%; refused without one or on a standing one"] = function(harness)
+        local Duel = harness.addon().Duel
+        local state = Duel.New(team(3), team(2), "x")
+        harness.equal(select(2, Duel.Apply(state, "a", { k = "item", id = "phoenixFeather", slot = 2 })), "fainted", "none fainted")
+        local benched = state.sides.a.team[2]
+        benched.hp, benched.fainted = 0, true
+        harness.equal(select(2, Duel.Apply(state, "a", { k = "item", id = "phoenixFeather", slot = 3 })), "slot", "RF1: a standing one")
+        local after, events = apply(harness, Duel, state, "a", { k = "item", id = "phoenixFeather", slot = 2 })
+        local revived = after.sides.a.team[2]
+        harness.equal(revived.hp, math.floor(revived.mhp * 0.60 + 0.5)); harness.equal(revived.fainted, nil)
+        harness.equal(find(events, "revive").slot, 2); harness.equal(after.sides.a.items, 1)
+    end,
+
+    ["duel: Rallying Horn and Stoneskin Flask raise a stage by 2, clamped at the limit, refused at it"] = function(harness)
+        local addon = harness.addon()
+        local Duel, limit = addon.Duel, addon.DuelMoves.STAGE_LIMIT
+        local state = Duel.New(team(1), team(1), "x")
+        local after, events = apply(harness, Duel, state, "a", { k = "item", id = "rallyingHorn" })
+        harness.equal(Duel.Active(after, "a").stages.atk, 2); harness.equal(find(events, "boost").st, 2)
+        Duel.Active(state, "a").stages.atk = limit - 1
+        after, events = apply(harness, Duel, state, "a", { k = "item", id = "rallyingHorn" })
+        harness.equal(Duel.Active(after, "a").stages.atk, limit); harness.equal(find(events, "boost").st, 1, "RF1: +1 at the limit - 1")
+        Duel.Active(state, "a").stages.atk = limit
+        harness.equal(select(2, Duel.Apply(state, "a", { k = "item", id = "rallyingHorn" })), "limit")
+        Duel.Active(state, "a").stages.def = -2
+        after = apply(harness, Duel, state, "a", { k = "item", id = "stoneskinFlask" })
+        harness.equal(Duel.Active(after, "a").stages.def, 0, "RF1 (153): a lowered defense rises from there")
+        Duel.Active(state, "a").stages.def = limit
+        harness.equal(select(2, Duel.Apply(state, "a", { k = "item", id = "stoneskinFlask" })), "limit")
+    end,
+
+    ["duel: Throwing Caltrops hit with power 40, halved by a block, and can end the duel"] = function(harness)
+        local Duel = harness.addon().Duel
+        local state = Duel.New(team(1), team(1), "x")
+        local after, events = apply(harness, Duel, state, "a", { k = "item", id = "caltrops" })
+        local hit = find(events, "hit")
+        harness.truthy(hit and hit.d >= 85 and hit.d <= 100, "power 40 with equal stats: 85..100, got " .. tostring(hit and hit.d))
+        harness.equal(hit.mv, "caltrops"); harness.equal(after.side, "b")
+        Duel.Active(state, "b").block = true
+        local _, blocked = apply(harness, Duel, state, "a", { k = "item", id = "caltrops" })
+        harness.truthy(find(blocked, "hit").blocked and find(blocked, "hit").d <= 50, "a block halves it")
+        Duel.Active(state, "b").block = false
+        Duel.Active(state, "b").hp = 5
+        local ended = apply(harness, Duel, state, "a", { k = "item", id = "caltrops" })
+        harness.equal(ended.winner, "a", "RF1: the last duelist faints, the duel ends")
+    end,
+
+    ["duel: Purifying Salts remove the cleansed statuses and lowered stages, keep the shield; refused with nothing to cleanse"] = function(harness)
+        local addon = harness.addon()
+        local Duel, DuelMoves = addon.Duel, addon.DuelMoves
+        local state = Duel.New(team(1), team(1), "x")
+        harness.equal(select(2, Duel.Apply(state, "a", { k = "item", id = "purifyingSalts" })), "nothingToCleanse")
+        local me = Duel.Active(state, "a")
+        DuelMoves.SetStatus(me, "poison", { turns = 3, pct = 5 })
+        DuelMoves.SetStatus(me, "silence", { turns = 2 })
+        DuelMoves.SetStatus(me, "shield", { turns = 2, hp = 10 })
+        me.stages.atk = -1
+        local after, events = apply(harness, Duel, state, "a", { k = "item", id = "purifyingSalts" })
+        local cleansed = Duel.Active(after, "a")
+        harness.equal(DuelMoves.Status(cleansed, "poison"), nil); harness.equal(DuelMoves.Status(cleansed, "silence"), nil)
+        harness.truthy(DuelMoves.Status(cleansed, "shield"), "RF1: a good status stays")
+        harness.equal(cleansed.stages.atk, 0); harness.truthy(find(events, "cleanse"))
+        harness.equal(addon.Model.DuelRefusalText("nothingToCleanse"), "Nothing to cleanse.")
+    end,
+
+    ["duel: Mirror Shard copies the opponent's last move with my stats; not before it moved, not a charge, not twice in a row"] = function(harness)
+        local addon = harness.addon()
+        local Duel = addon.Duel
+        local state = Duel.New(team(1), team(1), "x")
+        Duel.Active(state, "b").moves = { "emberSpit", "attack", "block", "earthshatter" }
+        local shard = { k = "item", id = "mirrorShard" }
+        harness.equal(select(2, Duel.Apply(state, "a", shard)), "nothingToMirror", "the opponent has not moved")
+        state = apply(harness, Duel, state, "a", MOVE.attack)
+        state = apply(harness, Duel, state, "b", { k = "move", id = "emberSpit" })
+        local after, events = apply(harness, Duel, state, "a", shard)
+        harness.equal(find(events, "mirror").mv, "emberSpit")
+        local hit = find(events, "hit")
+        harness.equal(hit.mv, "emberSpit"); harness.equal(hit.t, "b", "it hits the opponent")
+        harness.equal(Duel.Active(after, "a").lastMove, nil, "R5: no last move")
+        harness.equal(Duel.Active(after, "a").cd.emberSpit, nil, "R5: no cooldown")
+        local again = Duel.Apply(state, "a", shard)
+        harness.truthy(again, "both clients get the same result")
+        harness.equal(Duel.Checksum(again), Duel.Checksum(after), "RF1: deterministic")
+        state = apply(harness, Duel, after, "b", MOVE.attack)
+        harness.equal(select(2, Duel.Apply(state, "a", shard)), "repeat", "R4: not twice in a row")
+        state = apply(harness, Duel, state, "a", MOVE.block)
+        state = apply(harness, Duel, state, "b", { k = "move", id = "earthshatter" })
+        harness.equal(select(2, Duel.Apply(state, "a", shard)), "nothingToMirror", "RF2: a charge move")
+        harness.equal(addon.Model.DuelEventText(find(events, "mirror"), after), "Wolf mirrors Ember Spit.")
+        local plan = addon.Model.DuelEffectPlan(find(events, "mirror"), {})
+        harness.truthy(#plan.steps > 0 and not plan.unknown, "the mirror has a plan")
     end,
 }

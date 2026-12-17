@@ -15,7 +15,7 @@ local me, now = addon.Utility.Me, addon.Utility.Now
 
 local NOTE_BYTES = 200
 local USAGE = "usage: ch state | week [<YYYY-Www> | +n] | reset week|run | run short [seconds] | circle | special [now]"
-    .. " | add <taskID> | emote on|off | peer <taskID>|run | pay | v [<step> ok|fail [note]]"
+    .. " | add <taskID>|<runID> | emote on|off | probe on|off | peer <taskID>|run | pay | v [<step> ok|fail [note]]"
 
 -- The validation steps (the full text is in the feature's spec); /ggd ch v lists them with their result.
 Dev.STEPS = {
@@ -134,17 +134,26 @@ function commands.special(rest)
     if rest == "now" then changed() end
 end
 
--- /ggd ch add <taskID>: adds a weekly or special task to this week's tasks (dev database only), to try it before its week.
+-- /ggd ch add <taskID>|<runID>: adds a weekly or special task to this week's tasks, or makes a run this week's run and
+-- clears the week's used run (dev database only), to try it before its week.
 function commands.add(rest)
     local entry = Challenges.BY_ID[rest]
     local weekKey = addon.Games.PeriodKey(now())
     local week = Challenges.Week(weekKey)
-    if not entry or entry.kind == "run" then
+    if not entry then
         local ids = {}
-        for _, pool in ipairs({ Challenges.WEEKLY, Challenges.SPECIAL }) do
+        for _, pool in ipairs({ Challenges.WEEKLY, Challenges.SPECIAL, Challenges.ACTIVE }) do
             for _, candidate in ipairs(pool) do ids[#ids + 1] = candidate.id end
         end
-        say("add: give a weekly task id: " .. table.concat(ids, " "))
+        say("add: give a weekly task or run id: " .. table.concat(ids, " "))
+        return
+    end
+    if entry.kind == "run" then
+        if Challenges.Running() then say("add: not while a run is on") return end
+        week.active = rest
+        Challenges.ResetRun(weekKey)
+        changed()
+        say(("%s is the active run of %s, not started yet (dev database only)"):format(rest, weekKey))
         return
     end
     if Challenges.InWeek(now(), rest) then say(rest .. " is already a task of " .. weekKey) return end
@@ -166,6 +175,107 @@ function commands.emote(rest)
     end or nil
     local hooks = addon.ChallengeTracker.emoteHooks or {}
     say(("emote probe %s; hooked: %s"):format(rest, #hooks > 0 and table.concat(hooks, ", ") or "nothing (no emote function found)"))
+end
+
+------------------------------------------------------------------ client probe for new challenge metrics
+
+local PROBE_LINES = 300
+local probe = { on = false }
+
+-- One probe line: printed and kept in db.challengeProbe (newest last, at most PROBE_LINES), read from disk after a logout.
+local function probeSay(text)
+    say("probe " .. text)
+    local database = addon.Store.db
+    if type(database.challengeProbe) ~= "table" then database.challengeProbe = {} end
+    local lines = database.challengeProbe
+    lines[#lines + 1] = ("%d %s"):format(now(), text)
+    while #lines > PROBE_LINES do table.remove(lines, 1) end
+end
+
+-- A global call that never raises: "missing", "error <text>", or the values with their types.
+local function probeCall(name, ...)
+    local func = rawget(_G, name)
+    if type(func) ~= "function" then return name .. " missing" end
+    local results = { pcall(func, ...) }
+    if not results[1] then return name .. " error " .. tostring(results[2]) end
+    local parts = {}
+    for index = 2, math.max(2, #results) do
+        local value = results[index]
+        local secret = rawget(_G, "issecretvalue")
+        local isSecret = type(secret) == "function" and select(2, pcall(secret, value)) == true
+        parts[#parts + 1] = isSecret and "secret" or (tostring(value) .. ":" .. type(value))
+    end
+    return name .. " = " .. table.concat(parts, ", ")
+end
+
+local function unitLine(unit)
+    return ("npc %s, %s, %s, %s"):format(tostring(Api.NpcID(unit)), probeCall("UnitLevel", unit),
+        probeCall("UnitClassification", unit), probeCall("UnitCreatureType", unit))
+end
+
+local probeEvents = {}
+
+-- fishing loot or a corpse
+function probeEvents.LOOT_OPENED(autoLoot)
+    probeSay(("loot opened (auto loot %s): %s, %s"):format(tostring(autoLoot), probeCall("IsFishingLoot"), probeCall("GetNumLootItems")))
+end
+
+-- own health in and out of combat, at most once a second
+function probeEvents.UNIT_HEALTH(unit)
+    if unit ~= "player" then
+        if unit == "target" and select(2, pcall(UnitIsDead, "target")) == true and Api.UnitGuid("target") ~= probe.deadTarget then
+            probe.deadTarget = Api.UnitGuid("target")
+            probeSay("target died: " .. unitLine("target") .. (probe.lastKill and Api.Clock() - probe.lastKill < 1
+                and " (ENEMY_KILLED fired)" or " (no ENEMY_KILLED yet)"))
+        end
+        return
+    end
+    if Api.Clock() - (probe.lastHealth or 0) < 1 then return end
+    probe.lastHealth = Api.Clock()
+    probeSay(("health (combat %s): %s, %s"):format(yesNo(Api.InCombat()), probeCall("UnitHealth", "player"),
+        probeCall("UnitHealthMax", "player")))
+end
+
+function probeEvents.PLAYER_DEAD() probeSay("PLAYER_DEAD, " .. probeCall("UnitIsDeadOrGhost", "player") .. ", " .. probeCall("UnitIsFeignDeath", "player")) end
+function probeEvents.PLAYER_ALIVE() probeSay("PLAYER_ALIVE, " .. probeCall("UnitIsDeadOrGhost", "player")) end
+function probeEvents.PLAYER_UNGHOST() probeSay("PLAYER_UNGHOST") end
+
+local function probeKill(npcID)
+    probe.lastKill = Api.Clock()
+    local onTarget = Api.NpcID("target") == npcID
+    probeSay(("ENEMY_KILLED npc %s%s"):format(tostring(npcID), onTarget and (", target: " .. unitLine("target")) or ", not the target"))
+end
+
+local function probeJump()
+    if not probe.on then return end
+    probe.jumps = (probe.jumps or 0) + 1
+    local x, y = Api.PlayerPosition()
+    probeSay(("jump %d at %.2f s: moving %s, %s, position %s"):format(probe.jumps, Api.Clock(),
+        yesNo(Api.MovementState().onFoot and (rawget(_G, "GetUnitSpeed") and (select(2, pcall(GetUnitSpeed, "player")) or 0) > 0)),
+        probeCall("IsFalling"), x and ("%.1f %.1f"):format(x, y) or "none"))
+end
+
+-- /ggd ch probe on|off: prints what this client tells for fishing loot (IsFishingLoot), own health in combat, death
+-- events, the jump key and kills of level 1 enemies and critters, and keeps the lines in db.challengeProbe.
+function commands.probe(rest)
+    if rest ~= "on" and rest ~= "off" then say(USAGE) return end
+    probe.on = rest == "on"
+    if not probe.frame then
+        probe.frame = CreateFrame("Frame")
+        probe.frame:SetScript("OnEvent", function(_, eventName, ...)
+            if probe.on then addon.Log.Protected("challengeDev.probe", "the challenge probe failed", probeEvents[eventName], ...) end
+        end)
+        addon.Events.On("ENEMY_KILLED", function(npcID) if probe.on then probeKill(npcID) end end)
+        local hook = rawget(_G, "hooksecurefunc")
+        probe.jumpHook = type(hook) == "function" and type(rawget(_G, "JumpOrAscendStart")) == "function"
+            and pcall(hook, "JumpOrAscendStart", function() addon.Log.Protected("challengeDev.jump", "the jump probe failed", probeJump) end)
+    end
+    for eventName in pairs(probeEvents) do
+        if probe.on then pcall(probe.frame.RegisterEvent, probe.frame, eventName) else probe.frame:UnregisterEvent(eventName) end
+    end
+    if probe.on then pcall(probe.frame.RegisterUnitEvent or probe.frame.RegisterEvent, probe.frame, "UNIT_HEALTH", "player", "target") end
+    probeSay(("%s; jump hook %s; %s; %s"):format(probe.on and "on" or "off", yesNo(probe.jumpHook), probeCall("IsFishingLoot"),
+        probeCall("UnitHealth", "player")))
 end
 
 Dev.simulatedCount = 0

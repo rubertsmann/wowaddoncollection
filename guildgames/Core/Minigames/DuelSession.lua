@@ -13,12 +13,15 @@ local addonName, addon = ...
 -- "replace") and tells every seat what happened with controller:Observe(session, side, action, events).
 -- Each need has a timer (TIMERS); a remote seat gets GRACE more, and running out on a remote seat voids the duel
 -- ("left"), because the peer's own client is the one that enforces its timer and would have said so.
+-- A duel whose rule says so (session.pause) pauses while a side's player is in combat (Pause / Resume): every timer
+-- keeps the seconds it had left, my own seats' actions wait, and PAUSE_LIMIT seconds paused in total end it ("combat").
 ---@class DuelSessionModule
 local DuelSession = {}
 addon.DuelSession = DuelSession
 
 DuelSession.TIMERS = { accept = 30, pick = 90, turn = 60, replace = 30 }
 DuelSession.GRACE = 15
+DuelSession.PAUSE_LIMIT = 300   -- seconds a duel may stay paused in total before it ends without a winner
 -- the ends a seat may submit; "timeout" in the fight loses it for the submitting side, every other one has no winner
 DuelSession.ENDS = { timeout = true, left = true, desync = true, abort = true, combat = true }
 DuelSession.DECLINES = { declined = true, busy = true, version = true }
@@ -60,11 +63,17 @@ end
 ---@field why string|nil how it ended
 ---@field deadlines table<string, number> per side: when its current need runs out
 ---@field promptKeys table<string, string> per side: the need it was last asked for
+---@field pause boolean|nil combat pauses this duel instead of ending it
+---@field paused table<string, boolean> the sides whose player is in combat now
+---@field frozen table<string, number> while paused: the seconds each side's timer had left
+---@field pausedAt number|nil when the current pause began
+---@field pausedTotal number seconds of the pauses that are over
+---@field resumedAt table<string, number> when each side last left combat
 local Session = {}
 Session.__index = Session
 
 -- A new session. `options.phase` "picking" skips the invite (the local test modes).
----@param options { id: string, seats: { a: DuelController, b: DuelController }, environment: DuelSessionEnvironment, phase?: string }
+---@param options { id: string, seats: { a: DuelController, b: DuelController }, environment: DuelSessionEnvironment, phase?: string, pause?: boolean }
 ---@return DuelSessionObject
 function DuelSession.New(options)
     assert(type(options.id) == "string", "a duel session needs an id")
@@ -73,6 +82,7 @@ function DuelSession.New(options)
         id = options.id, phase = options.phase == "picking" and "picking" or "invite", seats = options.seats,
         environment = options.environment, teams = {}, counts = { a = 0, b = 0 }, events = {},
         deadlines = {}, promptKeys = {}, startedAt = options.environment.now(),
+        pause = options.pause and true or nil, paused = {}, frozen = {}, pausedTotal = 0, resumedAt = {},
     }, Session)
     return session
 end
@@ -133,8 +143,12 @@ function Session:Refresh()
             local key = need and (self.phase .. ":" .. need .. ":" .. turn) or nil
             if key ~= self.promptKeys[side] then
                 self.promptKeys[side] = key
-                self.deadlines[side] = need and (self.environment.now() + DuelSession.TIMERS[need]
-                    + (self.seats[side].remote and DuelSession.GRACE or 0)) or nil
+                local duration = need and (DuelSession.TIMERS[need] + (self.seats[side].remote and DuelSession.GRACE or 0)) or nil
+                if self:IsPaused() then
+                    self.frozen[side], self.deadlines[side] = duration, nil
+                else
+                    self.deadlines[side] = duration and (self.environment.now() + duration) or nil
+                end
                 if need then prompts[#prompts + 1] = { side = side, need = need, key = key } end
             end
         end
@@ -158,6 +172,8 @@ function Session:PromptKey(side) return self.promptKeys[side] end
 function Session:_finish(winner, why)
     self.phase, self.winner, self.why = "ended", winner, why
     self.deadlines, self.promptKeys = {}, {}
+    if self.pausedAt then self.pausedTotal = self.pausedTotal + math.max(0, self.environment.now() - self.pausedAt) end
+    self.paused, self.frozen, self.pausedAt = {}, {}, nil
 end
 
 ---@param side "a"|"b"
@@ -199,6 +215,8 @@ function Session:Submit(side, action, controller)
     if side ~= "a" and side ~= "b" then return nil, "side" end
     if controller and self.seats[side] ~= controller then return nil, "seat" end
     if type(action) ~= "table" then return nil, "action" end
+    -- a remote seat's action is kept: its client took it before it heard of the pause; giving up never waits
+    if action.k ~= "end" and action.k ~= "forfeit" and self:IsPaused() and not self.seats[side].remote then return nil, "paused" end
     local events = {}
     if action.k == "end" then
         if not DuelSession.ENDS[action.why] then return nil, "why" end
@@ -233,6 +251,15 @@ end
 ---@param now number
 function Session:Tick(now)
     if self.phase == "ended" then return end
+    if self:IsPaused() then
+        if self:PausedFor(now) >= DuelSession.PAUSE_LIMIT then
+            local side = self.paused.a and "a" or "b"
+            self:_finish(nil, "combat")
+            self.events = {}
+            self:_notify(side, { k = "end", why = "combat" }, nil)
+        end
+        return
+    end
     for _, side in ipairs(SIDES) do
         local deadline = self.deadlines[side]
         if deadline and now >= deadline then
@@ -252,8 +279,69 @@ end
 ---@param now number
 ---@return number|nil
 function Session:SecondsLeft(side, now)
+    if self.frozen[side] then return self.frozen[side] end
     local deadline = self.deadlines[side]
     return deadline and math.max(0, deadline - now) or nil
+end
+
+------------------------------------------------------------------ pause
+
+-- True while a side's player is in combat (only in a duel whose rule pauses).
+---@return boolean
+function Session:IsPaused() return next(self.paused) ~= nil end
+
+-- Seconds this duel has been paused in total, the running pause included.
+---@param now number
+---@return number
+function Session:PausedFor(now)
+    return self.pausedTotal + (self.pausedAt and math.max(0, now - self.pausedAt) or 0)
+end
+
+-- `side`'s player entered combat: the first paused side freezes every timer. Only in the pick or the fight of a duel
+-- whose rule pauses. Returns true when it changed something, or nil and why not.
+---@param side "a"|"b"
+---@param now number
+---@return boolean|nil
+---@return string|nil reason
+function Session:Pause(side, now)
+    if not self.pause then return nil, "rule" end
+    if self.phase ~= "picking" and self.phase ~= "fighting" then return nil, "phase" end
+    if side ~= "a" and side ~= "b" then return nil, "side" end
+    if self.paused[side] then return nil, "paused" end
+    if not self:IsPaused() then
+        self.pausedAt = now
+        for timerSide, deadline in pairs(self.deadlines) do self.frozen[timerSide] = math.max(0, deadline - now) end
+        self.deadlines = {}
+    end
+    self.paused[side] = true
+    if self.environment.onChange then self.environment.onChange(self) end
+    return true
+end
+
+-- `side`'s player left combat: when no side is paused any more, every timer runs on with the seconds it had left and
+-- a bot asked before the pause is asked again (its answer waited). Returns true when it changed something.
+---@param side "a"|"b"
+---@param now number
+---@return boolean|nil
+---@return string|nil reason
+function Session:Resume(side, now)
+    if self.phase == "ended" then return nil, "ended" end
+    if not self.paused[side] then return nil, "running" end
+    self.paused[side] = nil
+    self.resumedAt[side] = now
+    if not self:IsPaused() then
+        self.pausedTotal = self.pausedTotal + math.max(0, now - (self.pausedAt or now))
+        self.pausedAt = nil
+        for timerSide, left in pairs(self.frozen) do self.deadlines[timerSide] = now + left end
+        self.frozen = {}
+        local needs = self:Needs()
+        for _, seatSide in ipairs(SIDES) do
+            local seat = self.seats[seatSide]
+            if needs[seatSide] and seat.kind == "bot" and seat.Prompt then self:_call(seat, "Prompt", seatSide, needs[seatSide]) end
+        end
+    end
+    if self.environment.onChange then self.environment.onChange(self) end
+    return true
 end
 
 ------------------------------------------------------------------ controllers
@@ -292,7 +380,8 @@ end
 ---@field isMe boolean the target is me
 ---@field isGuildMember boolean the target's name is in my guild roster
 ---@field friendly boolean the target is on my side (not an enemy faction)
----@field inInstance boolean I am in a dungeon, raid, battleground or arena
+---@field instance string|nil my instance type: "none", "party" (5-player dungeon), "raid", "pvp", "arena", ...; nil when
+--- the client does not say (a loading screen): treated as the open world
 ---@field duelOpen boolean a duel of mine runs (invite, pick or fight)
 ---@field online boolean|nil false = the roster shows the member offline
 ---@field meInCombat boolean
@@ -304,7 +393,8 @@ end
 
 -- The duel button's state for a target: "hidden" (no button), "grey" (shown, cannot start now) or "ready", with the
 -- reason for hidden and grey. Hidden reasons: player, me, guild, enemy, instance, open. Grey reasons (in this order):
--- offline, combat, range, version, companions.
+-- offline, combat, range, version, companions. In a 5-player dungeon there is no range rule (the whole dungeon counts);
+-- every other instance (raid, battleground, arena, scenario) hides the button.
 ---@param facts DuelInviteFacts
 ---@return "hidden"|"grey"|"ready" state
 ---@return string|nil reason
@@ -313,11 +403,13 @@ function DuelSession.CanInvite(facts)
     if facts.isMe then return "hidden", "me" end
     if not facts.isGuildMember then return "hidden", "guild" end
     if not facts.friendly then return "hidden", "enemy" end
-    if facts.inInstance then return "hidden", "instance" end
+    local instance = facts.instance
+    local inDungeon = instance == "party"
+    if instance ~= nil and instance ~= "none" and not inDungeon then return "hidden", "instance" end
     if facts.duelOpen then return "hidden", "open" end
     if facts.online == false then return "grey", "offline" end
     if facts.meInCombat or facts.targetInCombat then return "grey", "combat" end
-    if not facts.inRange then return "grey", "range" end
+    if not inDungeon and not facts.inRange then return "grey", "range" end
     if not facts.sameVersion then return "grey", "version" end
     if (facts.myCompanions or 0) < 1 or (facts.theirCompanions or 0) < 1 then return "grey", "companions" end
     return "ready"

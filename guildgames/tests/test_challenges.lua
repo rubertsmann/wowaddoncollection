@@ -74,6 +74,37 @@ return {
         harness.equal(Challenges.WeekSet("nope"), nil)
     end,
 
+    ["challenges: an entry with a later start leaves earlier weeks untouched"] = function(harness)
+        local Challenges = fresh(harness).Challenges
+        local before = {}
+        for index = -2, 60 do
+            local key = fresh(harness).Games.PeriodKey(W50 + index * WEEK + 3600)
+            local set = Challenges.WeekSet(key)
+            before[key] = joined(set.tasks) .. " | " .. set.active
+        end
+        table.insert(Challenges.WEEKLY, { id = "later", metric = "kills", kind = "best", maximum = 10, rewards = {},
+            name = "x", description = "x", from = Challenges.UNSCHEDULED })
+        table.insert(Challenges.ACTIVE, { id = "rush_later", metric = "kills", kind = "run", duration = 300, maximum = 10,
+            rewards = {}, name = "x", description = "x", from = Challenges.UNSCHEDULED })
+        for key, set in pairs(before) do
+            local now = Challenges.WeekSet(key)
+            harness.equal(joined(now.tasks) .. " | " .. now.active, set, key .. ": unscheduled changes no week")
+        end
+        local from = W50 + 4 * WEEK                                 -- 2027-W01
+        Challenges.WEEKLY[#Challenges.WEEKLY].from, Challenges.ACTIVE[#Challenges.ACTIVE].from = from, from
+        harness.equal(joined(Challenges.WeekSet("2026-W53").tasks), "circle bugs20 beasts50 multikill", "the week before keeps its set")
+        harness.equal(Challenges.WeekSet("2026-W53").active, "rush_multi")
+        harness.equal(joined(Challenges.WeekSet("2027-W01").tasks), "multikill talk15 elites10 walk2000", "14 entries from its week on")
+        harness.equal(Challenges.WeekSet("2027-W01").active, "rush_later", "5 runs from its week on")
+        local seen = false
+        for index = 4, 20 do
+            local set = Challenges.WeekSet(fresh(harness).Games.PeriodKey(W50 + index * WEEK + 3600))
+            seen = seen or joined(set.tasks):find("later", 1, true) ~= nil
+        end
+        harness.truthy(seen, "the new entry comes up in the rotation")
+        harness.equal(Challenges.UNSCHEDULED % WEEK, W50 % WEEK, "UNSCHEDULED is a Monday 00:00 UTC")
+    end,
+
     ["challenges: a retired entry is skipped and the pool still fills a week"] = function(harness)
         local Challenges = fresh(harness).Challenges
         Challenges.BY_ID.talk15.retired = true
@@ -126,8 +157,8 @@ return {
                 if poolName == "special" then
                     harness.truthy(entry.kind == "goal" or entry.kind == "best", id .. ": a special task is a weekly task")
                     harness.truthy(addon_safe_time(entry.from), id .. ": start time")
-                else
-                    harness.equal(entry.from, nil, id .. ": only special tasks have a start time")
+                elseif entry.from ~= nil then
+                    harness.truthy(addon_safe_time(entry.from) and entry.from % WEEK == W50 % WEEK, id .. ": starts on a Monday 00:00 UTC")
                 end
                 if entry.kind == "goal" then
                     harness.truthy(poolName ~= "active", id .. ": goal in a weekly pool")
@@ -599,7 +630,8 @@ return {
     ["challenges: the same book for everyone in a week, by rarity, only on the book tasks"] = function(harness)
         local first, second = fresh(harness), fresh(harness)
         local expected = { bugs20 = "common", walk2000 = "common", humans40 = "common", elites10 = "rare", kills100 = "rare",
-            rares3 = "epic" }
+            rares3 = "epic", dance10 = "common", upkill5 = "epic", zones6 = "rare", duels10 = "common",
+            closecall5 = "rare" }
         for _, entry in ipairs(first.Challenges.WEEKLY) do
             harness.equal(entry.book, expected[entry.id], entry.id .. " book rarity")
             local book = first.Challenges.BookFor("2026-W51", entry.id)
@@ -685,5 +717,439 @@ return {
         harness.equal(week.progress.kiss15, 2)
         local clean = Challenges.SanitizeSection({ ["2026-W51"] = { kiss15 = 7, nope = 3 } }, now)
         harness.equal(clean["2026-W51"].kiss15, 7); harness.equal(clean["2026-W51"].nope, nil)
+    end,
+
+    ["challenges: dance counts each NPC once a week, apart from kisses; 10 pay 30 AzeCoin and a common book once"] = function(harness)
+        local now = W51 + 3600
+        local addon = fresh(harness, now)
+        local Challenges, Items = addon.Challenges, addon.Items
+        local week = Challenges.Week("2026-W51", now)
+        week.tasks[#week.tasks + 1] = "dance10"
+        local function dance(npc, grouped) return Challenges.Note(ME, "dance", 1, { npc = npc }, now, 0, grouped or false) end
+        local balance = addon.Wallet.Balance(ME)
+        dance(100); dance(100); dance(101, true)
+        harness.equal(week.progress.dance10, 1, "the same NPC once, a grouped dance not at all")
+        Challenges.Note(ME, "kiss", 1, { npc = 101 }, now, 0, false)
+        harness.equal(week.progress.dance10, 1, "a kiss is no dance")
+        harness.equal(week.dancedCount, 1); harness.equal(week.kissedCount, 1)
+        local events
+        for npc = 101, 109 do events = dance(npc) end
+        harness.equal(week.progress.dance10, 10)
+        harness.equal(events[1] and events[1].id, "dance10")
+        harness.equal(addon.Wallet.Balance(ME), balance + 30 * C)
+        local book = Challenges.BookFor("2026-W51", "dance10")
+        harness.truthy(book and book.rarity == "common", "dance10 pays a common book")
+        harness.equal(Items.Count(Items.BookID(book.id)), 1)
+        events = dance(110)
+        harness.equal(#events, 0, "paid once")
+        harness.equal(week.progress.dance10, 11, "counts on for the podium")
+        harness.equal(addon.Wallet.Balance(ME), balance + 30 * C)
+    end,
+
+    ["challenges: danced NPCs survive a reload; an old week without them is repaired, kisses untouched"] = function(harness)
+        local now = KISS_FROM + 3600
+        local addon = fresh(harness, now)
+        local Challenges = addon.Challenges
+        local week = Challenges.Week("2026-W51", now)
+        week.tasks[#week.tasks + 1] = "dance10"
+        Challenges.Note(ME, "dance", 1, { npc = 100 }, now, 0, false)
+        Challenges.Note(ME, "kiss", 1, { npc = 100 }, now, 0, false)
+        local caught = addon.AzeCaught.State()
+        caught.challenges.weeks["2026-W51"].danced[0] = true
+        caught.challenges.weeks["2026-W51"].danced.x = true
+        Challenges.SanitizePersisted(caught)   -- a /reload: the saved state is replaced by its clean copy
+        week = Challenges.Week("2026-W51", now)
+        harness.equal(week.dancedCount, 1); harness.truthy(week.danced[100] and not week.danced[0])
+        Challenges.Note(ME, "dance", 1, { npc = 100 }, now, 0, false)
+        harness.equal(week.progress.dance10, 1, "the same NPC after a reload")
+        week.danced, week.dancedCount = nil, nil   -- a save from before dances
+        Challenges.SanitizePersisted(caught)
+        week = Challenges.Week("2026-W51", now)
+        harness.equal(week.dancedCount, 0); harness.equal(next(week.danced), nil)
+        harness.equal(week.kissedCount, 1); harness.truthy(week.kissed[100], "kisses untouched")
+        week.danced, week.dancedCount = "garbage", nil   -- repaired in memory too
+        week = Challenges.Week("2026-W51", now)
+        harness.equal(week.dancedCount, 0); harness.equal(type(week.danced), "table")
+    end,
+
+    ["challenges: big game counts dragonkin, elementals and giants only; 15 pay 50 AzeCoin and no book"] = function(harness)
+        local addon = fresh(harness)
+        local Challenges = addon.Challenges
+        local entry = Challenges.BY_ID.biggame15
+        harness.equal(Challenges.Matches(entry, { type = 2 }), true, "dragonkin")
+        harness.equal(Challenges.Matches(entry, { type = 4 }), true, "elemental")
+        harness.equal(Challenges.Matches(entry, { type = 5 }), true, "giant")
+        harness.equal(Challenges.Matches(entry, { type = 1 }), false, "a beast")
+        harness.equal(Challenges.Matches(entry, {}), false, "a kill whose type was never read")
+        harness.equal(Challenges.Matches(entry, nil), false)
+        local week = Challenges.Week("2026-W50")
+        week.tasks[#week.tasks + 1] = "biggame15"
+        local balance = addon.Wallet.Balance(ME)
+        kill(addon, { type = 1 }, 1); kill(addon, {}, 3)
+        harness.equal(week.progress.biggame15, nil, "a beast and a type-less kill count nothing")
+        local events
+        for index = 1, 15 do events = kill(addon, { type = ({ 2, 4, 5 })[index % 3 + 1] }, index * 10) end
+        harness.equal(week.progress.biggame15, 15)
+        local paid
+        for _, event in ipairs(events) do if event.id == "biggame15" then paid = true end end
+        harness.truthy(paid, "completed on the 15th")
+        harness.equal(addon.Wallet.Balance(ME), balance + 50 * C)
+        harness.equal(Challenges.BookFor("2026-W50", "biggame15"), nil, "no book")
+    end,
+
+    ["challenges: level above: +3 and ?? count, +2 and an unknown level do not; 5 pay 60 AzeCoin and an epic book"] = function(harness)
+        local addon = fresh(harness)
+        local Challenges, Items = addon.Challenges, addon.Items
+        local entry = Challenges.BY_ID.upkill5
+        harness.equal(Challenges.Matches(entry, { level = 23, myLevel = 20 }), true, "+3")
+        harness.equal(Challenges.Matches(entry, { level = 30, myLevel = 20 }), true, "+10")
+        harness.equal(Challenges.Matches(entry, { level = 22, myLevel = 20 }), false, "+2")
+        harness.equal(Challenges.Matches(entry, { hidden = true, myLevel = 20 }), true, "a skull (??), its real level unknown")
+        harness.equal(Challenges.Matches(entry, { hidden = true, level = 22, myLevel = 20 }), true, "a skull counts even at +2")
+        harness.equal(Challenges.Matches(entry, { myLevel = 20 }), false, "a level never read")
+        harness.equal(Challenges.Matches(entry, { level = 23 }), false, "my level unknown")
+        harness.equal(Challenges.Matches(entry, { level = "23", myLevel = 20 }), false, "garbage")
+        harness.equal(Challenges.Matches(entry, nil), false)
+        harness.equal(Challenges.Matches(Challenges.BY_ID.kills100, { level = 1, myLevel = 60 }), true, "other kill tasks ignore levels")
+        local week = Challenges.Week("2026-W50")
+        week.tasks[#week.tasks + 1] = "upkill5"
+        local balance = addon.Wallet.Balance(ME)
+        kill(addon, { level = 22, myLevel = 20 }, 1); kill(addon, { myLevel = 20 }, 3)
+        harness.equal(week.progress.upkill5, nil, "+2 and an unknown level count nothing")
+        local events
+        for index = 1, 5 do events = kill(addon, { level = 25, myLevel = 20, hidden = index == 5 or nil }, index * 10) end
+        harness.equal(week.progress.upkill5, 5)
+        local paid
+        for _, event in ipairs(events) do if event.id == "upkill5" then paid = true end end
+        harness.truthy(paid, "completed on the 5th")
+        harness.equal(addon.Wallet.Balance(ME), balance + 60 * C)
+        local book = Challenges.BookFor("2026-W50", "upkill5")
+        harness.truthy(book and book.rarity == "epic", "an epic book")
+        harness.equal(Items.Count(Items.BookID(book.id)), 1)
+    end,
+
+    ["challenges: a zone counts once at 100 yards on foot; 6 zones pay 40 AzeCoin and a rare book once"] = function(harness)
+        local addon = fresh(harness)
+        local Challenges, Items = addon.Challenges, addon.Items
+        local week = Challenges.Week("2026-W50")
+        week.tasks[#week.tasks + 1] = "zones6"
+        local now = addon.Utility.Now()
+        local function walkIn(zone, yards, grouped) return Challenges.Note(ME, "zones", yards, { zone = zone }, now, 0, grouped or false) end
+        local balance = addon.Wallet.Balance(ME)
+        walkIn(1, 60); walkIn(2, 60)
+        harness.equal(week.progress.zones6, nil, "60 + 60 along a border: neither zone counts yet")
+        walkIn(1, 39.5)
+        harness.equal(week.progress.zones6, nil, "99.5 yards are not 100")
+        walkIn(1, 0.5)
+        harness.equal(week.progress.zones6, 1, "100 yards")
+        harness.equal(week.zoneYards[1], 100)
+        walkIn(1, 500)
+        harness.equal(week.progress.zones6, 1, "a zone counts once"); harness.equal(week.zoneYards[1], 100, "capped")
+        Challenges.Note(ME, "footDistance", 500, {}, now, 0, false)
+        harness.equal(week.progress.zones6, 1, "yards without a zone do not count")
+        walkIn(3, 100, true)
+        harness.equal(week.progress.zones6, 1, "grouped yards do not count"); harness.equal(week.zoneYards[3], nil)
+        walkIn(nil, 100); walkIn("x", 100); walkIn(0, 100); walkIn(4, -5); walkIn(1.5, 100)
+        harness.equal(week.progress.zones6, 1, "garbage zones and yards count nothing")
+        local events
+        for zone = 2, 6 do events = walkIn(zone, 100) end
+        harness.equal(week.progress.zones6, 6)
+        harness.equal(events[1] and events[1].id, "zones6")
+        harness.equal(addon.Wallet.Balance(ME), balance + 40 * C)
+        local book = Challenges.BookFor("2026-W50", "zones6")
+        harness.truthy(book and book.rarity == "rare", "a rare book")
+        harness.equal(Items.Count(Items.BookID(book.id)), 1)
+        events = walkIn(7, 100)
+        harness.equal(#events, 0, "paid once"); harness.equal(week.progress.zones6, 7, "counts on for the podium")
+    end,
+
+    ["challenges: zone yards survive a reload, are sanitized and capped at 200 maps"] = function(harness)
+        local addon = fresh(harness)
+        local Challenges = addon.Challenges
+        local now = addon.Utility.Now()
+        local week = Challenges.Week("2026-W50")
+        week.tasks[#week.tasks + 1] = "zones6"
+        Challenges.Note(ME, "zones", 60, { zone = 1415 }, now, 0, false)
+        local caught = addon.AzeCaught.State()
+        local raw = caught.challenges.weeks["2026-W50"].zoneYards
+        raw[0], raw.x, raw[2.5], raw[7], raw[8], raw[9] = 50, 50, 50, 101, -1, "50"
+        Challenges.SanitizePersisted(caught)   -- a /reload
+        week = Challenges.Week("2026-W50")
+        harness.equal(week.zoneYards[1415], 60, "kept")
+        local count = 0
+        for _ in pairs(week.zoneYards) do count = count + 1 end
+        harness.equal(count, 1, "garbage dropped")
+        Challenges.Note(ME, "zones", 40, { zone = 1415 }, now, 0, false)
+        harness.equal(week.progress.zones6, 1, "the yards before the reload count")
+        week.zoneYards = nil   -- a save from before zones
+        Challenges.SanitizePersisted(caught)
+        week = Challenges.Week("2026-W50")
+        harness.equal(type(week.zoneYards), "table"); harness.equal(next(week.zoneYards), nil)
+        week.zoneYards = "garbage"
+        week = Challenges.Week("2026-W50")
+        harness.equal(type(week.zoneYards), "table", "repaired in memory too")
+        for zone = 1, Challenges.MAXIMUM_ZONES + 5 do Challenges.Note(ME, "zones", 1, { zone = zone }, now, 0, false) end
+        count = 0
+        for _ in pairs(week.zoneYards) do count = count + 1 end
+        harness.equal(count, Challenges.MAXIMUM_ZONES, "at most 200 maps")
+        Challenges.Note(ME, "zones", 99, { zone = 1 }, now, 0, false)
+        harness.equal(week.zoneYards[1], 100, "a known map still adds up when the cap is reached")
+        Challenges.ResetWeek("2026-W50")
+        harness.equal(next(Challenges.Week("2026-W50").zoneYards), nil, "the dev reset clears them")
+    end,
+
+    ["challenges: swimming counts its own yards apart from walking; 500 pay 30 AzeCoin and no book"] = function(harness)
+        local addon = fresh(harness, W51 + 3600)   -- W51: walk2000
+        local Challenges = addon.Challenges
+        local now = addon.Utility.Now()
+        local week = Challenges.Week("2026-W51", now)
+        week.tasks[#week.tasks + 1] = "swim500"
+        local function swim(yards, grouped) return Challenges.Note(ME, "swimDistance", yards, nil, now, 0, grouped or false) end
+        local balance = addon.Wallet.Balance(ME)
+        swim(0.6)
+        harness.equal(week.progress.swim500, nil, "less than a yard waits in its carry")
+        swim(0.6)
+        harness.equal(week.progress.swim500, 1, "the carry adds up")
+        Challenges.Note(ME, "footDistance", 10.6, {}, now, 0, false)
+        harness.equal(week.progress.swim500, 1, "walking is not swimming")
+        harness.equal(week.progress.walk2000, 10, "and swimming carry does not leak into walking")
+        swim(50, true)
+        harness.equal(week.progress.swim500, 1, "grouped yards do not count")
+        swim(-5); swim("x")
+        harness.equal(week.progress.swim500, 1, "garbage yards count nothing")
+        harness.equal(week.progress.walk2000, 10, "swimming never counts on foot")
+        local events
+        for _ = 1, 50 do events = swim(10) end
+        harness.equal(week.progress.swim500, 501)
+        harness.equal(events[1] and events[1].id, "swim500", "completed on the last swim")
+        harness.equal(addon.Wallet.Balance(ME), balance + 30 * C)
+        harness.equal(Challenges.BookFor("2026-W51", "swim500"), nil, "no book")
+        events = swim(10)
+        harness.equal(#events, 0, "paid once")
+    end,
+
+    ["challenges: a fishing catch counts once per 3 seconds; 20 pay 40 AzeCoin and no book"] = function(harness)
+        local addon = fresh(harness)
+        local Challenges = addon.Challenges
+        local now = addon.Utility.Now()
+        local week = Challenges.Week("2026-W50", now)
+        week.tasks[#week.tasks + 1] = "fish20"
+        local function fish(clock, grouped) return Challenges.Note(ME, "fish", 1, nil, now, clock, grouped or false) end
+        local balance = addon.Wallet.Balance(ME)
+        fish(100); fish(101); fish(102.9)
+        harness.equal(week.progress.fish20, 1, "two loot windows of one catch count once")
+        fish(103)
+        harness.equal(week.progress.fish20, 2, "3 seconds after the last catch counts again")
+        fish(110, true)
+        harness.equal(week.progress.fish20, 2, "grouped catches do not count")
+        Challenges.Note(ME, "kills", 1, { type = 1 }, now, 120, false)
+        harness.equal(week.progress.fish20, 2, "a kill is not a catch")
+        local events
+        for index = 1, 18 do events = fish(200 + index * 10) end
+        harness.equal(week.progress.fish20, 20)
+        harness.equal(events[1] and events[1].id, "fish20", "completed on the 20th catch")
+        harness.equal(addon.Wallet.Balance(ME), balance + 40 * C)
+        harness.equal(Challenges.BookFor("2026-W50", "fish20"), nil, "no book")
+        events = fish(1000)
+        harness.equal(#events, 0, "paid once")
+        harness.equal(week.progress.fish20, 21, "it keeps counting for the ranking")
+    end,
+
+    ["challenges: a won duel counts each NPC once; 10 pay 40 AzeCoin and a common book; the set survives a reload"] = function(harness)
+        local addon = fresh(harness)
+        local Challenges, Items = addon.Challenges, addon.Items
+        local now = addon.Utility.Now()
+        local week = Challenges.Week("2026-W50")
+        week.tasks[#week.tasks + 1] = "duels10"
+        local function win(npc, grouped) return Challenges.Note(ME, "duelWins", 1, { npc = npc }, now, 0, grouped or false) end
+        local balance = addon.Wallet.Balance(ME)
+        win(100); win(100)
+        harness.equal(week.progress.duels10, 1, "the same NPC once a week")
+        win(101, true); win(nil); win("x"); win(0)
+        harness.equal(week.progress.duels10, 1, "grouped and garbage NPCs count nothing")
+        kiss(addon, 102, now)
+        harness.equal(week.progress.duels10, 1, "a kiss is not a duel"); harness.equal(week.duelled[102], nil)
+        win(102)
+        harness.equal(week.kissedCount, 1, "and a duel is not a kiss")
+        local caught = addon.AzeCaught.State()
+        local raw = caught.challenges.weeks["2026-W50"].duelled
+        raw[0], raw.x = true, true
+        Challenges.SanitizePersisted(caught)   -- a /reload
+        week = Challenges.Week("2026-W50")
+        harness.equal(week.duelledCount, 2); harness.truthy(week.duelled[100] and not week.duelled[0])
+        win(100)
+        harness.equal(week.progress.duels10, 2, "the same NPC after a reload")
+        local events
+        for npc = 200, 207 do events = win(npc) end
+        harness.equal(week.progress.duels10, 10)
+        harness.equal(events[1] and events[1].id, "duels10")
+        harness.equal(addon.Wallet.Balance(ME), balance + 40 * C)
+        local book = Challenges.BookFor("2026-W50", "duels10")
+        harness.truthy(book and book.rarity == "common", "a common book")
+        harness.equal(Items.Count(Items.BookID(book.id)), 1)
+        week.duelled, week.duelledCount = nil, nil   -- a save from before duel wins
+        Challenges.SanitizePersisted(caught)
+        week = Challenges.Week("2026-W50")
+        harness.equal(week.duelledCount, 0); harness.equal(next(week.duelled), nil)
+        week.duelled = "garbage"
+        week = Challenges.Week("2026-W50")
+        harness.equal(type(week.duelled), "table", "repaired in memory too")
+        win(300)
+        Challenges.ResetWeek("2026-W50")
+        harness.equal(Challenges.Week("2026-W50").duelledCount, 0, "the dev reset clears them")
+    end,
+
+    ["challenges: level 1 kills only: level 2, ?? and an unknown level do not; 20 pay 30 AzeCoin and no book"] = function(harness)
+        local addon = fresh(harness)
+        local Challenges = addon.Challenges
+        local entry = Challenges.BY_ID.lvl1kill20
+        harness.equal(Challenges.Matches(entry, { level = 1, myLevel = 60 }), true, "level 1")
+        harness.equal(Challenges.Matches(entry, { level = 1 }), true, "my level does not matter")
+        harness.equal(Challenges.Matches(entry, { level = 2, myLevel = 1 }), false, "level 2")
+        harness.equal(Challenges.Matches(entry, { level = 1, hidden = true }), false, "a skull (??) never counts")
+        harness.equal(Challenges.Matches(entry, { myLevel = 1 }), false, "a level never read")
+        harness.equal(Challenges.Matches(entry, { level = "1" }), false, "garbage")
+        harness.equal(Challenges.Matches(entry, nil), false)
+        local week = Challenges.Week("2026-W50")
+        week.tasks[#week.tasks + 1] = "lvl1kill20"
+        local balance = addon.Wallet.Balance(ME)
+        kill(addon, { level = 2 }, 1); kill(addon, {}, 3); kill(addon, { level = 1 }, 5, true)
+        harness.equal(week.progress.lvl1kill20, nil, "level 2, unknown and grouped count nothing")
+        local events
+        for index = 1, 20 do events = kill(addon, { level = 1, myLevel = 40 }, index * 10) end
+        harness.equal(week.progress.lvl1kill20, 20)
+        local paid
+        for _, event in ipairs(events) do if event.id == "lvl1kill20" then paid = true end end
+        harness.truthy(paid, "completed on the 20th")
+        harness.equal(addon.Wallet.Balance(ME), balance + 30 * C)
+        harness.equal(Challenges.BookFor("2026-W50", "lvl1kill20"), nil, "no book")
+    end,
+
+    ["challenges: close call kills count below 25% health only; 5 pay 50 AzeCoin and a rare book"] = function(harness)
+        local addon = fresh(harness)
+        local Challenges = addon.Challenges
+        local entry = Challenges.BY_ID.closecall5
+        harness.equal(Challenges.Matches(entry, { healthPct = 20 }), true, "20%")
+        harness.equal(Challenges.Matches(entry, { healthPct = 24.9 }), true, "just below")
+        harness.equal(Challenges.Matches(entry, { healthPct = 25 }), false, "25% is not below 25%")
+        harness.equal(Challenges.Matches(entry, { healthPct = 30 }), false, "30%")
+        harness.equal(Challenges.Matches(entry, { healthPct = 0 }), false, "dead counts nothing")
+        harness.equal(Challenges.Matches(entry, {}), false, "a health never read")
+        harness.equal(Challenges.Matches(entry, { healthPct = "10" }), false, "garbage")
+        harness.equal(Challenges.Matches(Challenges.BY_ID.kills100, { healthPct = 90 }), true, "other kill tasks ignore health")
+        local week = Challenges.Week("2026-W50")
+        week.tasks[#week.tasks + 1] = "closecall5"
+        local balance = addon.Wallet.Balance(ME)
+        kill(addon, { healthPct = 80 }, 1); kill(addon, {}, 3); kill(addon, { healthPct = 10 }, 5, true)
+        harness.equal(week.progress.closecall5, nil, "full health, unknown and grouped count nothing")
+        local events
+        for index = 1, 5 do events = kill(addon, { healthPct = 12 }, index * 10) end
+        harness.equal(week.progress.closecall5, 5)
+        local paid
+        for _, event in ipairs(events) do if event.id == "closecall5" then paid = true end end
+        harness.truthy(paid, "completed on the 5th")
+        harness.equal(addon.Wallet.Balance(ME), balance + 50 * C)
+        local book = Challenges.BookFor("2026-W50", "closecall5")
+        harness.equal(book and book.rarity, "rare", "a rare book")
+    end,
+
+    ["challenges: the kill streak grows per kill, a death or group ends it, the best stays and a reload keeps it"] = function(harness)
+        local addon = fresh(harness)
+        local Challenges = addon.Challenges
+        local now = addon.Utility.Now()
+        local week = Challenges.Week("2026-W50", now)
+        week.tasks[#week.tasks + 1] = "untouch"
+        for index = 1, 3 do kill(addon, { type = 1 }, index * 10, false, now) end
+        harness.equal(week.progress.untouch, 3); harness.equal(week.streakNow, 3)
+        local caught = addon.AzeCaught.State()
+        caught.challenges.weeks["2026-W50"].streakNow = 3
+        harness.equal(Challenges.SanitizePersisted(caught), false, "a /reload keeps the streak")
+        week = Challenges.Week("2026-W50", now)
+        kill(addon, {}, 100, false, now)
+        harness.equal(week.progress.untouch, 4, "it continues after the reload")
+        Challenges.EndStreak(now)
+        harness.equal(week.streakNow, 0, "a death ends it")
+        kill(addon, {}, 200, false, now)
+        harness.equal(week.progress.untouch, 4, "the best stays"); harness.equal(week.streakNow, 1)
+        kill(addon, {}, 210, true, now)
+        harness.equal(week.streakNow, 1, "a grouped kill counts nothing")
+        week.streakNow = "x"
+        Challenges.SanitizePersisted(caught)
+        week = Challenges.Week("2026-W50", now)
+        harness.equal(week.streakNow, nil, "a garbage streak is dropped")
+        kill(addon, {}, 300, false, now)
+        harness.equal(week.streakNow, 1, "and starts again")
+        week.streakNow = 10000
+        kill(addon, {}, 400, false, now)
+        harness.equal(week.streakNow, 10000, "capped at the maximum")
+        harness.equal(week.progress.untouch, 10000)
+        Challenges.ResetWeek("2026-W50")
+        harness.equal(Challenges.Week("2026-W50", now).streakNow, 0, "the dev reset clears it")
+    end,
+
+    ["challenges: a kill streak over Monday: the new week starts at 0, a run's kills do not double it"] = function(harness)
+        local addon = fresh(harness, W51 - 120)
+        local Challenges = addon.Challenges
+        local old = Challenges.Week("2026-W50", W51 - 120)
+        old.tasks[#old.tasks + 1] = "untouch"
+        kill(addon, {}, 10, false, W51 - 100); kill(addon, {}, 20, false, W51 - 90)
+        harness.equal(old.progress.untouch, 2)
+        local new = Challenges.Week("2026-W51", W51 + 10)
+        new.tasks[#new.tasks + 1] = "untouch"
+        kill(addon, {}, 30, false, W51 + 10)
+        harness.equal(new.streakNow, 1, "the new week starts at 0"); harness.equal(old.progress.untouch, 2, "the old best is final")
+        Challenges.Start(ME, W51 + 20, false)
+        kill(addon, {}, 40, false, W51 + 30)
+        harness.equal(new.streakNow, 2, "one kill during a run raises the streak once")
+        Challenges.EndStreak(W51 + 40)
+        harness.equal(old.streakNow, 2, "a death ends only the current week's streak")
+        harness.equal(new.streakNow, 0)
+    end,
+
+    ["challenges: a bunny hop counts a jump after 3 yards on foot, only during its run"] = function(harness)
+        local addon = fresh(harness)
+        local Challenges, now = addon.Challenges, W50 + 3600
+        local week = Challenges.Week("2026-W50", now)
+        week.active = "rush_hop"
+        local function jump(onFoot, grouped, at)
+            return Challenges.Note(ME, "jumps", 1, { onFoot = onFoot ~= false }, at or now + 10, 0, grouped or false)
+        end
+        local function walkYards(yards) Challenges.Note(ME, "footDistance", yards, { broken = false }, now + 10, 0, false) end
+        walkYards(5); jump()
+        harness.equal(Challenges.RunOf("2026-W50"), nil, "no run, nothing counts")
+        harness.truthy(Challenges.Start(ME, now, false))
+        jump()
+        harness.equal(week.run.score, 0, "yards before the run do not count for its first jump")
+        walkYards(3); jump()
+        harness.equal(week.run.score, 1, "3 yards on foot, then a jump")
+        jump(); jump()
+        harness.equal(week.run.score, 1, "jumping in place counts nothing")
+        walkYards(2); jump()
+        harness.equal(week.run.score, 1, "2 yards are not enough")
+        walkYards(1); jump()
+        harness.equal(week.run.score, 2, "every second jump at 2 yards apart")
+        walkYards(5); jump(false)
+        harness.equal(week.run.score, 2, "mounted or swimming counts nothing")
+        jump()
+        harness.equal(week.run.score, 3, "the yards stay for the next jump on foot")
+        walkYards(5); jump(true, true)
+        harness.equal(week.run.score, 3, "nothing counts in a group")
+        walkYards(2.5); walkYards(0.6); jump()
+        harness.equal(week.run.score, 4, "fractions of a yard add up")
+        local ended = Challenges.Tick(now + 300, false)
+        harness.equal(ended.id, "rush_hop"); harness.equal(ended.value, 4)
+        walkYards(5); jump(true, false, now + 301)
+        harness.equal(week.run.score, 4, "after the run nothing counts")
+    end,
+
+    ["challenges: the danced set is capped at the talked maximum"] = function(harness)
+        local now = W51 + 3600
+        local addon = fresh(harness, now)
+        local Challenges = addon.Challenges
+        local week = Challenges.Week("2026-W51", now)
+        week.tasks[#week.tasks + 1] = "dance10"
+        for npc = 1, Challenges.MAXIMUM_TALKED + 5 do Challenges.Note(ME, "dance", 1, { npc = npc }, now, 0, false) end
+        harness.equal(week.dancedCount, Challenges.MAXIMUM_TALKED)
+        harness.equal(week.progress.dance10, Challenges.MAXIMUM_TALKED)
     end,
 }

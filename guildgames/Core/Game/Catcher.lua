@@ -42,6 +42,7 @@ Catcher.unitByGuid = {}     -- nameplate unit token by GUID
 Catcher.icons = {}          -- rope icon button by unit token
 Catcher.noted = {}          -- GUIDs whose unit details were read (cleared when it grows past MAXIMUM_NOTED)
 Catcher.fought, Catcher.foughtCount = {}, 0   -- GUID -> NPC id of enemies that fought me (their death is a kill)
+Catcher.foughtLevel = {}   -- GUID -> { level?, hidden? } of an enemy in Catcher.fought, the first level read while it fought me
 Catcher.notedCount = 0
 Catcher.lastClock = nil
 Catcher.lastPublish = -math.huge
@@ -158,8 +159,12 @@ function Catcher.NoteUnit(unit)
     if not snapshot or not snapshot.npc or snapshot.hostile == false then return snapshot end
     if not Catcher.fought[snapshot.guid] then
         Catcher.foughtCount = Catcher.foughtCount + 1
-        if Catcher.foughtCount > MAXIMUM_NOTED then Catcher.fought, Catcher.foughtCount = {}, 1 end
+        if Catcher.foughtCount > MAXIMUM_NOTED then Catcher.fought, Catcher.foughtCount, Catcher.foughtLevel = {}, 1, {} end
         Catcher.fought[snapshot.guid] = snapshot.npc
+    end
+    if not Catcher.foughtLevel[snapshot.guid] and (snapshot.hiddenLevel or snapshot.level) then
+        -- a hidden level ("??") reads as my level + 10 in the snapshot: only the flag is kept
+        Catcher.foughtLevel[snapshot.guid] = snapshot.hiddenLevel and { hidden = true } or { level = snapshot.level }
     end
     if Catcher.noted[snapshot.guid] then return snapshot end
     if snapshot.name and snapshot.level then   -- complete: no need to read this GUID again
@@ -175,17 +180,19 @@ function Catcher.NoteUnit(unit)
     return snapshot
 end
 
--- An enemy that fought me died? Counts the kill once (Seen tab). Returns true when it counted.
+-- An enemy that fought me died? Counts the kill once (Seen tab) and fires ENEMY_KILLED with its NPC id, the clock and
+-- the level it showed (level, hidden). Returns true when it counted.
 ---@param unit string
 ---@return boolean
 function Catcher.CheckKill(unit)
     local guid = Api.UnitGuid(unit)
     local npcID = guid and Catcher.fought[guid]
     if not npcID or not Api.IsDead(unit) then return false end
-    Catcher.fought[guid] = nil
+    local shown = Catcher.foughtLevel[guid] or {}
+    Catcher.fought[guid], Catcher.foughtLevel[guid] = nil, nil
     if not AzeCaught.NoteKill(guid, npcID, now()) then return false end
     addon.Events.Fire("CAUGHT_CHANGED")
-    addon.Events.Fire("ENEMY_KILLED", npcID, Api.Clock())
+    addon.Events.Fire("ENEMY_KILLED", npcID, Api.Clock(), shown.level, shown.hidden)
     return true
 end
 
@@ -1560,7 +1567,7 @@ function developmentCommands.reset(arguments)
     if addon.Store.db.readonly then printLine("the saved data is read-only: nothing was reset") return end
     local summary = AzeCaught.Reset(word == "all")
     Catcher.noted, Catcher.notedCount, Catcher.dumps = {}, 0, {}
-    Catcher.fought, Catcher.foughtCount = {}, 0
+    Catcher.fought, Catcher.foughtCount, Catcher.foughtLevel = {}, 0, {}
     Catcher.hintPrinted = false
     printLine(("AZEcaught reset: %d found (%d caught) cleared%s%s; the next catch is guaranteed again, the arrow shows until the next throw"):format(
         summary.found, summary.caught, summary.companion and ", companion released" or "", summary.wallet and ", wallet cleared" or ""))

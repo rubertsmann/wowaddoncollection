@@ -252,10 +252,10 @@ return {
         addon.Wallet.Earn(ME, 1000 * 10000, "dev", NOW)
         Items.Inventory().bomb = 3
         harness.equal(select(2, Items.Use("bomb", { myName = ME, now = NOW })), "norun")
-        local big = assert(Survivor.Begin(ME, 300 * 10000, 1, NOW, seeded(2)))
+        local big = assert(Survivor.Begin(ME, 300 * 10000, NOW, seeded(2)))
         harness.equal(select(2, Items.Use("bomb", { myName = ME, now = NOW, survivorRun = big })), "stake")
         big.finished = "lost"; Survivor.Settle(big, NOW)
-        local run = assert(Survivor.Begin(ME, 100 * 10000, 1, NOW, seeded(3)))
+        local run = assert(Survivor.Begin(ME, 100 * 10000, NOW, seeded(3)))
         for _ = 1, 60 do Survivor.Advance(run, 0.1) while run.choices do Survivor.Choose(run, 1) end end
         local alive = 0
         for _, enemy in ipairs(run.enemies) do if enemy.hp > 0 then alive = alive + 1 end end

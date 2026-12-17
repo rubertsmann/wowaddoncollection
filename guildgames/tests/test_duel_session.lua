@@ -312,7 +312,7 @@ return {
     ["duel session: can invite: each fact off once hides or greys the button"] = function(harness)
         local DuelSession = harness.addon().DuelSession
         local function facts(change)
-            local result = { isPlayer = true, isMe = false, isGuildMember = true, friendly = true, inInstance = false,
+            local result = { isPlayer = true, isMe = false, isGuildMember = true, friendly = true, instance = "none",
                 duelOpen = false, online = true, meInCombat = false, targetInCombat = false, inRange = true,
                 sameVersion = true, theirCompanions = 2, myCompanions = 1 }
             for key, value in pairs(change or {}) do result[key] = value end
@@ -322,15 +322,25 @@ return {
         local cases = {
             { { isPlayer = false }, "hidden", "player" }, { { isMe = true }, "hidden", "me" },
             { { isGuildMember = false }, "hidden", "guild" }, { { friendly = false }, "hidden", "enemy" },
-            { { inInstance = true }, "hidden", "instance" }, { { duelOpen = true }, "hidden", "open" },
+            { { instance = "raid" }, "hidden", "instance" }, { { duelOpen = true }, "hidden", "open" },
+            { { instance = "pvp" }, "hidden", "instance" }, { { instance = "arena" }, "hidden", "instance" },
+            { { instance = "scenario" }, "hidden", "instance" },
             { { online = false }, "grey", "offline" }, { { meInCombat = true }, "grey", "combat" },
             { { targetInCombat = true }, "grey", "combat" }, { { inRange = false }, "grey", "range" },
             { { sameVersion = false }, "grey", "version" },
             { { myCompanions = 0 }, "grey", "companions" }, { { theirCompanions = 0 }, "grey", "companions" },
-            { { online = false, meInCombat = true }, "grey", "offline" }, { { inInstance = true, inRange = false }, "hidden", "instance" },
+            { { online = false, meInCombat = true }, "grey", "offline" }, { { instance = "raid", inRange = false }, "hidden", "instance" },
+            { { instance = "party", inRange = false }, "ready" }, { { instance = "party", meInCombat = true }, "grey", "combat" },
+            { { instance = "party", online = false }, "grey", "offline" }, { { instance = "party", sameVersion = false }, "grey", "version" },
+            { { instance = "party", duelOpen = true }, "hidden", "open" }, { { instance = "party", isGuildMember = false }, "hidden", "guild" },
+            { { instance = "party", theirCompanions = 0 }, "grey", "companions" },
         }
         local unchecked = facts(); unchecked.inRange = nil   -- in combat the range is not read
         harness.equal(select(2, DuelSession.CanInvite(unchecked)), "range")
+        local loading = facts(); loading.instance = nil; loading.inRange = false   -- a loading screen: the open world rules
+        harness.equal(select(2, DuelSession.CanInvite(loading)), "range")
+        local dungeonUnchecked = facts({ instance = "party" }); dungeonUnchecked.inRange = nil   -- another instance of the same dungeon
+        harness.equal(DuelSession.CanInvite(dungeonUnchecked), "ready")
         local noRecord = facts(); noRecord.theirCompanions = nil   -- no synced record of the member yet
         harness.equal(select(2, DuelSession.CanInvite(noRecord)), "companions")
         for index, case in ipairs(cases) do

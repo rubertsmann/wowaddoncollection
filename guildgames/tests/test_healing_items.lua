@@ -52,6 +52,25 @@ return {
         harness.equal(Wounds.IsFainted(companion), false)
     end,
 
+    ["healing items: a greater draught heals 65% up to full; refused at full and fainted, kept; the draught still heals 35%"] = function(harness)
+        local addon, companion = withCompanion(harness, 1, 0)
+        local Items, Wounds = addon.Items, addon.Wounds
+        for _ = 1, 3 do Items.Give("greaterDraught", "test") end
+        harness.equal(select(2, Items.UseOnCompanion("greaterDraught", companion)), "full")
+        Wounds.Set(companion, 10)
+        local used, result = Items.UseOnCompanion("greaterDraught", companion)
+        harness.truthy(used); harness.equal(Wounds.Pct(companion), 75); harness.equal(result.revived, false)
+        Wounds.Set(companion, 40)
+        harness.truthy(Items.UseOnCompanion("greaterDraught", companion))
+        harness.equal(Wounds.Pct(companion), 100, "capped at full")
+        Wounds.Set(companion, 0)
+        harness.equal(select(2, Items.UseOnCompanion("greaterDraught", companion)), "fainted", "RF1: a heal is not a revive")
+        harness.equal(Items.Count("greaterDraught"), 1, "kept when refused")
+        Wounds.Set(companion, 40)
+        harness.truthy(Items.UseOnCompanion("healingDraught", companion))
+        harness.equal(Wounds.Pct(companion), 75, "RF2: the Healing Draught still heals 35%")
+    end,
+
     ["healing items: refused while a duel runs, without the item, without a companion; the duel use is unchanged"] = function(harness)
         local addon, companion = withCompanion(harness, 1, 0)
         local Items, Wounds = addon.Items, addon.Wounds
@@ -68,7 +87,7 @@ return {
         harness.equal(Items.Count("healingDraught"), 0)
         local ids = {}
         for _, item in ipairs(Items.CompanionItems()) do if item.wound then ids[#ids + 1] = item.id end end
-        harness.equal(table.concat(ids, ","), "healingDraught,smellingSalts")
+        harness.equal(table.concat(ids, ","), "healingDraught,greaterDraught,smellingSalts,phoenixFeather")
     end,
 
     ["healing items: read-only saved data refuses and keeps the item; a journal line on use"] = function(harness)
@@ -92,7 +111,7 @@ return {
         local Items, AzeCaught = addon.Items, addon.AzeCaught
         local ids = {}
         for _, item in ipairs(Items.CompanionItems()) do ids[#ids + 1] = item.id end
-        harness.equal(table.concat(ids, " "), "feast toy energyDrink heartMedallion healingDraught smellingSalts",
+        harness.equal(table.concat(ids, " "), "feast toy energyDrink heartMedallion healingDraught greaterDraught smellingSalts phoenixFeather",
             "the Care Elixir acts on every companion and is not one of them")
         harness.equal(Items.CompanionRefusal("feast", companion), "none")
         Items.Give("feast", "test")

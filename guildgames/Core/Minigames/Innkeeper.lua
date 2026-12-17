@@ -116,3 +116,20 @@ function Innkeeper.RestParty(party, now)
     end
     return rested
 end
+
+-- Whether a rest would change anything for the party: a wound, a companion asleep or starving, or a need below
+-- AzeCaught.FULL_LEVEL.
+---@param party CompanionState[]
+---@param now? number
+---@return boolean
+function Innkeeper.NeedsRest(party, now)
+    local AzeCaught = addon.AzeCaught
+    for _, companion in ipairs(party or {}) do
+        if addon.Wounds.Pct(companion, now) < addon.Wounds.FULL then return true end
+        if companion.asleep ~= nil or (companion.starve or 0) > 0 then return true end
+        for _, need in ipairs(AzeCaught.NEEDS) do
+            if (companion[need] or 0) < AzeCaught.FULL_LEVEL then return true end
+        end
+    end
+    return false
+end

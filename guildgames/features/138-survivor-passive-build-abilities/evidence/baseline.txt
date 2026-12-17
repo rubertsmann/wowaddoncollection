@@ -1,0 +1,5 @@
+first          200 runs: median 1:01, mean 1:07, longest 5:35, return per stake 0.557
+last           200 runs: median 1:03, mean 1:11, longest 5:42, return per stake 0.589
+second         200 runs: median 1:00, mean 1:09, longest 5:40, return per stake 0.542
+weapon-first   200 runs: median 1:25, mean 3:47, longest 19:20, return per stake 0.999
+passive-first  200 runs: median 0:35, mean 0:39, longest 1:37, return per stake 0.100

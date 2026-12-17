@@ -8,7 +8,7 @@
 -- The channel's functions are called with a dot (channel.Send(message, "GUILD")), and its state is plain fields
 -- (channel.queue, channel.roster, channel.sync, ...), so an addon can expose the channel as its own module.
 local lib = LibStub("LibGuildSync-1.0")
-local Channel = lib:Module("Channel", 10)
+local Channel = lib:Module("Channel", 11)
 if not Channel then return end
 
 ---@class QueuedChunk
@@ -48,6 +48,8 @@ if not Channel then return end
 ---@field version? string addon version, for the log
 ---@field priorityTypes? table<string, boolean> small single-chunk messages that jump the queue
 ---@field replaceableTypes? table<string, boolean> record answers: a newer one to the same recipient replaces a waiting one
+---@field holdOnLockdown? table<string, boolean> messages the client refuses with AddOnMessageLockdown (combat in an
+--- instance) stay queued and are tried again, for at most LOCKDOWN_HOLD_SECONDS after they were queued
 ---@field guild? GuildAccess|fun(): GuildAccess default lib.Guild
 ---@field newSync fun(channel: table): table builds the Sync engine when the channel starts
 ---@field onIncompatible? fun(kind: HintKind, sender: string) once per kind and session: tell the player
@@ -60,6 +62,7 @@ if not Channel then return end
 Channel.BUCKET_CAPACITY, Channel.REFILL_PER_SECOND = 5, 0.9   -- burst / refill per second (server allows 10 burst, 1/s)
 Channel.MAXIMUM_QUEUED_CHUNKS = 600
 Channel.THROTTLE_RESULT_CODE = 3   -- Enum.SendAddonMessageResult.AddonMessageThrottle
+Channel.LOCKDOWN_HOLD_SECONDS = 300
 Channel.HELLO_INTERVAL_SECONDS = 30
 Channel.STALE_BUFFER_SECONDS = 60
 -- a member heard from this recently counts as online even if the (older) roster says otherwise
@@ -228,7 +231,20 @@ function Channel.Refill(elapsedSeconds)
     shared.tokens = math.min(Channel.BUCKET_CAPACITY, shared.tokens + elapsedSeconds * Channel.REFILL_PER_SECOND)
 end
 
--- Hands one chunk to the client and records the outcome. Returns false when the client throttled it (not sent).
+-- Whether a chunk the client refused with AddOnMessageLockdown stays queued: its message type is in the channel's
+-- holdOnLockdown and it was queued less than LOCKDOWN_HOLD_SECONDS ago.
+---@param channel table
+---@param queuedChunk table
+---@return boolean
+function Channel.HoldsOnLockdown(channel, queuedChunk)
+    local types = channel.options.holdOnLockdown
+    local messageType = queuedChunk.traceEntry and queuedChunk.traceEntry.mt
+    if not (types and messageType and types[messageType]) then return false end
+    return lib.Utility.Now() - (queuedChunk.queuedAt or 0) < Channel.LOCKDOWN_HOLD_SECONDS
+end
+
+-- Hands one chunk to the client and records the outcome. Returns false when the client throttled it, or refused it in
+-- a lockdown and the chunk is held (not sent).
 ---@param channel table
 ---@param queuedChunk table
 ---@return boolean notThrottled
@@ -240,6 +256,14 @@ function Channel.SendChunk(channel, queuedChunk)
     if ok and type(result) == "number" and result == Channel.THROTTLE_RESULT_CODE then return false end
     local delivered, reason = Channel.InterpretResult(ok, result)
     local traceEntry = queuedChunk.traceEntry
+    if reason == "AddOnMessageLockdown" and Channel.HoldsOnLockdown(channel, queuedChunk) then
+        if traceEntry and not traceEntry.held then
+            traceEntry.held, traceEntry.why = true, "held: AddOnMessageLockdown, tried again"
+            log.Debug("communication.send", "the client refused an addon message in a lockdown; it stays queued",
+                { channel = queuedChunk.channel, messageType = traceEntry.mt })
+        end
+        return false
+    end
     if traceEntry then
         if resolvedTarget ~= queuedChunk.target then traceEntry.via = resolvedTarget end
         if delivered then
@@ -289,7 +313,7 @@ function Channel.SendQueued(channel, maximumChunks)
         if queuedChunk.channel == "WHISPER" and Channel.RecipientOffline(channel, queuedChunk.target) then
             Channel.DropWhispersTo(channel, queuedChunk.target)
         else
-            if not Channel.SendChunk(channel, queuedChunk) then   -- throttled: the chunk stays first, retry later
+            if not Channel.SendChunk(channel, queuedChunk) then   -- throttled or held: the chunk stays first, retry later
                 shared.tokens = 0
                 return false
             end

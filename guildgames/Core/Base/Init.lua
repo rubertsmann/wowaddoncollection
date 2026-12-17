@@ -11,9 +11,9 @@ LibStub("LibGuildSync-1.0").Addon.Setup(addon, addonName,
 ---@type integer
 addon.PROTOCOL_MAJOR = 2   -- 2: guild-only sync (every message on GUILD, WHISPER rejected); 1.x peers cannot sync
 ---@type integer
-addon.PROTOCOL_MINOR = 4   -- 2.1 adds the optional `boards` section (guild boards), 2.2 the optional `challenges`
+addon.PROTOCOL_MINOR = 5   -- 2.1 adds the optional `boards` section (guild boards), 2.2 the optional `challenges`
                            -- section, 2.3 the DUEL message (companion duels), 2.4 CREQ and CLIB (creature library
-                           -- collection); older peers drop what they do not know
+                           -- collection), 2.5 the DUEL kinds pz and rs (duel pause); older peers drop what they do not know
 ---@type integer alias: the major is what the payload "v" field carries
 addon.PROTOCOL = addon.PROTOCOL_MAJOR
 

@@ -4,7 +4,7 @@ local addonName, addon = ...
 --   arena (a grass field seen from above, clipped at its edges): the tower in the middle with its health bar and a glow, monsters drawn from a pool,
 --     projectiles (item icons or sparks with a short trail), the cleave as a sword sweeping round the tower plus a
 --     shockwave, the nova as a frost ring, blast rings, lightning, death puffs, a red flash when the tower is hurt
---   HUD: timer against the bet target, a progress line, experience bar, level, the owned items with their levels
+--   HUD: timer with the live payout percent, a line towards the next minute, experience bar, level, the owned items
 --   level-up: up to three item cards over the arena (the run is paused until one is picked)
 --   end: survived = burst, ring, glow and the payout floating up; fallen = shake, red text
 -- The stake is booked as pending when the run starts (Survivor.Begin) and settled when it ends (Survivor.Settle).
@@ -18,19 +18,18 @@ local Text, Format = addon.Text, addon.Locale.Format
 local ARENA_WIDTH, ARENA_HEIGHT = 290, 200
 local TOWER_SIZE = 30
 local DEFAULT_STAKE = 10000        -- copper (1g)
-local DEFAULT_TARGET = 1
 local PUFF_COUNT = 24
 local BLAST_COUNT = 16
 local ZAP_SEGMENTS = 32
 local ZAP_SECONDS, BLAST_SECONDS = 0.22, 0.35
 -- projectiles drawn as their (spinning or pointed) item icon; every other projectile is a glowing spark in its colour
 local ICON_PROJECTILES = { arrows = "point", knives = "point", axe = "spin" }
-local MAXIMUM_DRAWN_ENEMIES = 120
+-- the enemy texture pool: as many as can be alive, so every monster that can hurt the tower is drawn
+local MAXIMUM_DRAWN_ENEMIES = addon.Survivor.MAXIMUM_ENEMIES
+SurvivorArena.MAXIMUM_DRAWN_ENEMIES = MAXIMUM_DRAWN_ENEMIES
 local SWORD_TEXTURE = "Interface\\Icons\\INV_Sword_04"
 local CARD_WIDTH, CARD_HEIGHT = 88, 104
 local START_SIZE = 38
-local DROPDOWN_WIDTH, TARGET_ROW_HEIGHT = 180, 20
-local DROPDOWN_ARROW = "Interface\\Buttons\\Arrow-Down-Up"
 -- the companion in the tower's place: seen from above when the client lets the model camera be placed, else from the
 -- front; it turns to the nearest monster and attacks whenever a weapon fires
 local PET_MODEL_SIZE = 64
@@ -48,9 +47,8 @@ local petState = { topView = false, attackReadyAt = 0 }
 
 ---@class SurvivorArenaState
 ---@field run SurvivorRun|nil the open run
----@field targetIndex integer the selected bet target
 ---@field lastRun SurvivorRun|nil
-SurvivorArena.state = { run = nil, targetIndex = DEFAULT_TARGET, lastRun = nil }
+SurvivorArena.state = { run = nil, lastRun = nil }
 
 ---@type table widgets (nil fields until Build ran)
 local widgets = {}
@@ -94,7 +92,25 @@ local ITEM_TEXT = {
     deflect = { name = Text["Deflect"], description = Text["Turns 10% of the damage away and hits the attacker with 3x of it."] },
     barrier = { name = Text["Barrier"], description = Text["A shield of 15 that takes hits first and refills after 3 seconds."] },
     leech = { name = Text["Leech"], description = Text["Every kill heals the tower by 0.6."] },
+    venom = { name = Text["Venom spikes"], description = Text["Thorns poison attackers: 4 damage per second for 3 s."] },
+    bramble = { name = Text["Bramble ring"], description = Text["Thorns reach 8 px further out."] },
+    siphon = { name = Text["Siphon"], description = Text["Heals 4% of the damage thorns, deflect and venom deal."] },
+    bulwark = { name = Text["Bulwark"], description = Text["Barrier +5, refills sooner and faster."] },
+    retribution = { name = Text["Retribution"], description = Text["A breaking barrier explodes for its strength."] },
+    overgrowth = { name = Text["Overgrowth"], description = Text["Healing at full health becomes a shield of up to 10."] },
+    revenge = { name = Text["Revenge"], description = Text["Every 30 damage taken strikes back around the tower."] },
+    laststand = { name = Text["Last stand"], description = Text["Below 40% health: 10% less damage, heal 50% more."] },
+    frostaura = { name = Text["Frost aura"], description = Text["Monsters near the tower move 8% slower."] },
+    undying = { name = Text["Undying"], description = Text["Once per run the tower rises again with 20% health."] },
+    heal = { name = Text["Heal"], description = Text["Heals the tower by 25."] },
 }
+-- the three ability groups: name (the card corner's tooltip) and colour (card corner, HUD row edge)
+local GROUP_STYLE = {
+    active = { name = Text["Attack"], color = { 1, 0.45, 0.25 } },
+    upgrade = { name = Text["Upgrade"], color = { 1, 0.82, 0.2 } },
+    passive = { name = Text["Passive effect"], color = { 0.35, 0.9, 0.45 } },
+}
+SurvivorArena.GROUP_STYLE = GROUP_STYLE
 SurvivorArena.ITEM_TEXT = ITEM_TEXT
 
 ------------------------------------------------------------------ pools
@@ -148,6 +164,7 @@ local function drawEnemies(run)
         end
         place(texture, enemy.x, enemy.y, enemy.radius * 2 + 4)
         if enemy.flash > 0 then texture:SetVertexColor(1, 0.4, 0.4)
+        elseif (enemy.poison or 0) > 0 then texture:SetVertexColor(0.55, 1, 0.45)
         elseif enemy.slow > 0 then texture:SetVertexColor(0.55, 0.8, 1)
         else texture:SetVertexColor(1, 1, 1) end
         texture:SetAlpha(1)
@@ -205,38 +222,48 @@ local function drawHud(run)
     local share = addon.Utility.Clamp(run.hp / run.maxHp, 0, 1)
     widgets.hpFill:SetWidth(math.max(1, 44 * share))
     widgets.hpFill:SetColorTexture(1 - share, 0.35 + 0.6 * share, 0.25, 1)
-    if run.target.endless then
-        -- endless: the time, the payout reached so far, and the line fills towards the next minute
-        local pct = addon.Survivor.EndlessPercent(run.time)
-        widgets.timerText:SetText(clock(run.time) .. (pct > 0 and ("  |cffffd200" .. addon.Model.PercentText(pct) .. "|r") or ""))
-        local minute = addon.Survivor.MILESTONE_SECONDS
-        widgets.progressFill:SetWidth(math.max(1, ARENA_WIDTH * ((run.time % minute) / minute)))
-    else
-        widgets.timerText:SetText(clock(run.time) .. " / " .. clock(run.target.seconds))
-        widgets.progressFill:SetWidth(math.max(1, ARENA_WIDTH * math.min(1, run.time / run.target.seconds)))
-    end
+    -- the time and the live payout (grey until 1:00, then gold); the line fills towards the next minute until the cap
+    local Survivor = addon.Survivor
+    local pct = Survivor.PercentAt(run.time)
+    widgets.timerText:SetText(clock(run.time))
+    widgets.percentText:SetText(addon.Model.PercentText(pct > 0 and pct or Survivor.PAYOUT_FIRST))
+    if pct > 0 then widgets.percentText:SetTextColor(1, 0.82, 0) else widgets.percentText:SetTextColor(0.6, 0.6, 0.6) end
+    local minute = Survivor.MILESTONE_SECONDS
+    local share = run.time >= Survivor.MAXIMUM_SECONDS and 1 or (run.time % minute) / minute
+    widgets.progressFill:SetWidth(math.max(1, ARENA_WIDTH * share))
     widgets.xpFill:SetWidth(math.max(1, ARENA_WIDTH * math.min(1, run.xp / run.xpNext)))
     widgets.levelText:SetText(Format(Text["Lv {n}"], { n = run.level }))
-    -- owned items, in item order: weapons in the bottom row, passives in the row above
-    local shown = { weapon = 0, passive = 0 }
+    -- owned abilities, in item order: attacks in the bottom row, passive effects above, upgrades on top
+    local shown = { active = 0, upgrade = 0, passive = 0 }
     for _, item in ipairs(addon.Survivor.ITEMS) do
         local level = run.items[item.key] or 0
         if level > 0 then
             shown[item.kind] = shown[item.kind] + 1
-            local slot = widgets.itemSlots[item.kind][shown[item.kind]]
-            if slot.key ~= item.key then slot.key = item.key; addon.UIHelpers.SetTextureOr(slot.icon, item.icon, item.color) end
-            slot.levelText:SetText(tostring(level))
-            slot:Show()
+            local slot = widgets.itemSlots[item.kind][shown[item.kind]]   -- nil past the group's cap (only a dev run gets there)
+            if slot then
+                if slot.key ~= item.key then slot.key = item.key; addon.UIHelpers.SetTextureOr(slot.icon, item.icon, item.color) end
+                slot.levelText:SetText(tostring(level))
+                slot:Show()
+            end
         end
     end
     for kind, slots in pairs(widgets.itemSlots) do
         for index = shown[kind] + 1, #slots do slots[index]:Hide() end
     end
-    -- defenses: the barrier bubble shows how much shield is left, the thorns aura turns while owned
+    -- defenses: the barrier bubble shows how much shield is left (green while overgrowth holds), the thorns aura turns
+    -- while owned and widens with bramble, the frost aura is a faint ring at its reach
     local defense = addon.Survivor.DefenseStats(run)
     widgets.barrier:SetAlpha(defense.shield > 0 and 0.75 * run.shield / defense.shield or 0)
+    widgets.overgrowth:SetAlpha(defense.overgrowth > 0 and 0.7 * (run.overgrowth or 0) / defense.overgrowth or 0)
     widgets.thornsAura:SetShown((run.items.thorns or 0) > 0)
+    local thornsSize = TOWER_SIZE * 1.9 + 2 * defense.bramble
+    widgets.thornsAura:SetSize(thornsSize, thornsSize)
     pcall(widgets.thornsAura.SetRotation, widgets.thornsAura, run.time * 0.8)
+    widgets.frostAura:SetShown(defense.frostRadius > 0)
+    if defense.frostRadius > 0 then
+        local frostSize = 2 * (addon.Survivor.TOWER_RADIUS + defense.frostRadius)
+        widgets.frostAura:SetSize(frostSize, frostSize)
+    end
 end
 
 ------------------------------------------------------------------ effects
@@ -442,6 +469,21 @@ local function handleEvent(event)
         Animate.FloatText("survivor", widgets.floatText, widgets.towerAnchor, 0, 24, label, { 1, 0.85, 0.3 })
         paintStart("cashout")
         addon.Api.PlaySoundNamed({ "LOOT_WINDOW_COIN_SOUND", "UI_EPICLOOT_TOAST" })
+    elseif event.kind == "capped" then   -- 10:00: the highest payout, a bigger celebration
+        local label = addon.Model.PercentText(event.pct)
+        Animate.Ring("survivorMilestone", widgets.effects, widgets.towerAnchor, 30, 420, { 1, 0.85, 0.3 }, 1.1)
+        Animate.Ring("survivorCapped", widgets.effects, widgets.towerAnchor, 10, 260, { 1, 1, 0.7 }, 0.8)
+        Animate.Burst("survivor", widgets.effects, widgets.towerAnchor, 0, 0, { count = 40, speed = 230, gravity = 220, size = 16 })
+        Animate.FloatText("survivor", widgets.floatText, widgets.towerAnchor, 0, 24, label, { 1, 0.85, 0.3 })
+        Animate.Pulse(widgets.percentText, 1.6, 0.6)
+        paintStart("cashout")
+        addon.Api.PlaySoundNamed({ "UI_EPICLOOT_TOAST", "LOOT_WINDOW_COIN_SOUND" })
+    elseif event.kind == "revive" then   -- undying: a gold burst and the tower flashes
+        Animate.Ring("survivorRevive", widgets.effects, widgets.towerAnchor, 20, 220, { 1, 0.85, 0.3 }, 0.7)
+        Animate.Burst("survivor", widgets.effects, widgets.towerAnchor, 0, 0, { count = 30, speed = 190, gravity = 160, size = 15 })
+        Animate.Flash("survivorRevive", widgets.reviveFlash, 0.8, 0.6)
+        Animate.Pulse(widgets.tower, 1.5, 0.4)
+        addon.Api.PlaySoundNamed({ "LEVELUP", "UI_EPICLOOT_TOAST" })
     elseif event.kind == "bomb" then
         Animate.Ring("survivorBomb", widgets.effects, widgets.towerAnchor, 20, 360, { 1, 0.55, 0.2 }, 0.6)
         Animate.Shake(widgets.arena, 3, 4)
@@ -467,11 +509,19 @@ local function showCards(run)
     for index, card in ipairs(widgets.cards) do
         local choice = choices[index]
         if choice then
-            local item = addon.Survivor.ITEM_BY_KEY[choice.key]
+            local Survivor = addon.Survivor
+            local item = Survivor.ITEM_BY_KEY[choice.key] or Survivor.HEAL
             local texts = ITEM_TEXT[choice.key]
+            local isNew = item ~= Survivor.HEAL and (run.items[choice.key] or 0) == 0
             addon.UIHelpers.SetTextureOr(card.icon, item.icon, item.color)
             card.nameText:SetText(texts.name)
-            card.levelText:SetText((run.items[choice.key] or 0) == 0 and Text["New!"] or Format(Text["Lv {n}"], { n = choice.level }))
+            card.levelText:SetText(item == Survivor.HEAL and "" or isNew and Text["New!"] or Format(Text["Lv {n}"], { n = choice.level }))
+            -- the group: a coloured corner (its name on hover) and, for a new ability, the slots it fills ("3/5")
+            local style = GROUP_STYLE[item.kind]
+            card.groupName = style and style.name or false
+            card.groupMark:SetShown(style ~= nil)
+            if style then card.groupMark:SetColorTexture(style.color[1], style.color[2], style.color[3], 0.95) end
+            card.slotsText:SetText(isNew and ("%d/%d"):format(Survivor.GroupCounts(run)[item.kind] + 1, Survivor.MAXIMUM[item.kind]) or "")
             card.descriptionText:SetText(texts.description)
             card:ClearAllPoints()
             card:SetPoint("TOPLEFT", widgets.arena, "CENTER", -totalWidth / 2 + (index - 1) * (CARD_WIDTH + 6), CARD_HEIGHT / 2 - 8)
@@ -487,59 +537,24 @@ end
 
 ------------------------------------------------------------------ controls
 
----@param index integer
----@return string
-local function targetLabel(index)
-    local target = addon.Survivor.Target(index)
-    if not target then return "" end
-    return target.endless and Text["Endless"] or Format(Text["{time} {multiplier}"],
-        { time = clock(target.seconds), multiplier = addon.Model.PercentText(target.pct) })
-end
-
 ---@param running boolean
 local function setControls(running)
     paintStart(running and "giveup" or "start")
     widgets.stake.SetEnabled(not running)
-    widgets.targetDropdown:SetEnabled(not running)
-    widgets.targetDropdown:SetText(targetLabel(SurvivorArena.state.targetIndex))
-    for index, row in ipairs(widgets.targetRows) do
-        if row.SetSelected then row:SetSelected(index == SurvivorArena.state.targetIndex) end
+end
+
+-- The rule in one line under the arena, and the timer at its start. The ability icons of the last run are hidden: the
+-- line runs across their rows.
+local function showHint()
+    local Survivor = addon.Survivor
+    for _, slots in pairs(widgets.itemSlots) do
+        for _, slot in ipairs(slots) do slot:Hide() end
     end
-    if running then widgets.targetMenu:Hide() end
-end
-
--- Opens the target list under the dropdown, or closes it. Locked during a run.
-function SurvivorArena.ToggleTargets()
-    local menu = widgets.targetMenu
-    if not menu then return end
-    if menu:IsShown() or SurvivorArena.state.run then menu:Hide() return end
-    menu:Show()
-    if widgets.targetCatcher then widgets.targetCatcher:Show() end
-end
-
----@param target SurvivorTarget
-local function showHint(target)
-    if target.endless then
-        widgets.hintText:SetText(Format(Text["Endless: {first} at 1:00, then {step}% more every minute (up to {top}). Cash out any time."],
-            { first = addon.Model.PercentText(100 + addon.Survivor.ENDLESS_STEP_PERCENT), step = addon.Survivor.ENDLESS_STEP_PERCENT,
-              top = addon.Model.PercentText(addon.Survivor.ENDLESS_MAXIMUM_PERCENT) }))
-        widgets.timerText:SetText(clock(0))
-    else
-        widgets.hintText:SetText(Format(Text["Survive {time}: your stake comes back {multiplier}"],
-            { time = clock(target.seconds), multiplier = addon.Model.PercentText(target.pct) }))
-        widgets.timerText:SetText(clock(0) .. " / " .. clock(target.seconds))
-    end
-end
-
----@param index integer
-local function selectTarget(index)
-    widgets.targetMenu:Hide()
-    if SurvivorArena.state.run or not addon.Survivor.Target(index) then return end
-    SurvivorArena.state.targetIndex = index
-    addon.UIHelpers.Settings().survivorTarget = index
-    setControls(false)
-    showHint(addon.Survivor.Target(index))
-    widgets.stake.UpdateWarning()
+    widgets.hintText:SetText(Format(Text["{first} at 1:00, +{step}% a minute up to {top} at 10:00. Cash out any time."],
+        { first = addon.Model.PercentText(Survivor.PAYOUT_FIRST), step = Survivor.PAYOUT_STEP,
+          top = addon.Model.PercentText(Survivor.MAXIMUM_PERCENT) }))
+    widgets.timerText:SetText(clock(0))
+    widgets.percentText:SetText("")
 end
 
 -- The bomb button: shown during a run while I own a bomb; greyed out with the reason when it cannot be used.
@@ -580,11 +595,12 @@ local function finish(run)
     local money = addon.Model.MoneyText
     local net, paid = addon.Survivor.Settle(run, addon.Utility.Now())
     local free = run.stake == 0
-    local survived = run.target.endless and addon.Survivor.EndlessPercent(run.time) > 100 or run.finished == "won"
+    local survived = addon.Survivor.Percent(run) > 100
     state.run, state.lastRun = nil, run
     addon.Events.Fire("GAMES_CHANGED")   -- announce (coalesced HELLO)
     hideCards()
-    addon.Log.Debug("games.survivor", "a survivor run ended", { result = run.finished, time = run.time, net = net })
+    addon.Log.Debug("games.survivor", "a survivor run ended", { result = run.finished, time = run.time, net = net,
+        maxAlive = run.maxAlive, backlog = run.backlog })
     addon.Log.Protected("games.effects", "the survivor end effects failed", function()
         if free then
             widgets.resultText:SetText(Format(survived and Text["Free play: survived {time}"] or Text["Free play: the tower fell after {time}"],
@@ -594,8 +610,7 @@ local function finish(run)
         elseif net > 0 then
             widgets.resultText:SetText(addon.Model.WinText(net, paid))
             widgets.resultText:SetTextColor(0.2, 1, 0.6)
-            widgets.bannerText:SetText(run.target.endless and addon.Model.PercentText(addon.Survivor.EndlessPercent(run.time))
-                .. "  " .. clock(run.time) or Text["Survived!"])
+            widgets.bannerText:SetText(addon.Model.PercentText(addon.Survivor.Percent(run)) .. "  " .. clock(run.time))
             Animate.FadeIn(widgets.bannerText, 0.2); Animate.Pulse(widgets.bannerText, 1.4, 0.5)
             Animate.Ring("survivorEnd", widgets.effects, widgets.towerAnchor, 40, 340, nil, 0.8)
             Animate.Burst("survivor", widgets.effects, widgets.towerAnchor, 0, 0, { count = 32, speed = 210, gravity = 230, size = 15 })
@@ -613,7 +628,7 @@ local function finish(run)
         Animate.FadeIn(widgets.resultText, 0.3)
     end)
     setControls(false)
-    showHint(run.target)
+    showHint()
     paintBomb()
     addon.GamesTab.SetBusy(false)   -- the run is over: the leaderboard may show it now
 end
@@ -648,8 +663,8 @@ function SurvivorArena.Choose(index)
     drawHud(run)
 end
 
--- The Start button: book the stake as pending and open a run; during a run the same button gives up (a loss; an endless
--- run cashes out the minute it reached).
+-- The Start button: book the stake as pending and open a run; during a run the same button gives up before 1:00 (a loss)
+-- or cashes out the percent reached.
 ---@return SurvivorRun|nil
 function SurvivorArena.Start()
     local state = SurvivorArena.state
@@ -660,7 +675,7 @@ function SurvivorArena.Start()
         return nil
     end
     local stake = widgets.stake.Read()
-    local run, refusal = addon.Survivor.Begin(addon.Utility.Me(), stake, state.targetIndex, addon.Utility.Now(), addon.Api.Random)
+    local run, refusal = addon.Survivor.Begin(addon.Utility.Me(), stake, addon.Utility.Now(), addon.Api.Random)
     if not run then
         widgets.resultText:SetText(addon.GamesTab.RefusalText(refusal)); widgets.resultText:SetTextColor(1, 0.33, 0.33)
         widgets.resultText:SetAlpha(1); widgets.resultText:Show()
@@ -674,7 +689,7 @@ function SurvivorArena.Start()
     setControls(true)
     addon.Animate.Ring("survivorStart", widgets.effects, widgets.towerAnchor, 10, 200, { 1, 0.85, 0.3 }, 0.6)
     addon.Api.PlaySoundNamed({ "IG_MAINMENU_OPTION_CHECKBOX_ON" })
-    addon.Log.Debug("games.survivor", "a survivor run started", { stake = stake, target = run.target.seconds })
+    addon.Log.Debug("games.survivor", "a survivor run started", { stake = stake })
     drawHud(run)
     paintBomb()
     return run
@@ -705,7 +720,16 @@ local function buildCard(parent, index)
     card.descriptionText = Widgets.CreateFontString(card, "GameFontDisableSmall", "CENTER")
     card.descriptionText:SetPoint("TOP", card.levelText, "BOTTOM", 0, -2); card.descriptionText:SetWidth(CARD_WIDTH - 8)
     card.descriptionText:SetTextColor(0.85, 0.85, 0.85)
+    card.groupMark = card:CreateTexture(nil, "OVERLAY")
+    card.groupMark:SetSize(8, 8); card.groupMark:SetPoint("TOPLEFT", 3, -3)
+    card.slotsText = Widgets.CreateFontString(card, "NumberFontNormalSmall", "RIGHT")
+    card.slotsText:SetPoint("TOPRIGHT", -3, -3)
     card:SetScript("OnClick", function() SurvivorArena.Choose(index) end)
+    card:SetScript("OnEnter", function(self)
+        if not self.groupName or not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(self.groupName); GameTooltip:Show()
+    end)
+    card:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     card:Hide()
     return card
 end
@@ -726,11 +750,13 @@ local function buildHud(arena)
     widgets.xpFill = line("BOTTOM", 0, { 0.35, 0.6, 1 })
     widgets.timerText = Widgets.CreateFontString(arena, "GameFontNormal", "CENTER")
     widgets.timerText:SetPoint("TOP", arena, "TOP", 0, -5)
+    widgets.percentText = Widgets.CreateFontString(arena, "GameFontHighlightSmall", "LEFT")
+    widgets.percentText:SetPoint("LEFT", widgets.timerText, "RIGHT", 6, 0)
     widgets.levelText = Widgets.CreateFontString(arena, "GameFontHighlightSmall", "LEFT")
     widgets.levelText:SetPoint("BOTTOMLEFT", arena, "BOTTOMLEFT", 4, 5)
-    widgets.itemSlots = { weapon = {}, passive = {} }
-    for kind, rowY in pairs({ weapon = 6, passive = 24 }) do
-        for index = 1, #addon.Survivor.ITEMS do
+    widgets.itemSlots = { active = {}, passive = {}, upgrade = {} }
+    for kind, rowY in pairs({ active = 6, passive = 24, upgrade = 42 }) do
+        for index = 1, addon.Survivor.MAXIMUM[kind] do
             local slot = CreateFrame("Frame", nil, arena)
             slot:SetSize(15, 15); slot:SetPoint("BOTTOMRIGHT", arena, "BOTTOMRIGHT", -4 - (index - 1) * 17, rowY)   -- right to left
             slot.icon = slot:CreateTexture(nil, "ARTWORK"); slot.icon:SetAllPoints(); slot.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -787,37 +813,6 @@ local function buildGrass(arena)
     end
 end
 
--- The bet target: one dropdown button with the chosen target ("1:30 x3"), a list of every target under it. The list
--- closes on a pick, on a click elsewhere and when the panel hides.
----@param panel table
-local function buildTargetDropdown(panel)
-    local Widgets = addon.UI.Widgets
-    local dropdown = Widgets.CreateButton(panel, "", DROPDOWN_WIDTH, 22, function() SurvivorArena.ToggleTargets() end)
-    dropdown:SetPoint("TOP", panel, "TOP", 0, -206)
-    local arrow = dropdown:CreateTexture(nil, "OVERLAY")
-    arrow:SetSize(14, 14); arrow:SetPoint("RIGHT", dropdown, "RIGHT", -4, -1); arrow:SetTexture(DROPDOWN_ARROW)
-    widgets.targetDropdown = dropdown
-    local count = addon.Survivor.ENDLESS_INDEX
-    local menu = CreateFrame("Frame", nil, panel)
-    menu:SetSize(DROPDOWN_WIDTH, count * (TARGET_ROW_HEIGHT + 2) + 4); menu:SetPoint("TOP", dropdown, "BOTTOM", 0, -2)
-    menu:SetFrameLevel(addon.UIHelpers.FrameLevel(panel) + 40); menu:EnableMouse(true); menu:Hide()
-    if menu.SetIgnoreParentAlpha then menu:SetIgnoreParentAlpha(true) end
-    local plate = menu:CreateTexture(nil, "BACKGROUND"); plate:SetAllPoints(); plate:SetColorTexture(0.06, 0.05, 0.08, 1)
-    local edge = menu:CreateTexture(nil, "BORDER"); edge:SetHeight(1); edge:SetPoint("TOPLEFT"); edge:SetPoint("TOPRIGHT")
-    edge:SetColorTexture(1, 0.78, 0.25, 0.8)
-    widgets.targetRows = {}
-    for index = 1, count do
-        local row = Widgets.CreateButton(menu, targetLabel(index), DROPDOWN_WIDTH - 4, TARGET_ROW_HEIGHT, function() selectTarget(index) end)
-        row:SetPoint("TOP", menu, "TOP", 0, -3 - (index - 1) * (TARGET_ROW_HEIGHT + 2))
-        widgets.targetRows[index] = row
-    end
-    widgets.targetMenu = menu
-    local _, catcher = addon.UIHelpers.CloseOnClickAway(menu, { dropdown }, function() menu:Hide() end, addon.UIHelpers.FrameLevel(panel) + 39)
-    widgets.targetCatcher = catcher
-    menu:SetScript("OnHide", function() if widgets.targetCatcher then widgets.targetCatcher:Hide() end end)
-    panel:HookScript("OnHide", function() menu:Hide() end)
-end
-
 ---@param panel table the Games tab's survivor panel (300 wide)
 function SurvivorArena.Build(panel)
     local Widgets = addon.UI.Widgets
@@ -838,6 +833,10 @@ function SurvivorArena.Build(panel)
     widgets.hurtFlash:SetAllPoints(); widgets.hurtFlash:SetColorTexture(0.9, 0.1, 0.05, 1)
     pcall(widgets.hurtFlash.SetBlendMode, widgets.hurtFlash, "ADD")
     widgets.hurtFlash:SetAlpha(0); widgets.hurtFlash:Hide()
+    widgets.reviveFlash = arena:CreateTexture(nil, "OVERLAY", nil, 7)
+    widgets.reviveFlash:SetAllPoints(); widgets.reviveFlash:SetColorTexture(1, 0.85, 0.3, 1)
+    pcall(widgets.reviveFlash.SetBlendMode, widgets.reviveFlash, "ADD")
+    widgets.reviveFlash:SetAlpha(0); widgets.reviveFlash:Hide()
 
     -- the tower layer: the tower, its barrier, thorns aura and health bar
     local towerLayer = CreateFrame("Frame", nil, arena)
@@ -848,6 +847,14 @@ function SurvivorArena.Build(panel)
     widgets.barrier:SetSize(TOWER_SIZE * 2.3, TOWER_SIZE * 2.3); widgets.barrier:SetPoint("CENTER", arena, "CENTER", 0, 0)
     widgets.barrier:SetTexture(addon.GamesTab.GLOW_TEXTURE); widgets.barrier:SetVertexColor(0.4, 0.7, 1)
     pcall(widgets.barrier.SetBlendMode, widgets.barrier, "ADD"); widgets.barrier:SetAlpha(0)
+    widgets.overgrowth = towerLayer:CreateTexture(nil, "OVERLAY", nil, 4)
+    widgets.overgrowth:SetSize(TOWER_SIZE * 2.6, TOWER_SIZE * 2.6); widgets.overgrowth:SetPoint("CENTER", arena, "CENTER", 0, 0)
+    widgets.overgrowth:SetTexture(addon.GamesTab.GLOW_TEXTURE); widgets.overgrowth:SetVertexColor(0.35, 0.95, 0.45)
+    pcall(widgets.overgrowth.SetBlendMode, widgets.overgrowth, "ADD"); widgets.overgrowth:SetAlpha(0)
+    widgets.frostAura = towerLayer:CreateTexture(nil, "BACKGROUND", nil, 2)
+    widgets.frostAura:SetPoint("CENTER", arena, "CENTER", 0, 0); widgets.frostAura:SetTexture(addon.GamesTab.GLOW_TEXTURE)
+    widgets.frostAura:SetVertexColor(0.6, 0.85, 1); pcall(widgets.frostAura.SetBlendMode, widgets.frostAura, "ADD")
+    widgets.frostAura:SetAlpha(0.16); widgets.frostAura:Hide()
     widgets.thornsAura = towerLayer:CreateTexture(nil, "BACKGROUND", nil, 3)
     widgets.thornsAura:SetSize(TOWER_SIZE * 1.9, TOWER_SIZE * 1.9); widgets.thornsAura:SetPoint("CENTER", arena, "CENTER", 0, 0)
     widgets.thornsAura:SetTexture(addon.Animate.SPARKLE_TEXTURE); widgets.thornsAura:SetVertexColor(0.5, 0.85, 0.3)
@@ -928,20 +935,15 @@ function SurvivorArena.Build(panel)
     widgets.cards = {}
     for index = 1, 3 do widgets.cards[index] = buildCard(cardLayer, index) end
 
-    -- controls: the bet target as a dropdown, the stake, the start / give up / cash out icon, the result
-    buildTargetDropdown(panel)
-    widgets.stake = addon.GamesTab.CreateStakeRow(panel, 36, -236, function() SurvivorArena.Start() end, function()
-        local target = addon.Survivor.Target(state.targetIndex)
-        if not target or target.endless then
-            return "survivor", 100 + addon.Survivor.ENDLESS_STEP_PERCENT, addon.Survivor.ENDLESS_MAXIMUM_PERCENT
-        end
-        return "survivor", target.pct, target.pct
+    -- controls: the stake, the start / give up / cash out icon, the result
+    widgets.stake = addon.GamesTab.CreateStakeRow(panel, 36, -208, function() SurvivorArena.Start() end, function()
+        return "survivor", addon.Survivor.PAYOUT_FIRST, addon.Survivor.MAXIMUM_PERCENT
     end)
     widgets.stake.Write(addon.UIHelpers.Settings().lastSurvivorStakeCopper or DEFAULT_STAKE)
     widgets.startButton = Widgets.CreateIconButton(panel, "start", START_SIZE, Text["Start"], function() SurvivorArena.Start() end)
-    widgets.startButton:SetPoint("TOP", panel, "TOP", 0, -262)
+    widgets.startButton:SetPoint("TOP", panel, "TOP", 0, -234)
     widgets.resultText = Widgets.CreateFontString(panel, "GameFontNormal", "CENTER")
-    widgets.resultText:SetPoint("TOP", panel, "TOP", 0, -306); widgets.resultText:SetWidth(290)
+    widgets.resultText:SetPoint("TOP", panel, "TOP", 0, -278); widgets.resultText:SetWidth(290)
 
     -- the run advances only while the panel is visible
     panel:SetScript("OnUpdate", function(_, elapsedSeconds) SurvivorArena.Update(elapsedSeconds) end)
@@ -949,9 +951,8 @@ function SurvivorArena.Build(panel)
     panel:HookScript("OnShow", function() SurvivorArena.RefreshPet() end)
     SurvivorArena.RefreshPet()
 
-    local savedTarget = addon.UIHelpers.Settings().survivorTarget
-    state.targetIndex = addon.Survivor.Target(savedTarget) and savedTarget or DEFAULT_TARGET
-    selectTarget(state.targetIndex)
+    setControls(false)
+    showHint()
 end
 
 addon.Events.On("CAUGHT_CHANGED", function() if not SurvivorArena.state.run then SurvivorArena.RefreshPet() end end)

@@ -1,7 +1,7 @@
 local addonName, addon = ...
 
 -- Companion duel moves and battle item effects: a registry. A move is one Register entry; its `resolve(context)` acts
--- only through the context helpers (Damage, Boost, Block, Heal, HealPoints, Revive, Event, Random) and the status
+-- only through the context helpers (Damage, Boost, Block, Heal, HealPoints, Revive, UseMove, Event, Random) and the status
 -- helpers (Status, SetStatus, ClearStatus), so the duel engine (Core/Minigames/Duel.lua) never changes for a new
 -- move. The 4 base moves are here; the learnable abilities are data in DuelAbilities. Pure Lua.
 -- Ids are wire data (a duel action names its move or item id): an id never changes and is never reused.
@@ -327,6 +327,15 @@ function DuelMoves.Context(state, side, id, random, events)
         return amount
     end
 
+    -- Runs move `moveID` as the user's own (a mirrored move): its effects use the user's stats and act on the user's
+    -- side; it starts no cooldown and leaves the user's last move alone. A `mirror` event comes first.
+    ---@param moveID string
+    function context.UseMove(moveID)
+        local entry = DuelMoves.MOVES[moveID]
+        context.Event("mirror", { mv = moveID })
+        entry.resolve(DuelMoves.Context(state, side, moveID, random, events))
+    end
+
     -- Brings a fainted duelist of my team back with a share of its maximum.
     ---@param slot integer
     ---@param share number
@@ -376,20 +385,102 @@ DuelMoves.Register({
 
 DuelMoves.HEALING_DRAUGHT_SHARE = 0.35
 DuelMoves.SMELLING_SALTS_SHARE = 0.25
+DuelMoves.GREATER_DRAUGHT_SHARE = 0.65
+DuelMoves.PHOENIX_FEATHER_SHARE = 0.60
+DuelMoves.ITEM_STAGES = 2          -- a horn or flask raises its stat by this many stages
+DuelMoves.CALTROPS_POWER = 40
+
+local function healUsable(duelist) if duelist.hp >= duelist.mhp then return nil, "full" end return true end
+
+-- a revive item: the action names a fainted slot of my team
+local function faintedUsable(_, side, _, slot)
+    if #DuelMoves.FaintedSlots(side) == 0 then return nil, "fainted" end
+    local duelist = type(slot) == "number" and side.team[slot]
+    if not (duelist and duelist.hp <= 0) then return nil, "slot" end
+    return true
+end
+
+local function stageUsable(stat)
+    return function(duelist) if duelist.stages[stat] >= DuelMoves.STAGE_LIMIT then return nil, "limit" end return true end
+end
+
+-- Whether a cleanse would change `duelist`: a cleansed status or a lowered stage.
+---@param duelist Duelist
+---@return boolean
+function DuelMoves.Cleansable(duelist)
+    for _, kind in ipairs(DuelMoves.CLEANSED) do if DuelMoves.Status(duelist, kind) then return true end end
+    return duelist.stages.atk < 0 or duelist.stages.def < 0
+end
+
+-- The move a Mirror Shard would copy for `side`: the last move of the opponent's active duelist, or nil (it has not
+-- moved since it came in, its last action was an item, or the move charges first).
+---@param side DuelSide
+---@param state DuelState
+---@return DuelMove|nil
+function DuelMoves.MirrorMove(side, state)
+    local opponent = state.sides[state.sides.a == side and "b" or "a"]
+    local foe = opponent.team[opponent.active]
+    local entry = foe and foe.lastMove and DuelMoves.MOVES[foe.lastMove]
+    if not entry then return nil end
+    local ability = addon.DuelAbilities.Get(entry.id)
+    for _, effect in ipairs(ability and ability.effects or {}) do if effect.type == "charge" then return nil end end
+    return entry
+end
 
 DuelMoves.RegisterItemEffect({
-    id = "healingDraught", order = 1,
-    usable = function(duelist) if duelist.hp >= duelist.mhp then return nil, "full" end return true end,
+    id = "healingDraught", order = 1, share = DuelMoves.HEALING_DRAUGHT_SHARE, usable = healUsable,
     resolve = function(context) context.Heal(DuelMoves.HEALING_DRAUGHT_SHARE) end,
 })
 
 DuelMoves.RegisterItemEffect({
-    id = "smellingSalts", order = 2, target = "fainted",
-    usable = function(_, side, _, slot)
-        if #DuelMoves.FaintedSlots(side) == 0 then return nil, "fainted" end
-        local duelist = type(slot) == "number" and side.team[slot]
-        if not (duelist and duelist.hp <= 0) then return nil, "slot" end
+    id = "greaterDraught", order = 2, share = DuelMoves.GREATER_DRAUGHT_SHARE, usable = healUsable,
+    resolve = function(context) context.Heal(DuelMoves.GREATER_DRAUGHT_SHARE) end,
+})
+
+DuelMoves.RegisterItemEffect({
+    id = "smellingSalts", order = 3, target = "fainted", share = DuelMoves.SMELLING_SALTS_SHARE, usable = faintedUsable,
+    resolve = function(context) context.Revive(context.slot, DuelMoves.SMELLING_SALTS_SHARE) end,
+})
+
+DuelMoves.RegisterItemEffect({
+    id = "phoenixFeather", order = 4, target = "fainted", share = DuelMoves.PHOENIX_FEATHER_SHARE, usable = faintedUsable,
+    resolve = function(context) context.Revive(context.slot, DuelMoves.PHOENIX_FEATHER_SHARE) end,
+})
+
+DuelMoves.RegisterItemEffect({
+    id = "rallyingHorn", order = 5, usable = stageUsable("atk"),
+    resolve = function(context) context.Boost("self", "atk", DuelMoves.ITEM_STAGES) end,
+})
+
+DuelMoves.RegisterItemEffect({
+    id = "stoneskinFlask", order = 6, usable = stageUsable("def"),
+    resolve = function(context) context.Boost("self", "def", DuelMoves.ITEM_STAGES) end,
+})
+
+DuelMoves.RegisterItemEffect({
+    id = "caltrops", order = 7,
+    resolve = function(context) context.Damage(DuelMoves.CALTROPS_POWER, { element = "physical" }) end,
+})
+
+DuelMoves.RegisterItemEffect({
+    id = "purifyingSalts", order = 8,
+    usable = function(duelist) if not DuelMoves.Cleansable(duelist) then return nil, "nothingToCleanse" end return true end,
+    resolve = function(context) addon.DuelAbilities.APPLY.cleanse(context) end,
+})
+
+DuelMoves.RegisterItemEffect({
+    id = "mirrorShard", order = 9,
+    usable = function(duelist, side, state)
+        if side.lastItem == "mirrorShard" then return nil, "repeat" end
+        local entry = DuelMoves.MirrorMove(side, state)
+        if not entry then return nil, "nothingToMirror" end
+        if entry.usable then
+            local ok, reason = entry.usable(duelist, side, state)
+            if not ok then return nil, reason end
+        end
         return true
     end,
-    resolve = function(context) context.Revive(context.slot, DuelMoves.SMELLING_SALTS_SHARE) end,
+    resolve = function(context)
+        context.UseMove(DuelMoves.MirrorMove(context.state.sides[context.side], context.state).id)
+    end,
 })

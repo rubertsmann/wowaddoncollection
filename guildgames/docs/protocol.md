@@ -1,6 +1,6 @@
 # GuildGames wire protocol and stored data
 
-Protocol **2.4**, schema **4** (2.4 since the creature library collection, additive: `CREQ` and `CLIB`; 2.3 since the companion duels, additive: the `DUEL` message; 2.2 since the challenges, additive: the optional `challenges` record section; 2.1 since AzeCoin and the guild boards, additive: the optional `boards` record section; 2.0 since the guild-only sync, GuildGames 1.0.0: every message on GUILD, WHISPER rejected, 1.x peers cannot sync; it carries every record section of 1.10. 1.10 since the Survivor Dash sections; 1.9 since the survivor `tower` section; 1.6 to 1.8 arena changes (see `Core/Base/Init.lua`); 1.5 since the item marks; 1.4 since the runner section; 1.3 since arena counter offers; 1.2 since the companion arena, 0.3.0; 1.1 since 0.2.0; 0.1.0 was protocol 1.0, schema 1). Source of truth in code: `Core/Base/Init.lua` (versions, prefix), `Core/Net/Sync.lua`
+Protocol **2.5**, schema **4** (2.5 since the duel pause, additive: `DUEL` kinds `pz` and `rs`, the optional `inv.pz`; 2.4 since the creature library collection, additive: `CREQ` and `CLIB`; 2.3 since the companion duels, additive: the `DUEL` message; 2.2 since the challenges, additive: the optional `challenges` record section; 2.1 since AzeCoin and the guild boards, additive: the optional `boards` record section; 2.0 since the guild-only sync, GuildGames 1.0.0: every message on GUILD, WHISPER rejected, 1.x peers cannot sync; it carries every record section of 1.10. 1.10 since the Survivor Dash sections; 1.9 since the survivor `tower` section; 1.6 to 1.8 arena changes (see `Core/Base/Init.lua`); 1.5 since the item marks; 1.4 since the runner section; 1.3 since arena counter offers; 1.2 since the companion arena, 0.3.0; 1.1 since 0.2.0; 0.1.0 was protocol 1.0, schema 1). Source of truth in code: `Core/Base/Init.lua` (versions, prefix), `Core/Net/Sync.lua`
 (messages), `Core/Data/Games.lua` (record, validation), `Core/Data/Store.lua` (schema). The transport, chunk header, compatibility
 rules, guild gate and record-pull engine are LibGuildSync-1.0's (`Libs/LibGuildSync`, documented in the libguildsync repo).
 Tests: `tests/test_games_sync.lua`, `tests/test_games.lua`, `tests/test_store_and_locale.lua`.
@@ -221,7 +221,7 @@ protocol, so ProfessionShare and GuildGames never read each other's messages.
 
   | `k` | fields | meaning |
   |---|---|---|
-  | `inv` | `ver` (inviter's addon version, <= 32 bytes) | invite; a different `ver` is declined with `version` |
+  | `inv` | `ver` (inviter's addon version, <= 32 bytes), `pz`? = 1 | invite; a different `ver` is declined with `version`; `pz` = 1: combat pauses this duel (2.5) |
   | `acc` | - | accepted, the team pick starts |
   | `dec` | `why` = `declined` \| `busy` \| `version` | declined (busy: a duel, a pick, a Survivor run or combat) |
   | `cnt` | `c` 0..6 | how many I have picked so far (never which) |
@@ -229,6 +229,8 @@ protocol, so ProfessionShare and GuildGames never read each other's messages.
   | `act` | `n` turn before, `a` = `move` \| `switch` \| `item`, `mv` (the move or item id; `id` is the fight), `sl`? 1..6, `h` checksum before | one turn |
   | `rep` | `n`, `sl`, `h` | the free replacement after a faint |
   | `end` | `why` = `forfeit` \| `timeout` \| `left` \| `desync` \| `abort` \| `combat` | the end; `forfeit` is applied as the engine action, `timeout` in the fight loses it for the sender |
+  | `pz` | `o`? 0 \| 1 | I am in combat: the duel pauses (2.5); `o` = 1 when I hold the receiver paused |
+  | `rs` | `o`? 0 \| 1 | I am out of combat (2.5) |
 
 - **Lockstep:** each client computes every turn from the seed and the actions. `n` must equal my state's `turn` and `h`
   my `Duel.Checksum`; a mismatch or an action the engine refuses ends the duel as `desync` on both (an `end desync` is
@@ -236,6 +238,15 @@ protocol, so ProfessionShare and GuildGames never read each other's messages.
 - **Timers:** invite 30 s, pick 90 s, turn 60 s, replacement 30 s; each client enforces its own player's timer and
   sends `end timeout`. The other client waits the timer + 15 s, then voids the duel (`left`, no winner); so does a
   roster that shows the opponent offline. An unanswered invite expires on both sides without a message.
+- **Pause (2.5):** the inviter's option decides for the whole duel (`inv.pz`; both clients follow it, never their own
+  option). Without `pz`, entering combat ends the duel (`end combat`). With it, a client whose player enters combat in
+  the pick or the fight pauses its side and sends `pz`; leaving combat sends `rs`. While any side is paused every timer
+  keeps the seconds it had left (no `timeout`, no `left` from a timer), the local player's actions wait (a forfeit
+  does not), and an action from the opponent's client is still applied (it was taken before the `pz` arrived). Lost
+  messages: while paused, each client repeats its state every 10 s; a `pz`/`rs` whose `o` does not match the
+  receiver's own state is answered at once with the receiver's state. 300 s paused in total end the duel on both
+  clients without a winner (`combat`). Only the duel's other seat may send them (as every `DUEL`). Same-version peers
+  only (`Arena.SameVersion`), so a 2.4 peer never meets them; it would drop the unknown kinds.
 - **Crossed invites:** two members inviting each other at once keep the invite with the lower id (server time, then
   name); the other inviter drops its own invite and gets the prompt.
 - Nothing is stored and nothing is paid: a duel changes no record, wallet or companion.

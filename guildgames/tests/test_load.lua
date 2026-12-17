@@ -86,7 +86,7 @@ return {
                 harness.equal(addon.IS_DEVELOPMENT_BUILD, development)
                 harness.equal(addon.PREFIX, development and "GGamesDev" or "GGames")
                 harness.equal(addon.SAVED_VARIABLES_NAME, development and "GuildGamesDevDB" or "GuildGamesDB")
-                harness.equal(addon.PROTOCOL_MAJOR, 2); harness.equal(addon.PROTOCOL_MINOR, 4); harness.equal(addon.Store.SCHEMA, 4)
+                harness.equal(addon.PROTOCOL_MAJOR, 2); harness.equal(addon.PROTOCOL_MINOR, 5); harness.equal(addon.Store.SCHEMA, 4)
                 harness.equal(type(addon.SlashCommands.ch), development and "function" or "nil", "the challenge dev commands exist only in the dev build")
                 -- the key binding's globals carry this build's names (live + dev installed together)
                 local binding = addon.Catcher.BindingNames(development)
@@ -164,6 +164,53 @@ return {
                     addon.db.ui.petView.mode = "full"; UI.ShowFull()
                     harness.equal(#addon.AzeCaught.JournalLines(20, "window.hidden") > 0, true, "every hide is in the journal")
                     UIHelpers.WatchClientPanels()
+                    C_Timer.After, addon.Api.Clock = realAfter, realClock
+                end
+                -- the pet view's "always open": the pet view is no special frame (Escape, map, menu, death leave it
+                -- alone); closing the full window by Escape or its x brings the pet view back; the client's closes still
+                -- reopen the full window; /gg and a close during the fade hide everything; off, Escape closes all
+                do
+                    local UI, UIHelpers, PetView, window = addon.UI, addon.UIHelpers, addon.PetView, addon.UI.parts.window
+                    local realAfter, realClock, waiting, now = C_Timer.After, addon.Api.Clock, {}, 200
+                    C_Timer.After = function(_, callback) waiting[#waiting + 1] = callback end
+                    addon.Api.Clock = function() return now end
+                    local function nextFrame() now = now + 0.02; local list = waiting; waiting = {}; for _, run in ipairs(list) do run() end end
+                    local function escape() window:Hide(); UI.NoteFullHidden(); nextFrame() end
+                    for _, name in ipairs(UISpecialFrames) do
+                        harness.truthy(name ~= addon.FRAME_PREFIX .. "PetView", "the pet view is not closed by Escape or the client")
+                    end
+                    harness.equal(PetView.Settings().neverClose, false, "off by default")
+                    PetView.Set("neverClose", true)
+                    harness.equal(addon.db.ui.petView.neverClose, true)
+                    UI.ShowFull(); PetView.Hide(false)
+                    harness.truthy(window:IsShown() and not PetView.IsShown())
+                    escape()
+                    harness.truthy(PetView.IsShown(), "always open: Escape on the full window brings the pet view back")
+                    harness.equal(addon.db.ui.petView.mode, "minimal")
+                    harness.truthy(not window:IsShown())
+                    UI.ShowFull()
+                    harness.truthy(not PetView.IsShown(), "the full window takes the pet view's place")
+                    UIHelpers.MarkClientClose("map"); window:Hide(); UI.NoteFullHidden(); nextFrame()
+                    harness.truthy(window:IsShown() and not PetView.IsShown(), "the map: the full window opens again, not the pet view")
+                    UI.CloseFull()
+                    harness.truthy(PetView.IsShown() and not window:IsShown(), "the x: back to the pet view")
+                    escape()
+                    harness.truthy(PetView.IsShown(), "a hide of the already closed window changes nothing")
+                    UI.ShowFull()
+                    UI.closing = true; escape(); UI.closing = false
+                    harness.truthy(not PetView.IsShown(), "a hide during the closing fade (/gg) stays closed")
+                    UI.ShowFull(); UI.Toggle()
+                    harness.truthy(not UI.IsShown(), "/gg hides both")
+                    UI.SetMode("minimal"); UI.Toggle()
+                    harness.truthy(not UI.IsShown(), "/gg hides the pet view")
+                    UI.OnWorldLeft(); UI.ShowFull(); escape(); UI.leavingWorld = false
+                    harness.truthy(not PetView.IsShown(), "a loading screen: the full window is remembered, the pet view not opened")
+                    PetView.Set("neverClose", false)
+                    UI.ShowFull(); escape()
+                    harness.truthy(not PetView.IsShown() and not window:IsShown(), "off: Escape closes the window, nothing comes back")
+                    UI.ShowFull(); UI.CloseFull()
+                    harness.truthy(not UI.IsShown(), "off: the x closes everything")
+                    addon.db.ui.petView.mode = "full"; UI.ShowFull()
                     C_Timer.After, addon.Api.Clock = realAfter, realClock
                 end
                 harness.truthy(addon.GamesTab.widgets.flipButton, "the coin flip was not built (see Log: window.games)")
@@ -322,6 +369,9 @@ return {
                     local uid = addon.AzeCaught.Active().uid
                     Items.Give("tomeRake", "test"); Items.Give("tomeEmberSpit", "test")
                     harness.equal(Items.Count("tomeRake"), 1, "a given book")
+                    AbilitiesView.Refresh()
+                    harness.equal(rawget(AbilitiesView.widgets, "booksHeader"), nil, "no spellbooks text next to the tabs")
+                    harness.equal(rawget(AbilitiesView.widgets.tabs.books, "tooltip"), "Your spellbooks: 2", "the count in the Books tab's tooltip")
                     AbilitiesView.OpenTeach(2)
                     harness.equal(AbilitiesView.LayoutOptions().choices, 2, "two book choices")
                     -- (the stub's textures are their parent frame, so shown states are read from the rows' data)
@@ -361,7 +411,7 @@ return {
                     harness.equal(rawget(AbilitiesView.widgets.books[1], "data"), nil, "no book rows on the Items tab")
                     local ids = {}
                     for _, tile in ipairs(tiles) do ids[#ids + 1] = rawget(tile, "data") and rawget(tile, "data").item.id or "-" end
-                    harness.equal(table.concat(ids, " "), "feast toy energyDrink heartMedallion healingDraught smellingSalts")
+                    harness.equal(table.concat(ids, " "), "feast toy energyDrink heartMedallion healingDraught greaterDraught smellingSalts phoenixFeather")
                     harness.equal(tileOf("healingDraught").refusal, "none")
                     Items.Give("healingDraught", "test"); AbilitiesView.Refresh()
                     harness.equal(tileOf("healingDraught").refusal, "full", "greyed at full health")
@@ -1405,7 +1455,7 @@ return {
         local addon = harness.addon({ now = 1796601600 })
         local secret = setmetatable({}, { __index = function() error("indexed a secret") end,
             __lt = function() error("compared a secret") end, __eq = function() error("compared a secret") end })
-        local state = { group = { [1] = false, [2] = false }, inInstance = false, mounted = false, combat = false, sent = {} }
+        local state = { group = { [1] = false, [2] = false }, inInstance = false, mounted = false, swimming = false, combat = false, sent = {} }
         local saved = {}
         local globals = { issecretvalue = function(value) return value == secret end,
             LE_PARTY_CATEGORY_HOME = 1, LE_PARTY_CATEGORY_INSTANCE = 2,
@@ -1413,7 +1463,11 @@ return {
             IsInInstance = function() return state.inInstance, state.inInstance and "party" or "none" end,
             UnitPosition = function() return -2765, 2623.4, 0, 1 end,
             IsMounted = function() return state.mounted end, UnitOnTaxi = function() return false end,
-            IsFlying = function() return false end, IsSwimming = function() return false end,
+            IsFlying = function() return false end, IsSwimming = function() return state.swimming end,
+            IsFishingLoot = function() return state.fishing end,
+            UnitHealth = function() return state.health end, UnitHealthMax = function() return state.healthMax end,
+            JumpOrAscendStart = function() end,
+            hooksecurefunc = function(name, callback) state.hooked = name; state.jumpCallback = callback end,
             UnitIsDeadOrGhost = function() return false end, UnitInVehicle = nil,
             UnitGUID = function(unit) return unit == "npc" and "Creature-0-22111-1-3585812-7737-DB9E490DBA" or "Player-1-0A" end,
             InCombatLockdown = function() return state.combat end,
@@ -1432,6 +1486,27 @@ return {
             state.mounted = true; checks.mountedOnFoot = Api.MovementState().onFoot
             state.mounted = secret; checks.secretOnFoot = Api.MovementState().onFoot; state.mounted = false
             state.mounted = nil; checks.nilOnFoot = Api.MovementState().onFoot; state.mounted = false
+            checks.walkSwims = Api.MovementState().swimming
+            state.swimming = true; checks.swim = Api.MovementState()
+            state.mounted = true; checks.mountedSwim = Api.MovementState().swimming; state.mounted = false
+            state.swimming = secret; checks.secretSwim = Api.MovementState(); state.swimming = false
+            checks.notFishing = Api.IsFishingLoot()
+            state.fishing = true; checks.fishing = Api.IsFishingLoot()
+            state.fishing = secret; checks.secretFishing = Api.IsFishingLoot()
+            local fishingLoot = rawget(_G, "IsFishingLoot"); rawset(_G, "IsFishingLoot", nil)
+            checks.missingFishing = Api.IsFishingLoot(); rawset(_G, "IsFishingLoot", fishingLoot)
+            state.health, state.healthMax = 50, 200; checks.health = Api.HealthPercent("player")
+            state.health = secret; checks.secretHealth = Api.HealthPercent("player")
+            state.health, state.healthMax = 50, secret; checks.secretMaximum = Api.HealthPercent("player")
+            state.healthMax = 0; checks.zeroMaximum = Api.HealthPercent("player")
+            local unitHealth = rawget(_G, "UnitHealth"); rawset(_G, "UnitHealth", nil)
+            state.healthMax = 200; checks.missingHealth = Api.HealthPercent("player"); rawset(_G, "UnitHealth", unitHealth)
+            checks.jumpHooked = Api.HookJump(function() state.jumps = (state.jumps or 0) + 1 end)
+            state.jumpCallback(); state.jumpCallback()
+            local jumpFunction = rawget(_G, "JumpOrAscendStart"); rawset(_G, "JumpOrAscendStart", nil)
+            checks.missingJump = Api.HookJump(function() end); rawset(_G, "JumpOrAscendStart", jumpFunction)
+            local hook = rawget(_G, "hooksecurefunc"); rawset(_G, "hooksecurefunc", function() error("protected") end)
+            checks.refusedJump = Api.HookJump(function() end); rawset(_G, "hooksecurefunc", hook)
             checks.npc = Api.NpcID("npc"); checks.player = Api.NpcID("target")
             checks.chat = Api.SendGuildChat("hi")
             state.combat = true; checks.combatChat = Api.SendGuildChat("later"); checks.inCombat = Api.InCombat()
@@ -1446,6 +1521,18 @@ return {
         harness.equal(result.onFoot, true, "a missing UnitInVehicle does not block counting")
         harness.equal(result.mountedOnFoot, false); harness.equal(result.secretOnFoot, false)
         harness.equal(result.nilOnFoot, true, "a plain nil is 'no' on this client, only a secret is unknown")
+        harness.equal(result.walkSwims, false)
+        harness.equal(result.swim.swimming, true); harness.equal(result.swim.onFoot, false, "swimming is not on foot")
+        harness.equal(result.mountedSwim, false, "a mount in the water is not swimming")
+        harness.equal(result.secretSwim.swimming, false); harness.equal(result.secretSwim.onFoot, false, "unknown: neither")
+        harness.equal(result.notFishing, false, "a plain nil is not fishing loot"); harness.equal(result.fishing, true)
+        harness.equal(result.secretFishing, false, "secret fishing loot counts nothing")
+        harness.equal(result.missingFishing, false, "a missing IsFishingLoot counts nothing")
+        harness.equal(result.health, 25); harness.equal(result.secretHealth, nil, "a secret health is unknown")
+        harness.equal(result.secretMaximum, nil); harness.equal(result.zeroMaximum, nil, "a maximum of 0 is unknown")
+        harness.equal(result.missingHealth, nil, "a missing UnitHealth is unknown")
+        harness.equal(result.jumpHooked, true); harness.equal(state.hooked, "JumpOrAscendStart"); harness.equal(state.jumps, 2)
+        harness.equal(result.missingJump, false, "no jump function, no hook"); harness.equal(result.refusedJump, false, "a refused hook")
         harness.equal(result.npc, 7737); harness.equal(result.player, nil)
         harness.equal(result.chat, true); harness.equal(result.combatChat, false); harness.equal(result.inCombat, true)
         harness.equal(#state.sent, 1); harness.equal(state.sent[1], "GUILD:hi")
@@ -1614,6 +1701,15 @@ return {
             harness.equal(mine.why, "ko", "loop in: " .. table.concat(lines, " | "))
             harness.equal(bots.winner, mine.winner)
             harness.equal(sent, 0, "local duels and the loop send nothing to the guild")
+            -- the combat send probe: one message on its own prefix, the client's answer printed
+            local prefixes = {}
+            C_ChatInfo.SendAddonMessage = function(prefix) prefixes[#prefixes + 1] = prefix return 0 end
+            duel("probe on")
+            harness.equal(prefixes[1], "GGamesProbe", "the probe's own prefix")
+            harness.truthy(lines[#lines - 1]:find("send probe out of combat", 1, true) and lines[#lines - 1]:find(": sent", 1, true),
+                tostring(lines[#lines - 1]))
+            duel("probe off")
+            harness.equal(#prefixes, 1)
         end)
     end,
 
@@ -1727,6 +1823,7 @@ return {
                 harness.truthy(healing or not byName.itemHint, label .. ": the hint only on the Items tab")
                 harness.equal(byName.book1 ~= nil, not healing and not options.noCompanion and (options.books or 0) > 0, label .. ": the books only on theirs")
                 harness.equal(byName.booksTab ~= nil and byName.itemsTab ~= nil, not options.noCompanion, label .. ": both tabs")
+                harness.equal(byName.booksHeader, nil, label .. ": no spellbooks text next to the tabs")
             end
             -- the six tab buttons fit the 300 px panel with 2 px between them; the Companion view's move row fits too
             local last = 4 + (#Panel.VIEWS - 1) * Panel.TAB_STEP + Panel.TAB_WIDTH
@@ -2084,6 +2181,48 @@ return {
         end)
     end,
 
+    -- docs/ui-rules.md: the Arena's Guild page places its list, row columns, preview and badges from Panel.GuildLayout
+    ["load: guild companions page does not overlap (list row columns, preview name, model, badges)"] = function(harness)
+        withStubs(function()
+            local addon = {}
+            for _, file in ipairs(tocFiles("GuildGames.toc")) do
+                if not file:match("^Libs/") or isMinimapLibrary(file) then assert(loadfile(file), file)("GuildGames", addon) end
+            end
+            local layout = addon.AzeCaughtPanel.GuildLayout()
+            local rects, byName = layout.rects, layout.byName
+            local function inside(rect, owner)
+                return owner and owner.left <= rect.left and owner.right >= rect.right and owner.top <= rect.top and owner.bottom >= rect.bottom
+            end
+            for i, rect in ipairs(rects) do
+                harness.truthy(rect.left < rect.right and rect.top < rect.bottom, rect.name .. " is empty")
+                harness.truthy(rect.left >= 4 and rect.top >= 4 and rect.right <= layout.width - 4 and rect.bottom <= layout.height - 4,
+                    rect.name .. " is not 4 px inside the page")
+                for j = i + 1, #rects do
+                    local second = rects[j]
+                    if second.layer == rect.layer then
+                        local apart = rect.right + 2 <= second.left or second.right + 2 <= rect.left
+                            or rect.bottom + 2 <= second.top or second.bottom + 2 <= rect.top
+                        harness.truthy(apart, ("%s overlaps or touches %s"):format(rect.name, second.name))
+                    end
+                end
+                if rect.layer == "list" then harness.truthy(inside(rect, byName.list), rect.name .. " inside the list") end
+                if rect.layer == "row" then harness.truthy(inside(rect, byName.row), rect.name .. " inside the row") end
+                if rect.layer == "view" then harness.truthy(rect.top >= byName.pageSwitch.bottom + 2, rect.name .. " below the page switch") end
+            end
+            local list, row, slider = byName.list, byName.row, byName.listSlider
+            harness.equal(row.right - row.left, list.right - list.left - 16, "a list row is the list width minus the slider column")
+            harness.equal(row.bottom - row.top, 20, "Widgets.ROW_HEIGHT")
+            harness.truthy(row.right + 2 <= slider.left, "the row ends before the slider")
+            harness.equal(byName.model.right - byName.model.left, 104); harness.equal(byName.model.bottom - byName.model.top, 116)
+            for index = 1, #addon.AzeCaughtPanel.GUILD_STATS do
+                local badge = byName["badge" .. index]
+                harness.truthy(badge and badge.top >= byName.model.bottom + 2, "badge " .. index .. " below the model")
+            end
+            harness.truthy(byName.previewName.bottom + 2 <= byName.model.top, "the preview name above the model")
+            harness.truthy(list.right + 2 <= byName.model.left and list.right + 2 <= byName.previewName.left, "list and preview apart")
+        end)
+    end,
+
     -- docs/ui-rules.md: the team dialog places every part from TeamDialog.Layout, in the arena (3) and the duel mode (6)
     ["load: team dialog layouts do not overlap (arena 3, duel 6 and 1, with and without the A/B badge)"] = function(harness)
         withStubs(function()
@@ -2244,7 +2383,7 @@ return {
     end,
 
     -- docs/ui-rules.md: the battle view places every part from DuelView.Layout; every state of it is checked
-    ["load: duel view does not overlap (menus, 0-4 moves, 1-6 slots, forced switch, 0-9 items, 1-6 targets, badge, both dialogs)"] = function(harness)
+    ["load: duel view does not overlap (menus, 0-4 moves, 1-6 slots, forced switch, 0-9 items, 1-6 targets, badge, both dialogs, paused)"] = function(harness)
         withStubs(function()
             local addon = {}
             for _, file in ipairs(tocFiles("GuildGames.toc")) do
@@ -2267,7 +2406,8 @@ return {
             local count = #states
             for index = 1, count do
                 local base = states[index]
-                for _, extra in ipairs({ { badge = true }, { modal = "forfeit" }, { modal = "result", badge = true } }) do
+                for _, extra in ipairs({ { badge = true }, { modal = "forfeit" }, { modal = "result", badge = true }, { paused = true },
+                    { paused = true, modal = "forfeit" } }) do
                     local options = {}
                     for key, value in pairs(base) do options[key] = value end
                     for key, value in pairs(extra) do options[key] = value end
@@ -2275,8 +2415,9 @@ return {
                 end
             end
             for _, options in ipairs(states) do
-                local label = ("%s m%s t%s%s%s%s"):format(options.menu, tostring(options.moves), tostring(options.team),
-                    options.forced and " forced" or "", options.badge and " badge" or "", options.modal and (" " .. options.modal) or "")
+                local label = ("%s m%s t%s%s%s%s%s"):format(options.menu, tostring(options.moves), tostring(options.team),
+                    options.forced and " forced" or "", options.badge and " badge" or "", options.modal and (" " .. options.modal) or "",
+                    options.paused and " paused" or "")
                 local layout = DuelView.Layout(options)
                 local rects, byName = layout.rects, layout.byName
                 for i, rect in ipairs(rects) do
@@ -2294,7 +2435,8 @@ return {
                     -- the parts lie inside their plate, card or box
                     local pattern = OWNER[rect.layer]
                     if pattern then
-                        local owner = byName[rect.name:match(pattern) or ""] or (rect.layer == "modalPart" and byName.forfeitBox)
+                        local owner = byName[rect.name:match(pattern) or ""]
+                            or (rect.layer == "modalPart" and (rect.name:match("^pause") and byName.pauseBox or byName.forfeitBox))
                         harness.truthy(owner and inside(rect, owner), label .. ": " .. rect.name .. " inside its owner")
                     end
                     -- the HUD never covers a model; the menu and the chrome stay off the scene
@@ -2312,6 +2454,16 @@ return {
                     or (options.menu == "switch" and not options.forced),
                     label .. ": Back except after a faint")
                 harness.equal(byName.ringBadge ~= nil, options.badge == true, label .. ": the badge only in both")
+                -- the paused box: only without a dialog, over the scene, never over the HUD
+                harness.equal(byName.pauseBox ~= nil, options.paused == true and options.modal == nil, label .. ": the paused box")
+                if byName.pauseBox then
+                    harness.truthy(inside(byName.pauseBox, byName.scene), label .. ": the paused box in the scene")
+                    for _, rect in ipairs(rects) do
+                        if rect.layer == "hud" or rect.layer == "plate" then
+                            harness.truthy(not intersects(byName.pauseBox, rect), label .. ": the paused box covers " .. rect.name)
+                        end
+                    end
+                end
                 if options.menu == "switch" then
                     harness.truthy(byName["slot" .. options.team] and not byName["slot" .. (options.team + 1)], label .. ": one slot per companion")
                 end
@@ -2461,6 +2613,83 @@ return {
         end)
     end,
 
+    ["load: combat pauses the duel: paused box, no input, the ring stands; out of combat it goes on; the end option; the invite's pause icon"] = function(harness)
+        withStubs(function()
+            local addon = {}
+            for _, file in ipairs(tocFiles("GuildGames.toc")) do
+                if not file:match("^Libs/") or isMinimapLibrary(file) then assert(loadfile(file), file)("GuildGames", addon) end
+            end
+            addon.Store.Init({}); addon.Store.BindCharacter("Bob-R")
+            local now = addon.Utility.Now()
+            local entry = addon.AzeCaught.NoteFound({ npc = 100, name = "Npc100", level = 20, classification = "normal", stats = { type = 1 } }, now)
+            entry.caught = 3
+            assert(addon.AzeCaught.Select(100, now))
+            local Duels, DuelView, TeamDialog, DuelSession, Duel, Text = addon.Duels, addon.DuelView, addon.TeamDialog, addon.DuelSession, addon.Duel, addon.Text
+            local clock = 1000
+            local function run(seconds)
+                for _ = 1, math.ceil(seconds / 0.1) do clock = clock + 0.1; DuelView.Update(clock) end
+            end
+            local roster = TeamDialog.Rows()
+            local theirs = assert(Duel.Team({ roster[1].uid }))
+            harness.equal(Duels.Settings().combat, "pause", "pause by default")
+            local opponent = DuelSession.Scripted({})
+            local session = assert(Duels.Start({ id = "Bob-R#20", seats = { a = Duels.LocalSeat(), b = opponent }, mySides = { a = true }, phase = "picking" }))
+            harness.truthy(session.pause, "my option counts against a bot")
+            session:Submit("b", { k = "team", f = theirs }, opponent)
+            harness.equal(session.phase, "fighting")
+            run(DuelView.INTRO_SECONDS + 0.5)
+            harness.truthy(DuelView.CanAct(), "my turn")
+            harness.truthy(not DuelView.widgets.pauseBox:IsShown(), "no paused box while the duel runs")
+            Duels.OnCombat(true)
+            harness.truthy(session:IsPaused() and session.paused.a, "my side paused")
+            harness.truthy(not DuelView.CanAct(), "no input while paused")
+            harness.truthy(DuelView.widgets.pauseBox:IsShown(), "the paused box shows")
+            harness.equal(DuelView.PauseLines(addon.Utility.Now()).reason, Text["You are in combat."])
+            harness.equal(DuelView.UseMove("attack"), false)
+            harness.equal(DuelView.widgets.buttons.attack.reason, Text["The duel is paused: a player is in combat."])
+            local left = session:SecondsLeft("a", addon.Utility.Now())
+            harness.equal(session:SecondsLeft("a", addon.Utility.Now() + 500), left, "the timer stands")
+            session.paused.b = true
+            harness.equal(DuelView.PauseLines(addon.Utility.Now()).reason, Text["Both players are in combat."])
+            session.paused.b = nil
+            Duels.OnCombat(false)
+            harness.truthy(not session:IsPaused(), "out of combat")
+            harness.truthy(not DuelView.widgets.pauseBox:IsShown())
+            harness.truthy(DuelView.CanAct(), "my turn again")
+            harness.truthy(DuelView.UseMove("attack"))
+            -- the forfeit dialog hides the paused box; giving up works while paused
+            Duels.OnCombat(true)
+            DuelView.AskForfeit()
+            harness.truthy(not DuelView.widgets.pauseBox:IsShown(), "the dialog hides the paused box")
+            harness.truthy(DuelView.Forfeit(), "giving up never waits")
+            harness.equal(session.winner, "b")
+            Duels.OnCombat(false)
+            DuelView.Close()
+            -- the option "end": combat ends the duel as before
+            local Options = addon.AzeCaughtOptions
+            Options.ToggleDuelCombat()
+            harness.equal(Duels.Settings().combat, "end")
+            session = assert(Duels.Start({ id = "Bob-R#21", seats = { a = Duels.LocalSeat(), b = DuelSession.Scripted({}) }, mySides = { a = true }, phase = "picking" }))
+            harness.truthy(not session.pause)
+            Duels.OnCombat(true)
+            harness.equal(session.why, "combat"); harness.equal(session.winner, nil)
+            Options.ToggleDuelCombat()
+            harness.equal(Duels.Settings().combat, "pause")
+            -- the invite prompt: the pause icon follows the invite's rule
+            local function invited(id, pause)
+                local remote = { kind = "remote", remote = true, opponent = "Ann-R", side = "a" }
+                return Duels.Start({ id = id, seats = { a = remote, b = Duels.localSeatFor("b", "Ann-R") }, mySides = { b = true }, pause = pause })
+            end
+            local invite = assert(invited("Ann-R#1", true))
+            harness.truthy(addon.DuelPrompt.widgets.pause:IsShown(), "pause icon on a pausing invite")
+            invite:Submit("a", { k = "end", why = "abort" })
+            invite = assert(invited("Ann-R#2", false))
+            harness.truthy(not addon.DuelPrompt.widgets.pause:IsShown(), "no pause icon when combat ends the duel")
+            harness.truthy(not invite.pause)
+            invite:Submit("a", { k = "end", why = "abort" })
+        end)
+    end,
+
     ["load: the duel Items menu lists owned battle items, uses the turn, takes an item only when the duel applied it; Smelling Salts pick a fainted portrait"] = function(harness)
         withStubs(function()
             local addon = {}
@@ -2599,7 +2828,7 @@ return {
             addon.AzeCaught.State().roster = { ["1"] = { uid = "1", npc = 100 } }
             addon.Communication.roster = { ["Ann-R"] = true, ["Bob-R"] = true }
             addon.Games.simulated["Ann-R"] = { name = "Ann-R", arena = { ver = addon.VERSION }, caught = { rc = 2 } }
-            local unit = { player = true, name = "Ann", inCombat = false, inRange = true, meInCombat = false }
+            local unit = { player = true, name = "Ann", inCombat = false, inRange = true, meInCombat = false, instance = "none" }
             local rangeReads = 0
             local globals = {
                 UnitIsPlayer = function() return unit.player end, UnitName = function() return unit.name, "R" end,
@@ -2608,7 +2837,8 @@ return {
                 UnitIsConnected = function() return true end,
                 CheckInteractDistance = function() rangeReads = rangeReads + 1 return unit.inRange end,
                 InCombatLockdown = function() return unit.meInCombat end,
-                IsInInstance = function() return false, "none" end,
+                IsInInstance = function() return unit.instance ~= "none", unit.instance end,
+                GetNumGroupMembers = function() return 2 end, IsInRaid = function() return false end,
                 C_NamePlate = { GetNamePlateForUnit = function() return CreateFrame("Frame") end },
             }
             local saved = {}
@@ -2639,6 +2869,22 @@ return {
                 harness.equal(state(), "hidden", "not a guild member: no button")
                 unit.name, unit.player = "Ann", false
                 harness.equal(state(), "hidden", "not a player: no button")
+                unit.player = true
+                -- a 5-player dungeon: no range rule; every other instance hides the button
+                unit.instance, unit.inRange = "party", false
+                harness.equal(state(), "ready", "in a dungeon at any distance")
+                unit.instance = "raid"
+                harness.equal(state(), "hidden", "a raid hides the button")
+                unit.instance = "none"
+                harness.equal(select(2, state()), "range", "the open world keeps the range")
+                unit.inRange = true
+                -- the opponent's combat read from the group, and duel messages held through a lockdown
+                harness.equal(addon.Api.GroupMemberInCombat("Ann-R"), false)
+                unit.inCombat = true
+                harness.equal(addon.Api.GroupMemberInCombat("Ann-R"), true)
+                harness.equal(addon.Api.GroupMemberInCombat("Cid-R"), nil, "not in my group")
+                unit.inCombat = false
+                harness.truthy(addon.Communication.options.holdOnLockdown.DUEL)
             end)
             for key in pairs(globals) do rawset(_G, key, saved[key]) end
             harness.truthy(ok, tostring(problem))

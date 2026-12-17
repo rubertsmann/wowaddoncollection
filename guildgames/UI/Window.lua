@@ -644,7 +644,7 @@ local function build()
     parts.switchButton = switchButton
     header.firstButtonOffset = 26
 
-    local closeButton = createFlatButton(header, "x", 20, 18, function() UI.Toggle() end)
+    local closeButton = createFlatButton(header, "x", 20, 18, function() UI.CloseFull() end)
     closeButton:SetPoint("RIGHT", -2, 0)
     -- the leaderboard toggle: an arrow only (it points to the sidebar when closed, back when open); the name is its tooltip
     parts.sidebarButton = createFlatButton(header, "", 20, 18, function() UI.ToggleSidebar() end)
@@ -743,21 +743,24 @@ local function showFull(left, top)
 end
 
 -- Switches between the full window and the minimal pet view. The new one opens with its top-left corner where the
--- other one had it, so the switch icon stays under the mouse.
+-- other one had it, so the switch icon stays under the mouse; `atLeft`, `atTop` (UIParent units) place it there instead.
 ---@param mode "full"|"minimal"
-function UI.SetMode(mode)
+---@param atLeft? number
+---@param atTop? number
+function UI.SetMode(mode, atLeft, atTop)
     local PetView = addon.PetView
     mode = mode == "minimal" and "minimal" or "full"
     addon.UIHelpers.Settings().petView = addon.UIHelpers.Settings().petView or {}
     addon.UIHelpers.Settings().petView.mode = mode
-    local left, top
+    local placed = atLeft ~= nil and atTop ~= nil
+    local left, top = atLeft, atTop
     if mode == "minimal" then
-        if fullShown() then left, top = topLeftCorner() end
+        if not placed and fullShown() then left, top = topLeftCorner() end
         hideFull(false)
         PetView.Show(left, top)
     else
-        if PetView.IsShown() then left, top = PetView.TopLeft()
-        elseif PetView.state.hiddenByCombat then left, top = PetView.Settings().left, PetView.Settings().top end
+        if not placed and PetView.IsShown() then left, top = PetView.TopLeft()
+        elseif not placed and PetView.state.hiddenByCombat then left, top = PetView.Settings().left, PetView.Settings().top end
         PetView.Hide(false)
         showFull(left, top)
     end
@@ -780,6 +783,11 @@ function UI.Toggle()
     UI.SetMode(PetView.Settings().startMode)
 end
 
+-- The full window's close button: with "always open" the pet view takes its place, else everything closes.
+function UI.CloseFull()
+    if addon.PetView.Settings().neverClose then UI.SetMode("minimal") else UI.Toggle() end
+end
+
 ---@return boolean the full window or the pet view is open
 function UI.IsShown() return fullShown() or addon.PetView.IsShown() end
 
@@ -798,11 +806,14 @@ UI.KEEP_OPEN_ON = { map = true, menu = true, taxi = true, death = true }
 
 -- The full window was hidden: by the player it counts as closed; by the client while the world is left (loading
 -- screen, /reload, logout) it stays remembered as open; by the world map, the game menu, the flight map or the death
--- it opens again on the next frame, without a fade. A hide during the closing fade stays closed.
+-- it opens again on the next frame, without a fade. A hide during the closing fade stays closed. Any other close
+-- (Escape) with the pet view's "always open" brings the pet view back where the window was.
 function UI.NoteFullHidden()
     if UI.leavingWorld then return end
     settings().windowOpen = nil
     local wasClosing = UI.closing
+    local left, top = tonumber(mainFrame:GetLeft()), tonumber(mainFrame:GetTop())
+    if left and top then left, top = topLeftCorner() end
     addon.UIHelpers.AfterHide({
         name = "window", reasons = UI.KEEP_OPEN_ON,
         wanted = function()
@@ -813,6 +824,13 @@ function UI.NoteFullHidden()
             UI.closing = false
             settings().windowOpen = true
             mainFrame:SetAlpha(1); mainFrame:Show()
+        end,
+        closed = function()
+            local PetView = addon.PetView
+            local petSettings = PetView.Settings()
+            if wasClosing or UI.leavingWorld or fullShown() or PetView.IsShown() then return end
+            if not petSettings.neverClose or petSettings.mode == "minimal" then return end
+            UI.SetMode("minimal", left, top)
         end,
     })
 end

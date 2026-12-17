@@ -1,7 +1,7 @@
 local addonName, addon = ...
 
 -- Companion wounds between NPC duels. Pure: a companion keeps the health it ends an NPC duel with, as a share of its
--- maximum (`hpPct`, 0..100; nil = full), and starts its next NPC duel with it. It recovers REGEN_PER_HOUR percent per
+-- maximum (`hpPct`, 0..100; nil = full), and starts its next NPC duel with it. It recovers RegenPerHour() percent per
 -- hour of active time (AzeCaught's clock, caught.activeSeconds) while all four needs are in their ok zone; at 0 it is
 -- fainted and only healing brings it back. `hpAt` is the clock when the share was last settled: the recovery since
 -- then is counted on reading, judged by the needs as they are now (a resting companion's needs are frozen, so it
@@ -18,6 +18,14 @@ local SECONDS_PER_HOUR = 3600
 
 ---@return number
 local function clock() return tonumber(addon.AzeCaught.State().activeSeconds) or 0 end
+
+-- The recovery rate now, percent per hour: REGEN_PER_HOUR, twice that while a Field Surgeon's Satchel is worn.
+---@return number
+function Wounds.RegenPerHour()
+    local rate = Wounds.REGEN_PER_HOUR
+    if addon.Items.TrinketActive("fastMend") then rate = rate * 2 end
+    return rate
+end
 
 -- True when all four needs of `companion` are in their ok zone (its own thresholds).
 ---@param companion CompanionState
@@ -38,7 +46,7 @@ function Wounds.Pct(companion, now)
     local pct = companion.hpPct
     if pct <= 0 then return 0 end
     local elapsed = math.max(0, (now or clock()) - (tonumber(companion.hpAt) or 0))
-    if elapsed > 0 and Wounds.NeedsOk(companion) then pct = pct + Wounds.REGEN_PER_HOUR * elapsed / SECONDS_PER_HOUR end
+    if elapsed > 0 and Wounds.NeedsOk(companion) then pct = pct + Wounds.RegenPerHour() * elapsed / SECONDS_PER_HOUR end
     return math.min(Wounds.FULL, pct)
 end
 

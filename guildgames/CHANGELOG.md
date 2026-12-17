@@ -1,5 +1,70 @@
 # Changelog
 
+## Unreleased
+- Survivor: every run is endless and pays by the time survived: x1.05 at 1:00 rising linearly to x1.5 at 10:00 (in
+  whole percent steps), then the run goes on for the guild board. The fixed bets (1:00 to 3:00) are gone; cash out at
+  any time from 1:00. A 3:00 run now pays x1.15 instead of the old 3:00 bet's x1.4, a 10:00 run x1.5 instead of x1.3.
+- Survivor abilities come in three groups of at most five each: attacks, upgrades (offered only while the tower owns
+  something they upgrade) and passive effects. Ten new abilities for a defensive tower: venom spikes, bramble ring,
+  siphon, bulwark, retribution, overgrowth, revenge, last stand, frost aura and undying. A tower holds 5 attacks
+  (was 6); when nothing can level, the card is a plain heal.
+- New duel items: **Phoenix Feather** (90 AzeCoin, revives at 60%, also outside a duel), **Rallying Horn** and
+  **Stoneskin Flask** (30 each, attack or defense +2 stages), **Throwing Caltrops** (25, a power-40 hit),
+  **Purifying Salts** (25, removes damage over time, silence, taunt and lowered stats) and **Mirror Shard** (80, uses
+  the opponent's last move against it). Both duel players need this version.
+- New trinkets: **Field Surgeon's Satchel** (700, wounds heal twice as fast) and **Heart Locket** (900, keeps the
+  first heart each companion would lose to neglect per day).
+- New items: **Campfire Kit** (100, the innkeeper's rest for the party, anywhere) and **Mystery Tome** (200, becomes
+  a random common, rare or epic spellbook).
+- New duel item: **Greater Healing Draught** (50 AzeCoin) heals 65% in a companion duel, or a wounded companion
+  by 65% from the Abilities view's Items tab.
+- Survivor: at most 120 monsters are alive at once and every one of them is drawn, so the tower is no longer hit by
+  monsters you cannot see; more wait at the edge until a place frees up. After 6:00 monsters grow x1.05 a minute
+  instead of x1.25, so strong builds last about 13 minutes instead of about 9:30. Payouts and everything up to 6:00
+  are unchanged; runs on the current guild board from before the update were shorter.
+- Abilities view: the spellbook count moved from the text next to the tabs into the Books tab's tooltip.
+- Companion duels between guild members work inside 5-player dungeons, at any distance there (raids, battlegrounds
+  and arenas stay closed; the open world keeps the 28-yard rule). A duel message the client holds back in a dungeon
+  fight goes out after it, and a group member's fight pauses (or ends) the duel on your side too, so it never ends
+  as "left". LibGuildSync MINOR 11.
+- Minimal view option "Always open" (off by default): closing the full window by Escape or its x brings the
+  minimal view back, so a companion view always stays on screen; `/gg` and the minimap button still hide both.
+- Options page scrolls (bar and mouse wheel), so every section, the new duel options included, can be reached at any
+  UI scale.
+- Companion duels pause while a player is in combat instead of ending: the timers stand, a Paused box says who
+  fights, and the duel goes on when both are out of combat (5 minutes paused in total end it without a winner).
+  Options > Companion duels: "In combat: pause duel" (default) or "end duel"; the inviter's choice counts for both
+  and shows as a pause icon on the invite. Protocol 2.5 (additive).
+- Challenges panel: the Start buttons show the run's real state: "3, 2, 1" from the click, Running (the time left
+  ticks), Done, or Solo only while grouped (the reason in the tooltip); the circle row's button reads Stop during an
+  attempt and stops it.
+- Challenges panel: every text keeps to its own box (a long name shrinks, then ends in "..."; the full text is in
+  the tooltip); the circle Start, the check mark and the spellbook icon no longer overlap.
+- Arena > Guild: TLevel and hearts are icons with numbers ("1.2k" for large ones); owner, companion name and the
+  winner line keep to their boxes; the preview name and badges no longer touch the list.
+- New: weekly task **Dance with 10 NPCs** (a plain `/dance` on a targeted NPC, each NPC once a week): pays 30 AzeCoin
+  and a common spellbook. It enters the rotation on its release Monday; the weeks before keep their tasks.
+- New: weekly task **Big game: kill 15** (dragonkin, giants and elementals that fought you): pays 50 AzeCoin. It
+  enters the rotation on its release Monday.
+- New: weekly task **Giant slayer: 5 kills** (enemies at least 3 levels above you that fought you; a skull "??"
+  counts): pays 60 AzeCoin and an epic spellbook. It enters the rotation on its release Monday.
+- New: weekly task **Tourist: walk in 6 zones** (at least 100 yards on foot in each zone; flying and taxis do not
+  count): pays 40 AzeCoin and a rare spellbook. It enters the rotation on its release Monday.
+- New: weekly task **Swim 500 yards** (swimming, not mounted): pays 30 AzeCoin. It enters the rotation on its release
+  Monday.
+- New: weekly task **Beat 10 NPCs in duels** (win a companion duel against a different NPC; a dungeon boss counts):
+  pays 40 AzeCoin and a common spellbook. It enters the rotation on its release Monday.
+- New: weekly task **Kill 20 level 1 enemies** (level 1 enemies that fought you): pays 30 AzeCoin. It enters the
+  rotation on its release Monday.
+- New: weekly task **Catch 20 fish** (each fishing catch you loot): pays 40 AzeCoin. It enters the rotation on its
+  release Monday.
+- New: weekly task **Close call: 5 kills** (kill an enemy that fought you while your health is below 25%): pays 50
+  AzeCoin and a rare spellbook. It enters the rotation on its release Monday.
+- New: best-of task **Longest kill streak** (kills in a row without dying; joining a group ends the streak): the
+  week's top 3 win 90 / 60 / 40 AzeCoin. It enters the rotation on its release Monday.
+- New: active run **Bunny hop** (jump as often as you can in 5 minutes; a jump counts after 3 yards on foot since the
+  last counted one): the week's top 3 win 225 / 150 / 90 AzeCoin. It enters the rotation on its release Monday.
+
 ## 1.13.0 (2026-12-15, protocol 2.4, schema 4, LibGuildSync MINOR 10)
 - New: **Heart Medallion** (care, 200 AzeCoin, at most 2 bought per day): gives your companion 1 heart.
 - New: special weekly task **Kiss 15 NPCs** (`/kiss` on a targeted NPC, each NPC once a week), from 2026-12-16 00:00 UTC

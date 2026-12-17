@@ -80,3 +80,38 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 128 | Heart Medallion item | verifying | 1.13.0 | c8107ab | [128-heart-medallion-item](128-heart-medallion-item/spec.md) |
 | 129 | Kiss challenge with medallion reward | verifying | 1.13.0 | c8107ab | [129-kiss-challenge-with-medallion-reward](129-kiss-challenge-with-medallion-reward/spec.md) |
 | 130 | Hearts history | verifying | 1.13.0 | c8107ab | [130-hearts-history](130-hearts-history/spec.md) |
+| 138 | Survivor passive build abilities | verifying | - | - | [138-survivor-passive-build-abilities](138-survivor-passive-build-abilities/spec.md) |
+| 139 | Challenge Start buttons follow the run state | verifying | - | - | [139-challenge-start-buttons-follow-the-run-state](139-challenge-start-buttons-follow-the-run-state/spec.md) |
+| 140 | Pause duels while a player fights | verifying | - | - | [140-pause-duels-while-a-player-fights](140-pause-duels-while-a-player-fights/spec.md) |
+| 141 | Scrollable options panel | verifying | - | - | [141-scrollable-options-panel](141-scrollable-options-panel/spec.md) |
+| 142 | Pet view never closes option | verifying | - | - | [142-pet-view-never-closes-option](142-pet-view-never-closes-option/spec.md) |
+| 143 | Player duels inside dungeons | verifying | - | - | [143-player-duels-inside-dungeons](143-player-duels-inside-dungeons/spec.md) |
+| 144 | Ability view without the spellbooks header | verifying | - | - | [144-ability-view-without-the-spellbooks-header](144-ability-view-without-the-spellbooks-header/spec.md) |
+| 145 | Survivor endless runs past nine minutes | verifying | - | - | [145-survivor-endless-runs-past-nine-minutes](145-survivor-endless-runs-past-nine-minutes/spec.md) |
+| 146 | Survivor Dash obstacles drawn in time | planned | - | - | [146-survivor-dash-obstacles-drawn-in-time](146-survivor-dash-obstacles-drawn-in-time/spec.md) |
+| 147 | Challenge task text fits its row | verifying | - | - | [147-challenge-task-text-fits-its-row](147-challenge-task-text-fits-its-row/spec.md) |
+| 148 | Guild companions page text fits | verifying | - | - | [148-guild-companions-page-text-fits](148-guild-companions-page-text-fits/spec.md) |
+| 149 | Ten more weekly challenges | in-progress | - | - | [149-ten-more-weekly-challenges](149-ten-more-weekly-challenges/spec.md) |
+| 150 | Greater Healing Draught battle item | verifying | - | - | [150-greater-healing-draught-battle-item](150-greater-healing-draught-battle-item/spec.md) |
+| 151 | Phoenix Feather battle item | verifying | - | - | [151-phoenix-feather-battle-item](151-phoenix-feather-battle-item/spec.md) |
+| 152 | Rallying Horn battle item | verifying | - | - | [152-rallying-horn-battle-item](152-rallying-horn-battle-item/spec.md) |
+| 153 | Stoneskin Flask battle item | verifying | - | - | [153-stoneskin-flask-battle-item](153-stoneskin-flask-battle-item/spec.md) |
+| 154 | Throwing Caltrops battle item | verifying | - | - | [154-throwing-caltrops-battle-item](154-throwing-caltrops-battle-item/spec.md) |
+| 155 | Purifying Salts battle item | verifying | - | - | [155-purifying-salts-battle-item](155-purifying-salts-battle-item/spec.md) |
+| 156 | Field Surgeons Satchel trinket | verifying | - | - | [156-field-surgeons-satchel-trinket](156-field-surgeons-satchel-trinket/spec.md) |
+| 157 | Heart Locket trinket | verifying | - | - | [157-heart-locket-trinket](157-heart-locket-trinket/spec.md) |
+| 158 | Campfire Kit rest item | verifying | - | - | [158-campfire-kit-rest-item](158-campfire-kit-rest-item/spec.md) |
+| 159 | Mystery Tome item | verifying | - | - | [159-mystery-tome-item](159-mystery-tome-item/spec.md) |
+| 160 | Mirror Shard battle item | verifying | - | - | [160-mirror-shard-battle-item](160-mirror-shard-battle-item/spec.md) |
+| 161 | Survivor endless only with linear payout | verifying | - | - | [161-survivor-endless-only-with-linear-payout](161-survivor-endless-only-with-linear-payout/spec.md) |
+| 162 | Challenge dance with 10 NPCs | verifying | - | - | [162-challenge-dance-with-10-npcs](162-challenge-dance-with-10-npcs/spec.md) |
+| 163 | Challenge big game kills | verifying | - | - | [163-challenge-big-game-kills](163-challenge-big-game-kills/spec.md) |
+| 164 | Challenge giant slayer | verifying | - | - | [164-challenge-giant-slayer](164-challenge-giant-slayer/spec.md) |
+| 165 | Challenge tourist zones | verifying | - | - | [165-challenge-tourist-zones](165-challenge-tourist-zones/spec.md) |
+| 166 | Challenge swim 500 yards | verifying | - | - | [166-challenge-swim-500-yards](166-challenge-swim-500-yards/spec.md) |
+| 167 | Challenge catch 20 fish | verifying | - | - | [167-challenge-catch-20-fish](167-challenge-catch-20-fish/spec.md) |
+| 168 | Challenge close call kills | verifying | - | - | [168-challenge-close-call-kills](168-challenge-close-call-kills/spec.md) |
+| 169 | Challenge untouchable kill streak | verifying | - | - | [169-challenge-untouchable-kill-streak](169-challenge-untouchable-kill-streak/spec.md) |
+| 170 | Challenge duel champion | verifying | - | - | [170-challenge-duel-champion](170-challenge-duel-champion/spec.md) |
+| 171 | Challenge bunny hop run | verifying | - | - | [171-challenge-bunny-hop-run](171-challenge-bunny-hop-run/spec.md) |
+| 172 | Challenge kill 20 level 1 enemies | verifying | - | - | [172-challenge-kill-20-level-1-enemies](172-challenge-kill-20-level-1-enemies/spec.md) |

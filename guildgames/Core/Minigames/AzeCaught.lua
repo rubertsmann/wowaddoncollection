@@ -130,6 +130,7 @@ AzeCaught.killed, AzeCaught.killedCount = {}, 0
 ---@field energy number
 ---@field asleep number|nil seconds of sleep left; nil = awake
 ---@field bedDone true|nil it slept in its current critical-energy stretch (the Sleeping Bed waits for the next one)
+---@field locketDay integer|nil the UTC day (Wallet.DayOf) the Heart Locket last kept one of its hearts
 ---@field hearts integer
 ---@field fedStreak integer
 ---@field careStreak integer
@@ -1232,6 +1233,7 @@ end
 
 ------------------------------------------------------------------ the hearts ledger
 
+AzeCaught.LOCKET_REASON = "heartLocket" -- the ledger row of a heart the Heart Locket kept (delta 0)
 AzeCaught.HEART_LEDGER = 50          -- newest heart changes kept per companion (companion.hl)
 AzeCaught.HEART_MERGE_GAP = 1800     -- seconds: neglect losses closer than this to the last one share its line
 AzeCaught.MAXIMUM_REASON_BYTES = 24
@@ -1273,7 +1275,7 @@ function AzeCaught.CleanHeartLedger(raw)
             local t, d, a = SafeInteger(entry.t, 0), SafeInteger(entry.d, -2 * limit, 2 * limit), SafeInteger(entry.a, -limit, limit)
             local r = entry.r
             local n = entry.n == nil or SafeInteger(entry.n, 2, 1000000)
-            if t and d and d ~= 0 and a and n and type(r) == "string" and #r <= AzeCaught.MAXIMUM_REASON_BYTES and r:match("^%a[%w]*$") then
+            if t and d and (d ~= 0 or r == AzeCaught.LOCKET_REASON) and a and n and type(r) == "string" and #r <= AzeCaught.MAXIMUM_REASON_BYTES and r:match("^%a[%w]*$") then
                 clean[#clean + 1] = { t = t, d = d, r = r, a = a, n = entry.n }
             end
         end
@@ -2072,13 +2074,30 @@ local function updateZones(companion)
     return anyCritical, anyZoneChanged
 end
 
+-- Whether a worn Heart Locket keeps the heart `companion` would lose to neglect now: the first such loss of each UTC
+-- day (companion.locketDay); the kept heart is booked as a ledger row with delta 0.
+---@param companion CompanionState
+---@param now integer|nil server time
+---@return boolean
+function AzeCaught.LocketKeeps(companion, now)
+    if not addon.Items.TrinketActive("heartGuard") then return false end
+    now = now or addon.Utility.Now()
+    local day = addon.Wallet.DayOf(now)
+    if companion.locketDay == day then return false end
+    companion.locketDay = day
+    bookHearts(companion, 0, AzeCaught.LOCKET_REASON, now)
+    AzeCaught.Journal("INFORMATION", "hearts.locket", "the heart locket kept a heart", { npc = companion.npc, day = day })
+    return true
+end
+
 ---@param companion CompanionState
 ---@param elapsedSeconds number
-local function loseHeartsToNeglect(companion, elapsedSeconds)
+---@param now integer|nil
+local function loseHeartsToNeglect(companion, elapsedSeconds, now)
     companion.neglect = companion.neglect + elapsedSeconds
     while companion.neglect >= AzeCaught.NEGLECT_STEP do
         companion.neglect = companion.neglect - AzeCaught.NEGLECT_STEP
-        changeHearts(companion, -1, "neglect")
+        if not AzeCaught.LocketKeeps(companion, now) then changeHearts(companion, -1, "neglect") end
     end
 end
 
@@ -2179,7 +2198,7 @@ local function live(companion, elapsedSeconds, now, busy)
     if #autoCared > 0 then changed = true end
     local anyCritical, anyZoneChanged = updateZones(companion)
     if anyZoneChanged then changed = true end
-    if anyCritical then loseHeartsToNeglect(companion, elapsedSeconds) end
+    if anyCritical then loseHeartsToNeglect(companion, elapsedSeconds, now) end
     if starveOrRecover(companion, elapsedSeconds) then return true, true, false, autoCared end
     local autoSlept = AzeCaught.AutoSleep(companion, busy)
     if autoSlept then changed = true end
@@ -2494,6 +2513,7 @@ local function sanitizeCompanion(companion, collection)
         clean.asleep = addon.Utility.IsFinite(companion.asleep) and clamp(companion.asleep, 0, AzeCaught.SLEEP_DURATION) or nil
     end
     if companion.bedDone == true then clean.bedDone = true end
+    clean.locketDay = SafeInteger(companion.locketDay, 0, 1000000) or nil
     clean.hl = AzeCaught.CleanHeartLedger(companion.hl)
     return clean
 end

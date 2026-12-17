@@ -64,7 +64,7 @@ end
 function PetView.Settings() return Model.PetViewSettings(addon.UIHelpers.Settings().petView) end
 
 -- Changes one option and applies it at once.
----@param key "startMode"|"opacity"|"scale"|"locked"|"hideInCombat"|"mode"|"open"|"layout"
+---@param key "startMode"|"opacity"|"scale"|"locked"|"hideInCombat"|"mode"|"open"|"layout"|"neverClose"
 ---@param value any
 function PetView.Set(key, value)
     saved()[key] = value

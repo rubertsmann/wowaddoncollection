@@ -16,6 +16,7 @@ local function newWidget(world, kind)
     function methods:SetAlpha(alpha) self.alpha = alpha end
     function methods:SetEnabled(enabled) self.enabled = enabled and true or false end
     function methods:SetValue(value) self.value = value end
+    function methods:SetSize(width, height) self.width, self.height = width, height end
     function methods:SetTexture(path) self.texture = path; return true end
     function methods:GetStringWidth() return 40 end
     function methods:GetFrameLevel() return 1 end
@@ -52,6 +53,9 @@ local function setup(harness, now)
     end
     addon.UI = { Widgets = {
         ROW_HEIGHT = 20,
+        FitText = function(fontString, text, minimumScale)
+            fontString:SetText(text); fontString.fitted = minimumScale
+        end,
         CreateFontString = function() return newWidget(world, "FontString") end,
         CreateButton = function(_, label, _, _, onClick)
             local button = newWidget(world, "Button"); button.text = label; button.scripts.OnClick = onClick
@@ -266,6 +270,122 @@ return {
         end)
     end,
 
+    ["challenges ui: the run's Start shows 3, 2, 1 from the click, then Running, then Done"] = function(harness)
+        withSetup(harness, nil, function(addon, world)
+            local View, Tracker, Challenges = addon.ChallengesView, addon.ChallengeTracker, addon.Challenges
+            function Tracker.BeginCountdown()
+                Tracker.countdown = { shown = 3 }
+                addon.Events.Fire("CHALLENGE_COUNTDOWN", 3)
+                return true
+            end
+            View.Build(newWidget(world, "Frame"))
+            View.Refresh()
+            local button = View.widgets.startButton
+            harness.equal(button.text, "Start"); harness.equal(button.enabled, true)
+            button.scripts.OnClick()
+            harness.equal(button.text, "3", "the click shows the countdown at once"); harness.equal(button.enabled, false)
+            harness.truthy(View.widgets.activeStatus.text:find("3", 1, true), View.widgets.activeStatus.text)
+            Tracker.countdown.shown = 2
+            addon.Events.Fire("CHALLENGE_COUNTDOWN", 2)
+            harness.equal(button.text, "2")
+            Tracker.countdown = nil
+            local now = addon.Utility.Now()
+            Challenges.Start(ME, now, false)
+            addon.Events.Fire("CHALLENGE_COUNTDOWN", 0)
+            addon.Events.Fire("CHALLENGES_CHANGED")
+            harness.equal(button.text, "Running"); harness.equal(button.enabled, false)
+            harness.truthy(View.widgets.activeStatus.text:find("left", 1, true), View.widgets.activeStatus.text)
+            Challenges.Tick(now + 3600, false)
+            addon.Events.Fire("CHALLENGES_CHANGED")
+            harness.equal(button.text, "Done", "the end by its timer shows Done without reopening"); harness.equal(button.enabled, false)
+            harness.truthy(button.tooltip, "Done says why in its tooltip")
+        end)
+    end,
+
+    ["challenges ui: a group joined in the countdown puts Start on Solo only, leaving it gives Start back"] = function(harness)
+        withSetup(harness, nil, function(addon, world)
+            local View, Tracker = addon.ChallengesView, addon.ChallengeTracker
+            local grouped = false
+            addon.Api.IsGrouped = function() return grouped end
+            View.Build(newWidget(world, "Frame"))
+            Tracker.countdown = { shown = 2 }
+            addon.Events.Fire("CHALLENGE_COUNTDOWN", 2)
+            harness.equal(View.widgets.startButton.text, "2")
+            grouped = true
+            addon.Events.Fire("CHALLENGES_CHANGED")
+            harness.equal(View.widgets.startButton.text, "Solo only", "not stuck on 2")
+            Tracker.countdown = nil
+            addon.Events.Fire("CHALLENGE_COUNTDOWN", nil)
+            harness.equal(View.widgets.startButton.text, "Solo only")
+            grouped = false
+            addon.Events.Fire("CHALLENGES_CHANGED")
+            harness.equal(View.widgets.startButton.text, "Start"); harness.equal(View.widgets.startButton.enabled, true)
+        end)
+    end,
+
+    ["challenges ui: the time left ticks only while the panel is shown during a run"] = function(harness)
+        withSetup(harness, nil, function(addon, world)
+            local savedTimer = rawget(_G, "C_Timer")
+            local tickers = {}
+            rawset(_G, "C_Timer", { NewTicker = function(_, callback)
+                local ticker = { callback = callback }
+                function ticker:Cancel() self.cancelled = true end
+                tickers[#tickers + 1] = ticker
+                return ticker
+            end })
+            local ok, problem = pcall(function()
+                local View = addon.ChallengesView
+                local panel = newWidget(world, "Frame")
+                local visible = true
+                panel.IsVisible = function() return visible end
+                View.Build(panel)
+                View.Refresh()
+                harness.equal(#tickers, 0, "no run: no ticker")
+                addon.Challenges.Start(ME, addon.Utility.Now(), false)
+                addon.Events.Fire("CHALLENGES_CHANGED")
+                harness.equal(#tickers, 1, "a run on a shown panel ticks")
+                View.Refresh()
+                harness.equal(#tickers, 1, "one ticker, not one per redraw")
+                visible = false
+                tickers[1].callback()
+                harness.equal(tickers[1].cancelled, true, "a hidden panel stops the ticker")
+                harness.equal(View.ticker, nil)
+                View.Refresh()
+                harness.equal(#tickers, 1, "hidden: no new ticker")
+            end)
+            rawset(_G, "C_Timer", savedTimer)
+            if not ok then error(problem, 0) end
+        end)
+    end,
+
+    ["challenges ui: the circle button counts down, reads Stop during the attempt and stops it; off during the run"] = function(harness)
+        withSetup(harness, W50 + 3 * 7 * 86400 + 3600, function(addon, world)
+            local View, Tracker = addon.ChallengesView, addon.ChallengeTracker
+            local stops = 0
+            function Tracker.StopCircle() stops = stops + 1; Tracker.circle = nil end
+            View.Build(newWidget(world, "Frame"))
+            View.Refresh()
+            local circleRow
+            for _, row in ipairs(View.widgets.taskRows) do if row.taskID == "circle" then circleRow = row end end
+            local button = circleRow.circleButton
+            harness.equal(button.text, "Start")
+            button.scripts.OnClick()
+            harness.equal(Tracker.circles, 1)
+            harness.equal(button.text, "3", "the circle's own countdown"); harness.equal(button.enabled, false)
+            Tracker.circle = { attempt = {} }
+            addon.Events.Fire("CHALLENGE_COUNTDOWN", 0)
+            harness.equal(button.text, "Stop"); harness.equal(button.enabled, true)
+            harness.equal(View.widgets.startButton.enabled, false, "the run's Start is off during the attempt")
+            button.scripts.OnClick()
+            harness.equal(stops, 1, "Stop ends the attempt"); harness.equal(Tracker.circles, 1, "no new attempt")
+            harness.equal(button.text, "Start"); harness.equal(button.enabled, true)
+            Tracker.countdown = { shown = 3 }
+            addon.Events.Fire("CHALLENGE_COUNTDOWN", 3)
+            harness.equal(button.text, "Start"); harness.equal(button.enabled, false, "off in the run's countdown")
+            harness.truthy(button.tooltip, "with the reason")
+        end)
+    end,
+
     ["challenges ui: the circle display names the walk out, then the loop and the shape"] = function(harness)
         withSetup(harness, nil, function(addon, world)
             local Banner = addon.ChallengeBanner
@@ -290,6 +410,86 @@ return {
             world.clock = world.clock + 7
             Banner.RefreshCircle()
             harness.equal(Banner.widgets.circle.shown, false, "the result goes after a few seconds")
+        end)
+    end,
+
+    -- docs/ui-rules.md: every part of the panel comes from ChallengesView.Layout
+    ["challenges ui: the panel layout has no overlapping parts (1 row to every row; row and card parts inside their box)"] = function(harness)
+        withSetup(harness, nil, function(addon)
+            local View = addon.ChallengesView
+            for rows = 1, View.TASK_ROWS do
+                local layout = View.Layout(rows)
+                local rects, byName = layout.rects, layout.byName
+                local function inside(rect, owner)
+                    return owner and owner.left <= rect.left and owner.right >= rect.right and owner.top <= rect.top
+                        and owner.bottom >= rect.bottom
+                end
+                for i, rect in ipairs(rects) do
+                    local label = rows .. " rows: " .. rect.name
+                    harness.truthy(rect.left < rect.right and rect.top < rect.bottom, label .. " is empty")
+                    harness.truthy(rect.left >= 4 and rect.top >= 4 and rect.right <= layout.width - 4 and rect.bottom <= layout.height - 4,
+                        label .. " is not 4 px inside the panel")
+                    for j = i + 1, #rects do
+                        local second = rects[j]
+                        if second.layer == rect.layer then
+                            local apart = rect.right + 2 <= second.left or second.right + 2 <= rect.left
+                                or rect.bottom + 2 <= second.top or second.bottom + 2 <= rect.top
+                            harness.truthy(apart, ("%s overlaps or touches %s"):format(label, second.name))
+                        end
+                    end
+                    if rect.layer == "row" then harness.truthy(inside(rect, byName[rect.name:match("^(task%d+)")]), label .. " inside its row") end
+                    if rect.layer == "bar" then
+                        harness.truthy(inside(rect, byName[rect.name:match("^(task%d+)") .. "Bar"]), label .. " on its bar")
+                    end
+                    if rect.layer == "card" then harness.truthy(inside(rect, byName.card), label .. " inside the card") end
+                end
+                harness.equal(#rects, 2 + rows * 8 + 7, rows .. " rows: every part has a rect")
+            end
+            harness.truthy(View.LayoutBottom() <= View.STAGE_HEIGHT - 4, "card bottom " .. View.LayoutBottom())
+        end)
+    end,
+
+    ["challenges ui: every text of a task row and the card keeps to its box (fitted, one line); tooltips have it in full"] = function(harness)
+        withSetup(harness, W50 + 3 * 7 * 86400 + 3600, function(addon, world)
+            local View = addon.ChallengesView
+            View.Build(newWidget(world, "Frame"))
+            View.Refresh()
+            local layout = View.Layout()
+            local shown = 0
+            for index, row in ipairs(View.widgets.taskRows) do
+                if row.shown then
+                    shown = shown + 1
+                    for _, part in ipairs({ "name", "reward", "progress" }) do
+                        harness.equal(row[part].fitted, 0.8, row.taskID .. " " .. part .. " is fitted")
+                    end
+                    local rect = layout.byName["task" .. index .. "Name"]
+                    harness.equal(row.name.width, rect.right - rect.left, "the name box has its rect's width")
+                    local circle = layout.byName["task" .. index .. "Circle"]
+                    harness.equal(row.circleButton.width, circle.right - circle.left)
+                end
+            end
+            harness.truthy(shown >= 4, "the week's rows are shown")
+            for _, name in ipairs({ "activeName", "activeStatus", "activeRewards", "timeLeft", "title" }) do
+                harness.equal(View.widgets[name].fitted, 0.8, name .. " is fitted")
+            end
+            local lines = {}
+            local tooltip = { SetOwner = function() end, Show = function() end, Hide = function() end,
+                SetText = function(_, text) lines[#lines + 1] = tostring(text) end,
+                AddLine = function(_, text) if type(text) == "string" then lines[#lines + 1] = text end end }
+            local savedTooltip = rawget(_G, "GameTooltip")
+            rawset(_G, "GameTooltip", tooltip)
+            local row = View.widgets.taskRows[1]
+            local ok, failure = pcall(row.scripts.OnEnter, row)
+            local card = View.widgets.activeCard
+            local okCard, failureCard = ok and pcall(card.scripts.OnEnter, card)
+            rawset(_G, "GameTooltip", savedTooltip)
+            harness.truthy(ok, tostring(failure)); harness.truthy(okCard, tostring(failureCard))
+            local text = table.concat(lines, "\n")
+            local entry = addon.Challenges.BY_ID[row.taskID]
+            harness.truthy(text:find(entry.name, 1, true) and text:find(entry.description, 1, true), "the row tooltip has name and description: " .. text)
+            local active = addon.Challenges.BY_ID[addon.Challenges.Week("2026-W53").active]
+            harness.truthy(text:find(active.description, 1, true) and text:find(View.widgets.activeStatus.text, 1, true),
+                "the card tooltip has the description and the status in full")
         end)
     end,
 

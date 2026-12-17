@@ -719,6 +719,18 @@ return {
         harness.equal(Model.ShortAge(nil, NOW), nil)
     end,
 
+    -- the guild list's fixed number columns (TLevel, hearts up to a million)
+    ["azecaught: compact counts fit four characters"] = function(harness)
+        local Model = fresh(harness).Model
+        local cases = { { 0, "0" }, { 7, "7" }, { 999, "999" }, { -12, "-12" }, { 1000, "1k" }, { 1234, "1.2k" },
+            { 1299, "1.2k" }, { 12345, "12k" }, { 999999, "999k" }, { 1000000, "1M" }, { 1500000, "1.5M" },
+            { -1000000, "-1M" }, { -2500, "-2.5k" }, { 4.6, "5" }, { -0.3, "0" }, { nil, "0" }, { "x", "0" }, { 0 / 0, "0" } }
+        for _, case in ipairs(cases) do
+            harness.equal(Model.CompactCount(case[1]), case[2], tostring(case[1]))
+            harness.truthy(#Model.CompactCount(case[1]) <= 5, tostring(case[1]) .. " is short")
+        end
+    end,
+
     -- a catch joins the party at once while it has room; the shown companion stays shown
     ["azecaught: a catch joins the party, never replaces the shown one"] = function(harness)
         local addon = fresh(harness)

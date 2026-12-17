@@ -89,8 +89,8 @@ return {
         local spin = assert(addon.Slots.Spin("Me-R", 10 * GOLD, NOW + 1, random))
         harness.equal(spin.multiplier, multiplier)
         harness.equal(spin.paid, spin.net, "the slots have their own limit")
-        local run = assert(addon.Survivor.Begin("Me-R", 100 * GOLD, 1, NOW + 2, constant(0.5)))
-        run.finished = "won"
+        local run = assert(addon.Survivor.Begin("Me-R", 100 * GOLD, NOW + 2, constant(0.5)))
+        run.time = 60   -- 1:00 reached: 105%
         local net, paid = addon.Survivor.Settle(run, NOW + 70)
         harness.equal(net, 5 * GOLD, "105% of 100 AzeCoin")
         harness.equal(paid, 5 * GOLD)
@@ -108,8 +108,8 @@ return {
         harness.equal(assert(addon.Games.Flip("Me-R", 100 * GOLD, "H", NOW + DAY, WIN)).paid, 100 * GOLD)
         -- a run that started before midnight is settled with the new day's limit
         assert(addon.Games.Flip("Me-R", 400 * GOLD, "H", NOW + DAY + 1, WIN))
-        local run = assert(addon.Survivor.Begin("Me-R", 100 * GOLD, 1, NOW + 2 * DAY - 30, constant(0.5)))
-        run.finished = "won"
+        local run = assert(addon.Survivor.Begin("Me-R", 100 * GOLD, NOW + 2 * DAY - 30, constant(0.5)))
+        run.time = 60   -- 1:00 reached: 105%
         harness.equal(select(2, addon.Survivor.Settle(run, NOW + 2 * DAY + 30)), 5 * GOLD)
         for _, garbage in ipairs({ "x", { d = "1", n = {} }, { d = 1, n = { coin = 1.5 } }, { d = 1, n = { coin = Wallet.Cap("coin") + 1 } },
             { d = 1, n = { arena = 5 } } }) do
@@ -142,9 +142,9 @@ return {
         local random = bagRow(addon)
         local spin = assert(addon.Slots.Spin("Me-R", 0, NOW, random))
         harness.equal(spin.free, true); harness.truthy(spin.multiplier > 0); harness.equal(spin.net, 0); harness.equal(spin.paid, 0)
-        local run = assert(addon.Survivor.Begin("Me-R", 0, 1, NOW, constant(0.5)))
+        local run = assert(addon.Survivor.Begin("Me-R", 0, NOW, constant(0.5)))
         harness.equal(addon.Store.Character().survivorPending, nil, "a free run marks nothing pending")
-        run.finished = "won"
+        run.time = 60   -- 1:00 reached: 105%
         harness.equal(addon.Survivor.Settle(run, NOW + 70), 0)
         local mine = addon.Games.Get("Me-R")
         harness.equal(#mine.recent, 0, "no play recorded"); harness.equal(mine.slots, nil); harness.equal(mine.tower, nil)
@@ -159,7 +159,7 @@ return {
 
     ["run refusal: coin and slots wait while a survivor stake is pending; free play does not"] = function(harness)
         local addon = fresh(harness)
-        local run = assert(addon.Survivor.Begin("Me-R", 10 * GOLD, 1, NOW, constant(0.5)))
+        local run = assert(addon.Survivor.Begin("Me-R", 10 * GOLD, NOW, constant(0.5)))
         harness.equal(select(2, addon.Games.Flip("Me-R", 1 * GOLD, "H", NOW, WIN)), "run")
         harness.equal(select(2, addon.Slots.Spin("Me-R", 1 * GOLD, NOW, WIN)), "run")
         harness.truthy(addon.Games.Flip("Me-R", 0, "H", NOW, WIN))
@@ -200,8 +200,8 @@ return {
     ["tower section: a peer that does not know the field drops it and keeps the record"] = function(harness)
         local addon = fresh(harness)
         local Games = addon.Games
-        local run = assert(addon.Survivor.Begin("Me-R", 1000 * GOLD, 1, NOW, constant(0.5)))
-        run.finished = "won"
+        local run = assert(addon.Survivor.Begin("Me-R", 1000 * GOLD, NOW, constant(0.5)))
+        run.time = 60   -- 1:00 reached: 105%
         addon.Survivor.Settle(run, NOW + 70)
         assert(addon.Games.Flip("Me-R", 10 * GOLD, "H", NOW + 71, WIN))
         local mine = addon.Utility.DeepCopy(Games.Get("Me-R"))

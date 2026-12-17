@@ -29,7 +29,7 @@ return {
         harness.equal(addon.Games.Get("Me-R"), nil, "a refused play records nothing")
         harness.equal(select(2, addon.Slots.Spin("Me-R", above, NOW, constant(0.1))), "funds")
         harness.equal(addon.Games.Get("Me-R"), nil)
-        harness.equal(select(2, addon.Survivor.Begin("Me-R", above, 1, NOW, constant(0.1))), "funds")
+        harness.equal(select(2, addon.Survivor.Begin("Me-R", above, NOW, constant(0.1))), "funds")
         harness.equal(addon.Store.Character().survivorPending, nil, "nothing pending after a refused start")
         harness.truthy(addon.Games.Flip("Me-R", balance, "H", NOW, constant(0.1)), "all in")
         -- a negative balance from history refuses even 1 AzeCoin
@@ -41,7 +41,7 @@ return {
 
     ["wallet: a running survivor stake counts against the balance; settling is never refused"] = function(harness)
         local addon = fresh(harness)
-        local run = assert(addon.Survivor.Begin("Me-R", 15 * 10000, 1, NOW, constant(0.5)))
+        local run = assert(addon.Survivor.Begin("Me-R", 15 * 10000, NOW, constant(0.5)))
         harness.equal(addon.Wallet.Balance("Me-R"), 5 * 10000, "the pending stake is booked")
         harness.equal(select(2, addon.Games.Flip("Me-R", 6 * 10000, "H", NOW, constant(0.1))), "funds")
         -- spending during the run (care) must not block the settle

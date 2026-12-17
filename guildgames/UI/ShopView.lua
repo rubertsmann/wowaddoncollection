@@ -116,6 +116,9 @@ local function useRefusalText(reason)
     if reason == "full" then return Text["Your companion needs nothing of it now."] end
     if reason == "running" then return Text["It is still running."] end
     if reason == "maximum" then return Text["Your companion cannot get more hearts."] end
+    if reason == "busy" then return Text["Not during a duel."] end
+    if reason == "rested" then return Text["Your companions are all rested."] end
+    if reason == "stack" then return Text["You cannot carry more of it."] end
     if reason == "readonly" then return Text["Saved data is read-only in this session."] end
     return Text["This item cannot be used here."]
 end
@@ -431,18 +434,28 @@ function ShopView.Use(itemID)
         ShopView.ShowStatus("inventory", where)
         return false
     end
-    local ok, result = Items.Use(itemID, { myName = addon.Utility.Me(), now = addon.Utility.Now() })
+    local ok, result = Items.Use(itemID, { myName = addon.Utility.Me(), now = addon.Utility.Now(), busy = addon.Duels.Busy() })
     if ok then
         local text = Format(Text["Used {item}."], { item = item.name })
         if item.kind == "charm" then
             text = result.equipped and Format(Text["Equipped: {item}"], { item = item.name }) or Format(Text["Took off {item}."], { item = item.name })
         elseif item.kind == "trinket" then
             text = result.worn and Format(Text["Worn: {item}"], { item = item.name }) or Format(Text["Took off {item}."], { item = item.name })
+        elseif item.kind == "rest" then
+            text = Format(Text["Your companions are rested ({count})."], { count = #result.rested })
+            addon.Print(text)
+            addon.Api.PlaySoundNamed(addon.InnkeeperTab.HEAL_SOUND)
+        elseif item.kind == "bookBox" then
+            local ability = addon.DuelAbilities.Get(result.book.ability)
+            local color = addon.DuelAbilities.RARITIES[ability.rarity].color
+            local name = ("|cff%02x%02x%02x%s|r"):format(color[1] * 255, color[2] * 255, color[3] * 255, result.book.name)
+            text = Format(Text["The tome became {book}."], { book = name })
+            addon.Print(text)
         end
         ShopView.ShowStatus("inventory", "|cff66ff66" .. text .. "|r")
         addon.Api.PlaySound(addon.Api.SoundKitFor({ "IG_ABILITY_ICON_DROP", "IG_MAINMENU_OPTION_CHECKBOX_ON" }))
         addon.Events.Fire("ITEMS_CHANGED")
-        if item.kind == "care" or item.boost == "care" then addon.Events.Fire("CAUGHT_CHANGED") end
+        if item.kind == "care" or item.boost == "care" or item.kind == "rest" then addon.Events.Fire("CAUGHT_CHANGED") end
         if item.kind == "heart" then
             addon.Events.Fire("CAUGHT_CHANGED")
             addon.Catcher.PublishSoon(false)

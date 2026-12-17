@@ -124,9 +124,8 @@ function DuelInvite.Facts()
     local Api = addon.Api
     local meInCombat = Api.InCombat()
     local player = Api.PlayerFacts("target", meInCombat)
-    local instance = Api.InInstance()
     local facts = { isPlayer = player.isPlayer, isMe = player.isMe, friendly = player.friendly, meInCombat = meInCombat,
-        targetInCombat = player.inCombat, inRange = player.inRange, inInstance = instance ~= nil and instance ~= "none",
+        targetInCombat = player.inCombat, inRange = player.inRange, instance = Api.InInstance(),
         duelOpen = addon.Duels.Busy(), myCompanions = addon.Utility.Count(addon.AzeCaught.State().roster),
         isGuildMember = false, sameVersion = false }
     local name = player.name

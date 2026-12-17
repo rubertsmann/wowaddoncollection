@@ -129,7 +129,8 @@ function Options.SetLayout(layout)
     Options.Refresh()
 end
 
--- The pet view section: start mode, opacity, size, lock, hide in combat, layout (db.ui.petView through PetView.Set).
+-- The pet view section: start mode, opacity, size, lock, hide in combat, always open, layout (db.ui.petView through
+-- PetView.Set).
 ---@param frame table
 ---@param y number
 function Options.BuildPetView(frame, y)
@@ -138,7 +139,7 @@ function Options.BuildPetView(frame, y)
     local title = Widgets.CreateFontString(frame, "GameFontNormalLarge", "LEFT")
     title:SetPoint("TOPLEFT", 16, y); title:SetText(Text["Minimal view"])
     local note = Widgets.CreateFontString(frame, "GameFontHighlightSmall", "LEFT")
-    note:SetPoint("TOPLEFT", 16, y - 22); note:SetWidth(560)
+    note:SetPoint("TOPLEFT", 16, y - 22); note:SetWidth(560); note:SetHeight(28)
     note:SetText(Text["Only your companion: round care buttons fill with each need. The icon in the top-left corner switches to the full window and back."])
     widgets.startButton = Widgets.CreateButton(frame, "", 240, 24, function()
         addon.PetView.Set("startMode", addon.PetView.Settings().startMode == "minimal" and "full" or "minimal")
@@ -180,6 +181,19 @@ function Options.BuildPetView(frame, y)
         Options.Refresh()
     end)
     widgets.combatButton:SetPoint("TOPLEFT", 230, y - 160)
+    widgets.neverCloseButton = Widgets.CreateButton(frame, "", 150, 24, function()
+        addon.PetView.Set("neverClose", not addon.PetView.Settings().neverClose)
+        Options.Refresh()
+    end)
+    widgets.neverCloseButton:SetPoint("TOPLEFT", 440, y - 160)
+    widgets.neverCloseButton:HookScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(Text["On: the minimal view stays on screen. Escape, the map, the game menu and death never close it, and closing the full window brings it back."], 1, 1, 1, 1, true)
+        GameTooltip:AddLine(Text["Only /gg, the minimap button and the switch to the full window hide it."], 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    widgets.neverCloseButton:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     local show = Widgets.CreateButton(frame, Text["Show minimal view"], 200, 24, function() addon.UI.SetMode("minimal") end)
     show:SetPoint("TOPLEFT", 20, y - 192)
 end
@@ -216,7 +230,8 @@ function Options.RefreshChallenges()
     buttons.sound:SetLabel(settings.sound and Text["Sound: on"] or Text["Sound: off"])
 end
 
--- The companion duel section: whether guild members' duel invites reach me (off: they are declined, no prompt).
+-- The companion duel section: whether guild members' duel invites reach me (off: they are declined, no prompt), and
+-- whether combat pauses or ends the duels I start.
 ---@param frame table
 ---@param y number
 function Options.BuildDuels(frame, y)
@@ -251,6 +266,24 @@ function Options.BuildDuels(frame, y)
         GameTooltip:Show()
     end)
     widgets.creatureShareButton:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    -- what combat does to the duels I start: pause them until both players are out of it, or end them
+    widgets.duelCombatButton = Widgets.CreateButton(frame, "", 200, 24, function() Options.ToggleDuelCombat() end)
+    widgets.duelCombatButton:SetPoint("TOPLEFT", 20, y - 90)
+    widgets.duelCombatButton:HookScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(Text["Pause: while a player fights, the duel waits and goes on when both are out of combat. After 5 minutes paused it ends without a winner."], 1, 1, 1, 1, true)
+        GameTooltip:AddLine(Text["Your invite carries your choice, so both players follow it. Against NPCs your choice counts."], 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    widgets.duelCombatButton:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+end
+
+function Options.ToggleDuelCombat()
+    local settings = addon.Duels.Settings()
+    settings.combat = settings.combat == "end" and "pause" or "end"
+    AzeCaught.Journal("INFORMATION", "options.duels", "combat now " .. (settings.combat == "end" and "ends" or "pauses") .. " my duels")
+    Options.RefreshDuels()
 end
 
 function Options.ToggleDuelEffects()
@@ -281,6 +314,10 @@ end
 function Options.RefreshDuels()
     if not widgets.duelAllowButton then return end
     widgets.duelAllowButton:SetLabel(addon.Duels.Settings().allow and Text["Duel invites: on"] or Text["Duel invites: off"])
+    if widgets.duelCombatButton then
+        widgets.duelCombatButton:SetLabel(addon.Duels.Settings().combat == "end" and Text["In combat: end duel"]
+            or Text["In combat: pause duel"])
+    end
     if widgets.npcIconButton then
         widgets.npcIconButton:SetLabel(addon.Duels.Settings().npcIcon and Text["NPC duel icon: on"] or Text["NPC duel icon: off"])
     end
@@ -301,6 +338,9 @@ function Options.RefreshPetView()
     widgets.startButton:SetLabel(settings.startMode == "minimal" and Text["Opens with: minimal view"] or Text["Opens with: full view"])
     widgets.lockButton:SetLabel(settings.locked and Text["Position: locked"] or Text["Position: movable"])
     widgets.combatButton:SetLabel(settings.hideInCombat and Text["In combat: hidden"] or Text["In combat: shown"])
+    if widgets.neverCloseButton then
+        widgets.neverCloseButton:SetLabel(settings.neverClose and Text["Always open: on"] or Text["Always open: off"])
+    end
     for layout, button in pairs(widgets.layoutButtons or {}) do
         local chosen = settings.layout == layout
         button.border:SetColorTexture(chosen and 1 or 0, chosen and 0.82 or 0, chosen and 0.2 or 0, chosen and 1 or 0.8)
@@ -317,24 +357,21 @@ function Options.RefreshPetView()
     widgets.refreshing = false
 end
 
-function Options.Build()
-    if widgets.frame then return widgets.frame end
+-- The rope icon section: on/off, at the target frame, position, size, reset and a preview.
+---@param frame table
+---@param y number
+function Options.BuildIcon(frame, y)
     local Widgets = addon.UI.Widgets
-    local frame = CreateFrame("Frame")
-    -- a new frame starts shown: hidden here, so the options window's Show() is a real change and OnShow fills it
-    frame:Hide()
-    frame.name = addon.TITLE .. " AZEcaught"
-    widgets.frame, widgets.values = frame, {}
     local title = Widgets.CreateFontString(frame, "GameFontNormalLarge", "LEFT")
-    title:SetPoint("TOPLEFT", 16, -16); title:SetText(frame.name)
+    title:SetPoint("TOPLEFT", 16, y); title:SetText(widgets.frame.name)
     local note = Widgets.CreateFontString(frame, "GameFontHighlightSmall", "LEFT")
-    note:SetPoint("TOPLEFT", 16, -40); note:SetWidth(560)
+    note:SetPoint("TOPLEFT", 16, y - 24); note:SetWidth(560); note:SetHeight(28)
     note:SetText(Text["The rope icon appears above a weak enemy's nameplate. The key binding and /gg catch work even when it is off."])
     widgets.shownButton = Widgets.CreateButton(frame, "", 200, 24, function() Options.Change("shown") end)
-    widgets.shownButton:SetPoint("TOPLEFT", 20, -72)
+    widgets.shownButton:SetPoint("TOPLEFT", 20, y - 56)
     -- less immersive, easier: the icons sit next to the target frame (current target only) instead of on nameplates
     widgets.atTargetButton = Widgets.CreateButton(frame, "", 200, 24, function() Options.Change("atTarget") end)
-    widgets.atTargetButton:SetPoint("TOPLEFT", 230, -72)
+    widgets.atTargetButton:SetPoint("TOPLEFT", 230, y - 56)
     widgets.atTargetButton:HookScript("OnEnter", function(self)
         if not GameTooltip then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -343,14 +380,15 @@ function Options.Build()
         GameTooltip:Show()
     end)
     widgets.atTargetButton:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-    stepper(frame, -112, "x", Text["Move left / right"])
-    stepper(frame, -142, "y", Text["Move down / up"])
-    stepper(frame, -172, "size", Text["Size"])
+    stepper(frame, y - 96, "x", Text["Move left / right"])
+    stepper(frame, y - 126, "y", Text["Move down / up"])
+    stepper(frame, y - 156, "size", Text["Size"])
     local reset = Widgets.CreateButton(frame, Text["Reset"], 120, 22, function() Options.Reset() end)
-    reset:SetPoint("TOPLEFT", 20, -208)
-    -- a preview of the round icon
+    reset:SetPoint("TOPLEFT", 20, y - 192)
+    -- a preview of the round icon (its size follows the setting, at most the largest icon)
     local preview = frame:CreateTexture(nil, "ARTWORK")
-    preview:SetPoint("TOPLEFT", 400, -120)
+    preview:SetPoint("TOPLEFT", 400, y - 104)
+    preview:SetSize(AzeCaught.ICON_LIMITS.size[2], AzeCaught.ICON_LIMITS.size[2])
     addon.UIHelpers.SetTextureOr(preview, addon.Catcher.ROPE_ICON, { 1, 0.82, 0.2 })
     pcall(function()
         local mask = frame:CreateMaskTexture()
@@ -359,10 +397,88 @@ function Options.Build()
         preview:AddMaskTexture(mask)
     end)
     widgets.preview = preview
-    Options.BuildPetView(frame, -260)
-    Options.BuildChallenges(frame, -496)
-    Options.BuildDuels(frame, -566)
-    frame:SetScript("OnShow", function() Options.Refresh() end)
+end
+
+-- The page's sections from the top: each build gets the page and its top y; height is the room it takes, the gap
+-- to the next section included. A new option goes into a section here and the page grows with it.
+Options.SECTIONS = {
+    { key = "icon", height = 244, build = function(frame, y) Options.BuildIcon(frame, y) end },
+    { key = "petView", height = 236, build = function(frame, y) Options.BuildPetView(frame, y) end },
+    { key = "challenges", height = 70, build = function(frame, y) Options.BuildChallenges(frame, y) end },
+    { key = "duels", height = 130, build = function(frame, y) Options.BuildDuels(frame, y) end },
+}
+Options.TOP = 16
+Options.CONTENT_WIDTH = 600
+Options.WHEEL_STEP = 40
+
+-- The top y of every section (key -> negative offset from the page's top) and the page's full height.
+---@param sections? table[]
+---@return table<string, number> tops, number height
+function Options.Layout(sections)
+    local tops, y = {}, -Options.TOP
+    for _, section in ipairs(sections or Options.SECTIONS) do
+        tops[section.key] = y
+        y = y - section.height
+    end
+    return tops, -y
+end
+
+-- Where one wheel step takes the page: `delta` 1 is up; never above the top or past the end.
+---@param offset number
+---@param delta number
+---@param contentHeight number
+---@param viewHeight number
+---@return number
+function Options.WheelOffset(offset, delta, contentHeight, viewHeight)
+    local maximum = math.max(0, (tonumber(contentHeight) or 0) - (tonumber(viewHeight) or 0))
+    return math.max(0, math.min(maximum, (tonumber(offset) or 0) - (tonumber(delta) or 0) * Options.WHEEL_STEP))
+end
+
+-- The scroll frame inside the page: the client's scroll frame with its bar, or a plain one (wheel only) where the
+-- template is missing. Its child `content` is as wide as the scroll frame and as high as the sections.
+---@param frame table
+---@return table scroll, table content
+local function buildScroll(frame)
+    local ok, scroll = pcall(CreateFrame, "ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
+    local templated = ok and scroll and true or false
+    if not templated then scroll = CreateFrame("ScrollFrame", nil, frame) end
+    scroll:SetPoint("TOPLEFT", 0, -4)
+    -- the template's bar sits right of the scroll frame: room for it inside the page
+    scroll:SetPoint("BOTTOMRIGHT", templated and -28 or -4, 4)
+    local content = CreateFrame("Frame", nil, scroll)
+    local _, height = Options.Layout()
+    content:SetSize(Options.CONTENT_WIDTH, height)
+    scroll:SetScrollChild(content)
+    scroll:EnableMouseWheel(true)
+    if not templated then
+        scroll:SetScript("OnMouseWheel", function(self, delta)
+            self:SetVerticalScroll(Options.WheelOffset(self:GetVerticalScroll(), delta, height, self:GetHeight()))
+        end)
+    end
+    scroll:SetScript("OnSizeChanged", function(_, width)
+        width = tonumber(width)
+        if width and width > 0 then content:SetWidth(math.max(Options.CONTENT_WIDTH, width)) end
+    end)
+    widgets.scrollTemplated = templated
+    return scroll, content
+end
+
+function Options.Build()
+    if widgets.frame then return widgets.frame end
+    local frame = CreateFrame("Frame")
+    -- a new frame starts shown: hidden here, so the options window's Show() is a real change and OnShow fills it
+    frame:Hide()
+    frame.name = addon.TITLE .. " AZEcaught"
+    widgets.frame, widgets.values = frame, {}
+    local scroll, content = buildScroll(frame)
+    widgets.scroll, widgets.content = scroll, content
+    local tops = Options.Layout()
+    for _, section in ipairs(Options.SECTIONS) do section.build(content, tops[section.key]) end
+    -- opening the page starts at the top; while it is open the position stays (the refresh hooks keep it)
+    frame:SetScript("OnShow", function()
+        scroll:SetVerticalScroll(0)
+        Options.Refresh()
+    end)
     -- the refresh hooks the options window calls (Settings: OnRefresh, older interface options: refresh)
     frame.OnRefresh = function() Options.Refresh() end
     frame.refresh = frame.OnRefresh

@@ -1,9 +1,9 @@
 local addonName, addon = ...
 
 -- The client side of Challenges (Core/Data/Challenges.lua): reads what happens in the world and forwards it. Kills come
--- from Catcher.CheckKill (ENEMY_KILLED, the kills AZEcaught counts), NPC dialogs from their open events, kisses from a
--- hook on DoEmote and C_ChatInfo.PerformEmote, the distance on
--- foot from a position sample every 0.5 s, a circle attempt from its own sample every 0.1 s while it runs. Also the active run's countdown, the run end on a group join, the record
+-- from Catcher.CheckKill (ENEMY_KILLED, the kills AZEcaught counts), NPC dialogs from their open events, kisses and
+-- dances from a hook on DoEmote and C_ChatInfo.PerformEmote, won NPC duels from DUEL_CHANGED, fishing catches from LOOT_OPENED, jumps from a hook on JumpOrAscendStart, the end of a kill streak from PLAYER_DEAD, the distance on foot (in total and per map)
+-- and swimming from a position sample every 0.5 s, a circle attempt from its own sample every 0.1 s while it runs. Also the active run's countdown, the run end on a group join, the record
 -- writes, the weekly payout and my guild chat line. WoW reads go through Core/Game/Api.lua; the counting rules stay pure.
 -- It loads before Core/Game/Events.lua, so it subscribes in Start (PLAYER_LOGIN), not at load.
 ---@class ChallengeTrackerModule
@@ -21,7 +21,8 @@ local PAYOUT_EVERY = 60      -- seconds between two payout and peer checks
 local PAYOUT_FIRST = 60      -- seconds after login before the first payout (the first records arrive meanwhile)
 local PEER_QUIET = 120       -- seconds after login in which other members' records only set the baseline (old news)
 
-Tracker.foot = {}            -- FootStep's last sample
+Tracker.foot = {}            -- FootStep's last sample on foot
+Tracker.swim = {}            -- FootStep's last sample swimming
 Tracker.afterLoading = true  -- the next position sample follows a loading screen
 Tracker.countdown = nil      -- { started = clock } while "3, 2, 1" runs
 Tracker.circle = nil         -- my circle attempt: { started, shown } in its countdown, then { attempt = CircleAttempt }
@@ -108,13 +109,18 @@ end
 
 ------------------------------------------------------------------ what happens in the world
 
--- A kill AZEcaught counted: the NPC's type, family and classification come from its collection entry.
+-- A kill AZEcaught counted: the NPC's type, family and classification come from its collection entry, its level as it
+-- showed while it fought me (`hidden` for "??"), my level is read now.
 ---@param npcID integer
 ---@param clock number
-function Tracker.OnKill(npcID, clock)
+---@param level? integer
+---@param hidden? boolean
+function Tracker.OnKill(npcID, clock, level, hidden)
     local entry = addon.AzeCaught.State().collection[npcID or 0]
     local stats = entry and type(entry.st) == "table" and entry.st or {}
-    local details = { type = stats.type, family = stats.family, cls = entry and entry.cls or nil }
+    local details = { type = stats.type, family = stats.family, cls = entry and entry.cls or nil,
+        level = type(level) == "number" and level or nil, hidden = hidden == true or nil, myLevel = Api.PlayerLevel(),
+        healthPct = Api.HealthPercent("player") }
     handle(Challenges.Note(me(), "kills", 1, details, now(), clock or Api.Clock(), Api.IsGrouped()))
     local multikill = Challenges.MultikillState(Api.Clock())
     if multikill then addon.Events.Fire("CHALLENGE_MULTIKILL", multikill) end
@@ -126,23 +132,28 @@ function Tracker.OnDialog()
     if npcID then handle(Challenges.Note(me(), "npcTalk", 1, { npc = npcID }, now(), Api.Clock(), Api.IsGrouped())) end
 end
 
--- I used an emote (DoEmote): a plain /kiss on a targeted NPC counts once per NPC and week. An emote with a name
--- after it ("/kiss Name") or without an NPC target does not count.
+-- Emote tokens that count, and their metric.
+local EMOTE_METRICS = { KISS = "kiss", DANCE = "dance" }
+
+-- I used an emote (DoEmote): a plain /kiss or /dance on a targeted NPC counts once per NPC and week. An emote with a
+-- name after it ("/kiss Name") or without an NPC target does not count.
 ---@param token any
 ---@param target any
 ---@param source? string the hooked function that saw it
 function Tracker.OnEmote(token, target, source)
     if Tracker.emoteProbe then Tracker.emoteProbe(token, target, source) end
-    if type(token) ~= "string" or token:upper() ~= "KISS" or (target ~= nil and target ~= "") then return end
+    local metric = type(token) == "string" and EMOTE_METRICS[token:upper()]
+    if not metric or (target ~= nil and target ~= "") then return end
     local npcID = Api.NpcID("target")
     if not npcID then return end
-    addon.AzeCaught.Journal("DEBUG", "challenge.kiss", "a kiss on an NPC", { npc = npcID })
-    handle(Challenges.Note(me(), "kiss", 1, { npc = npcID }, now(), Api.Clock(), Api.IsGrouped()))
+    addon.AzeCaught.Journal("DEBUG", "challenge." .. metric, "an emote on an NPC", { npc = npcID })
+    handle(Challenges.Note(me(), metric, 1, { npc = npcID }, now(), Api.Clock(), Api.IsGrouped()))
 end
 
--- My group changed: a group stops the countdown, the run and a circle attempt.
+-- My group changed: a group stops the countdown, the run, a circle attempt and the kill streak.
 function Tracker.OnGroupChanged()
     if not Api.IsGrouped() then return end
+    Challenges.EndStreak(now())
     if Tracker.circle then Tracker.AbortCircle("group") end
     if Tracker.countdown then
         Tracker.countdown = nil
@@ -152,15 +163,53 @@ function Tracker.OnGroupChanged()
     checkRun()
 end
 
--- One position sample on the way to a distance on foot.
+-- One position sample on the way to a distance on foot and one swimming (each with its own last sample, by the same
+-- rules); the yards on foot also count for the map I walk in (its uiMapID: a zone, a city or a smaller map such as a
+-- cave).
 function Tracker.Sample()
     local x, y, mapID = Api.PlayerPosition()
+    local movement = Api.MovementState()
+    local afterLoading = Tracker.afterLoading
     local yards, broken = Challenges.FootStep(Tracker.foot, { x = x, y = y, map = mapID, clock = Api.Clock(),
-        onFoot = Api.MovementState().onFoot, afterLoading = Tracker.afterLoading })
+        onFoot = movement.onFoot, afterLoading = afterLoading })
+    local swum = Challenges.FootStep(Tracker.swim, { x = x, y = y, map = mapID, clock = Api.Clock(),
+        onFoot = movement.swimming, afterLoading = afterLoading })
     Tracker.afterLoading = false
     if yards > 0 or broken then
         handle(Challenges.Note(me(), "footDistance", yards, { broken = broken }, now(), Api.Clock(), Api.IsGrouped()))
     end
+    local zone = yards > 0 and Api.PlayerMapID()
+    if zone then handle(Challenges.Note(me(), "zones", yards, { zone = zone }, now(), Api.Clock(), Api.IsGrouped())) end
+    if swum > 0 then handle(Challenges.Note(me(), "swimDistance", swum, nil, now(), Api.Clock(), Api.IsGrouped())) end
+end
+
+-- A companion duel changed: once it has ended with a winner my input plays against an NPC, that NPC counts as beaten.
+-- A loss, a draw, an end without a winner (combat, timeout in the pick) and a duel against a player count nothing.
+---@param session table
+function Tracker.OnDuelChanged(session)
+    if type(session) ~= "table" or session.phase ~= "ended" or session.challengeNoted then return end
+    session.challengeNoted = true
+    local npc, winner = session.npc, session.winner
+    if type(npc) ~= "table" or (winner ~= "a" and winner ~= "b") or not addon.Duels.mySides[winner] then return end
+    addon.AzeCaught.Journal("DEBUG", "challenge.duel", "a won NPC duel", { npc = npc.npc })
+    handle(Challenges.Note(me(), "duelWins", 1, { npc = npc.npc }, now(), Api.Clock(), Api.IsGrouped()))
+end
+
+-- A loot window opened: one the client marks as a fishing catch counts (junk and an empty catch too); corpses, chests
+-- and herbs do not.
+function Tracker.OnLoot()
+    if Api.IsFishingLoot() then handle(Challenges.Note(me(), "fish", 1, nil, now(), Api.Clock(), Api.IsGrouped())) end
+end
+
+-- I pressed jump: it counts for a jumps run when I am on foot and walked HOP_YARDS since the last counted jump.
+function Tracker.OnJump()
+    handle(Challenges.Note(me(), "jumps", 1, { onFoot = Api.MovementState().onFoot }, now(), Api.Clock(), Api.IsGrouped()))
+end
+
+-- I died: the kill streak ends.
+function Tracker.OnDeath()
+    addon.AzeCaught.Journal("DEBUG", "challenge.streak", "the kill streak ended by a death")
+    Challenges.EndStreak(now())
 end
 
 ------------------------------------------------------------------ the active run
@@ -406,6 +455,8 @@ function onEvent.PLAYER_ENTERING_WORLD()
     if Tracker.circle then Tracker.AbortCircle("loading") end
 end
 function onEvent.PLAYER_REGEN_ENABLED() Tracker.FlushChat() end
+function onEvent.LOOT_OPENED() Tracker.OnLoot() end
+function onEvent.PLAYER_DEAD() Tracker.OnDeath() end
 
 -- Subscribes and starts the sampler (PLAYER_LOGIN). A run left running by a logout ends now when its time is up or I
 -- am grouped; otherwise it resumes.
@@ -413,14 +464,20 @@ function Tracker.Start()
     if Tracker.started then return end
     Tracker.started = true
     Tracker.startedAt = Api.Clock()
-    addon.Events.On("ENEMY_KILLED", function(npcID, clock)
-        addon.Log.Protected("challenge.kill", "counting a kill failed", Tracker.OnKill, npcID, clock)
+    addon.Events.On("ENEMY_KILLED", function(npcID, clock, level, hidden)
+        addon.Log.Protected("challenge.kill", "counting a kill failed", Tracker.OnKill, npcID, clock, level, hidden)
+    end)
+    addon.Events.On("DUEL_CHANGED", function(session)
+        addon.Log.Protected("challenge.duel", "counting a duel win failed", Tracker.OnDuelChanged, session)
     end)
     addon.Events.On("DATA_CHANGED", function() addon.Log.Protected("challenge.peers", "checking other members' challenges failed", Tracker.CheckPeers) end)
     Tracker.emoteHooks = Api.HookEmote(function(token, target, source)
-        addon.Log.Protected("challenge.kiss", "counting a kiss failed", Tracker.OnEmote, token, target, source)
+        addon.Log.Protected("challenge.kiss", "counting an emote failed", Tracker.OnEmote, token, target, source)
     end)
     addon.AzeCaught.Journal("INFORMATION", "challenge.kiss", "emote hooks", { hooked = table.concat(Tracker.emoteHooks, ",") })
+    Tracker.jumpHooked = Api.HookJump(function()
+        addon.Log.Protected("challenge.jump", "counting a jump failed", Tracker.OnJump)
+    end)
     local frame = CreateFrame("Frame")
     for eventName in pairs(onEvent) do pcall(frame.RegisterEvent, frame, eventName) end
     frame:SetScript("OnEvent", function(_, eventName, ...)

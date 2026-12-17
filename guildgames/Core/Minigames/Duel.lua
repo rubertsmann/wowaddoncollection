@@ -39,6 +39,7 @@ local MODULUS, MULTIPLIER = 2147483647, 48271   -- Park-Miller, as in Arena: exa
 ---@field team Duelist[]
 ---@field active integer
 ---@field items integer battle items used this fight
+---@field lastItem string|nil the battle item of the side's last action (nil: its last action was no item)
 
 ---@class DuelState
 ---@field seed integer
@@ -410,6 +411,7 @@ function Duel.Apply(state, side, action)
     end
     local actor = team.team[team.active]
     ready(actor)
+    team.lastItem = action.k == "item" and action.id or nil
     local used
     if action.k == "switch" then
         addon.DuelMoves.Leave(actor)

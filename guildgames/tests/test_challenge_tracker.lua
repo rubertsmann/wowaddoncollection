@@ -27,9 +27,11 @@ local function setup(harness, before)
     local globals = { CreateFrame = function() local frame = frameStub(); world.frames[#world.frames + 1] = frame; return frame end,
         C_Timer = { After = function() end, NewTicker = function() return { Cancel = function() end } end },
         DoEmote = function() end,
+        JumpOrAscendStart = function() end,
         C_ChatInfo = { PerformEmote = function() end },
         hooksecurefunc = function(first, second, third)
             if first == "DoEmote" then world.emote = second end
+            if first == "JumpOrAscendStart" then world.jump = second end
             if type(first) == "table" and second == "PerformEmote" then world.performEmote = third end
         end }
     for key, value in pairs(globals) do saved[key] = rawget(_G, key); rawset(_G, key, value) end
@@ -45,8 +47,10 @@ local function setup(harness, before)
     Api.InCombat = function() return world.combat end
     Api.Clock = function() return world.clock end
     Api.PlayerPosition = function() return world.x, world.y, world.map end
-    Api.MovementState = function() return { onFoot = world.onFoot } end
+    Api.MovementState = function() return { onFoot = world.onFoot, swimming = world.swimming == true } end
     Api.NpcID = function() return world.npc end
+    Api.IsFishingLoot = function() return world.fishing == true end
+    Api.HealthPercent = function() return world.health end
     Api.SendGuildChat = function(text) if world.combat then return false end world.sent[#world.sent + 1] = text return true end
     Api.PlaySound, Api.PlaySoundNamed = function() end, function() end
     if before then before(addon, world) end
@@ -128,6 +132,198 @@ return {
         world.grouped = true
         killThroughCatcher(addon, 4713, { type = 1 })
         harness.equal(addon.Challenges.Week("2026-W50").progress.beasts50, 2, "a grouped kill does not count")
+    end,
+
+    ["tracker: a kill carries the level the enemy showed while it fought me, and my level at the kill"] = function(harness)
+        local addon, world = setup(harness)
+        local Api, Catcher = addon.Api, addon.Catcher
+        local week = addon.Challenges.Week("2026-W50")
+        week.tasks[#week.tasks + 1] = "upkill5"
+        addon.AzeCaught.NoteFound = function() end
+        Catcher.CaptureDisplay = function() return nil end
+        Api.UnitStats = function() return nil end
+        local myLevel = 20
+        Api.PlayerLevel = function() return myLevel end
+        local function fight(guid, npc, level, hidden)
+            addon.AzeCaught.State().collection[npc] = { n = "Foe", lvl = 1, cls = "normal", disp = 0, seen = 1, caught = 0, st = {} }
+            Api.UnitSnapshot = function()
+                return { guid = guid, npc = npc, level = hidden and myLevel + 10 or level, hiddenLevel = hidden, hostile = true }
+            end
+            Catcher.NoteUnit("target")
+        end
+        local function die(guid)
+            Api.UnitGuid, Api.IsDead = function() return guid end, function() return true end
+            return Catcher.CheckKill("target")
+        end
+        fight("G1", 501, 23); harness.equal(die("G1"), true)
+        local fired = world.firedNames("ENEMY_KILLED")[1]
+        harness.equal(fired[1], 501); harness.equal(fired[3], 23, "the level it showed"); harness.equal(fired[4], nil)
+        harness.equal(week.progress.upkill5, 1, "+3 counts")
+        harness.equal(Catcher.foughtLevel.G1, nil, "cleared with the kill")
+        fight("G2", 502, 22); die("G2")
+        harness.equal(week.progress.upkill5, 1, "+2 does not")
+        fight("G3", 503, nil); die("G3")
+        harness.equal(week.progress.upkill5, 1, "a level never read counts nothing, no error")
+        fight("G4", 504, nil); fight("G4", 504, 24); die("G4")
+        harness.equal(week.progress.upkill5, 2, "a level learned from a later sighting")
+        fight("G5", 505, nil, true); die("G5")
+        harness.equal(world.firedNames("ENEMY_KILLED")[5][4], true, "hidden passed on")
+        harness.equal(week.progress.upkill5, 3, "a skull counts")
+        fight("G6", 506, 23); myLevel = 21; die("G6")
+        harness.equal(week.progress.upkill5, 3, "I levelled during the fight: my level at the kill counts")
+        addon.ChallengeTracker.OnKill(507, 1, "x", "y")
+        harness.equal(week.progress.upkill5, 3, "garbage levels count nothing")
+    end,
+
+    ["tracker: a kill carries my health percent at the kill; a close call counts below 25% only"] = function(harness)
+        local addon, world = setup(harness)
+        local week = addon.Challenges.Week("2026-W50")
+        week.tasks[#week.tasks + 1] = "closecall5"
+        addon.AzeCaught.State().collection[601] = { n = "Foe", lvl = 1, cls = "normal", disp = 0, seen = 1, caught = 0, st = {} }
+        world.health = 18; addon.ChallengeTracker.OnKill(601, 1)
+        harness.equal(week.progress.closecall5, 1, "18% counts")
+        world.health = 60; addon.ChallengeTracker.OnKill(601, 2)
+        harness.equal(week.progress.closecall5, 1, "60% does not")
+        world.health = nil; addon.ChallengeTracker.OnKill(601, 3)
+        harness.equal(week.progress.closecall5, 1, "a hidden health counts nothing, no error")
+        world.health, world.grouped = 10, true; addon.ChallengeTracker.OnKill(601, 4)
+        harness.equal(week.progress.closecall5, 1, "nothing counts in a group")
+    end,
+
+    ["tracker: dying or joining a group ends the kill streak"] = function(harness)
+        local addon, world = setup(harness)
+        local week = addon.Challenges.Week("2026-W50")
+        week.tasks[#week.tasks + 1] = "untouch"
+        addon.AzeCaught.State().collection[601] = { n = "Foe", lvl = 1, cls = "normal", disp = 0, seen = 1, caught = 0, st = {} }
+        addon.ChallengeTracker.OnKill(601, 1); addon.ChallengeTracker.OnKill(601, 2)
+        harness.equal(week.streakNow, 2)
+        world.fire("PLAYER_DEAD")
+        harness.equal(week.streakNow, 0, "PLAYER_DEAD ends it")
+        addon.ChallengeTracker.OnKill(601, 3)
+        harness.equal(week.progress.untouch, 2, "the best stays"); harness.equal(week.streakNow, 1)
+        world.grouped = false; world.fire("GROUP_ROSTER_UPDATE")
+        harness.equal(week.streakNow, 1, "a roster update while solo changes nothing")
+        world.grouped = true; world.fire("GROUP_ROSTER_UPDATE")
+        harness.equal(week.streakNow, 0, "joining a group ends it")
+    end,
+
+    ["tracker: a jump during a bunny hop run counts after 3 yards on foot"] = function(harness)
+        local addon, world = setup(harness)
+        harness.equal(addon.ChallengeTracker.jumpHooked, true, "the jump hook is set at login")
+        local Challenges = addon.Challenges
+        local week = Challenges.Week("2026-W50")
+        week.active = "rush_hop"
+        harness.truthy(Challenges.Start(ME, addon.Utility.Now(), false))
+        world.advance(0.5)
+        world.jump()
+        harness.equal(week.run.score, 0, "in place")
+        world.x = 4; world.advance(0.5)
+        world.jump()
+        harness.equal(week.run.score, 1, "after 4 yards on foot")
+        world.x = 8; world.advance(0.5)
+        world.onFoot = false; world.jump()
+        harness.equal(week.run.score, 1, "not on foot counts nothing")
+    end,
+
+    ["tracker: walking on foot counts the yards for the map I am in; a taxi or no map counts nothing"] = function(harness)
+        local addon, world = setup(harness)
+        local week = addon.Challenges.Week("2026-W50")
+        week.tasks[#week.tasks + 1] = "zones6"
+        world.zone = 1429
+        addon.Api.PlayerMapID = function() return world.zone end
+        local function stride(steps) for _ = 1, steps do world.x = world.x + 10; world.advance(0.5) end end
+        world.advance(0.5)
+        stride(10)
+        harness.equal(week.zoneYards[1429], 100, "ten strides of 10 yards")
+        harness.equal(week.progress.zones6, 1)
+        world.onFoot = false
+        world.zone = 12
+        stride(20)
+        harness.equal(week.zoneYards[12], nil, "a taxi over the zone gives no yards")
+        world.onFoot, world.zone = true, nil
+        stride(20)
+        harness.equal(week.progress.zones6, 1, "no map (an instance): nothing, no error")
+        world.zone = 12
+        stride(5)
+        harness.truthy(week.zoneYards[12] and week.zoneYards[12] < 100, "half way in the next zone")
+        stride(6)
+        harness.equal(week.progress.zones6, 2)
+    end,
+
+    ["tracker: swimming counts its own yards; walking, a teleport and swimming in place do not"] = function(harness)
+        local addon, world = setup(harness)
+        local week = addon.Challenges.Week("2026-W50")
+        week.tasks[#week.tasks + 1] = "swim500"
+        local function stroke(steps, yards) for _ = 1, steps do world.x = world.x + (yards or 3); world.advance(0.5) end end
+        world.advance(0.5)
+        stroke(10)
+        harness.equal(week.progress.swim500, nil, "walking on the shore")
+        world.onFoot, world.swimming = false, true
+        stroke(1)
+        harness.equal(week.progress.swim500, 3, "the step into the water counts, like a step off a mount on foot")
+        stroke(10)
+        harness.equal(week.progress.swim500, 33, "ten strokes of 3 yards")
+        world.advance(5)
+        harness.equal(week.progress.swim500, 33, "swimming in place against a wall")
+        stroke(1, 40)
+        harness.equal(week.progress.swim500, 33, "a 40 yard jump (a teleport) is dropped")
+        stroke(2)
+        harness.equal(week.progress.swim500, 39)
+        world.swimming, world.onFoot = false, true
+        stroke(3)
+        harness.equal(week.progress.swim500, 39, "back on land")
+        world.onFoot, world.swimming = false, true
+        world.fire("PLAYER_ENTERING_WORLD")
+        world.x = world.x + 3; world.advance(0.5)
+        harness.equal(week.progress.swim500, 39, "nothing right after a loading screen")
+    end,
+
+    ["tracker: a won NPC duel counts once; a loss, a draw, an abort and a player duel do not"] = function(harness)
+        local addon, world = setup(harness)
+        addon.Duels = { mySides = { a = true } }
+        local week = addon.Challenges.Week("2026-W50")
+        week.tasks[#week.tasks + 1] = "duels10"
+        local function duel(fields)
+            local session = { phase = "ended", npc = fields.npc and { npc = fields.npc } or nil, winner = fields.winner }
+            addon.Events.Fire("DUEL_CHANGED", session)
+            return session
+        end
+        addon.Events.Fire("DUEL_CHANGED", { phase = "fighting", npc = { npc = 500 } })
+        harness.equal(week.progress.duels10, nil, "a running duel")
+        local won = duel({ npc = 500, winner = "a" })
+        addon.Events.Fire("DUEL_CHANGED", won)
+        harness.equal(week.progress.duels10, 1, "one ended session counts once")
+        duel({ npc = 501, winner = "b" }); duel({ npc = 502, winner = "draw" }); duel({ npc = 503 })
+        duel({ winner = "a" })
+        harness.equal(week.progress.duels10, 1, "a loss, a draw, an end without a winner and a player duel count nothing")
+        addon.Duels.mySides = {}
+        duel({ npc = 504, winner = "a" })
+        harness.equal(week.progress.duels10, 1, "a side my input does not play")
+        addon.Duels.mySides = { a = true }
+        world.grouped = true
+        duel({ npc = 505, winner = "a" })
+        harness.equal(week.progress.duels10, 1, "grouped")
+        world.grouped = false
+        duel({ npc = 500, winner = "a" }); duel({ npc = 506, winner = "a" })
+        harness.equal(week.progress.duels10, 2, "the same NPC again does not count, a new one does")
+        harness.equal(week.duelled[506], true)
+    end,
+
+    ["tracker: a fishing loot window counts a fish; corpse loot, a reopened window and a group do not"] = function(harness)
+        local addon, world = setup(harness)
+        local week = addon.Challenges.Week("2026-W50")
+        week.tasks[#week.tasks + 1] = "fish20"
+        world.fire("LOOT_OPENED", false)
+        harness.equal(week.progress.fish20, nil, "corpse, chest or herb loot")
+        world.fishing = true
+        world.fire("LOOT_OPENED", true)
+        harness.equal(week.progress.fish20, 1, "a fishing catch, also with auto loot")
+        world.advance(1); world.fire("LOOT_OPENED", false)
+        harness.equal(week.progress.fish20, 1, "the same catch reopened")
+        world.advance(3); world.grouped = true; world.fire("LOOT_OPENED", false)
+        harness.equal(week.progress.fish20, 1, "grouped")
+        world.grouped = false; world.fire("LOOT_OPENED", false)
+        harness.equal(week.progress.fish20, 2, "the next catch")
     end,
 
     ["tracker: a dialog with an NPC counts once per NPC; players do not count"] = function(harness)
@@ -389,6 +585,29 @@ return {
         world.grouped = false
         world.emote("KISS", "")
         harness.equal(addon.Challenges.Week("2026-W51").progress.kiss15, 2)
+    end,
+
+    ["tracker: a plain /dance on an NPC counts once per NPC, apart from kisses; a name, a player or a group do not"] = function(harness)
+        local addon, world = setup(harness)
+        harness.clock = 1797379200 + 3600
+        local week = addon.Challenges.Week("2026-W51")
+        week.tasks[#week.tasks + 1] = "dance10"
+        world.npc = 7737
+        world.emote("DANCE", ""); world.emote("dance", nil)
+        world.performEmote("DANCE", "")   -- the emote menu: the same NPC still counts once
+        world.emote("KISS", "")
+        world.npc = 8115
+        world.emote("DANCE", "Somebody")
+        world.npc = nil   -- no target, or a player (NpcID is nil for both)
+        world.emote("DANCE", "")
+        harness.equal(week.progress.dance10, 1)
+        harness.equal(week.progress.kiss15, 1, "the kiss counts for the kiss task only")
+        world.npc, world.grouped = 8115, true
+        world.emote("DANCE", "")
+        harness.equal(week.progress.dance10, 1, "grouped")
+        world.grouped = false
+        world.emote("DANCE", "")
+        harness.equal(week.progress.dance10, 2)
     end,
 
     ["tracker: the reward line names the medallions"] = function(harness)

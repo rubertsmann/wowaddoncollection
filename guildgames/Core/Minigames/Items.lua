@@ -41,7 +41,8 @@ Items.CLASS_RANK = { normal = 1, elite = 2, rare = 3, rareelite = 3, worldboss =
 ---@class ItemDefinition
 ---@field id string stable, stored in SavedVariables
 ---@field group string Items.GROUPS id
----@field kind "booster"|"trap"|"charm"|"trinket"|"care"|"heart"|"arenaBuff"|"runner"|"survivor"|"battle"|"spellbook" Items.EFFECTS key
+---@field kind "booster"|"trap"|"charm"|"trinket"|"care"|"heart"|"rest"|"arenaBuff"|"runner"|"survivor"|"battle"|"spellbook"|"bookBox" Items.EFFECTS key
+-- (rest: the innkeeper's rest for the party, anywhere; bookBox: becomes a random spellbook, Items.MYSTERY_WEIGHTS)
 -- (battle: used from a companion duel's Items menu; its duel effect is DuelMoves.ITEMS[id]; a battle item with `wound`
 -- also works outside a duel, on the companion the Abilities view shows; spellbook: teaches its
 -- ability in the Abilities view, generated from DuelAbilities by Items.RegisterBook)
@@ -57,8 +58,9 @@ Items.CLASS_RANK = { normal = 1, elite = 2, rare = 3, rareelite = 3, worldboss =
 ---@field stack? integer most a player can own (default MAXIMUM_STACK)
 ---@field charm? "reward"|"best"|"second"|"lure" charm: what the equipped charm changes
 ---@field value? number charm: its strength (reward/lure factor, best-moment seconds, extra throws)
----@field trinket? "autoSleep" trinket: what the worn trinket does ("autoSleep": a companion whose energy turns critical goes
--- to sleep on its own, AzeCaught.AutoSleep)
+---@field trinket? "autoSleep"|"fastMend"|"heartGuard" trinket: what the worn trinket does ("autoSleep": a companion whose
+-- energy turns critical goes to sleep on its own, AzeCaught.AutoSleep; "fastMend": wounds heal at twice the rate,
+-- Wounds.RegenPerHour; "heartGuard": the first heart a companion would lose to neglect each day is kept)
 ---@field fills? string[] care: the needs it fills to full
 ---@field stat? "atk"|"def"|"spd"|"vit" arenaBuff: the fighter stat it raises
 ---@field factor? number arenaBuff: the stat multiplier
@@ -66,7 +68,7 @@ Items.CLASS_RANK = { normal = 1, elite = 2, rare = 3, rareelite = 3, worldboss =
 ---@field run? "shield"|"start" runner: what it does to the next run
 ---@field ability? string spellbook: the DuelAbilities id it teaches
 ---@field wound? "heal"|"revive" battle: outside a duel it heals a wounded companion or revives a fainted one (the
--- share is the duel's: DuelMoves.HEALING_DRAUGHT_SHARE, DuelMoves.SMELLING_SALTS_SHARE)
+-- share is the duel's: the `share` of its DuelMoves.ITEMS entry)
 ---@field hearts? integer heart: the hearts one use gives the companion
 ---@field daily? integer most that can be bought per day (Wallet.DayOf); rewards (Items.Give) are not counted
 ---@field unlisted? true not in the Shop list (spellbooks: weekly task rewards and the book shop)
@@ -120,6 +122,12 @@ Items.CATALOG = {
     { id = "sleepingBed", group = "trinkets", kind = "trinket", trinket = "autoSleep", stack = 1, price = 700 * COIN,
       icon = "Interface\\Icons\\INV_Misc_Bag_EnchantedRunecloth", name = Text["Sleeping Bed"],
       effect = Text["Worn: a companion whose energy turns critical goes to sleep on its own (no hearts). It never stops a training or a duel."] },
+    { id = "surgeonSatchel", group = "trinkets", kind = "trinket", trinket = "fastMend", stack = 1, price = 700 * COIN,
+      icon = "Interface\\Icons\\INV_Misc_Bag_11", name = Text["Field Surgeon's Satchel"],
+      effect = Text["Worn: your companions' wounds heal twice as fast (50% per hour)."] },
+    { id = "heartLocket", group = "trinkets", kind = "trinket", trinket = "heartGuard", stack = 1, price = 900 * COIN,
+      icon = "Interface\\Icons\\INV_Jewelry_Necklace_01", name = Text["Heart Locket"],
+      effect = Text["Worn: the first heart each companion would lose to neglect each day is kept."] },
     { id = "warPaint", group = "arena", kind = "arenaBuff", stat = "atk", factor = 1.10, fights = 3, price = 63 * COIN,
       icon = "Interface\\Icons\\Ability_Warrior_BattleShout", name = Text["War Paint"],
       effect = Text["Attack +10% for your next 3 arena fights."] },
@@ -129,12 +137,39 @@ Items.CATALOG = {
     { id = "swiftTonic", group = "arena", kind = "arenaBuff", stat = "spd", factor = 1.25, fights = 1, price = 25 * COIN,
       icon = "Interface\\Icons\\INV_Potion_95", name = Text["Swift Tonic"],
       effect = Text["Speed +25% for your next arena fight: it nearly always acts first."] },
+    { id = "campfireKit", group = "care", kind = "rest", price = 100 * COIN,
+      icon = "Interface\\Icons\\Spell_Fire_Fire", name = Text["Campfire Kit"],
+      effect = Text["Rests your party anywhere like at an inn: heals, revives and fills all needs."] },
     { id = "healingDraught", group = "duel", kind = "battle", wound = "heal", price = 20 * COIN,
       icon = "Interface\\Icons\\INV_Potion_54", name = Text["Healing Draught"],
       effect = Text["In a companion duel: heals your active companion by 35% of its health. Uses your turn. Outside a duel: heals the companion shown in the Abilities view by 35%."] },
+    { id = "greaterDraught", group = "duel", kind = "battle", wound = "heal", price = 50 * COIN,
+      icon = "Interface\\Icons\\INV_Potion_53", name = Text["Greater Healing Draught"],
+      effect = Text["In a companion duel: heals your active companion by 65% of its health. Uses your turn. Outside a duel: heals the companion shown in the Abilities view by 65%."] },
     { id = "smellingSalts", group = "duel", kind = "battle", wound = "revive", price = 40 * COIN,
       icon = "Interface\\Icons\\INV_Misc_Dust_02", name = Text["Smelling Salts"],
       effect = Text["In a companion duel: a fainted companion of your team gets up with 25% of its health and waits on the bench. Uses your turn. Outside a duel: a fainted companion shown in the Abilities view gets up with 25%."] },
+    { id = "phoenixFeather", group = "duel", kind = "battle", wound = "revive", price = 90 * COIN,
+      icon = "Interface\\Icons\\Spell_Holy_Resurrection", name = Text["Phoenix Feather"],
+      effect = Text["In a companion duel: a fainted companion of your team gets up with 60% of its health and waits on the bench. Uses your turn. Outside a duel: a fainted companion shown in the Abilities view gets up with 60%."] },
+    { id = "rallyingHorn", group = "duel", kind = "battle", price = 30 * COIN,
+      icon = "Interface\\Icons\\INV_Misc_Horn_01", name = Text["Rallying Horn"],
+      effect = Text["In a companion duel: your active companion's attack rises by 2 stages. Uses your turn."] },
+    { id = "stoneskinFlask", group = "duel", kind = "battle", price = 30 * COIN,
+      icon = "Interface\\Icons\\INV_Potion_67", name = Text["Stoneskin Flask"],
+      effect = Text["In a companion duel: your active companion's defense rises by 2 stages. Uses your turn."] },
+    { id = "caltrops", group = "duel", kind = "battle", price = 25 * COIN,
+      icon = "Interface\\Icons\\INV_Misc_Ammo_Bullet_01", name = Text["Throwing Caltrops"],
+      effect = Text["In a companion duel: hits the opponent for physical damage (power 40) with your companion's attack. Never misses. Uses your turn."] },
+    { id = "purifyingSalts", group = "duel", kind = "battle", price = 25 * COIN,
+      icon = "Interface\\Icons\\Spell_Holy_DispelMagic", name = Text["Purifying Salts"],
+      effect = Text["In a companion duel: removes burn, poison, bleed, decay, silence and taunt from your active companion and undoes its lowered stats. Uses your turn."] },
+    { id = "mirrorShard", group = "duel", kind = "battle", price = 80 * COIN,
+      icon = "Interface\\Icons\\INV_Misc_Gem_Crystal_01", name = Text["Mirror Shard"],
+      effect = Text["In a companion duel: your active companion uses the opponent's last move, with its own strength. Not a move that charges first, not twice in a row. Uses your turn."] },
+    { id = "mysteryTome", group = "spellbooks", kind = "bookBox", price = 200 * COIN,
+      icon = "Interface\\Icons\\INV_Misc_Book_09", name = Text["Mystery Tome"],
+      effect = Text["Use: becomes a random spellbook (75% common, 20% rare, 5% epic)."] },
     { id = "dashShield", group = "games", kind = "runner", run = "shield", price = 3 * COIN,
       icon = "Interface\\Icons\\INV_Shield_06", name = Text["Dash Shield"],
       effect = Text["Your next Companion Dash run survives one hit."] },
@@ -148,6 +183,9 @@ Items.CATALOG = {
 
 -- the highest stake a Survivor Bomb works in: its gain grows with the stake, its price does not
 Items.BOMB_MAXIMUM_STAKE = 250 * COIN
+
+-- a Mystery Tome's rarity roll, in this order (its expected book value stays below its price)
+Items.MYSTERY_WEIGHTS = { { rarity = "common", weight = 75 }, { rarity = "rare", weight = 20 }, { rarity = "epic", weight = 5 } }
 
 -- ids of removed items: never used again
 Items.RETIRED = {}
@@ -369,6 +407,8 @@ function Items.Wear(id)
     if id ~= nil and not (item and item.kind == "trinket" and Items.Count(id) > 0) then return false end
     local caught = addon.AzeCaught.State()
     if caught.trinket == id then return false end
+    -- the recovery so far is counted at the old rate before a satchel goes on or comes off
+    for _, companion in ipairs(addon.AzeCaught.Party()) do addon.Wounds.Settle(companion, caught.activeSeconds) end
     caught.trinket = id
     addon.AzeCaught.Journal("INFORMATION", "item.wear", id and "a trinket was put on" or "the trinket was taken off", { item = id })
     return true
@@ -502,9 +542,10 @@ end
 ---@field survivorRun? SurvivorRun the running Survivor run (the bomb)
 ---@field duel? boolean a companion duel applied the item's action (battle items)
 ---@field teach? { uid: string, slot: integer } spellbook: the companion and the move slot it replaces
----@field busy? boolean spellbook, battle outside a duel: a companion duel or team pick runs (no teaching, no healing)
+---@field busy? boolean spellbook, battle outside a duel, rest: a companion duel or team pick runs (no teaching, no healing)
 ---@field companion? table battle outside a duel: the companion it heals or revives
 ---@field uid? string care: the active companion it is for (default: the shown one)
+---@field random? fun(): number bookBox: the roll in [0, 1) (default math.random)
 
 -- The effect of each kind: returns true (and a result), or nil and why. The item is only removed on success.
 ---@type table<string, fun(item: ItemDefinition, context: ItemUseContext): any, any>
@@ -555,15 +596,30 @@ Items.EFFECTS = {
         if reason then return nil, reason end
         local Wounds, companion = addon.Wounds, context.companion
         local before = Wounds.Pct(companion)
+        local share = addon.DuelMoves.ITEMS[item.id].share
         if item.wound == "heal" then
-            Wounds.Heal(companion, addon.DuelMoves.HEALING_DRAUGHT_SHARE * 100)
+            Wounds.Heal(companion, share * 100)
         else
-            Wounds.Revive(companion, addon.DuelMoves.SMELLING_SALTS_SHARE * 100)
+            Wounds.Revive(companion, share * 100)
         end
         local after = Wounds.Pct(companion)
         addon.AzeCaught.Journal("INFORMATION", "wounds.item", "an item healed a companion",
             { uid = tostring(companion.uid), item = item.id, from = math.floor(before), to = math.floor(after) })
         return true, { before = before, after = after, revived = item.wound == "revive" }
+    end,
+    rest = function(item, context)
+        if context.busy then return nil, "busy" end
+        local party = addon.AzeCaught.Party()
+        if not addon.Innkeeper.NeedsRest(party) then return nil, "rested" end
+        local rested = addon.Innkeeper.RestParty(party)
+        addon.AzeCaught.Journal("INFORMATION", "item.rest", "the party rested with an item", { item = item.id, rested = #rested })
+        return true, { rested = rested }
+    end,
+    bookBox = function(item, context)
+        local book, reason = Items.MysteryBook(context.random or math.random)
+        if not book then return nil, reason end
+        if not Items.Give(book.id, item.id) then return nil, "stack" end
+        return true, { book = book }
     end,
     spellbook = function(item, context)
         local teach = context.teach
@@ -582,6 +638,29 @@ Items.EFFECTS = {
         return true, result
     end,
 }
+
+-- The spellbook a Mystery Tome becomes for roll source `random`: the rarity by Items.MYSTERY_WEIGHTS (a rarity without
+-- a teachable ability falls back to common), then one of its abilities. Nil and "stack" when that book's stack is full
+-- (the tome is kept).
+---@param random fun(): number
+---@return ItemDefinition|nil
+---@return string|nil reason
+function Items.MysteryBook(random)
+    local total = 0
+    for _, entry in ipairs(Items.MYSTERY_WEIGHTS) do total = total + entry.weight end
+    local roll, rarity = random() * total, Items.MYSTERY_WEIGHTS[1].rarity
+    for _, entry in ipairs(Items.MYSTERY_WEIGHTS) do
+        if roll < entry.weight then rarity = entry.rarity break end
+        roll = roll - entry.weight
+    end
+    local list = addon.DuelAbilities.OfRarity(rarity)
+    if #list == 0 then list = addon.DuelAbilities.OfRarity(Items.MYSTERY_WEIGHTS[1].rarity) end
+    local ability = list[math.min(#list, 1 + math.floor(random() * #list))]
+    local book = ability and byID[Items.BookID(ability.id)]
+    if not book then return nil, "unknown" end
+    if Items.Count(book.id) >= (book.stack or Items.MAXIMUM_STACK) then return nil, "stack" end
+    return book
+end
 
 -- Uses one `id`. Returns true and the effect's result, or nil and why: "unknown", "readonly", "none" (not owned), or
 -- the effect's refusal (the item is kept). A charm or trinket is not used up: using it puts it on or takes it off.

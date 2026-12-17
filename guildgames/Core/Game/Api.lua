@@ -148,6 +148,16 @@ local function read(func, ...)
     return NotSecret(value)
 end
 
+-- The health of `unit` in percent (0 to 100), or nil when the client hides it, the function is missing or the maximum
+-- is 0.
+---@param unit string
+---@return number|nil
+function Api.HealthPercent(unit)
+    local health, maximum = read(UnitHealth, unit), read(UnitHealthMax, unit)
+    if type(health) ~= "number" or type(maximum) ~= "number" or maximum <= 0 then return nil end
+    return health / maximum * 100
+end
+
 -- True when another player or group tagged `unit` (its kill is not mine), nil when the client does not say.
 ---@param unit string
 ---@return boolean|nil
@@ -425,6 +435,28 @@ function Api.PlayerFacts(unit, meInCombat)
         facts.inRange = inRange ~= nil and (inRange and true or false) or nil
     end
     return facts
+end
+
+-- Whether group member `name` (canonical "Name-Realm") is in combat: true or false, nil when they are not in my party
+-- or raid or the client hides it.
+---@param name string
+---@return boolean|nil
+function Api.GroupMemberInCombat(name)
+    if type(name) ~= "string" then return nil end
+    local count = tonumber(read(GetNumGroupMembers)) or 0
+    if count <= 0 then return nil end
+    local prefix, last = "party", math.min(count - 1, 4)
+    if read(IsInRaid) then prefix, last = "raid", math.min(count, 40) end
+    for index = 1, last do
+        local unit = prefix .. index
+        local facts = Api.PlayerFacts(unit, true)
+        if facts.name == name then
+            local inCombat = read(UnitAffectingCombat, unit)
+            if inCombat == nil then return nil end
+            return inCombat and true or false
+        end
+    end
+    return nil
 end
 
 -- The player's target frame (the default UI's TargetFrame), or nil when this client has none.
@@ -724,16 +756,21 @@ function Api.DungeonFacts()
         position = x and { x = x, y = y, continent = continent } or nil, map = Api.PlayerMapID(), combat = Api.InCombat() }
 end
 
--- Whether I move on foot: not mounted, on a taxi, in a vehicle, flying, swimming, dead or a ghost. An unreadable state
--- counts as not on foot; a missing function counts as not in that state.
----@return { onFoot: boolean }
+-- Whether I move on foot (not mounted, on a taxi, in a vehicle, flying, swimming, dead or a ghost) or swim (swimming
+-- and none of the others). An unreadable state counts as neither; a missing function counts as not in that state.
+---@return { onFoot: boolean, swimming: boolean }
 function Api.MovementState()
     for _, check in ipairs({ { "IsMounted" }, { "UnitOnTaxi", "player" }, { "UnitInVehicle", "player" }, { "IsFlying" },
-        { "IsSwimming" }, { "UnitIsDeadOrGhost", "player" } }) do
-        if flag(check[1], check[2]) ~= false then return { onFoot = false } end
+        { "UnitIsDeadOrGhost", "player" } }) do
+        if flag(check[1], check[2]) ~= false then return { onFoot = false, swimming = false } end
     end
-    return { onFoot = true }
+    local swimming = flag("IsSwimming")
+    return { onFoot = swimming == false, swimming = swimming == true }
 end
+
+-- Whether the open loot window holds a fishing catch. An unreadable or missing answer is no.
+---@return boolean
+function Api.IsFishingLoot() return flag("IsFishingLoot") == true end
 
 -- An NPC unit for a companion duel ("target", or "npc" in a dialog window): npc id, name, level (a hidden "??" level
 -- counts as mine + 10 and sets `hidden`), classification, its stats, its look and the map I am on. nil for a player,
@@ -813,6 +850,16 @@ function Api.HookEmote(callback)
         hooked[#hooked + 1] = "C_ChatInfo.PerformEmote"
     end
     return hooked
+end
+
+-- Calls `callback` after each JumpOrAscendStart (the jump key; in water it ascends). Returns true when hooked, false
+-- when the function or hooksecurefunc is missing or the hook was refused.
+---@param callback fun()
+---@return boolean
+function Api.HookJump(callback)
+    local hook = rawget(_G, "hooksecurefunc")
+    if type(hook) ~= "function" or type(rawget(_G, "JumpOrAscendStart")) ~= "function" then return false end
+    return (pcall(hook, "JumpOrAscendStart", function() callback() end))
 end
 
 -- The NPC id of a creature or vehicle unit (players, pets and objects: nil).

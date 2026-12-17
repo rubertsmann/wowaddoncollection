@@ -1386,16 +1386,78 @@ local function buildCollectionView(panel)
     buildShelf(panel)
 end
 
+local GUILD_ROWS, GUILD_ROW_HEIGHT = 10, 20   -- the list's rows (Widgets.ROW_HEIGHT high)
+
+-- The Arena's Guild page in page pixels from the top left (300 x 376), with its layer: the page switch above it
+-- (chrome, ArenaView's), the winner line, the list (view) with its slider, first row and empty text (list), the
+-- columns of a list row (row: rank, owner, TLevel icon and number, hearts icon and number; shown for the first row,
+-- every row has the same), the preview name, the model and the eight stat badges (view). Every text box is one line.
+---@return { width: number, height: number, rects: table[], byName: table<string, table> }
+function Panel.GuildLayout()
+    local rects, byName = {}, {}
+    local function add(name, layer, left, top, right, bottom)
+        local rect = { name = name, layer = layer, left = left, top = top, right = right, bottom = bottom }
+        rects[#rects + 1] = rect
+        byName[name] = rect
+    end
+    add("pageSwitch", "chrome", 4, 24, 296, 42)
+    add("winner", "view", 8, 46, 292, 58)
+    local top, bottom = 62, 62 + GUILD_ROWS * GUILD_ROW_HEIGHT
+    add("list", "view", 4, top, 188, bottom)
+    add("listSlider", "list", 176, top, 188, bottom)
+    add("row", "list", 4, top, 172, top + GUILD_ROW_HEIGHT)
+    add("empty", "list", 14, top + 60, 166, top + 74)
+    add("rowRank", "row", 4, top + 3, 18, top + 17)
+    add("rowOwner", "row", 22, top + 3, 92, top + 17)
+    add("rowLevelIcon", "row", 96, top + 4, 108, top + 16)
+    add("rowLevel", "row", 110, top + 3, 130, top + 17)
+    add("rowHeartsIcon", "row", 134, top + 4, 146, top + 16)
+    add("rowHearts", "row", 148, top + 3, 172, top + 17)
+    add("previewName", "view", 192, 62, 296, 76)
+    add("model", "view", 192, 78, 296, 194)
+    for index = 1, #Panel.GUILD_STATS do
+        local column, line = (index - 1) % 4, math.floor((index - 1) / 4)
+        local left, badgeTop = 193 + column * (BADGE_SIZE + BADGE_GAP), 198 + line * (BADGE_SIZE + 4)
+        add("badge" .. index, "view", left, badgeTop, left + BADGE_SIZE, badgeTop + BADGE_SIZE)
+    end
+    return { width = 300, height = 376, rects = rects, byName = byName }
+end
+
+-- Places `region` at `rect` (page pixels) inside `owner`, whose own rect is `ownerRect` (nil: the page).
+---@param region table
+---@param owner table
+---@param rect table
+---@param ownerRect? table
+local function placeGuild(region, owner, rect, ownerRect)
+    region:ClearAllPoints()
+    region:SetPoint("TOPLEFT", owner, "TOPLEFT", rect.left - (ownerRect and ownerRect.left or 0),
+        -(rect.top - (ownerRect and ownerRect.top or 0)))
+    region:SetSize(rect.right - rect.left, rect.bottom - rect.top)
+end
+
 ---@param list table
 ---@return table row
 local function createGuildRow(list)
     local Widgets = addon.UI.Widgets
+    local rects = Panel.GuildLayout().byName
+    local own = rects.row
     local row = CreateFrame("Button", nil, list)
     row.hover = row:CreateTexture(nil, "BACKGROUND"); row.hover:SetAllPoints(); row.hover:SetColorTexture(1, 1, 1, 0.07); row.hover:Hide()
     row.mine = row:CreateTexture(nil, "BACKGROUND", nil, 1); row.mine:SetAllPoints(); row.mine:SetColorTexture(1, 0.8, 0.2, 0.14); row.mine:Hide()
-    row.rank = Widgets.CreateFontString(row, "GameFontHighlightSmall", "RIGHT"); row.rank:SetPoint("LEFT", 0, 0); row.rank:SetWidth(18)
-    row.owner = Widgets.CreateFontString(row, "GameFontHighlightSmall", "LEFT"); row.owner:SetPoint("LEFT", 22, 0); row.owner:SetWidth(76)
-    row.level = Widgets.CreateFontString(row, "GameFontNormalSmall", "RIGHT"); row.level:SetPoint("RIGHT", -2, 0); row.level:SetWidth(88)
+    row.rank = Widgets.CreateFontString(row, "GameFontHighlightSmall", "RIGHT"); placeGuild(row.rank, row, rects.rowRank, own)
+    row.owner = Widgets.CreateFontString(row, "GameFontHighlightSmall", "LEFT"); placeGuild(row.owner, row, rects.rowOwner, own)
+    -- the TLevel (training level: NPC level + rarity + hearts, the ranking value) and the hearts in it: icons with
+    -- numbers, the words are in the row's info panel
+    for _, part in ipairs({ { key = "level", stat = 1, font = "GameFontNormalSmall" }, { key = "hearts", stat = 2, font = "GameFontHighlightSmall" } }) do
+        local icon = row:CreateTexture(nil, "ARTWORK")
+        local rectName = part.key == "level" and "rowLevel" or "rowHearts"
+        placeGuild(icon, row, rects[rectName .. "Icon"], own)
+        local stat = Panel.GUILD_STATS[part.stat]
+        addon.UIHelpers.SetTextureOr(icon, stat.icon, stat.color)
+        if icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+        row[part.key .. "Icon"] = icon
+        row[part.key] = Widgets.CreateFontString(row, part.font, "LEFT"); placeGuild(row[part.key], row, rects[rectName], own)
+    end
     row.selected = row:CreateTexture(nil, "BACKGROUND", nil, 2); row.selected:SetAllPoints(); row.selected:SetColorTexture(0.3, 0.6, 1, 0.22)
     row.selected:Hide()
     -- a click selects the pet; hovering shows its info panel (like the collection's preview)
@@ -1413,26 +1475,31 @@ end
 local function fillGuildRow(row, entry)
     row.mine:SetShown(entry.mine)
     row.selected:SetShown(Panel.state.guildRow ~= nil and Panel.state.guildRow.nameRaw == entry.nameRaw)
-    row.rank:SetText(tostring(entry.rank))
+    local FitText, CompactCount = addon.UI.Widgets.FitText, addon.Model.CompactCount
+    FitText(row.rank, tostring(entry.rank), 0.8)
     local owner = entry.nameRaw:match("^([^%-]+)") or entry.nameRaw
-    row.owner:SetText(addon.Utility.Escape(owner))
-    -- the TLevel (training level: NPC level + rarity + hearts, the ranking value) and the hearts in it
-    row.level:SetText(("|cff999999%s|r %d |cffff4060(%+d)|r"):format(Text["TLevel"], entry.level, entry.hearts))
+    FitText(row.owner, addon.Utility.Escape(owner), 0.8)
+    FitText(row.level, CompactCount(entry.level), 0.8)
+    FitText(row.hearts, "|cffff4060" .. CompactCount(entry.hearts) .. "|r", 0.8)
 end
 
 ---@param panel table
 local function buildGuildView(panel)
     local Widgets = addon.UI.Widgets
+    local rects = Panel.GuildLayout().byName
     widgets.guildWinner = Widgets.CreateFontString(panel, "GameFontNormalSmall", "LEFT")
-    widgets.guildWinner:SetPoint("TOPLEFT", 8, -46); widgets.guildWinner:SetWidth(180)
-    widgets.guildList = Widgets.CreateScrollList(panel, 190, Widgets.ROW_HEIGHT * 10, createGuildRow, fillGuildRow)
-    widgets.guildList:SetPoint("TOPLEFT", 4, -62)
+    placeGuild(widgets.guildWinner, panel, rects.winner)
+    local list = rects.list
+    widgets.guildList = Widgets.CreateScrollList(panel, list.right - list.left, list.bottom - list.top, createGuildRow, fillGuildRow)
+    widgets.guildList:SetPoint("TOPLEFT", list.left, -list.top)
     widgets.guildEmpty = Widgets.CreateFontString(panel, "GameFontDisable", "CENTER")
-    widgets.guildEmpty:SetPoint("TOP", widgets.guildList, "TOP", -10, -60); widgets.guildEmpty:SetWidth(170)
-    widgets.guildEmpty:SetText(Text["No guild member has a companion yet."])
-    widgets.guildView = addon.ModelView.New(panel, { preset = "portrait", width = 104, height = 116, area = "guild" })
+    placeGuild(widgets.guildEmpty, panel, rects.empty)
+    Widgets.FitText(widgets.guildEmpty, Text["No guild member has a companion yet."], 0.8)
+    local model = rects.model
+    widgets.guildView = addon.ModelView.New(panel, { preset = "portrait", width = model.right - model.left,
+        height = model.bottom - model.top, area = "guild" })
     local preview = widgets.guildView.frame
-    preview:SetPoint("TOPRIGHT", -2, -78)
+    preview:ClearAllPoints(); preview:SetPoint("TOPLEFT", panel, "TOPLEFT", model.left, -model.top)
     widgets.guildModel = preview
     -- hovering the model shows the same info panel as the collection's preview
     preview:HookScript("OnEnter", function(self)
@@ -1442,8 +1509,8 @@ local function buildGuildView(panel)
     -- the selected pet's name above the model, its stats as icon badges with numbers below (like the collection's caught
     -- view)
     widgets.guildPreviewName = Widgets.CreateFontString(panel, "GameFontNormal", "CENTER")
-    widgets.guildPreviewName:SetPoint("BOTTOM", preview, "TOP", 0, 3); widgets.guildPreviewName:SetWidth(108)
-    widgets.guildBadges = Panel.BuildStatBadges(panel, preview)
+    placeGuild(widgets.guildPreviewName, panel, rects.previewName)
+    widgets.guildBadges = Panel.BuildStatBadges(panel, rects)
 end
 
 ------------------------------------------------------------------ guild pet stats as badges
@@ -1464,19 +1531,17 @@ local GUILD_STATS = {
 }
 Panel.GUILD_STATS = GUILD_STATS
 
--- Eight icon badges (two rows of four) under the guild preview: level, hearts, arena wins/losses, the four needs.
+-- Eight icon badges (two rows of four) under the guild preview, at the layout's badge rects: level, hearts, arena
+-- wins/losses, the four needs.
 ---@param panel table
----@param preview table
+---@param rects table<string, table> Panel.GuildLayout().byName
 ---@return table[] badges by order, also by key
-function Panel.BuildStatBadges(panel, preview)
+function Panel.BuildStatBadges(panel, rects)
     local Widgets = addon.UI.Widgets
     local badges = {}
-    local total = 4 * BADGE_SIZE + 3 * BADGE_GAP
     for index, stat in ipairs(GUILD_STATS) do
-        local column, line = (index - 1) % 4, math.floor((index - 1) / 4)
         local badge = CreateFrame("Frame", nil, panel)
-        badge:SetSize(BADGE_SIZE, BADGE_SIZE)
-        badge:SetPoint("TOPLEFT", preview, "BOTTOM", -total / 2 + column * (BADGE_SIZE + BADGE_GAP), -4 - line * (BADGE_SIZE + 4))
+        placeGuild(badge, panel, rects["badge" .. index])
         badge.key, badge.stat = stat.key, stat
         badge.frame = badge:CreateTexture(nil, "BACKGROUND"); badge.frame:SetPoint("TOPLEFT", -1, 1); badge.frame:SetPoint("BOTTOMRIGHT", 1, -1)
         badge.icon = badge:CreateTexture(nil, "ARTWORK"); badge.icon:SetAllPoints()
@@ -2012,7 +2077,8 @@ function Panel.RefreshGuild()
         widgets.guildList:SetData(rows)
         widgets.guildEmpty:SetShown(#rows == 0)
         local winner = addon.Model.CompanionWinner(addon.Games.StoredRecords(), addon.Games.PreviousPeriodKey(now), me())
-        widgets.guildWinner:SetText(winner and Format(Text["Last week's best: {name} (TLevel {level})"], { name = winner.name, level = winner.peak }) or "")
+        addon.UI.Widgets.FitText(widgets.guildWinner, winner and Format(Text["Last week's best: {name} (TLevel {level})"],
+            { name = winner.name, level = winner.peak }) or "", 0.8)
         Panel.RefreshGuildPreview()
     end
 end

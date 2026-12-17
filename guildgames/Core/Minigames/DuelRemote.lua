@@ -18,7 +18,9 @@ DuelRemote.MAXIMUM_MOVES = 4
 DuelRemote.MAXIMUM_TEAM_BYTES = 2048   -- a 6-fighter team message, encoded
 DuelRemote.ACTIONS = { move = true, switch = true, item = true }
 DuelRemote.ENDS = { forfeit = true, timeout = true, left = true, desync = true, abort = true, combat = true }
-DuelRemote.KINDS = { inv = true, acc = true, dec = true, cnt = true, team = true, act = true, rep = true, ["end"] = true }
+DuelRemote.KINDS = { inv = true, acc = true, dec = true, cnt = true, team = true, act = true, rep = true, ["end"] = true,
+    pz = true, rs = true }
+DuelRemote.STATE_REPEAT = 10   -- seconds between the repeats of my pause state while the duel is paused
 
 local ID_PATTERN = "^[a-z][%w]*$"
 local MAXIMUM_ID_BYTES = 24
@@ -86,6 +88,15 @@ function DuelRemote.Parse(message, myName)
     if kind == "inv" then
         clean.ver = addon.Utility.CleanString(message.ver, DuelRemote.MAXIMUM_VERSION_BYTES)
         if not clean.ver then return nil, "ver" end
+        if message.pz ~= nil then
+            if message.pz ~= 0 and message.pz ~= 1 then return nil, "pz" end
+            clean.pz = message.pz
+        end
+    elseif kind == "pz" or kind == "rs" then
+        if message.o ~= nil then
+            if message.o ~= 0 and message.o ~= 1 then return nil, "o" end
+            clean.o = message.o
+        end
     elseif kind == "dec" then
         if not addon.DuelSession.DECLINES[message.why] then return nil, "why" end
         clean.why = message.why
@@ -173,7 +184,9 @@ function DuelRemote.Controller(endpoint, opponent, side)
     local controller = { kind = "remote", remote = true, endpoint = endpoint, opponent = opponent, side = side, applied = {} }
     -- the remote player is asked through its own client: only the invite itself is a message
     function controller:Prompt(session, _, need)
-        if need == "accept" then self.endpoint:Send(session, self.opponent, { k = "inv", ver = self.endpoint.environment.version }) end
+        if need == "accept" then
+            self.endpoint:Send(session, self.opponent, { k = "inv", ver = self.endpoint.environment.version, pz = session.pause and 1 or nil })
+        end
     end
     function controller:Observe(session, side, action)
         if side == self.side then return end
@@ -203,6 +216,13 @@ function DuelRemote.Controller(endpoint, opponent, side)
             if clean.bad then self:Desync(session, "team") return "ok" end
             local ok, reason = session:Submit(self.side, { k = "team", f = clean.f }, self)
             if not ok then self:Desync(session, "team " .. tostring(reason)) end
+            return "ok"
+        elseif kind == "pz" or kind == "rs" then
+            local now = self.endpoint.environment.now()
+            if kind == "pz" then session:Pause(self.side, now) else session:Resume(self.side, now) end
+            -- the opponent's view of my pause is wrong (a lost message): tell my state again at once
+            local mine = session.paused[other(self.side)] and 1 or 0
+            if (clean.o or 0) ~= mine and session.phase ~= "ended" then self.endpoint:SendState(session) end
             return "ok"
         elseif kind == "end" then
             if clean.why == "forfeit" and session.phase == "fighting" then
@@ -248,6 +268,7 @@ end
 ---@field start fun(options: table): DuelSessionObject|nil, string|nil starts a session (Duels.Start)
 ---@field localSeat fun(side: "a"|"b", opponent: string): DuelController|nil my seat for an incoming invite (nil: decline)
 ---@field isOnline? fun(name: string): boolean|nil false = the roster shows the member offline or gone
+---@field pauseOnCombat? fun(): boolean my option: combat pauses the duels I invite to (else it ends them)
 ---@field log? table addon.Log
 
 ---@param environment DuelEndpointEnvironment
@@ -279,8 +300,9 @@ function DuelRemote.Endpoint(environment)
         if target == canonical(myName) then return nil, "self" end
         if environment.busy() then return nil, "busy" end
         local id = canonical(myName) .. "#" .. math.floor(environment.now())
+        local pause = environment.pauseOnCombat and environment.pauseOnCombat() or false
         return environment.start({ id = id, seats = { a = seat, b = DuelRemote.Controller(self, target, "b") },
-            mySides = { a = true } })
+            mySides = { a = true }, pause = pause })
     end
 
     ---@param clean table
@@ -308,7 +330,7 @@ function DuelRemote.Endpoint(environment)
         local seat = environment.localSeat("b", sender)
         if not seat then self:Send(clean, sender, { k = "dec", why = "declined" }) return "ok", "no seat" end
         local session, reason = environment.start({ id = clean.id, seats = { a = DuelRemote.Controller(self, sender, "a"), b = seat },
-            mySides = { b = true } })
+            mySides = { b = true }, pause = clean.pz == 1 })
         if not session then self:Send(clean, sender, { k = "dec", why = "busy" }) return "ok", reason end
         self:Log("duel.invited", "a duel invite came in", { id = clean.id })
         return "ok"
@@ -335,11 +357,28 @@ function DuelRemote.Endpoint(environment)
         return remote:Receive(current, clean)
     end
 
-    -- Voids the duel when the roster shows the opponent offline or gone.
+    -- Tells the opponent whether my player is in combat ("pz") or not ("rs"), with `o` = 1 when I hold the opponent's
+    -- side paused (so a side that missed a message corrects itself).
+    ---@param session DuelSessionObject
+    function endpoint:SendState(session)
+        local remote = DuelRemote.RemoteSeat(session)
+        if not remote or session.phase == "ended" or not session.pause then return end
+        local mySide = other(remote.side)
+        self:Send(session, remote.opponent, { k = session.paused[mySide] and "pz" or "rs", o = session.paused[remote.side] and 1 or 0 })
+        self.stateSentAt = environment.now()
+    end
+
+    -- While the duel is paused: repeats my pause state every STATE_REPEAT seconds. Voids the duel when the roster shows
+    -- the opponent offline or gone.
     function endpoint:Tick()
         local current = environment.current()
         local remote = DuelRemote.RemoteSeat(current)
-        if not remote or current.phase == "ended" or not environment.isOnline then return end
+        if not remote or current.phase == "ended" then return end
+        local door = remote.endpoint   -- the endpoint of the duel's seat (the dev loop holds its own)
+        if current:IsPaused() and environment.now() - (door.stateSentAt or 0) >= DuelRemote.STATE_REPEAT then
+            door:SendState(current)
+        end
+        if not environment.isOnline then return end
         if environment.isOnline(remote.opponent) == false then
             current:Submit(remote.side, { k = "end", why = "left" }, remote)
             self:Log("duel.left", "the duel opponent went offline", { id = current.id })

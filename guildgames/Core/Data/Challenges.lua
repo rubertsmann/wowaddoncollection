@@ -9,6 +9,9 @@ local addonName, addon = ...
 -- Pools are append-only: a new entry goes at the end, an old one is retired with `retired = true` (skipped by the
 -- rotation), never reordered or deleted, so every client on any version picks the same set for a week. A client freezes
 -- the week's set the first time it sees the week (State().weeks), so an update mid-week does not change its tasks.
+-- A WEEKLY or ACTIVE entry may carry a start time `from` (a Monday 00:00 UTC): it is in the rotation only for weeks that
+-- start at or after it, so the weeks before keep their sets. An entry merged before its release Monday carries
+-- UNSCHEDULED and changes no week until it gets a real date.
 -- Special tasks (SPECIAL) are outside the rotation: each joins the current week's tasks from its start time on.
 ---@class ChallengesModule
 local Challenges = {}
@@ -23,7 +26,10 @@ Challenges.START_WEEK = "2026-W50"   -- the rotation's first week (position 0)
 Challenges.START_DAYS = 20794        -- its Monday, days since 1970-01-01
 Challenges.MAXIMUM_WEEKS = 3         -- weeks kept (current and two before, like Boards.MAXIMUM_WEEKS)
 Challenges.MAXIMUM_TASKS = 16        -- task ids per week in a record section
-Challenges.MAXIMUM_TALKED = 500      -- distinct NPCs remembered per week (talked to, and kissed)
+Challenges.MAXIMUM_TALKED = 500      -- distinct NPCs remembered per week (talked to, and each emote set)
+Challenges.MAXIMUM_ZONES = 200       -- maps with yards on foot remembered per week
+Challenges.ZONE_YARDS = 100          -- yards on foot in one map for it to count as a zone walked in
+Challenges.MAXIMUM_MAP_ID = 100000   -- highest valid uiMapID in the saved zone yards
 Challenges.CHAIN_WINDOW = 1.0        -- seconds between two kills of one chain (multikill)
 Challenges.FOOT_SAMPLE = 0.5         -- seconds between two position samples
 Challenges.FOOT_JUMP_CAP = 15        -- yards per sample; more is a teleport, portal or knockback and is dropped
@@ -31,9 +37,17 @@ Challenges.FOOT_STILL = 0.1          -- yards per sample below which the player 
 Challenges.STRETCH_IDLE = 3          -- seconds standing still that end a stretch on foot
 Challenges.COUNTDOWN = 3             -- seconds of "3, 2, 1" before an active run starts
 Challenges.PUBLISH_GAP = 30          -- seconds between two record writes while progress changes
+Challenges.HOP_YARDS = 3             -- yards on foot after the last counted jump before the next jump counts
+Challenges.FISH_GAP = 3             -- seconds after a counted fishing catch in which another loot window does not count
+Challenges.UNSCHEDULED = 4102704000  -- 2100-01-04 00:00 UTC, a Monday: the start of a pool entry with no release date yet
 
 ---@type table<string, true> metrics a pool entry may use
-Challenges.METRICS = { kills = true, multikill = true, npcTalk = true, footDistance = true, circle = true, kiss = true }
+Challenges.METRICS = { kills = true, multikill = true, npcTalk = true, footDistance = true, circle = true, kiss = true,
+    dance = true, zones = true, swimDistance = true, duelWins = true, fish = true, streak = true, jumps = true }
+
+-- NPC-set metrics (emotes, duel wins): each counts every NPC once a week and keeps its NPC ids in this week field (and
+-- `<field>Count`).
+Challenges.NPC_SETS = { kiss = "kissed", dance = "danced", duelWins = "duelled" }
 
 -- Creature family names (lower case) per filter. UnitCreatureFamily returns the client's localized name, so each list
 -- holds enUS and deDE. This client knows families only for tameable beasts: wasps, silithids and ravagers have none.
@@ -43,17 +57,18 @@ Challenges.FAMILIES = {
 
 ---@class ChallengeEntry
 ---@field id string
----@field metric "kills"|"multikill"|"npcTalk"|"footDistance"|"circle"|"kiss"
+---@field metric "kills"|"multikill"|"npcTalk"|"footDistance"|"circle"|"kiss"|"dance"|"zones"|"swimDistance"|"duelWins"|"fish"|"streak"|"jumps"
 ---@field kind "goal"|"best"|"run"
 ---@field target? integer goal tasks: the count that pays `reward` and the threshold to be ranked
 ---@field maximum integer highest valid value
 ---@field reward? integer base units, goal tasks, paid when the target is reached
 ---@field book? "common"|"rare"|"epic" goal tasks: a spellbook of this rarity is paid with `reward` (Challenges.BookFor)
 ---@field items? { id: string, count: integer } goal tasks: items paid with `reward` (Items.Give; `reward` may then be 0)
----@field from? integer special tasks: server time from which the task joins the current week
+---@field from? integer special tasks: server time from which the task joins the current week; weekly and active
+--- entries: the first week (its Monday 00:00 UTC) the entry is in the rotation
 ---@field rewards integer[] base units for places 1-3 after the week (goal tasks: among those at the target)
 ---@field duration? integer seconds, runs
----@field filter? { family?: string, types?: integer[], classes?: table<string, true> }
+---@field filter? { family?: string, types?: integer[], classes?: table<string, true>, levelAbove?: integer, level?: integer, lowHealth?: number }
 ---@field stretch? true footDistance: the longest stretch instead of the total
 ---@field name string display text
 ---@field description string display text
@@ -61,7 +76,7 @@ Challenges.FAMILIES = {
 
 local BEST_REWARDS = { 90 * COIN, 60 * COIN, 40 * COIN }
 local RUN_REWARDS = { 225 * COIN, 150 * COIN, 90 * COIN }
-local KILLS_MAXIMUM, TALK_MAXIMUM, FOOT_MAXIMUM = 10000, 500, 1000000
+local KILLS_MAXIMUM, TALK_MAXIMUM, FOOT_MAXIMUM, FISH_MAXIMUM = 10000, 500, 1000000, 2000
 local ELITES = { elite = true, rareelite = true, rare = true }
 local RARES = { rare = true, rareelite = true }
 
@@ -103,6 +118,35 @@ Challenges.WEEKLY = {
         name = Text["Walk 5000 yards on foot"], description = Text["On foot outdoors: not mounted, flying, swimming or on a taxi."] },
     { id = "circle", metric = "circle", kind = "best", maximum = addon.Circle.MAXIMUM, rewards = BEST_REWARDS,
         name = Text["Perfect circle"], description = Text["Mark a spot, walk out and walk a circle around it on foot: the roundest wins."] },
+    { id = "dance10", metric = "dance", kind = "goal", target = 10, maximum = TALK_MAXIMUM, reward = 30 * COIN, book = "common",
+        rewards = BEST_REWARDS, from = Challenges.UNSCHEDULED,
+        name = Text["Dance with 10 NPCs"], description = Text["Target a different NPC and type /dance."] },
+    { id = "biggame15", metric = "kills", kind = "goal", target = 15, maximum = KILLS_MAXIMUM, reward = 50 * COIN,
+        rewards = BEST_REWARDS, filter = { types = { 2, 4, 5 } }, from = Challenges.UNSCHEDULED,
+        name = Text["Big game: kill 15"], description = Text["Dragonkin, giants and elementals that fought you."] },
+    { id = "upkill5", metric = "kills", kind = "goal", target = 5, maximum = KILLS_MAXIMUM, reward = 60 * COIN, book = "epic",
+        rewards = BEST_REWARDS, filter = { levelAbove = 3 }, from = Challenges.UNSCHEDULED,
+        name = Text["Giant slayer: 5 kills"], description = Text["Enemies at least 3 levels above you that fought you. A skull (??) counts."] },
+    { id = "zones6", metric = "zones", kind = "goal", target = 6, maximum = Challenges.MAXIMUM_ZONES, reward = 40 * COIN, book = "rare",
+        rewards = BEST_REWARDS, from = Challenges.UNSCHEDULED,
+        name = Text["Tourist: walk in 6 zones"], description = Text["Walk 100 yards on foot in each zone. Flying and taxis do not count."] },
+    { id = "swim500", metric = "swimDistance", kind = "goal", target = 500, maximum = FOOT_MAXIMUM, reward = 30 * COIN,
+        rewards = BEST_REWARDS, from = Challenges.UNSCHEDULED,
+        name = Text["Swim 500 yards"], description = Text["Yards swimming: not mounted, not dead."] },
+    { id = "duels10", metric = "duelWins", kind = "goal", target = 10, maximum = TALK_MAXIMUM, reward = 40 * COIN, book = "common",
+        rewards = BEST_REWARDS, from = Challenges.UNSCHEDULED,
+        name = Text["Beat 10 NPCs in duels"], description = Text["Win a companion duel against a different NPC."] },
+    { id = "lvl1kill20", metric = "kills", kind = "goal", target = 20, maximum = KILLS_MAXIMUM, reward = 30 * COIN,
+        rewards = BEST_REWARDS, filter = { level = 1 }, from = Challenges.UNSCHEDULED,
+        name = Text["Kill 20 level 1 enemies"], description = Text["Back to the cradle: level 1 enemies that fought you."] },
+    { id = "fish20", metric = "fish", kind = "goal", target = 20, maximum = FISH_MAXIMUM, reward = 40 * COIN,
+        rewards = BEST_REWARDS, from = Challenges.UNSCHEDULED,
+        name = Text["Catch 20 fish"], description = Text["Each fishing catch you loot."] },
+    { id = "closecall5", metric = "kills", kind = "goal", target = 5, maximum = KILLS_MAXIMUM, reward = 50 * COIN, book = "rare",
+        rewards = BEST_REWARDS, filter = { lowHealth = 25 }, from = Challenges.UNSCHEDULED,
+        name = Text["Close call: 5 kills"], description = Text["Kill an enemy that fought you while your health is below 25%."] },
+    { id = "untouch", metric = "streak", kind = "best", maximum = KILLS_MAXIMUM, rewards = BEST_REWARDS, from = Challenges.UNSCHEDULED,
+        name = Text["Longest kill streak"], description = Text["Kills in a row without dying. Joining a group ends the streak."] },
 }
 
 ---@type ChallengeEntry[] active pool, in rotation order (append only)
@@ -115,6 +159,8 @@ Challenges.ACTIVE = {
         name = Text["Footrace"], description = Text["Walk as far as you can on foot in 5 minutes."] },
     { id = "rush_multi", metric = "multikill", kind = "run", duration = 300, maximum = 1000, rewards = RUN_REWARDS,
         name = Text["Multikill rush"], description = Text["Your highest multikill in 5 minutes: kills less than a second apart in a row."] },
+    { id = "rush_hop", metric = "jumps", kind = "run", duration = 300, maximum = 1000, rewards = RUN_REWARDS, from = Challenges.UNSCHEDULED,
+        name = Text["Bunny hop"], description = Text["Jump as often as you can in 5 minutes, moving at least 3 yards between jumps."] },
 }
 
 -- 2026-12-16 00:00 UTC
@@ -162,11 +208,15 @@ function Challenges.WeekIndex(weekKey)
     return (monday - Challenges.START_DAYS) / 7
 end
 
+-- The entries of `pool` in the rotation of the week that starts at `weekStart` (server time).
 ---@param pool ChallengeEntry[]
+---@param weekStart integer
 ---@return ChallengeEntry[]
-local function live(pool)
+local function live(pool, weekStart)
     local entries = {}
-    for _, entry in ipairs(pool) do if not entry.retired then entries[#entries + 1] = entry end end
+    for _, entry in ipairs(pool) do
+        if not entry.retired and (entry.from == nil or entry.from <= weekStart) then entries[#entries + 1] = entry end
+    end
     return entries
 end
 
@@ -176,7 +226,8 @@ end
 function Challenges.WeekSet(weekKey)
     local index = Challenges.WeekIndex(weekKey)
     if not index then return nil end
-    local weekly, active = live(Challenges.WEEKLY), live(Challenges.ACTIVE)
+    local weekStart = (Challenges.START_DAYS + 7 * index) * SECONDS_PER_DAY
+    local weekly, active = live(Challenges.WEEKLY, weekStart), live(Challenges.ACTIVE, weekStart)
     if #weekly == 0 or #active == 0 then return nil end
     local tasks = {}
     local start = (index * Challenges.WEEKLY_COUNT) % #weekly
@@ -197,6 +248,11 @@ end
 ---@field talkedCount integer
 ---@field kissed table<integer, true> NPC ids kissed this week
 ---@field kissedCount integer
+---@field danced table<integer, true> NPC ids danced with this week
+---@field dancedCount integer
+---@field duelled table<integer, true> NPC ids beaten in a companion duel this week
+---@field duelledCount integer
+---@field zoneYards table<integer, number> yards on foot per uiMapID this week (capped at ZONE_YARDS)
 ---@field run? ChallengeRun my active run of this week (one per week)
 
 ---@class ChallengeRun
@@ -268,14 +324,16 @@ function Challenges.Week(weekKey, now)
     if not week then
         local set = Challenges.WeekSet(weekKey)
         if not set then return nil end
-        week = { tasks = set.tasks, active = set.active, progress = {}, done = {}, talked = {}, talkedCount = 0,
-            kissed = {}, kissedCount = 0 }
+        week = { tasks = set.tasks, active = set.active, progress = {}, done = {}, talked = {}, talkedCount = 0 }
         state.weeks[weekKey] = week
         pruneWeeks(state.weeks, currentWeekKey())
         week = state.weeks[weekKey]
         if not week then return nil end
     end
-    if type(week.kissed) ~= "table" then week.kissed, week.kissedCount = {}, 0 end
+    for _, field in pairs(Challenges.NPC_SETS) do
+        if type(week[field]) ~= "table" then week[field], week[field .. "Count"] = {}, 0 end
+    end
+    if type(week.zoneYards) ~= "table" then week.zoneYards = {} end
     joinSpecials(week, weekKey, now)
     return week
 end
@@ -293,6 +351,20 @@ local function cleanTalked(raw)
         end
     end
     return clean, count
+end
+
+-- A clean copy of the yards on foot per map: integer map ids, 0 to ZONE_YARDS yards, at most MAXIMUM_ZONES maps.
+---@param raw any
+---@return table<integer, number>
+local function cleanZoneYards(raw)
+    local clean, count = {}, 0
+    for mapID, yards in pairs(type(raw) == "table" and raw or {}) do
+        if addon.Utility.SafeInteger(mapID, 1, Challenges.MAXIMUM_MAP_ID) and type(yards) == "number" and yards >= 0
+            and yards <= Challenges.ZONE_YARDS and count < Challenges.MAXIMUM_ZONES then
+            clean[mapID], count = yards, count + 1
+        end
+    end
+    return clean
 end
 
 ---@param raw any
@@ -334,7 +406,9 @@ local function cleanWeek(raw, weekKey)
         if flag == true and entry and entry.kind == "goal" then week.done[id] = true end
     end
     week.talked, week.talkedCount = cleanTalked(raw.talked)
-    week.kissed, week.kissedCount = cleanTalked(raw.kissed)
+    for _, field in pairs(Challenges.NPC_SETS) do week[field], week[field .. "Count"] = cleanTalked(raw[field]) end
+    week.zoneYards = cleanZoneYards(raw.zoneYards)
+    week.streakNow = addon.Utility.SafeInteger(raw.streakNow, 0, KILLS_MAXIMUM)
     week.run = cleanRun(raw.run, weekKey)
     return week
 end
@@ -377,11 +451,15 @@ end
 ------------------------------------------------------------------ counting
 
 -- Transient counting state per scope (a week key, or "run"): kill chain, stretch on foot, the fraction of a yard not
--- counted yet. GetTime-based, so it is not saved: a chain or stretch restarts after a /reload.
-Challenges.session = { chains = {}, stretches = {}, carry = {} }
+-- counted yet (on foot and swimming apart), the clock of the last counted fishing catch, the yards on foot since the
+-- last counted jump. GetTime-based or sample-based, so it is not saved: a chain or stretch restarts after a /reload.
+Challenges.session = { chains = {}, stretches = {}, carry = {}, lastFish = {}, sinceJump = {} }
 
--- true when a kill with `details` ({ type, family, cls } of the NPC) counts for `entry`. An unknown detail never
--- matches a filter that needs it.
+-- true when a kill with `details` ({ type, family, cls, level, hidden, myLevel, healthPct }: the NPC's details, its
+-- level and whether it showed "??" when it fought me, my level and my health percent at the kill) counts for `entry`.
+-- An unknown detail never matches a filter that needs it; `levelAbove` counts an enemy that many levels above me or
+-- more, and any "??" enemy; `level` counts an enemy of exactly that level, never a "??" one; `lowHealth` counts a kill
+-- while my health is below that percent and I am alive.
 ---@param entry ChallengeEntry
 ---@param details table
 ---@return boolean
@@ -399,6 +477,15 @@ function Challenges.Matches(entry, details)
         if not found then return false end
     end
     if filter.classes and not filter.classes[details.cls] then return false end
+    if filter.levelAbove and details.hidden ~= true then
+        local level, myLevel = details.level, details.myLevel
+        if type(level) ~= "number" or type(myLevel) ~= "number" or level - myLevel < filter.levelAbove then return false end
+    end
+    if filter.level and (details.hidden == true or details.level ~= filter.level) then return false end
+    if filter.lowHealth then
+        local health = details.healthPct
+        if type(health) ~= "number" or health <= 0 or health >= filter.lowHealth then return false end
+    end
     return true
 end
 
@@ -433,8 +520,9 @@ function Challenges.FootStep(foot, sample)
     return yards, false
 end
 
--- What one event changes in one scope: the kill chain length, whether the NPC is new, the whole yards and the stretch,
--- a circle attempt's value.
+-- What one event changes in one scope: the kill chain length, the kill streak (weeks only, saved as `streakNow`), whether
+-- the NPC is new, the whole yards and the stretch, a circle attempt's value, whether a map just reached ZONE_YARDS on
+-- foot (weeks only: a run holds no zone yards).
 ---@param scopeKey string
 ---@param holder { talked: table<integer, true>, talkedCount: integer }
 ---@param metric string
@@ -451,15 +539,21 @@ local function scopeStep(scopeKey, holder, metric, amount, details, clock)
         else chain = { count = 1 }; session.chains[scopeKey] = chain end
         chain.last = clock
         step.chain = chain.count
+        if scopeKey ~= "run" then
+            holder.streakNow = math.min(KILLS_MAXIMUM, (holder.streakNow or 0) + 1)
+            step.streak = holder.streakNow
+        end
     elseif metric == "npcTalk" then
         local npcID = addon.Utility.SafeInteger(details.npc, 1, addon.AzeCaught.MAXIMUM_ID)
         if npcID and not holder.talked[npcID] and holder.talkedCount < Challenges.MAXIMUM_TALKED then
             holder.talked[npcID], holder.talkedCount, step.newNpc = true, holder.talkedCount + 1, true
         end
-    elseif metric == "kiss" then
+    elseif Challenges.NPC_SETS[metric] then
+        local field = Challenges.NPC_SETS[metric]
+        local set, count = holder[field], holder[field .. "Count"]
         local npcID = addon.Utility.SafeInteger(details.npc, 1, addon.AzeCaught.MAXIMUM_ID)
-        if npcID and type(holder.kissed) == "table" and not holder.kissed[npcID] and holder.kissedCount < Challenges.MAXIMUM_TALKED then
-            holder.kissed[npcID], holder.kissedCount, step.newKiss = true, holder.kissedCount + 1, true
+        if npcID and type(set) == "table" and not set[npcID] and count < Challenges.MAXIMUM_TALKED then
+            set[npcID], holder[field .. "Count"], step.newInSet = true, count + 1, metric
         end
     elseif metric == "footDistance" then
         local stretch = details.broken and 0 or (session.stretches[scopeKey] or 0) + amount
@@ -468,8 +562,38 @@ local function scopeStep(scopeKey, holder, metric, amount, details, clock)
         step.yards = math.floor(carry)
         session.carry[scopeKey] = carry - step.yards
         step.stretch = math.floor(stretch)
+        session.sinceJump[scopeKey] = (session.sinceJump[scopeKey] or 0) + amount
+    elseif metric == "jumps" then
+        if details.onFoot == true and (session.sinceJump[scopeKey] or 0) >= Challenges.HOP_YARDS then
+            session.sinceJump[scopeKey], step.hop = 0, true
+        end
+    elseif metric == "swimDistance" then
+        local carryKey = scopeKey .. ":swim"
+        local carry = (session.carry[carryKey] or 0) + amount
+        step.swimYards = math.floor(carry)
+        session.carry[carryKey] = carry - step.swimYards
+    elseif metric == "fish" then
+        local last = session.lastFish[scopeKey]
+        if not last or clock - last >= Challenges.FISH_GAP then
+            session.lastFish[scopeKey], step.fish = clock, true
+        end
     elseif metric == "circle" then
         step.circle = math.floor(amount)
+    elseif metric == "zones" then
+        local yardsByMap = holder.zoneYards
+        local mapID = addon.Utility.SafeInteger(details.zone, 1, Challenges.MAXIMUM_MAP_ID)
+        if mapID and type(yardsByMap) == "table" and amount > 0 then
+            local old = yardsByMap[mapID]
+            if not old then
+                local count = 0
+                for _ in pairs(yardsByMap) do count = count + 1 end
+                if count >= Challenges.MAXIMUM_ZONES then return step end
+                old = 0
+            end
+            local yards = math.min(Challenges.ZONE_YARDS, old + amount)
+            yardsByMap[mapID] = yards
+            step.newZone = old < Challenges.ZONE_YARDS and yards >= Challenges.ZONE_YARDS
+        end
     end
     return step
 end
@@ -485,13 +609,19 @@ local function nextValue(entry, old, metric, details, step)
     local value
     if entry.metric == "kills" and metric == "kills" and Challenges.Matches(entry, details) then value = old + 1
     elseif entry.metric == "multikill" and step.chain and step.chain > old then value = step.chain
+    elseif entry.metric == "streak" and step.streak and step.streak > old then value = step.streak
     elseif entry.metric == "npcTalk" and step.newNpc then value = old + 1
-    elseif entry.metric == "kiss" and step.newKiss then value = old + 1
+    elseif step.newInSet and entry.metric == step.newInSet then value = old + 1
     elseif entry.metric == "footDistance" and metric == "footDistance" then
         if entry.stretch then value = step.stretch > old and step.stretch or nil
         elseif step.yards > 0 then value = old + step.yards end
     elseif entry.metric == "circle" and metric == "circle" then
         value = step.circle > old and step.circle or nil
+    elseif entry.metric == "zones" and step.newZone then value = old + 1
+    elseif entry.metric == "swimDistance" and metric == "swimDistance" and step.swimYards > 0 then
+        value = old + step.swimYards
+    elseif entry.metric == "fish" and step.fish then value = old + 1
+    elseif entry.metric == "jumps" and step.hop then value = old + 1
     end
     if not value then return nil end
     return math.min(value, entry.maximum)
@@ -537,12 +667,14 @@ end
 ---@field value integer
 ---@field items? integer completed item task: how many of its items were given
 
--- One tracked event: `metric` "kills" (details { type, family, cls }), "npcTalk" or "kiss" (details { npc }), "footDistance"
--- (amount = yards, details { broken }) or "circle" (amount = a finished attempt's value, kept when it beats the best). Counts for the current week's tasks and, while a run is on, for the run.
+-- One tracked event: `metric` "kills" (details { type, family, cls, level, hidden, myLevel }), "npcTalk", "kiss",
+-- "dance" or "duelWins" (details { npc }), "footDistance" (amount = yards, details { broken }), "swimDistance" (amount =
+-- yards swimming), "fish" (a fishing loot window, one per FISH_GAP), "jumps" (a jump, details { onFoot }: counts after
+-- HOP_YARDS on foot since the last counted one), "zones" (amount = yards on foot, details { zone = uiMapID }) or "circle" (amount = a finished attempt's value, kept when it beats the best). Counts for the current week's tasks and, while a run is on, for the run.
 -- Nothing counts while grouped (and a grouped event breaks every chain and stretch). Returns the completions and
 -- whether any value changed.
 ---@param myName string|nil
----@param metric "kills"|"npcTalk"|"footDistance"|"circle"
+---@param metric "kills"|"npcTalk"|"kiss"|"dance"|"duelWins"|"footDistance"|"swimDistance"|"fish"|"jumps"|"zones"|"circle"
 ---@param amount number
 ---@param details table|nil
 ---@param now integer server time
@@ -585,6 +717,14 @@ function Challenges.Note(myName, metric, amount, details, now, clock, grouped)
         if value and value ~= run.score then run.score, changed = value, true end
     end
     return events, changed
+end
+
+-- I died or joined a group: the kill streak of the current week starts again at 0 (its best stays).
+---@param now integer server time
+function Challenges.EndStreak(now)
+    if addon.Store.db.readonly then return end
+    local week = Challenges.State().weeks[addon.Games.PeriodKey(now)]
+    if week then week.streakNow = 0 end
 end
 
 -- The multikill in progress, for the screen: its kill count, the seconds left to extend it with the next kill, the
@@ -682,7 +822,8 @@ function Challenges.Start(myName, now, grouped)
     week.run = { id = entry.id, week = weekKey, startedAt = now, endsAt = now + (Challenges.devRunSeconds or entry.duration), score = 0, state = "running",
         talked = {}, talkedCount = 0 }
     local session = Challenges.session
-    session.chains.run, session.stretches.run, session.carry.run = nil, nil, nil
+    session.chains.run, session.stretches.run, session.carry.run, session.lastFish.run = nil, nil, nil, nil
+    session.sinceJump.run = nil
     return true
 end
 
@@ -934,16 +1075,23 @@ end
 ---@type integer|nil
 Challenges.devRunSeconds = nil
 
--- Clears the week's progress, done marks, talked NPCs and its paid marks, so its tasks can complete again.
+-- Clears the week's progress, done marks, talked, kissed, danced and duelled NPCs, zone yards, kill streak and its paid
+-- marks, so its tasks can complete again.
 ---@param weekKey string
 function Challenges.ResetWeek(weekKey)
     local state = Challenges.State()
     local week = state.weeks[weekKey]
-    if week then week.progress, week.done, week.talked, week.talkedCount = {}, {}, {}, 0 end
+    if week then
+        week.progress, week.done, week.talked, week.talkedCount = {}, {}, {}, 0
+        for _, field in pairs(Challenges.NPC_SETS) do week[field], week[field .. "Count"] = {}, 0 end
+        week.zoneYards, week.streakNow = {}, 0
+    end
     for key in pairs(state.paid) do
         if key:match(":(.+)$") == weekKey then state.paid[key] = nil end
     end
-    Challenges.session.chains[weekKey], Challenges.session.stretches[weekKey], Challenges.session.carry[weekKey] = nil, nil, nil
+    local session = Challenges.session
+    session.chains[weekKey], session.stretches[weekKey], session.carry[weekKey] = nil, nil, nil
+    session.carry[weekKey .. ":swim"], session.lastFish[weekKey], session.sinceJump[weekKey] = nil, nil, nil
 end
 
 -- Deletes the week's run, so it can be started again.

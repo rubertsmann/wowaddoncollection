@@ -165,6 +165,8 @@ function Model.DuelRefusalText(reason)
     if reason == "taunted" then return Model.DUEL_STATUS_TITLES.taunt end
     if reason == "selfBelow" then return Text["Only at low health."] end
     if reason == "targetAsleep" then return Text["Only on a sleeping target."] end
+    if reason == "nothingToCleanse" then return Text["Nothing to cleanse."] end
+    if reason == "nothingToMirror" then return Text["The opponent has no move to mirror."] end
     return Text["Not now."]
 end
 
@@ -243,6 +245,8 @@ function Model.DuelEventText(event, state, players)
         return Format(Text["{name} waits to strike back."], { name = nameOf(state, side) })
     elseif kind == "charge" then
         return Format(Text["{name} gathers its strength."], { name = nameOf(state, side) })
+    elseif kind == "mirror" then
+        return Format(Text["{name} mirrors {move}."], { name = nameOf(state, side), move = entryName(event.mv, DuelMoves.MOVES) })
     elseif kind == "cleanse" then
         return Format(Text["{name} is cleansed."], { name = nameOf(state, side) })
     elseif kind == "dispel" then
@@ -367,6 +371,7 @@ Model.DUEL_ELEMENT_COLORS = {}
 for element, info in pairs(addon.DuelAbilities.ELEMENT_INFO) do Model.DUEL_ELEMENT_COLORS[element] = info.color end
 local RED, GREEN, GREY, GOLD, BLUE = { 1, 0.25, 0.2 }, { 0.35, 1, 0.4 }, { 0.6, 0.6, 0.6 }, { 1, 0.82, 0.25 }, { 0.4, 0.6, 1 }
 local WHITE, PURPLE = { 1, 1, 1 }, { 0.72, 0.45, 1 }
+local SILVER = { 0.78, 0.84, 0.92 }
 
 Model.DUEL_HIT_SECONDS = 1.2           -- cast, travel and impact of one hit at most
 Model.DUEL_EXTRA_HIT_SECONDS = 0.35    -- each further hit of a multi hit
@@ -613,6 +618,17 @@ function PLANS.cleanse(event, context)
         { at = 0.2, kind = "stages", who = "user" } } }
 end
 
+-- a mirrored move: a silver ring on the opponent, a silver shard flies back to the user, the move's icon over it
+function PLANS.mirror(event, context)
+    local steps = {
+        { at = 0, kind = "ring", who = "target", color = SILVER, from = 90, to = 20 },
+        { at = 0.1, kind = "projectile", who = "target", color = SILVER, size = 14, duration = 0.3 },
+        { at = 0.4, kind = "glow", who = "user", color = SILVER },
+    }
+    if context.entry and context.entry.icon then add(steps, { at = 0.4, kind = "icon", who = "user", icon = context.entry.icon }) end
+    return { duration = 0.8, steps = steps }
+end
+
 function PLANS.dispel(event, context)
     return { duration = 0.6, steps = { { at = 0, kind = "ring", who = "target", color = WHITE, from = 90, to = 20 },
         { at = 0.2, kind = "stages", who = "target" } } }
@@ -721,7 +737,7 @@ function Model.DuelPlanContexts(events, state, reduced)
     local contexts, entry, hits = {}, nil, 0
     local DuelMoves = addon.DuelMoves
     for index, event in ipairs(events) do
-        if event.k == "move" then
+        if event.k == "move" or event.k == "mirror" then
             entry, hits = DuelMoves.MOVES[event.mv], 0
         elseif event.k == "item" then
             entry, hits = DuelMoves.ITEMS[event.id], 0
@@ -729,10 +745,11 @@ function Model.DuelPlanContexts(events, state, reduced)
             if item and item.icon and entry then entry = { icon = item.icon, element = entry.element, rarity = entry.rarity } end
         end
         local damage = false
-        if event.k == "move" or event.k == "item" then
+        if event.k == "move" or event.k == "item" or event.k == "mirror" then
             for later = index + 1, #events do
-                if events[later].k == "move" or events[later].k == "item" then break end
-                if events[later].k == "hit" then damage = true break end
+                local laterKind = events[later].k
+                if laterKind == "move" or laterKind == "item" or laterKind == "mirror" then break end
+                if laterKind == "hit" then damage = true break end
             end
         end
         local context = { entry = entry, damage = damage, reduced = reduced }

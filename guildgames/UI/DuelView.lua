@@ -36,6 +36,7 @@ DuelView.ICONS = {
     victory = "Interface\\Icons\\INV_Crown_01", defeat = "Interface\\Icons\\Ability_Warrior_ShieldBreak",
     draw = "Interface\\Icons\\INV_Sword_27", cancelled = "Interface\\RaidFrame\\ReadyCheck-NotReady",
     arrowUp = "Interface\\Buttons\\Arrow-Up-Up", arrowDown = "Interface\\Buttons\\Arrow-Down-Up",
+    paused = "Interface\\Icons\\Ability_DualWield",
 }
 -- the element icons of the move cards (moves without an element are physical)
 -- the plate's status icons (statuses of DuelMoves.Status)
@@ -71,6 +72,7 @@ end
 ---@field items? integer item slots of the Items menu
 ---@field badge? boolean an A/B badge on the ring (one player plays both sides)
 ---@field modal? "forfeit"|"result"
+---@field paused? boolean a player is in combat: the paused box over the scene (a dialog hides it)
 
 ---@class DuelViewRect
 ---@field name string
@@ -169,6 +171,12 @@ function DuelView.Layout(options)
         add("resultIcon", "modal", 248, 96, 312, 160)
         add("resultWord", "modal", 130, 166, 430, 192)
         add("resultReason", "modal", 100, 196, 460, 214)
+    end
+    if options.paused and not options.modal then   -- between the two plates, never over the HUD
+        add("pauseBox", "modal", 160, 106, 400, 222)
+        add("pauseIcon", "modalPart", 264, 114, 296, 146)
+        add("pauseWord", "modalPart", 172, 152, 388, 172)
+        add("pauseReason", "modalPart", 172, 178, 388, 196)
     end
     return { width = DuelView.WIDTH, height = DuelView.HEIGHT, rects = rects, byName = byName }
 end
@@ -451,6 +459,21 @@ local function buildModals()
     widgets.resultWord = Widgets.CreateFontString(result, "GameFontNormalHuge", "CENTER")
     widgets.resultReason = Widgets.CreateFontString(result, "GameFontHighlight", "CENTER")
     SetTextureOr(widgets.resultIcon, DuelView.ICONS.victory, { 1, 0.82, 0.25 })
+    -- a player is in combat: the duel waits (the tooltip says until when)
+    local pause = CreateFrame("Frame", nil, frame)
+    pause:SetFrameLevel(addon.UIHelpers.FrameLevel(frame) + 40); pause:EnableMouse(true)
+    addon.UIHelpers.AddBorder(pause, { 0.9, 0.3, 0.25, 0.9 }, 0.85)
+    widgets.pauseBox = pause
+    widgets.pauseIcon = pause:CreateTexture(nil, "OVERLAY")
+    SetTextureOr(widgets.pauseIcon, DuelView.ICONS.paused, { 0.9, 0.3, 0.25 })
+    widgets.pauseWord = Widgets.CreateFontString(pause, "GameFontNormalLarge", "CENTER")
+    widgets.pauseWord:SetText(Text["Paused"])
+    widgets.pauseReason = Widgets.CreateFontString(pause, "GameFontHighlight", "CENTER")
+    tooltip(pause, function()
+        local lines = DuelView.PauseLines(addon.Utility.Now())
+        if not lines then return nil end
+        return Text["Paused"], lines.reason, lines.rule
+    end)
 end
 
 -- Builds the frame once.
@@ -523,7 +546,8 @@ end
 -- The layout options of the view's state now.
 ---@return DuelViewLayoutOptions
 function DuelView.LayoutOptions()
-    local options = { menu = state.menu, badge = (state.mySides.a and state.mySides.b) and true or false, modal = state.modal }
+    local options = { menu = state.menu, badge = (state.mySides.a and state.mySides.b) and true or false, modal = state.modal,
+        paused = DuelView.IsPaused() }
     local turn = DuelView.Turn()
     local actSide = turn and turn.mine and turn.side or state.bottom
     if state.shown and state.menu == "moves" then options.moves = #addon.Duel.Active(state.shown, actSide).moves end
@@ -596,6 +620,42 @@ function DuelView.ApplyLayout()
     place(widgets.forfeitYes, "forfeitYes"); place(widgets.forfeitNo, "forfeitNo")
     place(widgets.resultIcon, "resultIcon"); place(widgets.resultWord, "resultWord"); place(widgets.resultReason, "resultReason")
     widgets.result:SetShown(rects.resultIcon ~= nil)
+    place(widgets.pauseBox, "pauseBox"); place(widgets.pauseIcon, "pauseIcon")
+    place(widgets.pauseWord, "pauseWord"); place(widgets.pauseReason, "pauseReason")
+    if rects.pauseReason then
+        local lines = DuelView.PauseLines(addon.Utility.Now())
+        addon.UI.Widgets.FitText(widgets.pauseReason, lines and lines.reason or "")
+    end
+end
+
+-- True while the shown duel waits for a player in combat.
+---@return boolean
+function DuelView.IsPaused()
+    local session = state.session
+    return session ~= nil and session.phase ~= "ended" and session.IsPaused ~= nil and session:IsPaused()
+end
+
+-- The paused box's lines: who is in combat (`reason`) and the rule with the time the pause may still last (`rule`);
+-- nil while the duel runs.
+---@param now number
+---@return { reason: string, rule: string }|nil
+function DuelView.PauseLines(now)
+    if not DuelView.IsPaused() then return nil end
+    local session = state.session
+    local names = {}
+    local mine = false
+    for _, side in ipairs({ "a", "b" }) do
+        if session.paused[side] then
+            if state.mySides[side] then mine = true else names[#names + 1] = state.players[side] or "?" end
+        end
+    end
+    local reason
+    if (mine and #names > 0) or #names > 1 then reason = Text["Both players are in combat."]
+    elseif mine then reason = Text["You are in combat."]
+    else reason = Format(Text["{name} is in combat."], { name = names[1] }) end
+    local left = math.max(0, addon.DuelSession.PAUSE_LIMIT - session:PausedFor(now))
+    return { reason = reason, rule = Format(Text["The duel goes on when both players are out of combat. If the pause lasts {time} more, it ends without a winner."],
+        { time = Model.Duration(left) }) }
 end
 
 ------------------------------------------------------------------ refresh
@@ -613,6 +673,7 @@ end
 function DuelView.CanAct()
     local turn = DuelView.Turn()
     return turn ~= nil and turn.mine and state.current == nil and #state.queue == 0 and state.modal == nil
+        and not DuelView.IsPaused()
 end
 
 ---@param side "a"|"b"
@@ -687,7 +748,8 @@ local function refreshTurn()
         plate.turn:SetShown(turn ~= nil and turn.side == side and state.current == nil and #state.queue == 0)
     end
     widgets.ringBadge:SetText(turn and turn.badge or "")
-    local disabledReason = (turn and not turn.mine) and Text["Not your turn."] or nil
+    local disabledReason = DuelView.IsPaused() and Text["The duel is paused: a player is in combat."]
+        or (turn and not turn.mine) and Text["Not your turn."] or nil
     for kind, button in pairs(widgets.buttons) do
         local enabled = canAct
         local reason = disabledReason
@@ -1369,11 +1431,16 @@ function DuelView.UpdateRing(now)
     local low = Model.DuelRingState(left) == "low"
     if low then ring.seconds:SetTextColor(1, 0.25, 0.2); ring.icon:SetVertexColor(1, 0.35, 0.3)
     else ring.seconds:SetTextColor(1, 1, 1); ring.icon:SetVertexColor(1, 1, 1) end
-    local key = turn.side .. (session.state and session.state.turn or 0) .. turn.need
+    local paused = DuelView.IsPaused()
+    local key = turn.side .. (session.state and session.state.turn or 0) .. turn.need .. (paused and ":paused" or "")
     if ring.cooldown and ring.key ~= key then
         ring.key = key
         local total = addon.DuelSession.TIMERS[turn.need] or 60
-        pcall(ring.cooldown.SetCooldown, ring.cooldown, now - (total - (left or total)), total)
+        if paused then   -- the swirl stands with the timer: shown again with the seconds left when the pause ends
+            pcall(ring.cooldown.SetCooldown, ring.cooldown, 0, 0)
+        else
+            pcall(ring.cooldown.SetCooldown, ring.cooldown, now - (total - (left or total)), total)
+        end
     end
     if low and turn.mine and seconds and seconds ~= state.lastSecond then
         state.lastSecond = seconds
