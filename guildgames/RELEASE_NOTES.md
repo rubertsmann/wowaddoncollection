@@ -1,3 +1,25 @@
+# GuildGames 1.14.0
+
+Survivor: every run is now endless and pays by the time you survive: nothing before 1:00, then x1.05 at 1:00, rising
+by 5% a minute to x1.5 at 10:00. Cash out at any time from 1:00; if the tower falls you still get the percent reached.
+Abilities come in three groups of at most five each: attacks, upgrades and passive effects, with ten new defensive
+abilities. Each level-up now offers up to five compact cards (icon, name and group icon); hover a card for the details.
+At most 120 monsters are alive at once and every one is drawn, and monsters grow more slowly after 6:00.
+
+Survivor Dash: obstacles load before they come into view, so none pops in late.
+
+New duel items: Phoenix Feather, Rallying Horn, Stoneskin Flask, Throwing Caltrops, Purifying Salts, Mirror Shard and
+Greater Healing Draught. New trinkets: Field Surgeon's Satchel and Heart Locket. New items: Campfire Kit and Mystery
+Tome.
+
+Companion duels: duels between guild members now work inside 5-player dungeons, and a duel pauses while a player is in
+combat instead of ending (Options > Companion duels lets the inviter choose "end duel" instead).
+
+Also: an "Always open" option for the minimal view, a scrolling options page, Start buttons in the Challenges panel
+that show the run's real state, and cleaner text in the Challenges panel and the Arena's guild list.
+
+Please update: both players of a companion duel need this version for the new duel items and the combat pause.
+
 # GuildGames 1.13.0
 
 New: **Heart Medallion** in the shop's Care group (200 AzeCoin, at most 2 per day): gives a companion 1 heart.

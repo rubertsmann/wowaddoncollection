@@ -1,9 +1,9 @@
 -- Survivor balance: the seeded bots of tests/survivor_bots.lua on the first 40 seeds. Every run of every bot ends
 -- before 30:00, and the best bot's mean return per staked coin stays within 5 points of the baseline measured on the
--- same seeds before the passive-build abilities (tools/survivor_balance.lua prints the 200-seed numbers).
+-- same seeds with five level-up cards (tools/survivor_balance.lua prints the 200-seed numbers).
 local NOW = 1794873600   -- 2026-11-17 00:00 UTC
 local SEEDS = 40
-local BASELINE_BEST_RETURN = 0.9523   -- weapon-first, seeds 1-40, before the passive-build abilities
+local BASELINE_BEST_RETURN = 1.114    -- weapon-first, seeds 1-40, with five level-up cards (above 1: the best play profits)
 
 return {
     ["survivor balance: every bot run ends before 30:00; the best return rises at most 5 points"] = function(harness)

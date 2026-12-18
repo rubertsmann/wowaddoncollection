@@ -115,3 +115,4 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 170 | Challenge duel champion | verifying | - | - | [170-challenge-duel-champion](170-challenge-duel-champion/spec.md) |
 | 171 | Challenge bunny hop run | verifying | - | - | [171-challenge-bunny-hop-run](171-challenge-bunny-hop-run/spec.md) |
 | 172 | Challenge kill 20 level 1 enemies | verifying | - | - | [172-challenge-kill-20-level-1-enemies](172-challenge-kill-20-level-1-enemies/spec.md) |
+| 174 | Survivor compact level-up cards | done | 1.14.0 | (release commit) | [174-survivor-compact-level-up-cards](174-survivor-compact-level-up-cards/spec.md) |

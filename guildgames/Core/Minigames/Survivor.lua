@@ -250,6 +250,13 @@ Survivor.ITEMS = {
 Survivor.MAXIMUM = { active = 5, upgrade = 5, passive = 5 }
 ---@type string[] the groups in drawing order (HUD rows bottom up, card corner colours)
 Survivor.GROUPS = { "active", "passive", "upgrade" }
+---@type table<string, string> the icon each level-up card shows for its group
+Survivor.GROUP_ICONS = {
+    active = "Interface\\Icons\\INV_Sword_04",
+    upgrade = "Interface\\Icons\\Ability_Warrior_BattleShout",
+    passive = "Interface\\Icons\\Spell_Holy_WordFortitude",
+}
+Survivor.OFFER_SIZE = 5     -- level-up cards drawn per pick, fewer when fewer abilities can level
 Survivor.HEAL_AMOUNT = 25   -- the card offered when nothing can level: heals, adds no ability
 ---@type table<string, SurvivorItem>
 Survivor.ITEM_BY_KEY = {}
@@ -267,6 +274,7 @@ Survivor.ICONS[#Survivor.ICONS + 1] = Survivor.HEAL.icon
 for _, kind in ipairs(Survivor.ENEMIES) do Survivor.ICONS[#Survivor.ICONS + 1] = kind.icon end
 Survivor.TOWER_ICON = "Interface\\Icons\\Spell_Holy_DivineIntervention"
 Survivor.ICONS[#Survivor.ICONS + 1] = Survivor.TOWER_ICON
+for _, group in ipairs(Survivor.GROUPS) do Survivor.ICONS[#Survivor.ICONS + 1] = Survivor.GROUP_ICONS[group] end
 
 ---@class WeaponStats
 ---@field damage number
@@ -592,7 +600,7 @@ function Survivor.Unlocked(run, item)
     return false
 end
 
--- Up to three different abilities that can still level up, drawn at random: owned ones below their maximum, and new
+-- Up to OFFER_SIZE different abilities that can still level up, drawn at random: owned ones below their maximum, and new
 -- ones whose group has room and that are unlocked. A plain heal when nothing can level.
 ---@param run SurvivorRun
 ---@return SurvivorChoice[]
@@ -605,7 +613,7 @@ function Survivor.Offer(run)
         if level < item.maximum and allowed then open[#open + 1] = item.key end
     end
     local choices = {}
-    while #choices < 3 and #open > 0 do
+    while #choices < Survivor.OFFER_SIZE and #open > 0 do
         local index = math.min(#open, 1 + math.floor(run.random() * #open))
         local key = table.remove(open, index)
         choices[#choices + 1] = { key = key, level = (run.items[key] or 0) + 1 }

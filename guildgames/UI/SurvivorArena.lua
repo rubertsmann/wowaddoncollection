@@ -28,7 +28,7 @@ local ICON_PROJECTILES = { arrows = "point", knives = "point", axe = "spin" }
 local MAXIMUM_DRAWN_ENEMIES = addon.Survivor.MAXIMUM_ENEMIES
 SurvivorArena.MAXIMUM_DRAWN_ENEMIES = MAXIMUM_DRAWN_ENEMIES
 local SWORD_TEXTURE = "Interface\\Icons\\INV_Sword_04"
-local CARD_WIDTH, CARD_HEIGHT = 88, 104
+local CARD_WIDTH, CARD_HEIGHT, CARD_GAP, CARD_TITLE_HEIGHT = 54, 66, 3, 14
 local START_SIZE = 38
 -- the companion in the tower's place: seen from above when the client lets the model camera be placed, else from the
 -- front; it turns to the nearest monster and attacks whenever a weapon fires
@@ -501,32 +501,80 @@ local function hideCards()
     widgets.cardTitle:Hide()
 end
 
+-- The level-up picker in arena rectangles ({ name, left, right, top, bottom }; top counts down from the arena's top):
+-- the title, one card per choice centred in a row, and the card face (icon, one name line, group icon) in card
+-- coordinates.
+---@param count integer cards shown, 1..Survivor.OFFER_SIZE
+---@return { title: table, cards: table[], face: { icon: table, name: table, group: table } }
+function SurvivorArena.CardLayout(count)
+    local total = count * CARD_WIDTH + math.max(0, count - 1) * CARD_GAP
+    local left = math.floor((ARENA_WIDTH - total) / 2)
+    local top = math.floor((ARENA_HEIGHT - CARD_HEIGHT) / 2) + 8
+    local layout = {
+        title = { name = "title", left = 4, right = ARENA_WIDTH - 4, top = top - 4 - CARD_TITLE_HEIGHT, bottom = top - 4 },
+        cards = {},
+        face = {
+            icon = { name = "icon", left = (CARD_WIDTH - 30) / 2, right = (CARD_WIDTH + 30) / 2, top = 5, bottom = 35 },
+            name = { name = "name", left = 3, right = CARD_WIDTH - 3, top = 37, bottom = 48 },
+            group = { name = "group", left = (CARD_WIDTH - 14) / 2, right = (CARD_WIDTH + 14) / 2, top = 50, bottom = 64 },
+        },
+    }
+    for index = 1, count do
+        local cardLeft = left + (index - 1) * (CARD_WIDTH + CARD_GAP)
+        layout.cards[index] = { name = "card" .. index, left = cardLeft, right = cardLeft + CARD_WIDTH, top = top, bottom = top + CARD_HEIGHT }
+    end
+    return layout
+end
+
+-- The hover text of a level-up card: the name, then the group in its colour with "New! 3/5" (the group slot it fills)
+-- or "Lv n", then the description. The heal card has no group line.
+---@param run SurvivorRun
+---@param choice SurvivorChoice
+---@return { text: string, color: number[], wrap?: boolean }[] lines, the first is the title
+function SurvivorArena.CardTooltip(run, choice)
+    local Survivor = addon.Survivor
+    local item = Survivor.ITEM_BY_KEY[choice.key] or Survivor.HEAL
+    local texts = ITEM_TEXT[choice.key]
+    local lines = { { text = texts.name, color = { 1, 1, 1 } } }
+    local style = GROUP_STYLE[item.kind]
+    if style then
+        local isNew = (run.items[choice.key] or 0) == 0
+        local status = isNew and (Text["New!"] .. " " .. ("%d/%d"):format(Survivor.GroupCounts(run)[item.kind] + 1, Survivor.MAXIMUM[item.kind]))
+            or Format(Text["Lv {n}"], { n = choice.level })
+        lines[#lines + 1] = { text = style.name .. "  " .. status, color = style.color }
+    end
+    lines[#lines + 1] = { text = texts.description, color = { 0.85, 0.85, 0.85 }, wrap = true }
+    return lines
+end
+
 ---@param run SurvivorRun
 local function showCards(run)
     local choices = run.choices
-    local count = #choices
-    local totalWidth = count * CARD_WIDTH + (count - 1) * 6
+    local layout = SurvivorArena.CardLayout(#choices)
     for index, card in ipairs(widgets.cards) do
         local choice = choices[index]
         if choice then
             local Survivor = addon.Survivor
             local item = Survivor.ITEM_BY_KEY[choice.key] or Survivor.HEAL
-            local texts = ITEM_TEXT[choice.key]
-            local isNew = item ~= Survivor.HEAL and (run.items[choice.key] or 0) == 0
             addon.UIHelpers.SetTextureOr(card.icon, item.icon, item.color)
-            card.nameText:SetText(texts.name)
-            card.levelText:SetText(item == Survivor.HEAL and "" or isNew and Text["New!"] or Format(Text["Lv {n}"], { n = choice.level }))
-            -- the group: a coloured corner (its name on hover) and, for a new ability, the slots it fills ("3/5")
+            -- a long name shrinks to fit the card before it is cut with "..."
+            local fitText = addon.UI.Widgets.FitText
+            if fitText then fitText(card.nameText, ITEM_TEXT[choice.key].name, 0.7) else card.nameText:SetText(ITEM_TEXT[choice.key].name) end
+            -- the group: its icon in a frame of the group colour; the heal card has none
             local style = GROUP_STYLE[item.kind]
             card.groupName = style and style.name or false
-            card.groupMark:SetShown(style ~= nil)
-            if style then card.groupMark:SetColorTexture(style.color[1], style.color[2], style.color[3], 0.95) end
-            card.slotsText:SetText(isNew and ("%d/%d"):format(Survivor.GroupCounts(run)[item.kind] + 1, Survivor.MAXIMUM[item.kind]) or "")
-            card.descriptionText:SetText(texts.description)
+            card.groupFrame:SetShown(style ~= nil); card.groupIcon:SetShown(style ~= nil)
+            if style then
+                card.groupFrame:SetColorTexture(style.color[1], style.color[2], style.color[3], 0.95)
+                addon.UIHelpers.SetTextureOr(card.groupIcon, Survivor.GROUP_ICONS[item.kind], style.color)
+            end
+            card.tooltipLines = SurvivorArena.CardTooltip(run, choice)
+            local rect = layout.cards[index]
             card:ClearAllPoints()
-            card:SetPoint("TOPLEFT", widgets.arena, "CENTER", -totalWidth / 2 + (index - 1) * (CARD_WIDTH + 6), CARD_HEIGHT / 2 - 8)
+            card:SetPoint("TOPLEFT", widgets.arena, "TOPLEFT", rect.left, -rect.top)
             card:Show()
-            addon.Animate.FadeIn(card, 0.15 + 0.06 * index)
+            addon.Animate.FadeIn(card, 0.15 + 0.04 * index)
+            if card:IsMouseOver() and card:GetScript("OnEnter") then card:GetScript("OnEnter")(card) end
         else
             card:Hide()
         end
@@ -711,23 +759,29 @@ local function buildCard(parent, index)
     edge:SetPoint("TOPLEFT", -1, 1); edge:SetPoint("BOTTOMRIGHT", 1, -1); edge:SetColorTexture(0.85, 0.66, 0.2, 0.9)
     local highlight = card:CreateTexture(nil, "HIGHLIGHT")
     highlight:SetAllPoints(); highlight:SetColorTexture(1, 0.85, 0.3, 0.15)
+    local face = SurvivorArena.CardLayout(1).face
+    local function place(region, rect, inset)
+        inset = inset or 0
+        region:SetPoint("TOPLEFT", rect.left + inset, -(rect.top + inset))
+        region:SetSize(rect.right - rect.left - 2 * inset, rect.bottom - rect.top - 2 * inset)
+    end
     card.icon = card:CreateTexture(nil, "ARTWORK")
-    card.icon:SetSize(30, 30); card.icon:SetPoint("TOP", 0, -6); card.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    place(card.icon, face.icon); card.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     card.nameText = Widgets.CreateFontString(card, "GameFontNormalSmall", "CENTER")
-    card.nameText:SetPoint("TOP", card.icon, "BOTTOM", 0, -3); card.nameText:SetWidth(CARD_WIDTH - 6)
-    card.levelText = Widgets.CreateFontString(card, "GameFontHighlightSmall", "CENTER")
-    card.levelText:SetPoint("TOP", card.nameText, "BOTTOM", 0, -1); card.levelText:SetTextColor(1, 0.85, 0.3)
-    card.descriptionText = Widgets.CreateFontString(card, "GameFontDisableSmall", "CENTER")
-    card.descriptionText:SetPoint("TOP", card.levelText, "BOTTOM", 0, -2); card.descriptionText:SetWidth(CARD_WIDTH - 8)
-    card.descriptionText:SetTextColor(0.85, 0.85, 0.85)
-    card.groupMark = card:CreateTexture(nil, "OVERLAY")
-    card.groupMark:SetSize(8, 8); card.groupMark:SetPoint("TOPLEFT", 3, -3)
-    card.slotsText = Widgets.CreateFontString(card, "NumberFontNormalSmall", "RIGHT")
-    card.slotsText:SetPoint("TOPRIGHT", -3, -3)
+    place(card.nameText, face.name); card.nameText:SetWordWrap(false)
+    card.groupFrame = card:CreateTexture(nil, "ARTWORK")
+    place(card.groupFrame, face.group)
+    card.groupIcon = card:CreateTexture(nil, "OVERLAY")
+    place(card.groupIcon, face.group, 1); card.groupIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     card:SetScript("OnClick", function() SurvivorArena.Choose(index) end)
     card:SetScript("OnEnter", function(self)
-        if not self.groupName or not GameTooltip then return end
-        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(self.groupName); GameTooltip:Show()
+        if not self.tooltipLines or not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        for lineIndex, line in ipairs(self.tooltipLines) do
+            local r, g, b = line.color[1], line.color[2], line.color[3]
+            if lineIndex == 1 then GameTooltip:SetText(line.text, r, g, b) else GameTooltip:AddLine(line.text, r, g, b, line.wrap) end
+        end
+        GameTooltip:Show()
     end)
     card:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     card:Hide()
@@ -929,11 +983,14 @@ function SurvivorArena.Build(panel)
     -- level-up cards (above the effects so they can be clicked)
     local cardLayer = CreateFrame("Frame", nil, panel)
     cardLayer:SetAllPoints(arena); cardLayer:SetFrameLevel(addon.UIHelpers.FrameLevel(effects) + 3)
+    local titleRect = SurvivorArena.CardLayout(1).title
     widgets.cardTitle = Widgets.CreateFontString(cardLayer, "GameFontNormal", "CENTER")
-    widgets.cardTitle:SetPoint("BOTTOM", arena, "CENTER", 0, CARD_HEIGHT / 2 - 4)
+    widgets.cardTitle:SetPoint("TOPLEFT", arena, "TOPLEFT", titleRect.left, -titleRect.top)
+    widgets.cardTitle:SetSize(titleRect.right - titleRect.left, titleRect.bottom - titleRect.top)
+    widgets.cardTitle:SetWordWrap(false)
     widgets.cardTitle:SetText(Text["Level up! Pick an item"]); widgets.cardTitle:Hide()
     widgets.cards = {}
-    for index = 1, 3 do widgets.cards[index] = buildCard(cardLayer, index) end
+    for index = 1, addon.Survivor.OFFER_SIZE do widgets.cards[index] = buildCard(cardLayer, index) end
 
     -- controls: the stake, the start / give up / cash out icon, the result
     widgets.stake = addon.GamesTab.CreateStakeRow(panel, 36, -208, function() SurvivorArena.Start() end, function()

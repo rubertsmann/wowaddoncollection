@@ -33,8 +33,9 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   reached is still paid; before 1:00 the stake is lost. The timer shows the live percent (grey until 1:00, then gold).
   The stake and the percent reached are kept in the saved data, so a /reload or logout mid-run pays what was reached.
   Closing the window pauses the run.
-  The tower starts with a fire bolt. Every level-up pauses the run and offers three abilities in three groups, at most
-  five of each (a card shows its group as a coloured corner and, for a new ability, the slots it fills, e.g. 3/5):
+  The tower starts with a fire bolt. Every level-up pauses the run and offers up to five abilities (fewer when fewer can
+  still level) in three groups, at most five of each. A card shows the ability's icon, its name and its group's icon;
+  hover it for the group, "New! 3/5" (the group slot a new ability fills) or its next level, and what it does:
   - **Attacks** (13): fire bolt, cleave (melee), frost nova, and the ranged arcane missiles (homing), shadow bolt
     (piercing), multi-shot (arrow fan), chain lightning, fireball (explodes), ice lance (pierces and slows), smite and
     starfall (strike from above), throwing knives (spiral) and throwing axe (flies out and comes back).

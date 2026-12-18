@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.14.0 (2026-12-18, protocol 2.5, schema 4, LibGuildSync MINOR 11)
+- Survivor level-up: five compact cards to pick from (fewer when fewer abilities can still level), each with only the
+  ability's icon, its name and its group's icon; hover a card for its group, level or free slots and what it does.
+  The wider choice makes runs stronger: the best play now wins back a little more than it stakes on average.
 - Survivor Dash: obstacles load before they come into view, so none pops in late or misses a part; one whose
   model is not ready yet shows its flat stand-in instead of an empty spot.
 - Survivor: every run is endless and pays by the time survived: x1.05 at 1:00 rising linearly to x1.5 at 10:00 (in
@@ -45,27 +48,23 @@
 - Arena > Guild: TLevel and hearts are icons with numbers ("1.2k" for large ones); owner, companion name and the
   winner line keep to their boxes; the preview name and badges no longer touch the list.
 - New: weekly task **Dance with 10 NPCs** (a plain `/dance` on a targeted NPC, each NPC once a week): pays 30 AzeCoin
-  and a common spellbook. It enters the rotation on its release Monday; the weeks before keep their tasks.
-- New: weekly task **Big game: kill 15** (dragonkin, giants and elementals that fought you): pays 50 AzeCoin. It
-  enters the rotation on its release Monday.
+  and a common spellbook. Not in the rotation yet (unscheduled; a later release gives it a start week).
+- New: weekly task **Big game: kill 15** (dragonkin, giants and elementals that fought you): pays 50 AzeCoin. Not in the rotation yet (unscheduled; a later release gives it a start week).
 - New: weekly task **Giant slayer: 5 kills** (enemies at least 3 levels above you that fought you; a skull "??"
-  counts): pays 60 AzeCoin and an epic spellbook. It enters the rotation on its release Monday.
+  counts): pays 60 AzeCoin and an epic spellbook. Not in the rotation yet (unscheduled; a later release gives it a start week).
 - New: weekly task **Tourist: walk in 6 zones** (at least 100 yards on foot in each zone; flying and taxis do not
-  count): pays 40 AzeCoin and a rare spellbook. It enters the rotation on its release Monday.
-- New: weekly task **Swim 500 yards** (swimming, not mounted): pays 30 AzeCoin. It enters the rotation on its release
-  Monday.
+  count): pays 40 AzeCoin and a rare spellbook. Not in the rotation yet (unscheduled; a later release gives it a start week).
+- New: weekly task **Swim 500 yards** (swimming, not mounted): pays 30 AzeCoin. Not in the rotation yet (unscheduled; a later release gives it a start week).
 - New: weekly task **Beat 10 NPCs in duels** (win a companion duel against a different NPC; a dungeon boss counts):
-  pays 40 AzeCoin and a common spellbook. It enters the rotation on its release Monday.
-- New: weekly task **Kill 20 level 1 enemies** (level 1 enemies that fought you): pays 30 AzeCoin. It enters the
-  rotation on its release Monday.
-- New: weekly task **Catch 20 fish** (each fishing catch you loot): pays 40 AzeCoin. It enters the rotation on its
-  release Monday.
+  pays 40 AzeCoin and a common spellbook. Not in the rotation yet (unscheduled; a later release gives it a start week).
+- New: weekly task **Kill 20 level 1 enemies** (level 1 enemies that fought you): pays 30 AzeCoin. Not in the rotation yet (unscheduled; a later release gives it a start week).
+- New: weekly task **Catch 20 fish** (each fishing catch you loot): pays 40 AzeCoin. Not in the rotation yet (unscheduled; a later release gives it a start week).
 - New: weekly task **Close call: 5 kills** (kill an enemy that fought you while your health is below 25%): pays 50
-  AzeCoin and a rare spellbook. It enters the rotation on its release Monday.
+  AzeCoin and a rare spellbook. Not in the rotation yet (unscheduled; a later release gives it a start week).
 - New: best-of task **Longest kill streak** (kills in a row without dying; joining a group ends the streak): the
-  week's top 3 win 90 / 60 / 40 AzeCoin. It enters the rotation on its release Monday.
+  week's top 3 win 90 / 60 / 40 AzeCoin. Not in the rotation yet (unscheduled; a later release gives it a start week).
 - New: active run **Bunny hop** (jump as often as you can in 5 minutes; a jump counts after 3 yards on foot since the
-  last counted one): the week's top 3 win 225 / 150 / 90 AzeCoin. It enters the rotation on its release Monday.
+  last counted one): the week's top 3 win 225 / 150 / 90 AzeCoin. Not in the rotation yet (unscheduled; a later release gives it a start week).
 
 ## 1.13.0 (2026-12-15, protocol 2.4, schema 4, LibGuildSync MINOR 10)
 - New: **Heart Medallion** (care, 200 AzeCoin, at most 2 bought per day): gives your companion 1 heart.

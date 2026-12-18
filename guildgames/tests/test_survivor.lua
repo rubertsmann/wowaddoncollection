@@ -120,7 +120,7 @@ return {
                     local time, enemies = run.time, #run.enemies
                     Survivor.Advance(run, 1)
                     harness.equal(run.time, time, "paused while a choice waits"); harness.equal(#run.enemies, enemies)
-                    harness.truthy(#run.choices >= 1 and #run.choices <= 3)
+                    harness.truthy(#run.choices >= 1 and #run.choices <= Survivor.OFFER_SIZE)
                     local seen = {}
                     for _, choice in ipairs(run.choices) do
                         harness.equal(seen[choice.key], nil, "offers are distinct"); seen[choice.key] = true
@@ -378,7 +378,7 @@ return {
         harness.equal(run.hp, 65); harness.equal(run.items.heal, nil)
         local after = Survivor.GroupCounts(run)
         for group, count in pairs(before) do harness.equal(after[group], count) end
-        -- one group full, others with three or fewer open: always 1..3 distinct cards
+        -- one group full, others with a few open: always 1..OFFER_SIZE distinct cards
         for seed = 1, 60 do
             local random = seeded(seed)
             local mixed = Survivor.NewRun("Me-R", 1, random)
@@ -386,7 +386,7 @@ return {
                 if random() < 0.5 then mixed.items[item.key] = math.max(1, math.floor(random() * item.maximum) + 1) end
             end
             local cards, seen = Survivor.Offer(mixed), {}
-            harness.truthy(#cards >= 1 and #cards <= 3)
+            harness.truthy(#cards >= 1 and #cards <= Survivor.OFFER_SIZE)
             for _, card in ipairs(cards) do
                 harness.equal(seen[card.key], nil, "duplicate " .. card.key); seen[card.key] = true
                 if card.key ~= "heal" then harness.truthy(card.level <= Survivor.ITEM_BY_KEY[card.key].maximum) end

@@ -262,7 +262,7 @@ return {
         end)
     end,
 
-    ["games ui: survivor shows three rows of at most five abilities; cards show the group and its slots; the heal card"] = function(harness)
+    ["games ui: survivor shows three rows of at most five abilities; cards show the group icon, the tooltip the slots; the heal card"] = function(harness)
         withSetup(harness, nil, function(addon, world)
             local seed = 9
             addon.Api.Random = function() seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 end
@@ -281,10 +281,18 @@ return {
             Survivor.Offer = function() return { { key = "nova", level = 1 }, { key = "venom", level = 1 }, { key = "bolt", level = 3 } } end
             Update(0.05)
             Survivor.Offer = offer
+            harness.equal(#widgets.cards, Survivor.OFFER_SIZE)
             harness.truthy(widgets.cards[1].shown, "cards shown")
-            harness.equal(widgets.cards[1].slotsText.text, "3/5"); harness.equal(widgets.cards[1].groupName, "Attack")
-            harness.equal(widgets.cards[2].slotsText.text, "2/5"); harness.equal(widgets.cards[2].groupName, "Upgrade")
-            harness.equal(widgets.cards[3].slotsText.text, "", "an owned ability fills no slot")
+            harness.equal(widgets.cards[4].shown, false, "three choices: cards 4 and 5 hidden")
+            harness.equal(widgets.cards[1].groupName, "Attack"); harness.equal(widgets.cards[1].groupIcon.texture, Survivor.GROUP_ICONS.active)
+            harness.equal(widgets.cards[2].groupName, "Upgrade"); harness.equal(widgets.cards[2].groupIcon.texture, Survivor.GROUP_ICONS.upgrade)
+            -- the face is icon, name and group icon only: slots, level and description are in the tooltip
+            local lines = widgets.cards[1].tooltipLines
+            harness.equal(lines[1].text, Arena.ITEM_TEXT.nova.name)
+            harness.equal(lines[2].text, "Attack  New! 3/5")
+            harness.equal(lines[3].text, Arena.ITEM_TEXT.nova.description)
+            harness.equal(widgets.cards[2].tooltipLines[2].text, "Upgrade  New! 2/5")
+            harness.equal(widgets.cards[3].tooltipLines[2].text, "Attack  Lv 3", "an owned ability fills no slot")
             widgets.cards[2].scripts.OnClick()
             harness.equal(run.items.venom, 1)
             Update(0.05)
@@ -297,10 +305,44 @@ return {
             Update(0.05)
             harness.truthy(run.choices and run.choices[1].key == "heal", "the heal card is offered")
             harness.equal(widgets.cards[1].nameText.text, "Heal"); harness.equal(widgets.cards[1].groupName, false)
-            harness.equal(widgets.cards[1].groupMark.shown, false)
+            harness.equal(widgets.cards[1].groupIcon.shown, false); harness.equal(widgets.cards[1].groupFrame.shown, false)
+            harness.equal(#widgets.cards[1].tooltipLines, 2, "heal: name and description, no group line")
             widgets.cards[1].scripts.OnClick()
             harness.truthy(run.hp > 10, "healed"); harness.equal(run.items.heal, nil)
             Arena.Start()   -- give up
+        end)
+    end,
+
+    ["games ui: survivor level-up cards: 1..5 cards and their faces never overlap and keep off the arena edge"] = function(harness)
+        withSetup(harness, nil, function(addon)
+            local Arena = addon.SurvivorArena
+            local function apart(a, b, gap)
+                return a.right + gap <= b.left or b.right + gap <= a.left or a.bottom + gap <= b.top or b.bottom + gap <= a.top
+            end
+            local function inside(rect, width, height, margin, what)
+                harness.truthy(rect.left >= margin and rect.top >= margin and rect.right <= width - margin and rect.bottom <= height - margin,
+                    what .. " " .. rect.name .. " keeps " .. margin .. " px inside")
+            end
+            for count = 1, addon.Survivor.OFFER_SIZE do
+                local layout = Arena.CardLayout(count)
+                local rects = { layout.title }
+                for _, card in ipairs(layout.cards) do rects[#rects + 1] = card end
+                harness.equal(#layout.cards, count)
+                for index, rect in ipairs(rects) do
+                    inside(rect, 290, 200, 4, count .. " cards:")
+                    for other = index + 1, #rects do
+                        harness.truthy(apart(rect, rects[other], 2), count .. " cards: " .. rect.name .. " / " .. rects[other].name)
+                    end
+                end
+                local middle = (layout.cards[1].left + layout.cards[count].right) / 2
+                harness.truthy(math.abs(middle - 145) <= 1, count .. " cards are centred")
+            end
+            local card, face = Arena.CardLayout(1).cards[1], Arena.CardLayout(1).face
+            local parts = { face.icon, face.name, face.group }
+            for index, rect in ipairs(parts) do
+                inside(rect, card.right - card.left, card.bottom - card.top, 2, "face:")
+                for other = index + 1, #parts do harness.truthy(apart(rect, parts[other], 2), rect.name .. " / " .. parts[other].name) end
+            end
         end)
     end,
 
