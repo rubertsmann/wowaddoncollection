@@ -110,3 +110,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: 721 passed, 0 failed; deployed (ProfessionShare-Dev.toc regenerated: new TOC file, game restart needed).
 - Evidence: luajit tests/run.lua -> 721 passed, 0 failed
 - Next: user runs checklist step 10 (and the open steps 1-9).
+
+## 2026-12-18 10:36 | NOTE | released in 2.13.0
+- Did: release 2.13.0 (b095b41, tag professionshare/v2.13.0), zip professionshare/dist/ProfessionShare-2.13.0.zip, CurseForge file 10405501; feature status verifying.
+- Result: shipped with the shipped item dataset still empty (no scrape yet); in-game checklist steps 1-10 open.
+- Evidence: luajit tests/run.lua -> 721 passed, 0 failed; python -m unittest -> Ran 46 tests OK; build --check "reproducible ... sha256 f08825ad53f6a5e5dc08e2b3d0602c878bdd2c0fd3e35a2caad235b9990460a2"
+- Next: user runs verify.md steps 1-10; first real scrape (step 9) for a later release.
