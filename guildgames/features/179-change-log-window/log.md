@@ -16,3 +16,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: suite green; a wrong newest version makes test_change_log fail (checked by a temporary edit)
 - Evidence: `luajit tests/run.lua` -> 776 passed, 0 failed; mutation run -> 773 passed, 3 failed
 - Next: deploy, docs, release 1.15.0
+
+## 2026-12-18 16:31 | DONE | Released in 1.15.0
+- Did: release f970642, tag guildgames/v1.15.0 pushed, zip built and checked, CurseForge upload
+- Result: shipped; in-game rows R4/R6 still open (verify.md)
+- Evidence: 776 passed, 0 failed; reproducible sha256 fb5cbbaf97ab11d2c6b4258e1a2f3c4112d9f09da8dca10ff2787bad22e70437; CF file 10413697
+- Next: user runs the in-game checklist in verify.md and reports back
