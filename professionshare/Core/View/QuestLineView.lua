@@ -85,6 +85,25 @@ function QuestLineView.PlaceText(place, lookups)
     return { who = who, zone = zone, coords = coords, text = text }
 end
 
+-- A place the game showed (QuestCheck's SeenPlace) as text, like PlaceText. The zone is the name this client showed;
+-- an NPC without a known name shows its id.
+---@param place table|nil
+---@param lookups QuestLineLookups
+---@return QuestLinePlaceText|nil
+function QuestLineView.SeenPlaceText(place, lookups)
+    if type(place) ~= "table" then return nil end
+    local who
+    if place.npc then who = lookups.creatureName(place.npc) or Format(Text["NPC {id}"], { id = place.npc })
+    elseif place.object then who = Format(Text["Object {id}"], { id = place.object }) end
+    local zone = type(place.zone) == "string" and (place.zone:gsub("|", "||")) or nil
+    local coords = (place.x and place.y) and ("%.1f, %.1f"):format(place.x, place.y) or nil
+    local parts = {}
+    if who then parts[#parts + 1] = who end
+    if zone then parts[#parts + 1] = coords and (zone .. " (" .. coords .. ")") or zone end
+    local text = #parts > 0 and table.concat(parts, ", ") or Text["Unknown place"]
+    return { who = who, zone = zone, coords = coords, text = text }
+end
+
 ---@class QuestLineListRow
 ---@field key string
 ---@field title string
@@ -173,16 +192,37 @@ function QuestLineView.Build(key, viewer, lookups, toggled)
             if open == nil then open = state ~= "done" end
             local header = { kind = "quest", questID = questID, label = step.part .. "." .. step.n,
                 name = QuestLineView.QuestName(questID, lookups), state = state, open = open, money = record.money or 0,
-                reward = record.reward or {}, choice = record.choice or {}, needs = 0, ready = 0 }
+                reward = record.reward or {}, choice = record.choice or {}, needs = 0, ready = 0, conflicts = 0 }
+            local check = addon.QuestCheck and addon.QuestCheck.Seen(questID) and addon.QuestCheck.Compare(questID, lookups)
+            local gaps = {}
+            if check then
+                header.conflicts = #check.conflicts
+                for _, gap in ipairs(check.gaps) do gaps[gap.field] = gap end
+                if gaps.reward then header.reward, header.seenReward = gaps.reward.seen, true end
+                if gaps.choice then header.choice, header.seenReward = gaps.choice.seen, true end
+                if gaps.money then header.money, header.seenMoney = gaps.money.seen, true end
+            end
             rows[#rows + 1] = header
             view.quests = view.quests + 1
             if state == "done" then view.done = view.done + 1 end
             local body = {}
             local giver = QuestLines.Place(questID, "giver")
-            if giver then body[#body + 1] = { kind = "place", questID = questID, role = "giver", place = QuestLineView.PlaceText(giver, lookups) } end
-            if record.ender or not giver then
-                local ender = QuestLines.Place(questID, "ender")
-                if ender then body[#body + 1] = { kind = "place", questID = questID, role = "ender", place = QuestLineView.PlaceText(ender, lookups) } end
+            local function placeRow(role, dataPlace)
+                local gap = gaps[role]
+                if not gap then
+                    return dataPlace and { kind = "place", questID = questID, role = role, place = QuestLineView.PlaceText(dataPlace, lookups) }
+                end
+                if not gap.data then
+                    return { kind = "place", questID = questID, role = role, seen = true, place = QuestLineView.SeenPlaceText(gap.seen, lookups) }
+                end
+                local filled = {}   -- the data's place with the position the game showed
+                for key, value in pairs(gap.data) do filled[key] = value end
+                filled.x, filled.y = gap.seen.x, gap.seen.y
+                return { kind = "place", questID = questID, role = role, seen = true, place = QuestLineView.PlaceText(filled, lookups) }
+            end
+            body[#body + 1] = placeRow("giver", giver)
+            if record.ender or not giver or gaps.ender then
+                body[#body + 1] = placeRow("ender", (record.ender or giver) and QuestLines.Place(questID, "ender") or nil)
             end
             for _, need in ipairs(record.need or {}) do
                 local itemID, count = need[1], need[2]
@@ -213,7 +253,7 @@ end
 -- overlaps another at any width from MINIMUM_WIDTH up.
 QuestLineView.LAYOUT = {
     minimumWidth = 420, gap = 4, rowGap = 2, indent = 22,
-    quest = { height = 22, toggle = 14, state = 14, label = 30, ready = 40, rewardIcon = 18, rewardSlots = 4, rewardGap = 2 },
+    quest = { height = 22, toggle = 14, state = 14, label = 30, ready = 40, mark = 16, rewardIcon = 18, rewardSlots = 4, rewardGap = 2 },
     place = { height = 16, icon = 12 },
     item = { height = 34, icon = 22, count = 56, source = 16, line = 16 },
 }
@@ -251,7 +291,8 @@ function QuestLineView.RowCells(kind, width)
         cells[#cells + 1] = cell("label", labelLeft, 0, quest.label, quest.height)
         local rewardsWidth = quest.rewardSlots * quest.rewardIcon + (quest.rewardSlots - 1) * quest.rewardGap
         local rewardsLeft = width - rewardsWidth
-        local readyLeft = rewardsLeft - gap * 2 - quest.ready
+        local markLeft = rewardsLeft - gap * 2 - quest.mark
+        local readyLeft = markLeft - gap - quest.ready
         local nameLeft = labelLeft + quest.label + gap
         cells[#cells + 1] = cell("name", nameLeft, 0, readyLeft - gap - nameLeft, quest.height)
         cells[#cells + 1] = cell("ready", readyLeft, 0, quest.ready, quest.height)
@@ -260,6 +301,7 @@ function QuestLineView.RowCells(kind, width)
             cells[#cells + 1] = cell("reward" .. slot, rewardsLeft + (slot - 1) * (quest.rewardIcon + quest.rewardGap), iconTop,
                 quest.rewardIcon, quest.rewardIcon)
         end
+        cells[#cells + 1] = cell("mark", markLeft, (quest.height - quest.mark) / 2, quest.mark, quest.mark)
         return cells
     elseif kind == "place" then
         local place = layout.place
@@ -350,4 +392,100 @@ function QuestLineView.ItemMenu(itemRow, withAuctionator)
         entries[#entries + 1] = { key = "buyMats", enabled = recipeID ~= nil }
     end
     return { recipeID = recipeID, quantity = quantity, entries = entries }
+end
+
+------------------------------------------------------------------ differences to the game (the quest check panel)
+
+---@class QuestCheckRow
+---@field kind "field"|"data"|"seen"|"header"|"empty"
+---@field text string
+---@field extra string|nil when it was seen
+---@field itemID integer|nil the item a row is about (item tooltip)
+---@field items integer[]|nil the items of a reward row
+
+---@param list integer[]|nil
+---@param lookups QuestLineLookups
+---@return string
+local function itemListText(list, lookups)
+    if type(list) ~= "table" or #list == 0 then return Text["none"] end
+    local names = {}
+    for _, itemID in ipairs(list) do names[#names + 1] = itemText(itemID, lookups) end
+    return table.concat(names, ", ")
+end
+
+-- a place of the data or the game as text; with the npc or object id when the difference is the npc
+---@param place table|nil
+---@param seen boolean the place came from the game
+---@param withID boolean
+---@param lookups QuestLineLookups
+---@return string
+local function placeValueText(place, seen, withID, lookups)
+    if not place then return Text["none"] end
+    local placeText = seen and QuestLineView.SeenPlaceText(place, lookups) or QuestLineView.PlaceText(place, lookups)
+    local text = placeText and placeText.text or Text["Unknown place"]
+    if withID and (place.npc or place.object) then
+        text = text .. " " .. (place.npc and Format(Text["[NPC {id}]"], { id = place.npc }) or Format(Text["[object {id}]"], { id = place.object }))
+    end
+    return text
+end
+
+---@param difference QuestCheckDifference
+---@param lookups QuestLineLookups
+---@return string label
+---@return string dataText
+---@return string seenText
+local function differenceTexts(difference, lookups)
+    local field = difference.field
+    if field == "giver" or field == "ender" then
+        local label = field == "giver" and Text["Starts at"] or Text["Turn in at"]
+        return label, placeValueText(difference.data, false, difference.who == true, lookups),
+            placeValueText(difference.seen, true, difference.who == true, lookups)
+    elseif field == "need" then
+        local function countText(count) return count and (count .. "x") or Text["none"] end
+        return Format(Text["Needs {item}"], { item = itemText(difference.itemID, lookups) }), countText(difference.data),
+            countText(difference.seen)
+    elseif field == "money" then
+        local function moneyText(copper) return copper and addon.Model.MoneyText(copper) or Text["none"] end
+        return Text["Money it costs"], moneyText(difference.data), moneyText(difference.seen)
+    end
+    local label = field == "choice" and Text["Reward: one of these to choose"] or Text["Reward"]
+    return label, itemListText(difference.data, lookups), itemListText(difference.seen, lookups)
+end
+
+-- The rows of the quest check panel: per difference the field, the data's value and what the game showed (with when),
+-- then what the data lacks. `entry` defaults to the stored record.
+---@param questID integer
+---@param lookups QuestLineLookups
+---@param timeAgo fun(timestamp: integer): string
+---@param entry? table
+---@return QuestCheckRow[]
+function QuestLineView.CheckRows(questID, lookups, timeAgo, entry)
+    local rows = {}
+    entry = entry or addon.QuestCheck.Seen(questID)
+    if not entry then
+        rows[1] = { kind = "empty", text = Text["Not seen in the game yet."] }
+        return rows
+    end
+    local result = addon.QuestCheck.Compare(questID, lookups, entry)
+    local function addDifference(difference, withData)
+        local label, dataText, seenText = differenceTexts(difference, lookups)
+        local items = difference.field == "reward" or difference.field == "choice"
+        rows[#rows + 1] = { kind = "field", text = label, itemID = difference.itemID }
+        if withData then
+            rows[#rows + 1] = { kind = "data", text = Format(Text["Data: {value}"], { value = dataText }), itemID = difference.itemID,
+                items = items and difference.data or nil }
+        end
+        rows[#rows + 1] = { kind = "seen", text = Format(Text["Seen in game: {value}"], { value = seenText }),
+            extra = (difference.t or 0) > 0 and timeAgo(difference.t) or nil, itemID = difference.itemID,
+            items = items and difference.seen or nil }
+    end
+    if #result.conflicts == 0 then
+        rows[#rows + 1] = { kind = "empty", text = Text["No differences to what the game showed."] }
+    end
+    for _, conflict in ipairs(result.conflicts) do addDifference(conflict, true) end
+    if #result.gaps > 0 then
+        rows[#rows + 1] = { kind = "header", text = Text["Missing in the data"] }
+        for _, gap in ipairs(result.gaps) do addDifference(gap, false) end
+    end
+    return rows
 end

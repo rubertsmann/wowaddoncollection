@@ -15,6 +15,11 @@ addon.ChangeLog = ChangeLog
 
 ---@type ChangeLogEntry[]
 ChangeLog.ENTRIES = {
+    { version = "2.14.0", date = "2026-12-18", lines = {
+        "Quests: a red question mark shows where the game differs from the quest data.",
+        "Click it to see the quest data next to what the game showed.",
+        "Missing quest data is filled in from what you saw in the game.",
+    } },
     { version = "2.13.0", date = "2026-12-18", lines = {
         "Right-click any item: More info shows where it drops, who sells it and who crafts it.",
         "More info also shows who in the guild has it, who looted it and its orders.",

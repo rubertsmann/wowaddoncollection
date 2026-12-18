@@ -423,11 +423,94 @@ function DevProbe.RemoveFakeData()
     addon.Events.Fire("DATA_CHANGED", "orders")
     for fakeName in pairs(fakeNames) do addon.Store.keptNames[fakeName] = nil end
     addon.Utility.Wipe(devTable("devFake"))
+    for questID, entry in pairs(addon.Store.db and addon.Store.db.qseen or {}) do
+        if type(entry) == "table" and entry.fake then
+            addon.Store.db.qseen[questID] = nil
+            removed[#removed + 1] = "quest " .. questID .. " (qseen)"
+        end
+    end
+    addon.Events.Fire("QUESTS_CHANGED")
     table.sort(removed)
     for fakeName in pairs(fakeNames) do DevProbe.fakeOnline[fakeName] = nil end
     for _, tableKey in ipairs(MEMBER_TABLES) do addon.Events.Fire("DATA_CHANGED", tableKey) end
     addon.Print(("fake data removed: %d records%s"):format(#removed, #removed > 0 and (": " .. table.concat(removed, ", ")) or ""))
     return recordCheck("remove", { ok = true, removed = removed })
+end
+
+------------------------------------------------------------------ fake quest differences (Triggers section)
+
+local LINEN_CLOTH = 2589
+
+-- a place of the quest line data as the quest screens would record it
+---@param place table|nil
+---@return table|nil
+local function seenPlaceOf(place)
+    if type(place) ~= "table" or place.item then return nil end
+    return { npc = place.npc, object = place.object, zone = place.zone and (addon.Api.AreaName(place.zone) or "Fake zone") or nil,
+        x = place.x, y = place.y }
+end
+
+---@param list table|nil
+---@return table
+local function copyList(list)
+    local copy = {}
+    for index, value in ipairs(list or {}) do copy[index] = type(value) == "table" and { value[1], value[2] } or value end
+    return copy
+end
+
+-- Records made-up quest screens for a few random quests of my class and faction, each with other data than the quest
+-- line data: a moved giver with another npc and a higher item count; an extra item and another price; other rewards
+-- and a moved ender. The Quests window then shows the red question marks. A real quest screen replaces them; "remove"
+-- deletes them.
+---@param arguments? integer[] n = how many quests (default 3)
+function DevProbe.AddFakeQuestDiffs(arguments)
+    local QuestLines, Api = addon.QuestLines, addon.Api
+    local classToken, side = Api.PlayerClass(), QuestLines.SideOf(Api.PlayerFaction())
+    local candidates, seenIDs = {}, {}
+    for _, line in ipairs(QuestLines.Lines()) do
+        for _, step in ipairs(QuestLines.Steps(line.key, classToken, side)) do
+            for _, questID in ipairs(step.quests) do
+                if not seenIDs[questID] and QuestLines.Quest(questID) then
+                    seenIDs[questID] = true
+                    candidates[#candidates + 1] = questID
+                end
+            end
+        end
+    end
+    local wanted = math.min(math.max(tonumber(arguments and arguments[1]) or 3, 1), #candidates)
+    local now, picked = addon.Utility.Now(), {}
+    local seen = addon.Store.db.qseen
+    for index = 1, wanted do
+        local questID = table.remove(candidates, math.random(#candidates))
+        local record = QuestLines.Quest(questID)
+        local entry = { fake = true, t = now - math.random(60, 86400), need = copyList(record.need), money = record.money or 0,
+            reward = copyList(record.reward), choice = copyList(record.choice),
+            giver = seenPlaceOf(QuestLines.Place(questID, "giver")), ender = seenPlaceOf(QuestLines.Place(questID, "ender")) }
+        for _, place in ipairs({ entry.giver, entry.ender }) do place.t = entry.t end
+        local variant = (index - 1) % 3
+        if variant == 0 then
+            if entry.giver then
+                entry.giver.npc = (entry.giver.npc or 0) + 1
+                entry.giver.object = nil
+                entry.giver.x = math.min((entry.giver.x or 40) + 10, 99)
+                entry.giver.y = entry.giver.y or 40
+            end
+            if entry.need[1] then entry.need[1][2] = entry.need[1][2] + 5 else entry.need[1] = { LINEN_CLOTH, 10 } end
+        elseif variant == 1 then
+            entry.need[#entry.need + 1] = { LINEN_CLOTH, 20 }
+            entry.money = entry.money + 5000
+        else
+            entry.reward[#entry.reward] = nil
+            entry.reward[#entry.reward + 1] = LINEN_CLOTH
+            if entry.ender then entry.ender.y = math.min((entry.ender.y or 40) + 15, 99); entry.ender.x = entry.ender.x or 40 end
+        end
+        seen[questID] = entry
+        picked[#picked + 1] = questID
+    end
+    addon.Events.Fire("QUESTS_CHANGED")
+    addon.Print(("fake quest differences on %d quests: %s (Quests tab: red question marks; /psd fake remove deletes them)")
+        :format(#picked, table.concat(picked, ", ")))
+    return recordCheck("qdiff", { ok = #picked > 0, quests = picked })
 end
 
 ------------------------------------------------------------------ fake orders (Members section)
@@ -1628,6 +1711,7 @@ DevProbe.ENTRIES = {
     { key = "request", section = "Triggers", label = "Realm request (WANTO / WANT)", run = function() DevProbe.SimulateRealmRequest() end },
     { key = "stuck", section = "Triggers", label = "Sync button: fake given-up pull (toggle)", run = function() DevProbe.ToggleFakeSyncState("stuck") end },
     { key = "backlog", section = "Triggers", label = "Sync button: fake send backlog (toggle)", run = function() DevProbe.ToggleFakeSyncState("backlog") end },
+    { key = "qdiff", section = "Triggers", label = "Quests tab: fake differences to the game on random quests (n = how many)", run = function(arguments) DevProbe.AddFakeQuestDiffs(arguments) end },
     { key = "loot", section = "Triggers", label = "Recipe loot (me)", run = function(arguments) DevProbe.SimulateRecipeLoot("self", arguments[1]) end },
     { key = "lootother", section = "Triggers", label = "Recipe loot (other player)", run = function(arguments) DevProbe.SimulateRecipeLoot("other", arguments[1]) end },
     { key = "dropin", section = "Triggers", label = "Recipe drop from a member", run = function(arguments) DevProbe.SimulateIncomingDrop(arguments[1]) end },

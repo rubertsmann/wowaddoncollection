@@ -341,7 +341,19 @@ function onGameEvent.NEW_RECIPE_LEARNED() scheduleProfessionScan(1.5) end   -- k
 function onGameEvent.GET_ITEM_INFO_RECEIVED(itemID) Events.Fire("ITEM_INFO", itemID) end
 -- quest state and quest names for the Quests tab (QUEST_DATA_LOAD_RESULT: a quest's data arrived on request)
 function onGameEvent.QUEST_LOG_UPDATE() Events.Fire("QUESTS_CHANGED") end
-function onGameEvent.QUEST_TURNED_IN() Events.Fire("QUESTS_CHANGED") end
+-- a quest frame page of a quest line quest: what the game shows is recorded for the check against the data
+---@param kind "detail"|"progress"|"complete"
+local function recordQuestScreen(kind)
+    if not addon.db or addon.db.readonly then return end
+    local screen = addon.Api.QuestScreen(kind)
+    if screen and addon.QuestCheck.Record(screen, addon.Utility.Now()) then
+        addon.Log.Debug("events.questScreen", "a quest screen was recorded", { questID = screen.questID, kind = kind })
+        Events.Fire("QUESTS_CHANGED")
+    end
+end
+function onGameEvent.QUEST_DETAIL() addon.Log.Protected("events.questScreen", "reading the quest screen failed", recordQuestScreen, "detail") end
+function onGameEvent.QUEST_PROGRESS() addon.Log.Protected("events.questScreen", "reading the quest screen failed", recordQuestScreen, "progress") end
+function onGameEvent.QUEST_COMPLETE() addon.Log.Protected("events.questScreen", "reading the quest screen failed", recordQuestScreen, "complete") end
 function onGameEvent.QUEST_DATA_LOAD_RESULT() Events.Fire("QUESTS_CHANGED") end
 -- a spell the client loaded on request (enchant effect texts)
 function onGameEvent.SPELL_DATA_LOAD_RESULT(_, success) if success ~= false then Events.Fire("SPELL_INFO") end end
@@ -443,8 +455,12 @@ function onGameEvent.UNIT_SPELLCAST_SUCCEEDED(unit, _, spellID)
         scheduleCooldownRead(1.5, group.key)
     end
 end
--- an attunement quest was handed in (the completed-quest flag is set a moment later)
-function onGameEvent.QUEST_TURNED_IN() scheduleItemScan(3) end
+-- a quest was handed in: the Quests tab redraws, and the attunement scan runs (the completed-quest flag is set a moment
+-- later)
+function onGameEvent.QUEST_TURNED_IN()
+    Events.Fire("QUESTS_CHANGED")
+    scheduleItemScan(3)
+end
 
 -- /ps spellids: the spells that opened my profession windows, and on the developer's client what guild members reported,
 -- compared with the static table (ProfessionSpells.WINDOW). Plain English: a developer report, not localized.

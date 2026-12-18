@@ -1750,6 +1750,80 @@ function Api.TalkingNpc()
     return npcID, type(name) == "string" and name or nil
 end
 
+-- the item id in an item link, or nil
+---@param link any
+---@return integer|nil
+local function itemIDOfLink(link)
+    return type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
+end
+
+-- The items of one list of the open quest frame ("required", "reward" or "choice"), or nil when a link is not loaded
+-- yet or the count cannot be read: a partial list would look like a difference.
+---@param listName "required"|"reward"|"choice"
+---@param countFunction function|nil
+---@param withCounts boolean
+---@return table|nil
+local function questFrameItems(listName, countFunction, withCounts)
+    if not countFunction or not GetQuestItemLink then return nil end
+    local count = tonumber(tryCall(listName, countFunction))
+    if not count or count < 0 then return nil end
+    local items = {}
+    for index = 1, math.min(count, 50) do
+        local itemID = itemIDOfLink(tryCall("GetQuestItemLink", GetQuestItemLink, listName, index))
+        if not itemID then return nil end
+        if withCounts then
+            local itemCount = GetQuestItemInfo and select(3, tryCall("GetQuestItemInfo", GetQuestItemInfo, listName, index))
+            itemCount = tonumber(itemCount)
+            if not itemCount or itemCount < 1 then return nil end
+            items[#items + 1] = { itemID, itemCount }
+        else
+            items[#items + 1] = itemID
+        end
+    end
+    return items
+end
+
+-- Who the open quest frame belongs to: { npc = id } or { object = id } from the quest unit's GUID; nil for a quest
+-- offered by an item (the unit is the player then, or missing).
+---@return table|nil
+local function questGiverUnit()
+    if not UnitGUID then return nil end
+    for _, unit in ipairs({ "questnpc", "npc" }) do
+        local guid = UnitGUID(unit)
+        if type(guid) == "string" then
+            local kind, unitID = guid:match("^(%a+)%-[^-]+%-[^-]+%-[^-]+%-[^-]+%-(%d+)")
+            if kind == "Creature" or kind == "Vehicle" then return { npc = tonumber(unitID) } end
+            if kind == "GameObject" then return { object = tonumber(unitID) } end
+            return nil
+        end
+    end
+    return nil
+end
+
+-- What the open quest frame shows: kind "detail" (the offer: giver, rewards), "progress" (the items and money it
+-- asks for, ender) or "complete" (the rewards, ender), plus where the player stands. nil when no quest id can be read.
+---@param kind "detail"|"progress"|"complete"
+---@return QuestScreen|nil
+function Api.QuestScreen(kind)
+    local questID = GetQuestID and tonumber(tryCall("GetQuestID", GetQuestID))
+    if not questID or questID < 1 then return nil end
+    local mapID, x, y = Api.PlayerPlace()
+    local zone
+    if mapID and C_Map and C_Map.GetMapInfo then
+        local mapInfo = tryCall("C_Map.GetMapInfo", C_Map.GetMapInfo, mapID)
+        zone = type(mapInfo) == "table" and type(mapInfo.name) == "string" and mapInfo.name or nil
+    end
+    local screen = { questID = questID, kind = kind, who = questGiverUnit(), map = mapID, zone = zone, x = x, y = y }
+    if kind == "progress" then
+        screen.need = questFrameItems("required", GetNumQuestItems, true)
+        screen.money = GetQuestMoneyToGet and tonumber(tryCall("GetQuestMoneyToGet", GetQuestMoneyToGet)) or nil
+    else
+        screen.reward = questFrameItems("reward", GetNumQuestRewards, false)
+        screen.choice = questFrameItems("choice", GetNumQuestChoices, false)
+    end
+    return screen
+end
+
 ---@class TrainerRecipe
 ---@field recipeID integer
 ---@field skill integer|nil skill needed to learn it

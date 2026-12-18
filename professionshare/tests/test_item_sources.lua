@@ -194,10 +194,10 @@ return {
 
     ["item sources: schema 12 adds the tables to schema 11 data; persisted records are re-validated"] = function(harness)
         local addon = fresh(harness)
-        harness.equal(addon.Store.SCHEMA, 12)
+        harness.truthy(addon.Store.SCHEMA >= 12)
         local out, status = addon.Store.Init({ schema = 11, chars = {}, catalog = {}, orders = {}, me = "Me-R", ui = {},
             qitems = { ["A-R"] = { name = "A-R", rev = BIG - 5, items = { [16006] = { bag = 1 } } } } })
-        harness.equal(status, "migrated"); harness.equal(out.schema, 12)
+        harness.equal(status, "migrated"); harness.equal(out.schema, addon.Store.SCHEMA)
         harness.equal(type(out.lootp), "table"); harness.equal(type(out.lootNames), "table")
         harness.truthy(out.qitems["A-R"], "schema 11 data is kept")
         local other = fresh(harness)

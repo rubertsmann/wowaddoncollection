@@ -4,7 +4,7 @@
 --       "spell <id>" lines). Items: quest line items (needed and rewards), recipe items, the products and reagents of
 --       every recipe proven on Forever (recipe dataset, found facts, members' recipes), and every item the guild looted
 --       (lootp). Spells: those recipes. The saved files add the recipe index, catalog, found facts and loot records.
---   luajit tools/item-sources.lua --classic tools/questlines/out/items.sources.lua
+--   luajit tools/item-sources.lua --classic <the items.sources file scrape.py items wrote into tools/questlines/out>
 --       replaces the Classic part of the dataset (d, w, v, q, c and the recipes) with what scrape.py items read; the
 --       places folded in from the guild's loot (f) are kept.
 --   luajit tools/item-sources.lua <SavedVariables file> [more files ...]

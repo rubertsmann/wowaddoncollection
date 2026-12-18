@@ -1,3 +1,15 @@
+# ProfessionShare 2.14.0
+
+Quest lines now check themselves against the game. When you open a quest of a quest line at an NPC (the offer, the
+hand-in or the reward page), ProfessionShare notes what the game shows: who gives or takes the quest and where, the
+items and gold it asks for and its rewards. If that differs from the quest data, the quest gets a red question mark
+in the quest line window. Click it to see the data next to what the game showed. Where the data is missing something,
+the window fills it in from what you saw, marked "(seen in game)". This stays on your own computer and is not shared.
+
+Handing in a quest updates the quest line window right away again.
+
+The update is optional: it changes nothing for guild members on older versions.
+
 # ProfessionShare 2.13.0
 
 Right-click any item or recipe in ProfessionShare (recipe list, recipe details, Misc tables, orders, quest lines) and

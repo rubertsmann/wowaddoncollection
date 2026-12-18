@@ -117,6 +117,13 @@ local function createQuestRow(list)
         button:SetScript("OnLeave", function() GameTooltip:Hide() end)
         row.rewards[slot] = button
     end
+    -- red question mark: what the game showed differs from the data (QuestCheck); a click opens the differences
+    row.mark = CreateFrame("Button", nil, row)
+    putInCell(row.mark, cells.mark)
+    row.mark.icon = row.mark:CreateTexture(nil, "ARTWORK"); row.mark.icon:SetAllPoints()
+    row.mark.icon:SetTexture(QUESTION_MARK_ICON)
+    row.mark.icon:SetVertexColor(1, 0.15, 0.15)
+    row.mark:SetScript("OnLeave", function() GameTooltip:Hide() end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return row
 end
@@ -189,6 +196,7 @@ local function fillQuestRow(row, questRow)
             button:SetScript("OnEnter", function(self)
                 showItemTooltip(self, reward.itemID, function(tooltip)
                     tooltip:AddLine(reward.choice and Text["Reward: one of these to choose"] or Text["Reward"], 0.6, 0.8, 1)
+                    if questRow.seenReward then tooltip:AddLine(Text["(seen in game)"], 0.6, 0.6, 0.6) end
                 end)
             end)
             button:SetScript("OnClick", function(self, mouseButton)
@@ -197,6 +205,15 @@ local function fillQuestRow(row, questRow)
             end)
         end
     end
+    row.mark:SetShown(questRow.conflicts > 0)
+    row.mark:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(questRow.conflicts == 1 and Text["1 field differs from what the game showed"]
+            or Format(Text["{n} fields differ from what the game showed"], { n = questRow.conflicts }), 1, 0.3, 0.3, 1, true)
+        GameTooltip:AddLine(Text["Click: show the differences"], 0.5, 0.5, 0.5)
+        GameTooltip:Show()
+    end)
+    row.mark:SetScript("OnClick", function() addon.QuestCheckWindow.Show(questRow.questID) end)
     row:SetScript("OnClick", function()
         toggledForView()[questRow.questID] = not questRow.open
         QuestLineWindow.Refresh()
@@ -209,6 +226,11 @@ local function fillQuestRow(row, questRow)
         GameTooltip:AddLine(stateText(questRow), 1, 1, 1)
         if questRow.money > 0 then
             GameTooltip:AddLine(Format(Text["Costs {money}"], { money = addon.Model.MoneyText(questRow.money) }), 1, 0.82, 0)
+            if questRow.seenMoney then GameTooltip:AddLine(Text["(seen in game)"], 0.6, 0.6, 0.6) end
+        end
+        if questRow.conflicts > 0 then
+            GameTooltip:AddLine(questRow.conflicts == 1 and Text["1 field differs from what the game showed"]
+                or Format(Text["{n} fields differ from what the game showed"], { n = questRow.conflicts }), 1, 0.3, 0.3, true)
         end
         GameTooltip:AddLine(questRow.open and Text["Click: hide the details"] or Text["Click: show the details"], 0.5, 0.5, 0.5)
         GameTooltip:Show()
@@ -220,7 +242,8 @@ end
 local function fillPlaceRow(row, placeRow)
     row.icon:SetTexture(ROLE_ICONS[placeRow.role])
     local roleText = placeRow.role == "giver" and Text["Starts at"] or Text["Turn in at"]
-    row.text:SetText(("|cffaaaaaa%s|r %s"):format(roleText, placeRow.place and placeRow.place.text or ""))
+    local seenText = placeRow.seen and (" |cff999999" .. Text["(seen in game)"] .. "|r") or ""
+    row.text:SetText(("|cffaaaaaa%s|r %s%s"):format(roleText, placeRow.place and placeRow.place.text or "", seenText))
 end
 
 -- Right-click menu of an item row: the shared item menu (UI/ItemMenu.lua) with More info, an order for the missing

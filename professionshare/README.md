@@ -174,7 +174,9 @@ pick. A line opens a window that walks its quests in order: state, where each st
 your count, guild crafters and (if they share it) who holds them. Left-click an item for its recipe, right-click to
 create an order or add it (or its reagents) to the Auctionator buy list. Sharing your own counts is off by default
 (Options > Privacy). `/ps qitems [scan]` shows your record. The data comes from `tools/questlines/` (skill
-`update-quest-lines`).
+`update-quest-lines`). When you open a quest of a line at an NPC, the addon notes what the game shows (who, where, items,
+money, rewards; kept on your client only). A red question mark on a quest means the data differs; click it to see the
+data next to what the game showed. Missing data is filled from what the game showed, marked "(seen in game)".
 
 **Games:** the coin flip and the slot machine of 0.6.0 moved to their own addon, **GuildGames** (`/gg`), in 0.7.0.
 

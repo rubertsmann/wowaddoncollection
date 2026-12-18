@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.14.0 (2026-12-18, protocol 3.5, schema 13)
+- **Quest data check**: opening a quest of a quest line at an NPC (offer, hand-in, reward page) records what the game
+  shows (giver/ender and where, items and money asked for, rewards; this client only, nothing is sent). The Quests
+  window marks a quest whose data differs with a red question mark; a click opens "Differences to the game" (data next
+  to what was seen, then what the data lacks). Data gaps are filled from what was seen, marked "(seen in game)".
+  Schema 13 adds `qseen` (additive) (feature 176). Dev build: `/psd fake qdiff` makes up differences to check the UI.
+- Fix: a handed-in quest redraws the Quests window again (the attunement scan's handler had replaced it).
+
 ## 2.13.0 (2026-12-18, protocol 3.5, schema 12)
 - **Observed drops**: every item of rare (blue) quality or better that you loot yourself is counted with its place
   (dungeon or raid, or map area; the creature when the client tells it). Loot from lockboxes or clams opened in the
