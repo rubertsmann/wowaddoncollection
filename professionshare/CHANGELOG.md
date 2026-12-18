@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.16.1 (2026-12-18, protocol 3.5, schema 14)
+- Fixed: hovering a looted item (blue items, recipes) no longer shows a Lua error when the game hides the name of the
+  creature it dropped from; the "Drops in" line then shows the place without that name (B021).
+
 ## 2.16.0 (2026-12-18, protocol 3.5, schema 14)
 - **Quest item loot places**: items the quest lines ask for count as observed drops whatever their quality (same
   `lootp` record, place normalized to uiMap and whole percent; no protocol or schema change). The quest line's item row

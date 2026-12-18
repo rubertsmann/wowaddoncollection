@@ -443,6 +443,7 @@ end
 ---@return TooltipLine[]|nil
 local function scanTooltip(hyperlink)
     if not hiddenTooltip() then return nil end
+    local isSecretValue = rawget(_G, "issecretvalue")
     scanningTooltip:SetOwner(UIParent, "ANCHOR_NONE")
     scanningTooltip:ClearLines()
     if not pcall(scanningTooltip.SetHyperlink, scanningTooltip, hyperlink) then return nil end
@@ -451,7 +452,10 @@ local function scanTooltip(hyperlink)
         local leftFontString = _G[addon.FRAME_PREFIX .. "ScanTipTextLeft" .. lineIndex]
         local red, green, blue
         if leftFontString and leftFontString.GetTextColor then red, green, blue = leftFontString:GetTextColor() end
-        tooltipLines[#tooltipLines + 1] = { text = leftFontString and leftFontString:GetText() or "", r = red, g = green, b = blue }
+        local text = leftFontString and leftFontString:GetText() or ""
+        -- read in tainted execution (a tooltip post-call), unit lines can be secret: comparing one raises an error
+        if isSecretValue and (isSecretValue(text) or isSecretValue(red)) then text, red, green, blue = "", nil, nil, nil end
+        tooltipLines[#tooltipLines + 1] = { text = text, r = red, g = green, b = blue }
     end
     scanningTooltip:Hide()
     if #tooltipLines == 0 then return nil end

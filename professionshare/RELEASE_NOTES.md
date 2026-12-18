@@ -1,3 +1,9 @@
+# ProfessionShare 2.16.1
+
+A fix: hovering an item you just looted (blue items, recipes, quest items such as a Dark Rune) could show a Lua error,
+mostly in combat or in dungeons. The tooltip now shows where the item drops without the error; when the game hides the
+creature's name for a moment, the line shows the place only. Updating is recommended; it works together with 2.16.0.
+
 # ProfessionShare 2.16.0
 
 Quest items now remember where they were found. When you or a guild member loot an item that a quest line asks for,

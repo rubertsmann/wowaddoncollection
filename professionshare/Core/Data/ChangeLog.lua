@@ -15,6 +15,9 @@ addon.ChangeLog = ChangeLog
 
 ---@type ChangeLogEntry[]
 ChangeLog.ENTRIES = {
+    { version = "2.16.1", date = "2026-12-18", lines = {
+        "Fixed: hovering a looted item no longer shows a Lua error in combat or dungeons.",
+    } },
     { version = "2.16.0", date = "2026-12-18", lines = {
         "Quests: an item's map icon shows where it was looted last.",
         "More info lists every place a quest item was looted, each with a map icon.",

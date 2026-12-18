@@ -11,3 +11,4 @@ One row per bug. Status: reported, confirmed, fixing, verifying, fixed, wontfix,
 | B013 | Every update drops the guild data | S2 | verifying | 2.5.0 | 2.5.1 | [B013-every-update-drops-the-guild-data](B013-every-update-drops-the-guild-data/bug.md) |
 | B018 | Sonstiges category times out with Questie | S1 | verifying | 2.7.0 | 2.7.1 | [B018-sonstiges-category-times-out-with-questie](B018-sonstiges-category-times-out-with-questie/bug.md) |
 | B020 | Left click on a player in the guild roster shows Lua errors | S1 | reported | live (version unknown) | - | [B020-left-click-on-a-player-in-the-guild-roster-shows-lua-errors](B020-left-click-on-a-player-in-the-guild-roster-shows-lua-errors/bug.md) |
+| B021 | Looting blue items or recipes sometimes shows an error report | S2 | fixed | 2.16.0 | 2.16.1 | [B021-looting-blue-items-or-recipes-sometimes-shows-an-error-report](B021-looting-blue-items-or-recipes-sometimes-shows-an-error-report/bug.md) |
