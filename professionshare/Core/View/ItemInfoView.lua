@@ -240,6 +240,7 @@ end
 
 ItemInfoView.BADGE_WIDTH = 30
 ItemInfoView.EXTRA_WIDTH = 96
+ItemInfoView.MAP_WIDTH = 14
 ItemInfoView.GAP = 4
 ItemInfoView.INDENT = 8
 
@@ -250,16 +251,21 @@ ItemInfoView.INDENT = 8
 ---@class ItemInfoCells
 ---@field badge ItemInfoCell
 ---@field text ItemInfoCell
+---@field map ItemInfoCell the map icon of a line with a map position
 ---@field extra ItemInfoCell
 
--- The cells of a source row in a list `width` wide: the badge left, the extra column right, the text between.
+-- The cells of a source row in a list `width` wide: the badge left, the extra column right, the map icon left of it,
+-- the text between.
 ---@param width number
 ---@return ItemInfoCells
 function ItemInfoView.Cells(width)
     local badge = { left = ItemInfoView.INDENT, width = ItemInfoView.BADGE_WIDTH }
-    local extraWidth = math.min(ItemInfoView.EXTRA_WIDTH, math.max(0, width - badge.left - badge.width - 3 * ItemInfoView.GAP))
+    local gap = ItemInfoView.GAP
+    local extraWidth = math.min(ItemInfoView.EXTRA_WIDTH,
+        math.max(0, width - badge.left - badge.width - ItemInfoView.MAP_WIDTH - 4 * gap))
     local extra = { left = width - extraWidth, width = extraWidth }
-    local textLeft = badge.left + badge.width + ItemInfoView.GAP
-    local text = { left = textLeft, width = math.max(0, extra.left - ItemInfoView.GAP - textLeft) }
-    return { badge = badge, text = text, extra = extra }
+    local map = { left = extra.left - gap - ItemInfoView.MAP_WIDTH, width = ItemInfoView.MAP_WIDTH }
+    local textLeft = badge.left + badge.width + gap
+    local text = { left = textLeft, width = math.max(0, map.left - gap - textLeft) }
+    return { badge = badge, text = text, map = map, extra = extra }
 end

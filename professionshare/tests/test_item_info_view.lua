@@ -60,11 +60,11 @@ return {
         harness.equal(View.BadgeTooltip(nil), nil)
     end,
 
-    ["item info: badge, text and extra cells never overlap and stay inside the list"] = function(harness)
+    ["item info: badge, text, map and extra cells never overlap and stay inside the list"] = function(harness)
         local View = fresh(harness).ItemInfoView
         for _, width in ipairs({ 376, 300, 200, 120, 60 }) do
             local cells = View.Cells(width)
-            local order = { cells.badge, cells.text, cells.extra }
+            local order = { cells.badge, cells.text, cells.map, cells.extra }
             for index = 2, #order do
                 harness.truthy(order[index - 1].left + order[index - 1].width <= order[index].left,
                     ("width %d: cell %d overlaps cell %d"):format(width, index - 1, index))

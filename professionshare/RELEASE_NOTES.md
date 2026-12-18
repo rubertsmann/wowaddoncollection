@@ -1,3 +1,13 @@
+# ProfessionShare 2.16.0
+
+Quest items now remember where they were found. When you or a guild member loot an item that a quest line asks for,
+the addon notes the spot, whatever the item's quality. In a quest line window the item gets a small map icon: click it
+and the world map opens with a pin where the item was looted most recently. Right-click the item and pick More info to
+see every place it was looted, each with its own map icon.
+
+The places are shared with the same Privacy option as the places of rare drops (on by default). The update is
+optional: older versions simply show the quest items among the drops.
+
 # ProfessionShare 2.15.0
 
 Quest places are on the map now. In a quest line window, every place where a quest starts or is turned in has a small

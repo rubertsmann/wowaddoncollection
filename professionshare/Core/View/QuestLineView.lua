@@ -11,6 +11,7 @@ local addonName, addon = ...
 ---@field creatureName fun(npcID: integer): string|nil
 ---@field itemName fun(itemID: integer): string|nil
 ---@field held fun(itemID: integer): integer my count in bags and bank
+---@field lootPlaces? LootPlaceLookups names for the loot places of items (maps, instances, creatures)
 
 ---@class QuestLineViewer
 ---@field class string|nil class token ("SHAMAN")
@@ -220,6 +221,7 @@ end
 ---@field recipes? integer[] item: recipes that make it (the client's recipe index)
 ---@field crafters? CrafterRow[] item: guild members who can craft it
 ---@field holders? QuestItemHolderRow[] item: guild members (not me) who hold it
+---@field lootPin? LootPin item: where it was looted last (mine or the guild's), with a map position
 
 ---@class QuestLinePopupView
 ---@field key string
@@ -318,7 +320,7 @@ function QuestLineView.Build(key, viewer, lookups, toggled)
                 body[#body + 1] = { kind = "item", questID = questID, itemID = itemID, name = itemText(itemID, lookups),
                     need = count, have = have, enough = have >= count, source = source.kind,
                     sourceText = QuestLineView.SourceText(source.kind), recipes = source.recipes, crafters = source.crafters,
-                    holders = holders }
+                    holders = holders, lootPin = addon.ItemSources.LatestPin(itemID, lookups.lootPlaces) }
             end
             if open then
                 for _, row in ipairs(body) do rows[#rows + 1] = row end
@@ -337,7 +339,7 @@ QuestLineView.LAYOUT = {
     quest = { height = 22, toggle = 14, check = 16, state = 14, label = 30, ready = 40, map = 16, mark = 16, rewardIcon = 18,
         rewardSlots = 4, rewardGap = 2 },
     place = { height = 16, icon = 12, map = 14 },
-    item = { height = 34, icon = 22, count = 56, source = 16, line = 16 },
+    item = { height = 34, icon = 22, count = 56, source = 16, line = 16, map = 16 },
 }
 
 ---@class QuestLineCell
@@ -406,7 +408,8 @@ function QuestLineView.RowCells(kind, width)
         cell("name", textLeft, 0, countLeft - gap - textLeft, item.line),
         cell("count", countLeft, 0, item.count, item.line),
         cell("source", sourceLeft, 0, item.source, item.source),
-        cell("details", textLeft, item.height - item.line, width - textLeft, item.line),
+        cell("details", textLeft, item.height - item.line, sourceLeft - gap - textLeft, item.line),
+        cell("map", width - item.map, item.height - item.map, item.map, item.map),
     }
 end
 

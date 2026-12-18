@@ -4,6 +4,7 @@ local addonName, addon = ...
 -- at the top and one scroll list below: the item's level and price, the source groups of ItemSources.Merge (drops,
 -- vendors, the recipe, quests, crafters), each line with its badge (D Classic data, F seen on Forever, D+F both), what
 -- the guild's data says (ItemFacts: who holds it, who looted it, its orders), the disagreements and the last change.
+-- A drop line seen on Forever with a map position has a map icon that pins its newest place on the world map.
 -- Rows and cells come from Core/View/ItemInfoView.lua; names from this client.
 ---@class ItemInfoWindowModule
 local ItemInfoWindow = {}
@@ -46,6 +47,7 @@ ItemInfoWindow.lookups = lookups
 local function fillRow(row, infoRow, cells)
     row.badge:SetText("")
     row.extra:SetText("")
+    row.map:Hide()
     row.text:ClearAllPoints()
     row.infoRow = infoRow
     if infoRow.kind == "header" or infoRow.kind == "mismatchHeader" then
@@ -84,6 +86,10 @@ local function fillRow(row, infoRow, cells)
     row.text:SetText(text)
     if infoRow.badge then row.badge:SetText("|cff" .. (BADGE_COLOR[infoRow.badge] or "ffffff") .. infoRow.badge .. "|r") end
     row.extra:SetText("|cffaaaaaa" .. (infoRow.extra or "") .. "|r")
+    if line and line.pin and addon.QuestLineWindow then
+        addon.QuestLineWindow.FillMapButton(row.map, line.pin, Text["Looted here"])
+        row.map:Show()
+    end
 end
 
 ---@param row table
@@ -146,6 +152,10 @@ local function createRow()
     local cells = ItemInfoView.Cells(LIST_WIDTH)
     row.badge:SetPoint("LEFT", row, "LEFT", cells.badge.left, 0); row.badge:SetWidth(cells.badge.width)
     row.extra:SetPoint("LEFT", row, "LEFT", cells.extra.left, 0); row.extra:SetWidth(cells.extra.width)
+    row.map = addon.QuestLineWindow.NewMapButton(row)
+    row.map:SetPoint("LEFT", row, "LEFT", cells.map.left, 0)
+    row.map:SetSize(cells.map.width, cells.map.width)
+    row.map:Hide()
     row:SetScript("OnEnter", showRowTooltip)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     row:SetScript("OnClick", clickRow)

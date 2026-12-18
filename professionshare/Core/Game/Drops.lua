@@ -6,7 +6,7 @@ local addonName, addon = ...
 --   * a member's drop: my own tooltip decides (RecipeCheck): I can learn it -> I answer "g" and get an alert (chat line,
 --     minimap icon); my skill is too low -> I answer "r"; otherwise silence.
 -- Everything is read from this client's own tooltips; nothing but ids, a status letter and a skill number is sent.
--- Also counts where I loot items of rare quality or better (observed drops, Core/Data/ItemSources.lua).
+-- Also counts where I loot items of rare quality or better and quest line items (observed drops, Core/Data/ItemSources.lua).
 ---@class DropsModule
 local Drops = {}
 addon.Drops = Drops
@@ -326,7 +326,7 @@ function Drops.OnLootOpened()
     addon.ItemSources.NoteSlots(Drops.openedSlots, addon.Api.LootSlots(), place, clientClock())
 end
 
--- A loot chat line: an item of rare quality or better that I looted myself is counted at its place. Loot from an item
+-- A loot chat line: an item of rare quality or better, or a quest line item, that I looted myself is counted at its place. Loot from an item
 -- opened in the bags (a lockbox, a clam) is not, its place is not where it drops. Returns the place key when counted.
 ---@param message any
 ---@return string|nil placeKey
@@ -339,7 +339,7 @@ function Drops.RecordLoot(message)
     local slot = ItemSources.TakeSlot(Drops.openedSlots, loot.itemID, clientClock())
     if slot and slot.container then return nil end
     local quality = slot and slot.quality or addon.Api.ItemQuality(loot.itemID) or ItemSources.QualityFromLink(loot.link)
-    if not quality or quality < ItemSources.MINIMUM_QUALITY then return nil end
+    if not ItemSources.Counted(loot.itemID, quality) then return nil end
     local reading = slot and slot.place or addon.Api.LootPlace()
     if reading.instanceID and reading.instanceName then ItemSources.NoteInstanceName(reading.instanceID, reading.instanceName) end
     local placeKey = ItemSources.Record(myName, loot.itemID, quality, { instanceID = reading.instanceID, mapID = reading.mapID,

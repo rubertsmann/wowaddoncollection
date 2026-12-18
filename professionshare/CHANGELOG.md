@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.16.0 (2026-12-18, protocol 3.5, schema 14)
+- **Quest item loot places**: items the quest lines ask for count as observed drops whatever their quality (same
+  `lootp` record, place normalized to uiMap and whole percent; no protocol or schema change). The quest line's item row
+  gets a map icon for the newest loot place with a map position (mine or the guild's); More info drop lines seen on
+  Forever get a map icon each (feature 178).
+
 ## 2.15.0 (2026-12-18, protocol 3.5, schema 14)
 - **Quest places on the map**: in a quest line's window, map icons on "Starts at" / "Turn in at" and on the quest row
   (the next place to go) open the world map with the game's map pin (the zone is found by its name in this client; a

@@ -15,6 +15,10 @@ addon.ChangeLog = ChangeLog
 
 ---@type ChangeLogEntry[]
 ChangeLog.ENTRIES = {
+    { version = "2.16.0", date = "2026-12-18", lines = {
+        "Quests: an item's map icon shows where it was looted last.",
+        "More info lists every place a quest item was looted, each with a map icon.",
+    } },
     { version = "2.15.0", date = "2026-12-18", lines = {
         "Quests: click the map icon of a quest place to put a pin on the world map.",
         "The quest's own map icon shows where to go next.",

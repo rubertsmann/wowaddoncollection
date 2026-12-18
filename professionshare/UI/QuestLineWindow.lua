@@ -44,7 +44,8 @@ local onVisibilityChanged
 local function lookups()
     local Api = addon.Api
     return { questName = Api.QuestName, questState = Api.QuestState, areaName = Api.AreaName,
-        creatureName = Api.CreatureName, itemName = Api.ItemName, held = Api.ItemCount }
+        creatureName = Api.CreatureName, itemName = Api.ItemName, held = Api.ItemCount,
+        lootPlaces = addon.Drops and addon.Drops.placeLookups or nil }
 end
 
 ---@param classToken string|nil
@@ -99,21 +100,30 @@ local function showItemTooltip(owner, itemID, extraLines)
     GameTooltip:Show()
 end
 
--- a small map icon button in a cell (quest and place rows)
----@param row table
----@param cellRect QuestLineCell
+-- A small map icon button, unplaced (also the More info panel's).
+---@param parent table
 ---@return table
-local function createMapButton(row, cellRect)
-    local button = CreateFrame("Button", nil, row)
-    putInCell(button, cellRect)
+function QuestLineWindow.NewMapButton(parent)
+    local button = CreateFrame("Button", nil, parent)
     button.icon = button:CreateTexture(nil, "ARTWORK"); button.icon:SetAllPoints()
     button.icon:SetTexture(MAP_ICON)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return button
 end
 
--- Opens the world map at a pin (QuestLineView.Pin) with the game's map pin on it; one chat line either way.
----@param pin QuestLinePin
+-- a small map icon button in a cell (quest, place and item rows)
+---@param row table
+---@param cellRect QuestLineCell
+---@return table
+local function createMapButton(row, cellRect)
+    local button = QuestLineWindow.NewMapButton(row)
+    putInCell(button, cellRect)
+    return button
+end
+
+-- Opens the world map at a pin (QuestLineView.Pin, ItemSources' LootPin) with the game's map pin on it; one chat line
+-- either way.
+---@param pin QuestLinePin|LootPin
 local function showPin(pin)
     local Api = addon.Api
     local mapID = pin.map or Api.MapForArea(pin.area)
@@ -127,9 +137,10 @@ end
 
 -- fills a map button: active with a pin, greyed out with the reason without one
 ---@param button table
----@param pin QuestLinePin|nil
+---@param pin QuestLinePin|LootPin|nil
 ---@param title string
-local function fillMapButton(button, pin, title)
+---@param emptyText? string the tooltip without a pin (default: no position known)
+local function fillMapButton(button, pin, title, emptyText)
     button.icon:SetDesaturated(pin == nil)
     button.icon:SetAlpha(pin and 1 or 0.35)
     button:SetScript("OnEnter", function(self)
@@ -137,14 +148,18 @@ local function fillMapButton(button, pin, title)
         GameTooltip:SetText(title, 1, 0.82, 0, 1, true)
         if pin then
             GameTooltip:AddLine(pin.text, 1, 1, 1, true)
+            if type(pin.last) == "number" and pin.last > 0 then
+                GameTooltip:AddLine(Format(Text["Last loot: {time}"], { time = Widgets.TimeAgo(pin.last, Text) }), 0.6, 0.8, 1)
+            end
             GameTooltip:AddLine(Text["Click: show on the world map"], 0.5, 0.5, 0.5)
         else
-            GameTooltip:AddLine(Text["No position known for this place."], 0.6, 0.6, 0.6, true)
+            GameTooltip:AddLine(emptyText or Text["No position known for this place."], 0.6, 0.6, 0.6, true)
         end
         GameTooltip:Show()
     end)
     button:SetScript("OnClick", function() if pin then showPin(pin) end end)
 end
+QuestLineWindow.FillMapButton = fillMapButton
 
 ---@param list table
 ---@return table
@@ -214,6 +229,7 @@ local function createItemRow(list)
     row.source = row.sourceButton:CreateTexture(nil, "ARTWORK"); row.source:SetAllPoints()
     row.sourceButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
     row.details = Widgets.CreateFontString(row, "GameFontDisableSmall", "LEFT"); putInCell(row.details, cells.details)
+    row.map = createMapButton(row, cells.map)
     for _, fontString in ipairs({ row.name, row.details }) do
         if fontString.SetWordWrap then fontString:SetWordWrap(false) end
     end
@@ -372,6 +388,8 @@ local function fillItemRow(row, itemRow)
     row.count:SetText(("%s%d|r / %d"):format(countColor, itemRow.have, itemRow.need))
     row.source:SetTexture(SOURCE_ICONS[itemRow.source or ""] or QUESTION_MARK_ICON)
     row.details:SetText(addon.QuestLineView.DetailsText(itemRow, MAXIMUM_DETAIL_NAMES))
+    fillMapButton(row.map, itemRow.lootPin, Text["Last looted here"], Text["Nobody in the guild has looted it outside an instance yet."])
+    row.map:SetShown(itemRow.lootPin ~= nil or itemRow.source == "d" or itemRow.source == "o")
     local recipeID = itemRow.recipes and itemRow.recipes[1]
     local function fullTooltip(owner)
         showItemTooltip(owner, itemRow.itemID, function(tooltip)

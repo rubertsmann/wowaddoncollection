@@ -82,7 +82,8 @@ shared crafting-order board.
   * **Keys** – which guild members hold which dungeon key (Scarlet Key, Key to the City, Skeleton Key, Shadowforge Key,
     Seal of Ascension, Dalaran sewer key, ...), read from bags, key ring and bank. Every main key is listed, also when
     nobody holds it yet (greyed out, 0 holders). Click the icon to whisper a holder.
-  * **Drops** – every item of rare (blue) quality or better a guild member looted, with where it drops (dungeon or raid,
+  * **Drops** – every item of rare (blue) quality or better a guild member looted (and every item a quest line asks
+    for, whatever its quality), with where it drops (dungeon or raid,
     or map area; the creature when the client tells it), how often it was seen and who looted it. Only your own loot
     line counts; loot from lockboxes or clams opened in the bags does not. Select a row for every place with its count.
     Shared with the switch "Share where I loot rare items" (Options > Privacy, on by default); item tooltips get one
@@ -179,7 +180,8 @@ money, rewards; kept on your client only). A red question mark on a quest means 
 data next to what the game showed. Missing data is filled from what the game showed, marked "(seen in game)". The map
 icon on a place (or on the quest row, for the next place to go) opens the world map with a map pin there. The tick box
 at the left of a quest marks it done or not done by hand when the game gets it wrong (orange; click again to undo; it
-ends by itself once the game's answer changes).
+ends by itself once the game's answer changes). An item row's map icon pins where the item was looted last (by you or
+the guild); More info lists every loot place as "Zone x, y" with its own map icon.
 
 **Games:** the coin flip and the slot machine of 0.6.0 moved to their own addon, **GuildGames** (`/gg`), in 0.7.0.
 

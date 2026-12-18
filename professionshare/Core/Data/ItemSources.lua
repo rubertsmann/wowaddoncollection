@@ -1,6 +1,7 @@
 local addonName, addon = ...
 
--- Observed drops: where guild members looted items of rare (blue) quality or better. Pure Lua: the loot hook is in
+-- Observed drops: where guild members looted items of rare (blue) quality or better, and the items the shipped quest
+-- lines ask for whatever their quality. Pure Lua: the loot hook is in
 -- Core/Game/Drops.lua, the place and quality reads in Core/Game/Api.lua.
 --
 -- One record per character, authored ONLY by that character and replaced as a whole by the newer `rev` (like a quest
@@ -145,6 +146,16 @@ function ItemSources.QualityFromLink(link)
     return color and QUALITY_OF_COLOR[color:lower()] or nil
 end
 
+-- Whether a loot of this item is counted: rare quality or better, or an item the shipped quest lines ask for. A
+-- quality of nil (not known yet) counts only for a quest line item.
+---@param itemID any
+---@param quality any
+---@return boolean
+function ItemSources.Counted(itemID, quality)
+    if type(quality) == "number" and quality >= ItemSources.MINIMUM_QUALITY then return true end
+    return addon.QuestLines ~= nil and addon.QuestLines.IsTracked(itemID) == true
+end
+
 ------------------------------------------------------------------ validation (network and persisted data)
 
 -- newest first, then by key: the same entries survive a cut on every client
@@ -255,7 +266,7 @@ local function prune(record)
     end
 end
 
--- One item I looted myself: counted at its place, my revision goes up. Items below rare quality are ignored.
+-- One item I looted myself: counted at its place, my revision goes up. Only items that ItemSources.Counted takes.
 -- Returns the place key when recorded, else nil.
 ---@param myName string
 ---@param itemID any
@@ -266,7 +277,7 @@ end
 function ItemSources.Record(myName, itemID, quality, place, now)
     local Utility = addon.Utility
     if type(myName) ~= "string" or not Utility.SafeInteger(itemID, 1, MAXIMUM_ID) then return nil end
-    if type(quality) ~= "number" or quality < ItemSources.MINIMUM_QUALITY then return nil end
+    if not ItemSources.Counted(itemID, quality) then return nil end
     local record = database().lootp[myName] or { name = myName, rev = 0, items = {} }
     local key = ItemSources.PlaceKey(place)
     record.items[itemID] = record.items[itemID] or {}
@@ -292,7 +303,7 @@ ItemSources.SLOT_SECONDS = 120   -- a loot line this long after the loot window 
 ---@field at number client clock (GetTime) when the window opened
 ---@field place LootPlace|nil where the player stood then
 
--- Adds the slots of a loot window that just opened (rare or better, or of unknown quality) to `opened`, and drops the
+-- Adds the slots of a loot window that just opened (rare or better, of unknown quality, or quest line items) to `opened`, and drops the
 -- ones older than SLOT_SECONDS. Slots only tell the quality, creature and place of a loot line: counting happens per
 -- loot line, so a window opened twice on the same corpse adds slots that simply expire.
 ---@param opened OpenedLootSlot[]
@@ -305,7 +316,7 @@ function ItemSources.NoteSlots(opened, slots, place, clock)
     end
     for _, slot in ipairs(slots or {}) do
         if type(slot) == "table" and type(slot.itemID) == "number"
-            and (slot.quality == nil or slot.quality >= ItemSources.MINIMUM_QUALITY) then
+            and (slot.quality == nil or ItemSources.Counted(slot.itemID, slot.quality)) then
             opened[#opened + 1] = { itemID = slot.itemID, quality = slot.quality, npcID = slot.npcID,
                 container = slot.container == true, at = clock, place = place }
         end
@@ -465,6 +476,41 @@ function ItemSources.PlaceRowText(placeRow, lookups)
     return ItemSources.PlaceText(parsed, lookups)
 end
 
+---@class LootPin
+---@field map integer uiMap id
+---@field x number percent 0..100
+---@field y number percent 0..100
+---@field text string the place as text
+---@field last integer server time of the newest loot there (0 for a place only the shipped data knows)
+
+-- The map pin of a place row, or nil when it has no map position (an instance, an unknown place).
+---@param placeRow LootPlaceRow
+---@param lookups? LootPlaceLookups
+---@return LootPin|nil
+function ItemSources.PlacePin(placeRow, lookups)
+    local parsed = placeRow and placeRow.parsed
+    if not parsed or parsed.kind ~= "m" then return nil end
+    return { map = parsed.mapID, x = parsed.x, y = parsed.y, text = ItemSources.PlaceRowText(placeRow, lookups),
+        last = placeRow.last or 0 }
+end
+
+-- The pin of the newest loot of an item that has a map position (mine or the guild's), or nil. Places that only the
+-- shipped data knows carry no time and are never picked.
+---@param itemID any
+---@param lookups? LootPlaceLookups
+---@return LootPin|nil
+function ItemSources.LatestPin(itemID, lookups)
+    if not addon.Utility.SafeInteger(itemID, 1, MAXIMUM_ID) then return nil end
+    local best
+    for _, placeRow in ipairs(ItemSources.Places(itemID)) do
+        if placeRow.parsed.kind == "m" and placeRow.count > 0 and placeRow.last > 0
+            and (not best or placeRow.last > best.last or (placeRow.last == best.last and placeRow.key < best.key)) then
+            best = placeRow
+        end
+    end
+    return best and ItemSources.PlacePin(best, lookups) or nil
+end
+
 ---@class DropRowFilter
 ---@field text? string search: item, place or member
 ---@field me? string my canonical name
@@ -540,6 +586,7 @@ end
 ---@field recipeID? integer
 ---@field online? boolean crafters
 ---@field name? string crafters: canonical name
+---@field pin? LootPin drops seen on Forever: the newest of their places that has a map position
 
 ---@class ItemSourceGroup
 ---@field key "drops"|"vendors"|"recipe"|"quests"|"crafters"
@@ -667,6 +714,8 @@ local function dropLines(itemID, lookups, mismatches)
                 line.badge = "D+F"
                 local seenCount = placeRow.npcs[npcID] or placeRow.count
                 if seenCount > 0 then line.count = (line.count or 0) + seenCount end
+                local pin = ItemSources.PlacePin(placeRow, lookups)
+                if pin and (not line.pin or pin.last > line.pin.last) then line.pin = pin end
             end
         end
         lines[#lines + 1] = line
@@ -677,7 +726,7 @@ local function dropLines(itemID, lookups, mismatches)
         if not matched[index] then
             local text = ItemSources.PlaceRowText(placeRow, lookups)
             lines[#lines + 1] = { kind = "drop", text = text, badge = "F", count = placeRow.count > 0 and placeRow.count or nil,
-                npcID = ItemSources.TopNpc(placeRow) }
+                npcID = ItemSources.TopNpc(placeRow), pin = ItemSources.PlacePin(placeRow, lookups) }
             if classicKnown and placeRow.parsed.kind ~= "u" and not entry.w then
                 mismatches[#mismatches + 1] = Format(Text["Looted on Forever in {place}, not in the Classic data."], { place = text })
             end
