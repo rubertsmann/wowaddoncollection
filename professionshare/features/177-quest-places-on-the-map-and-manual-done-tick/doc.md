@@ -1,6 +1,6 @@
 # Quest places on the map and manual done tick
 
-Status: verifying | Since version: 2.15.0 (unreleased) | Spec: [spec](spec.md) | Verification: [verify](verify.md)
+Status: verifying | Since version: 2.15.0 | Spec: [spec](spec.md) | Verification: [verify](verify.md)
 
 ## What it does
 In a quest line's window every place where a quest starts or is turned in has a map icon: a click opens the world map

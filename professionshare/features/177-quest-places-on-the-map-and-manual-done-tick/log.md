@@ -42,3 +42,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: offline rows OFFLINE; map, pin and tick look NOT-VERIFIED
 - Evidence: `luajit tests/run.lua` -> 737 passed, 0 failed; deploy -> "ProfessionShare-Dev: 108 files, 2 written, 0 removed"
 - Next: user: restart the game, verify.md in-game checklist 1-5
+
+## 2026-12-18 13:11 | NOTE | released in 2.15.0
+- Did: release b03c2fd, tag professionshare/v2.15.0 pushed; zip built and checked; CurseForge upload
+- Result: shipped without an in-game check (user asked to release); verify.md checklist 1-5 still open
+- Evidence: build --check "reproducible ... sha256 c0d490c6...7693"; CurseForge file id 10407729; tests 737 passed, 0 failed
+- Next: user: restart the game, verify.md in-game checklist 1-5
