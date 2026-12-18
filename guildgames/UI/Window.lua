@@ -16,7 +16,7 @@ local Widgets = LibStub("LibGuildSync-1.0").Widgets
 
 local STAGE_WIDTH, STAGE_HEIGHT = 300, 376
 local HEADER_HEIGHT = 24
-local BOTTOM_BAR_HEIGHT = 20   -- the bottom row: move handle, builds button, the bar (AzeCoin balance), grip
+local BOTTOM_BAR_HEIGHT = 20   -- the bottom row: move handle, builds button, the bar (AzeCoin balance), change log, grip
 local SIDEBAR_WIDTH, SIDEBAR_HEIGHT = 350, 400
 local BACKDROP_IDLE, BACKDROP_HOVER = 0.10, 0.55
 local SIDEBAR_IDLE, SIDEBAR_HOVER = 0.35, 0.72
@@ -311,7 +311,8 @@ end
 ------------------------------------------------------------------ layout
 
 -- Where the window's controls sit, in x (unscaled, 0..width), per row: the header (minimal-view switch, one icon per
--- game, leaderboard and close buttons) and the bottom row (move handle, builds button, the bar, scale grip). The build
+-- game, leaderboard and close buttons) and the bottom row (move handle, the maintainer's builds and creature library
+-- buttons, the bar, the change log button, scale grip). The build
 -- code places its controls with these numbers; tests/test_load.lua checks that no two of one row overlap.
 ---@param gameCount integer
 ---@return { width: number, height: number, stageHeight: number, header: table[], bottom: table[] }
@@ -325,9 +326,20 @@ function UI.Layout(gameCount)
     header[#header + 1] = { name = "sidebar", left = STAGE_WIDTH - 59, right = STAGE_WIDTH - 35 }
     header[#header + 1] = { name = "close", left = STAGE_WIDTH - 31, right = STAGE_WIDTH - 2 }
     local bottom = { { name = "move", left = 2, right = 18 }, { name = "builds", left = 22, right = 36 },
-        { name = "bar", left = 40, right = STAGE_WIDTH - 22 }, { name = "grip", left = STAGE_WIDTH - 18, right = STAGE_WIDTH - 2 } }
+        { name = "creatures", left = 40, right = 54 }, { name = "bar", left = 58, right = STAGE_WIDTH - 40 },
+        { name = "changelog", left = STAGE_WIDTH - 36, right = STAGE_WIDTH - 20 },
+        { name = "grip", left = STAGE_WIDTH - 18, right = STAGE_WIDTH - 2 } }
     return { width = STAGE_WIDTH, height = STAGE_HEIGHT + HEADER_HEIGHT + BOTTOM_BAR_HEIGHT, stageHeight = STAGE_HEIGHT,
         header = header, bottom = bottom }
+end
+
+-- The rectangle called `name` in one row of UI.Layout.
+---@param rects table[]
+---@param name string
+---@return table|nil
+function UI.LayoutRect(rects, name)
+    for _, rect in ipairs(rects) do if rect.name == name then return rect end end
+    return nil
 end
 
 ------------------------------------------------------------------ position and scale (the grip in the bottom right)
@@ -524,7 +536,7 @@ local MEMBER_BUILDS_TOOLTIP_ROWS = 30
 local function buildMemberBuildsButton()
     local buildsButton = CreateFrame("Button", nil, mainFrame)
     buildsButton:SetSize(14, 14)
-    buildsButton:SetPoint("BOTTOMLEFT", mainFrame, "BOTTOMLEFT", 22, 3)   -- right of the move handle (16 px at x 2)
+    buildsButton:SetPoint("BOTTOMLEFT", mainFrame, "BOTTOMLEFT", UI.LayoutRect(UI.Layout(0).bottom, "builds").left, 3)
     buildsButton:SetFrameLevel((tonumber(mainFrame:GetFrameLevel()) or 1) + 20)
     buildsButton:SetNormalTexture("Interface\\FriendsFrame\\InformationIcon")
     buildsButton:SetHighlightTexture("Interface\\FriendsFrame\\InformationIcon")
@@ -562,7 +574,7 @@ end
 local function buildCreatureCollectButton()
     local button = CreateFrame("Button", nil, mainFrame)
     button:SetSize(14, 14)
-    button:SetPoint("BOTTOMLEFT", mainFrame, "BOTTOMLEFT", 40, 3)   -- right of the member builds button (14 px at x 22)
+    button:SetPoint("BOTTOMLEFT", mainFrame, "BOTTOMLEFT", UI.LayoutRect(UI.Layout(0).bottom, "creatures").left, 3)
     button:SetFrameLevel((tonumber(mainFrame:GetFrameLevel()) or 1) + 20)
     button:SetNormalTexture("Interface\\Icons\\Ability_Hunter_BeastTaming")
     button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
@@ -599,6 +611,33 @@ local function buildCreatureCollectButton()
     end)
     button:Hide()
     parts.creatureCollectButton = button
+end
+
+-- Bottom right, left of the grip: a gold "?" that opens and closes the change log window (UI/ChangeLogWindow.lua).
+local function buildChangeLogButton()
+    local rect = UI.LayoutRect(UI.Layout(0).bottom, "changelog")
+    local button = CreateFrame("Button", nil, mainFrame)
+    button:SetSize(rect.right - rect.left, 16)
+    button:SetPoint("BOTTOMLEFT", mainFrame, "BOTTOMLEFT", rect.left, 2)
+    button:SetFrameLevel((tonumber(mainFrame:GetFrameLevel()) or 1) + 20)
+    local mark = Widgets.CreateFontString(button, "GameFontNormal", "CENTER")
+    mark:SetPoint("CENTER", 0, 0); mark:SetText("?")
+    local function paint(self)
+        local bright = self.hovered or addon.ChangeLogWindow.IsShown()
+        mark:SetTextColor(ACCENT[1], ACCENT[2], ACCENT[3], bright and 1 or 0.7)
+    end
+    button:SetScript("OnClick", function(self) addon.ChangeLogWindow.Toggle(mainFrame); paint(self) end)
+    button:SetScript("OnEnter", function(self)
+        self.hovered = true; paint(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(Text["Change log"], 1, 1, 1)
+        GameTooltip:AddLine("v" .. tostring(addon.VERSION), 0.6, 0.6, 0.6)
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function(self) self.hovered = false; paint(self); if GameTooltip then GameTooltip:Hide() end end)
+    paint(button)
+    parts.changeLogButton = button
 end
 
 local function build()
@@ -667,7 +706,7 @@ local function build()
     mainFrame.content = stage
 
     -- the bottom bar: between the builds button and the grip (UI.Layout "bar"); the AzeCoin balance sits in it
-    local bar = UI.Layout(0).bottom[3]
+    local bar = UI.LayoutRect(UI.Layout(0).bottom, "bar")
     local bottomBar = CreateFrame("Frame", nil, mainFrame)
     bottomBar:SetPoint("BOTTOMLEFT", mainFrame, "BOTTOMLEFT", bar.left, 0)
     bottomBar:SetSize(bar.right - bar.left, BOTTOM_BAR_HEIGHT)
@@ -698,6 +737,7 @@ local function build()
     addon.Log.Protected("window.grip", "building the window grip failed", buildGrip)
     addon.Log.Protected("window.builds", "building the member builds button failed", buildMemberBuildsButton)
     addon.Log.Protected("window.creatures", "building the creature collect button failed", buildCreatureCollectButton)
+    addon.Log.Protected("window.changelog", "building the change log button failed", buildChangeLogButton)
     -- the saved position and scale (a bad saved value is ignored)
     local saved = settings().window
     if type(saved) == "table" and type(saved.left) == "number" and type(saved.top) == "number" and type(saved.scale) == "number" then

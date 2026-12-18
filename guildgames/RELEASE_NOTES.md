@@ -1,3 +1,10 @@
+# GuildGames 1.15.0
+
+New: a gold **?** in the bottom row of the GuildGames window, next to the resize grip, opens the change log: every
+version from the very first one to today, newest first, each with its date and what changed for you.
+
+Nothing changes between players: you can update whenever you like.
+
 # GuildGames 1.14.0
 
 Survivor: every run is now endless and pays by the time you survive: nothing before 1:00, then x1.05 at 1:00, rising

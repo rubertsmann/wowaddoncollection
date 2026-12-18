@@ -240,6 +240,7 @@ addon.Locale.Register("deDE", {
         ["Sync problem: your character name does not match the guild roster, so game results cannot be exchanged."] = "Sync-Problem: Dein Charaktername passt nicht zur Gildenliste, daher können keine Spielergebnisse ausgetauscht werden.",
         ["Coin flip, slots, survivor and AZEcaught"] = "Münzwurf, Spielautomat, Überleben und AZEcaught",
         ["Leaderboard"] = "Bestenliste",
+        ["Change log"] = "Änderungsprotokoll",
         ["Member builds"] = "Versionen der Mitglieder",
         ["my build: {build}"] = "meine Version: {build}",
         ["live = their HELLO this session, record = the version their synced record carries (the fight dropdown uses live first)"] = "live = ihr HELLO in dieser Sitzung, Eintrag = die Version in ihrem abgeglichenen Eintrag (die Kampfauswahl nimmt zuerst live)",

@@ -1538,7 +1538,7 @@ return {
         harness.equal(#state.sent, 1); harness.equal(state.sent[1], "GUILD:hi")
     end,
 
-    ["load: the window layout has no overlapping controls; seven games fit; the bottom bar holds the balance"] = function(harness)
+    ["load: the window layout has no overlapping controls; seven games fit; the bottom bar holds the balance and the change log button"] = function(harness)
         withStubs(function()
             local addon = {}
             for _, file in ipairs(tocFiles("GuildGames.toc")) do
@@ -1565,7 +1565,9 @@ return {
             for _, rect in ipairs(layout.header) do byName[rect.name] = rect end
             for _, rect in ipairs(layout.bottom) do byName[rect.name] = rect end
             harness.equal(byName["game7"].right, 226); harness.equal(byName.sidebar.left, 241)
-            harness.equal(byName.bar.left, 40); harness.equal(byName.bar.right, 278)
+            harness.equal(byName.bar.left, 58); harness.equal(byName.bar.right, 260)
+            harness.equal(byName.changelog.left, 264); harness.equal(byName.changelog.right, 280)
+            harness.equal(UI.LayoutRect(layout.bottom, "creatures").left, 40)
             harness.equal(UI.ScaleForCorner(0, 420, 300, 0), 1)
             harness.equal(UI.ScaleForCorner(0, 420, 150, 210), UI.MINIMUM_SCALE)
         end)

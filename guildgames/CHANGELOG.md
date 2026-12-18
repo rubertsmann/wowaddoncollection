@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.15.0 (2026-12-18, protocol 2.5, schema 4, LibGuildSync MINOR 11)
+- Change log in game: a gold "?" in the window's bottom row (left of the resize grip) opens a window with every
+  version from 0.1.0 on, newest first, each with its date and a few short player lines. The maintainer's creature
+  library button got its own place in the bottom row, so it no longer sits on the AzeCoin bar.
+
 ## 1.14.0 (2026-12-18, protocol 2.5, schema 4, LibGuildSync MINOR 11)
 - Survivor level-up: five compact cards to pick from (fewer when fewer abilities can still level), each with only the
   ability's icon, its name and its group's icon; hover a card for its group, level or free slots and what it does.

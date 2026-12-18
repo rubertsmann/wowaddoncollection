@@ -35,10 +35,10 @@ else (unrelated working-tree changes) goes into it unless the user says so.
    paragraphs in player language (what changes for them, whether everyone must update). English only: no `**English:**`
    label, no German or other translation (older sections keep theirs; leave them as they are). No internals, no
    MINOR/protocol numbers, no real character or realm names. This section is the CurseForge changelog.
-   ProfessionShare also shows the history in game: add `{ version = "X.Y.Z", date = "YYYY-MM-DD", lines = { ... } }`
-   at the TOP of `professionshare/Core/Data/ChangeLog.lua` (1-5 English lines for players, each <= 90 characters, no
-   `|` codes). `tests/test_change_log.lua` fails until every CHANGELOG.md version has its entry and the newest is the TOC
-   version.
+   ProfessionShare and GuildGames also show the history in game: add `{ version = "X.Y.Z", date = "YYYY-MM-DD", lines = { ... } }`
+   at the TOP of `<addon>/Core/Data/ChangeLog.lua` (1-5 English lines for players, each <= 90 characters, no
+   `|` codes). `tests/test_change_log.lua` fails until every CHANGELOG.md version has its entry, the newest is the TOC
+   version and (GuildGames) each date matches its CHANGELOG.md heading.
 4. **Tests:** `export PATH="$PATH:$(cygpath "$LOCALAPPDATA")/Programs/LuaJIT/bin"`, then `luajit tests/run.lua` in the
    addon folder AND in `libguildsync` when it changed. Quote the "N passed, 0 failed" line. A failure stops the release.
 5. **Commit** only the release files plus the reviewed changes: `release(<addon>): X.Y.Z (<short summary>)`, trailer
@@ -59,7 +59,8 @@ else (unrelated working-tree changes) goes into it unless the user says so.
    or ask). Skip this step only when the user says "no CurseForge".
 
 ## Report
-Commit hash and subject, tag pushed, zip path, sha256 and the checks done, test lines, CurseForge file id (or why skipped),
+Commit hash and subject, tag pushed, zip path, sha256 and the checks done, test lines, the in-game change log lines
+(ProfessionShare, GuildGames), CurseForge file id (or why skipped),
 and what was NOT verified (in-game behaviour unless the user confirmed it). Mention other addons with unreleased work.
 
 ## Never

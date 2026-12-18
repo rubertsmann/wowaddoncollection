@@ -116,3 +116,4 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 171 | Challenge bunny hop run | verifying | - | - | [171-challenge-bunny-hop-run](171-challenge-bunny-hop-run/spec.md) |
 | 172 | Challenge kill 20 level 1 enemies | verifying | - | - | [172-challenge-kill-20-level-1-enemies](172-challenge-kill-20-level-1-enemies/spec.md) |
 | 174 | Survivor compact level-up cards | done | 1.14.0 | 290fb65 | [174-survivor-compact-level-up-cards](174-survivor-compact-level-up-cards/spec.md) |
+| 179 | Change log window | done | 1.15.0 | - | [179-change-log-window](179-change-log-window/spec.md) |

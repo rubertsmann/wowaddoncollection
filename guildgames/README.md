@@ -311,7 +311,8 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
 - **Window:** the icons at the top left switch the game (hover for the name); the AzeCoin balance sits in the bar at
   the bottom. Drag the handle in the bottom-left
   corner (or the header) to move the window; drag the grip in the bottom-right corner to scale it, double-click it to
-  reset the size. Position and size are saved.
+  reset the size. Position and size are saved. The gold **?** left of the grip opens the change log (every version,
+  newest first).
 - `/gg version | comm | hello | debug [n] | trace [n] [problems] | clean [confirm] | locale [code|auto]`
 - AZEcaught diagnostics: `/gg caught state | log [n] [filter] | wallet | chance | collection | dump [unit] | verbose on|off |
   notify on|off | export | probe | model` (`model`: the companion model's animations and camera, shown for 15 s). Every catch logs everything the client tells about the NPC (`/gg caught log 1 catch.dump`). The journal keeps the last 400 AZEcaught steps (throws, rolls with every factor, care, hearts, money).
