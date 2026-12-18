@@ -38,3 +38,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: user: "works as expected"; checklist 1-3 ticked, R4/R5 IN-GAME with made-up records. Real quest screens (checklist 4) and the script error check (5) are still open, so the status stays verifying
 - Evidence: user message
 - Next: release 2.14.0; afterwards open a real quest line quest at an NPC and check qseen (checklist 4)
+
+## 2026-12-18 12:12 | NOTE | Released in 2.14.0
+- Did: release commit 2059823, tag professionshare/v2.14.0 pushed, zip built and checked, CurseForge upload
+- Result: CurseForge file 10406866 (in review)
+- Evidence: build.py --check: reproducible, 107 files, sha256 563850a6dee094717bfcd4c1dfeba2e714386d94868f060ceec2ccb4dfd3af41
+- Next: open a real quest line quest at an NPC, /reload, check qseen in ProfessionShare-Dev.lua (verify.md checklist 4), and watch for script errors (5)
