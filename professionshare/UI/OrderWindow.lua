@@ -400,9 +400,11 @@ local function buildFrame()
         GameTooltip:Show()
     end)
     iconButton:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-    iconButton:SetScript("OnClick", function(_, mouseButton)
+    iconButton:SetScript("OnClick", function(self, mouseButton)
         local order = currentOrder()
-        if order then addon.ItemClicks.Item({ recipeID = order.recipeID }, mouseButton) end
+        if not order then return end
+        local target = { recipeID = order.recipeID }
+        if not addon.ItemClicks.Item(target, mouseButton) then addon.ItemMenu.RowClick(self, target, mouseButton) end
     end)
 
     frame.tabButtons, frame.panels = {}, {}

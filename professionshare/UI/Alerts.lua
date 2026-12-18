@@ -439,6 +439,8 @@ local function buildOptionsPanel()
     refreshers[#refreshers + 1] = function() dropShareCheck:SetEnabled(sharing()) end
     addPrivacyCheck("qitems", Text["Share how many quest line items I hold"],
         Text["Off by default. Your counts of the items the quest lines in the Quests tab ask for, in bags and bank."])
+    addPrivacyCheck("lootp", Text["Share where I loot rare items"],
+        Text["Which items of rare quality or better you looted, and in which dungeon or map area. Only ids and counts are sent."])
     addPrivacyCheck("diagnostics", Text["Send diagnostics to the addon developer"],
         Text["Which spells opened your profession windows. It helps the developer recognise professions; only the developer's client keeps it."])
 
@@ -524,6 +526,8 @@ local function buildOptionsPanel()
     end
     addDropCheck("chat", Text["Chat message for a recipe drop"])
     addDropCheck("icon", Text["Minimap button shows a letter when a recipe I can learn drops"])
+    addDropCheck("sources", Text["Item tooltips show where the guild looted rare items"],
+        Text["One line, Drops in: the place where guild members looted the item most often."])
     local bagScanButton = newButton(260, 24); bagScanButton:SetPoint("TOPLEFT", 20, nextTop - 4)
     bagScanButton:SetText(Text["Announce the recipes in my bags now"])
     bagScanButton:SetScript("OnClick", function() addon.Drops.AnnounceBags() end)

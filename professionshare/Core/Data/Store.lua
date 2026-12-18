@@ -13,6 +13,8 @@ local addonName, addon = ...
 --   rep[playerName]    = ReputationRecord: that character's standing with the listed factions (see Reputation.lua)
 --   cds[playerName]    = CraftCooldownRecord: when that character's timegated crafts are ready (see CraftCooldowns.lua)
 --   qitems[playerName] = QuestItemRecord: that character's counts of quest line items (see QuestItems.lua)
+--   lootp[playerName]  = LootRecord: where that character looted rare or better items (see ItemSources.lua)
+--   lootNames[instanceID] = instance names this client showed at a loot (this client only)
 --   found[playerName]  = DiscoveryRecord: where that member found recipes (see Discovery.lua)
 --   recipeIndex        = every craftable recipe this client knows (this client only, see RecipeIndex.lua)
 --   feedback[playerName] = FeedbackRecord: messages for the developer (only mine, except on the developer's client)
@@ -80,7 +82,8 @@ addon.Store = Store
 --   9  1.4.0           + cds (craft cooldowns); additive, schema 8 data is kept
 --   10 2.6.0           + boxJobs (lockboxes mailed to rogues); additive, schema 9 data is kept
 --   11 2.12.0          + qitems (counts of quest line items); additive, schema 10 data is kept
-Store.SCHEMA = 11
+--   12 2.13.0          + lootp (observed drops), lootNames; additive, schema 11 data is kept
+Store.SCHEMA = 12
 
 local SECONDS_PER_DAY = 86400
 local MAXIMUM_ID = 2147483647              -- recipe / item / spell ids fit a signed 32-bit integer
@@ -101,9 +104,11 @@ end
 local function withAllTables(savedVariables)
     savedVariables = savedVariables or {}
     savedVariables.schema = Store.SCHEMA
-    for _, key in ipairs({ "chars", "catalog", "orders", "boxJobs", "offers", "hidden", "access", "rep", "cds", "qitems", "found", "feedback", "feedbackState", "feedbackDelivered", "debug", "ui", "mailQueue" }) do
+    for _, key in ipairs({ "chars", "catalog", "orders", "boxJobs", "offers", "hidden", "access", "rep", "cds", "qitems", "lootp", "found", "feedback", "feedbackState", "feedbackDelivered", "debug", "ui", "mailQueue" }) do
         if type(savedVariables[key]) ~= "table" then savedVariables[key] = {} end
     end
+    -- instance id -> name this client showed at a loot (Core/Data/ItemSources.lua)
+    if type(savedVariables.lootNames) ~= "table" then savedVariables.lootNames = {} end
     -- network trace ring (Core/Debug/Trace.lua)
     if type(savedVariables.trace) ~= "table" then savedVariables.trace = {} end
     -- [clientLocale][skillLineID] = profession name the viewer's own client reported
@@ -168,7 +173,7 @@ end
 ---@return StoreCounts
 function Store.Clean()
     local removed = Store.Counts()
-    for _, key in ipairs({ "chars", "catalog", "orders", "boxJobs", "offers", "hidden", "access", "rep", "cds", "qitems", "found", "profNames", "debug", "trace", "itemText" }) do
+    for _, key in ipairs({ "chars", "catalog", "orders", "boxJobs", "offers", "hidden", "access", "rep", "cds", "qitems", "lootp", "lootNames", "found", "profNames", "debug", "trace", "itemText" }) do
         addon.Utility.Wipe(Store.db[key])
     end
     Store.db.recipeIndex = nil   -- read again from the client after the next login
@@ -225,6 +230,9 @@ function Store.ResetPeerData(myName)
     for playerName in pairs(database.qitems) do
         if playerName ~= myName then database.qitems[playerName] = nil end
     end
+    for playerName in pairs(database.lootp) do
+        if playerName ~= myName then database.lootp[playerName] = nil end
+    end
     for playerName in pairs(database.found) do
         if playerName ~= myName then database.found[playerName] = nil end
     end
@@ -267,6 +275,8 @@ function Store.SanitizePersisted(savedVariables)
     if addon.MailQueue then droppedCount = droppedCount + addon.MailQueue.SanitizePersisted(savedVariables) end
     -- quest line items (Core/Data/QuestItems.lua); loaded after Store, so it may be missing in partial loads
     if addon.QuestItems then droppedCount = droppedCount + addon.QuestItems.SanitizePersisted(savedVariables) end
+    -- observed drops (Core/Data/ItemSources.lua); loaded after Store, so it may be missing in partial loads
+    if addon.ItemSources then droppedCount = droppedCount + addon.ItemSources.SanitizePersisted(savedVariables) end
     local professionNamesByLanguage = {}
     if type(savedVariables.profNames) == "table" then
         for languageCode, namesBySkillLine in pairs(savedVariables.profNames) do
@@ -327,6 +337,10 @@ local MIGRATIONS = {
     end,
     [10] = function(savedVariables)  -- additive: quest line items
         if type(savedVariables.qitems) ~= "table" then savedVariables.qitems = {} end
+    end,
+    [11] = function(savedVariables)  -- additive: observed drops
+        if type(savedVariables.lootp) ~= "table" then savedVariables.lootp = {} end
+        if type(savedVariables.lootNames) ~= "table" then savedVariables.lootNames = {} end
     end,
 }
 
@@ -539,6 +553,14 @@ function Store.CanonicalizeStoredNames()
         if not keptRecord or (keptRecord.rev or 0) < (questItemRecord.rev or 0) then questItemRecords[canonicalName] = questItemRecord end
     end
     Refill(database.qitems, questItemRecords)
+    local lootRecords = {}
+    for playerName, lootRecord in pairs(database.lootp) do
+        local canonicalName = canonical(playerName)
+        lootRecord.name = canonicalName
+        local keptRecord = lootRecords[canonicalName]
+        if not keptRecord or (keptRecord.rev or 0) < (lootRecord.rev or 0) then lootRecords[canonicalName] = lootRecord end
+    end
+    Refill(database.lootp, lootRecords)
     local foundRecords = {}
     for playerName, foundRecord in pairs(database.found) do
         local canonicalName = canonical(playerName)
@@ -629,6 +651,12 @@ function Store.Prune(rosterNames, keptName)
         if not rosterNames[playerName] and playerName ~= keptName and not Store.keptNames[playerName] then
             Store.db.qitems[playerName] = nil
             removedNames[#removedNames + 1] = playerName .. "(qitems)"
+        end
+    end
+    for playerName in pairs(Store.db.lootp) do
+        if not rosterNames[playerName] and playerName ~= keptName and not Store.keptNames[playerName] then
+            Store.db.lootp[playerName] = nil
+            removedNames[#removedNames + 1] = playerName .. "(lootp)"
         end
     end
     -- a prune that removes records right after they arrived means the sender's name and the roster's form of it differ

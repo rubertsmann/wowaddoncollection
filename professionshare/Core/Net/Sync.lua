@@ -33,6 +33,7 @@ local addonName, addon = ...
 --   DROP {item}                 a recipe item dropped into my bags
 --   DROPA {item, s, r, to}      a member's answer to the recipe drop of `to`; everyone else ignores it
 --   HELLO.qrev, WANTQ {names}, QITEMS {qitems}   a character's counts of quest line items (protocol 3.4, QuestItems.lua)
+--   HELLO.lrev, WANTL {names}, LOOTP {lootp}   where a character looted rare or better items (protocol 3.5, ItemSources.lua)
 --   HELLO.bdig, bdigFrom?       versions of my newest 50 lockbox jobs (protocol 3.3, BoxJobs.lua), like odig/odigFrom
 --   BPUSH {jobs}                lockbox jobs a member lacks (<= 10 per message)
 --   BOX {job}                   one lockbox job changed
@@ -46,7 +47,7 @@ local addonName, addon = ...
 ---@field store StoreModule
 ---@field orders OrderBoard
 ---@field boxJobs? BoxJobBoard lockbox jobs (protocol 3.3); absent = none sent or kept
----@field onChange fun(kind: "chars"|"offers"|"orders"|"boxes"|"access"|"rep"|"cds"|"qitems"|"feedback")
+---@field onChange fun(kind: "chars"|"offers"|"orders"|"boxes"|"access"|"rep"|"cds"|"qitems"|"lootp"|"feedback")
 ---@field me string|fun(): string|nil my canonical name, or a function returning it
 ---@field windowSpells? fun(): string|nil my HELLO.wsp
 ---@field onWindowSpells? fun(sender: string, decoded: table) a peer's HELLO.wsp, decoded
@@ -148,7 +149,7 @@ end
 -- the kind of my data each outgoing message carries (Privacy.Shares); a type not listed carries none of mine (HELLO,
 -- the pull requests WANT*, WANTCAT) or is decided per order (OPUSH)
 local MESSAGE_KIND = { SNAP = "char", CATALOG = "char", OFFERS = "offers", ACCESS = "access", REP = "rep", CDS = "cds",
-    QITEMS = "qitems", FOUND = "found", FEEDBACK = "feedback", ORDER = "orders", OMSG = "orders", BOX = "orders", DROP = "drops", DROPA = "drops" }
+    QITEMS = "qitems", LOOTP = "lootp", FOUND = "found", FEEDBACK = "feedback", ORDER = "orders", OMSG = "orders", BOX = "orders", DROP = "drops", DROPA = "drops" }
 -- pushes that carry many members' records: while my orders are not shared, only the records I take no part in go out
 local PUSH_LISTS = { OPUSH = { field = "orders", involves = function(order, me) return addon.Orders.Involves(order, me) end },
     BPUSH = { field = "jobs", involves = function(job, me) return addon.BoxJobs.Involves(job, me) end } }
@@ -456,6 +457,26 @@ local function questItemsKind(environment)
         myRecord = function(myName) return shared(environment, "qitems") and QuestItems.Get(myName) or nil end,
         sanitize = notingSkips("qitems", QuestItems.Sanitize),
         store = function(_, record) return QuestItems.Put(record) end,
+    }
+end
+
+-- The observed drops record (protocol 3.5): where a character looted rare or better items. Its own privacy switch is on
+-- by default; while it is off, HELLO carries no `lrev` and WANTL for me stays unanswered.
+---@return RecordKind
+---@param environment ProfessionShareSyncEnvironment
+local function lootKind(environment)
+    local ItemSources = addon.ItemSources
+    return {
+        name = "lootp", label = "lootp", helloField = "lrev", absentNote = "lootp: peer has none",
+        requestType = "WANTL", answerType = "LOOTP", recordField = "lootp",
+        noneNote = "asked for my loot record but I have none",
+        heldRevision = function(playerName)
+            local record = ItemSources.Get(playerName)
+            return record and record.rev or 0
+        end,
+        myRecord = function(myName) return shared(environment, "lootp") and ItemSources.Get(myName) or nil end,
+        sanitize = notingSkips("lootp", ItemSources.Sanitize),
+        store = function(_, record) return ItemSources.Put(record) end,
     }
 end
 
@@ -890,6 +911,7 @@ function Sync.New(environment)
     sync.wantedFeedback = sync:AddRecordKind(feedbackKind(environment))
     sync.wantedFound = sync:AddRecordKind(foundKind(environment))
     sync.wantedQuestItems = sync:AddRecordKind(questItemsKind(environment))
+    sync.wantedLoot = sync:AddRecordKind(lootKind(environment))
     sync:AddHelloHook(ordersHelloHook(environment))
     sync:AddHelloHook(windowSpellsHelloHook(environment))
     sync:AddHelloHook(boxJobsHelloHook(environment))

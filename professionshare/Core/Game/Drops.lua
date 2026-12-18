@@ -6,6 +6,7 @@ local addonName, addon = ...
 --   * a member's drop: my own tooltip decides (RecipeCheck): I can learn it -> I answer "g" and get an alert (chat line,
 --     minimap icon); my skill is too low -> I answer "r"; otherwise silence.
 -- Everything is read from this client's own tooltips; nothing but ids, a status letter and a skill number is sent.
+-- Also counts where I loot items of rare quality or better (observed drops, Core/Data/ItemSources.lua).
 ---@class DropsModule
 local Drops = {}
 addon.Drops = Drops
@@ -230,15 +231,56 @@ function Drops.AddTooltipLines(tooltip, itemID)
     if tooltip.Show then tooltip:Show() end
 end
 
+-- creature names this client told (a tooltip read each), kept for the session; a creature the client has not seen yet
+-- is asked again after NAME_RETRY_SECONDS
+---@type table<integer, string|number>
+local creatureNames = {}
+local NAME_RETRY_SECONDS = 60
+
+-- names of places for the viewer: instance, map and zone names from this client; npc names from the shipped dataset,
+-- else from this client's creature cache
+---@type ItemSourceLookups
+Drops.placeLookups = {
+    instanceName = function(instanceID) return addon.Api.InstanceName(instanceID) end,
+    mapName = function(mapID) return addon.Api.MapName(mapID) end,
+    areaName = function(zoneID) return addon.Api.AreaName(zoneID) end,
+    npcName = function(npcID)
+        local place = addon.Discovery and addon.Discovery.Place(npcID)
+        if place and place.n then return place.n end
+        local cached = creatureNames[npcID]
+        if type(cached) == "string" then return cached end
+        local clock = GetTime and GetTime() or 0
+        if type(cached) == "number" and clock < cached then return nil end
+        local name = addon.Api.CreatureName(npcID)
+        creatureNames[npcID] = name or (clock + NAME_RETRY_SECONDS)
+        return name
+    end,
+}
+
+-- The "Drops in" line of an item the guild looted (setting `sources`, on by default).
+---@param tooltip table
+---@param itemID integer
+function Drops.AddSourceLine(tooltip, itemID)
+    if not RecipeDrops.Get(interfaceSettings(), "sources") or not addon.Store.db then return end
+    local line = addon.ItemSources.TooltipLine(itemID, Drops.placeLookups)
+    if not line then return end
+    tooltip:AddLine(line, 0.6, 0.8, 1, true)
+    if tooltip.Show then tooltip:Show() end
+end
+
 ---@param tooltip table
 local function onTooltipItem(tooltip)
     if not tooltip or not tooltip.GetItem then return end
     local ok, _, link = pcall(tooltip.GetItem, tooltip)
     local itemID = ok and type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
-    if itemID then Drops.AddTooltipLines(tooltip, itemID) end
+    if itemID then
+        Drops.AddTooltipLines(tooltip, itemID)
+        Drops.AddSourceLine(tooltip, itemID)
+    end
 end
 
--- Hooks every item tooltip (bags, clicked links) and the chat link hover; only my drops get lines.
+-- Hooks every item tooltip (bags, clicked links) and the chat link hover: my recipe drops get their lines, looted rare
+-- items their "Drops in" line.
 local function installTooltipHooks()
     if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
         TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip)
@@ -269,12 +311,59 @@ local function installTooltipHooks()
     end
 end
 
+------------------------------------------------------------------ observed drops (rare or better, Core/Data/ItemSources.lua)
+
+-- the rare or better slots of the loot windows opened lately: they tell a loot line its quality, creature and place
+---@type OpenedLootSlot[]
+Drops.openedSlots = {}
+
+---@return number
+local function clientClock() return GetTime and GetTime() or 0 end
+
+-- LOOT_OPENED: notes the window's rare or better slots with the place where the player stands.
+function Drops.OnLootOpened()
+    local place = addon.Api.LootPlace()
+    addon.ItemSources.NoteSlots(Drops.openedSlots, addon.Api.LootSlots(), place, clientClock())
+end
+
+-- A loot chat line: an item of rare quality or better that I looted myself is counted at its place. Loot from an item
+-- opened in the bags (a lockbox, a clam) is not, its place is not where it drops. Returns the place key when counted.
+---@param message any
+---@return string|nil placeKey
+function Drops.RecordLoot(message)
+    local myName = addon.Store.db and addon.Store.db.me
+    if not myName or (addon.db and addon.db.readonly) then return nil end
+    local loot = RecipeCheck.ParseLoot(message, addon.Api.RecipeCheckStrings().loot)
+    if not loot or loot.kind ~= "self" then return nil end
+    local ItemSources = addon.ItemSources
+    local slot = ItemSources.TakeSlot(Drops.openedSlots, loot.itemID, clientClock())
+    if slot and slot.container then return nil end
+    local quality = slot and slot.quality or addon.Api.ItemQuality(loot.itemID) or ItemSources.QualityFromLink(loot.link)
+    if not quality or quality < ItemSources.MINIMUM_QUALITY then return nil end
+    local reading = slot and slot.place or addon.Api.LootPlace()
+    if reading.instanceID and reading.instanceName then ItemSources.NoteInstanceName(reading.instanceID, reading.instanceName) end
+    local placeKey = ItemSources.Record(myName, loot.itemID, quality, { instanceID = reading.instanceID, mapID = reading.mapID,
+        x = reading.x, y = reading.y, npcID = slot and slot.npcID }, now())
+    if placeKey then
+        addon.Log.Debug("drops.lootp", "a rare or better item I looted was counted", { itemID = loot.itemID, place = placeKey,
+            quality = quality })
+        addon.Events.Fire("DATA_CHANGED", "lootp-local")
+    end
+    return placeKey
+end
+
 ------------------------------------------------------------------ events and command
 
 if CreateFrame then
     local lootFrame = CreateFrame("Frame")
     pcall(lootFrame.RegisterEvent, lootFrame, "CHAT_MSG_LOOT")
-    lootFrame:SetScript("OnEvent", function(_, _, message)
+    pcall(lootFrame.RegisterEvent, lootFrame, "LOOT_OPENED")
+    lootFrame:SetScript("OnEvent", function(_, eventName, message)
+        if eventName == "LOOT_OPENED" then
+            addon.Log.Protected("drops.lootOpened", "reading the loot window failed", Drops.OnLootOpened)
+            return
+        end
+        addon.Log.Protected("drops.lootp", "counting a looted item failed", Drops.RecordLoot, message)
         addon.Log.Protected("drops.loot", "reading a loot line failed", Drops.OnLootLine, message)
     end)
     addon.Log.Protected("drops.hooks", "the tooltip hooks could not be installed", installTooltipHooks)
@@ -298,7 +387,7 @@ addon.SlashCommands.drops = function(arguments)
         local value
         if valueText == "on" then value = true elseif valueText == "off" then value = false end
         if value == nil or not RecipeDrops.Set(interfaceSettings(), settingKey, value) then
-            addon.Print(Format(Text["Usage: {cmd} drops [scan | share|chat|icon on|off]"], { cmd = (addon.SLASH_COMMANDS or {})[1] }))
+            addon.Print(Format(Text["Usage: {cmd} drops [scan | share|chat|icon|sources on|off]"], { cmd = (addon.SLASH_COMMANDS or {})[1] }))
             return
         end
     end

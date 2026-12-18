@@ -15,6 +15,12 @@ addon.ChangeLog = ChangeLog
 
 ---@type ChangeLogEntry[]
 ChangeLog.ENTRIES = {
+    { version = "2.13.0", date = "2026-12-18", lines = {
+        "Right-click any item: More info shows where it drops, who sells it and who crafts it.",
+        "More info also shows who in the guild has it, who looted it and its orders.",
+        "Rare items you loot are counted with their place and shared with the guild.",
+        "Misc Items has a new Drops list; item tooltips say where the guild looted them.",
+    } },
     { version = "2.12.0", date = "2026-12-17", lines = {
         "New Quests flap (beta): walk pre-BiS quest lines like the Dungeon Set 1 to 2 quests.",
         "Each quest shows where it starts and ends, the items it needs and who can craft them.",

@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.13.0 (2026-12-18, protocol 3.5, schema 12)
+- **Observed drops**: every item of rare (blue) quality or better that you loot yourself is counted with its place
+  (dungeon or raid, or map area; the creature when the client tells it). Loot from lockboxes or clams opened in the
+  bags is not counted. Shared with the guild (new privacy switch "Share where I loot rare items", on by default).
+  Protocol 3.5 additive (HELLO `lrev`, WANTL / LOOTP); schema 12 adds `lootp` (feature 175, tracking part).
+- **Misc Items "Drops"**: a new mode after Keys lists every rare item the guild looted: where it drops (top place,
+  "+N more"), how often it was seen, who looted it; the selected row lists every place with its count.
+- **Tooltip line** "Drops in: <place>" on items the guild looted (setting under Recipe drops, on by default).
+  `/ps lootp` prints what the client tells about the loot place and source, and my record.
+- **More info**: a plain right-click on an item or recipe row (recipes, detail title and reagents, Misc tables, orders,
+  the order window icon, quest line items and rewards) opens one shared menu; "More info" opens a panel "Where it
+  comes from": drops, vendors, how to learn the recipe (trainers, recipe items), quest rewards and guild crafters
+  (online first). Each line has a badge: D Classic data, F seen on Forever, D+F both; disagreements are listed at the
+  end. Below the sources the panel shows what the guild's data holds: item level, required level and sell price; who
+  has it and where (bags, bank, mail, guild bank) and how old that is; who looted it, how often and when; the orders
+  for it (who ordered, who crafted, status, when; how many were crafted); and when any of it last changed. The tooltip line also names Classic drops, "World drop" or "Sold by:" once the dataset is filled.
+- **Item sources dataset** `Core/Data/ItemSourceDataset.lua` (empty until the first scrape) with the tools
+  `tools/item-sources.lua` (item list, Classic import, fold of looted places) and `scrape.py items`.
+
 ## 2.12.0 (2026-12-17, protocol 3.4, schema 11, LibGuildSync MINOR 10)
 - **Quests flap (beta)**: a new side flap lists pre-BiS quest lines (first: Dungeon Set 1 -> 2, "Tier 0.5") for the
   chosen class and faction. A line opens a popup that walks its quests in order with collapsible headers: quest state

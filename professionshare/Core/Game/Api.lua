@@ -1659,6 +1659,86 @@ function Api.LootRecipeItems()
     return looted
 end
 
+---@class LootPlaceReading
+---@field instanceID? integer the instance map id inside a dungeon or raid
+---@field instanceName? string its name as this client shows it
+---@field mapID? integer outside: the player's uiMap
+---@field x? number outside: position on that map in percent
+---@field y? number
+
+-- Where the player stands at a loot: inside an instance its id (GetInstanceInfo, 8th value); outside the uiMap and the
+-- position. Values the client does not tell stay nil.
+---@return LootPlaceReading
+function Api.LootPlace()
+    local place = {}
+    if type(GetInstanceInfo) == "function" then
+        local ok, instanceName, kind, _, _, _, _, _, instanceID = pcall(GetInstanceInfo)
+        if ok and type(kind) == "string" and kind ~= "none" and kind ~= "" and type(instanceID) == "number" and instanceID > 0 then
+            place.instanceID = instanceID
+            place.instanceName = type(instanceName) == "string" and instanceName or nil
+            return place
+        end
+    end
+    place.mapID, place.x, place.y = Api.PlayerPlace()
+    return place
+end
+
+---@class LootSlotReading
+---@field itemID integer
+---@field quality integer|nil
+---@field npcID integer|nil the creature the slot comes from, when the client tells it
+---@field container boolean the loot comes from an item opened in the bags (its place is not where it drops)
+
+-- The items in the open loot window with their quality and source (GetLootSourceInfo's GUID).
+---@return LootSlotReading[]
+function Api.LootSlots()
+    local slots = {}
+    if type(GetNumLootItems) ~= "function" or type(GetLootSlotLink) ~= "function" then return slots end
+    for slot = 1, math.min(tryCall("GetNumLootItems", GetNumLootItems) or 0, 50) do
+        local link = tryCall("GetLootSlotLink", GetLootSlotLink, slot)
+        local itemID = type(link) == "string" and tonumber(link:match("item:(%d+)"))
+        if itemID then
+            local quality
+            if type(GetLootSlotInfo) == "function" then
+                local _, _, _, _, slotQuality = tryCall("GetLootSlotInfo", GetLootSlotInfo, slot)
+                if type(slotQuality) == "number" then quality = slotQuality end
+            end
+            quality = quality or addon.ItemSources.QualityFromLink(link)
+            local guid = type(GetLootSourceInfo) == "function" and tryCall("GetLootSourceInfo", GetLootSourceInfo, slot)
+            local unitType, idText
+            if type(guid) == "string" then unitType, idText = guid:match("^(%a+)%-[^-]+%-[^-]+%-[^-]+%-[^-]+%-(%d+)") end
+            if type(guid) == "string" and not unitType then unitType = guid:match("^(%a+)%-") end
+            slots[#slots + 1] = { itemID = itemID, quality = quality,
+                npcID = unitType == "Creature" and tonumber(idText) or nil, container = unitType == "Item" }
+        end
+    end
+    return slots
+end
+
+-- An item's quality (0 poor .. 5 legendary), or nil while the item data is not loaded.
+---@param itemID integer
+---@return integer|nil
+function Api.ItemQuality(itemID)
+    if type(itemID) ~= "number" then return nil end
+    if C_Item and C_Item.GetItemQualityByID then
+        local quality = tryCall("C_Item.GetItemQualityByID", C_Item.GetItemQualityByID, itemID)
+        if type(quality) == "number" then return quality end
+    end
+    local getItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    if not getItemInfo then return nil end
+    local _, _, quality = tryCall("GetItemInfo", getItemInfo, itemID)
+    return type(quality) == "number" and quality or nil
+end
+
+-- An instance's name by its instance map id (GetRealZoneText takes one on recent clients), or nil.
+---@param instanceID integer
+---@return string|nil
+function Api.InstanceName(instanceID)
+    if type(instanceID) ~= "number" or type(GetRealZoneText) ~= "function" then return nil end
+    local name = tryCall("GetRealZoneText", GetRealZoneText, instanceID)
+    return type(name) == "string" and name ~= "" and name or nil
+end
+
 -- The npc the player talks to (trainer, vendor): its id from the unit GUID and its name as this client shows it.
 ---@return integer|nil npcID
 ---@return string|nil name

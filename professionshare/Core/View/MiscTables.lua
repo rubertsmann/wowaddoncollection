@@ -1,6 +1,6 @@
 local addonName, addon = ...
 
--- The Misc Items tab: its modes (Recipe items, Keys, Attunements, Reputation, Professions, Cooldowns, Found recipes, Trainers) and one column table per table mode
+-- The Misc Items tab: its modes (Recipe items, Keys, Drops, Attunements, Reputation, Professions, Cooldowns, Found recipes, Trainers) and one column table per table mode
 -- (ColumnTable); the Cooldowns mode is a grid (UI/CooldownGrid.lua), not a table. Pure.
 -- Shown columns, sort and the chosen mode are kept in the SavedVariables `ui` table (local, never sent), one settings
 -- key per mode, so each mode remembers its own column choice.
@@ -11,16 +11,17 @@ addon.MiscTables = MiscTables
 local Text = addon.Text
 local ColumnTable = addon.ColumnTable
 
----@alias MiscMode "offers"|"keys"|"attunements"|"reputation"|"professions"|"cooldowns"|"found"|"trainers"
+---@alias MiscMode "offers"|"keys"|"drops"|"attunements"|"reputation"|"professions"|"cooldowns"|"found"|"trainers"
 
 ---@type MiscMode[] dropdown order
-MiscTables.MODES = { "offers", "keys", "attunements", "reputation", "professions", "cooldowns", "found", "trainers" }
+MiscTables.MODES = { "offers", "keys", "drops", "attunements", "reputation", "professions", "cooldowns", "found", "trainers" }
 MiscTables.DEFAULT_MODE = "offers"
 
 ---@param mode MiscMode
 ---@return string the mode name in the viewer's language
 function MiscTables.ModeLabel(mode)
     if mode == "keys" then return Text["Keys"] end
+    if mode == "drops" then return Text["Drops"] end
     if mode == "attunements" then return Text["Attunements"] end
     if mode == "reputation" then return Text["Reputation"] end
     if mode == "professions" then return Text["Professions"] end
@@ -57,6 +58,22 @@ MiscTables.tables = {
         },
         columnsSetting = "keyColumns", sortSetting = "keySort",
         defaultSort = { key = "instance", descending = false }, idField = "itemID",
+    }),
+    -- one row per item of rare quality or better that a guild member looted (Core/Data/ItemSources.lua)
+    drops = ColumnTable.New({
+        columns = {
+            { key = "name", width = nil, numeric = false, justify = "LEFT", field = "name", label = function() return Text["Item"] end },
+            { key = "place", width = 200, numeric = false, justify = "LEFT", field = "place", label = function() return Text["Drops in"] end },
+            { key = "seen", width = 50, numeric = true, justify = "RIGHT", field = "seen", label = function() return Text["Seen"] end },
+            { key = "looterCount", width = 60, numeric = true, justify = "RIGHT", field = "looterCount",
+                label = function() return Text["Looters"] end },
+            { key = "looterNames", width = 200, numeric = false, justify = "LEFT", field = "looterNames",
+                label = function() return Text["Who looted it"] end },
+            { key = "last", width = 70, numeric = true, justify = "RIGHT", field = "last", label = function() return Text["Last seen"] end,
+                hidden = true },
+        },
+        columnsSetting = "dropColumns", sortSetting = "dropSort",
+        defaultSort = { key = "name", descending = false }, idField = "itemID",
     }),
     attunements = ColumnTable.New({
         columns = {

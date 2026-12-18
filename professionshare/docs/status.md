@@ -82,3 +82,8 @@ Never run: two real members syncing over a full evening (the original soak test)
 **2.12.0 (2026-12-17, beta):** 173 pre-BiS quest lines (Quests flap, quest line popup, item right-click menu, quest
 item sharing off by default; protocol 3.4 additive, schema 11): offline suite green, the Quests tab and popup checked
 in game by the user; bag/bank scan with real items, the right-click menu and two-member sync still open (its verify.md).
+
+**Unreleased (2.13.0):** 175 item sources built (observed blue+ drops, `lootp` sync protocol 3.5 additive, schema 12,
+Misc Items "Drops" mode, tooltip line, `/ps lootp`, shared right-click item menu, "More info" panel with D/F badges
+and mismatch flags, `tools/item-sources.lua`, `scrape.py items`): offline suite green (716) and scraper tests OK
+(46); the T1 probe, the in-game and two-member checks and the first real scrape are open (its verify.md).

@@ -113,6 +113,7 @@ local function createQuestRow(list)
         local button = CreateFrame("Button", nil, row)
         putInCell(button, cells["reward" .. slot])
         button.icon = button:CreateTexture(nil, "ARTWORK"); button.icon:SetAllPoints()
+        button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         button:SetScript("OnLeave", function() GameTooltip:Hide() end)
         row.rewards[slot] = button
     end
@@ -190,7 +191,10 @@ local function fillQuestRow(row, questRow)
                     tooltip:AddLine(reward.choice and Text["Reward: one of these to choose"] or Text["Reward"], 0.6, 0.8, 1)
                 end)
             end)
-            button:SetScript("OnClick", function(_, mouseButton) addon.ItemClicks.Item({ itemID = reward.itemID }, mouseButton) end)
+            button:SetScript("OnClick", function(self, mouseButton)
+                local target = { itemID = reward.itemID }
+                if not addon.ItemClicks.Item(target, mouseButton) then addon.ItemMenu.RowClick(self, target, mouseButton) end
+            end)
         end
     end
     row:SetScript("OnClick", function()
@@ -219,34 +223,14 @@ local function fillPlaceRow(row, placeRow)
     row.text:SetText(("|cffaaaaaa%s|r %s"):format(roleText, placeRow.place and placeRow.place.text or ""))
 end
 
--- Right-click menu of an item row (View.ItemMenu): post an order for the missing count, and with Auctionator put the
--- crafted item or its reagents on the buy list. Greyed out without a recipe.
+-- Right-click menu of an item row: the shared item menu (UI/ItemMenu.lua) with More info, an order for the missing
+-- count and, with Auctionator, the buy list entries; the recipe entries stay, greyed out, without a recipe.
 ---@param owner table
 ---@param itemRow QuestLineRow
 local function showItemMenu(owner, itemRow)
-    if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
-    local UI = addon.UI
-    if not UI then return end
-    local menu = addon.QuestLineView.ItemMenu(itemRow, addon.AuctionatorBridge and addon.AuctionatorBridge.IsAvailable() or false)
-    local labels = {
-        order = Format(Text["Create order ({qty}x)"], { qty = menu.quantity }),
-        buyItem = Format(Text["Add to buy list: crafted item ({qty}x)"], { qty = menu.quantity }),
-        buyMats = Format(Text["Add to buy list: reagents ({qty}x)"], { qty = menu.quantity }),
-    }
-    local actions = {
-        order = function() UI.CreateOrder(menu.recipeID, menu.quantity, "") end,
-        buyItem = function() UI.ShowRecipeBuyDialog(menu.recipeID, "item", menu.quantity) end,
-        buyMats = function() UI.ShowRecipeBuyDialog(menu.recipeID, "mats", menu.quantity) end,
-    }
-    MenuUtil.CreateContextMenu(owner, function(_, rootDescription)
-        rootDescription:CreateTitle(itemRow.name)
-        for _, entry in ipairs(menu.entries) do
-            if entry.key == "buyItem" and rootDescription.CreateDivider then rootDescription:CreateDivider() end
-            local button = rootDescription:CreateButton(labels[entry.key], actions[entry.key])
-            if not entry.enabled and button and button.SetEnabled then button:SetEnabled(false) end
-        end
-        if not menu.recipeID then rootDescription:CreateTitle(Text["No known recipe makes this item."]) end
-    end)
+    local menu = addon.QuestLineView.ItemMenu(itemRow, false)
+    addon.ItemMenu.Show(owner, { itemID = itemRow.itemID, recipeID = menu.recipeID, quantity = menu.quantity,
+        name = itemRow.name }, true)
 end
 
 ---@param row table
@@ -276,7 +260,7 @@ local function fillItemRow(row, itemRow)
             end
             if recipeID then tooltip:AddLine(Text["Click: show the recipe"], 0.5, 0.5, 0.5) end
             if MenuUtil and MenuUtil.CreateContextMenu then
-                tooltip:AddLine(Text["Right-click: order or buy it"], 0.5, 0.5, 0.5)
+                tooltip:AddLine(Text["Right-click: more info, order or buy it"], 0.5, 0.5, 0.5)
             end
         end)
     end

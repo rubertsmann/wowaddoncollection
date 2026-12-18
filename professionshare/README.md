@@ -82,6 +82,11 @@ shared crafting-order board.
   * **Keys** – which guild members hold which dungeon key (Scarlet Key, Key to the City, Skeleton Key, Shadowforge Key,
     Seal of Ascension, Dalaran sewer key, ...), read from bags, key ring and bank. Every main key is listed, also when
     nobody holds it yet (greyed out, 0 holders). Click the icon to whisper a holder.
+  * **Drops** – every item of rare (blue) quality or better a guild member looted, with where it drops (dungeon or raid,
+    or map area; the creature when the client tells it), how often it was seen and who looted it. Only your own loot
+    line counts; loot from lockboxes or clams opened in the bags does not. Select a row for every place with its count.
+    Shared with the switch "Share where I loot rare items" (Options > Privacy, on by default); item tooltips get one
+    "Drops in:" line (Options > Recipe drops). `/ps lootp` shows what the client tells about the loot place and your record.
   * **Attunements** – who is attuned to Molten Core, Onyxia, Blackwing Lair, Naxxramas and Upper Blackrock Spire, and who
     is known not to be yet.
   * **Reputation** – every guild member's standing with the factions that matter (Hydraxian Waterlords, Argent Dawn,
@@ -103,6 +108,13 @@ shared crafting-order board.
     left, the exact ready time and when it was last updated; click to whisper the best crafter with the craft's link,
     right-click to pick one. Each client reads its own cooldowns from the game and shares them; `/ps cd` shows what
     the game reports.
+* **More info** – right-click any item or recipe row (recipe list, detail title and reagents, Misc tables, orders,
+  quest lines) for one menu: "More info" opens "Where it comes from" with drops, vendors, how to learn the recipe,
+  quest rewards and the guild members who craft it (online first). Badges: **D** Classic data (Wowhead), **F** seen on
+  Forever by the guild, **D+F** both; where they disagree, the panel says so at the end. The panel also shows the item
+  level and sell price, who in the guild has it and where, who looted it and when, its orders (who ordered, who
+  crafted it, status) and when that data last changed; click an online member to whisper them. With a recipe the menu also
+  offers "Create order" and, with Auctionator, the buy list.
 * **Recipe drop alerts** – when a tradeable recipe drops into your bags, guild members with the addon who can learn it
   get a chat line and/or the minimap news icon. Hover the recipe (in the bags or the chat line) to see who answered:
   up to 3 names with their skill, green = can learn it now, red = skill too low, "..." when more. Each client decides

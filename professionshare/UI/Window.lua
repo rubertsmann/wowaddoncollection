@@ -706,6 +706,7 @@ end
 ---@return any the selected row key of that mode
 local function selectedMiscKey(mode)
     if mode == "keys" then return windowState.selectedKey end
+    if mode == "drops" then return windowState.selectedDrop end
     if mode == "attunements" then return windowState.selectedAttunement end
     if mode == "reputation" then return windowState.selectedReputation end
     if mode == "found" then return windowState.selectedFound end
@@ -718,6 +719,7 @@ end
 ---@param rowKey any
 local function selectMiscRow(mode, rowKey)
     if mode == "keys" then windowState.selectedKey = rowKey
+    elseif mode == "drops" then windowState.selectedDrop = rowKey
     elseif mode == "attunements" then windowState.selectedAttunement = rowKey
     elseif mode == "reputation" then windowState.selectedReputation = rowKey
     elseif mode == "found" then windowState.selectedFound = rowKey
@@ -787,6 +789,15 @@ local function miscDetailText(mode, selectedRow)
         local sourceLines = addon.Model.RecipeSourceLines(addon.Store, selectedRow.recipeID, miscItemName, addon.Api.MapName)
         return Format(Text["{name}: {list}"], { name = selectedRow.name, list = table.concat(sourceLines, "; ") })
     end
+    if mode == "drops" then
+        if not selectedRow then return Text["Select an item to see every place where the guild looted it."] end
+        local placeTexts = {}
+        for index, placeRow in ipairs(selectedRow.places) do
+            placeTexts[index] = ("%s |cffaaaaaa(%d)|r"):format(addon.ItemSources.PlaceRowText(placeRow, addon.Drops.placeLookups),
+                placeRow.count)
+        end
+        return Format(Text["{name}: {list}"], { name = selectedRow.name, list = table.concat(placeTexts, "   ") })
+    end
     if mode == "keys" then
         if not selectedRow then return Text["Select a key to see who holds it and where."] end
         local holderTexts = {}
@@ -832,6 +843,9 @@ local function miscEmptyText(mode)
         return Text["No dungeon keys known yet. They are listed automatically from the bags, key ring and bank of every guild member."]
     end
     if mode == "attunements" then return Text["Nothing to show."] end
+    if mode == "drops" then
+        return Text["No rare drops known yet. Items of rare quality or better are listed automatically when a guild member loots them."]
+    end
     if mode == "found" then
         return Text["No recipe sources found yet. Trainers, vendors and recipe items are read automatically when a guild member meets them."]
     end
@@ -915,6 +929,9 @@ local function refreshOffers()
     local filterState = { text = windowState.offerText, myProfessionsOnly = windowState.offerMyProfessionsOnly, me = me() }
     local miscRows
     if mode == "keys" then miscRows = addon.Model.BuildKeyRows(filterState, addon.Api.ItemClass, miscItemName)
+    elseif mode == "drops" then
+        miscRows = addon.ItemSources.DropRows({ text = windowState.offerText, me = me() }, miscItemName, addon.Drops.placeLookups)
+        for _, dropRow in ipairs(miscRows) do dropRow.icon = addon.Api.ItemIcon(dropRow.itemID) end
     elseif mode == "attunements" then miscRows = addon.Model.BuildAttunementRows(filterState, addon.Api.ItemClass)
     elseif mode == "found" then
         miscRows = addon.Model.FoundRecipeRows(addon.Store, windowState.offerText, miscItemName, addon.Api.MapName, timeAgo)
@@ -963,6 +980,7 @@ local function refreshOffers()
     end
     mainFrame.offerSearchHint:SetText(isOffers and Text["search item, owner or profession"]
         or mode == "keys" and Text["search key, dungeon or member"]
+        or mode == "drops" and Text["search item, place or member"]
         or mode == "reputation" and Text["search faction, member or standing"]
         or mode == "professions" and Text["search member or profession"]
         or mode == "trainers" and Text["search trainer, profession or place"]
@@ -970,6 +988,7 @@ local function refreshOffers()
     miscList:UpdateLayout()   -- another mode has other columns
     miscList:SetData(miscRows)
     if mode == "keys" then mainFrame.offerCountText:SetText(Plural(#miscRows, Text["{n} key"], Text["{n} keys"]))
+    elseif mode == "drops" then mainFrame.offerCountText:SetText(Plural(#miscRows, Text["{n} item"], Text["{n} items"]))
     elseif mode == "attunements" then mainFrame.offerCountText:SetText("")
     elseif mode == "found" then mainFrame.offerCountText:SetText(Plural(#miscRows, Text["{n} source"], Text["{n} sources"]))
     elseif mode == "reputation" then mainFrame.offerCountText:SetText(Plural(#miscRows, Text["{n} standing"], Text["{n} standings"]))
@@ -1763,7 +1782,7 @@ local function buildRecipesTab(recipesTab)
         row.selectionHighlight:SetShown(recipeRow.recipeID == windowState.selectedRecipe)
         row.clickTarget = { recipeID = recipeRow.recipeID }
         row:SetScript("OnClick", function(self, mouseButton)
-            if Table.ModifiedRowClick(self, mouseButton) then return end
+            if Table.ModifiedRowClick(self, mouseButton) or Table.ItemMenuClick(self, mouseButton) then return end
             windowState.selectedRecipe = recipeRow.recipeID
             recipeList:Refresh(); refreshDetail()
         end)
@@ -1819,8 +1838,10 @@ local function buildRecipesTab(recipesTab)
         if windowState.selectedRecipe then showRecipeTooltip(self, windowState.selectedRecipe) end
     end)
     titleButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    titleButton:SetScript("OnClick", function(_, mouseButton)
-        if windowState.selectedRecipe then addon.ItemClicks.Item({ recipeID = windowState.selectedRecipe }, mouseButton) end
+    titleButton:SetScript("OnClick", function(self, mouseButton)
+        if not windowState.selectedRecipe then return end
+        local target = { recipeID = windowState.selectedRecipe }
+        if not addon.ItemClicks.Item(target, mouseButton) then addon.ItemMenu.RowClick(self, target, mouseButton) end
     end)
     detailPanel.titleButton = titleButton
     detailPanel.effectText = createFontString(detailFrame, "GameFontGreenSmall")
@@ -1876,7 +1897,9 @@ local function buildRecipesTab(recipesTab)
         end)
         line:SetScript("OnLeave", function() GameTooltip:Hide() end)
         line:SetScript("OnMouseUp", function(self, mouseButton)
-            if self.treeLine and self:IsMouseOver() then addon.ItemClicks.Item({ itemID = self.treeLine.itemID }, mouseButton) end
+            if not (self.treeLine and self:IsMouseOver()) then return end
+            local target = { itemID = self.treeLine.itemID }
+            if not addon.ItemClicks.Item(target, mouseButton) then addon.ItemMenu.RowClick(self, target, mouseButton) end
         end)
         return line
     end
@@ -2257,6 +2280,11 @@ local function showOrderMenu(owner, orderRow)
             local button = rootDescription:CreateButton(label, action)
             if not enabled and button and button.SetEnabled then button:SetEnabled(false) end
         end
+        local infoTarget = addon.ItemInfoView.MenuTarget({ recipeID = orderRow.recipeID })
+        entry(Text["More info"], infoTarget ~= nil and infoTarget.itemID ~= nil, function()
+            if infoTarget and infoTarget.itemID then addon.ItemInfoWindow.Show(infoTarget.itemID) end
+        end)
+        if rootDescription.CreateDivider then rootDescription:CreateDivider() end
         entry(Text["I'll craft it"], orderRow.canClaim, function() runOrderAction("claim", orderRow.id) end)
         entry(Text["Withdraw"], orderRow.canWithdraw, function() runOrderAction("withdraw", orderRow.id) end)
         entry(Text["Mark done"], orderRow.canDone, function() runOrderAction("done", orderRow.id) end)
@@ -2414,6 +2442,7 @@ local function buildOrdersTab(ordersTab)
             .. statusLabel(orderRow.status) .. "|r  " .. timeAgo(orderRow.createdAt))
         row.selectionHighlight:SetShown(orderRow.id == windowState.selectedOrder)
         row.clickTarget = { recipeID = orderRow.recipeID }
+        row.onIconRightClick = function(self) showOrderMenu(self, orderRow) end
         row:SetScript("OnClick", function(self, mouseButton)
             if Table.ModifiedRowClick(self, mouseButton) then return end
             windowState.selectedOrder = orderRow.id
@@ -2683,6 +2712,37 @@ local function buildAvailableTab(availableTab)
             end)
         end
     end
+    local MAXIMUM_TOOLTIP_PLACES = 8
+    ---@param row table
+    ---@param dropRow DropViewRow
+    local function fillDropRow(row, dropRow)
+        row.label:SetText(dropRow.mine and (dropRow.name .. " |cff33ff99*|r") or dropRow.name)
+        Table.SetCell(row, "place", "|cffaaaaaa" .. dropRow.place .. "|r")
+        Table.SetCell(row, "seen", tostring(dropRow.seen))
+        Table.SetCell(row, "looterCount", tostring(dropRow.looterCount))
+        Table.SetCell(row, "looterNames", "|cff999999" .. dropRow.looterNames .. "|r")
+        Table.SetCell(row, "last", "|cff999999" .. timeAgo(dropRow.last) .. "|r")
+        local function showDropTooltip(owner)
+            GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+            GameTooltip:SetHyperlink("item:" .. dropRow.itemID)
+            GameTooltip:AddLine(TOOLTIP_SPACER)
+            GameTooltip:AddLine(Text["Looted by the guild in:"], 1, 0.82, 0)
+            for index, placeRow in ipairs(dropRow.places) do
+                if index > MAXIMUM_TOOLTIP_PLACES then
+                    GameTooltip:AddLine(Format(Text["+{n} more"], { n = #dropRow.places - MAXIMUM_TOOLTIP_PLACES }), 0.6, 0.6, 0.6)
+                    break
+                end
+                GameTooltip:AddDoubleLine(addon.ItemSources.PlaceRowText(placeRow, addon.Drops.placeLookups), tostring(placeRow.count),
+                    1, 1, 1, 0.7, 0.7, 0.7)
+            end
+            addon.ItemClicks.AddTooltipHint(GameTooltip, { itemID = dropRow.itemID })
+            GameTooltip:Show()
+        end
+        row.clickTarget = { itemID = dropRow.itemID }
+        row:SetScript("OnEnter", showDropTooltip)
+        row.onIconEnter = showDropTooltip
+        row.onIconClick = nil
+    end
     ---@param row table
     ---@param attunementRow AttunementViewRow
     local function fillAttunementRow(row, attunementRow)
@@ -2829,11 +2889,12 @@ local function buildAvailableTab(availableTab)
         row.selectionHighlight:SetShown(miscRow.key == selectedMiscKey(mode))
         row.clickTarget = nil   -- set below by the modes that show a recipe or an item
         row:SetScript("OnClick", function(self, mouseButton)
-            if Table.ModifiedRowClick(self, mouseButton) then return end
+            if Table.ModifiedRowClick(self, mouseButton) or Table.ItemMenuClick(self, mouseButton) then return end
             selectMiscRow(mode, miscRow.key); refreshOffers()
         end)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
         if mode == "keys" then fillKeyRow(row, miscRow)
+        elseif mode == "drops" then fillDropRow(row, miscRow)
         elseif mode == "attunements" then fillAttunementRow(row, miscRow)
         elseif mode == "reputation" then fillReputationRow(row, miscRow)
         elseif mode == "found" then fillFoundRow(row, miscRow)

@@ -1,3 +1,20 @@
+# ProfessionShare 2.13.0
+
+Right-click any item or recipe in ProfessionShare (recipe list, recipe details, Misc tables, orders, quest lines) and
+choose "More info". A window shows everything known about the item: where it drops, who sells it, how to learn its
+recipe, which quests reward it and which guild members can craft it. Below that you see who in the guild has the item
+and where, who looted it and when, and the guild orders for it, with who crafted them. Click an online member there to
+whisper them.
+
+Every rare (blue) or better item you loot is now counted together with the dungeon or area it dropped in, and shared
+with your guild. Misc Items has a new "Drops" list with all of them, and item tooltips show where the guild looted an
+item. You can switch the sharing off in the options ("Share where I loot rare items") and the tooltip line under
+Recipe drops.
+
+Drop and vendor data from the classic game database will be added in a later version; for now the window shows what
+you and your guild have seen. Members on older versions keep syncing everything else, so you can update whenever it
+suits you.
+
 # ProfessionShare 2.12.0
 
 New Quests flap (beta): pick a pre-BiS quest line, starting with the Dungeon Set 1 to 2 quests ("Tier 0.5"), and

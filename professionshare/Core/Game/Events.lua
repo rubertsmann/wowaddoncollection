@@ -536,6 +536,31 @@ addon.SlashCommands.access = function(arguments)
         tostring(myRecord and myRecord.rev), recordCount, keyCount))
 end
 
+-- /ps lootp: what the client tells about the place of a loot (instance id, map, position) and, with a loot window
+-- open, each slot's quality and source; then my observed drops record. The in-game probe for those APIs.
+addon.SlashCommands.lootp = function()
+    local Api, ItemSources = addon.Api, addon.ItemSources
+    local place = Api.LootPlace()
+    addon.Print(("place: instance %s (%s), map %s at %s, %s -> key %s"):format(tostring(place.instanceID),
+        tostring(place.instanceName), tostring(place.mapID), tostring(place.x), tostring(place.y), ItemSources.PlaceKey(place)))
+    for _, slot in ipairs(Api.LootSlots()) do
+        addon.Print(("loot slot: %s (%d) quality %s, npc %s, container %s"):format(Api.ItemName(slot.itemID) or "?", slot.itemID,
+            tostring(slot.quality), tostring(slot.npcID), tostring(slot.container)))
+    end
+    local myName = addon.Utility.Me()
+    local myRecord = myName and ItemSources.Get(myName)
+    local recordCount, itemCount = ItemSources.Counts()
+    addon.Print(("my record rev %s with %d items; %d records (%d items) held; sharing: %s"):format(
+        tostring(myRecord and myRecord.rev), myRecord and addon.Utility.Count(myRecord.items) or 0, recordCount, itemCount,
+        addon.Privacy.Shares(addon.db and addon.db.ui, "lootp") and "on" or "off"))
+    for itemID, places in pairs(myRecord and myRecord.items or {}) do
+        local placeTexts = {}
+        for key, entry in pairs(places) do placeTexts[#placeTexts + 1] = ("%s x%d"):format(key, entry.n) end
+        table.sort(placeTexts)
+        addon.Print(("  %s (%d): %s"):format(Api.ItemName(itemID) or "?", itemID, table.concat(placeTexts, ", ")))
+    end
+end
+
 -- /ps qitems [scan]: the quest line items this client counts, my record, and what the client tells about the line's
 -- quests (state, quest, zone and giver names); the in-game probe for those APIs
 addon.SlashCommands.qitems = function(arguments)

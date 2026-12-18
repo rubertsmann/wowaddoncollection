@@ -457,3 +457,23 @@ leaves out `qrev`, so it neither asks for nor answers quest item records; everyt
   me stays unanswered; records of others are still read and shown.
 - Stored: schema 11 adds an empty `qitems` (migration 10 -> 11); re-validated on every load.
 - Tests: `tests/test_quest_items.lua`, `tests/test_quest_lines.lua`, `tests/test_quest_line_dataset.lua`.
+
+## 26. Observed drops (protocol 3.5, schema 12; feature 175)
+Additive minor change: one new LibGuildSync record kind. A 3.4 peer drops the unknown types and its HELLO allow-list
+leaves out `lrev`, so it neither asks for nor answers loot records; everything else keeps syncing.
+- Record (`Core/Data/ItemSources.lua`, stored as `lootp[name]`): `{ name, rev, items = { [itemID] = { [placeKey] =
+  { n = count, t = last loot time } } } }`, authored only by its owner and replaced whole by the newer `rev`. `rev`
+  rises on every counted loot (my own loot line of an item of rare quality or better).
+- Place keys (ids only, never names): `i<instanceID>` inside an instance (GetInstanceInfo 8th value), `m<uiMap>:<x>:<y>`
+  outside (whole percent), either with `:c<npcID>` when the loot source names a creature, or `u` (nothing known).
+- `HELLO.lrev` = the sender's revision; a member holding an older one asks `WANTL {names}` and gets `LOOTP {lootp}`
+  (priority / replaceable queue like the other record kinds).
+- Checks: item ids 1..2^31-1, instance and map ids 1..1000000, cells 0..100, counts 1..9999, times up to the horizon.
+  A bad entry or a place key this build does not read is skipped and the rest kept (at most 250 items, newest first,
+  and 8 places per item, newest first). The record is rejected whole only for a bad owner, rev or item map. The owner
+  must be the sender.
+- Privacy: switch `lootp`, **on by default** while sharing is on. While off (or with sharing off), HELLO carries no
+  `lrev` and WANTL for me stays unanswered; records of others are still read and shown.
+- Stored: schema 12 adds an empty `lootp` and the local-only `lootNames` (instance id -> name this client showed at a
+  loot; never sent). Migration 11 -> 12; both re-validated on every load.
+- Tests: `tests/test_item_sources.lua`.

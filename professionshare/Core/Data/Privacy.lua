@@ -7,8 +7,8 @@ local addonName, addon = ...
 -- or dibs. Records a member already received stay on that member's client: switching off stops new sends, it does not
 -- take anything back.
 -- While sharing, single kinds of data can be held back (reputation, keys and attunements, craft cooldowns, found places,
--- developer diagnostics). Counts of quest line items are the one kind that stays held back until the player turns its
--- switch on. Messages the player writes to the developer are always sent: the player asks for that.
+-- developer diagnostics, where I looted rare items). Counts of quest line items are the one kind that stays held back
+-- until the player turns its switch on. Messages the player writes to the developer are always sent: the player asks for that.
 -- Stored in db.ui.privacy (this account, local only). Pure: no WoW calls.
 
 ---@class PrivacyModule
@@ -16,12 +16,13 @@ local Privacy = {}
 addon.Privacy = Privacy
 
 ---@type table<string, boolean> the switches that work while sharing is on, with their default
-Privacy.DEFAULTS = { rep = true, access = true, cds = true, found = true, diagnostics = true, qitems = false }
+Privacy.DEFAULTS = { rep = true, access = true, cds = true, found = true, diagnostics = true, qitems = false,
+    lootp = true }
 
 -- the switch that decides a record kind of Sync (nil: the main switch alone)
 ---@type table<string, string>
 Privacy.KIND_SWITCH = { rep = "rep", access = "access", cds = "cds", found = "found", diagnostics = "diagnostics",
-    qitems = "qitems" }
+    qitems = "qitems", lootp = "lootp" }
 
 ---@param settings table|nil db.ui
 ---@return table|nil
@@ -69,8 +70,8 @@ function Privacy.Set(settings, settingKey, value)
     return true
 end
 
--- Whether a kind of my data may go out: "char", "offers", "rep", "access", "cds", "qitems", "found", "feedback",
--- "diagnostics".
+-- Whether a kind of my data may go out: "char", "offers", "rep", "access", "cds", "qitems", "lootp", "found",
+-- "feedback", "diagnostics".
 ---@param settings table|nil
 ---@param kindName string
 ---@return boolean

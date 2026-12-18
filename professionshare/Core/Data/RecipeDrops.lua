@@ -40,7 +40,8 @@ local RecipeDrops = {}
 addon.RecipeDrops = RecipeDrops
 
 ---@type RecipeDropSettings
-RecipeDrops.DEFAULTS = { share = true, chat = true, icon = true }
+-- `sources`: item tooltips say where the guild looted rare or better items (Core/Data/ItemSources.lua)
+RecipeDrops.DEFAULTS = { share = true, chat = true, icon = true, sources = true }
 RecipeDrops.MAXIMUM_DROPS = 20          -- my drops kept for the tooltip
 RecipeDrops.ANSWER_SECONDS = 15 * 60    -- answers accepted this long after the drop
 RecipeDrops.DUPLICATE_SECONDS = 60      -- the same DROP from the same sender again within this time is ignored

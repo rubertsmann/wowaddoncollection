@@ -238,6 +238,7 @@ end
 ---@return table row
 function Table.CreateTableRow(list)
     local row = Widgets.CreateSelectableRow(list)
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row.rightText:Hide()
     row.cellTexts = {}
     Table.EnableModifiedClicks(row)
@@ -252,7 +253,10 @@ function Table.EnableModifiedClicks(row)
     row.iconButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row.iconButton:SetScript("OnClick", function(_, mouseButton)
         if row.clickTarget and addon.ItemClicks.Item(row.clickTarget, mouseButton) then return end
-        if mouseButton == "RightButton" then return end   -- only Ctrl + right-click does something on the icon
+        if mouseButton == "RightButton" then   -- a plain right-click opens the item menu (a row may open its own menu)
+            if row.onIconRightClick then row.onIconRightClick(row) else addon.ItemMenu.RowClick(row, row.clickTarget, mouseButton) end
+            return
+        end
         if row.onIconClick then row.onIconClick() else row:Click() end
     end)
 end
@@ -263,6 +267,15 @@ end
 ---@return boolean
 function Table.ModifiedRowClick(row, mouseButton)
     return row.clickTarget ~= nil and addon.ItemClicks.Item(row.clickTarget, mouseButton)
+end
+
+-- The next step of a table row's OnClick: a plain right-click on a row with a recipe or item opens the shared item
+-- menu (UI/ItemMenu.lua). True when the click was taken.
+---@param row table
+---@param mouseButton string|nil
+---@return boolean
+function Table.ItemMenuClick(row, mouseButton)
+    return addon.ItemMenu.RowClick(row, row.clickTarget, mouseButton)
 end
 
 -- Positions the name label and the column texts of a row for `cells`; texts of columns not in `cells` are hidden.

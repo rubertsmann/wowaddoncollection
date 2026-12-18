@@ -98,4 +98,5 @@ function ItemClicks.AddTooltipHint(tooltip, target)
     local _, _, previewItemID = resolve(target)
     local hint = addon.Api.IsEquippable(previewItemID) and Text["Shift-click: link  Ctrl-click: preview"] or Text["Shift-click: link"]
     tooltip:AddLine(hint, 0.5, 0.5, 0.5)
+    if addon.ItemMenu and addon.ItemMenu.Available() then tooltip:AddLine(Text["Right-click: more info"], 0.5, 0.5, 0.5) end
 end

@@ -152,3 +152,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: released as beta; in-game item scan, right-click menu and two-member sync still open.
 - Evidence: luajit tests/run.lua -> "688 passed, 0 failed"; python -m unittest -> "Ran 39 tests ... OK"; deploy "ProfessionShare-Dev: 99 files, 4 written, 0 removed" (dev TOC 2.12.0-dev).
 - Next: user's beta QA in game (verify.md checklist: right-click menu, holding items, privacy switch, two members); verify.md catch-up R1/R2/RF1 to OFFLINE; review-professionshare.
+
+## 2026-12-18 06:13 | VERIFY | scraper rows after the 2.12.0 beta release
+- Did: verify.md R1, R2, RF1 set to OFFLINE with the named scraper tests; result line 688 passed; INDEX.md 173 hash set to 40234aa (CurseForge beta file 10393598).
+- Result: open rows are R10 (second guide), RF3 refresh and RF5 throttle in game, R7/R9 with two real clients, and the unticked in-game checklist items (qitems, bank, privacy box, screenshots).
+- Evidence: `python -m unittest discover -s tests` -> Ran 39 tests OK
+- Next: user beta QA in game (checklist in verify.md + right-click menu), then a review-professionshare run before `done`.

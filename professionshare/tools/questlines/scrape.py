@@ -9,6 +9,10 @@ Usage (from professionshare/tools/questlines, Python 3.10+, stdlib only):
                                                      full out/<key>.report.md (guide, page, chain and place checks)
     python scrape.py show --key KEY --class SHAMAN --side H
                                                      one character's steps and needed items, to check a line by hand
+    python scrape.py items [--refresh] [--browser] [--no-spells]
+                                                     the item and recipe spell pages of out/items.list.txt (written by
+                                                     `luajit tools/item-sources.lua --list`, from professionshare/)
+                                                     -> out/items.sources.lua for `tools/item-sources.lua --classic`
 
 --browser fetches through a visible Chrome window (browser.py, needs `pip install playwright`): when Wowhead shows its
 bot check, the person at the screen solves it there and the run goes on. Code never solves or skips a check.
@@ -31,11 +35,13 @@ sys.path.insert(0, HERE)
 
 import dataset  # noqa: E402
 import guide  # noqa: E402
+import items  # noqa: E402
 import quest  # noqa: E402
 import wowhead  # noqa: E402
 
 QUEST_URL = "https://www.wowhead.com/classic/quest={}"
 ITEM_URL = "https://www.wowhead.com/classic/item={}"
+SPELL_URL = "https://www.wowhead.com/classic/spell={}"
 
 OUT_DIR = os.path.join(HERE, "out")
 DATASET_PATH = os.path.join(HERE, "..", "..", "Core", "Data", "QuestLineDataset.lua")
@@ -238,6 +244,39 @@ def command_show(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_items(args: argparse.Namespace) -> int:
+    list_path = os.path.join(OUT_DIR, "items.list.txt")
+    if not os.path.exists(list_path):
+        print(f"run `luajit tools/item-sources.lua --list` from professionshare/ first ({os.path.relpath(list_path, HERE)} missing)")
+        return 1
+    with open(list_path, encoding="utf-8") as handle:
+        item_ids, spell_ids = items.read_list(handle.read())
+    if args.no_spells:
+        spell_ids = []
+    item_sources: dict[int, dict] = {}
+    recipe_sources: dict[int, dict] = {}
+    try:
+        for item_id in item_ids:
+            html = wowhead.fetch(ITEM_URL.format(item_id), refresh=args.refresh, ready=lambda page: "new Listview(" in page)
+            item_sources[item_id] = items.item_sources(html)
+        for spell_id in spell_ids:
+            html = wowhead.fetch(SPELL_URL.format(spell_id), refresh=args.refresh, ready=lambda page: "new Listview(" in page)
+            recipe_sources[spell_id] = items.spell_sources(html)
+    except wowhead.Blocked as blocked:
+        print(f"items: stopped, {blocked}")
+        print(f"  {len(item_sources)}/{len(item_ids)} item pages and {len(recipe_sources)}/{len(spell_ids)} spell pages "
+              "done and cached; run again later to resume")
+        return 2
+    out_path = os.path.join(OUT_DIR, "items.sources.lua")
+    with open(out_path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(items.to_lua(item_sources, recipe_sources))
+    known = sum(1 for entry in item_sources.values() if entry)
+    print(f"items: {len(item_ids)} item pages ({known} with a source), {len(spell_ids)} spell pages "
+          f"({sum(1 for entry in recipe_sources.values() if entry)} with a teacher) -> {os.path.relpath(out_path, HERE)}")
+    print("next (from professionshare/): luajit tools/item-sources.lua --classic tools/questlines/out/items.sources.lua")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -258,6 +297,12 @@ def main(argv: list[str] | None = None) -> int:
     show_cmd.add_argument("--class", dest="class_token", required=True, help="class token, e.g. SHAMAN")
     show_cmd.add_argument("--side", required=True, choices=["A", "H", "a", "h"], help="A or H")
     show_cmd.set_defaults(run=command_show)
+    items_cmd = sub.add_parser("items", help="fetch and parse the item and recipe spell pages of out/items.list.txt")
+    items_cmd.add_argument("--refresh", action="store_true", help="fetch again instead of reading the cache")
+    items_cmd.add_argument("--no-spells", action="store_true", help="item pages only (no trainers / recipe items)")
+    items_cmd.add_argument("--browser", action="store_true",
+                           help="fetch through a visible Chrome window; you solve a bot check there yourself")
+    items_cmd.set_defaults(run=command_items)
     args = parser.parse_args(argv)
     if getattr(args, "browser", False):
         import browser  # noqa: E402  (needs playwright)

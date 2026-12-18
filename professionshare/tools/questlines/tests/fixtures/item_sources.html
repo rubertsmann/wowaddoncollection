@@ -1,0 +1,37 @@
+<html><body><script>
+new Listview({
+    template: 'npc',
+    id: 'dropped-by',
+    name: WH.TERMS.droppedby,
+    tabs: 'tabsRelated',
+    extraCols: [Listview.extraCols.count, Listview.extraCols.percent],
+    sort: ['-percent', '-count', 'name'],
+        data: [{"id":7001,"location":[2057],"name":"A Name","count":-1,"outof":0,"percentOverride":10.9},{"id":7002,"location":[],"name":"B Name","count":3,"outof":200},{"id":"bad","location":[1]},{"id":7003,"name":"C Name","count":-1,"outof":0}]
+});
+new Listview({
+    template: 'npc',
+    id: 'sold-by',
+    tabs: 'tabsRelated',
+        data: [{"id":3005,"location":[1519],"name":"Vendor","cost":[100]},{"id":3004,"location":[1637,1519],"name":"Vendor Two"}]
+});
+new Listview({
+    template: 'spell',
+    id: 'created-by-spell',
+        data: [{"id":3915,"name":"Recipe"},{"id":3915,"name":"Recipe again"}]
+});
+new Listview({
+    template: 'quest',
+    id: 'reward-from-q',
+        data: [{"id":77,"name":"Quest"}]
+});
+new Listview({
+    template: 'comment',
+    id: 'comments',
+        data: lv_comments0
+});
+new Listview({
+    template: 'npc',
+    id: 'sold-by',
+        data: [{"id":9999,"location":[1]}]
+});
+</script></body></html>

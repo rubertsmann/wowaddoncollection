@@ -1,6 +1,6 @@
 ---
 name: update-quest-lines
-description: Run the ProfessionShare quest line scraper (tools/questlines/scrape.py) that turns Wowhead guides into the shipped data of the "Quests" tab (pre-BiS quest chains such as Dungeon Set 2 / Tier 0.5). Use when asked to add a quest line or guide, refresh or re-scrape the quest line data, check a quest/step/item of a quest line, or when the scraper fails or reports problems.
+description: Run the ProfessionShare quest line scraper (tools/questlines/scrape.py) that turns Wowhead guides into the shipped data of the "Quests" tab (pre-BiS quest chains such as Dungeon Set 2 / Tier 0.5). Use when asked to add a quest line or guide, refresh or re-scrape the quest line data, check a quest/step/item of a quest line, refresh the item sources dataset (where items drop, who sells them, who teaches the recipe: Core/Data/ItemSourceDataset.lua, the "More info" panel), fold the guild's looted places into it, or when the scraper fails or reports problems.
 ---
 
 # Updating the quest lines
@@ -54,6 +54,21 @@ install: `pip install playwright` (it drives the installed Chrome; no browser do
    needed items; compare it with the guide page.
 8. **After a data change:** from `professionshare/`: `luajit tests/run.lua`, then deploy
    (`python tools/pipeline/deploy.py professionshare` from the repo root) for an in-game look.
+
+## Item sources (Core/Data/ItemSourceDataset.lua)
+The same scraper and cache also fill the item sources dataset behind "More info" and the tooltip line. Three steps:
+1. **List** (from `professionshare/`): `luajit tools/item-sources.lua --list [<WTF>/SavedVariables/ProfessionShare.lua ...]`
+   writes `tools/questlines/out/items.list.txt`: quest line items, recipe items, products and reagents of the recipes
+   proven on Forever, every item the guild looted, and the recipe spells. The saved files add the recipe index,
+   catalog, found facts and loot records; without them only the shipped data counts.
+2. **Scrape** (from `tools/questlines/`): `python scrape.py items --browser` reads each item page (dropped-by, sold-by,
+   reward-from-q, created-by-spell) and each spell page (taught-by-npc, taught-by-item) into `out/items.sources.lua`.
+   `--no-spells` skips the spell pages. Exit 2 is a bot check: solve it in the window or run again later (the cache
+   resumes). More than 25 creatures make a world drop.
+3. **Write** (from `professionshare/`): `luajit tools/item-sources.lua --classic tools/questlines/out/items.sources.lua`
+   replaces the Classic part of the dataset (folded places stay); `luajit tools/item-sources.lua <SavedVariables ...>`
+   folds the guild's looted places (`lootp`) in as `f` place keys, never a name. Then `luajit tests/run.lua` and deploy.
+Item pages carry no coordinates: the dataset holds npc and zone ids (and drop chances) only.
 
 ## Rules
 - The dataset holds ids and numbers only (quest, item, NPC, zone ids, coords, quantities). Names come from the game
