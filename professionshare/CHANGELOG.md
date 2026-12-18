@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.15.0 (2026-12-18, protocol 3.5, schema 14)
+- **Quest places on the map**: in a quest line's window, map icons on "Starts at" / "Turn in at" and on the quest row
+  (the next place to go) open the world map with the game's map pin (the zone is found by its name in this client; a
+  place the game showed elsewhere is pinned there). A tick box on every quest row marks a quest done or not done by
+  hand (per character, this client only, never sent); it ends by itself once the game's done answer changes. Schema 14
+  adds `qdone` (additive) (feature 177).
+- The Quests tab redraws its done counts on quest log changes.
+
 ## 2.14.0 (2026-12-18, protocol 3.5, schema 13)
 - **Quest data check**: opening a quest of a quest line at an NPC (offer, hand-in, reward page) records what the game
   shows (giver/ender and where, items and money asked for, rewards; this client only, nothing is sent). The Quests

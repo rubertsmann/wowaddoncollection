@@ -15,6 +15,11 @@ addon.ChangeLog = ChangeLog
 
 ---@type ChangeLogEntry[]
 ChangeLog.ENTRIES = {
+    { version = "2.15.0", date = "2026-12-18", lines = {
+        "Quests: click the map icon of a quest place to put a pin on the world map.",
+        "The quest's own map icon shows where to go next.",
+        "Tick a quest done or not done by hand when the game gets it wrong.",
+    } },
     { version = "2.14.0", date = "2026-12-18", lines = {
         "Quests: a red question mark shows where the game differs from the quest data.",
         "Click it to see the quest data next to what the game showed.",

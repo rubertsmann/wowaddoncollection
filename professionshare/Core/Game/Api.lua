@@ -1894,6 +1894,88 @@ function Api.MapName(mapID)
     return type(mapInfo) == "table" and type(mapInfo.name) == "string" and mapInfo.name or nil
 end
 
+------------------------------------------------------------------ the world map (quest places)
+
+local WORLD_MAP_ROOTS = { 946, 947 }     -- the cosmic map and Azeroth: every zone hangs below one of them
+local MAP_SCAN_LAST_ID = 3000            -- without a map tree: every map id up to this one is asked once
+---@type { mapID: integer, name: string, mapType: integer|nil }[]|nil
+local knownMaps
+
+-- every map this client knows, with its name and type (read once per session)
+---@return { mapID: integer, name: string, mapType: integer|nil }[]
+local function allMaps()
+    if knownMaps then return knownMaps end
+    knownMaps = {}
+    if not (C_Map and C_Map.GetMapInfo) then return knownMaps end
+    local seen = {}
+    local function add(mapInfo)
+        if type(mapInfo) == "table" and type(mapInfo.mapID) == "number" and type(mapInfo.name) == "string"
+            and mapInfo.name ~= "" and not seen[mapInfo.mapID] then
+            seen[mapInfo.mapID] = true
+            knownMaps[#knownMaps + 1] = { mapID = mapInfo.mapID, name = mapInfo.name, mapType = tonumber(mapInfo.mapType) }
+        end
+    end
+    if C_Map.GetMapChildrenInfo then
+        for _, rootID in ipairs(WORLD_MAP_ROOTS) do
+            local children = tryCall("C_Map.GetMapChildrenInfo", C_Map.GetMapChildrenInfo, rootID, nil, true)
+            for _, mapInfo in ipairs(type(children) == "table" and children or {}) do add(mapInfo) end
+        end
+    end
+    if #knownMaps == 0 then
+        for mapID = 1, MAP_SCAN_LAST_ID do
+            local ok, mapInfo = pcall(C_Map.GetMapInfo, mapID)
+            if ok then add(mapInfo) end
+        end
+    end
+    return knownMaps
+end
+
+-- The world map that shows an area (a zone of the quest data): the map with the area's name in this client, or nil.
+---@param areaID any
+---@return integer|nil
+function Api.MapForArea(areaID)
+    local areaName = Api.AreaName(areaID)
+    if not areaName then return nil end
+    return addon.QuestLineView.PickMap(areaName, allMaps())
+end
+
+-- Opens the world map on `mapID` and puts the game's map pin at (x, y) (fractions), tracked on screen where the client
+-- can. Returns whether the pin was set and whether the map opened (each step is tried on its own).
+---@param mapID integer
+---@param x number
+---@param y number
+---@return boolean pinned
+---@return boolean opened
+function Api.ShowOnMap(mapID, x, y)
+    local mapApi, point, superTrack = rawget(_G, "C_Map"), rawget(_G, "UiMapPoint"), rawget(_G, "C_SuperTrack")
+    local pinned = false
+    if mapApi and mapApi.SetUserWaypoint and point and point.CreateFromCoordinates then
+        local allowed = true
+        if mapApi.CanSetUserWaypointOnMap then
+            local okAllowed, answer = pcall(mapApi.CanSetUserWaypointOnMap, mapID)
+            allowed = okAllowed and answer and true or false
+        end
+        if allowed then
+            local okPoint, mapPoint = pcall(point.CreateFromCoordinates, mapID, x, y)
+            pinned = okPoint and mapPoint ~= nil and pcall(mapApi.SetUserWaypoint, mapPoint) or false
+            if pinned and superTrack and superTrack.SetSuperTrackedUserWaypoint then pcall(superTrack.SetSuperTrackedUserWaypoint, true) end
+        end
+    end
+    local opened = false
+    local openMap = rawget(_G, "OpenWorldMap")
+    if type(openMap) == "function" then opened = pcall(openMap, mapID) end
+    if not opened then
+        local worldMap = rawget(_G, "WorldMapFrame")
+        if type(worldMap) == "table" and worldMap.SetMapID then
+            opened = pcall(function()
+                if not worldMap:IsShown() and rawget(_G, "ToggleWorldMap") then ToggleWorldMap() end
+                worldMap:SetMapID(mapID)
+            end)
+        end
+    end
+    return pinned, opened
+end
+
 ------------------------------------------------------------------ lockboxes (Core/Data/Lockboxes.lua, BoxJobs.lua)
 
 Api.PICK_LOCK_SPELL_ID = 1804

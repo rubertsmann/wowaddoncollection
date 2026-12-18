@@ -17,6 +17,10 @@ local LIST_TOP, LIST_BOTTOM = 60, 12
 local REFRESH_DELAY = 0.3                        -- quest log and bag events come in bursts
 local MAXIMUM_DETAIL_NAMES = 4
 local QUESTION_MARK_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
+local MAP_ICON = "Interface\\Icons\\INV_Misc_Map_01"
+local CHECK_BOX = "Interface\\Buttons\\UI-CheckBox-Up"
+local CHECK_MARK = "Interface\\Buttons\\UI-CheckBox-Check"
+local MANUAL_COLOR = { 1, 0.6, 0.1 }             -- a tick box set by hand
 local CLASS_ORDER = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 local STATE_ICONS = { done = "Interface\\RaidFrame\\ReadyCheck-Ready", log = "Interface\\GossipFrame\\ActiveQuestIcon",
     open = "Interface\\GossipFrame\\AvailableQuestIcon" }
@@ -95,6 +99,53 @@ local function showItemTooltip(owner, itemID, extraLines)
     GameTooltip:Show()
 end
 
+-- a small map icon button in a cell (quest and place rows)
+---@param row table
+---@param cellRect QuestLineCell
+---@return table
+local function createMapButton(row, cellRect)
+    local button = CreateFrame("Button", nil, row)
+    putInCell(button, cellRect)
+    button.icon = button:CreateTexture(nil, "ARTWORK"); button.icon:SetAllPoints()
+    button.icon:SetTexture(MAP_ICON)
+    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return button
+end
+
+-- Opens the world map at a pin (QuestLineView.Pin) with the game's map pin on it; one chat line either way.
+---@param pin QuestLinePin
+local function showPin(pin)
+    local Api = addon.Api
+    local mapID = pin.map or Api.MapForArea(pin.area)
+    if not mapID then
+        addon.Print(Format(Text["The world map does not know this zone: {place}"], { place = pin.text }))
+        return
+    end
+    local pinned = Api.ShowOnMap(mapID, pin.x / 100, pin.y / 100)
+    addon.Print(Format(pinned and Text["Map pin set: {place}"] or Text["On the map: {place}"], { place = pin.text }))
+end
+
+-- fills a map button: active with a pin, greyed out with the reason without one
+---@param button table
+---@param pin QuestLinePin|nil
+---@param title string
+local function fillMapButton(button, pin, title)
+    button.icon:SetDesaturated(pin == nil)
+    button.icon:SetAlpha(pin and 1 or 0.35)
+    button:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(title, 1, 0.82, 0, 1, true)
+        if pin then
+            GameTooltip:AddLine(pin.text, 1, 1, 1, true)
+            GameTooltip:AddLine(Text["Click: show on the world map"], 0.5, 0.5, 0.5)
+        else
+            GameTooltip:AddLine(Text["No position known for this place."], 0.6, 0.6, 0.6, true)
+        end
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnClick", function() if pin then showPin(pin) end end)
+end
+
 ---@param list table
 ---@return table
 local function createQuestRow(list)
@@ -124,6 +175,13 @@ local function createQuestRow(list)
     row.mark.icon:SetTexture(QUESTION_MARK_ICON)
     row.mark.icon:SetVertexColor(1, 0.15, 0.15)
     row.mark:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- tick box: done or not, as the game says or as set by hand (QuestProgress)
+    row.check = CreateFrame("Button", nil, row)
+    putInCell(row.check, cells.check)
+    row.check.box = row.check:CreateTexture(nil, "ARTWORK"); row.check.box:SetAllPoints(); row.check.box:SetTexture(CHECK_BOX)
+    row.check.mark = row.check:CreateTexture(nil, "OVERLAY"); row.check.mark:SetAllPoints(); row.check.mark:SetTexture(CHECK_MARK)
+    row.check:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    row.map = createMapButton(row, cells.map)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return row
 end
@@ -136,6 +194,7 @@ local function createPlaceRow(list)
     row.icon = row:CreateTexture(nil, "ARTWORK"); putInCell(row.icon, cells.icon)
     row.text = Widgets.CreateFontString(row, "GameFontHighlightSmall", "LEFT"); putInCell(row.text, cells.text)
     if row.text.SetWordWrap then row.text:SetWordWrap(false) end
+    row.map = createMapButton(row, cells.map)
     return row
 end
 
@@ -174,6 +233,45 @@ local function stateText(questRow)
     return Text["Quest state unknown"]
 end
 
+---@param state "done"|"log"|"open"|nil
+---@return string
+local function doneText(state)
+    if state == "done" then return Text["done"] end
+    if state == nil then return Text["unknown"] end
+    return Text["not done"]
+end
+
+---@param row table
+---@param questRow QuestLineRow
+local function fillCheck(row, questRow)
+    local done = questRow.state == "done"
+    row.check.mark:SetShown(done)
+    local red, green, blue = 1, 1, 1
+    if questRow.manual then red, green, blue = MANUAL_COLOR[1], MANUAL_COLOR[2], MANUAL_COLOR[3] end
+    row.check.box:SetVertexColor(red, green, blue)
+    row.check.mark:SetVertexColor(red, green, blue)
+    row.check:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(done and Text["Done"] or Text["Not done"], 1, 1, 1)
+        if questRow.manual then
+            GameTooltip:AddLine(Format(Text["Set by hand (the game says: {state})"], { state = doneText(questRow.gameState) }),
+                MANUAL_COLOR[1], MANUAL_COLOR[2], MANUAL_COLOR[3], true)
+            GameTooltip:AddLine(Text["Ends by itself when the game's answer changes."], 0.6, 0.6, 0.6, true)
+            GameTooltip:AddLine(Text["Click: undo"], 0.5, 0.5, 0.5)
+        else
+            GameTooltip:AddLine(done and Text["Click: mark as not done"] or Text["Click: mark as done"], 0.5, 0.5, 0.5)
+        end
+        GameTooltip:Show()
+    end)
+    row.check:SetScript("OnClick", function(self)
+        addon.QuestProgress.Set(questRow.questID, not done, questRow.gameState, addon.Utility.Me(), addon.Utility.Now())
+        addon.Events.Fire("QUESTS_CHANGED")
+        QuestLineWindow.Refresh()
+        local onEnter = self:GetScript("OnEnter")
+        if onEnter and self:IsMouseOver() then onEnter(self) end
+    end)
+end
+
 ---@param row table
 ---@param questRow QuestLineRow
 local function fillQuestRow(row, questRow)
@@ -205,6 +303,9 @@ local function fillQuestRow(row, questRow)
             end)
         end
     end
+    fillCheck(row, questRow)
+    fillMapButton(row.map, questRow.pin, questRow.pinRole == "ender" and Text["Next: turn it in"] or Text["Next: get the quest"])
+    row.map:SetShown(questRow.state ~= "done")
     row.mark:SetShown(questRow.conflicts > 0)
     row.mark:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -224,6 +325,10 @@ local function fillQuestRow(row, questRow)
             GameTooltip:SetText(questRow.name)
         end
         GameTooltip:AddLine(stateText(questRow), 1, 1, 1)
+        if questRow.manual then
+            GameTooltip:AddLine(Format(Text["Set by hand (the game says: {state})"], { state = doneText(questRow.gameState) }),
+                MANUAL_COLOR[1], MANUAL_COLOR[2], MANUAL_COLOR[3], true)
+        end
         if questRow.money > 0 then
             GameTooltip:AddLine(Format(Text["Costs {money}"], { money = addon.Model.MoneyText(questRow.money) }), 1, 0.82, 0)
             if questRow.seenMoney then GameTooltip:AddLine(Text["(seen in game)"], 0.6, 0.6, 0.6) end
@@ -244,6 +349,7 @@ local function fillPlaceRow(row, placeRow)
     local roleText = placeRow.role == "giver" and Text["Starts at"] or Text["Turn in at"]
     local seenText = placeRow.seen and (" |cff999999" .. Text["(seen in game)"] .. "|r") or ""
     row.text:SetText(("|cffaaaaaa%s|r %s%s"):format(roleText, placeRow.place and placeRow.place.text or "", seenText))
+    fillMapButton(row.map, placeRow.pin, roleText)
 end
 
 -- Right-click menu of an item row: the shared item menu (UI/ItemMenu.lua) with More info, an order for the missing

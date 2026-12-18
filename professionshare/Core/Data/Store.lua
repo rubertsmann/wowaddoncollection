@@ -16,6 +16,7 @@ local addonName, addon = ...
 --   lootp[playerName]  = LootRecord: where that character looted rare or better items (see ItemSources.lua)
 --   lootNames[instanceID] = instance names this client showed at a loot (this client only)
 --   qseen[questID]     = what the game showed for a quest of the quest lines (this client only, see QuestCheck.lua)
+--   qdone[playerName][questID] = quest progress set by hand in the Quests tab (this client only, see QuestProgress.lua)
 --   found[playerName]  = DiscoveryRecord: where that member found recipes (see Discovery.lua)
 --   recipeIndex        = every craftable recipe this client knows (this client only, see RecipeIndex.lua)
 --   feedback[playerName] = FeedbackRecord: messages for the developer (only mine, except on the developer's client)
@@ -85,7 +86,8 @@ addon.Store = Store
 --   11 2.12.0          + qitems (counts of quest line items); additive, schema 10 data is kept
 --   12 2.13.0          + lootp (observed drops), lootNames; additive, schema 11 data is kept
 --   13 2.14.0          + qseen (quest screens seen, this client only); additive, schema 12 data is kept
-Store.SCHEMA = 13
+--   14 2.15.0          + qdone (quest progress set by hand, this client only); additive, schema 13 data is kept
+Store.SCHEMA = 14
 
 local SECONDS_PER_DAY = 86400
 local MAXIMUM_ID = 2147483647              -- recipe / item / spell ids fit a signed 32-bit integer
@@ -106,7 +108,7 @@ end
 local function withAllTables(savedVariables)
     savedVariables = savedVariables or {}
     savedVariables.schema = Store.SCHEMA
-    for _, key in ipairs({ "chars", "catalog", "orders", "boxJobs", "offers", "hidden", "access", "rep", "cds", "qitems", "lootp", "qseen", "found", "feedback", "feedbackState", "feedbackDelivered", "debug", "ui", "mailQueue" }) do
+    for _, key in ipairs({ "chars", "catalog", "orders", "boxJobs", "offers", "hidden", "access", "rep", "cds", "qitems", "lootp", "qseen", "qdone", "found", "feedback", "feedbackState", "feedbackDelivered", "debug", "ui", "mailQueue" }) do
         if type(savedVariables[key]) ~= "table" then savedVariables[key] = {} end
     end
     -- instance id -> name this client showed at a loot (Core/Data/ItemSources.lua)
@@ -281,6 +283,8 @@ function Store.SanitizePersisted(savedVariables)
     if addon.ItemSources then droppedCount = droppedCount + addon.ItemSources.SanitizePersisted(savedVariables) end
     -- quest screens seen (Core/Data/QuestCheck.lua); loaded after Store, so it may be missing in partial loads
     if addon.QuestCheck then droppedCount = droppedCount + addon.QuestCheck.SanitizePersisted(savedVariables) end
+    -- quest progress set by hand (Core/Data/QuestProgress.lua); loaded after Store, so it may be missing in partial loads
+    if addon.QuestProgress then droppedCount = droppedCount + addon.QuestProgress.SanitizePersisted(savedVariables) end
     local professionNamesByLanguage = {}
     if type(savedVariables.profNames) == "table" then
         for languageCode, namesBySkillLine in pairs(savedVariables.profNames) do
@@ -348,6 +352,9 @@ local MIGRATIONS = {
     end,
     [12] = function(savedVariables)  -- additive: quest screens seen
         if type(savedVariables.qseen) ~= "table" then savedVariables.qseen = {} end
+    end,
+    [13] = function(savedVariables)  -- additive: quest progress set by hand
+        if type(savedVariables.qdone) ~= "table" then savedVariables.qdone = {} end
     end,
 }
 

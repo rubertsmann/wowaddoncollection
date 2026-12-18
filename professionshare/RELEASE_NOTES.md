@@ -1,3 +1,19 @@
+# ProfessionShare 2.15.0
+
+Quest places are on the map now. In a quest line window, every place where a quest starts or is turned in has a small
+map icon: click it and the world map opens there with the game's map pin on the spot. The quest itself has a map icon
+too, pointing at where you need to go next: the quest giver before you have the quest, the place to turn it in while
+it is in your quest log.
+
+Each quest also has a tick box. If the game shows a quest as not done although you finished it (or the other way
+round), click the box to set it by hand. A box set by hand turns orange, counts everywhere in the Quests tab and is
+undone with another click. It ends by itself as soon as the game's own answer changes. It is saved for each of your
+characters on your own computer and is not shared.
+
+The Quests tab now updates its "done" counts as soon as your quest log changes.
+
+The update is optional: it changes nothing for guild members on older versions.
+
 # ProfessionShare 2.14.0
 
 Quest lines now check themselves against the game. When you open a quest of a quest line at an NPC (the offer, the

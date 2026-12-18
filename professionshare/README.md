@@ -176,7 +176,10 @@ create an order or add it (or its reagents) to the Auctionator buy list. Sharing
 (Options > Privacy). `/ps qitems [scan]` shows your record. The data comes from `tools/questlines/` (skill
 `update-quest-lines`). When you open a quest of a line at an NPC, the addon notes what the game shows (who, where, items,
 money, rewards; kept on your client only). A red question mark on a quest means the data differs; click it to see the
-data next to what the game showed. Missing data is filled from what the game showed, marked "(seen in game)".
+data next to what the game showed. Missing data is filled from what the game showed, marked "(seen in game)". The map
+icon on a place (or on the quest row, for the next place to go) opens the world map with a map pin there. The tick box
+at the left of a quest marks it done or not done by hand when the game gets it wrong (orange; click again to undo; it
+ends by itself once the game's answer changes).
 
 **Games:** the coin flip and the slot machine of 0.6.0 moved to their own addon, **GuildGames** (`/gg`), in 0.7.0.
 

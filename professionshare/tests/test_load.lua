@@ -8,7 +8,7 @@ end
 
 -- Universal widget stub: every method returns the stub itself, except the few that must return plain values.
 local PLAIN = { GetStringWidth = 40, GetWidth = 100, GetHeight = 20, GetText = "", IsShown = true, GetEffectiveScale = 1,
-    GetCenter = 0, GetNumPoints = 0, GetFontString = false, GetFrameLevel = 1 }
+    GetCenter = 0, GetNumPoints = 0, GetFontString = false, GetFrameLevel = 1, NumLines = 0 }
 local function stub()
     local s = {}
     return setmetatable(s, {
@@ -220,6 +220,19 @@ return {
                 addon.MailSender.FillJob = realFillJob
                 harness.truthy(pcall(addon.LockboxPanel.ShowSubTab, "sending"))
                 local okWindow, errWindow = pcall(addon.BoxWindow.Show, boxJob.id); harness.truthy(okWindow, "the lockbox window failed: " .. tostring(errWindow))
+                -- the quest line window with a quest done by hand (tick box, map icons)
+                local firstLine = addon.QuestLines.Lines()[1]
+                harness.truthy(firstLine, "the shipped quest lines load")
+                if firstLine then
+                    local okLine, errLine = pcall(addon.QuestLineWindow.Toggle, firstLine.key, nil)
+                    harness.truthy(okLine, "the quest line window failed: " .. tostring(errLine))
+                    local firstQuest = addon.QuestLines.Steps(firstLine.key, nil, nil)[1]
+                    if firstQuest then addon.QuestProgress.Set(firstQuest.quests[1], true, "open", addon.Utility.Me(), 1) end
+                    local okRefresh, errRefresh = pcall(addon.QuestLineWindow.Refresh)
+                    harness.truthy(okRefresh, "the quest line window with a tick by hand failed: " .. tostring(errRefresh))
+                    harness.equal(addon.Api.MapForArea(1537), nil, "no world map in the tests: no map")
+                    harness.truthy(pcall(addon.Api.ShowOnMap, 1455, 0.4, 0.5), "showing a pin without a world map")
+                end
                 local okList, errList = pcall(addon.SlashCommands.boxes, ""); harness.truthy(okList, "/ps boxes failed: " .. tostring(errList))
                 harness.truthy(pcall(addon.MailTabs.SetView, "orders"), "switching back to the order mails failed")
                 MailFrame = nil

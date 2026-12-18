@@ -104,6 +104,61 @@ function QuestLineView.SeenPlaceText(place, lookups)
     return { who = who, zone = zone, coords = coords, text = text }
 end
 
+---@class QuestLinePin
+---@field map integer|nil the world map (uiMap) id, when the game showed it
+---@field area integer|nil the area (zone) id of the data, when no map is known
+---@field x number map percent
+---@field y number map percent
+---@field text string the place as text (for the chat line)
+
+-- Where the map pin of a place goes: what the game showed when `useSeen` and it has a map and a position, else the
+-- data's zone and position. Nil when neither has a position (or the place is an item).
+---@param dataPlace table|nil
+---@param seenPlace table|nil
+---@param useSeen boolean
+---@param text string
+---@return QuestLinePin|nil
+function QuestLineView.Pin(dataPlace, seenPlace, useSeen, text)
+    if useSeen and type(seenPlace) == "table" and seenPlace.map and seenPlace.x and seenPlace.y then
+        return { map = seenPlace.map, x = seenPlace.x, y = seenPlace.y, text = text }
+    end
+    if type(dataPlace) == "table" and not dataPlace.item and dataPlace.zone and dataPlace.x and dataPlace.y then
+        return { area = dataPlace.zone, x = dataPlace.x, y = dataPlace.y, text = text }
+    end
+    return nil
+end
+
+-- map types the zone of a quest place is looked for in, best first: zone, micro map, dungeon, orphan, continent
+local MAP_TYPE_RANK = { [3] = 1, [5] = 2, [4] = 3, [6] = 4, [2] = 5 }
+
+-- The map id among `maps` ({ mapID, name, mapType }) whose name is `name`: a zone map before other kinds, then the
+-- lowest id. Nil when none has that name.
+---@param name string|nil
+---@param maps { mapID: integer, name: string, mapType: integer|nil }[]
+---@return integer|nil
+function QuestLineView.PickMap(name, maps)
+    if type(name) ~= "string" or name == "" then return nil end
+    local best, bestRank
+    for _, map in ipairs(maps or {}) do
+        if map.name == name then
+            local rank = MAP_TYPE_RANK[map.mapType or 0] or 9
+            if not best or rank < bestRank or (rank == bestRank and map.mapID < best) then best, bestRank = map.mapID, rank end
+        end
+    end
+    return best
+end
+
+-- The state a quest shows for `viewer`: the game's, or the one set by hand (QuestProgress).
+---@param questID integer
+---@param viewer QuestLineViewer
+---@param lookups QuestLineLookups
+---@return QuestProgressState
+function QuestLineView.QuestState(questID, viewer, lookups)
+    local gameState = lookups.questState(questID)
+    if not addon.QuestProgress then return { state = gameState, manual = false, game = gameState } end
+    return addon.QuestProgress.Effective(questID, gameState, viewer and viewer.me)
+end
+
 ---@class QuestLineListRow
 ---@field key string
 ---@field title string
@@ -127,7 +182,7 @@ function QuestLineView.LineRows(viewer, searchText, lookups)
             for _, step in ipairs(QuestLines.Steps(line.key, viewer.class, viewer.side)) do
                 for _, questID in ipairs(step.quests) do
                     questCount = questCount + 1
-                    if lookups.questState(questID) == "done" then doneCount = doneCount + 1 end
+                    if QuestLineView.QuestState(questID, viewer, lookups).state == "done" then doneCount = doneCount + 1 end
                     local record = QuestLines.Quest(questID)
                     for _, need in ipairs(record and record.need or {}) do items[need[1]] = true end
                 end
@@ -144,7 +199,10 @@ end
 ---@field questID integer
 ---@field label? string quest: "part.step"
 ---@field name? string quest: its name or "Quest <id>"; item: its name or "item:<id>"
----@field state? "done"|"log"|"open"|nil quest: as the client tells it
+---@field state? "done"|"log"|"open"|nil quest: as the client tells it, or as set by hand
+---@field gameState? "done"|"log"|"open"|nil quest: as the client tells it
+---@field manual? boolean quest: the state was set by hand
+---@field pin? QuestLinePin quest: the next place to go (giver before the quest is taken, else the ender); place: its own
 ---@field open? boolean quest: its body is shown
 ---@field money? integer quest: copper it asks for
 ---@field reward? integer[] quest: items it gives
@@ -187,16 +245,20 @@ function QuestLineView.Build(key, viewer, lookups, toggled)
     for _, step in ipairs(QuestLines.Steps(key, viewer.class, viewer.side)) do
         for _, questID in ipairs(step.quests) do
             local record = QuestLines.Quest(questID) or {}
-            local state = lookups.questState(questID)
+            local progress = QuestLineView.QuestState(questID, viewer, lookups)
+            local state = progress.state
             local open = toggled[questID]
             if open == nil then open = state ~= "done" end
             local header = { kind = "quest", questID = questID, label = step.part .. "." .. step.n,
-                name = QuestLineView.QuestName(questID, lookups), state = state, open = open, money = record.money or 0,
+                name = QuestLineView.QuestName(questID, lookups), state = state, gameState = progress.game, manual = progress.manual, open = open, money = record.money or 0,
                 reward = record.reward or {}, choice = record.choice or {}, needs = 0, ready = 0, conflicts = 0 }
             local check = addon.QuestCheck and addon.QuestCheck.Seen(questID) and addon.QuestCheck.Compare(questID, lookups)
-            local gaps = {}
+            local gaps, moved = {}, {}
             if check then
                 header.conflicts = #check.conflicts
+                for _, conflict in ipairs(check.conflicts) do
+                    if (conflict.field == "giver" or conflict.field == "ender") and conflict.where then moved[conflict.field] = conflict end
+                end
                 for _, gap in ipairs(check.gaps) do gaps[gap.field] = gap end
                 if gaps.reward then header.reward, header.seenReward = gaps.reward.seen, true end
                 if gaps.choice then header.choice, header.seenReward = gaps.choice.seen, true end
@@ -207,22 +269,41 @@ function QuestLineView.Build(key, viewer, lookups, toggled)
             if state == "done" then view.done = view.done + 1 end
             local body = {}
             local giver = QuestLines.Place(questID, "giver")
+            -- the pin goes where the game showed the place when it was somewhere else than the data says
             local function placeRow(role, dataPlace)
                 local gap = gaps[role]
                 if not gap then
-                    return dataPlace and { kind = "place", questID = questID, role = role, place = QuestLineView.PlaceText(dataPlace, lookups) }
+                    if not dataPlace then return nil end
+                    local placeText = QuestLineView.PlaceText(dataPlace, lookups)
+                    local conflict = moved[role]
+                    return { kind = "place", questID = questID, role = role, place = placeText,
+                        pin = QuestLineView.Pin(dataPlace, conflict and conflict.seen, conflict ~= nil, placeText.text) }
                 end
                 if not gap.data then
-                    return { kind = "place", questID = questID, role = role, seen = true, place = QuestLineView.SeenPlaceText(gap.seen, lookups) }
+                    local placeText = QuestLineView.SeenPlaceText(gap.seen, lookups)
+                    return { kind = "place", questID = questID, role = role, seen = true, place = placeText,
+                        pin = QuestLineView.Pin(nil, gap.seen, true, placeText.text) }
                 end
                 local filled = {}   -- the data's place with the position the game showed
                 for key, value in pairs(gap.data) do filled[key] = value end
                 filled.x, filled.y = gap.seen.x, gap.seen.y
-                return { kind = "place", questID = questID, role = role, seen = true, place = QuestLineView.PlaceText(filled, lookups) }
+                local placeText = QuestLineView.PlaceText(filled, lookups)
+                return { kind = "place", questID = questID, role = role, seen = true, place = placeText,
+                    pin = QuestLineView.Pin(filled, gap.seen, true, placeText.text) }
             end
-            body[#body + 1] = placeRow("giver", giver)
+            local giverRow = placeRow("giver", giver)
+            body[#body + 1] = giverRow
+            local enderRow
             if record.ender or not giver or gaps.ender then
-                body[#body + 1] = placeRow("ender", (record.ender or giver) and QuestLines.Place(questID, "ender") or nil)
+                enderRow = placeRow("ender", (record.ender or giver) and QuestLines.Place(questID, "ender") or nil)
+                body[#body + 1] = enderRow
+            elseif giverRow then
+                enderRow = giverRow   -- the data names no ender: the quest is turned in where it starts
+            end
+            if state ~= "done" then
+                local nextRow = (state == "log") and enderRow or giverRow
+                header.pin = nextRow and nextRow.pin or nil
+                header.pinRole = nextRow and nextRow.role or nil
             end
             for _, need in ipairs(record.need or {}) do
                 local itemID, count = need[1], need[2]
@@ -253,8 +334,9 @@ end
 -- overlaps another at any width from MINIMUM_WIDTH up.
 QuestLineView.LAYOUT = {
     minimumWidth = 420, gap = 4, rowGap = 2, indent = 22,
-    quest = { height = 22, toggle = 14, state = 14, label = 30, ready = 40, mark = 16, rewardIcon = 18, rewardSlots = 4, rewardGap = 2 },
-    place = { height = 16, icon = 12 },
+    quest = { height = 22, toggle = 14, check = 16, state = 14, label = 30, ready = 40, map = 16, mark = 16, rewardIcon = 18,
+        rewardSlots = 4, rewardGap = 2 },
+    place = { height = 16, icon = 12, map = 14 },
     item = { height = 34, icon = 22, count = 56, source = 16, line = 16 },
 }
 
@@ -285,14 +367,16 @@ function QuestLineView.RowCells(kind, width)
         local quest = layout.quest
         local middle = (quest.height - quest.toggle) / 2
         local cells = { cell("toggle", 2, middle, quest.toggle, quest.toggle) }
-        local stateLeft = 2 + quest.toggle + gap
+        local checkLeft = 2 + quest.toggle + gap
+        local stateLeft = checkLeft + quest.check + gap
         cells[#cells + 1] = cell("state", stateLeft, middle, quest.state, quest.state)
         local labelLeft = stateLeft + quest.state + gap
         cells[#cells + 1] = cell("label", labelLeft, 0, quest.label, quest.height)
         local rewardsWidth = quest.rewardSlots * quest.rewardIcon + (quest.rewardSlots - 1) * quest.rewardGap
         local rewardsLeft = width - rewardsWidth
         local markLeft = rewardsLeft - gap * 2 - quest.mark
-        local readyLeft = markLeft - gap - quest.ready
+        local mapLeft = markLeft - gap - quest.map
+        local readyLeft = mapLeft - gap - quest.ready
         local nameLeft = labelLeft + quest.label + gap
         cells[#cells + 1] = cell("name", nameLeft, 0, readyLeft - gap - nameLeft, quest.height)
         cells[#cells + 1] = cell("ready", readyLeft, 0, quest.ready, quest.height)
@@ -302,12 +386,16 @@ function QuestLineView.RowCells(kind, width)
                 quest.rewardIcon, quest.rewardIcon)
         end
         cells[#cells + 1] = cell("mark", markLeft, (quest.height - quest.mark) / 2, quest.mark, quest.mark)
+        cells[#cells + 1] = cell("check", checkLeft, (quest.height - quest.check) / 2, quest.check, quest.check)
+        cells[#cells + 1] = cell("map", mapLeft, (quest.height - quest.map) / 2, quest.map, quest.map)
         return cells
     elseif kind == "place" then
         local place = layout.place
         local textLeft = layout.indent + place.icon + gap
+        local mapLeft = width - place.map
         return { cell("icon", layout.indent, (place.height - place.icon) / 2, place.icon, place.icon),
-            cell("text", textLeft, 0, width - textLeft, place.height) }
+            cell("text", textLeft, 0, mapLeft - gap - textLeft, place.height),
+            cell("map", mapLeft, (place.height - place.map) / 2, place.map, place.map) }
     end
     local item = layout.item
     local textLeft = layout.indent + item.icon + gap

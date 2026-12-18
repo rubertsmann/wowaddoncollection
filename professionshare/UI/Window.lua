@@ -3670,6 +3670,8 @@ local function buildMainFrame()
     buildDebugTab()
 
     addon.Events.On("DATA_CHANGED", UI.Refresh)
+    -- quest log changes and ticks set by hand change the done counts of the Quests tab
+    addon.Events.On("QUESTS_CHANGED", function() refreshQuests() end)
     addon.Events.On("TRADESKILL", onTradeSkillWindow)
     addon.Events.On("ITEM_INFO", function(itemID)
         itemInfoArrived = true   -- the Recipes table redraws debounced (its OnUpdate)
