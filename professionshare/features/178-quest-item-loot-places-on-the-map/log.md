@@ -24,3 +24,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: all green; deployed (no TOC change, /reload is enough)
 - Evidence: `luajit tests/run.lua` -> 741 passed, 0 failed; deploy: ProfessionShare-Dev: 108 files, 7 written, 0 removed
 - Next: user runs verify.md in-game checklist 1-4 after /reload
+
+## 2026-12-18 14:32 | NOTE | released in 2.16.0
+- Did: release commit fee0888, tag professionshare/v2.16.0 pushed, zip built, CurseForge upload
+- Result: ProfessionShare-2.16.0.zip (108 files, sha256 3660a967...39a0, reproducible); CurseForge file 10410005
+- Evidence: `luajit tests/run.lua` -> 741 passed, 0 failed
+- Next: user runs verify.md in-game checklist 1-4 (game restart for the TOC version)

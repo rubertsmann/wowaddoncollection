@@ -1,6 +1,6 @@
 # Quest item loot places on the map
 
-Status: verifying | Since version: 2.16.0 (unreleased) | Spec: [spec](spec.md) | Verification: [verify](verify.md)
+Status: verifying | Since version: 2.16.0 | Spec: [spec](spec.md) | Verification: [verify](verify.md)
 
 ## What it does
 Every item a quest line asks for is counted where you loot it, like the rare drops of the Misc "Drops" table, whatever
