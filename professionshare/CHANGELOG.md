@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- Fixed: looting a recipe in a dungeon or raid no longer shows a Lua error when the game hides your target's identity;
+  the drop is still counted, without the creature's name (B023).
+
 ## 2.16.1 (2026-12-18, protocol 3.5, schema 14)
 - Fixed: hovering a looted item (blue items, recipes) no longer shows a Lua error when the game hides the name of the
   creature it dropped from; the "Drops in" line then shows the place without that name (B021).

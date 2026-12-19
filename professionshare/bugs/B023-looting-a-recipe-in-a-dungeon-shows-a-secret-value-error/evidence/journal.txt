@@ -1,0 +1,12 @@
+Live ProfessionShare journal (SavedVariables, debug log), 2.16.1, the user's own client:
+
+2026-12-19 01:25:41 ERROR [discovery.loot] reading the loot window failed :: error=Interface/AddOns/ProfessionShare/Core/Game/Api.lua:1653: attempt to compare a secret string value (execution tainted by 'ProfessionShare') stack=[Interface/AddOns/ProfessionShare/Core/Game/Api.lua]:1653: in function <Interface/AddOns/ProfessionShare/Core/Game/Api.lua:1634> / [Interface/AddOns/ProfessionShare/Core/Game/DiscoveryReaders.lua]:165... (repeated 2 times)
+2026-12-19 01:25:46 ERROR [discovery.loot] reading the loot window failed :: (same error)
+
+In-game feedback item (synced FEEDBACK record) from a guild member on 2.16.1, 2026-12-19 22:02:
+"Hallo <dev>, danke für dein AddOn - bisher gefällt es mir sehr gut, ich hatte lediglich vorhin einen Lua Fehler
+(im Dungeon Versunkene Stadt), ausgelöst durch ein AddOn. Keine Ahnung durch welches, alle AddOns mussten deaktiviert werden."
+
+Second occurrence, the user's own client, 2.16.1, Scholomance (instance 289), after a /reload:
+2026-12-19 23:01:17 ERROR [discovery.loot] reading the loot window failed :: error=Interface/AddOns/ProfessionShare/Core/Game/Api.lua:1653: attempt to compare a secret string value (execution tainted by 'ProfessionShare') stack=[...Api.lua]:1653: in function <...Api.lua:1634> / [...DiscoveryReaders.lua]:165...
+2026-12-19 23:01:23 DEBUG [drops.lootp] a rare or better item I looted was counted :: itemID=13953 place=i289:c1853 quality=3

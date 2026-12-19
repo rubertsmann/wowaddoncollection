@@ -1622,6 +1622,15 @@ function Api.PlayerPlace()
     return mapID, math.floor(x * 1000 + 0.5) / 10, math.floor(y * 1000 + 0.5) / 10
 end
 
+-- inside an instance unit GUIDs and names can be secret: matching, comparing or storing one raises an error
+---@param value any
+---@return boolean
+local function readable(value)
+    if type(value) ~= "string" then return false end
+    local isSecretValue = rawget(_G, "issecretvalue")
+    return not (isSecretValue and isSecretValue(value))
+end
+
 ---@class LootedRecipeItem
 ---@field itemID integer
 ---@field from "c"|"o"|"f" creature, object or fishing
@@ -1641,7 +1650,7 @@ function Api.LootRecipeItems()
         if itemID and Api.ItemClass(itemID) == addon.Offers.RECIPE_CLASS then
             local guid = type(GetLootSourceInfo) == "function" and tryCall("GetLootSourceInfo", GetLootSourceInfo, slot)
             local from, fromID
-            if type(guid) == "string" then
+            if readable(guid) then
                 local unitType, idText = guid:match("^(%a+)%-[^-]+%-[^-]+%-[^-]+%-[^-]+%-(%d+)")
                 if unitType == "Creature" then from = "c" elseif unitType == "GameObject" then from = "o" end
                 fromID = tonumber(idText)
@@ -1650,9 +1659,10 @@ function Api.LootRecipeItems()
             if from and fromID then
                 local name
                 for _, unit in ipairs({ "target", "mouseover" }) do
-                    if from == "c" and UnitGUID and UnitGUID(unit) == guid then
+                    local unitGuid = from == "c" and UnitGUID and UnitGUID(unit)
+                    if readable(unitGuid) and unitGuid == guid then
                         local unitName = UnitName and UnitName(unit)
-                        name = type(unitName) == "string" and unitName or nil
+                        name = readable(unitName) and unitName or nil
                         break
                     end
                 end
@@ -1710,8 +1720,8 @@ function Api.LootSlots()
             quality = quality or addon.ItemSources.QualityFromLink(link)
             local guid = type(GetLootSourceInfo) == "function" and tryCall("GetLootSourceInfo", GetLootSourceInfo, slot)
             local unitType, idText
-            if type(guid) == "string" then unitType, idText = guid:match("^(%a+)%-[^-]+%-[^-]+%-[^-]+%-[^-]+%-(%d+)") end
-            if type(guid) == "string" and not unitType then unitType = guid:match("^(%a+)%-") end
+            if readable(guid) then unitType, idText = guid:match("^(%a+)%-[^-]+%-[^-]+%-[^-]+%-[^-]+%-(%d+)") end
+            if readable(guid) and not unitType then unitType = guid:match("^(%a+)%-") end
             slots[#slots + 1] = { itemID = itemID, quality = quality,
                 npcID = unitType == "Creature" and tonumber(idText) or nil, container = unitType == "Item" }
         end
@@ -1748,10 +1758,10 @@ end
 ---@return string|nil name
 function Api.TalkingNpc()
     local guid = UnitGUID and UnitGUID("npc")
-    if type(guid) ~= "string" then return nil end
+    if not readable(guid) then return nil end
     local npcID = tonumber(guid:match("^Creature%-[^-]+%-[^-]+%-[^-]+%-[^-]+%-(%d+)"))
     local name = UnitName and UnitName("npc")
-    return npcID, type(name) == "string" and name or nil
+    return npcID, readable(name) and name or nil
 end
 
 -- the item id in an item link, or nil
