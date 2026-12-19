@@ -4,7 +4,7 @@
 - Severity: S2
 - Reported: 2026-12-19
 - Found in: 2.16.1 (the same class of error as B021, whose fix covered only the item tooltip)
-- Fixed in: -
+- Fixed in: 2.16.2
 - Links: [log](log.md), related [B021](../B021-looting-blue-items-or-recipes-sometimes-shows-an-error-report/bug.md)
 
 ## Report

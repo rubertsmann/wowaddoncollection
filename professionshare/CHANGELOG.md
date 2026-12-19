@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.16.2 (2026-12-19, protocol 3.5, schema 14)
 - Fixed: looting a recipe in a dungeon or raid no longer shows a Lua error when the game hides your target's identity;
   the drop is still counted, without the creature's name (B023).
 

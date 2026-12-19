@@ -1,3 +1,9 @@
+# ProfessionShare 2.16.2
+
+A fix: looting a recipe in a dungeon or raid could show a Lua error, and some players turned their addons off because
+of it. The recipe drop is now counted without the error; when the game hides who you are targeting, the drop is kept
+without the creature's name. Updating is recommended; it works together with 2.16.0 and 2.16.1.
+
 # ProfessionShare 2.16.1
 
 A fix: hovering an item you just looted (blue items, recipes, quest items such as a Dark Rune) could show a Lua error,
