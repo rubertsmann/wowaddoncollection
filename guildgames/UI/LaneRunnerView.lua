@@ -8,7 +8,8 @@ local addonName, addon = ...
 --     shared scene does not sort its models reliably)
 --   input: A/D or Left/Right switch lanes, W/Up/Space jump, S/Down roll, while a run is open (other keys pass through);
 --     mouse: left/right third switch lanes, the middle jumps (top half) or rolls (bottom half)
---   below: the bet target, the stake, Start / Give up, the best distance and today's gold, the last result
+--   below: the bet target, the stake with the start / give up icon on its line, the best distance and board places
+--   (two lines), the last result
 -- Without an active companion the panel is locked. A run pauses while the panel is hidden (no OnUpdate).
 ---@class LaneRunnerViewModule
 local LaneRunnerView = {}
@@ -18,6 +19,9 @@ local Text, Format = addon.Text, addon.Locale.Format
 local LaneRunner = addon.LaneRunner
 
 local AREA_WIDTH, AREA_HEIGHT = 290, 210
+-- below the play area (pixels under its bottom edge): the stake row low enough that the start icon centred on it
+-- clears the bet button above; the two stats lines and the result under the icon
+local START_SIZE, STAKE_BELOW, STATS_BELOW, RESULT_BELOW = 34, 42, 76, 106
 local STRIPS = 40
 local IDLE_SPEED = 6                  -- meters per second the track scrolls while no run is open
 local MODEL_SIZE = 78                 -- the runner's drawing space in pixels (the model has empty margins)
@@ -676,7 +680,8 @@ local function paintControls()
     if betting then widgets.stake.UpdateWarning() else widgets.stake.warningButton:Hide() end
     widgets.stake.label:SetShown(betting)
     widgets.stake.coinBox.icon:SetShown(betting)
-    widgets.startButton:SetText(running and Text["Give up"] or (state.lastResult and Text["Run again"] or Text["Start"]))
+    widgets.startButton:SetKind(running and "giveup" or "start")
+    widgets.startButton:SetLabel(running and Text["Give up"] or (state.lastResult and Text["Run again"] or Text["Start"]))
 end
 
 -- The panel's state: locked without a companion, else the stats and the start hint.
@@ -753,7 +758,7 @@ local function finish(run)
     LaneRunnerView.Refresh()
 end
 
--- Starts a run (Start button, or a click into the idle play area); during a run the same button gives up. Refused
+-- Starts a run (the start icon, or a click into the idle play area); during a run the same icon gives up. Refused
 -- without a companion.
 ---@return LaneRunnerRun|nil
 function LaneRunnerView.Start()
@@ -900,18 +905,17 @@ local function buildControls(panel)
         paintControls()
     end)
     widgets.targetButton:SetPoint("TOP", panel, "TOP", 0, -AREA_HEIGHT - 8)
-    widgets.stake = addon.GamesTab.CreateStakeRow(panel, 36, -AREA_HEIGHT - 36, function() LaneRunnerView.Start() end, function()
+    widgets.stake = addon.GamesTab.CreateStakeRow(panel, 36, -AREA_HEIGHT - STAKE_BELOW, function() LaneRunnerView.Start() end, function()
         local target = LaneRunner.TARGETS[state.targetIndex] or LaneRunner.TARGETS[1]
         return "dash", target.pct, target.pct
     end)
     widgets.stake.Write(addon.UIHelpers.Settings().lastDashStakeCopper or 1000)
-    widgets.startButton = Widgets.CreateButton(panel, Text["Start"], 180, 26, function() LaneRunnerView.Start() end)
-    widgets.startButton:SetPoint("TOP", panel, "TOP", 0, -AREA_HEIGHT - 62)
-    if Widgets.MakePrimary then Widgets.MakePrimary(widgets.startButton) end
+    widgets.startButton = Widgets.CreateIconButton(panel, "start", START_SIZE, Text["Start"], function() LaneRunnerView.Start() end)
+    widgets.startButton:SetPoint("LEFT", widgets.stake.warningButton, "RIGHT", 8, 0)
     widgets.statsText = Widgets.CreateFontString(panel, "GameFontHighlightSmall", "CENTER")
-    widgets.statsText:SetPoint("TOP", panel, "TOP", 0, -AREA_HEIGHT - 94); widgets.statsText:SetWidth(AREA_WIDTH)
+    widgets.statsText:SetPoint("TOP", panel, "TOP", 0, -AREA_HEIGHT - STATS_BELOW); widgets.statsText:SetWidth(AREA_WIDTH)
     widgets.resultText = Widgets.CreateFontString(panel, "GameFontNormal", "CENTER")
-    widgets.resultText:SetPoint("TOP", panel, "TOP", 0, -AREA_HEIGHT - 110); widgets.resultText:SetWidth(AREA_WIDTH)
+    widgets.resultText:SetPoint("TOP", panel, "TOP", 0, -AREA_HEIGHT - RESULT_BELOW); widgets.resultText:SetWidth(AREA_WIDTH)
     local savedTarget = tonumber(addon.UIHelpers.Settings().dashTarget) or 0
     state.targetIndex = LaneRunner.TARGETS[savedTarget] and savedTarget or 0
 end

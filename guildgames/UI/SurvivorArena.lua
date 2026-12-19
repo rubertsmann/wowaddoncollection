@@ -16,6 +16,8 @@ addon.SurvivorArena = SurvivorArena
 local Text, Format = addon.Text, addon.Locale.Format
 
 local ARENA_WIDTH, ARENA_HEIGHT = 290, 200
+-- the stake row sits low enough that the start icon centred on it clears the arena; the result goes below the icon
+local STAKE_TOP, RESULT_TOP = 218, 250
 local TOWER_SIZE = 30
 local DEFAULT_STAKE = 10000        -- copper (1g)
 local PUFF_COUNT = 24
@@ -222,12 +224,10 @@ local function drawHud(run)
     local share = addon.Utility.Clamp(run.hp / run.maxHp, 0, 1)
     widgets.hpFill:SetWidth(math.max(1, 44 * share))
     widgets.hpFill:SetColorTexture(1 - share, 0.35 + 0.6 * share, 0.25, 1)
-    -- the time and the live payout (grey until 1:00, then gold); the line fills towards the next minute until the cap
+    -- the time (gold once 1:00 pays); the line fills towards the next minute until the cap
     local Survivor = addon.Survivor
-    local pct = Survivor.PercentAt(run.time)
     widgets.timerText:SetText(clock(run.time))
-    widgets.percentText:SetText(addon.Model.PercentText(pct > 0 and pct or Survivor.PAYOUT_FIRST))
-    if pct > 0 then widgets.percentText:SetTextColor(1, 0.82, 0) else widgets.percentText:SetTextColor(0.6, 0.6, 0.6) end
+    if Survivor.PercentAt(run.time) > 0 then widgets.timerText:SetTextColor(1, 0.82, 0) else widgets.timerText:SetTextColor(1, 1, 1) end
     local minute = Survivor.MILESTONE_SECONDS
     local share = run.time >= Survivor.MAXIMUM_SECONDS and 1 or (run.time % minute) / minute
     widgets.progressFill:SetWidth(math.max(1, ARENA_WIDTH * share))
@@ -463,19 +463,15 @@ local function handleEvent(event)
         Animate.Flash("survivorHurt", widgets.hurtFlash, 0.22, 0.3)
         Animate.Pulse(widgets.tower, 0.9, 0.15)
     elseif event.kind == "milestone" then
-        local label = addon.Model.PercentText(event.pct)
         Animate.Ring("survivorMilestone", widgets.effects, widgets.towerAnchor, 30, 300, { 1, 0.85, 0.3 }, 0.8)
         Animate.Burst("survivor", widgets.effects, widgets.towerAnchor, 0, 0, { count = 18, speed = 170, gravity = 200, size = 13 })
-        Animate.FloatText("survivor", widgets.floatText, widgets.towerAnchor, 0, 24, label, { 1, 0.85, 0.3 })
         paintStart("cashout")
         addon.Api.PlaySoundNamed({ "LOOT_WINDOW_COIN_SOUND", "UI_EPICLOOT_TOAST" })
     elseif event.kind == "capped" then   -- 10:00: the highest payout, a bigger celebration
-        local label = addon.Model.PercentText(event.pct)
         Animate.Ring("survivorMilestone", widgets.effects, widgets.towerAnchor, 30, 420, { 1, 0.85, 0.3 }, 1.1)
         Animate.Ring("survivorCapped", widgets.effects, widgets.towerAnchor, 10, 260, { 1, 1, 0.7 }, 0.8)
         Animate.Burst("survivor", widgets.effects, widgets.towerAnchor, 0, 0, { count = 40, speed = 230, gravity = 220, size = 16 })
-        Animate.FloatText("survivor", widgets.floatText, widgets.towerAnchor, 0, 24, label, { 1, 0.85, 0.3 })
-        Animate.Pulse(widgets.percentText, 1.6, 0.6)
+        Animate.Pulse(widgets.timerText, 1.6, 0.6)
         paintStart("cashout")
         addon.Api.PlaySoundNamed({ "UI_EPICLOOT_TOAST", "LOOT_WINDOW_COIN_SOUND" })
     elseif event.kind == "revive" then   -- undying: a gold burst and the tower flashes
@@ -601,8 +597,7 @@ local function showHint()
     widgets.hintText:SetText(Format(Text["{first} at 1:00, +{step}% a minute up to {top} at 10:00. Cash out any time."],
         { first = addon.Model.PercentText(Survivor.PAYOUT_FIRST), step = Survivor.PAYOUT_STEP,
           top = addon.Model.PercentText(Survivor.MAXIMUM_PERCENT) }))
-    widgets.timerText:SetText(clock(0))
-    widgets.percentText:SetText("")
+    widgets.timerText:SetText(clock(0)); widgets.timerText:SetTextColor(1, 1, 1)
 end
 
 -- The bomb button: shown during a run while I own a bomb; greyed out with the reason when it cannot be used.
@@ -804,8 +799,6 @@ local function buildHud(arena)
     widgets.xpFill = line("BOTTOM", 0, { 0.35, 0.6, 1 })
     widgets.timerText = Widgets.CreateFontString(arena, "GameFontNormal", "CENTER")
     widgets.timerText:SetPoint("TOP", arena, "TOP", 0, -5)
-    widgets.percentText = Widgets.CreateFontString(arena, "GameFontHighlightSmall", "LEFT")
-    widgets.percentText:SetPoint("LEFT", widgets.timerText, "RIGHT", 6, 0)
     widgets.levelText = Widgets.CreateFontString(arena, "GameFontHighlightSmall", "LEFT")
     widgets.levelText:SetPoint("BOTTOMLEFT", arena, "BOTTOMLEFT", 4, 5)
     widgets.itemSlots = { active = {}, passive = {}, upgrade = {} }
@@ -992,15 +985,15 @@ function SurvivorArena.Build(panel)
     widgets.cards = {}
     for index = 1, addon.Survivor.OFFER_SIZE do widgets.cards[index] = buildCard(cardLayer, index) end
 
-    -- controls: the stake, the start / give up / cash out icon, the result
-    widgets.stake = addon.GamesTab.CreateStakeRow(panel, 36, -208, function() SurvivorArena.Start() end, function()
+    -- controls: the stake with the start / give up / cash out icon on its line (right of the "!" slot), the result
+    widgets.stake = addon.GamesTab.CreateStakeRow(panel, 36, -STAKE_TOP, function() SurvivorArena.Start() end, function()
         return "survivor", addon.Survivor.PAYOUT_FIRST, addon.Survivor.MAXIMUM_PERCENT
     end)
     widgets.stake.Write(addon.UIHelpers.Settings().lastSurvivorStakeCopper or DEFAULT_STAKE)
     widgets.startButton = Widgets.CreateIconButton(panel, "start", START_SIZE, Text["Start"], function() SurvivorArena.Start() end)
-    widgets.startButton:SetPoint("TOP", panel, "TOP", 0, -234)
+    widgets.startButton:SetPoint("LEFT", widgets.stake.warningButton, "RIGHT", 8, 0)
     widgets.resultText = Widgets.CreateFontString(panel, "GameFontNormal", "CENTER")
-    widgets.resultText:SetPoint("TOP", panel, "TOP", 0, -278); widgets.resultText:SetWidth(290)
+    widgets.resultText:SetPoint("TOP", panel, "TOP", 0, -RESULT_TOP); widgets.resultText:SetWidth(290)
 
     -- the run advances only while the panel is visible
     panel:SetScript("OnUpdate", function(_, elapsedSeconds) SurvivorArena.Update(elapsedSeconds) end)

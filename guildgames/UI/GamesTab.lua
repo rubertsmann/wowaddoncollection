@@ -17,6 +17,9 @@ local COIN_THICKNESS = 7
 local CIRCLE_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local TAILS_EMBLEM = "Interface\\Icons\\INV_Crown_01"
 local HEADS_FALLBACK = "Interface\\Icons\\INV_Misc_Head_Human_01"
+-- the pick icons below the coin (heads left, tails right), the stake row and the result under them
+local FACE_SIZE, FACE_GAP, FACE_TOP = 32, 16, 204
+local STAKE_TOP, RESULT_TOP = 248, 276
 local QUESTION_MARK = "Interface\\Icons\\INV_Misc_QuestionMark"
 local GLOW_TEXTURE = "Interface\\Buttons\\UI-ActionButton-Border"
 local DEFAULT_STAKE = 10000   -- base units (1 AzeCoin)
@@ -121,12 +124,15 @@ local function disc(owner, layer, subLevel)
     return texture
 end
 
--- Puts my portrait on the heads emblem (it may not be loaded at build time, so this runs again before each flip).
+-- Puts my portrait on the heads emblem and the heads pick icon (it may not be loaded at build time, so this runs again
+-- before each flip).
 local function refreshPortrait()
     local emblem = widgets.coinParts and widgets.coinParts.emblem.H
     if not emblem then return end
-    local ok = SetPortraitTexture and pcall(SetPortraitTexture, emblem, "player")
-    if not ok then addon.UIHelpers.SetTextureOr(emblem, HEADS_FALLBACK, QUESTION_MARK) end
+    for _, texture in ipairs({ emblem, widgets.faceButtons and widgets.faceButtons.H.icon }) do
+        local ok = SetPortraitTexture and pcall(SetPortraitTexture, texture, "player")
+        if not ok then addon.UIHelpers.SetTextureOr(texture, HEADS_FALLBACK, QUESTION_MARK) end
+    end
     emblem:SetDesaturated(true)
 end
 
@@ -248,6 +254,13 @@ local function updateTrail(y)
     end
 end
 
+-- The coin flip's click targets (the two pick icons and the coin) take clicks, or not while a coin flies.
+---@param enabled boolean
+local function setFlipControls(enabled)
+    for _, button in pairs(widgets.faceButtons or {}) do button:SetEnabled(enabled) end
+    if widgets.coinButton then widgets.coinButton:SetEnabled(enabled) end
+end
+
 -- Win: a shockwave ring, a burst of gold sparkles, the coin glows and "+1g" floats up.
 -- Loss: a puff of dust falls from the coin, it shakes, and "-1g" sinks in red.
 ---@param result FlipResult
@@ -286,7 +299,7 @@ local function land(result)
     addon.Log.Protected("games.effects", "a landing effect failed", landingEffects, result)   -- never blocks the unlock below
     if result.won and not result.free then addon.Api.PlaySound(addon.Api.CoinSoundKit()) end
     GamesTab.state.flipping = false
-    widgets.flipButton:Enable()
+    setFlipControls(true)
     GamesTab.SetBusy(false)   -- unlocks the game selector and runs the refresh that waited
 end
 
@@ -307,11 +320,11 @@ function GamesTab.IsBusy()
         or addon.RunnerView.state.run ~= nil or addon.LaneRunnerView.state.run ~= nil or false
 end
 
--- The Flip button: decide and store the flip, announce it, then animate the reveal. Nothing happens while a coin flies.
+-- A pick icon or the coin: decide and store the flip, announce it, then animate the reveal. Nothing happens while a coin flies.
 ---@return FlipResult|nil
 function GamesTab.Flip()
     local state = GamesTab.state
-    if state.flipping or not widgets.flipButton then return nil end
+    if state.flipping or not widgets.coinButton then return nil end
     local stake = GamesTab.ReadStake()
     local result, refusal = addon.Games.Flip(addon.Utility.Me(), stake, state.pick, addon.Utility.Now(), addon.Api.Random)
     if not result then
@@ -323,7 +336,7 @@ function GamesTab.Flip()
     addon.Events.Fire("GAMES_CHANGED")                   -- announce (coalesced HELLO)
     state.flipping = true
     GamesTab.SetBusy(true)
-    widgets.flipButton:Disable()
+    setFlipControls(false)
     widgets.resultText:SetText("")
     refreshPortrait()
     addon.Log.Debug("games.flip", "a coin was flipped", { stake = stake, won = result.won })
@@ -465,11 +478,17 @@ local function markSelected(button, selected)
     if type(button.gameIcon) == "table" then button.gameIcon:SetAlpha(selected and 1 or 0.6) end
 end
 
+-- The picked face is bright with a gold ring; the other is dimmed.
 ---@param pick "H"|"T"
 local function selectPick(pick)
     GamesTab.state.pick = pick
-    markSelected(widgets.headsButton, pick == "H")
-    markSelected(widgets.tailsButton, pick == "T")
+    for face, button in pairs(widgets.faceButtons or {}) do
+        local picked = face == pick
+        button.selected = picked
+        button.ring:SetShown(picked)
+        button.icon:SetAlpha(picked and 1 or 0.55)
+        if button.icon.SetDesaturated then button.icon:SetDesaturated(not picked) end
+    end
 end
 
 ---@param scope "day"|"week"
@@ -737,21 +756,50 @@ local function buildCoinPanel(panel)
     widgets.idle = { time = 0 }
     coinHolder:SetScript("OnUpdate", function(_, elapsedSeconds) idleCoin(elapsedSeconds) end)
 
-    widgets.headsButton = Widgets.CreateButton(panel, Text["Heads"], 80, 20, function() selectPick("H") end)
-    widgets.headsButton:SetPoint("TOPRIGHT", panel, "TOP", -4, -206)
-    widgets.tailsButton = Widgets.CreateButton(panel, Text["Tails"], 80, 20, function() selectPick("T") end)
-    widgets.tailsButton:SetPoint("TOPLEFT", panel, "TOP", 4, -206)
+    -- the coin itself flips again on the side picked last (a click target over the resting coin, below the effects)
+    local coinButton = CreateFrame("Button", nil, panel)
+    coinButton:SetSize(COIN_SIZE, COIN_SIZE); coinButton:SetPoint("CENTER", coinHolder, "CENTER", 0, COIN_REST_Y)
+    coinButton:SetFrameLevel((tonumber(coin:GetFrameLevel()) or 1) + 1)
+    coinButton:SetScript("OnClick", function() GamesTab.Flip() end)
+    coinButton:SetScript("OnEnter", function(self)
+        GamesTab.ShowLinesTooltip(self, Text["Flip"], { 1, 0.82, 0 }, { { text = Format(Text["Click: flip again on {side}."],
+            { side = GamesTab.state.pick == "T" and Text["Tails"] or Text["Heads"] }), color = { 1, 1, 1 } } })
+    end)
+    coinButton:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    widgets.coinButton = coinButton
 
-    widgets.coinStake = GamesTab.CreateStakeRow(panel, 36, -238, function() GamesTab.Flip() end, function() return "coin" end)
+    -- the two pick icons: heads (my portrait) and tails (the crown); a click picks that side and flips
+    widgets.faceButtons = {}
+    for face, x in pairs({ H = -(FACE_SIZE / 2 + FACE_GAP / 2), T = FACE_SIZE / 2 + FACE_GAP / 2 }) do
+        local side = face
+        local button = CreateFrame("Button", nil, panel)
+        button:SetSize(FACE_SIZE, FACE_SIZE); button:SetPoint("TOP", panel, "TOP", x, -FACE_TOP)
+        button.ring = button:CreateTexture(nil, "BACKGROUND")
+        button.ring:SetPoint("TOPLEFT", -3, 3); button.ring:SetPoint("BOTTOMRIGHT", 3, -3)
+        button.ring:SetColorTexture(1, 0.82, 0.2, 1); maskCircle(button, button.ring)
+        button.icon = button:CreateTexture(nil, "ARTWORK")
+        button.icon:SetAllPoints(); button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92); maskCircle(button, button.icon)
+        if side == "T" then addon.UIHelpers.SetTextureOr(button.icon, TAILS_EMBLEM, QUESTION_MARK) end
+        button:SetScript("OnClick", function()
+            if GamesTab.state.flipping then return end
+            selectPick(side)
+            GamesTab.Flip()
+        end)
+        button:SetScript("OnEnter", function(self)
+            GamesTab.ShowLinesTooltip(self, side == "H" and Text["Heads"] or Text["Tails"], { 1, 0.82, 0 },
+                { { text = Text["Click: bet on this side and flip."], color = { 1, 1, 1 } } })
+        end)
+        button:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        widgets.faceButtons[side] = button
+    end
+    refreshPortrait()
+
+    widgets.coinStake = GamesTab.CreateStakeRow(panel, 36, -STAKE_TOP, function() GamesTab.Flip() end, function() return "coin" end)
     widgets.coinBox = widgets.coinStake.coinBox
     GamesTab.WriteStake(settings().lastStakeCopper or DEFAULT_STAKE)
 
-    widgets.flipButton = Widgets.CreateButton(panel, Text["Flip"], 180, 28, function() GamesTab.Flip() end)
-    widgets.flipButton:SetPoint("TOP", panel, "TOP", 0, -268)
-    if Widgets.MakePrimary then Widgets.MakePrimary(widgets.flipButton) end
-
     widgets.resultText = Widgets.CreateFontString(panel, "GameFontNormalLarge", "CENTER")
-    widgets.resultText:SetPoint("TOP", panel, "TOP", 0, -308); widgets.resultText:SetWidth(290)
+    widgets.resultText:SetPoint("TOP", panel, "TOP", 0, -RESULT_TOP); widgets.resultText:SetWidth(290)
     selectPick(GamesTab.state.pick)
 end
 

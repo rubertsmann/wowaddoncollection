@@ -3,7 +3,7 @@ local addonName, addon = ...
 -- Slot machine panel of the Games tab. Rules: Core/Minigames/Slots.lua (the spin is decided and STORED before
 -- the reels move). Everything here is presentation:
 --   cabinet with chasing light bulbs (idle: slow chase, spin: fast chase, win: all flash, loss: dim)
---   lever that is pulled on every spin (click the knob to spin, too)
+--   lever that is pulled on every spin (click the knob to spin: the only spin control besides Enter in the stake box)
 --   3 reels drawn as clipped strips (texture crop per frame, no clipping API needed) with cylinder shading, motion blur
 --     while fast, and the per-reel pose of Slots.ReelPose (staggered stops, overshoot and settle, a click per stop)
 --   win: payline overlays cycling through the winning lines, glowing and pulsing winning cells, a "x15" pop,
@@ -22,6 +22,7 @@ local CABINET_WIDTH, CABINET_HEIGHT = 236, 222
 local REELS_TOP = 36             -- reel window below the cabinet's top edge
 local BULB_COUNT = 18
 local SHOWER_COINS = 26
+local KNOB_SIZE = 26             -- the lever's red knob: the spin control
 local DEFAULT_STAKE = 1000       -- copper (10s)
 local BIG_WIN = 15               -- total multiplier from which a coin shower plays
 local LINE_COLORS = { { 1, 0.85, 0.1 }, { 0.3, 1, 0.4 }, { 0.3, 0.7, 1 }, { 1, 0.4, 0.8 }, { 1, 0.55, 0.2 } }
@@ -347,16 +348,16 @@ local function reveal(result)
         end
     end
     state.spinning = false
-    widgets.spinButton:Enable()
+    widgets.leverKnob:Enable()
     widgets.stake.SetEnabled(true)
     addon.GamesTab.SetBusy(false)   -- the reels have stopped: the leaderboard may show the result now
 end
 
--- The Spin button (and the lever): decide and store the spin, announce it, then run the reels.
+-- The lever knob (or Enter in the stake box): decide and store the spin, announce it, then run the reels.
 ---@return SlotResult|nil
 function SlotMachine.Spin()
     local state = SlotMachine.state
-    if state.spinning or not widgets.spinButton then return nil end
+    if state.spinning or not widgets.leverKnob then return nil end
     local stake = widgets.stake.Read()
     local result, refusal = addon.Slots.Spin(addon.Utility.Me(), stake, addon.Utility.Now(), addon.Api.Random)
     if not result then
@@ -368,7 +369,7 @@ function SlotMachine.Spin()
     addon.Events.Fire("GAMES_CHANGED")                    -- announce (coalesced HELLO)
     state.spinning = true
     addon.GamesTab.SetBusy(true)
-    widgets.spinButton:Disable()
+    widgets.leverKnob:Disable()
     widgets.stake.SetEnabled(false)
     hideWinEffects()
     widgets.resultText:SetText("")
@@ -486,11 +487,26 @@ function SlotMachine.Build(panel)
     stick:SetSize(5, 64); stick:SetPoint("BOTTOM", leverBase, "TOP", 0, 0); stick:SetColorTexture(0.75, 0.75, 0.78, 1)
     widgets.leverStick = stick
     local knob = CreateFrame("Button", nil, panel)
-    knob:SetSize(20, 20); knob:SetPoint("CENTER", stick, "TOP", 0, 0)
+    knob:SetSize(KNOB_SIZE, KNOB_SIZE); knob:SetPoint("CENTER", stick, "TOP", 0, 0)
     local knobTexture = knob:CreateTexture(nil, "OVERLAY")
     knobTexture:SetAllPoints(); knobTexture:SetColorTexture(0.85, 0.12, 0.1, 1)
     addon.GamesTab.MaskCircle(knob, knobTexture)
+    -- a gold glow while the mouse is over the knob, so it reads as the spin control
+    local knobGlow = knob:CreateTexture(nil, "ARTWORK")
+    knobGlow:SetSize(KNOB_SIZE * 2, KNOB_SIZE * 2); knobGlow:SetPoint("CENTER")
+    knobGlow:SetTexture(addon.GamesTab.GLOW_TEXTURE); pcall(knobGlow.SetBlendMode, knobGlow, "ADD")
+    knobGlow:SetVertexColor(1, 0.85, 0.3); knobGlow:Hide()
+    widgets.knobGlow = knobGlow
     knob:SetScript("OnClick", function() SlotMachine.Spin() end)
+    knob:SetScript("OnEnter", function(self)
+        knobGlow:Show()
+        addon.GamesTab.ShowLinesTooltip(self, Text["Pull the lever"], { 1, 0.82, 0 },
+            { { text = Text["Click: spin with the stake below."], color = { 1, 1, 1 } } })
+    end)
+    knob:SetScript("OnLeave", function()
+        knobGlow:Hide()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
     widgets.leverKnob = knob
 
     -- coins for the shower (pooled, hidden)
@@ -519,9 +535,6 @@ function SlotMachine.Build(panel)
     widgets.resultText:SetPoint("TOP", panel, "TOP", 0, -236); widgets.resultText:SetWidth(290)
     widgets.stake = addon.GamesTab.CreateStakeRow(panel, 36, -262, function() SlotMachine.Spin() end, function() return "slots" end)
     widgets.stake.Write(addon.UIHelpers.Settings().lastSlotStakeCopper or DEFAULT_STAKE)
-    widgets.spinButton = Widgets.CreateButton(panel, Text["Spin"], 180, 28, function() SlotMachine.Spin() end)
-    widgets.spinButton:SetPoint("TOP", panel, "TOP", 0, -292)
-    if Widgets.MakePrimary then Widgets.MakePrimary(widgets.spinButton) end
 
     renderStops(SlotMachine.state.stops)
 end

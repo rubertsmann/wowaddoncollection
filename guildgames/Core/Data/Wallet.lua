@@ -12,8 +12,8 @@ local addonName, addon = ...
 -- Still bookkeeping only: no real gold is read or moved. Amounts are base units (Games.COIN per AzeCoin); every
 -- movement is whole AzeCoin, and Wallet.NormalizeCoins cuts an older balance with a part-coin rest down once.
 --
--- Daily win limit: each house game (coin, slots, survivor, Survivor Dash) may raise the balance by at most its own
--- DAILY_WIN_CAP per server day (UTC), net: a loss in that game that day makes room again. The record keeps every play's
+-- Daily win limit: Survivor and Survivor Dash may raise the balance by at most their own DAILY_WIN_CAP per server
+-- day (UTC); coin flip and slots have none (high risk, high reward: a win always pays in full), net: a loss in that game that day makes room again. The record keeps every play's
 -- real result; the part of a win above the limit left is booked here as a "cap" ledger entry (spent), so the balance
 -- only rises by what was paid. Playing never stops at the limit: a win just pays nothing more. The day's paid net per
 -- game lives in db.caught.casinoDay (local only).
@@ -26,8 +26,10 @@ Wallet.STARTING_GRANT = 20 * COIN              -- 20 AzeCoin
 Wallet.MAXIMUM_AMOUNT = 2000000000 * COIN      -- same bound as Games.MAXIMUM_TOTAL
 Wallet.MAXIMUM_LEDGER = 60                     -- newest ledger entries kept
 Wallet.CASINO_GAMES = { "coin", "slots", "survivor", "legacySurvivor", "dash" }
--- net AzeCoin each house game may pay per server day
-Wallet.DAILY_WIN_CAP = { coin = 500 * COIN, slots = 500 * COIN, survivor = 500 * COIN, dash = 500 * COIN }
+-- net AzeCoin a house game with a limit may pay per server day (a game not listed has no limit)
+Wallet.DAILY_WIN_CAP = { survivor = 500 * COIN, dash = 500 * COIN }
+-- games that had a daily limit once: their stored day entries are dropped without a repair warning
+Wallet.RETIRED_CAPS = { coin = true, slots = true }
 Wallet.SECONDS_PER_DAY = 86400
 
 ---@class LedgerEntry
@@ -192,10 +194,14 @@ function Wallet.DayOf(now) return math.floor((tonumber(now) or 0) / Wallet.SECON
 ---@field d integer server day (days since 1970, UTC)
 ---@field n table<string, integer> per game: net base units it paid into the pool that day (after its limit)
 
--- The daily win limit of `gameKey` (0 for a game without one).
+-- The daily win limit of `gameKey` (0 for a game without one; Wallet.HasCap tells the two apart).
 ---@param gameKey string
 ---@return integer
 function Wallet.Cap(gameKey) return Wallet.DAILY_WIN_CAP[gameKey] or 0 end
+
+---@param gameKey string
+---@return boolean
+function Wallet.HasCap(gameKey) return Wallet.DAILY_WIN_CAP[gameKey] ~= nil end
 
 -- Today's state, reset when the day changed (a fresh table when none is stored yet).
 ---@param now integer
@@ -226,6 +232,7 @@ end
 ---@param gameKey string
 ---@return integer paid
 function Wallet.BookCasino(myName, net, now, gameKey)
+    if not Wallet.HasCap(gameKey) then return net end
     local day = Wallet.CasinoDay(now)
     local before = day.n[gameKey] or 0
     if net <= 0 then
@@ -278,7 +285,11 @@ function Wallet.SanitizePersisted(caught)
         for gameKey, net in pairs(clean and state.n or {}) do
             local cap = Wallet.DAILY_WIN_CAP[gameKey]
             local value = cap and SafeInteger(net, -Wallet.MAXIMUM_AMOUNT, cap)
-            if value then clean.n[gameKey] = value else dayRepaired = true end
+            if value then
+                clean.n[gameKey] = value
+            elseif not Wallet.RETIRED_CAPS[gameKey] then   -- a game whose limit was lifted is dropped quietly
+                dayRepaired = true
+            end
         end
         -- a day from before the limit per game (one shared number) starts over
         if not clean then dayRepaired = type(state) ~= "table" or type(state.n) ~= "number" end

@@ -6,7 +6,7 @@ local addonName, addon = ...
 --     the companion's model runs on the ground line, monsters from the collection come as models from the right
 --   input: mouse down in the top half jumps (held = higher), held in the bottom half ducks; Space / Up / W jump and
 --     Down / S duck while a run is open (other keys pass through to the game)
---   below: Start, the best distance and today's gold, the result of the last run
+--   below: the start icon between the item toggles, the best distance and board places (two lines), the last result
 -- Without an active companion the panel is locked. A run pauses while the panel is hidden (no OnUpdate).
 ---@class RunnerViewModule
 local RunnerView = {}
@@ -19,7 +19,9 @@ local AREA_HEIGHT = 200
 local GROUND_Y = 30                   -- the ground line above the play area's bottom
 local IDLE_SPEED = 60                 -- background scroll while no run is open
 local MODEL_SIZE = 64                 -- model frames are larger than the boxes: models have empty margins
-local STATS_TOP, STATS_HEIGHT = -248, 90
+local STATS_TOP, STATS_HEIGHT = -250, 90
+local START_SIZE, START_TOP = 38, 208   -- the start icon between the play area (bottom at 202) and the stats box
+local STATS_LINES = 26                  -- the stats' two lines inside the box, above the divider
 local OBSTACLE_MODELS = 6
 local DISC_TEXTURE = "Interface\\AddOns\\" .. addonName .. "\\UI\\Textures\\Disc"
 -- stand-ins while a model is not drawn: the runner, a ground monster, a flying monster
@@ -191,7 +193,7 @@ local function statsText()
     return addon.Model.BoardStatsLine("dash", state.b, addon.Utility.Me(), addon.Utility.Now())
 end
 
--- the item toggles beside the Start button, in this order
+-- the item toggles beside the start icon, in this order
 local RUN_ITEMS = { "dashShield", "headStart" }
 
 -- The item toggles: armed ones are used when the next run starts (an item no longer owned is disarmed).
@@ -255,19 +257,24 @@ local function finish(run)
     addon.Animate.Flash("runnerCrash", widgets.crashFlash, 0.35, 0.35)
     addon.Api.PlaySoundNamed(result.best and { "LOOT_WINDOW_COIN_SOUND" } or { "IG_MAINMENU_OPTION_CHECKBOX_OFF" })
     showResult(result, crashed and crashed.n)
-    widgets.startButton:SetText(Text["Run again"])
+    widgets.startButton:SetKind("start"); widgets.startButton:SetLabel(Text["Run again"])
     addon.Log.Debug("games.runner", "a run ended", { meters = result.meters, best = result.best })
     addon.GamesTab.SetBusy(false)
     addon.Events.Fire("GAMES_CHANGED"); addon.Events.Fire("CAUGHT_CHANGED")
     RunnerView.Refresh()
 end
 
--- Starts a run (Start button, or a click into the idle play area). Refused without a companion or while one is open.
+-- Starts a run (the start icon, or a click into the idle play area; refused without a companion); during a run the icon gives up.
 ---@return RunnerRun|nil
 function RunnerView.Start()
     local state = RunnerView.state
+    if state.run then   -- the icon gives up an open run: it ends where it is, like a crash
+        state.run.finished = true
+        finish(state.run)
+        return nil
+    end
     local companion = addon.AzeCaught.Active()
-    if state.run or not companion or not widgets.area then return nil end
+    if not companion or not widgets.area then return nil end
     local pool = Runner.BuildPool(addon.AzeCaught.State().collection)
     -- the armed items are used now; one that cannot be used (gone meanwhile) is simply left out
     local options = {}
@@ -288,6 +295,7 @@ function RunnerView.Start()
     setKeyboard(true)
     widgets.runnerView.Show(companion)
     widgets.runnerView.Play("run", { restart = true })
+    widgets.startButton:SetKind("giveup"); widgets.startButton:SetLabel(Text["Give up"])
     addon.GamesTab.SetBusy(true)
     addon.Api.PlaySoundNamed({ "IG_MAINMENU_OPTION_CHECKBOX_ON" })
     addon.Log.Debug("games.runner", "a run started", { pool = #pool })
@@ -420,9 +428,8 @@ function RunnerView.Build(panel)
     widgets.floatText = Widgets.CreateFontString(overlay, "GameFontNormalHuge", "CENTER"); widgets.floatText:Hide()
     bindInput(area)
 
-    widgets.startButton = Widgets.CreateButton(panel, Text["Start"], 180, 28, function() RunnerView.Start() end)
-    widgets.startButton:SetPoint("TOP", panel, "TOP", 0, -214)
-    if Widgets.MakePrimary then Widgets.MakePrimary(widgets.startButton) end
+    widgets.startButton = Widgets.CreateIconButton(panel, "start", START_SIZE, Text["Start"], function() RunnerView.Start() end)
+    widgets.startButton:SetPoint("TOP", panel, "TOP", 0, -START_TOP)
     widgets.itemButtons = {}
     for index, itemID in ipairs(RUN_ITEMS) do
         local button = addon.UIHelpers.CreateItemButton(panel, 26, itemID, function(self)
@@ -448,10 +455,10 @@ function RunnerView.Build(panel)
     widgets.statsText = Widgets.CreateFontString(statsBox, "GameFontHighlightSmall", "CENTER")
     widgets.statsText:SetPoint("TOP", statsBox, "TOP", 0, -6); widgets.statsText:SetWidth(Runner.WIDTH - 10)
     local divider = statsBox:CreateTexture(nil, "BORDER")
-    divider:SetHeight(1); divider:SetPoint("TOPLEFT", 6, -22); divider:SetPoint("TOPRIGHT", -6, -22)
+    divider:SetHeight(1); divider:SetPoint("TOPLEFT", 6, -6 - STATS_LINES - 2); divider:SetPoint("TOPRIGHT", -6, -6 - STATS_LINES - 2)
     divider:SetColorTexture(1, 0.82, 0.25, 0.35)
     widgets.resultText = Widgets.CreateFontString(statsBox, "GameFontNormal", "CENTER")
-    widgets.resultText:SetPoint("TOP", statsBox, "TOP", 0, -28); widgets.resultText:SetWidth(Runner.WIDTH - 10)
+    widgets.resultText:SetPoint("TOP", statsBox, "TOP", 0, -6 - STATS_LINES - 8); widgets.resultText:SetWidth(Runner.WIDTH - 10)
 
     panel:SetScript("OnUpdate", function(_, elapsedSeconds) RunnerView.Update(elapsedSeconds) end)
     panel:HookScript("OnShow", function() RunnerView.Refresh() end)

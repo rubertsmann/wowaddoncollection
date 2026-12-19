@@ -87,15 +87,14 @@ function Model.CutToday(now)
 end
 
 -- The house games with a daily win limit, in display order, with their names.
-Model.CAPPED_GAMES = { { key = "coin", name = "Coin flip" }, { key = "slots", name = "Slots" },
-    { key = "survivor", name = "Survivor" }, { key = "dash", name = "Survivor Dash" } }
+Model.CAPPED_GAMES = { { key = "survivor", name = "Survivor" }, { key = "dash", name = "Survivor Dash" } }
 
 -- Why the daily win limit exists and how it works, the same lines under the pool and under a stake warning.
 ---@param lines TooltipLine[]
 local function explainLimit(lines)
     local Text, Format = addon.Text, addon.Locale.Format
-    local cap = Model.MoneyWords(addon.Wallet.Cap("coin"))
-    lines[#lines + 1] = { text = Format(Text["Each house game (coin flip, slots, Survivor, Survivor Dash) can add at most {cap} to your pool per day. This keeps one lucky bet from outweighing everything else you earn."], { cap = cap }), color = GREY, gap = true }
+    local cap = Model.MoneyWords(addon.Wallet.Cap("survivor"))
+    lines[#lines + 1] = { text = Format(Text["Survivor and Survivor Dash can each add at most {cap} to your pool per day. Coin flip and slots have no limit: high risk, high reward."], { cap = cap }), color = GREY, gap = true }
     lines[#lines + 1] = { text = Text["Losses that day make room again. Above the limit you can keep playing, but a win pays nothing more; the leaderboards still show the real result."], color = GREY }
     lines[#lines + 1] = { text = Text["A stake of 0 is free play: nothing is won, lost or stored."], color = GREY }
 end
@@ -140,7 +139,7 @@ end
 ---@field lines TooltipLine[]
 
 -- What a stake would mean before it is played: free play, more than the pool, or a win the daily limit would cut.
--- gameKey "coin"|"slots"|"survivor"|"dash"; pct: the Survivor (or Survivor Dash) target's payout percent (smallest and largest the same, endless:
+-- gameKey "coin"|"slots"|"survivor"|"dash" (coin and slots have no limit, so only free play and the pool); pct: the Survivor (or Survivor Dash) target's payout percent (smallest and largest the same, endless:
 -- pass the first and the top percent). nil when there is nothing to say or the stake is not a valid amount.
 ---@param gameKey string
 ---@param stake integer|nil copper
@@ -160,17 +159,9 @@ function Model.StakeWarning(gameKey, stake, myName, now, smallestPct, largestPct
         return { level = "error", title = Text["More than your pool"], lines = {
             { text = Format(Text["Your pool holds {gold}; a stake cannot be more."], { gold = (balance < 0 and "-" or "") .. Model.MoneyWords(balance) }), color = WHITE } } }
     end
-    local smallest, largest
-    if gameKey == "slots" then
-        local lowest = math.huge
-        for _, symbol in ipairs(addon.Slots.SYMBOLS) do lowest = math.min(lowest, symbol.pays) end
-        smallest, largest = stake * (lowest - 1), stake * (addon.Slots.MAXIMUM_MULTIPLIER - 1)
-    elseif gameKey == "survivor" or gameKey == "dash" then
-        smallest = addon.Survivor.WinNet(stake, smallestPct or 105)
-        largest = addon.Survivor.WinNet(stake, largestPct or smallestPct or 105)
-    else
-        smallest, largest = stake, stake
-    end
+    if not Wallet.HasCap(gameKey) then return nil end
+    local smallest = addon.Survivor.WinNet(stake, smallestPct or 105)
+    local largest = addon.Survivor.WinNet(stake, largestPct or smallestPct or 105)
     local remaining = Wallet.WinRemaining(now, gameKey)
     local left = Model.MoneyWords(remaining)
     local warning
@@ -1237,7 +1228,8 @@ function Model.BoardStatsLine(boardID, best, myName, now)
         end
         return "-"
     end
-    return Format(Text["Best: {meters} m   Today: {day}   Week: {week}"], { meters = best, day = place("day"), week = place("week") })
+    return Format(Text["Best: {meters} m"], { meters = best }) .. "\n"
+        .. Format(Text["Today: {day}   Week: {week}"], { day = place("day"), week = place("week") })
 end
 
 ------------------------------------------------------------------ wallet history

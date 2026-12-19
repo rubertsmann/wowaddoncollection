@@ -1,4 +1,4 @@
--- The daily win limit of each house game (coin, slots, survivor, Survivor Dash), free play, the "run" refusal and the "tower" record
+-- The daily win limit (Survivor and Survivor Dash only; coin flip and slots pay in full), free play, the "run" refusal and the "tower" record
 -- section that holds survivor plays with small percent payouts.
 local NOW = 1794873600   -- 2026-11-17 00:00 UTC
 local DAY = 86400
@@ -32,93 +32,85 @@ local function bagRow(addon)
 end
 
 return {
-    ["daily cap: a win above the limit left pays the rest only; the record keeps the real result"] = function(harness)
+    ["no limit on coin flip and slots: a big win pays in full, no cap entry, no day state"] = function(harness)
         local addon = fresh(harness)
         local Wallet = addon.Wallet
-        harness.equal(Wallet.Cap("coin"), 500 * GOLD)
+        harness.equal(Wallet.HasCap("coin"), false); harness.equal(Wallet.HasCap("slots"), false)
+        harness.equal(Wallet.Cap("survivor"), 500 * GOLD); harness.equal(Wallet.Cap("dash"), 500 * GOLD)
         local before = Wallet.Balance("Me-R")
-        local first = assert(addon.Games.Flip("Me-R", 200 * GOLD, "H", NOW, WIN))
-        harness.equal(first.net, 200 * GOLD); harness.equal(first.paid, 200 * GOLD)
-        harness.equal(Wallet.WinRemaining(NOW, "coin"), 300 * GOLD)
-        local second = assert(addon.Games.Flip("Me-R", 1000 * GOLD, "H", NOW + 1, WIN))
-        harness.equal(second.net, 1000 * GOLD, "the play's real result")
-        harness.equal(second.paid, 300 * GOLD, "only the limit left is paid")
-        harness.equal(Wallet.Balance("Me-R"), before + 500 * GOLD, "the pool rose by exactly the limit")
-        harness.equal(addon.Games.Get("Me-R").total.won, 1200 * GOLD, "the record keeps every win")
+        local flip = assert(addon.Games.Flip("Me-R", 2000 * GOLD, "H", NOW, WIN))
+        harness.equal(flip.paid, 2000 * GOLD, "a coin win above the old limit pays in full")
+        local again = assert(addon.Games.Flip("Me-R", 2000 * GOLD, "H", NOW + 1, WIN))
+        harness.equal(again.paid, 2000 * GOLD, "and again the same day")
+        local random = bagRow(addon)
+        local spin = assert(addon.Slots.Spin("Me-R", 300 * GOLD, NOW + 2, random))
+        harness.truthy(spin.net > 500 * GOLD); harness.equal(spin.paid, spin.net, "slots pay in full")
+        harness.equal(Wallet.Balance("Me-R"), before + 4000 * GOLD + spin.net)
+        for _, entry in ipairs(Wallet.Ledger().entries) do harness.truthy(entry.k ~= "cap", "nothing was cut") end
+        harness.equal(next(Wallet.CasinoDay(NOW + 2).n), nil, "uncapped games keep no day state")
+        harness.equal(addon.Model.StakeWarning("coin", 5000 * GOLD, "Me-R", NOW + 2), nil, "no limit warning for coin")
+        harness.equal(addon.Model.StakeWarning("slots", 300 * GOLD, "Me-R", NOW + 2), nil, "no limit warning for slots")
+    end,
+
+    ["daily cap: a win above the limit left pays the rest only and books a cap entry"] = function(harness)
+        local addon = fresh(harness)
+        local Wallet = addon.Wallet
+        local before = Wallet.Balance("Me-R")
+        harness.equal(Wallet.BookCasino("Me-R", 200 * GOLD, NOW, "survivor"), 200 * GOLD)
+        harness.equal(Wallet.WinRemaining(NOW, "survivor"), 300 * GOLD)
+        harness.equal(Wallet.BookCasino("Me-R", 1000 * GOLD, NOW + 1, "survivor"), 300 * GOLD, "only the limit left is paid")
         local entries = Wallet.Ledger().entries
         local last = entries[#entries]
-        harness.equal(last.k, "cap"); harness.equal(last.a, -700 * GOLD); harness.equal(last.note, "coin")
-        harness.equal(last.b, Wallet.Balance("Me-R"), "the cap entry explains the balance")
-        harness.equal(Wallet.WinRemaining(NOW + 2, "coin"), 0)
-        harness.truthy(addon.Games.Sanitize(addon.Games.Get("Me-R")), "my record still passes peer validation")
+        harness.equal(last.k, "cap"); harness.equal(last.a, -700 * GOLD); harness.equal(last.note, "survivor")
+        harness.equal(Wallet.Balance("Me-R"), before - 700 * GOLD, "the cap entry is spent (the record holds the win)")
+        harness.equal(Wallet.WinRemaining(NOW + 2, "survivor"), 0)
     end,
 
-    ["daily cap: playing goes on at the limit; a win pays nothing more, a loss costs the stake and makes room"] = function(harness)
+    ["daily cap: at the limit a win pays nothing, a loss counts in full and makes room again"] = function(harness)
         local addon = fresh(harness)
         local Wallet = addon.Wallet
-        assert(addon.Games.Flip("Me-R", 500 * GOLD, "H", NOW, WIN))
-        local full = Wallet.Balance("Me-R")
-        local win = assert(addon.Games.Flip("Me-R", 1 * GOLD, "H", NOW + 1, WIN))
-        harness.equal(win.paid, 0, "a 1 AzeCoin win at the limit pays nothing")
-        harness.equal(Wallet.Balance("Me-R"), full)
-        local loss = assert(addon.Games.Flip("Me-R", 50 * GOLD, "H", NOW + 2, LOSE))
-        harness.equal(loss.paid, -50 * GOLD)
-        harness.equal(Wallet.Balance("Me-R"), full - 50 * GOLD)
-        harness.equal(Wallet.WinRemaining(NOW + 3, "coin"), 50 * GOLD, "net: the loss made room again")
-        local back = assert(addon.Games.Flip("Me-R", 80 * GOLD, "H", NOW + 4, WIN))
-        harness.equal(back.paid, 50 * GOLD)
-        harness.equal(Wallet.Balance("Me-R"), full, "never above +500 AzeCoin for the day")
+        Wallet.BookCasino("Me-R", 500 * GOLD, NOW, "survivor")
+        harness.equal(Wallet.BookCasino("Me-R", 1 * GOLD, NOW + 1, "survivor"), 0, "a win at the limit pays nothing")
+        harness.equal(Wallet.BookCasino("Me-R", -50 * GOLD, NOW + 2, "survivor"), -50 * GOLD)
+        harness.equal(Wallet.WinRemaining(NOW + 3, "survivor"), 50 * GOLD, "net: the loss made room again")
+        harness.equal(Wallet.BookCasino("Me-R", 80 * GOLD, NOW + 4, "survivor"), 50 * GOLD)
     end,
 
-    ["daily cap: a loss first raises what may be won back the same day"] = function(harness)
-        local addon = fresh(harness)
-        local start = addon.Wallet.Balance("Me-R")
-        assert(addon.Games.Flip("Me-R", 300 * GOLD, "H", NOW, LOSE))
-        harness.equal(addon.Wallet.WinRemaining(NOW, "coin"), 800 * GOLD)
-        local win = assert(addon.Games.Flip("Me-R", 1000 * GOLD, "H", NOW + 1, WIN))
-        harness.equal(win.paid, 800 * GOLD)
-        harness.equal(addon.Wallet.Balance("Me-R"), start + 500 * GOLD)
-    end,
-
-    ["daily cap: each game has its own limit: a full coin flip limit does not cut slots or survivor"] = function(harness)
+    ["daily cap: each game has its own limit: a full survivor limit does not cut Survivor Dash or coin"] = function(harness)
         local addon = fresh(harness)
         local Wallet = addon.Wallet
-        assert(addon.Games.Flip("Me-R", 500 * GOLD, "H", NOW, WIN))
-        harness.equal(Wallet.WinRemaining(NOW, "coin"), 0)
-        local random, multiplier = bagRow(addon)
-        local spin = assert(addon.Slots.Spin("Me-R", 10 * GOLD, NOW + 1, random))
-        harness.equal(spin.multiplier, multiplier)
-        harness.equal(spin.paid, spin.net, "the slots have their own limit")
-        local run = assert(addon.Survivor.Begin("Me-R", 100 * GOLD, NOW + 2, constant(0.5)))
+        local run = assert(addon.Survivor.Begin("Me-R", 10000 * GOLD, NOW, constant(0.5)))
         run.time = 60   -- 1:00 reached: 105%
         local net, paid = addon.Survivor.Settle(run, NOW + 70)
-        harness.equal(net, 5 * GOLD, "105% of 100 AzeCoin")
-        harness.equal(paid, 5 * GOLD)
-        local day = Wallet.CasinoDay(NOW + 70).n
-        harness.equal(day.coin, 500 * GOLD); harness.equal(day.slots, spin.net); harness.equal(day.survivor, 5 * GOLD)
-        harness.equal(Wallet.WinRemaining(NOW + 70, "slots"), 500 * GOLD - spin.net)
+        harness.equal(net, 500 * GOLD, "105% of 10000 AzeCoin")
+        harness.equal(paid, 500 * GOLD)
+        harness.equal(Wallet.WinRemaining(NOW + 70, "survivor"), 0)
+        harness.equal(Wallet.WinRemaining(NOW + 70, "dash"), 500 * GOLD)
+        harness.equal(assert(addon.Games.Flip("Me-R", 100 * GOLD, "H", NOW + 71, WIN)).paid, 100 * GOLD)
     end,
 
     ["daily cap: a new UTC day starts a new limit; garbage day state is repaired on load"] = function(harness)
         local addon = fresh(harness)
         local Wallet = addon.Wallet
-        assert(addon.Games.Flip("Me-R", 500 * GOLD, "H", NOW + DAY - 1, WIN))
-        harness.equal(Wallet.WinRemaining(NOW + DAY - 1, "coin"), 0)
-        harness.equal(Wallet.WinRemaining(NOW + DAY, "coin"), 500 * GOLD, "00:00 UTC resets the limit")
-        harness.equal(assert(addon.Games.Flip("Me-R", 100 * GOLD, "H", NOW + DAY, WIN)).paid, 100 * GOLD)
+        Wallet.BookCasino("Me-R", 500 * GOLD, NOW + DAY - 1, "survivor")
+        harness.equal(Wallet.WinRemaining(NOW + DAY - 1, "survivor"), 0)
+        harness.equal(Wallet.WinRemaining(NOW + DAY, "survivor"), 500 * GOLD, "00:00 UTC resets the limit")
         -- a run that started before midnight is settled with the new day's limit
-        assert(addon.Games.Flip("Me-R", 400 * GOLD, "H", NOW + DAY + 1, WIN))
+        Wallet.BookCasino("Me-R", 500 * GOLD, NOW + DAY + 1, "survivor")
         local run = assert(addon.Survivor.Begin("Me-R", 100 * GOLD, NOW + 2 * DAY - 30, constant(0.5)))
         run.time = 60   -- 1:00 reached: 105%
         harness.equal(select(2, addon.Survivor.Settle(run, NOW + 2 * DAY + 30)), 5 * GOLD)
-        for _, garbage in ipairs({ "x", { d = "1", n = {} }, { d = 1, n = { coin = 1.5 } }, { d = 1, n = { coin = Wallet.Cap("coin") + 1 } },
+        for _, garbage in ipairs({ "x", { d = "1", n = {} }, { d = 1, n = { survivor = 1.5 } }, { d = 1, n = { survivor = Wallet.Cap("survivor") + 1 } },
             { d = 1, n = { arena = 5 } } }) do
             local caught = { casinoDay = garbage }
             harness.equal(Wallet.SanitizePersisted(caught), true, "repaired")
         end
-        local caught = { casinoDay = { d = 20000, n = { coin = -5, slots = 7 } } }
+        local caught = { casinoDay = { d = 20000, n = { survivor = -5, dash = 7 } } }
         harness.equal(Wallet.SanitizePersisted(caught), false)
-        harness.equal(caught.casinoDay.n.coin, -5); harness.equal(caught.casinoDay.n.slots, 7)
+        harness.equal(caught.casinoDay.n.survivor, -5); harness.equal(caught.casinoDay.n.dash, 7)
+        local lifted = { casinoDay = { d = 20000, n = { coin = 300 * GOLD, slots = -5, survivor = 9 } } }
+        harness.equal(Wallet.SanitizePersisted(lifted), false, "coin and slots from before the limit was lifted go quietly")
+        harness.equal(lifted.casinoDay.n.coin, nil); harness.equal(lifted.casinoDay.n.slots, nil); harness.equal(lifted.casinoDay.n.survivor, 9)
         local old = { casinoDay = { d = 20000, n = -5 } }
         harness.equal(Wallet.SanitizePersisted(old), false, "a day from before the limit per game starts over quietly")
         harness.equal(old.casinoDay, nil)
@@ -127,7 +119,7 @@ return {
     ["daily cap: the cap total lives in ledger.spent, so pruning old entries never changes the balance"] = function(harness)
         local addon = fresh(harness)
         local Wallet = addon.Wallet
-        assert(addon.Games.Flip("Me-R", 600 * GOLD, "H", NOW, WIN))
+        Wallet.BookCasino("Me-R", 600 * GOLD, NOW, "survivor")
         local balance = Wallet.Balance("Me-R")
         for index = 1, Wallet.MAXIMUM_LEDGER + 5 do Wallet.Earn("Me-R", 1, "dev", NOW + index) end
         harness.equal(Wallet.Balance("Me-R"), balance + Wallet.MAXIMUM_LEDGER + 5)
@@ -216,33 +208,31 @@ return {
         harness.equal(seen.total.wins, 1, "the coin results are still there")
     end,
 
-    ["stake warning: free play, more than the pool, a cut win per game, big slot wins, nothing when it fits"] = function(harness)
+    ["stake warning: free play, more than the pool, a cut survivor win, nothing for coin and slots"] = function(harness)
         local addon = fresh(harness)
         local Model = addon.Model
         harness.equal(Model.StakeWarning("coin", 0, "Me-R", NOW).level, "note")
         harness.equal(Model.StakeWarning("coin", nil, "Me-R", NOW), nil, "an unreadable stake: the play refuses it")
-        harness.equal(Model.StakeWarning("coin", 100 * GOLD, "Me-R", NOW), nil, "fits the limit")
-        harness.equal(Model.StakeWarning("coin", 600 * GOLD, "Me-R", NOW).level, "warning", "a coin win above 500 AzeCoin")
-        harness.equal(Model.StakeWarning("slots", 2 * GOLD, "Me-R", NOW).level, "note", "a jackpot (374x) would be cut")
-        harness.equal(Model.StakeWarning("slots", 300 * GOLD, "Me-R", NOW).level, "warning", "even 3x (net 600 AzeCoin) is cut")
+        harness.equal(Model.StakeWarning("coin", 600 * GOLD, "Me-R", NOW), nil, "coin has no limit")
+        harness.equal(Model.StakeWarning("slots", 300 * GOLD, "Me-R", NOW), nil, "slots have no limit")
         harness.equal(Model.StakeWarning("survivor", 5000 * GOLD, "Me-R", NOW, 105, 105), nil, "105% of 5000 AzeCoin nets 250")
         harness.equal(Model.StakeWarning("survivor", 20000 * GOLD, "Me-R", NOW, 105, 130).level, "warning")
         harness.equal(Model.StakeWarning("survivor", 5000 * GOLD, "Me-R", NOW, 105, 130).level, "note", "endless up to 130%")
-        addon.Wallet.Ledger().spent = addon.Wallet.Ledger().earned
-        harness.equal(Model.StakeWarning("coin", 21 * GOLD, "Me-R", NOW).level, "error", "more than the 20 AzeCoin pool")
-        assert(addon.Games.Flip("Me-R", 20 * GOLD, "H", NOW, WIN))
-        addon.Wallet.Ledger().earned = addon.Wallet.Ledger().earned + 1000 * GOLD
-        assert(addon.Games.Flip("Me-R", 500 * GOLD, "H", NOW + 1, WIN))
-        local reached = Model.StakeWarning("coin", 1 * GOLD, "Me-R", NOW + 2)
+        harness.equal(Model.StakeWarning("dash", 20000 * GOLD, "Me-R", NOW, 105, 105).level, "warning")
+        addon.Wallet.BookCasino("Me-R", 520 * GOLD, NOW + 1, "survivor")
+        local reached = Model.StakeWarning("survivor", 1 * GOLD, "Me-R", NOW + 2, 105, 105)
         harness.equal(reached.level, "warning"); harness.equal(reached.title, "Daily win limit reached")
         local title, lines = Model.PoolTooltip("Me-R", NOW + 2)
         local text = table.concat((function() local out = {} for i, line in ipairs(lines) do out[i] = line.text end return out end)(), "\n")
         harness.truthy(title:find("Money pool", 1, true))
-        harness.truthy(text:find("Not paid today", 1, true), "the cut of the second win is listed")
-        harness.truthy(text:find("Coin flip: 500/500", 1, true), text)
-        harness.truthy(text:find("Slots: 0/500", 1, true), "the other games keep their own limit")
+        harness.truthy(text:find("Not paid today", 1, true), "the cut is listed")
+        harness.truthy(text:find("Survivor: 500/500", 1, true), text)
+        harness.truthy(text:find("Survivor Dash: 0/500", 1, true), "the other game keeps its own limit")
+        harness.equal(text:find("Coin flip:", 1, true), nil, "coin flip has no limit line")
         harness.equal(Model.CutToday(NOW + 2), 20 * GOLD)
         harness.equal(Model.CutToday(NOW + DAY), 0, "the next day starts without cuts")
+        addon.Wallet.Ledger().spent = addon.Wallet.Ledger().earned + 10000 * GOLD
+        harness.equal(Model.StakeWarning("coin", 100 * GOLD, "Me-R", NOW).level, "error", "more than the pool")
     end,
 
     ["percent text: 105 -> x1.05, 110 -> x1.1, 200 -> x2; German uses a comma"] = function(harness)

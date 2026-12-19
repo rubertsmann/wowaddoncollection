@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+- Coin flip and slots have no daily win limit any more: a win always pays in full (high risk, high reward).
+  Survivor and Survivor Dash keep their 500 AzeCoin a day.
+- Coin flip: no more Heads, Tails and Flip buttons. Click your portrait or the crown under the coin to bet on that
+  side and flip; click the coin to flip again on the same side.
+- Slots: the Spin button is gone; the lever's knob spins (it glows on hover).
+- Survivor: the run no longer shows the payout percent; the start icon sits on the stake line.
+- Survivor Dash and Companion Dash: a start icon instead of the Start button (it gives up a running run; Companion
+  Dash can now be given up too), and the best distance and board places on two lines so nothing overlaps.
+
 ## 1.15.0 (2026-12-18, protocol 2.5, schema 4, LibGuildSync MINOR 11)
 - Change log in game: a gold "?" in the window's bottom row (left of the resize grip) opens a window with every
   version from 0.1.0 on, newest first, each with its date and a few short player lines. The maintainer's creature

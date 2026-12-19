@@ -213,8 +213,8 @@ return {
                     addon.db.ui.petView.mode = "full"; UI.ShowFull()
                     C_Timer.After, addon.Api.Clock = realAfter, realClock
                 end
-                harness.truthy(addon.GamesTab.widgets.flipButton, "the coin flip was not built (see Log: window.games)")
-                harness.truthy(addon.SlotMachine.widgets.spinButton, "the slot machine was not built (see Log: games.slots)")
+                harness.truthy(addon.GamesTab.widgets.coinButton, "the coin flip was not built (see Log: window.games)")
+                harness.truthy(addon.SlotMachine.widgets.leverKnob, "the slot machine was not built (see Log: games.slots)")
                 addon.GamesTab.ReadStake = function() return 10000 end   -- the stub boxes hold no text
                 local okFlip, flipError = pcall(addon.GamesTab.Flip)
                 harness.truthy(okFlip, "flipping failed: " .. tostring(flipError))

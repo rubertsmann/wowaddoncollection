@@ -21,6 +21,8 @@ local function newWidget(world, kind)
     function methods:SetAlpha(alpha) self.alpha = alpha end
     function methods:GetAlpha() return self.alpha end
     function methods:SetWidth(width) self.width = width end
+    function methods:SetPoint(...) local list = rawget(self, "anchors") or {}; list[#list + 1] = { ... }; self.anchors = list; return self end
+    function methods:ClearAllPoints() self.anchors = {}; return self end
     function methods:SetTexture(path) self.texture = path; return true end
     function methods:GetStringWidth() return 40 end
     function methods:GetFrameLevel() return 1 end
@@ -244,7 +246,7 @@ return {
             end
             harness.equal(#failures, 0, table.concat(failures, "; "))
             Arena.Start()   -- give up
-            -- the button cashes out once 1:00 was reached; the live percent turns gold
+            -- the button cashes out once 1:00 was reached; the timer turns gold, no percent is shown
             local endless = assert(Arena.Start())
             for _ = 1, 1300 do
                 endless.hp, endless.maxHp = 1e9, 1e9   -- unkillable: only the clock matters
@@ -252,7 +254,8 @@ return {
                 if endless.choices then widgets.cards[1].scripts.OnClick() end
             end
             harness.truthy(endless.time >= 60, "a minute passed"); harness.equal(widgets.startButton.kind, "cashout")
-            harness.equal(widgets.percentText.text, addon.Model.PercentText(addon.Survivor.PercentAt(endless.time)))
+            harness.equal(widgets.percentText, nil, "no live payout percent")
+            harness.equal(widgets.startButton.anchors[1][2], widgets.stake.warningButton, "the start icon sits on the stake line")
             local before = addon.Games.Get("Me-R").tower.total.won
             Arena.Start()
             harness.equal(Arena.state.run, nil)
@@ -436,29 +439,35 @@ return {
         end)
     end,
 
-    ["games ui: the tab builds, a flip is stored before the coin moves and the button is locked meanwhile (R1, R3)"] = function(harness)
+    ["games ui: the tab builds, a click on a pick icon stores the flip before the coin moves; clicks are locked meanwhile"] = function(harness)
         withSetup(harness, nil, function(addon, world)
             local GamesTab = addon.GamesTab
             GamesTab.Build(newWidget(world, "Frame"))
             local widgets = GamesTab.widgets
-            harness.truthy(widgets.flipButton and widgets.leaderboardList and widgets.feedList and widgets.coin)
+            harness.truthy(widgets.coinButton and widgets.faceButtons and widgets.leaderboardList and widgets.feedList and widgets.coin)
+            harness.equal(widgets.flipButton, nil, "no Flip button"); harness.equal(widgets.headsButton, nil, "no Heads button")
             harness.equal(widgets.coinBox.text, "1", "one AzeCoin, a single box")
             widgets.coinBox.text = "2"
-            widgets.flipButton.scripts.OnClick()
+            widgets.faceButtons.H.scripts.OnClick()
             local stored = addon.Games.Get("Me-R")
             harness.truthy(stored, "stored at the click, before any animation frame"); harness.equal(stored.total.won, 20000)
-            harness.equal(widgets.flipButton.enabled, false); harness.truthy(GamesTab.state.flipping)
+            harness.equal(GamesTab.state.pick, "H")
+            harness.equal(widgets.coinButton.enabled, false); harness.equal(widgets.faceButtons.T.enabled, false)
+            harness.truthy(GamesTab.state.flipping)
             harness.equal(world.fired[#world.fired], "GAMES_CHANGED")
             harness.equal(addon.db.ui.lastStakeCopper, 20000)
-            -- a second click while the coin flies does nothing
+            -- a second click while the coin flies does nothing (and does not change the pick)
             harness.equal(GamesTab.Flip(), nil)
+            widgets.faceButtons.T.scripts.OnClick()
+            harness.equal(GamesTab.state.pick, "H", "the pick stays while the coin flies")
             harness.equal(addon.Games.Get("Me-R").total.wins + addon.Games.Get("Me-R").total.losses, 1)
             -- the leaderboard waits for the landing
             harness.equal(#widgets.leaderboardList.entries, 0)
             GamesTab.Refresh()
             harness.equal(#widgets.leaderboardList.entries, 0); harness.truthy(GamesTab.state.refreshPending)
             runTweens(addon, addon.CoinFlip.DURATION + 0.2)
-            harness.equal(widgets.flipButton.enabled, true); harness.equal(GamesTab.state.flipping, false)
+            harness.equal(widgets.coinButton.enabled, true); harness.equal(widgets.faceButtons.H.enabled, true)
+            harness.equal(GamesTab.state.flipping, false)
             harness.equal(#widgets.leaderboardList.entries, 1); harness.equal(#widgets.feedList.entries, 1)
             harness.equal(GamesTab.state.face, "H", "landed on heads (random 0.1)")
             local parts = widgets.coinParts
@@ -478,7 +487,7 @@ return {
                 harness.equal(GamesTab.Flip(), nil)
                 harness.truthy(widgets.resultText.text:find("100000", 1, true), "error names the limit: " .. widgets.resultText.text)
             end
-            harness.equal(addon.Animate.IsTweening("coin"), false); harness.equal(widgets.flipButton.enabled, true)
+            harness.equal(addon.Animate.IsTweening("coin"), false); harness.equal(widgets.coinButton.enabled, true)
             harness.equal(addon.Games.Get("Me-R"), nil)
             addon.Store.db.readonly = true
             widgets.coinBox.text = "10"
@@ -531,7 +540,8 @@ return {
             GamesTab.Build(newWidget(world, "Frame"))
             local widgets = GamesTab.widgets
             harness.truthy(widgets.panels.coin.shown and not widgets.panels.slots.shown, "the coin flip is the default game")
-            harness.truthy(addon.SlotMachine.widgets.spinButton, "the slot machine was built")
+            harness.truthy(addon.SlotMachine.widgets.leverKnob, "the slot machine was built")
+            harness.equal(addon.SlotMachine.widgets.spinButton, nil, "no Spin button: the knob spins")
             addon.Games.Flip("Me-R", 10000, "H", NOW, function() return 0.1 end)
             widgets.gameButtons.slots.scripts.OnClick()
             harness.equal(GamesTab.state.game, "slots"); harness.equal(addon.db.ui.gameKey, "slots")
@@ -567,14 +577,14 @@ return {
             widgets.stake.Write(2 * 10000)
             local result = assert(SlotMachine.Spin())
             harness.truthy(addon.Games.Get("Me-R").slots, "stored at the click")
-            harness.equal(widgets.spinButton.enabled, false); harness.truthy(SlotMachine.state.spinning)
+            harness.equal(widgets.leverKnob.enabled, false); harness.truthy(SlotMachine.state.spinning)
             harness.equal(SlotMachine.Spin(), nil, "no second spin while the reels turn")
             harness.equal(addon.Games.Get("Me-R").slots.total.wins + addon.Games.Get("Me-R").slots.total.losses, 1)
             -- halfway: reels are moving (motion blur visible on the first reel)
             for _ = 1, 10 do addon.Animate._onUpdate(nil, 0.05) end
             harness.truthy(widgets.reels[1].blur.alpha > 0, "motion blur while fast")
             runTweens(addon, addon.Slots.SpinDuration() + 0.2)
-            harness.equal(widgets.spinButton.enabled, true); harness.equal(SlotMachine.state.spinning, false)
+            harness.equal(widgets.leverKnob.enabled, true); harness.equal(SlotMachine.state.spinning, false)
             for reel = 1, 3 do
                 for row = 1, 3 do
                     harness.equal(widgets.reels[reel].symbols[row].symbol, result.grid[row][reel], "cell " .. row .. "," .. reel)
@@ -602,7 +612,7 @@ return {
             widgets.stake.coinBox.text = "100001"
             harness.equal(addon.SlotMachine.Spin(), nil)
             harness.truthy(widgets.resultText.text:find("100000", 1, true), widgets.resultText.text)
-            harness.equal(addon.Animate.IsTweening("slotReels"), false); harness.equal(widgets.spinButton.enabled, true)
+            harness.equal(addon.Animate.IsTweening("slotReels"), false); harness.equal(widgets.leverKnob.enabled, true)
             harness.equal(addon.Games.Get("Me-R"), nil)
         end)
     end,
@@ -666,12 +676,18 @@ return {
             local GamesTab = addon.GamesTab
             GamesTab.Build(newWidget(world, "Frame"))
             local widgets = GamesTab.widgets
-            harness.equal(selected[widgets.headsButton], true); harness.equal(selected[widgets.tailsButton], false)
+            harness.equal(widgets.faceButtons.H.selected, true); harness.equal(widgets.faceButtons.T.selected, false)
+            harness.equal(widgets.faceButtons.T.ring.shown, false, "only the picked face has its ring")
             harness.equal(selected[widgets.dayButton], true); harness.equal(selected[widgets.weekButton], false)
             harness.equal(selected[widgets.gameButtons.coin], true)
-            widgets.tailsButton.scripts.OnClick()
-            harness.equal(selected[widgets.headsButton], false); harness.equal(selected[widgets.tailsButton], true)
+            widgets.faceButtons.T.scripts.OnClick()
+            harness.equal(widgets.faceButtons.H.selected, false); harness.equal(widgets.faceButtons.T.selected, true)
             harness.equal(GamesTab.state.pick, "T")
+            harness.truthy(GamesTab.state.flipping, "a pick icon flips right away")
+            runTweens(addon, addon.CoinFlip.DURATION + 0.2)
+            widgets.coinButton.scripts.OnClick()
+            harness.truthy(GamesTab.state.flipping, "the coin flips again on the same pick"); harness.equal(GamesTab.state.pick, "T")
+            runTweens(addon, addon.CoinFlip.DURATION + 0.2)
             widgets.gameButtons.slots.scripts.OnClick()
             harness.equal(selected[widgets.gameButtons.slots], true); harness.equal(selected[widgets.gameButtons.coin], false)
             GamesTab.RevealBoard()   -- stub lists have no rows: nothing to reveal, no error
@@ -693,15 +709,22 @@ return {
                 widgets.balanceHover.scripts.OnEnter(widgets.balanceHover)
                 harness.truthy(shown.title:find("Money pool", 1, true), shown.title)
                 local text = table.concat(shown.lines, "\n")
-                harness.truthy(text:find("Daily win limit", 1, true)); harness.truthy(text:find("Coin flip: 0/500", 1, true), text)
+                harness.truthy(text:find("Daily win limit", 1, true)); harness.truthy(text:find("Survivor: 0/500", 1, true), text)
+                harness.equal(text:find("Coin flip:", 1, true), nil, "coin flip has no limit")
                 harness.truthy(text:find("00:00 UTC", 1, true))
-                -- a 10g stake fits: no warning; then the limit is used up and the same stake warns
+                -- a coin stake never warns about a limit; a survivor stake does once the limit is used up
                 local row = widgets.coinStake
                 row.Write(10 * 10000)
                 harness.equal(row.UpdateWarning(), nil); harness.equal(row.warningButton.shown, false)
+                local survivorRow = GamesTab.CreateStakeRow(newWidget(world, "Frame"), 0, 0, function() end,
+                    function() return "survivor", 105, 105 end)
+                survivorRow.Write(10 * 10000)
+                harness.equal(survivorRow.UpdateWarning(), nil)
                 addon.Wallet.Ledger().earned = 10000 * 10000
-                assert(addon.Games.Flip("Me-R", 500 * 10000, "H", addon.Utility.Now(), function() return 0.1 end))
+                addon.Wallet.BookCasino("Me-R", 500 * 10000, addon.Utility.Now(), "survivor")
                 GamesTab.RefreshBalance()
+                harness.equal(row.warningButton.shown, false, "coin flip has no limit")
+                row = survivorRow
                 harness.equal(row.warningButton.shown, true, "the balance refresh re-checks the stake")
                 harness.equal(row.warningButton.warning.level, "warning")
                 row.warningButton.scripts.OnEnter(row.warningButton)
@@ -826,6 +849,38 @@ return {
             _G.InCombatLockdown = savedLockdown
             View.state.run = nil
             if not ok then error(problem, 0) end
+        end)
+    end,
+
+    ["games ui: both dash games start from an icon that turns into give up; the stats are two lines"] = function(harness)
+        withSetup(harness, nil, function(addon, world)
+            local Lanes, LaneRunner, Runner, RunnerView = addon.LaneRunnerView, addon.LaneRunner, addon.Runner, addon.RunnerView
+            Lanes.Build(newWidget(world, "Frame"))
+            RunnerView.Build(newWidget(world, "Frame"))
+            -- Survivor Dash: the icon sits on the stake line and shows give up while a run is open
+            local lanes = Lanes.widgets
+            harness.equal(lanes.startButton.kind, "start")
+            harness.equal(lanes.startButton.anchors[1][2], lanes.stake.warningButton, "the start icon sits on the stake line")
+            harness.truthy(lanes.statsText.text:find("\n", 1, true), "two stats lines: " .. lanes.statsText.text)
+            harness.truthy(lanes.statsText.text:find("^Best: 0 m\nToday: ") ~= nil, lanes.statsText.text)
+            Lanes.state.run = LaneRunner.New(1)
+            Lanes.Refresh()
+            harness.equal(lanes.startButton.kind, "giveup"); harness.equal(lanes.startButton.tooltip, "Give up")
+            Lanes.Start()
+            harness.equal(Lanes.state.run, nil); harness.equal(lanes.startButton.kind, "start")
+            -- Companion Dash: the same icon between the item toggles; during a run it gives up and books the distance
+            local runner = RunnerView.widgets
+            harness.equal(runner.startButton.kind, "start")
+            harness.equal(runner.itemButtons[1].anchors[1][2], runner.startButton, "an item toggle left of the icon")
+            harness.truthy(runner.statsText.text:find("\n", 1, true), "two stats lines: " .. runner.statsText.text)
+            local run = Runner.New(Runner.BuildPool({}), 7, {})
+            RunnerView.state.run = run
+            runner.startButton:SetKind("giveup")
+            run.distance = 120
+            runner.startButton.scripts.OnClick()
+            harness.equal(RunnerView.state.run, nil, "the icon gave up the run")
+            harness.equal(runner.startButton.kind, "start"); harness.equal(runner.startButton.tooltip, "Run again")
+            harness.equal(Runner.State().n, 1, "the given-up run is booked")
         end)
     end,
 

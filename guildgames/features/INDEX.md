@@ -117,3 +117,4 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 172 | Challenge kill 20 level 1 enemies | verifying | - | - | [172-challenge-kill-20-level-1-enemies](172-challenge-kill-20-level-1-enemies/spec.md) |
 | 174 | Survivor compact level-up cards | done | 1.14.0 | 290fb65 | [174-survivor-compact-level-up-cards](174-survivor-compact-level-up-cards/spec.md) |
 | 179 | Change log window | done | 1.15.0 | f970642 | [179-change-log-window](179-change-log-window/spec.md) |
+| 180 | Games tab cleanups | done | - | - | [180-games-tab-cleanups](180-games-tab-cleanups/spec.md) |

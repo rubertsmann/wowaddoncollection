@@ -128,7 +128,7 @@ ShopView.UseRefusalText = useRefusalText
 ---@param item ItemDefinition
 ---@return string|nil
 local function usedElsewhere(item)
-    if item.kind == "runner" then return Text["Choose it beside the Start button of Companion Dash."] end
+    if item.kind == "runner" then return Text["Choose it beside the start icon of Companion Dash."] end
     if item.kind == "survivor" then return Text["Use it during a Survivor run."] end
     if item.kind == "trap" then return Text["Use it with your target selected."] end
     if item.kind == "battle" then return Text["Use it from the Items menu of a companion duel."] end

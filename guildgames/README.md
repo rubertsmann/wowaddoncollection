@@ -21,16 +21,18 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   **carousel** (one circle, arrows in its bottom corners with a red badge when another companion needs care; the default)
   or **one circle each** (every circle moved on its own and keeps its spot). The view stays open across reloads, and so does the full window: open before a loading screen, /reload or logout, it opens again once the world has loaded. Every few
   minutes an awake companion does something on its own: a roar, a dance, a wave, a swing, whatever its model can do.
-- **Coin flip:** enter a stake in AzeCoin (1 to 100 000), choose Heads or Tails, then **Flip**. A win
-  nets the stake and a loss costs it. The guild board counts your longest win streak.
+- **Coin flip:** enter a stake in AzeCoin (1 to 100 000), then click a face under the coin: your portrait (heads)
+  or the crown (tails) picks that side and flips at once; a click on the coin flips again on the same side. A win
+  nets the stake and a loss costs it, with no daily limit. The guild board counts your longest win streak.
 - **Slot machine:** 3 reels x 3 rows with 5 paylines (the rows and both diagonals). Three equal symbols on a line pay
-  3x to 75x the stake, and lines add up (about 94% return). Press **Spin** or click the lever's knob. Hover the
-  machine to see the paytable. The guild board counts the highest multiplier you hit on one spin.
+  3x to 75x the stake, and lines add up (about 94% return). Click the lever's red knob to spin (Enter in the stake box
+  works too); there is no daily limit on wins. Hover the machine to see the paytable. The guild board counts the highest multiplier you hit on one spin.
 - **Survivor:** a tower in the middle of the arena fights monsters that walk in from the edges. Every run is endless and
   pays by the time survived: nothing before 1:00, then x1.05 at 1:00 rising linearly (+5% a minute, in whole percent
   steps) to x1.5 at 10:00, where the payout stops rising. The run goes on after 10:00 for the guild board. **Cash out**
   (the Give up button once 1:00 is reached) takes the percent reached at any time; if the tower falls, the percent
-  reached is still paid; before 1:00 the stake is lost. The timer shows the live percent (grey until 1:00, then gold).
+  reached is still paid; before 1:00 the stake is lost. The timer turns gold once 1:00 is reached; the run
+  shows no percent, the result shows what was paid. The start icon sits on the stake line.
   The stake and the percent reached are kept in the saved data, so a /reload or logout mid-run pays what was reached.
   Closing the window pauses the run.
   The tower starts with a fire bolt. Every level-up pauses the run and offers up to five abilities (fewer when fewer can
@@ -57,8 +59,8 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   counts the longest time your tower survived (the game has no waves).
 - **Companion Dash:** your companion runs through a scrolling landscape; the monsters you have found or caught come at
   it. Click the top half of the play area to jump (hold for a higher jump), hold the bottom half to duck under flying
-  monsters (Space / Up and Down work too). The speed keeps rising for two minutes; one hit ends the run. No stake and no pay per
-  run: the guild board counts your longest run (today and this week) and shows the recent runs. Needs an active
+  monsters (Space / Up and Down work too). The speed keeps rising for two minutes; one hit ends the run. The start icon below starts a run and
+  gives it up while it runs (the distance reached counts). No stake and no pay per run: the guild board counts your longest run (today and this week) and shows the recent runs. Needs an active
   companion.
 - **Survivor Dash:** your companion runs away from the camera on a three-lane track. A/D (or Left/Right) switch lanes,
   W (Up, Space) jumps over low barriers, S (Down) rolls under high ones (in the air: falls fast, then rolls); clicks in
@@ -68,7 +70,8 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   down, and Hogger chases you for 8 s: a second stumble in that time ends the run. Coins are counted but pay nothing; the
   guild board counts your longest run. Optional bet: pick a target
   (500 m 110%, 1000 m 125%, 2000 m 150%) and a stake; reaching it pays when the run ends, falling short, giving up or a
-  /reload loses the stake (wins count against the daily win limit). Everybody runs the same course on a server day.
+  /reload loses the stake (wins count against the daily win limit). The start / give up icon sits on the stake line;
+  below it your best distance and your places on today's and this week's board, on two lines. Everybody runs the same course on a server day.
   The guild board shows the best distances and the recent runs. Needs an active companion.
 - **AZEcaught:** catch NPCs and raise one as a companion.
   - Every hostile NPC you fight lands in your **collection**. When one is below 35% health, a rope icon shows on its
@@ -122,7 +125,7 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
       fainted one up with 25% / 60%; a greyed icon says why not (none owned, full health, not fainted, a duel runs). The same tab also
       uses the care items and the Heart Medallion on the companion shown.
     - **Games**: **Dash Shield** (3 AzeCoin: the next Companion Dash run survives one hit) and **Head Start** (1: the next run
-      starts at 200 m; those 200 m do not count on the guild board), armed with the two buttons beside the Start button; **Survivor Bomb**
+      starts at 200 m; those 200 m do not count on the guild board), armed with the two buttons beside the start icon; **Survivor Bomb**
       (25: a button during a Survivor run with a stake of at most 250 AzeCoin, clears every monster on the screen, once per
       run). Runs that used an item carry a bag icon on the boards and in the feeds.
     Catches with items pay the normal reward (a trap: that of a best-moment catch). While you own catch items, a small
@@ -302,9 +305,9 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   reminder and verbose settings are shared by the account. After updating from 0.18 or older, the first character you
   log in takes over the data saved so far; your other characters start fresh with 20 AzeCoin (an open arena fight or a
   pending stake stays with the character that made it).
-- **Daily win limit:** each game with a stake (coin flip, slots, Survivor, Survivor Dash) has its own limit: its wins
-  can raise your pool by at most 500 AzeCoin a day (net: a loss in that game makes room again; the day starts at
-  00:00 UTC). Hover the pool amount for the details (won today, what was not paid, what is left, when it starts again and why). A "!" next to the stake warns before you play: orange when a win would be cut or the limit is reached, red when the stake is more than your pool, grey for big wins that would be cut and for free play; hover it for the reason. You can keep
+- **Daily win limit:** Survivor and Survivor Dash each have their own limit: their wins can raise your pool by at
+  most 500 AzeCoin a day (coin flip and slots have none: high risk, high reward) (net: a loss in that game makes room again; the day starts at
+  00:00 UTC). Hover the pool amount for the details (won today, what was not paid, what is left, when it starts again and why). A "!" next to the stake warns before you play: orange when a Survivor or Survivor Dash win would be cut or the limit is reached, red when the stake is more than your pool, grey for big wins that would be cut and for free play; hover it for the reason. You can keep
   playing at the limit, but a win pays nothing more that day; the guild boards still count. A stake of
   0 is free play: nothing is won or lost, but the play counts on the guild board. The coin flip and slots wait while a Survivor run
   with a stake is open.
