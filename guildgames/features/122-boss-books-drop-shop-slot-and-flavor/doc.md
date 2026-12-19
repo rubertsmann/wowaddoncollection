@@ -17,3 +17,6 @@
 
 ## Verified
 See [verify.md](verify.md).
+
+> Changed by 184: the book no longer drops on the first win; the catch gives it, with a reveal in the catch window
+> (features/184-boss-book-reveal-after-the-catch/doc.md).

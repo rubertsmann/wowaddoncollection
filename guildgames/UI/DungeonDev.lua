@@ -13,6 +13,8 @@ local addonName, addon = ...
 --   /ggd dungeon talk [key] [n]  opens the dialogue of boss <n> (default: the next one) anywhere; Fight starts its duel
 --   /ggd dungeon beat [key] [n]  marks bosses 1..<n> (default: the next one) beaten in order without a duel (no coins)
 --   /ggd dungeon catch [key] [n] opens the catch window of boss <n> (default: the first one waiting to be caught)
+--   /ggd dungeon reveal [key] [n]  opens the catch window of boss <n> (default: the first one) as a preview: the rope
+--                              click plays the catch and the book reveal, but nothing is caught or given
 --   /ggd dungeon reset [key] [catch]  forgets the wins and catches of <key> (with "catch": only the catches)
 --   /ggd dungeon moves [key]   every boss of <key> with its boss move: kind, element, power, cooldown, who learns it
 --   /ggd dungeon book [key] [n]  puts the spellbook of boss <n>'s move (default: the first boss) into the bags
@@ -211,6 +213,15 @@ local function catch(arguments)
         tostring(addon.DungeonCatch.Open(key, index))))
 end
 
+local function reveal(arguments)
+    local key, rest = keyAndRest(arguments)
+    local index = tonumber(rest:match("^(%d+)")) or 1
+    if not Dungeons.Bosses(key)[index] then say("dungeon.dev", ("%s: no boss %d"):format(key, index)) return end
+    local move = addon.DuelAbilities.BossMove(Dungeons.Bosses(key)[index].npc)
+    say("dungeon.dev", ("%s: catch preview for %d %s (book: %s): %s"):format(key, index, bossName(key, index),
+        move and move.name or "none", tostring(addon.DungeonCatch.Preview(key, index))))
+end
+
 local function reset(arguments)
     local key, rest = keyAndRest(arguments)
     local what = rest:lower():match("^catch") and "catch" or nil
@@ -255,7 +266,7 @@ local function book(arguments)
     say("dungeon.dev", ("%s: the book of %s: %s"):format(key, move.name, count and ("now " .. count .. " in the bags") or "not given (full or read-only)"))
 end
 
-local DEV_COMMANDS = { state = state, beat = beat, catch = catch, reset = reset, talk = talk, ring = ring, moves = moves, book = book }
+local DEV_COMMANDS = { state = state, beat = beat, catch = catch, reveal = reveal, reset = reset, talk = talk, ring = ring, moves = moves, book = book }
 
 addon.SlashCommands.dungeon = function(arguments)
     addon.Log.Protected("dungeonDev.command", "the dungeon command failed", function()
@@ -265,6 +276,6 @@ addon.SlashCommands.dungeon = function(arguments)
         elseif word == "hover" then hover()
         elseif word == "models" then probeModels((rest or ""):lower())
         elseif DEV_COMMANDS[word] then DEV_COMMANDS[word](rest)
-        else addon.Print("dungeon [hover | models [key] | state [key] | ring [key] | talk [key] [n] | beat [key] [n] | catch [key] [n] | reset [key] [catch] | moves [key] | book [key] [n]]") end
+        else addon.Print("dungeon [hover | models [key] | state [key] | ring [key] | talk [key] [n] | beat [key] [n] | catch [key] [n] | reveal [key] [n] | reset [key] [catch] | moves [key] | book [key] [n]]") end
     end)
 end

@@ -407,6 +407,91 @@ function Animate.Flash(key, texture, peakAlpha, duration)
     end, function() texture:SetAlpha(0); texture:Hide() end)
 end
 
+---@class OrbitOptions
+---@field radius? number pixels from the anchor's centre, default 50
+---@field count? integer sparkles on the circle, default 8 (at most 24)
+---@field color? number[] default gold
+---@field period? number seconds per turn, default 3
+---@field size? number sparkle size, default 14
+---@field motes? integer light motes rising through the circle, default 6 (at most 12)
+---@field ring? { path: string, size: number, color?: number[] } one whole texture (never a sprite sheet) breathing behind the sparkles
+---@field duration? number seconds before it stops by itself, default 600
+
+-- A holy aura around `anchor` until StopOrbit(key): sparkles circle it (twinkling), light motes rise through it and an
+-- optional ring texture breathes (size and glow) behind them. The ring is never rotated: a turned square texture shows
+-- its corners. Fixed pools per key: a new orbit with the same key replaces the old one and
+-- never adds textures.
+---@param key string
+---@param layer table frame the aura is drawn on
+---@param anchor table region the aura circles
+---@param options? OrbitOptions
+function Animate.Orbit(key, layer, anchor, options)
+    options = options or {}
+    local radius, period, size = options.radius or 50, math.max(0.2, options.period or 3), options.size or 14
+    local count = math.max(1, math.min(24, math.floor(options.count or 8)))
+    local moteCount = math.max(0, math.min(12, math.floor(options.motes or 6)))
+    local color = options.color or { 1, 0.85, 0.3 }
+    local sparkles = pool(layer, "orbit:" .. key, count, SPARKLE_TEXTURE)
+    local motes = pool(layer, "orbitMote:" .. key, math.max(1, moteCount), SPARKLE_TEXTURE)
+    for _, texture in ipairs(sparkles) do texturedOrColor(texture, SPARKLE_TEXTURE, color[1], color[2], color[3]); texture:Hide() end
+    for _, texture in ipairs(motes) do texturedOrColor(texture, SPARKLE_TEXTURE, 1, 1, 0.85); texture:Hide() end
+    local ring = options.ring and pool(layer, "orbitRing:" .. key, 1, options.ring.path)[1]
+    if ring then
+        local ringColor = options.ring.color or color
+        texturedOrColor(ring, options.ring.path, ringColor[1], ringColor[2], ringColor[3])
+        ring:ClearAllPoints(); ring:SetPoint("CENTER", anchor, "CENTER", 0, 0)
+    end
+    local function hideAll()
+        for index = 1, count do sparkles[index]:Hide() end
+        for index = 1, moteCount do motes[index]:Hide() end
+        if ring then ring:Hide() end
+    end
+    Animate.Tween("orbit:" .. key, options.duration or 600, function(elapsed)
+        local fadeIn = math.min(1, elapsed / 0.4)
+        local turn = 2 * math.pi * elapsed / period
+        for index = 1, count do
+            local texture = sparkles[index]
+            local angle = turn + 2 * math.pi * (index - 1) / count
+            local wobble = radius + 3 * math.sin(elapsed * 4 + index)
+            texture:ClearAllPoints()
+            texture:SetPoint("CENTER", anchor, "CENTER", math.cos(angle) * wobble, math.sin(angle) * wobble)
+            local twinkle = 0.65 + 0.35 * math.sin(elapsed * 6 + index * 1.7)
+            local sparkleSize = size * (0.8 + 0.3 * twinkle)
+            texture:SetSize(sparkleSize, sparkleSize)
+            pcall(texture.SetRotation, texture, -turn * 2)
+            texture:SetAlpha(fadeIn * twinkle)
+            texture:Show()
+        end
+        for index = 1, moteCount do
+            local texture = motes[index]
+            local phase = (elapsed / 1.8 + (index - 1) / moteCount) % 1
+            local x = math.sin(index * 2.3) * radius * 0.7
+            texture:ClearAllPoints()
+            texture:SetPoint("CENTER", anchor, "CENTER", x + math.sin(elapsed * 2 + index) * 4, -radius * 0.8 + phase * radius * 1.8)
+            local moteSize = size * 0.55 * (1 - phase * 0.5)
+            texture:SetSize(moteSize, moteSize)
+            texture:SetAlpha(fadeIn * math.sin(phase * math.pi) * 0.9)
+            texture:Show()
+        end
+        if ring then
+            local breath = math.sin(elapsed * 2.5)
+            local ringSize = options.ring.size * (0.96 + 0.04 * breath)
+            ring:SetSize(ringSize, ringSize)
+            ring:SetAlpha(fadeIn * (0.55 + 0.25 * breath))
+            ring:Show()
+        end
+    end, hideAll)
+end
+
+-- Ends the aura of `key` (its textures hide). Nothing when it is not running.
+---@param key string
+function Animate.StopOrbit(key) Animate.FinishTween("orbit:" .. key) end
+
+-- Whether the aura of `key` runs.
+---@param key string
+---@return boolean
+function Animate.Orbiting(key) return Animate.IsTweening("orbit:" .. key) end
+
 local SWORD_TEXTURE = "Interface\\Icons\\INV_Sword_04"
 local CLASH_SECONDS, CLASH_HIT = 0.8, 0.3
 

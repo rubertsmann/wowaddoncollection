@@ -116,13 +116,13 @@ function DungeonRun.Team(npc, locale)
 end
 
 -- The end of a duel against dungeon boss `npc`: a win (`winner` "a") marks the boss beaten for this character (the
--- first time only) and drops the book of the boss's move. Returns { first = true when this win beat it for the first
--- time, next = the next boss's place or nil, book = the book item id dropped (nil: none, or the stack is full) }.
+-- first time only); its book comes with the catch (AzeCaught.DungeonCatch). Returns { first = true when this win beat
+-- it for the first time, next = the next boss's place or nil }.
 -- Nothing for a loss, a draw, a boss that is not open or a read-only session.
 ---@param npc DialogNpc
 ---@param winner "a"|"b"|"draw"|nil
 ---@param now integer server time
----@return { first: boolean, next: integer|nil, book: string|nil }
+---@return { first: boolean, next: integer|nil }
 function DungeonRun.Finish(npc, winner, now)
     local result = { first = false }
     local key = type(npc) == "table" and npc.dungeon
@@ -136,10 +136,8 @@ function DungeonRun.Finish(npc, winner, now)
     if type(dungeons[key].beaten) ~= "table" then dungeons[key].beaten = {} end
     dungeons[key].beaten[npc.npc] = math.max(1, math.floor(tonumber(now) or 1))
     result.first, result.next = true, DungeonRun.Next(key)
-    local move = addon.DuelAbilities.BossMove(npc.npc)
-    if move and addon.Items.Give(addon.Items.BookID(move.id), "dungeon") then result.book = addon.Items.BookID(move.id) end
     addon.AzeCaught.Journal("INFORMATION", "dungeon.beaten", "a dungeon boss was beaten for the first time",
-        { key = key, index = index, npc = npc.npc, book = result.book })
+        { key = key, index = index, npc = npc.npc })
     return result
 end
 

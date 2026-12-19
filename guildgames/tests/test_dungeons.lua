@@ -162,7 +162,8 @@ return {
             addon.Store.db.me = "Me-R"
             local opened = {}
             addon.Events = { Fire = function() end }
-            addon.DungeonCatch = { Open = function(key, index) opened[#opened + 1] = key .. " " .. index return true end }
+            addon.DungeonCatch = { Open = function(key, index) opened[#opened + 1] = key .. " " .. index return true end,
+                Preview = function(key, index) opened[#opened + 1] = "preview " .. key .. " " .. index return true end }
             printed = {}
             addon.SlashCommands.dungeon("state")
             harness.truthy(printed[1]:find("no boss beaten yet", 1, true), printed[1])
@@ -179,6 +180,12 @@ return {
             addon.SlashCommands.dungeon("catch 2")
             harness.equal(opened[2], "ragefire 2")
             printed = {}
+            addon.SlashCommands.dungeon("reveal ragefire 2")
+            harness.equal(opened[3], "preview ragefire 2", "a preview of any boss, caught or not")
+            harness.truthy(printed[1]:find("catch preview for 2 Taragaman the Hungerer (book: Taragaman's Cataclysm): true", 1, true), printed[1])
+            addon.SlashCommands.dungeon("reveal ragefire 9")
+            harness.truthy(printed[2]:find("no boss 9", 1, true), printed[2])
+            printed = {}
             addon.SlashCommands.dungeon("reset ragefire")
             harness.truthy(printed[1]:find("reset wins and catches: true", 1, true), printed[1])
             harness.equal(addon.DungeonRun.Progress("ragefire").beaten, 0)
@@ -194,8 +201,8 @@ return {
             harness.truthy(printed[1]:find("ragefire 1 Oggleflint: Oggleflint's Onslaught (flurry, physical, power 40", 1, true), printed[1])
             printed = {}
             addon.SlashCommands.dungeon("book ragefire 2")
-            harness.truthy(printed[1]:find("the book of Taragaman's Cataclysm: now 2 in the bags", 1, true), printed[1])
-            harness.equal(addon.Items.Count("tomeBoss11520"), 2, "one from the first win (beat), one given")
+            harness.truthy(printed[1]:find("the book of Taragaman's Cataclysm: now 1 in the bags", 1, true), printed[1])
+            harness.equal(addon.Items.Count("tomeBoss11520"), 1, "the win (beat) gives none, the catch would")
         end)
         for key in pairs(globals) do rawset(_G, key, saved[key]) end
         assert(ok, failure)

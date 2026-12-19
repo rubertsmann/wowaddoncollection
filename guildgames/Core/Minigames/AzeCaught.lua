@@ -722,6 +722,8 @@ end
 ---@field companion? boolean the catch became the companion
 ---@field uid? string the roster id of the caught companion
 ---@field dungeon? string the dungeon key of a caught dungeon boss
+---@field book? string a caught dungeon boss: the book item id of its boss move, given with the catch
+---@field bookFull? string a caught dungeon boss: its book item id, not given because that stack is full
 
 -- The bookkeeping of a successful catch: counts, the reward for `chance`, and the companion when none is active.
 -- `display` is the look of the creature caught (an NPC id can have several, e.g. male and female); without it the
@@ -888,6 +890,12 @@ function AzeCaught.DungeonCatch(key, index, myName, now)
         dungeon = key }
     recordCatch(boss.npc, chance, myName, now, result, nil, boss.disp)
     addon.DungeonRun.NoteCaught(key, boss.npc, now)
+    -- the boss's book comes with the catch, stored together with it; a full stack keeps the catch
+    local move = addon.DuelAbilities.BossMove(boss.npc)
+    if move then
+        local bookID = addon.Items.BookID(move.id)
+        if addon.Items.Give(bookID, "dungeoncatch") then result.book = bookID else result.bookFull = bookID end
+    end
     local companion = result.uid and AzeCaught.State().roster[result.uid]
     if companion then
         local info = companion.info or {}
@@ -895,7 +903,8 @@ function AzeCaught.DungeonCatch(key, index, myName, now)
         companion.info = AzeCaught.CleanInfo(info)
     end
     AzeCaught.Journal("INFORMATION", "dungeon.catch", "a dungeon boss was caught",
-        { key = key, index = index, npc = boss.npc, uid = result.uid, companion = result.companion })
+        { key = key, index = index, npc = boss.npc, uid = result.uid, companion = result.companion, book = result.book or result.bookFull,
+          bookFull = result.bookFull and true or nil })
     return result
 end
 

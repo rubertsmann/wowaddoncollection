@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Dungeon bosses: the catch now gives the boss's book (no longer the first win). After the catch the book grows out
+  of the rope in a holy aura; click it to take it, with a big "You received" and the book's name. The book is in
+  your bags from the catch on, also if you close the window early.
 - Coin flip and slots have no daily win limit any more: a win always pays in full (high risk, high reward).
   Survivor and Survivor Dash keep their 500 AzeCoin a day.
 - Coin flip: no more Heads, Tails and Flip buttons. Click your portrait or the crown under the coin to bet on that

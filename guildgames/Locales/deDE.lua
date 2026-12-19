@@ -1419,7 +1419,10 @@ addon.Locale.Register("deDE", {
         ["Huge damage, and the target's raised stats and shield are gone."] = "Gewaltiger Schaden, und die erhöhten Werte und der Schild des Ziels sind weg.",
         -- the boss books
         ["Learned from {boss} in {dungeon}."] = "Erlernt von {boss} in {dungeon}.",
-        ["{boss} dropped a book: {book}."] = "{boss} hat ein Buch fallen lassen: {book}.",
+        ["You received"] = "Du hast erhalten",
+        ["You received {book}."] = "Du hast {book} erhalten.",
+        ["{book}: not received, your stack is full."] = "{book}: nicht erhalten, dein Stapel ist voll.",
+        ["Click the book to take it."] = "Klicke auf das Buch, um es zu nehmen.",
         -- the dungeon boss catch
         ["Beaten, not caught yet. Click: catch."] = "Besiegt, noch nicht gefangen. Klick: fangen.",
         ["This boss is already caught."] = "Diesen Boss hast du schon gefangen.",

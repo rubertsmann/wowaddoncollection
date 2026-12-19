@@ -253,8 +253,10 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   character, it never resets); a first win pays the boss coins and its trophy, a loss can be retried at once. The first win also **catches the boss**: a window
   shows it with a glowing rope, a click throws it and the boss joins your companions (closed without a click, the
   ring shows the boss with a rope until you catch it). Every boss has its own legendary **boss move** named after it
-  ("Oggleflint's Onslaught"), learnable by companions of the boss's creature type; the boss fights with it. The first
-  win drops the boss's **book**; on a legendary shop day the second legendary slot sells a boss book. Their tooltips
+  ("Oggleflint's Onslaught"), learnable by companions of the boss's creature type; the boss fights with it. The catch
+  gives the boss's **book**: after the catch animation the book grows out of the rope in a holy aura, a click takes it
+  with a big "You received" (it is in your bags from the catch on, also when you close the window early; a full stack
+  keeps the catch but not the book). On a legendary shop day the second legendary slot sells a boss book. Their tooltips
   say where they came from. Escape, a click outside, combat or leaving the dungeon close it. Drag it anywhere (the
   spot is kept for the account); Ctrl-click hides it until your next visit. It hides in combat and outside dungeons. Raids have no bubble yet.
 - **Dungeon browser:** AZEcaught > collection, the small dungeon button after "Duels" opens a full-screen map of
@@ -362,6 +364,7 @@ send budget for every addon that embeds it, the guild-only gate, record pulls wi
 - Dev only, dungeons: `/ggd dungeon` (where am I, the nearest meeting stone), `state [key]` (bosses beaten in order,
   the next one, catches waiting), `ring [key]` (the boss ring anywhere), `talk [key] [n]` (a boss dialogue anywhere;
   Fight starts its duel), `beat [key] [n]` (bosses 1..n beaten without a duel), `catch [key] [n]` (the catch window),
+  `reveal [key] [n]` (a preview of boss n's catch window and book reveal: nothing is caught or given),
   `reset [key] [catch]` (forget wins and catches, or only the catches), `moves [key]` (each boss's move),
   `book [key] [n]` (a boss move's book into the bags), `models [key]` (which boss models draw);
   `[key]` defaults to the dungeon you are in, else ragefire. `/ggd duel win` wins the running duel at once.

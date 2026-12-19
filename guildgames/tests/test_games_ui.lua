@@ -410,6 +410,29 @@ return {
         end)
     end,
 
+    ["games ui: an orbit circles its anchor from fixed pools until stopped; a new one with the same key replaces it"] = function(harness)
+        withSetup(harness, nil, function(addon, world)
+            local Animate = addon.Animate
+            local layer, anchor = newWidget(world, "Frame"), newWidget(world, "Frame")
+            layer.children = {}
+            function layer:CreateTexture() local texture = newWidget(world, "Texture"); self.children[#self.children + 1] = texture; return texture end
+            Animate.Orbit("aura", layer, anchor, { count = 10, motes = 4, ring = { path = "ring", size = 120 } })
+            harness.equal(Animate.Orbiting("aura"), true)
+            runTweens(addon, 1)
+            harness.equal(Animate.Orbiting("aura"), true, "runs until stopped")
+            local function created() return #layer.children end
+            local textures = created()
+            Animate.Orbit("aura", layer, anchor, { count = 10, motes = 4, ring = { path = "ring", size = 120 } })
+            harness.equal(created(), textures, "the same key reuses its textures")
+            Animate.Orbit("big", layer, anchor, { count = 999, motes = 999 })
+            harness.truthy(created() - textures <= 24 + 12, "the counts are capped")
+            Animate.StopOrbit("aura"); Animate.StopOrbit("big")
+            harness.equal(Animate.Orbiting("aura"), false)
+            for _, child in ipairs(layer.children) do harness.equal(child.shown, false, "every aura texture is hidden") end
+            Animate.StopOrbit("aura")   -- stopping twice does nothing
+        end)
+    end,
+
     ["games ui: shake offsets add up to zero"] = function(harness)
         withSetup(harness, nil, function(addon)
             for _, count in ipairs({ 2, 3, 4, 7 }) do

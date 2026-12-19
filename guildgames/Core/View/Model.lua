@@ -1472,10 +1472,15 @@ Model.DUNGEON_CATCH_WIDTH = 280
 Model.DUNGEON_CATCH_PORTRAIT = 176
 Model.DUNGEON_CATCH_ROPE = 52       -- the rope button
 Model.DUNGEON_CATCH_CLOSE = 18
+Model.DUNGEON_CATCH_BOOK = 64       -- the boss's book after the catch
+Model.DUNGEON_CATCH_AURA = 36       -- the holy aura reaches this far beyond the book
 
 -- The boss catch window: the close button in the top right corner, the boss's name, its round portrait, the rope
--- button below it. Rects are { left, right, top, bottom } from the window's top left corner.
----@return { width: number, height: number, close: table, title: table, portrait: table, rope: table }
+-- button below it. After the catch the portrait's middle shows the boss's book in its aura (`book`, `aura`), with a
+-- hint line below (`hint`, while it waits for the click) or the big "You received" and the book's name
+-- (`receivedTitle`, `receivedName`, after the click) where the rope was. `states` names the rects each state shows.
+-- Rects are { left, right, top, bottom } from the window's top left corner.
+---@return { width: number, height: number, close: table, title: table, portrait: table, rope: table, book: table, aura: table, hint: table, receivedTitle: table, receivedName: table, states: table<string, string[]> }
 function Model.DungeonCatchLayout()
     local width, pad = Model.DUNGEON_CATCH_WIDTH, 12
     local function centred(size, top) return { left = (width - size) / 2, right = (width + size) / 2, top = top, bottom = top + size } end
@@ -1484,7 +1489,18 @@ function Model.DungeonCatchLayout()
     -- the portrait's outline and glow reach 11 px beyond it
     local portrait = centred(Model.DUNGEON_CATCH_PORTRAIT, title.bottom + 18)
     local rope = centred(Model.DUNGEON_CATCH_ROPE, portrait.bottom + 22)
-    return { width = width, height = rope.bottom + 20, close = close, title = title, portrait = portrait, rope = rope }
+    local bookTop = (portrait.top + portrait.bottom - Model.DUNGEON_CATCH_BOOK) / 2
+    local book = centred(Model.DUNGEON_CATCH_BOOK, bookTop)
+    local reach = Model.DUNGEON_CATCH_AURA
+    local aura = { left = book.left - reach, right = book.right + reach, top = book.top - reach, bottom = book.bottom + reach }
+    local receivedTitle = { left = pad, right = width - pad, top = aura.bottom + 10, bottom = aura.bottom + 40 }
+    local receivedName = { left = pad, right = width - pad, top = receivedTitle.bottom + 4, bottom = receivedTitle.bottom + 26 }
+    local hint = { left = pad, right = width - pad, top = receivedTitle.top, bottom = receivedTitle.top + 16 }
+    local height = rope.bottom + 20
+    return { width = width, height = height, close = close, title = title, portrait = portrait, rope = rope,
+        book = book, aura = aura, hint = hint, receivedTitle = receivedTitle, receivedName = receivedName,
+        states = { catch = { "close", "title", "portrait", "rope" }, reveal = { "close", "title", "aura", "hint" },
+            received = { "close", "title", "aura", "receivedTitle", "receivedName" } } }
 end
 
 -- Each boss's state from how many are beaten in order: "beaten" ("catch" while its catch waits: `pending[index]`),

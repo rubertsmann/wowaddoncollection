@@ -26,6 +26,7 @@ local function fakeFrame()
             if was and self.scripts.OnHide then self.scripts.OnHide(self) end
         end end
         if key == "IsShown" then return function(self) return self.shown end end
+        if key == "SetText" then return function(self, text) self.text = text end end
         if key == "SetAlpha" then return function(self, alpha) self.alpha = alpha end end
         if key == "SetScale" then return function(self, scale) self.scale = scale end end
         if key == "Enable" then return function(self) self.enabled = true end end
@@ -47,7 +48,10 @@ local function withWindow(harness, body)
         Portrait = function() return { frame = fakeFrame(), ring = fakeFrame(), view = { frame = fakeFrame() } } end }
     addon.ModelView = { PAW_ICON = "paw", TypeIcon = function() return "type" end, SetFallbackIcon = function() end,
         Show = function(view, creature) view.shown = creature end }
+    local orbits = {}
     addon.Animate = { FadeIn = function(region) region:Show() end, Ring = function() end, Burst = function() end, Pulse = function() end,
+        Flash = function() end, orbits = orbits,
+        Orbit = function(key, layer, anchor) orbits[key] = anchor end, StopOrbit = function(key) orbits[key] = nil end,
         Tween = function(key, duration, onStep, onDone) tweens[key] = { duration = duration, onStep = onStep, onDone = onDone } end,
         FinishTween = function(key)
             local tween = tweens[key]
@@ -171,6 +175,23 @@ return {
         for _, pair in ipairs({ { "close", "title" }, { "close", "portrait" }, { "title", "portrait" }, { "portrait", "ropeGlow" }, { "title", "rope" } }) do
             harness.truthy(apart(rects[pair[1]], rects[pair[2]]), pair[1] .. " and " .. pair[2] .. " apart")
         end
+        -- every state: the rects it shows stay inside and apart; the book sits in the aura's middle
+        for state, names in pairs(layout.states) do
+            for _, name in ipairs(names) do
+                local rect = rects[name] or layout[name]
+                harness.truthy(rect.left >= 0 and rect.top >= 0 and rect.right <= layout.width and rect.bottom <= layout.height, state .. ": " .. name .. " inside")
+            end
+            for first = 1, #names do
+                for second = first + 1, #names do
+                    local a, b = rects[names[first]] or layout[names[first]], rects[names[second]] or layout[names[second]]
+                    harness.truthy(apart(a, b), state .. ": " .. names[first] .. " and " .. names[second] .. " apart")
+                end
+            end
+        end
+        harness.equal(layout.book.left - layout.aura.left, layout.aura.right - layout.book.right)
+        harness.equal(layout.book.top - layout.aura.top, layout.aura.bottom - layout.book.bottom)
+        -- the aura's sparkles (radius 52, 16 px) stay inside the aura rect
+        harness.truthy(52 + 8 <= (layout.aura.right - layout.aura.left) / 2, "the sparkles stay inside the aura")
     end,
 
     ["dungeon catch window: waits for the duel view, a click catches once with the animation, closing keeps it pending"] = function(harness)
@@ -194,28 +215,47 @@ return {
             harness.equal(addon.DungeonRun.PendingCatch("ragefire", 1), true, "closing keeps the catch")
             harness.equal(Window.Open("ragefire", 1), true)
 
-            -- the click: stored at once, then the rope flies, the boss shrinks, the celebration, the window closes
+            -- the click: stored at once with the book, then the rope flies, the boss shrinks, the celebration, the book
             harness.equal(Window.Throw(), true)
             harness.equal(addon.DungeonRun.PendingCatch("ragefire", 1), false, "stored before the animation")
+            harness.equal(addon.Items.Count("tomeBoss11517"), 1, "the book is in the bags before the animation")
             harness.truthy(tweens["dungeonCatch.fly"], "the rope flies")
             harness.equal(Window.Throw(), false, "a second click while it plays does nothing")
             harness.equal(Window.Shown(), "ragefire", "open while it plays")
+            harness.equal(Window.Stage(), "playing")
             runTweens()
-            harness.equal(Window.Shown(), nil, "closes by itself")
+            harness.equal(Window.Shown(), "ragefire", "the book waits for its click")
+            harness.equal(Window.Stage(), "reveal")
+            harness.truthy(addon.Animate.orbits["dungeonCatch:aura"], "the holy aura circles the book")
+            harness.equal(Window.Throw(), false, "no second catch from the reveal")
             harness.truthy(printed[1]:find("Oggleflint", 1, true), "a chat line names the boss")
+            local beforeReceive = #printed
+            Window.Receive()
+            harness.equal(Window.Stage(), "received")
+            harness.equal(addon.Animate.orbits["dungeonCatch:aura"], nil, "the aura stops")
+            harness.truthy(printed[beforeReceive + 1]:find("^You received .*Oggleflint's Onslaught.*%.$"), printed[beforeReceive + 1])
+            runTweens()
+            harness.equal(Window.Shown(), nil, "closes by itself after the big text")
+            harness.equal(#printed, beforeReceive + 1, "the chat line once")
+            harness.equal(addon.Items.Count("tomeBoss11517"), 1, "one book")
             harness.equal(addon.AzeCaught.State().collection[11517].caught, 1)
             local sawCaught = false
             for _, name in ipairs(fired) do if name == "CAUGHT_CHANGED" then sawCaught = true end end
             harness.truthy(sawCaught, "the panels hear of the catch")
 
-            -- the next boss: Escape during the animation still leaves it caught, once
+            -- the next boss: Escape during the animation still leaves it caught, once, with its book and chat line
             harness.equal(Window.Open("ragefire", 2), true)
             Window.Throw()
             local window = frames[2]
+            local beforeEscape = #printed
             window:Hide()
             harness.equal(Window.Shown(), nil)
             harness.equal(addon.DungeonRun.PendingCatch("ragefire", 2), false)
             harness.equal(next(tweens), nil, "no animation left running")
+            harness.equal(next(addon.Animate.orbits), nil, "no aura left running")
+            harness.equal(addon.Items.Count("tomeBoss11520"), 1)
+            harness.truthy(printed[#printed]:find("^You received "), "the chat line also when closed early")
+            harness.truthy(#printed > beforeEscape)
 
             -- refusals: a caught boss does not open; combat closes before the click; no window in combat
             local before = #printed
@@ -231,18 +271,82 @@ return {
         end)
     end,
 
-    ["boss books: the first win drops the boss's book once; a full stack drops none; the flavor names boss and dungeon"] = function(harness)
+    ["dungeon catch window: the book reveal: closed during the reveal, a full stack, a boss without a book, the preview"] = function(harness)
+        withWindow(harness, function(addon, client, printed, frames, runTweens, fired, tweens)
+            local Window, Items = addon.DungeonCatch, addon.Items
+            win(addon, "ragefire", 1); win(addon, "ragefire", 2); win(addon, "ragefire", 3)
+            -- the close button during the reveal: the book stays, the chat line prints once, the aura stops
+            Window.Open("ragefire", 1); Window.Throw(); runTweens()
+            harness.equal(Window.Stage(), "reveal")
+            local before = #printed
+            Window.Close("button")
+            harness.equal(Window.Shown(), nil)
+            harness.equal(#printed, before + 1); harness.truthy(printed[#printed]:find("^You received "))
+            harness.equal(next(addon.Animate.orbits), nil); harness.equal(next(tweens), nil)
+            harness.equal(Items.Count("tomeBoss11517"), 1)
+            harness.equal(Window.Stage(), nil)
+
+            -- a full stack: the catch still happens, no reveal, an honest chat line
+            Items.Inventory()["tomeBoss11520"] = Items.MAXIMUM_STACK
+            Window.Open("ragefire", 2)
+            harness.equal(Window.Throw(), true)
+            harness.truthy(printed[#printed]:find("not received, your stack is full", 1, true), printed[#printed])
+            runTweens()
+            harness.equal(Window.Shown(), nil, "closes after the celebration")
+            harness.equal(Items.Count("tomeBoss11520"), Items.MAXIMUM_STACK)
+            harness.equal(addon.DungeonRun.PendingCatch("ragefire", 2), false, "caught anyway")
+
+            -- combat during the reveal closes the window; the book is kept
+            Window.Open("ragefire", 3); Window.Throw(); runTweens()
+            harness.equal(Window.Stage(), "reveal")
+            local window
+            for _, frame in ipairs(frames) do if frame.scripts.OnEvent then window = frame end end
+            window.scripts.OnEvent(window, "PLAYER_REGEN_DISABLED")
+            harness.equal(Window.Shown(), nil, "a fight closes the reveal")
+            harness.equal(Items.Count(addon.Items.BookID(addon.DuelAbilities.BossMove(addon.Dungeons.Bosses("ragefire")[3].npc).id)), 1)
+
+            -- the preview: any boss, nothing caught, nothing given, the whole reveal plays
+            local fourth = addon.Dungeons.Bosses("ragefire")[4]
+            local bookID = Items.BookID(addon.DuelAbilities.BossMove(fourth.npc).id)
+            harness.equal(Window.Preview("ragefire", 4), true)
+            harness.equal(Window.Throw(), true)
+            runTweens()
+            harness.equal(Window.Stage(), "reveal")
+            Window.Receive()
+            harness.truthy(printed[#printed]:find("(preview)", 1, true), printed[#printed])
+            Window.Receive()   -- a second click closes at once
+            harness.equal(Window.Shown(), nil)
+            harness.equal(Items.Count(bookID), 0, "the preview gives nothing")
+            harness.equal(addon.AzeCaught.State().collection[fourth.npc], nil, "the preview catches nothing")
+            harness.equal(addon.DungeonRun.Progress("ragefire").beaten, 3)
+
+            -- a boss without a boss move: no reveal, the window closes after the celebration
+            local bossMove = addon.DuelAbilities.BossMove
+            addon.DuelAbilities.BossMove = function() return nil end
+            Window.Preview("ragefire", 4); Window.Throw(); runTweens()
+            addon.DuelAbilities.BossMove = bossMove
+            harness.equal(Window.Shown(), nil); harness.equal(Window.Stage(), nil)
+        end)
+    end,
+
+    ["boss books: the catch gives the boss's book once, the win none; a full stack still catches; the flavor names boss and dungeon"] = function(harness)
         local addon = fresh(harness)
-        local Items, DuelAbilities = addon.Items, addon.DuelAbilities
+        local Items, DuelAbilities, AzeCaught = addon.Items, addon.DuelAbilities, addon.AzeCaught
         local result = win(addon, "ragefire", 1)
-        harness.equal(result.book, "tomeBoss11517")
+        harness.equal(result.book, nil, "the win gives no book")
+        harness.equal(Items.Count("tomeBoss11517"), 0)
+        local caught = AzeCaught.DungeonCatch("ragefire", 1, ME, NOW)
+        harness.equal(caught.book, "tomeBoss11517"); harness.equal(caught.bookFull, nil)
         harness.equal(Items.Count("tomeBoss11517"), 1)
-        harness.equal(win(addon, "ragefire", 1).book, nil, "a second win drops nothing")
-        harness.equal(Items.Count("tomeBoss11517"), 1)
+        harness.equal(AzeCaught.DungeonCatch("ragefire", 1, ME, NOW), nil, "a second catch is refused")
+        harness.equal(Items.Count("tomeBoss11517"), 1, "one book only")
         Items.Inventory()["tomeBoss11520"] = Items.MAXIMUM_STACK
-        local full = win(addon, "ragefire", 2)
-        harness.equal(full.first, true); harness.equal(full.book, nil, "a full stack: no book, the win still counts")
-        local journal = addon.AzeCaught.JournalLines(20, "dungeon.beaten")
+        harness.equal(win(addon, "ragefire", 2).first, true)
+        local full = AzeCaught.DungeonCatch("ragefire", 2, ME, NOW)
+        harness.truthy(full and full.caught, "a full stack: the catch still happens")
+        harness.equal(full.book, nil); harness.equal(full.bookFull, "tomeBoss11520")
+        harness.equal(Items.Count("tomeBoss11520"), Items.MAXIMUM_STACK)
+        local journal = AzeCaught.JournalLines(20, "dungeon.beaten")
         harness.truthy(#journal >= 2)
 
         local move = DuelAbilities.BossMove(11517)

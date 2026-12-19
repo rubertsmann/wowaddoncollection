@@ -27,3 +27,6 @@ ring and a rope badge ("Beaten, not caught yet. Click: catch."); its click opens
 ## Limits
 - English and German texts; boss names from the shipped data.
 - Verified offline; in game: see [verify.md](verify.md).
+
+> Extended by 184: after the celebration the window shows the boss's book in a holy aura until it is clicked
+> (features/184-boss-book-reveal-after-the-catch/doc.md).

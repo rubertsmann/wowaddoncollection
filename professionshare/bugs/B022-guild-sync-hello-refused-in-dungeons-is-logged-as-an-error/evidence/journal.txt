@@ -1,0 +1,9 @@
+prod 2.16.0:
+2026-12-18 18:25:56 DEBUG [drops.lootp] a rare or better item I looted was counted :: itemID=20520 place=i289:c10502 quality=2
+2026-12-18 18:27:36 ERROR [communication.send] the client refused an addon message :: channel=GUILD messageType=HELLO reason=AddOnMessageLockdown (repeated 6 times)
+dev 2.16.0-dev:
+2026-12-18 18:39:10 INFORMATION [communication.start] sync started :: rosterSize=87 version=2.16.0-dev
+2026-12-18 18:39:44 ERROR [communication.send] the client refused an addon message :: channel=GUILD messageType=HELLO reason=AddOnMessageLockdown (repeated 2 times)
+2026-12-18 18:42:47 DEBUG [drops.lootp] a rare or better item I looted was counted :: itemID=14640 place=i289 quality=3
+2026-12-18 18:54:09 ERROR [communication.send] the client refused an addon message :: channel=GUILD messageType=HELLO reason=AddOnMessageLockdown (repeated 2 times)
+older (1.4.1): 2026-11-24 21:30:19 ERROR [communication.send] the client refused an addon message :: channel=GUILD messageType=WANT reason=AddOnMessageLockdown
