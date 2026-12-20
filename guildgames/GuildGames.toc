@@ -29,6 +29,7 @@ Core\Data\Games.lua
 Core\Minigames\CoinFlip.lua
 Core\Minigames\Slots.lua
 Core\Minigames\Survivor.lua
+Core\Minigames\SurvivorBetting.lua
 Core\Minigames\Runner.lua
 Core\Minigames\LaneRunner.lua
 Core\Data\Wallet.lua

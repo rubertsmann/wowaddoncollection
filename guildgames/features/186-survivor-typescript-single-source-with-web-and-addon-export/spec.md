@@ -132,29 +132,29 @@ Phase 0, safety
   `git status` clean, `luajit tests/run.lua` green at the tag (line into verify.md "Baseline").
 
 Phase 1, toolchain + golden truth (nothing ported yet)
-- [ ] T2 (M): spike `survivor/` project: TSTL 5.1 build of a tiny module that uses `$vararg`, arrays, classes, maps,
+- [x] T2 (M): spike `survivor/` project: TSTL 5.1 build of a tiny module that uses `$vararg`, arrays, classes, maps,
   `%` on negatives, optional fields. Load it in luajit with a fake addon table. Settle: inline vs shared lualib, local
   and upvalue counts, the `pairs` order rule. Verify: `node scripts/build.mjs --spike` + `luajit` load ok; findings
   logged as DECISION.
-- [ ] T3 (M): `tools/survivor_golden.lua` records today's Lua: 3 bot builds x 8 seeds x 600 s, a snapshot every
+- [x] T3 (M): `tools/survivor_golden.lua` records today's Lua: 3 bot builds x 8 seeds x 600 s, a snapshot every
   second plus event counts per kind, into `tests/fixtures/survivor_golden.lua`. Verify: re-recording gives the same file
   twice.
-- [ ] T4 (S): `tests/test_survivor_golden.lua` replays the fixtures against `addon.Survivor` (passes on today's Lua).
+- [x] T4 (S): `tests/test_survivor_golden.lua` replays the fixtures against `addon.Survivor` (passes on today's Lua).
 
 Phase 2, port the rules 1:1 (behaviour frozen)
-- [ ] T5 (M): data tables: constants, ITEMS, ENEMIES, ELEMENTS, ranged specs, as typed `const` data.
-- [ ] T6 (M): stats: might/haste/area, WeaponStats, DefenseStats, MaxHealth, HealthFactor, Difficulty, Frenzy,
+- [x] T5 (M): data tables: constants, ITEMS, ENEMIES, ELEMENTS, ranged specs, as typed `const` data.
+- [x] T6 (M): stats: might/haste/area, WeaponStats, DefenseStats, MaxHealth, HealthFactor, Difficulty, Frenzy,
   PercentAt, WinNet.
-- [ ] T7 (M): offer/choose/element menus, heal fallback, Unlocked, GroupCounts.
-- [ ] T8 (L): step: spawn, nearest, fire/fireRanged/launch, steer, moveProjectiles, moveEnemies, combat helpers,
+- [x] T7 (M): offer/choose/element menus, heal fallback, Unlocked, GroupCounts.
+- [x] T8 (L): step: spawn, nearest, fire/fireRanged/launch, steer, moveProjectiles, moveEnemies, combat helpers,
   Advance, TakeEvents, Bomb.
-- [ ] T9 (M): `lua-entry.ts` API shim. Betting functions move unchanged to the hand-written
+- [x] T9 (M): `lua-entry.ts` API shim. Betting functions move unchanged to the hand-written
   `Core/Minigames/SurvivorBetting.lua` (both TOCs, right after Survivor.lua). Swap `Core/Minigames/Survivor.lua` for the
   generated file. Verify: `luajit tests/run.lua` all green, `test_survivor_golden` exact, `tools/survivor_sim.lua` same
   output as at the tag.
-- [ ] T10 (S): `tests/test_survivor_generated.lua` (checksum header vs `survivor/src`, the same FNV-1a in Lua and in
+- [x] T10 (S): `tests/test_survivor_generated.lua` (checksum header vs `survivor/src`, the same FNV-1a in Lua and in
   build.mjs). The comment audit ignores GENERATED files or the build strips comments; decide which, then log it.
-- [ ] T11 (S): R10 measurement: sim run time and `collectgarbage("count")` growth, tag vs branch, into log.md.
+- [x] T11 (S): R10 measurement: sim run time and `collectgarbage("count")` growth, tag vs branch, into log.md.
 
 Phase 3, view logic out of the arena
 - [ ] T12 (L): `view/cards.ts`, `hud.ts`, `layout.ts` (CardLayout, ElementLayout, CardTooltip lines, ElementTileTooltip
@@ -212,10 +212,10 @@ Phase 5, workflow and skills
 - [x] Trust model: n/a, no peer data enters the rules; web is offline and standalone.
 - [x] Localization: rules/view emit text keys only; WoW resolves via Locales; web uses an English table extracted
   from the same keys.
-- [ ] Load order: both TOCs gain `Core/Minigames/SurvivorBetting.lua` after `Survivor.lua` and
+- [x] Load order: both TOCs gain `Core/Minigames/SurvivorBetting.lua` after `Survivor.lua` and
   `Core/View/SurvivorView.lua` before `UI/SurvivorArena.lua` (+ maybe a lualib file first, T2). A game restart is
   needed once.
-- [ ] Packaging: `survivor/` is not in `ship` of `tools/pipeline.json` (stays out); check `.pkgmeta` ignore and
+- [x] Packaging: `survivor/` is not in `ship` of `tools/pipeline.json` (stays out); check `.pkgmeta` ignore and
   `.gitignore` for `survivor/node_modules` and the web bundle output.
 - [x] UI layout: in game unchanged (layout rects move to TS unchanged; the overlap tests guard them). Web Play tab
   follows the skills-page template rules (dark arena look, no overlap).

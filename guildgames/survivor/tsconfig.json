@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "target": "ES2020", "lib": ["ES2020"], "strict": true, "noEmit": false,
+    "types": ["lua-types/5.1", "@typescript-to-lua/language-extensions"],
+    "moduleResolution": "bundler", "module": "esnext", "rootDir": "src", "outDir": "build/lua"
+  },
+  "tstl": {
+    "luaTarget": "5.1", "luaLibImport": "require-minimal", "noImplicitSelf": true, "noHeader": true,
+    "luaBundle": "Survivor.lua", "luaBundleEntry": "src/host/lua-entry.ts"
+  },
+  "files": ["src/host/lua-entry.ts"]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "guildgames-survivor",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs --test"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "lua-types": "2.15.0",
+    "tsx": "4.23.16",
+    "typescript": "6.0.2",
+    "typescript-to-lua": "1.37.5"
+  }
+}

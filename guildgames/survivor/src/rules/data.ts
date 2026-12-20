@@ -1,0 +1,267 @@
+// Survivor (third game): the module table, its constants and data. The whole simulation is pure (no host calls), so
+// it runs and is balanced offline, in the addon (generated Lua) and in the web (JavaScript).
+//
+// A tower stands in the middle of the arena. Monsters walk in from the edges and hurt the tower while they touch it. The
+// tower fights on its own with its attacks: it starts with none and picks its first ability (at least one attack is on
+// the cards) before anything moves; more abilities come from level-ups. Kills give experience; every level offers up to
+// OFFER_SIZE abilities (new ones or a level of an owned one) and the run pauses until one is picked. Abilities come in
+// three groups of at most five each (MAXIMUM): attacks (deal damage on their own cooldown), upgrades (make owned
+// abilities better; offered only while the tower owns something they upgrade, `requires`) and passive effects (act on
+// their own all the time).
+//
+// Every field is read through the table at run time (never copied into a local), so tests and tools may change a
+// constant or replace a function.
+import type { SurvivorModule, Item, RangedWeapon } from "./types";
+
+export const Survivor = {} as SurvivorModule;
+
+Survivor.STEP = 1 / 30                     // fixed simulation step (seconds)
+Survivor.HALF_WIDTH = 145                  // arena, tower at (0, 0); y grows upwards
+Survivor.HALF_HEIGHT = 100
+Survivor.TOWER_RADIUS = 14
+Survivor.BASE_HP = 100
+// At most this many monsters are alive at once; the arena draws exactly this many, so every monster that can hurt the
+// tower is on screen. A spawn past the cap waits in a backlog and walks in when a place frees up.
+Survivor.MAXIMUM_ENEMIES = 120
+Survivor.MAXIMUM_BACKLOG = 1000   // the waiting spawns are only counted; past this the oldest are dropped
+
+// The payout curve (the addon pays it; the web shows it)
+Survivor.MILESTONE_SECONDS = 60      // a ring and a burst every whole minute until the cap
+Survivor.PAYOUT_FROM = 60            // seconds: before this the stake is lost
+Survivor.PAYOUT_FIRST = 105          // percent at PAYOUT_FROM
+Survivor.PAYOUT_STEP = 5             // percent more per minute after that
+Survivor.MAXIMUM_PERCENT = 150
+Survivor.MAXIMUM_SECONDS = Survivor.PAYOUT_FROM + 60 * (Survivor.MAXIMUM_PERCENT - Survivor.PAYOUT_FIRST) / Survivor.PAYOUT_STEP
+
+Survivor.ENEMIES = [
+    { key: "spider", hp: 9, speed: 24, damage: 6, radius: 7, xp: 1, from: 0, weight: 6,
+        icon: "Interface\\Icons\\Ability_Hunter_Pet_Spider", color: [0.5, 0.35, 0.6] },
+    { key: "wolf", hp: 6, speed: 46, damage: 4, radius: 7, xp: 1, from: 25, weight: 4,
+        icon: "Interface\\Icons\\Ability_Hunter_Pet_Wolf", color: [0.6, 0.6, 0.65] },
+    { key: "bear", hp: 45, speed: 14, damage: 14, radius: 10, xp: 4, from: 40, weight: 2,
+        icon: "Interface\\Icons\\Ability_Hunter_Pet_Bear", color: [0.55, 0.35, 0.2] },
+];
+Survivor.ENEMY_BY_KEY = {};
+for (const kind of Survivor.ENEMIES) Survivor.ENEMY_BY_KEY[kind.key] = kind;
+
+// what the upgrades upgrade (Unlocked)
+const PROJECTILES = ["bolt", "arcane", "shadow", "arrows", "fireball", "icelance", "knives", "axe"];
+const RANGED = ["lightning", "smite", "starfall"];   // every ranged weapon: the projectiles plus these
+for (const key of PROJECTILES) RANGED[RANGED.length] = key;
+const AREAS = ["cleave", "nova", "fireball", "smite", "starfall", "thorns", "bramble", "frostaura", "revenge", "retribution"];
+const ATTACKS = ["bolt", "cleave", "nova", "arcane", "shadow", "arrows", "lightning", "fireball", "icelance", "smite",
+    "knives", "axe", "starfall"];
+const DAMAGING = ["thorns", "deflect", "revenge", "retribution"];
+for (const key of ATTACKS) DAMAGING[DAMAGING.length] = key;
+const HASTENED = ["barrier", "revenge"];   // haste: attacks recharge, the barrier refills, revenge needs less damage
+for (const key of ATTACKS) HASTENED[HASTENED.length] = key;
+
+// names and descriptions: the hosts' text tables
+Survivor.ITEMS = [
+    { key: "bolt", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Fire_FireBolt02", color: [1, 0.6, 0.2] },
+    { key: "cleave", kind: "active", maximum: 5, icon: "Interface\\Icons\\Ability_Warrior_Cleave", color: [0.8, 0.8, 0.9] },
+    { key: "nova", kind: "active", maximum: 4, icon: "Interface\\Icons\\Spell_Frost_FrostNova", color: [0.4, 0.7, 1] },
+    { key: "arcane", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_StarFall", color: [0.85, 0.45, 1] },
+    { key: "shadow", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Shadow_ShadowBolt", color: [0.6, 0.25, 0.85] },
+    { key: "arrows", kind: "active", maximum: 5, icon: "Interface\\Icons\\Ability_UpgradeMoonGlaive", color: [0.85, 0.8, 0.55] },
+    { key: "lightning", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_ChainLightning", color: [0.55, 0.8, 1] },
+    { key: "fireball", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Fire_FlameBolt", color: [1, 0.4, 0.1] },
+    { key: "icelance", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Frost_FrostBolt02", color: [0.6, 0.9, 1] },
+    { key: "smite", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Holy_HolySmite", color: [1, 0.95, 0.6] },
+    { key: "knives", kind: "active", maximum: 5, icon: "Interface\\Icons\\INV_ThrowingKnife_02", color: [0.8, 0.85, 0.8] },
+    { key: "axe", kind: "active", maximum: 5, icon: "Interface\\Icons\\INV_ThrowingAxe_01", color: [0.75, 0.55, 0.35] },
+    { key: "starfall", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Arcane_StarFire", color: [0.7, 0.6, 1] },
+    { key: "might", kind: "upgrade", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_Strength", color: [1, 0.3, 0.3],
+        requires: DAMAGING },
+    { key: "haste", kind: "upgrade", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_Invisibilty", color: [1, 1, 0.4],
+        requires: HASTENED },
+    { key: "volley", kind: "upgrade", maximum: 2, icon: "Interface\\Icons\\Ability_Marksmanship", color: [1, 0.85, 0.4],
+        requires: RANGED },
+    { key: "pierce", kind: "upgrade", maximum: 3, icon: "Interface\\Icons\\Ability_ImpalingBolt", color: [0.85, 0.85, 1],
+        requires: PROJECTILES },
+    { key: "reach", kind: "upgrade", maximum: 4, icon: "Interface\\Icons\\Spell_Nature_WispSplode", color: [0.6, 0.6, 1],
+        requires: AREAS },
+    { key: "venom", kind: "upgrade", maximum: 5, icon: "Interface\\Icons\\Ability_Creature_Poison_02", color: [0.45, 0.9, 0.3],
+        requires: ["thorns", "deflect"] },
+    { key: "bramble", kind: "upgrade", maximum: 4, icon: "Interface\\Icons\\Spell_Nature_StrangleVines", color: [0.4, 0.65, 0.25],
+        requires: ["thorns"] },
+    { key: "siphon", kind: "upgrade", maximum: 5, icon: "Interface\\Icons\\Spell_Shadow_DeathPact", color: [0.75, 0.3, 0.55],
+        requires: ["thorns", "deflect"] },
+    { key: "bulwark", kind: "upgrade", maximum: 4, icon: "Interface\\Icons\\Ability_Warrior_ShieldWall", color: [0.55, 0.75, 1],
+        requires: ["barrier"] },
+    { key: "retribution", kind: "upgrade", maximum: 4, icon: "Interface\\Icons\\Spell_Holy_AuraOfLight", color: [1, 0.9, 0.45],
+        requires: ["barrier"] },
+    { key: "overgrowth", kind: "upgrade", maximum: 4, icon: "Interface\\Icons\\Spell_Nature_Tranquility", color: [0.35, 0.95, 0.45],
+        requires: ["regen", "leech", "siphon", "undying"] },
+    // split paths: vitality leads to heartwood or colossus, undying to phoenix or eternal (one of each pair per run)
+    { key: "heartwood", kind: "upgrade", maximum: 3, icon: "Interface\\Icons\\Spell_Nature_ResistNature", color: [0.45, 0.8, 0.35],
+        requires: ["vitality"], excludes: ["colossus"] },
+    { key: "colossus", kind: "upgrade", maximum: 3, icon: "Interface\\Icons\\Ability_Warrior_InnerRage", color: [0.9, 0.5, 0.35],
+        requires: ["vitality"], excludes: ["heartwood"] },
+    { key: "phoenix", kind: "upgrade", maximum: 3, icon: "Interface\\Icons\\Spell_Fire_SealOfFire", color: [1, 0.5, 0.15],
+        requires: ["undying"], excludes: ["eternal"] },
+    { key: "eternal", kind: "upgrade", maximum: 3, icon: "Interface\\Icons\\Spell_Nature_Reincarnation", color: [1, 0.95, 0.7],
+        requires: ["undying"], excludes: ["phoenix"] },
+    { key: "armor", kind: "passive", maximum: 5, icon: "Interface\\Icons\\INV_Shield_06", color: [0.7, 0.7, 0.7] },
+    { key: "vitality", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Spell_Holy_Heal", color: [0.3, 1, 0.4] },
+    { key: "regen", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_Rejuvenation", color: [0.3, 0.9, 0.6] },
+    { key: "thorns", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_Thorns", color: [0.5, 0.8, 0.3] },
+    { key: "deflect", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Ability_Parry", color: [0.9, 0.9, 0.6] },
+    { key: "barrier", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Spell_Holy_PowerWordShield", color: [0.4, 0.7, 1] },
+    { key: "leech", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Spell_Shadow_LifeDrain02", color: [0.8, 0.2, 0.3] },
+    { key: "revenge", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Ability_Warrior_Revenge", color: [1, 0.45, 0.3] },
+    { key: "laststand", kind: "passive", maximum: 3, icon: "Interface\\Icons\\Spell_Holy_AshesToAshes", color: [1, 0.7, 0.35] },
+    { key: "frostaura", kind: "passive", maximum: 4, icon: "Interface\\Icons\\Spell_Frost_FrostArmor02", color: [0.6, 0.85, 1] },
+    { key: "undying", kind: "passive", maximum: 3, icon: "Interface\\Icons\\Spell_Holy_Resurrection", color: [1, 0.85, 0.3] },
+] as Item[];
+// a tower holds at most this many abilities of each group; a full group offers only its owned ones that can still level
+Survivor.MAXIMUM = { active: 5, upgrade: 5, passive: 5 };
+// the groups in drawing order (HUD rows bottom up, card corner colours)
+Survivor.GROUPS = ["active", "passive", "upgrade"];
+// the icon each level-up card shows for its group
+Survivor.GROUP_ICONS = {
+    active: "Interface\\Icons\\INV_Sword_04",
+    upgrade: "Interface\\Icons\\Ability_Warrior_BattleShout",
+    passive: "Interface\\Icons\\Spell_Holy_WordFortitude",
+};
+Survivor.OFFER_SIZE = 5     // level-up cards drawn per pick, fewer when fewer abilities can level
+Survivor.HEAL_AMOUNT = 25   // the card offered when nothing can level: heals, adds no ability
+Survivor.ITEM_BY_KEY = {};
+// every texture the game uses (the dev probe checks they exist on this client)
+Survivor.ICONS = [];
+// attack keys in item order (the order they fire in)
+Survivor.WEAPON_KEYS = [];
+for (const item of Survivor.ITEMS) {
+    Survivor.ITEM_BY_KEY[item.key] = item;
+    Survivor.ICONS[Survivor.ICONS.length] = item.icon;
+    if (item.kind === "active") Survivor.WEAPON_KEYS[Survivor.WEAPON_KEYS.length] = item.key;
+}
+Survivor.HEAL = { key: "heal", kind: "heal", maximum: 0, icon: "Interface\\Icons\\Spell_Holy_FlashHeal", color: [0.4, 1, 0.5] };
+Survivor.ICONS[Survivor.ICONS.length] = Survivor.HEAL.icon;
+for (const kind of Survivor.ENEMIES) Survivor.ICONS[Survivor.ICONS.length] = kind.icon;
+Survivor.TOWER_ICON = "Interface\\Icons\\Spell_Holy_DivineIntervention";
+Survivor.ICONS[Survivor.ICONS.length] = Survivor.TOWER_ICON;
+for (const group of Survivor.GROUPS) Survivor.ICONS[Survivor.ICONS.length] = Survivor.GROUP_ICONS[group];
+
+// Every ranged weapon: how it fires and its numbers per level. Data only; fireRanged() and moveProjectiles() run them.
+const ranged: { [key: string]: RangedWeapon } = {
+    bolt: { fire: "projectile", aim: "nearest", speed: 240, life: 0.9, radius: 6, size: 14,
+        stats: (level) => ({ damage: 10 + 3 * (level - 1), cooldown: 0.8 * 0.9 ** (level - 1), count: 1 + Math.floor(level / 2) }) },
+    arcane: { fire: "projectile", aim: "spread", spread: 1.2, speed: 150, life: 1.8, radius: 6, size: 11, homing: 6,
+        stats: (level) => ({ damage: 4 + 2 * (level - 1), cooldown: 1.6 * 0.92 ** (level - 1), count: 2 + Math.floor(level / 2) }) },
+    shadow: { fire: "projectile", aim: "nearest", speed: 120, life: 2.2, radius: 9, size: 20,
+        stats: (level) => ({ damage: 14 + 6 * (level - 1), cooldown: 2.4 * 0.9 ** (level - 1), count: 1,
+            pierce: 2 + Math.floor(level / 2) }) },
+    arrows: { fire: "projectile", aim: "spread", spread: 0.6, speed: 280, life: 0.8, radius: 5, size: 9,
+        stats: (level) => ({ damage: 5 + 2 * (level - 1), cooldown: 1.3 * 0.92 ** (level - 1), count: 2 + level }) },
+    lightning: { fire: "chain", jump: 60,
+        stats: (level) => ({ damage: 7 + 3 * (level - 1), cooldown: 2 * 0.92 ** (level - 1), count: 2 + level }) },
+    fireball: { fire: "projectile", aim: "nearest", speed: 170, life: 1.4, radius: 7, size: 17,
+        stats: (level) => ({ damage: 8 + 4 * (level - 1), cooldown: 2.2 * 0.9 ** (level - 1),
+            count: 1 + Math.floor((level - 1) / 2), splash: 30 + 4 * level }) },
+    icelance: { fire: "projectile", aim: "nearest", speed: 260, life: 1, radius: 5, size: 12, slow: 1.5,
+        stats: (level) => ({ damage: 6 + 3 * (level - 1), cooldown: 1.4 * 0.92 ** (level - 1),
+            count: 1 + Math.floor(level / 3), pierce: 1 + Math.floor(level / 2) }) },
+    smite: { fire: "strike",
+        stats: (level) => ({ damage: 10 + 5 * (level - 1), cooldown: 2 * 0.92 ** (level - 1),
+            count: 1 + Math.floor(level / 2), radius: 22 + 3 * level }) },
+    knives: { fire: "projectile", aim: "spiral", step: 0.7, speed: 230, life: 0.8, radius: 5, size: 9,
+        stats: (level) => ({ damage: 5 + 2 * (level - 1), cooldown: 0.5 * 0.92 ** (level - 1),
+            count: 1 + Math.floor(level / 2) }) },
+    axe: { fire: "projectile", aim: "nearest", speed: 210, life: 2, radius: 8, size: 16, boomerang: 260,
+        stats: (level) => ({ damage: 8 + 4 * (level - 1), cooldown: 2 * 0.92 ** (level - 1),
+            count: 1 + Math.floor((level - 1) / 2), pierce: 99 }) },
+    starfall: { fire: "strike",
+        stats: (level) => ({ damage: 6 + 3 * (level - 1), cooldown: 3.2 * 0.92 ** (level - 1),
+            count: 2 + level, radius: 18 }) },
+};
+Survivor.RANGED = ranged;
+
+Survivor.BARRIER_PAUSE = 3      // seconds without damage, then refill per second
+Survivor.BARRIER_REFILL = 20
+Survivor.VENOM_SECONDS = 3
+Survivor.RETRIBUTION_RADIUS = 55
+// revenge has no push: with cleave and the nova it held every monster off the tower and a run never ended
+Survivor.REVENGE_THRESHOLD = 30
+Survivor.REVENGE_RADIUS = 60
+Survivor.REVENGE_COOLDOWN = 1   // at most one shockwave a second, whatever the damage taken
+Survivor.LASTSTAND_HEALTH = 0.4
+Survivor.UNDYING_SECONDS = [2, 2.5, 3]   // no damage for this long after rising, by undying level
+Survivor.UNDYING_HEALTH = [0.2, 0.35, 0.5]
+Survivor.VITALITY_HP = 25       // per vitality level: health, and more per tower level reached
+Survivor.VITALITY_GROWTH = 1
+Survivor.HEARTWOOD_SHARE = 0.12           // maximum health per heartwood level
+Survivor.BRAMBLE_STEP = 10                // px of bramble ring per level
+Survivor.BRAMBLE_ROOT = 0.3               // seconds of root per bramble level
+Survivor.PHOENIX_RADIUS = 70
+Survivor.PHOENIX_PUSH = 40
+Survivor.ETERNAL_SECONDS = [150, 120, 90]
+
+Survivor.NOVA_SLOW_SECONDS = 2
+Survivor.NOVA_SLOW_FACTOR = 0.45
+Survivor.CLEAVE_KNOCKBACK = 10
+
+// Elemental afflictions: on prompt levels (ELEMENT_FIRST, then every ELEMENT_EVERY) the run pauses for a menu of up to
+// ELEMENT_OFFER elements; the picked one goes on an owned attack or offensive passive without one, for the rest of the
+// run. Every hit of that ability then carries the element (applyHit).
+Survivor.ELEMENT_FIRST = 5
+Survivor.ELEMENT_EVERY = 8
+Survivor.ELEMENT_OFFER = 3
+Survivor.ELEMENT_BANK = 1   // prompt levels with no free ability kept for later
+// the offensive passives that take an element (strike back sources: they never push)
+Survivor.ELEMENT_PASSIVES = ["thorns", "deflect", "revenge"];
+Survivor.ELEMENTS = [
+    { key: "fire", icon: "Interface\\Icons\\Spell_Fire_Fire", color: [1, 0.35, 0.16], natives: { fireball: true } },
+    { key: "frost", icon: "Interface\\Icons\\Spell_Frost_FrostShock", color: [0.49, 0.78, 1], natives: { icelance: true } },
+    { key: "storm", icon: "Interface\\Icons\\Spell_Nature_Lightning", color: [0.66, 0.55, 1], natives: { lightning: true } },
+    { key: "shadow", icon: "Interface\\Icons\\Spell_Shadow_ShadowWordPain", color: [0.69, 0.31, 0.85], natives: {} },
+    { key: "earth", icon: "Interface\\Icons\\Spell_Nature_EarthBindTotem", color: [0.73, 0.54, 0.32], natives: {} },
+    { key: "arcane", icon: "Interface\\Icons\\Spell_Holy_MagicalSentry", color: [1, 0.48, 0.85], natives: {} },
+];
+Survivor.ELEMENT_BY_KEY = {};
+for (const element of Survivor.ELEMENTS) {
+    Survivor.ELEMENT_BY_KEY[element.key] = element;
+    Survivor.ICONS[Survivor.ICONS.length] = element.icon;
+}
+// every ability that can take an element, in item order (attacks, then the offensive passives)
+Survivor.ELEMENT_TARGET_KEYS = [];
+for (const key of Survivor.WEAPON_KEYS) Survivor.ELEMENT_TARGET_KEYS[Survivor.ELEMENT_TARGET_KEYS.length] = key;
+for (const key of Survivor.ELEMENT_PASSIVES) Survivor.ELEMENT_TARGET_KEYS[Survivor.ELEMENT_TARGET_KEYS.length] = key;
+
+// The numbers of each element by target type (attack, thorns, deflect, revenge):
+//   fire: burn, a share of the hit over BURN_SECONDS (thorns: a share of the thorns damage per second, for 2 s)
+//   frost: seconds of slow (thorns: refreshed every tick while inside)
+//   storm: share of the hit that arcs to one more monster (revenge: to ARC_REVENGE monsters outside the shockwave)
+//   shadow: share of the damage dealt that heals the tower (attacks: share of maximum health healed per kill)
+//   earth: kills deal this share of the hit around the corpse (thorns: seconds of thorns damage; revenge: radius factor)
+Survivor.ELEMENT_EFFECTS = {
+    fire: { attack: 0.3, thorns: 0.5, deflect: 0.5, revenge: 0.3 },
+    frost: { attack: 1, thorns: 0.2, deflect: 1, revenge: 1.5 },
+    storm: { attack: 0.4, thorns: 0.4, deflect: 0.4, revenge: 0.4 },
+    shadow: { attack: 0.005, thorns: 0.03, deflect: 0.05, revenge: 0.05 },
+    earth: { attack: 0.25, thorns: 1, deflect: 0.25, revenge: 1.25 },
+};
+Survivor.BURN_SECONDS = 3
+Survivor.THORNS_BURN_SECONDS = 2
+Survivor.ARC_JUMP = 50
+Survivor.THORNS_ARC_JUMP = 60
+Survivor.ARC_REVENGE = 2
+Survivor.QUAKE_RADIUS = 25
+Survivor.QUAKE_PUSH = 6
+Survivor.CHILL_FACTOR = 0.7   // frost element: share of speed kept
+Survivor.ARCANE_HOMING = 3
+Survivor.ARCANE_REACH = 1.1
+
+Survivor.FRENZY_FROM = 240     // seconds: from here monsters grow stronger every minute, so every run ends
+Survivor.FRENZY_GROWTH = 2.5   // health and damage multiplier per minute of frenzy, until FRENZY_GENTLE_FROM
+// from here the frenzy grows slowly, so long runs still tell players apart (difficulty only: the payout curve has its
+// own constants)
+Survivor.FRENZY_GENTLE_FROM = 360
+Survivor.FRENZY_GENTLE_GROWTH = 1.05   // the best builds then last about 13 minutes (tools/survivor_sim.lua)
+
+// A young tower meets frail monsters: through tower level EARLY_LEVELS the health factor is at most EARLY_HEALTH[level]
+// (most level-1 abilities kill a spider with one hit), then the cap grows EARLY_RAMP per level until the time curve
+// of Difficulty takes over (about level 7). Late runs never reach the cap.
+Survivor.EARLY_HEALTH = [0.55, 0.55, 0.6, 0.65, 0.7];
+Survivor.EARLY_LEVELS = Survivor.EARLY_HEALTH.length
+Survivor.EARLY_RAMP = 3.3

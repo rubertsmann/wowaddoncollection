@@ -12,7 +12,7 @@ for fileName in xmlHandle:read("*a"):gmatch('<Script%s+file="([^"]+)"') do dofil
 xmlHandle:close()
 local addon = { PROTOCOL_MAJOR = 1, PROTOCOL_MINOR = 0, PROTOCOL = 1, PREFIX = "GGames", SlashCommands = {}, Print = print }
 for _, path in ipairs({ "Core/Base/Utility.lua", "Core/Base/Log.lua", "Core/Debug/Trace.lua", "Core/Base/Locale.lua",
-    "Core/Data/Store.lua", "Core/Data/Games.lua", "Core/Minigames/Survivor.lua" }) do
+    "Core/Data/Store.lua", "Core/Data/Games.lua", "Core/Minigames/Survivor.lua", "Core/Minigames/SurvivorBetting.lua" }) do
     assert(loadfile(path))("GuildGames", addon)
 end
 local Survivor = addon.Survivor
