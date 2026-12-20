@@ -145,6 +145,54 @@ td.n{text-align:right}
 .ematrix td{vertical-align:top;font-size:13.5px}
 .ematrix tr.elrow td:first-child{border-left:4px solid var(--c)}
 .ematrix th svg{vertical-align:middle}
+.pbar .seed{display:inline-flex;gap:8px;align-items:center;color:var(--mute);font-size:14px}
+.pbar input,.pbar select{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 12px;min-height:44px;width:110px;color:var(--ink);font:inherit}
+.pbar select{width:auto}
+.chip:disabled{opacity:.4;cursor:default}
+.play{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+@media(max-width:1080px){.play{grid-template-columns:minmax(0,1fr)}}
+.arena{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.hud{display:flex;flex-wrap:wrap;gap:6px 20px;margin-bottom:10px;font-size:14px;color:var(--mute)}
+.hud b{color:var(--ink);font:700 18px/1 Cinzel,Georgia,serif}
+.meter{display:inline-block;width:80px;height:6px;border-radius:3px;background:#0008;vertical-align:middle;overflow:hidden}
+.meter i{display:block;height:100%}
+.stage{position:relative}
+#p-arena{height:auto;aspect-ratio:29/20}
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#100d0acc;border-radius:10px;overflow:auto;padding:12px}
+.overlay[hidden]{display:none}
+.menu,.end{text-align:center;max-width:100%}
+.menu h3,.end h3{margin-bottom:12px}
+.pcards{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-bottom:10px}
+.pcard{position:relative;width:180px;background:#1a1511;border:2px solid var(--c);border-radius:12px;padding:12px 10px;cursor:pointer;display:flex;flex-direction:column;gap:4px;text-align:left}
+.pcard:hover,.pcard:focus-visible{transform:translateY(-3px);box-shadow:0 0 18px -4px var(--c)}
+.pcard b{font-size:15px}
+.pcard small{color:var(--mute);font-size:12.5px;line-height:1.35}
+.pcard small.lv{color:var(--ink)}
+.pcard .k{position:absolute;top:6px;right:8px;color:var(--mute);font-size:12px}
+i.g{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.owned{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.own{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:14px;border-left:3px solid var(--c);padding-left:8px}
+.own .tag{margin:0}
+.lvd{display:flex;gap:3px;margin-left:auto}
+.lvd i{width:10px;height:5px;border-radius:2px;background:var(--gold)}
+.lvd i.off{background:var(--line)}
+.plive{margin-top:20px}
+.plive .map{margin-top:8px}
+#lg{display:block;width:100%;min-width:860px;height:auto}
+#lg .edge{opacity:.05}
+#lg .edge.on{opacity:1;stroke-width:2.6}
+#lg .node{opacity:.22;cursor:default}
+#lg .node.on{opacity:1}
+#lg .node.ping circle.body{filter:brightness(1.9)}
+#lg .node.ping circle.halo{opacity:1;animation:halo .5s ease-out}
+#lg text.lv{fill:var(--gold);font-weight:700}
+.plog{margin-top:20px}
+.log{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto;font-size:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.log li{padding:4px 12px;border-bottom:1px solid var(--line)}
+.log li span{color:var(--mute);display:inline-block;width:4em;font-variant-numeric:tabular-nums}
+.log .lg-element{color:var(--syn)}
+.log .lg-tower{color:#ff9a7a}
+.log .lg-minute{color:var(--gold)}
 footer{color:var(--mute);font-size:13px;text-align:center;padding:24px 16px 40px}
 @media(prefers-reduced-motion:reduce){.edge,.node .in,.node.sel circle.halo,.lvc.inf,.lvl,.sched i{animation:none}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}#q{width:100%;margin-left:0}}
@@ -164,6 +212,7 @@ footer{color:var(--mute);font-size:13px;text-align:center;padding:24px 16px 40px
     <a href="#relations" id="t-relations">Relations</a>
     <a href="#cards" id="t-cards">All skills</a>
     <a href="#elements" id="t-elements">Paths &amp; elements</a>
+    <a href="#play" id="t-play">Play</a>
   </nav>
 </header>
 
@@ -186,10 +235,16 @@ footer{color:var(--mute);font-size:13px;text-align:center;padding:24px 16px 40px
   </section>
   <section id="v-cards" hidden></section>
   <section id="v-elements" hidden></section>
+  <section id="v-play" hidden>
+    <div id="play"></div>
+    <div class="plive"><div class="grp"><h2>Who affects what, live</h2><span>the abilities of this run lit on the relation map, each flashes when it strikes</span></div>
+      <div class="map"><svg id="lg" role="img" aria-label="Relation map of the abilities this run owns"></svg></div></div>
+  </section>
 </main>
 <footer id="foot"></footer>
 
 <script>const DATA = __SURVIVOR_DATA__;</script>
+<script>__SURVIVOR_GAME__</script>
 <script>
 {
 const D = DATA;
@@ -658,10 +713,46 @@ document.getElementById('v-elements').innerHTML =
   (forks.length ? `<div class="grp"><h2>Split paths</h2><span>each path is an upgrade of its own; taking one hides the other for the rest of the run</span></div><div class="forks" style="margin-top:10px">${forks.join('')}</div>` : '') +
   elementsBlock();
 
+// ---------------------------------------------------------------- play (the rules the addon runs, built from survivor/)
+const liveSvg = document.getElementById('lg');
+liveSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+liveSvg.innerHTML = svg.innerHTML.replace(/ id="(pts|edges)"/g, ' class="$1"').replace(/ tabindex="0" role="button"/g, '');
+const liveNodes = {}, liveEdges = [...liveSvg.querySelectorAll('.edge')], livePts = liveSvg.querySelector('.pts'), pinged = {};
+liveSvg.querySelectorAll('.node').forEach(n => {
+  liveNodes[n.dataset.k] = n;
+  n.querySelector('.in').insertAdjacentHTML('beforeend', `<text class="lv" y="${R + 31}"></text>`);
+});
+function liveState(items, elements) {
+  Object.entries(liveNodes).forEach(([k, n]) => {
+    n.classList.toggle('on', !!items[k]);
+    n.querySelector('text.lv').textContent = items[k] ? `level ${items[k]}` : '';
+    const el = D.elements.list.find(e => e.key === elements[k]), ring = n.querySelector('circle.ring');
+    ring.style.stroke = el ? el.color : '';
+    ring.style.strokeWidth = el ? '5' : '';
+  });
+  const lit = [];
+  edges.forEach((e, i) => { const on = !!(items[e.from] && items[e.to]); liveEdges[i]?.classList.toggle('on', on); if (on) lit.push(i); });
+  livePts.innerHTML = still ? '' : lit.slice(0, 60).map((i, n) => {
+    const c = edges[i].kind === 'syn' ? '#6fd3ff' : BY[edges[i].from].color;
+    return `<circle r="3.4" fill="${c}"><animateMotion dur="1.7s" begin="${(n % 6) * 0.28}s" repeatCount="indefinite" path="${paths[i]}"/></circle>`;
+  }).join('');
+}
+function liveEvent(e) {
+  const k = e.weapon || (BY[e.kind] && e.kind);
+  const n = k && liveNodes[k];
+  if (!n || still || performance.now() - (pinged[k] || 0) < 300) return;
+  pinged[k] = performance.now();
+  n.classList.remove('ping');
+  void n.getBBox?.();
+  n.classList.add('ping');
+  setTimeout(() => n.classList.remove('ping'), 260);
+}
+const game = SurvivorGame.Play.mount(document.getElementById('play'), D, { onState: liveState, onEvent: liveEvent });
+
 // ---------------------------------------------------------------- views
 function route() {
-  const v = location.hash === '#cards' ? 'cards' : location.hash === '#elements' ? 'elements' : 'relations';
-  ['relations', 'cards', 'elements'].forEach(n => {
+  const v = location.hash === '#cards' ? 'cards' : location.hash === '#elements' ? 'elements' : location.hash === '#play' ? 'play' : 'relations';
+  ['relations', 'cards', 'elements', 'play'].forEach(n => {
     document.getElementById('v-' + n).hidden = v !== n;
     document.getElementById('t-' + n).toggleAttribute('aria-current', v === n);
   });

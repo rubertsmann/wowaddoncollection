@@ -166,16 +166,19 @@ Phase 4, the web game
 - [x] T14 (M): esbuild web bundle + `scripts/golden.mjs`: JS runs the golden seeds; tolerance check vs the Lua
   fixtures (R6). Tolerance proposal: per minute, kills and alive within 5%, level within 1, hp within 10% of max, for
   10 minutes. Verify: `npm test` prints the per-build table and passes.
-- [ ] T15 (L): `web/play.ts`: canvas arena in the skills-page style (circles/shapes per enemy kind, projectile shapes
-  per weapon from the existing preview `specOf`), cards and element menu as HTML, HUD, Bomb, Give up, end screen.
-- [ ] T16 (M): `web/bench.ts`: seed + same seed again, speed x1/x4/x16, pause/step, bot autopilot per build, event
-  log (filterable), per-minute stats table.
-- [ ] T17 (M): `web/livemap.ts` + `view/relations.ts`: owned abilities and levels on the relation graph, active
-  links lit, pulses per event; works while the Play tab and the Relations graph show side by side (the graph is
-  shared, not drawn twice).
-- [ ] T18 (M): skills-page generator inlines the bundle (`__SURVIVOR_GAME__`). `survivor_skills_page_check.js` plays
-  a bot run for 3000 frames per build (no script error, no NaN/undefined, events reach the live map). Look at it in
-  Chrome. Update the artifact.
+- [x] T15 (L): `web/play.ts`: canvas arena in the skills-page style (wolf wedge, bear square, spider circle with
+  legs; status rings, hp bars, tower defense rings, projectiles by weapon and element), cards and element menu with
+  Back as HTML, HUD, Bomb, Give up, end screen; keys 1-9, Backspace, p.
+- [x] T16 (M): the bench lives in the same `web/play.ts` (one module owns the run): seed + same seed again, speed
+  x1/x4/x16/x64, pause/step, bot autopilot per build ("Picks"), event log filterable by picks/elements/tower/
+  kills/minutes, per-minute stats table.
+- [x] T17 (M): live map in the skills-page script, fed by `Play.mount` hooks (`onState`, `onEvent`): owned abilities
+  with levels and element rings, links between owned abilities lit with moving dots, a ping per strike. It is a copy
+  of the Relations svg under the Play tab (the two tabs never show at once), so no `view/relations.ts`.
+- [x] T18 (M): skills-page generator inlines the bundle (`__SURVIVOR_GAME__`) and refuses a bundle whose source
+  checksum differs from Survivor.lua. `survivor_skills_page_check.js` plays a run per bot build plus one taking the
+  first card of every menu (no script error, no NaN/undefined, menus show cards, end screen, per-minute rows).
+  Looked at in Chrome. Artifact updated.
 
 Phase 5, workflow and skills
 - [ ] T19 (S): `npm run build` does everything of R7. `tools/pipeline/build.py` and `deploy.py` refuse a stale

@@ -61,12 +61,16 @@ function buildLua() {
 }
 
 async function buildWeb() {
+    // esbuild does not type-check: tsc does, with the DOM types the Play tab needs
+    const tsc = join(root, "node_modules", "typescript", "bin", "tsc");
+    execFileSync(process.execPath, [tsc, "-p", join(root, "tsconfig.web.json")], { cwd: root, stdio: "inherit" });
     mkdirSync(join(root, "build", "web"), { recursive: true });
     await build({
         entryPoints: [join(root, "src", "host", "web-entry.ts")],
         bundle: true, format: "iife", globalName: "SurvivorGame", target: "es2020",
         outfile: join(root, "build", "web", "survivor.js"),
-        banner: { js: "var $multi = (...values) => values;" },
+        // the source checksum lets the skills page generator refuse a bundle older than the committed Lua
+        banner: { js: `// GENERATED from guildgames/survivor (TypeScript): source ${sourceChecksum()}\nvar $multi = (...values) => values;` },
         logLevel: "warning",
     });
 }

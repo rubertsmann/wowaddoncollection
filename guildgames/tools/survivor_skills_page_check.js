@@ -1,6 +1,6 @@
 // Checks docs/survivor-skills.html without a browser: runs the page scripts on a stub DOM, opens every view, selects
 // every ability (and plays its preview), and fails on a script error, an "undefined" or "NaN" in the page, or a view
-// that shows fewer entries than the data has.
+// that shows fewer entries than the data has. The Play tab plays a run per bot and one by always taking the first card.
 //   node tools/survivor_skills_page_check.js      (run from the guildgames folder, after luajit tools/survivor_skills_page.lua)
 'use strict';
 const fs = require('fs');
@@ -11,7 +11,8 @@ const fail = message => { console.error('FAIL ' + message); process.exitCode = 1
 function element(id) {
   return { id, hidden: false, innerHTML: '', textContent: '', clientWidth: 320, clientHeight: 180, width: 0, height: 0, dataset: {}, style: {},
     classList: { toggle() {}, add() {} }, setAttribute() {}, toggleAttribute() {}, addEventListener() {},
-    querySelector: () => element('stub'), querySelectorAll: () => [],
+    querySelector: sel => (sel.startsWith('#') ? document.getElementById(sel.slice(1)) : element('stub')), querySelectorAll: () => [],
+    insertAdjacentHTML() {}, closest: () => null,
     getContext: () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ({ addColorStop() {} })), set: (t, k, v) => ((t[k] = v), true) }) };
 }
 const elements = {};
@@ -31,8 +32,8 @@ global.window = { scrollTo() {} };
 const DATA = new Function(scripts[1] + '; return DATA;')();
 let hooks;
 try {
-  // expose select() and route() from the page's block scope
-  eval(scripts[1] + '\n;' + scripts[2].replace(/\}\s*$/, 'hooks = { select, route };}'));
+  // scripts: [1] the data, [2] the web build of the rules (SurvivorGame), [3] the page; expose select(), route() and the game
+  eval(scripts[1] + '\n;' + scripts[2] + '\n;global.SurvivorGame = SurvivorGame;\n' + scripts[3].replace(/\}\s*$/, 'hooks = { select, route, game };}'));
 } catch (error) {
   fail('page script: ' + error.stack);
   process.exit(1);
@@ -68,15 +69,48 @@ for (const [name, [pattern, wanted]] of Object.entries(expect)) {
 }
 if (!expect.forks[1]) fail('no split paths in the data');
 
+// play: every bot plays a seed to the end (or 3000 frames at x16), then "you" take the first card of every menu
+const plays = [];
+let kills = 0;
+const game = hooks.game, bots = [...SurvivorGame.Bots.ORDER, ''];
+location.hash = '#play';
+hooks.route();
+game.setSpeed(16);
+bots.forEach((bot, index) => {
+  try {
+    game.start(index + 1, bot);
+    let frame = 0, cards = 0;
+    for (; frame < 3000 && game.run().finished === undefined; frame++) {
+      game.frame((frame + 1) * 100);
+      if (game.run().choices !== undefined) {
+        clean(`play menu (${bot || 'you'})`, elements['p-overlay'].innerHTML);
+        if (!elements['p-overlay'].innerHTML.includes('class="pcard"')) fail(`play (${bot || 'you'}): a menu is open but shows no cards`);
+        game.choose(1);
+        cards++;
+      }
+    }
+    const run = game.run();
+    for (const id of ['p-hud', 'p-owned', 'p-minutes', 'p-log', 'p-overlay']) clean(`play ${id} (${bot || 'you'})`, elements[id].innerHTML);
+    if (run.finished === undefined) fail(`play (${bot || 'you'}): seed ${index + 1} still runs after ${frame} frames`);
+    if (run.time <= 0) fail(`play (${bot || 'you'}): the run never moved`);
+    kills += run.kills;
+    if (game.rows().length < 1) fail(`play (${bot || 'you'}): no per-minute row`);
+    if (!elements['p-overlay'].innerHTML.includes('The tower fell')) fail(`play (${bot || 'you'}): no end screen`);
+    plays.push(`${bot || 'you'} ${Math.round(run.time)} s lv ${run.level}`);
+  } catch (error) { fail(`play ${bot || 'you'}: ${error.stack}`); }
+});
+
+if (kills === 0) fail('play: no run killed a monster');
+
 // routing: each hash shows exactly its view
-for (const [hash, view] of [['', 'relations'], ['#cards', 'cards'], ['#elements', 'elements'], ['#x', 'relations']]) {
+for (const [hash, view] of [['', 'relations'], ['#cards', 'cards'], ['#elements', 'elements'], ['#play', 'play'], ['#x', 'relations']]) {
   location.hash = hash;
   hooks.route();
-  const shown = ['relations', 'cards', 'elements'].filter(v => !elements['v-' + v].hidden);
+  const shown = ['relations', 'cards', 'elements', 'play'].filter(v => !elements['v-' + v].hidden);
   if (shown.join() !== view) fail(`hash "${hash}" shows ${shown.join() || 'nothing'}, wanted ${view}`);
 }
 
 if (!process.exitCode) {
   console.log(`survivor-skills.html OK: ${DATA.items.length} abilities, ${E.list.length} elements, ${expect.forks[1]} split paths, ` +
-    `${frames} preview frames`);
+    `${frames} preview frames; play: ${plays.join(', ')}`);
 }

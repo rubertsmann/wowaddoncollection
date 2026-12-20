@@ -2,7 +2,8 @@
 -- how the abilities relate (which upgrade is offered with which ability, and a few hand-written synergies).
 --   luajit tools/survivor_skills_page.lua      (run from the guildgames folder)
 -- The numbers come from Core/Minigames/Survivor.lua, the names and descriptions from UI/SurvivorArena.lua (ITEM_TEXT), so
--- run it again after a Survivor change. The page itself is tools/survivor_skills_page.html with __SURVIVOR_DATA__ in it.
+-- run it again after a Survivor change. The page itself is tools/survivor_skills_page.html with __SURVIVOR_DATA__ in it,
+-- and __SURVIVOR_GAME__ for the web build of the rules (survivor/build/web/survivor.js: `npm run build` in survivor/ first).
 -- The "Paths & elements" tab shows the split paths and the elemental afflictions as the game has them (Survivor.ELEMENTS
 -- and the other element constants, the texts of ELEMENT_TEXT in UI/SurvivorArena.lua).
 GetServerTime = os.time
@@ -208,6 +209,18 @@ local template = readFile("tools/survivor_skills_page.html")
 local start, finish = template:find("__SURVIVOR_DATA__", 1, true)
 assert(start, "tools/survivor_skills_page.html has no __SURVIVOR_DATA__")
 local page = template:sub(1, start - 1) .. encode(data) .. template:sub(finish + 1)
+
+-- the Play tab runs the web build of the same TypeScript the addon's Survivor.lua comes from; a bundle built from other
+-- sources than the committed Lua is refused
+local bundle = readFile("survivor/build/web/survivor.js")
+local bundleSource = assert(bundle:match("^// GENERATED[^\n]- source (%x+)"), "survivor/build/web/survivor.js has no source checksum")
+local luaSource = assert(readFile("Core/Minigames/Survivor.lua"):match("checksum %x+ source (%x+)"), "Survivor.lua has no source checksum")
+assert(bundleSource == luaSource, "survivor/build/web/survivor.js is stale (source " .. bundleSource .. ", Survivor.lua "
+    .. luaSource .. "): run `npm run build` in guildgames/survivor")
+assert(not bundle:find("</script", 1, true), "the bundle contains </script")
+local gameStart, gameFinish = page:find("__SURVIVOR_GAME__", 1, true)
+assert(gameStart, "tools/survivor_skills_page.html has no __SURVIVOR_GAME__")
+page = page:sub(1, gameStart - 1) .. bundle .. page:sub(gameFinish + 1)
 local handle = assert(io.open("docs/survivor-skills.html", "wb"))
 handle:write(page)
 handle:close()

@@ -108,3 +108,35 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Evidence: `npm test` -> "the web build stays within tolerance of the addon build"; `luajit tests/run.lua` -> 800 passed, 0 failed;
   lint probe in data.ts rejected, then removed
 - Next: T15/T16 Play tab (web/play.ts) inlined into the skills page (T18), verified in Chrome
+
+## 2026-12-20 11:06 | DEVIATION | T16/T17 layout
+- Did: the bench (seed, speeds, pause/step, bots, log, per-minute table) is part of `survivor/src/web/play.ts` instead
+  of a separate bench.ts; the live map lives in the skills-page script as a copy of the Relations svg fed by
+  `Play.mount` hooks (`onState`, `onEvent`) instead of `web/livemap.ts` + `view/relations.ts`. Speeds are x1/x4/x16/x64.
+- Result: spec.md T15-T18 rewritten to match.
+- Evidence: spec.md Phase 4.
+- Next: build and verify.
+
+## 2026-12-20 11:06 | BUILD | T15-T18 Play tab
+- Did: `survivor/src/web/play.ts` (arena canvas, card/element/target menus with Back, HUD, Bomb, Give up, end screen,
+  bench, event log, per-minute rows); `src/host/web-entry.ts` exports `Play`; `tsconfig.web.json` + `scripts/build.mjs`
+  typecheck the web code and stamp the source checksum into the bundle banner; `tools/survivor_skills_page.html` has
+  the Play tab, its CSS and the live map; `tools/survivor_skills_page.lua` inlines the bundle and refuses one whose
+  checksum differs from Survivor.lua; `tools/survivor_skills_page_check.js` plays a run per bot plus "you" (card 1 of
+  every menu, element menus included).
+- Result: page check OK; Survivor.lua unchanged by the web code (no diff after rebuild).
+- Evidence: `node tools/survivor_skills_page_check.js` -> "play: first 14 s lv 1, last 58 s lv 7, second 56 s lv 6,
+  weapon-first 114 s lv 12, passive-first 67 s lv 8, you 18 s lv 3"; `npm test` -> "the web build stays within
+  tolerance of the addon build"; `luajit tests/run.lua` -> 800 passed, 0 failed
+- Next: look at it in Chrome.
+
+## 2026-12-20 11:06 | VERIFY | Play tab in Chrome
+- Did: served docs/ locally, opened #play in Chrome: picked cards by click, x4/x16/x64, bot "weapon-first" switched in
+  mid-menu, pause, Bomb, Give up, end screen, Same seed again twice, element menu -> Back -> Earth on Fireball, live map.
+- Result: two bugs found and fixed: (1) switching to a bot while a menu was open left the stale menu on screen (the
+  "nothing shown" marker equalled "no choices"; now null); (2) Back after an element pick left a duplicate "Element"
+  log line (the element is now logged once its ability is chosen). After the fixes everything worked: Same seed again
+  ends identically (11:12, level 68, 3347 kills, twice), Bomb goes to 0 and disables, the live map lit 17 nodes with
+  10 moving dots and the element ring, no console errors.
+- Evidence: Chrome console errors: none; screenshot of the run with Earth on Fireball (session only, not saved to the repo).
+- Next: artifact updated (version 1797761186-c5de); commit; then T19 staleness guard in build.py/deploy.py.
