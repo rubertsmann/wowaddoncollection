@@ -1,3 +1,12 @@
+# GuildGames 1.17.0
+
+Survivor's element pick has a new look: the elements spin out of the tower like a vortex and land as glowing orbs
+in a row. They swing a little when they land and lift when you hover one; the name shows on hover. Click an orb to
+choose its ability as before.
+
+Under the hood the Survivor rules were rebuilt; runs play exactly as in 1.16.0. Restart the game after updating
+(a /reload is not enough this time).
+
 # GuildGames 1.16.0
 
 Survivor gets elements: at tower level 5 and every 8 levels after, the run pauses for three element cards (fire,

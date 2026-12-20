@@ -15,6 +15,10 @@ addon.ChangeLog = ChangeLog
 
 ---@type ChangeLogEntry[]
 ChangeLog.ENTRIES = {
+    { version = "1.17.0", date = "2026-12-20", lines = {
+        "Survivor: elements spin in as glowing orbs; hover one to see its name.",
+        "Survivor: rules rebuilt behind the scenes; runs play exactly as before.",
+    } },
     { version = "1.16.0", date = "2026-12-20", lines = {
         "Survivor: elements. Every few levels pick fire, frost, storm, shadow, earth or arcane.",
         "Survivor: split life upgrades: heartwood or colossus, phoenix or eternal.",

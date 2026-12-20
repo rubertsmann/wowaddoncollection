@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.17.0 (2026-12-20, protocol 2.5, schema 4, LibGuildSync MINOR 12)
+- Survivor: the element pick shows round element orbs instead of cards. They spiral out of the tower into a row,
+  swing and glow when they land, lift on hover and show their name only on hover (the tooltip keeps the full text).
+- Survivor: the rules are now built from one TypeScript source that also runs the skills page's Play tab in the
+  browser; the addon's Survivor.lua is generated from it and plays recorded runs exactly like before. The stake and
+  payout code moved to SurvivorBetting.lua (new file: restart the game after updating).
+
 ## 1.16.0 (2026-12-20, protocol 2.5, schema 4, LibGuildSync MINOR 12)
 - Guild sync (LibGuildSync MINOR 12): in combat in a dungeon or raid, messages wait and go out after the fight instead
   of being refused and logged as errors; a duel message older than 5 minutes is dropped instead of sent late.
