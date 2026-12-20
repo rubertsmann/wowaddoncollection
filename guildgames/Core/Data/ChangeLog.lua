@@ -15,6 +15,13 @@ addon.ChangeLog = ChangeLog
 
 ---@type ChangeLogEntry[]
 ChangeLog.ENTRIES = {
+    { version = "1.16.0", date = "2026-12-20", lines = {
+        "Survivor: elements. Every few levels pick fire, frost, storm, shadow, earth or arcane.",
+        "Survivor: split life upgrades: heartwood or colossus, phoenix or eternal.",
+        "Survivor: the run opens with your first pick; the first monsters are much weaker.",
+        "Dungeon bosses: the catch now gives the boss's book with a reveal.",
+        "Coin flip and slots: no daily win limit, fewer buttons; messages wait out dungeon fights.",
+    } },
     { version = "1.15.0", date = "2026-12-18", lines = {
         "New: the ? button in the window's bottom row shows this change log.",
     } },

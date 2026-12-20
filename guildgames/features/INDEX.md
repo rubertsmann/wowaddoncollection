@@ -117,9 +117,9 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 172 | Challenge kill 20 level 1 enemies | verifying | - | - | [172-challenge-kill-20-level-1-enemies](172-challenge-kill-20-level-1-enemies/spec.md) |
 | 174 | Survivor compact level-up cards | done | 1.14.0 | 290fb65 | [174-survivor-compact-level-up-cards](174-survivor-compact-level-up-cards/spec.md) |
 | 179 | Change log window | done | 1.15.0 | f970642 | [179-change-log-window](179-change-log-window/spec.md) |
-| 180 | Games tab cleanups | done | - | - | [180-games-tab-cleanups](180-games-tab-cleanups/spec.md) |
-| 181 | Survivor skills page: proposed items store | verifying | - | - | [181-survivor-life-paths-and-proposed-items](181-survivor-life-paths-and-proposed-items/spec.md) |
-| 182 | Survivor life paths and elemental afflictions | verifying | - | - | [182-survivor-life-paths-and-elemental-afflictions](182-survivor-life-paths-and-elemental-afflictions/spec.md) |
-| 183 | Survivor starts with a pick | verifying | - | - | [183-survivor-starts-with-a-pick](183-survivor-starts-with-a-pick/spec.md) |
-| 184 | Boss book reveal after the catch | verifying | - | - | [184-boss-book-reveal-after-the-catch](184-boss-book-reveal-after-the-catch/spec.md) |
-| 185 | Survivor upgrades reach more abilities | verifying | - | - | [185-survivor-upgrades-reach-more-abilities](185-survivor-upgrades-reach-more-abilities/spec.md) |
+| 180 | Games tab cleanups | done | 1.16.0 | - | [180-games-tab-cleanups](180-games-tab-cleanups/spec.md) |
+| 181 | Survivor skills page: proposed items store | verifying | 1.16.0 | - | [181-survivor-life-paths-and-proposed-items](181-survivor-life-paths-and-proposed-items/spec.md) |
+| 182 | Survivor life paths and elemental afflictions | verifying | 1.16.0 | - | [182-survivor-life-paths-and-elemental-afflictions](182-survivor-life-paths-and-elemental-afflictions/spec.md) |
+| 183 | Survivor starts with a pick | verifying | 1.16.0 | - | [183-survivor-starts-with-a-pick](183-survivor-starts-with-a-pick/spec.md) |
+| 184 | Boss book reveal after the catch | verifying | 1.16.0 | - | [184-boss-book-reveal-after-the-catch](184-boss-book-reveal-after-the-catch/spec.md) |
+| 185 | Survivor upgrades reach more abilities | verifying | 1.16.0 | - | [185-survivor-upgrades-reach-more-abilities](185-survivor-upgrades-reach-more-abilities/spec.md) |

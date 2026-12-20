@@ -3,8 +3,8 @@
 --   luajit tools/survivor_skills_page.lua      (run from the guildgames folder)
 -- The numbers come from Core/Minigames/Survivor.lua, the names and descriptions from UI/SurvivorArena.lua (ITEM_TEXT), so
 -- run it again after a Survivor change. The page itself is tools/survivor_skills_page.html with __SURVIVOR_DATA__ in it.
--- The "Elements" tab shows the split paths and the elemental afflictions as the game has them (Survivor.ELEMENTS,
--- Survivor.ELEMENT_*, the texts of ELEMENT_TEXT in UI/SurvivorArena.lua).
+-- The "Paths & elements" tab shows the split paths and the elemental afflictions as the game has them (Survivor.ELEMENTS
+-- and the other element constants, the texts of ELEMENT_TEXT in UI/SurvivorArena.lua).
 GetServerTime = os.time
 dofile("Libs/LibStub/LibStub.lua")
 local xmlHandle = assert(io.open("Libs/LibGuildSync/LibGuildSync.xml", "rb"))
@@ -142,7 +142,7 @@ end
 local families = {}
 for _, family in ipairs(FAMILIES) do families[#families + 1] = { group = family.group, name = family.name, keys = family.keys } end
 
--- the elemental afflictions: numbers from Survivor.ELEMENT_*, names and lines from ELEMENT_TEXT in UI/SurvivorArena.lua
+-- the elemental afflictions: numbers from the element constants of Survivor.lua, names and lines from ELEMENT_TEXT in UI/SurvivorArena.lua
 local arena = readFile("UI/SurvivorArena.lua")
 local elementBlock = assert(arena:match("local ELEMENT_TEXT = (%b{})"), "UI/SurvivorArena.lua has no ELEMENT_TEXT")
 local ELEMENT_TEXT = {}

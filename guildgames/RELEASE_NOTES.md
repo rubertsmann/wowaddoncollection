@@ -1,3 +1,27 @@
+# GuildGames 1.16.0
+
+Survivor gets elements: at tower level 5 and every 8 levels after, the run pauses for three element cards (fire,
+frost, storm, shadow, earth, arcane). Pick one, then pick the attack or the thorns, deflect or revenge it goes on; it
+stays for the rest of the run. Fire burns, frost slows, storm jumps to another monster, shadow heals the tower, earth
+shakes the ground around a kill and arcane gives more reach.
+
+Survivor's life abilities are stronger: vitality grows with your tower level, undying keeps you safe for longer and
+fills the overgrowth shield, and the bramble ring reaches further and roots a monster once. New split upgrades: after
+vitality choose heartwood or colossus, after undying choose phoenix or eternal; taking one hides the other.
+
+A Survivor run no longer starts with a fire bolt: it opens with the cards and waits for your first pick (at least
+one attack is offered). The first monsters are much weaker until tower level 5, so most attacks kill them in one hit;
+the big rise comes after that. Volley, reach and haste now help more abilities.
+
+Dungeon bosses: the catch now gives the boss's book, which grows out of the rope in a holy aura; click it to take it.
+The book is in your bags from the catch on.
+
+Coin flip and slots have no daily win limit any more, and both play with fewer buttons: click your side or the
+lever. Survivor Dash and Companion Dash start from an icon. In combat in a dungeon or raid, guild messages now wait
+until the fight is over instead of failing.
+
+Nothing changes between players: you can update whenever you like.
+
 # GuildGames 1.15.0
 
 New: a gold **?** in the bottom row of the GuildGames window, next to the resize grip, opens the change log: every
