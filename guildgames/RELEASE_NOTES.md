@@ -1,3 +1,14 @@
+# GuildGames 1.19.0
+
+Survivor's pick menus have a new look. The first pick, level-ups, the element pick and the path menu all show picture
+cards: the ability's name, its icon in a ring of its group's colour, and pips for its level. Hover a card to read what
+it does in the text box above the cards; there is no tooltip anymore. While a menu is open the timer and the bomb
+step aside, and when six or more cards are offered they take two rows.
+
+The Survivor skills page shows the very same cards, so what you try there is what you see in game.
+
+A /reload is enough after updating.
+
 # GuildGames 1.18.0
 
 Survivor gets split paths. At tower level 9 and every few levels after (taking turns with the element pick), choose

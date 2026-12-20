@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.19.0 (2026-12-20, protocol 2.5, schema 4, LibGuildSync MINOR 12)
+- Survivor: every menu (first pick, level-up, element, path) shows the same picture cards in the game and on the
+  skills page: name, icon in a group-coloured ring, level pips; the text sits in one box above the cards (hover or
+  focus), no card tooltip. The timer and the bomb hide while a menu is open; 6+ cards take two rows.
+- Survivor: the menus are built once in the TypeScript source for both builds, and a test walks 20 seeds per bot in
+  both to prove they show the same menus; the release build refuses a stale generated Survivor.lua.
+
 ## 1.18.0 (2026-12-20, protocol 2.5, schema 4, LibGuildSync MINOR 12)
 - Survivor: split paths get their own menu at levels 9, 17, 25, ... (taking turns with the element menu): pick an
   owned ability, then one of its two paths; the ability is then shown as "Ability - Path". Heartwood, colossus,

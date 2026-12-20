@@ -23,7 +23,7 @@ function fnv(text) {
 }
 
 const HEADER = [
-    "-- GENERATED from guildgames/survivor (TypeScript): do not edit. Change src/rules/*.ts, then run",
+    "-- GENERATED from guildgames/survivor (TypeScript): do not edit. Change src/rules/*.ts or src/view/*.ts, then run",
     "-- `npm run build` in guildgames/survivor. checksum %CHECKSUM% source %SOURCE%",
     "--",
     "-- Survivor (third game): the whole simulation (rules only), so it runs and is balanced offline, in the addon and in",
@@ -42,10 +42,10 @@ function sourceFiles(folder = join(root, "src"), prefix = "") {
     return files.sort();
 }
 
-// the checksum of the sources the Lua comes from: src/rules/ and the Lua entry (tests/test_survivor_generated.lua
+// the checksum of the sources the Lua comes from: src/rules/, src/view/ and the Lua entry (tests/test_survivor_generated.lua
 // computes the same)
 function sourceChecksum() {
-    const luaSources = sourceFiles().filter((file) => file.startsWith("rules/") || file === "host/lua-entry.ts");
+    const luaSources = sourceFiles().filter((file) => file.startsWith("rules/") || file.startsWith("view/") || file === "host/lua-entry.ts");
     return fnv(luaSources.map((file) =>
         file + "\n" + readFileSync(join(root, "src", file), "utf8").replace(/\r\n/g, "\n") + "\n").join(""));
 }

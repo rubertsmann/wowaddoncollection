@@ -1,5 +1,5 @@
--- GENERATED from guildgames/survivor (TypeScript): do not edit. Change src/rules/*.ts, then run
--- `npm run build` in guildgames/survivor. checksum 9e18a82c source 3a763572
+-- GENERATED from guildgames/survivor (TypeScript): do not edit. Change src/rules/*.ts or src/view/*.ts, then run
+-- `npm run build` in guildgames/survivor. checksum 4bf469a0 source 809cc721
 --
 -- Survivor (third game): the whole simulation (rules only), so it runs and is balanced offline, in the addon and in
 -- the web page. UI/SurvivorArena.lua draws a run; Core/Minigames/SurvivorBetting.lua books its stake.
@@ -117,9 +117,82 @@ local function __TS__ArraySplice(self, ...)
     return out
 end
 
+local function __TS__NumberToFixed(self, fractionDigits)
+    if math.abs(self) >= 1e+21 or self ~= self then
+        return tostring(self)
+    end
+    local f = math.floor(fractionDigits or 0)
+    if f < 0 or f > 99 then
+        error("toFixed() digits argument must be between 0 and 99", 0)
+    end
+    return string.format(
+        ("%." .. tostring(f)) .. "f",
+        self
+    )
+end
+
+local function __TS__ObjectKeys(obj)
+    local result = {}
+    local len = 0
+    for key in pairs(obj) do
+        len = len + 1
+        result[len] = key
+    end
+    return result
+end
+
+local function __TS__ArrayIsArray(value)
+    return type(value) == "table" and (value[1] ~= nil or next(value) == nil)
+end
+
+local function __TS__StringPosition(position, length)
+    if position ~= position then
+        return 0
+    end
+    if position >= length then
+        return length
+    end
+    if position <= -length then
+        return -length
+    end
+    return position >= 0 and math.floor(position) or math.ceil(position)
+end
+
+local function __TS__StringCharCodeAt(self, index)
+    index = __TS__StringPosition(index, #self)
+    if index < 0 then
+        return 0 / 0
+    end
+    return string.byte(self, index + 1) or 0 / 0
+end
+
+local function __TS__StringSubstring(self, start, ____end)
+    start = __TS__StringPosition(start, #self)
+    if ____end ~= nil then
+        ____end = __TS__StringPosition(____end, #self)
+    end
+    if ____end ~= nil and start > ____end then
+        start, ____end = ____end, start
+    end
+    if start >= 0 then
+        start = start + 1
+    else
+        start = 1
+    end
+    if ____end ~= nil and ____end < 0 then
+        ____end = 0
+    end
+    return string.sub(self, start, ____end)
+end
+
 return {
   __TS__ArraySort = __TS__ArraySort,
-  __TS__ArraySplice = __TS__ArraySplice
+  __TS__ArraySplice = __TS__ArraySplice,
+  __TS__NumberToFixed = __TS__NumberToFixed,
+  __TS__ObjectKeys = __TS__ObjectKeys,
+  __TS__ArrayIsArray = __TS__ArrayIsArray,
+  __TS__StringCharCodeAt = __TS__StringCharCodeAt,
+  __TS__StringSubstring = __TS__StringSubstring
 }
  end,
 ["rules.types"] = function(...) 
@@ -2132,10 +2205,643 @@ end
 ____exports.Survivor = Survivor
 return ____exports
  end,
+["view.icons"] = function(...) 
+local ____exports = {}
+local ____rules = require("rules.rules")
+local Survivor = ____rules.Survivor
+____exports.GLYPH_SHAPES = {
+    arrow = "M4 12h14M13 7l5 5-5 5",
+    fan = "M5 12l13-6M5 12h14M5 12l13 6",
+    spiral = "M12 12a2 2 0 1 1 2 2a4 4 0 1 1 4-4a6 6 0 1 1-6-6",
+    chain = "M7 3l5 6-4 2 6 7-1-4 4-1",
+    star = "M12 3l2.6 5.6 6 .7-4.5 4 1.3 6-5.4-3.1-5.4 3.1 1.3-6-4.5-4 6-.7z",
+    down = "M12 3v11M7 10l5 5 5-5M5 20h14",
+    arc = "M4 16a8 8 0 0 1 16 0M4 16l-1-4M20 16l1-4",
+    burst = "M12 8a4 4 0 1 0 .01 0M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2",
+    boomerang = "M5 19c0-8 6-14 14-14M5 19l5-1M19 5l-1 5",
+    heavy = "M5 12h8M12 7l6 5-6 5M3 9v6",
+    drop = "M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z",
+    shield = "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z",
+    heart = "M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z",
+    plus = "M12 5v14M5 12h14",
+    spikes = "M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3",
+    snow = "M12 3v18M4.5 7.5l15 9M19.5 7.5l-15 9",
+    up = "M12 20V5M6 11l6-6 6 6",
+    clock = "M12 4a8 8 0 1 0 .01 0M12 8v4l3 2",
+    three = "M4 7h12M4 12h15M4 17h12M13 4l3 3-3 3",
+    pierce = "M3 12h16M15 8l4 4-4 4M10 5v14",
+    rings = "M12 9a3 3 0 1 0 .01 0M12 4a8 8 0 1 0 .01 0",
+    swirl = "M18 12a6 6 0 1 1-6-6M12 6l3-2M12 6l2 3",
+    leaf = "M5 19C5 9 11 5 19 5c0 8-4 14-14 14zM5 19l7-7",
+    ankh = "M12 11v10M8 14h8M12 11c-3-2-3-7 0-7s3 5 0 7",
+    flag = "M6 21V4h11l-3 4 3 4H6",
+    cross = "M5 19L19 5M5 5l14 14M5 15v4h4M19 15v4h-4",
+    wall = "M4 6h16v12H4zM4 12h16M10 6v6M14 12v6",
+    fang = "M6 5h12l-3 12-3-6-3 6z",
+    fist = "M12 3l2.6 5.6 6 .7-4.5 4 1.3 6-5.4-3.1-5.4 3.1 1.3-6-4.5-4 6-.7zM12 9v4"
+}
+____exports.ITEM_GLYPHS = {
+    bolt = "arrow",
+    arcane = "fan",
+    shadow = "heavy",
+    arrows = "three",
+    lightning = "chain",
+    fireball = "burst",
+    icelance = "snow",
+    smite = "down",
+    knives = "spiral",
+    axe = "boomerang",
+    starfall = "star",
+    cleave = "arc",
+    nova = "rings",
+    might = "up",
+    haste = "clock",
+    volley = "three",
+    pierce = "pierce",
+    reach = "rings",
+    venom = "drop",
+    bramble = "spikes",
+    siphon = "swirl",
+    bulwark = "wall",
+    retribution = "burst",
+    overgrowth = "leaf",
+    armor = "shield",
+    vitality = "heart",
+    regen = "plus",
+    thorns = "spikes",
+    deflect = "cross",
+    barrier = "shield",
+    leech = "fang",
+    revenge = "fist",
+    laststand = "flag",
+    frostaura = "snow",
+    undying = "ankh",
+    heal = "heart"
+}
+____exports.ELEMENT_GLYPHS = {
+    fire = "burst",
+    frost = "snow",
+    storm = "chain",
+    shadow = "swirl",
+    earth = "wall",
+    arcane = "star"
+}
+local function pair(wow, glyph)
+    if wow == nil or wow == "" or glyph == nil or ____exports.GLYPH_SHAPES[glyph] == nil then
+        return nil
+    end
+    return {wow = wow, glyph = glyph}
+end
+function ____exports.ItemIcon(key)
+    local path = Survivor.PATH_BY_KEY[key]
+    local itemKey = path ~= nil and path.of or key
+    local item = itemKey == Survivor.HEAL.key and Survivor.HEAL or Survivor.ITEM_BY_KEY[itemKey]
+    return pair(item ~= nil and item.icon or nil, ____exports.ITEM_GLYPHS[itemKey])
+end
+function ____exports.ElementIcon(key)
+    local element = Survivor.ELEMENT_BY_KEY[key]
+    return pair(element ~= nil and element.icon or nil, ____exports.ELEMENT_GLYPHS[key])
+end
+function ____exports.MissingIcons()
+    local missing = {}
+    for ____, item in ipairs(Survivor.ITEMS) do
+        if ____exports.ItemIcon(item.key) == nil then
+            missing[#missing + 1] = "item:" .. item.key
+        end
+    end
+    if ____exports.ItemIcon(Survivor.HEAL.key) == nil then
+        missing[#missing + 1] = "item:" .. Survivor.HEAL.key
+    end
+    for ____, path in ipairs(Survivor.PATHS) do
+        if ____exports.ItemIcon(path.key) == nil then
+            missing[#missing + 1] = "path:" .. path.key
+        end
+    end
+    for ____, element in ipairs(Survivor.ELEMENTS) do
+        if ____exports.ElementIcon(element.key) == nil then
+            missing[#missing + 1] = "element:" .. element.key
+        end
+    end
+    return missing
+end
+return ____exports
+ end,
+["view.menus"] = function(...) 
+local ____exports = {}
+local ____rules = require("rules.rules")
+local Survivor = ____rules.Survivor
+local ____icons = require("view.icons")
+local ElementIcon = ____icons.ElementIcon
+local ItemIcon = ____icons.ItemIcon
+____exports.MENU_KEYS = {
+    "Pick your first item",
+    "Level up! Pick an item",
+    "Pick an element",
+    "Pick an ability for {element}",
+    "Choose a path",
+    "{ability}: choose its path",
+    "New!",
+    "Lv {n}",
+    "Element"
+}
+local WHITE = {1, 1, 1}
+local GREY = {0.85, 0.85, 0.85}
+____exports.GROUP_COLORS = {active = {1, 0.45, 0.25}, upgrade = {1, 0.82, 0.2}, passive = {0.35, 0.9, 0.45}}
+____exports.PATH_COLOR = {1, 0.82, 0.3}
+____exports.CARD_WIDTH = 54
+____exports.CARD_HEIGHT = 66
+____exports.CARD_GAP = 3
+____exports.MARGIN = 4
+____exports.BACK_SIZE = 16
+____exports.TITLE_TOP = 3
+____exports.TITLE_HEIGHT = 14
+____exports.TEXT_TOP = 20
+____exports.TEXT_HEIGHT = 52
+____exports.CARDS_TOP = 75
+____exports.FOOTER = 18
+local function line(color, wrap, parts)
+    return {color = color, wrap = wrap, parts = parts}
+end
+local function groupLine(run, group, owned, level)
+    local parts = {{kind = "group", group = group}, {kind = "raw", text = "  "}}
+    if owned == 0 then
+        parts[#parts + 1] = {kind = "key", key = "New!"}
+        parts[#parts + 1] = {
+            kind = "raw",
+            text = ((" " .. tostring(Survivor.GroupCounts(run)[group] + 1)) .. "/") .. tostring(Survivor.MAXIMUM[group])
+        }
+    else
+        parts[#parts + 1] = {
+            kind = "key",
+            key = "Lv {n}",
+            params = {n = {
+                kind = "raw",
+                text = "" .. tostring(level)
+            }}
+        }
+    end
+    return line(____exports.GROUP_COLORS[group], false, parts)
+end
+local function itemCard(run, choice, index)
+    if choice.key == Survivor.HEAL.key then
+        return {
+            index = index,
+            pick = "heal",
+            key = choice.key,
+            ability = choice.key,
+            icon = ItemIcon(choice.key),
+            name = {kind = "ability", key = choice.key},
+            owned = 0,
+            level = 0,
+            maximum = 0,
+            rim = Survivor.HEAL.color,
+            lines = {
+                line(WHITE, false, {{kind = "ability", key = choice.key}}),
+                line(GREY, true, {{kind = "about", key = choice.key}})
+            }
+        }
+    end
+    local item = Survivor.ITEM_BY_KEY[choice.key]
+    local owned = run.items[choice.key] or 0
+    local path = run.paths[choice.key]
+    local name = {kind = "ability", key = choice.key, path = path}
+    return {
+        index = index,
+        pick = "item",
+        key = choice.key,
+        ability = choice.key,
+        path = path,
+        icon = ItemIcon(choice.key),
+        name = name,
+        group = item.kind,
+        owned = owned,
+        level = choice.level,
+        maximum = item.maximum,
+        rim = ____exports.GROUP_COLORS[item.kind],
+        lines = {
+            line(WHITE, false, {name}),
+            groupLine(run, item.kind, owned, choice.level),
+            line(GREY, true, {{kind = "about", key = choice.key, path = path}}),
+            line(GREY, true, {{kind = "levels", key = choice.key, level = choice.level, path = path}})
+        }
+    }
+end
+local function elementCard(choice, index)
+    local element = Survivor.ELEMENT_BY_KEY[choice.key]
+    return {
+        index = index,
+        pick = "element",
+        key = choice.key,
+        element = choice.key,
+        icon = ElementIcon(choice.key),
+        name = {kind = "element", key = choice.key},
+        owned = 0,
+        level = 0,
+        maximum = 0,
+        rim = element.color,
+        lines = {
+            line(WHITE, false, {{kind = "element", key = choice.key}}),
+            line(element.color, false, {{kind = "key", key = "Element"}}),
+            line(GREY, true, {{kind = "elementOn", key = choice.key}})
+        }
+    }
+end
+local function targetCard(run, choice, index)
+    local item = Survivor.ITEM_BY_KEY[choice.key]
+    local element = Survivor.ELEMENT_BY_KEY[choice.element]
+    local path = run.paths[choice.key]
+    local name = {kind = "ability", key = choice.key, path = path}
+    return {
+        index = index,
+        pick = "target",
+        key = choice.key,
+        ability = choice.key,
+        path = path,
+        element = choice.element,
+        icon = ItemIcon(choice.key),
+        name = name,
+        group = item.kind,
+        owned = choice.level,
+        level = choice.level,
+        maximum = item.maximum,
+        rim = ____exports.GROUP_COLORS[item.kind],
+        ring = element.color,
+        lines = {
+            line(WHITE, false, {name}),
+            line(element.color, false, {{kind = "element", key = choice.element}}),
+            line(
+                GREY,
+                true,
+                {{
+                    kind = "elementOn",
+                    key = choice.element,
+                    on = Survivor.ElementTargetType(choice.key)
+                }}
+            )
+        }
+    }
+end
+local function pathAbilityCard(run, choice, index)
+    local item = Survivor.ITEM_BY_KEY[choice.key]
+    local lines = {
+        line(WHITE, false, {{kind = "ability", key = choice.key}}),
+        groupLine(run, item.kind, choice.level, choice.level)
+    }
+    for ____, path in ipairs(item.paths or ({})) do
+        lines[#lines + 1] = line(____exports.PATH_COLOR, false, {{kind = "path", key = path}})
+    end
+    return {
+        index = index,
+        pick = "pathAbility",
+        key = choice.key,
+        ability = choice.key,
+        icon = ItemIcon(choice.key),
+        name = {kind = "ability", key = choice.key},
+        group = item.kind,
+        owned = choice.level,
+        level = choice.level,
+        maximum = item.maximum,
+        rim = ____exports.GROUP_COLORS[item.kind],
+        ring = ____exports.PATH_COLOR,
+        lines = lines
+    }
+end
+local function pathCard(run, choice, index)
+    local ability = Survivor.PATH_BY_KEY[choice.key].of
+    local item = Survivor.ITEM_BY_KEY[ability]
+    local name = {kind = "ability", key = ability, path = choice.key}
+    return {
+        index = index,
+        pick = "path",
+        key = choice.key,
+        ability = ability,
+        path = choice.key,
+        icon = ItemIcon(choice.key),
+        name = name,
+        group = item.kind,
+        owned = choice.level,
+        level = choice.level,
+        maximum = item.maximum,
+        rim = ____exports.GROUP_COLORS[item.kind],
+        ring = ____exports.PATH_COLOR,
+        lines = {
+            line(WHITE, false, {name}),
+            groupLine(run, item.kind, choice.level, choice.level),
+            line(GREY, true, {{kind = "about", key = ability, path = choice.key}}),
+            line(GREY, true, {{kind = "levels", key = ability, level = choice.level, path = choice.key}})
+        }
+    }
+end
+local function ownsNothing(run)
+    for ____, item in ipairs(Survivor.ITEMS) do
+        if (run.items[item.key] or 0) > 0 then
+            return false
+        end
+    end
+    return true
+end
+function ____exports.BuildMenu(run)
+    local choices = run.choices
+    if choices == nil or #choices == 0 then
+        return nil
+    end
+    local pick = choices[1].pick
+    local cards = {}
+    local kind = "item"
+    local title
+    if pick == "element" then
+        kind = "element"
+        title = {kind = "key", key = "Pick an element"}
+    elseif pick == "target" then
+        kind = "target"
+        title = {kind = "key", key = "Pick an ability for {element}", params = {element = {kind = "element", key = choices[1].element}}}
+    elseif pick == "pathAbility" then
+        kind = "pathAbility"
+        title = {kind = "key", key = "Choose a path"}
+    elseif pick == "path" then
+        kind = "path"
+        title = {kind = "key", key = "{ability}: choose its path", params = {ability = {kind = "ability", key = Survivor.PATH_BY_KEY[choices[1].key].of}}}
+    else
+        title = {
+            kind = "key",
+            key = ownsNothing(run) and "Pick your first item" or "Level up! Pick an item"
+        }
+    end
+    do
+        local index = 1
+        while index <= #choices do
+            local choice = choices[index]
+            if kind == "element" then
+                cards[#cards + 1] = elementCard(choice, index)
+            elseif kind == "target" then
+                cards[#cards + 1] = targetCard(run, choice, index)
+            elseif kind == "pathAbility" then
+                cards[#cards + 1] = pathAbilityCard(run, choice, index)
+            elseif kind == "path" then
+                cards[#cards + 1] = pathCard(run, choice, index)
+            else
+                cards[#cards + 1] = itemCard(run, choice, index)
+            end
+            index = index + 1
+        end
+    end
+    return {kind = kind, title = title, back = kind == "target" or kind == "path", cards = cards}
+end
+local function rect(left, top, width, height)
+    return {left = left, right = left + width, top = top, bottom = top + height}
+end
+function ____exports.MenuLayout(view, width, height, hudTop)
+    local count = view.kind == "element" and 0 or #view.cards
+    local room = width - 2 * ____exports.MARGIN
+    local oneRow = count * ____exports.CARD_WIDTH + math.max(0, count - 1) * ____exports.CARD_GAP <= room
+    local rows = {}
+    local cardWidth = ____exports.CARD_WIDTH
+    local cardHeight = math.min(____exports.CARD_HEIGHT, hudTop - ____exports.CARDS_TOP)
+    if count > 0 and oneRow then
+        rows[1] = count
+    elseif count > 0 then
+        local first = math.ceil(count / 2)
+        rows[1] = first
+        rows[2] = count - first
+        cardWidth = math.min(
+            ____exports.CARD_WIDTH,
+            math.floor((room - (first - 1) * ____exports.CARD_GAP) / first)
+        )
+        cardHeight = math.min(
+            ____exports.CARD_HEIGHT,
+            math.floor((height - ____exports.FOOTER - ____exports.CARDS_TOP - ____exports.CARD_GAP) / 2)
+        )
+    end
+    local cards = {}
+    local top = ____exports.CARDS_TOP
+    for ____, inRow in ipairs(rows) do
+        local total = inRow * cardWidth + (inRow - 1) * ____exports.CARD_GAP
+        local left = math.floor((width - total) / 2)
+        do
+            local column = 0
+            while column < inRow do
+                cards[#cards + 1] = rect(left + column * (cardWidth + ____exports.CARD_GAP), top, cardWidth, cardHeight)
+                column = column + 1
+            end
+        end
+        top = top + cardHeight + ____exports.CARD_GAP
+    end
+    local pipsTop = cardHeight - 8
+    local iconSize = math.max(
+        8,
+        math.min(cardWidth - 12, pipsTop - 2 - 16)
+    )
+    local side = ____exports.MARGIN + ____exports.BACK_SIZE + ____exports.MARGIN
+    return {
+        title = rect(side, ____exports.TITLE_TOP, width - 2 * side, ____exports.TITLE_HEIGHT),
+        back = view.back and rect(____exports.MARGIN, ____exports.TITLE_TOP - 1, ____exports.BACK_SIZE, ____exports.BACK_SIZE) or nil,
+        text = rect(2 * ____exports.MARGIN, ____exports.TEXT_TOP, width - 4 * ____exports.MARGIN, ____exports.TEXT_HEIGHT),
+        cards = cards,
+        rows = rows,
+        hideHud = #rows > 1,
+        face = {
+            name = rect(3, 3, cardWidth - 6, 11),
+            icon = rect(
+                math.floor((cardWidth - iconSize) / 2),
+                16 + math.floor((pipsTop - 2 - 16 - iconSize) / 2),
+                iconSize,
+                iconSize
+            ),
+            pips = rect(3, pipsTop, cardWidth - 6, 5)
+        }
+    }
+end
+return ____exports
+ end,
+["view.parity"] = function(...) 
+local ____lualib = require("lualib_bundle")
+local __TS__NumberToFixed = ____lualib.__TS__NumberToFixed
+local __TS__ObjectKeys = ____lualib.__TS__ObjectKeys
+local __TS__ArrayIsArray = ____lualib.__TS__ArrayIsArray
+local __TS__ArraySort = ____lualib.__TS__ArraySort
+local __TS__StringCharCodeAt = ____lualib.__TS__StringCharCodeAt
+local __TS__StringSubstring = ____lualib.__TS__StringSubstring
+local ____exports = {}
+local xorByte
+local ____rules = require("rules.rules")
+local Survivor = ____rules.Survivor
+local ____mathx = require("rules.mathx")
+local mod = ____mathx.mod
+local ____menus = require("view.menus")
+local BuildMenu = ____menus.BuildMenu
+local MenuLayout = ____menus.MenuLayout
+function xorByte(a, b)
+    local result = 0
+    local ____bit = 1
+    do
+        local place = 0
+        while place < 8 do
+            if mod(
+                math.floor(a / ____bit),
+                2
+            ) ~= mod(
+                math.floor(b / ____bit),
+                2
+            ) then
+                result = result + ____bit
+            end
+            ____bit = ____bit * 2
+            place = place + 1
+        end
+    end
+    return result
+end
+____exports.PARITY_STEPS = 40
+local function numberText(value)
+    return math.floor(value) == value and "" .. tostring(value) or __TS__NumberToFixed(value, 4)
+end
+function ____exports.Canonical(value)
+    if value == nil or value == nil then
+        return "nil"
+    end
+    if type(value) == "number" then
+        return numberText(value)
+    end
+    if type(value) == "boolean" then
+        return value and "true" or "false"
+    end
+    if type(value) == "string" then
+        return ("\"" .. value) .. "\""
+    end
+    local ____table = value
+    local keys = __TS__ObjectKeys(____table)
+    if #keys == 0 then
+        return "{}"
+    end
+    if __TS__ArrayIsArray(value) then
+        local parts = {}
+        for ____, entry in ipairs(value) do
+            parts[#parts + 1] = ____exports.Canonical(entry)
+        end
+        return ("[" .. table.concat(parts, ",")) .. "]"
+    end
+    __TS__ArraySort(keys)
+    local parts = {}
+    for ____, key in ipairs(keys) do
+        if ____table[key] ~= nil then
+            parts[#parts + 1] = (key .. "=") .. ____exports.Canonical(____table[key])
+        end
+    end
+    return ("{" .. table.concat(parts, ",")) .. "}"
+end
+function ____exports.Fnv(text)
+    local hash = 2166136261
+    do
+        local index = 0
+        while index < #text do
+            local low = mod(hash, 256)
+            hash = hash - low + xorByte(
+                low,
+                mod(
+                    __TS__StringCharCodeAt(text, index),
+                    256
+                )
+            )
+            hash = mod(
+                hash * 403 + mod(hash, 256) * 16777216,
+                4294967296
+            )
+            index = index + 1
+        end
+    end
+    local digits = "0123456789abcdef"
+    local out = ""
+    do
+        local place = 7
+        while place >= 0 do
+            local digit = mod(
+                math.floor(hash / 16 ^ place),
+                16
+            )
+            out = out .. __TS__StringSubstring(digits, digit, digit + 1)
+            place = place - 1
+        end
+    end
+    return out
+end
+local function seeded(seed)
+    local state = seed
+    return function()
+        state = mod(state * 1103515245 + 12345, 2147483648)
+        return state / 2147483648
+    end
+end
+function ____exports.ParityLines(pick, seed)
+    local run = Survivor.NewRun(
+        "Bot",
+        0,
+        seeded(seed * 7919 + 13)
+    )
+    local lines = {}
+    do
+        local step = 1
+        while step <= ____exports.PARITY_STEPS do
+            if run.choices == nil then
+                run.choices = Survivor.Offer(run)
+            end
+            local view = BuildMenu(run)
+            lines[#lines + 1] = (((tostring(step) .. " ") .. ____exports.Canonical(view)) .. " ") .. ____exports.Canonical(MenuLayout(view, 290, 200, 141))
+            if view.kind == "target" and step % 4 == 0 then
+                Survivor.ElementBack(run)
+            elseif view.kind == "path" and step % 4 == 1 then
+                Survivor.PathBack(run)
+            else
+                if view.kind == "item" and step % 3 == 0 then
+                    run.elementDue = run.elementDue + 1
+                end
+                if view.kind == "item" and step % 5 == 0 then
+                    run.pathDue = run.pathDue + 1
+                end
+                Survivor.Choose(
+                    run,
+                    pick(run)
+                )
+            end
+            step = step + 1
+        end
+    end
+    return lines
+end
+return ____exports
+ end,
 ["host.lua-entry"] = function(...) 
 local ____exports = {}
 local ____rules = require("rules.rules")
 local Survivor = ____rules.Survivor
+local ____icons = require("view.icons")
+local ElementIcon = ____icons.ElementIcon
+local ItemIcon = ____icons.ItemIcon
+local MissingIcons = ____icons.MissingIcons
+local ____menus = require("view.menus")
+local BuildMenu = ____menus.BuildMenu
+local GROUP_COLORS = ____menus.GROUP_COLORS
+local MENU_KEYS = ____menus.MENU_KEYS
+local MenuLayout = ____menus.MenuLayout
+local PATH_COLOR = ____menus.PATH_COLOR
+local ____parity = require("view.parity")
+local Canonical = ____parity.Canonical
+local Fnv = ____parity.Fnv
+local PARITY_STEPS = ____parity.PARITY_STEPS
+local ParityLines = ____parity.ParityLines
+Survivor.View = {
+    BuildMenu = BuildMenu,
+    MenuLayout = MenuLayout,
+    MENU_KEYS = MENU_KEYS,
+    ItemIcon = ItemIcon,
+    ElementIcon = ElementIcon,
+    MissingIcons = MissingIcons,
+    GROUP_COLORS = GROUP_COLORS,
+    PATH_COLOR = PATH_COLOR,
+    Canonical = Canonical,
+    Fnv = Fnv,
+    PARITY_STEPS = PARITY_STEPS,
+    ParityLines = ParityLines
+}
 addon.Survivor = Survivor
 return ____exports
  end,

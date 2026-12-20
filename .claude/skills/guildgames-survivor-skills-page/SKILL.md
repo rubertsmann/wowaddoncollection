@@ -53,7 +53,11 @@ The generator stops with an assert naming what is wrong; fix the cause, never lo
 on a stub DOM: every ability selected with 300 preview frames, every view, every hash route; it fails on a script
 error, `undefined`, `NaN`, or a view showing fewer entries than the data. It does not prove the looks: when the Chrome
 extension is connected, also open the page (serve a copy from the scratchpad with `python -m http.server`; `file://`
-is refused) and look at all three tabs. Say so when you could not.
+is refused) and look at all three tabs. Say so when you could not. Pick a fresh port each time: an old server left on
+a port serves an old copy and looks like a broken build.
+After a change to `survivor/src/web/*.ts` run `npm run build` in `guildgames/survivor` first: the bundle's source checksum
+covers only rules and view, so the generator does not notice a stale Play tab. A failed `npm test` (or the release
+pipeline's prebuild) also rewrites `build/web/survivor.js`; rebuild before generating the page.
 
 ## Update the artifact
 The page is a **public** artifact (anyone with the link), slug `cb1c0299-cabd-420d-8b07-decbe608d256`
@@ -76,7 +80,7 @@ On a conflict, someone changed it: `read_artifact`, then ask before overwriting.
 
 ## Upgrade the page (new view, section, control)
 - `#game` is the game-only phone view of the Play tab: body class `gm` hides everything but the arena and turns `.plive` into a bottom card (`setSheet`). It has no tab section of its own; keep the bench controls out of it.
-  Its pick cards are pictures (`pictureCards`, run by a MutationObserver on `#p-overlay`): name on top, glyph, level pips; the text moves into one `.tipbox` above the cards, shown on hover/focus or a 350 ms touch hold (the click ending a hold is swallowed). The Play tab keeps text cards.
+  The pick menus in the Play tab and `#game` are the same nodes: `src/web/play.ts` draws `View.BuildMenu(run)` (the model the WoW arena draws too) as picture cards (name, glyph from `View.GLYPH_SHAPES`/`ITEM_GLYPHS`, pips) laid out by `View.MenuLayout`, with one `.tipbox` in a fixed `.tipslot` above them (hover/focus, or a 350 ms touch hold whose click is swallowed). `#game` only hides things by CSS: the play area itself (`.arena`: HUD of time, level and health, the `.overlay` over the whole area, the empty `.tipbox` hidden) has one set of rules for both, so the Play tab's arena looks like `#game`; only its size and the `.gm .overlay` (fixed, full screen) differ. Never style the arena under `.gm` alone. A menu change goes in `src/view/menus.ts`, never in the template. The page check asserts WoW titles, one card per choice and Play = `#game`.
 - Template rules: dark arena look, Cinzel headings, Inter body; group colours attack `#ff7340`, upgrade `#ffd133`,
   passive `#59e673`, synergy `#6fd3ff`, gold `#e8b04a`. No remote images (the artifact CSP blocks them): icons are SVG
   glyphs. Motion stops under `prefers-reduced-motion`. Targets at least 44 px; interactive cards are

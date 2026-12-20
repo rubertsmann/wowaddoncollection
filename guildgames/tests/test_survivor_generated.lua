@@ -22,13 +22,13 @@ local function fnv(text)
     return string.format("%08x", hash)
 end
 
--- the .ts files the Lua comes from (src/rules/ and the Lua entry), by their path from src/, sorted
+-- the .ts files the Lua comes from (src/rules/, src/view/ and the Lua entry), by their path from src/, sorted
 local function luaSources()
     local files = {}
     local listing = io.popen('dir /s /b survivor\\src\\*.ts 2>nul || find survivor/src -name "*.ts"')
     for line in listing:lines() do
         local path = line:gsub("\\", "/"):match("survivor/src/(.+%.ts)$")
-        if path and (path:match("^rules/") or path == "host/lua-entry.ts") then files[#files + 1] = path end
+        if path and (path:match("^rules/") or path:match("^view/") or path == "host/lua-entry.ts") then files[#files + 1] = path end
     end
     listing:close()
     table.sort(files)

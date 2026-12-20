@@ -10,7 +10,8 @@ One description per addon, <addon>/tools/pipeline.json:
         "savedVariables": "GuildGamesDevDB",
         "replace": {"Bindings.xml": [["\"GUILDGAMES\"", "\"GUILDGAMESDEV\""]]}   # optional: per-file text swaps
       },
-      "companions": {"probe": {"from": "dev/Probe", "folder": "Probe"}}   # optional: extra folders, deploy --with probe
+      "companions": {"probe": {"from": "dev/Probe", "folder": "Probe"}},  # optional: extra folders, deploy --with probe
+      "prebuild": [{"cwd": "survivor", "run": ["npm", "test"]}]   # optional: checks that must pass before build/deploy
     }
 
 Every build is a pure function of the file contents: entries sorted, fixed timestamps (1980-01-01), fixed permissions,
@@ -23,6 +24,7 @@ import io
 import json
 import os
 import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -56,6 +58,7 @@ class Addon:
         self.embeds = list(self.config.get("embeds", []))
         self.dev = self.config.get("dev")
         self.companions = dict(self.config.get("companions", {}))
+        self.prebuild = list(self.config.get("prebuild", []))
         self.toc_path = os.path.join(self.dir, self.name + ".toc")
         if not os.path.isfile(self.toc_path):
             raise PipelineError("missing %s" % self.toc_path)
@@ -75,6 +78,24 @@ class Addon:
 
     def embed_source(self, embed):
         return os.path.normpath(os.path.join(self.dir, embed["from"]))
+
+
+def run_prebuild(addon, log=print):
+    """Runs every prebuild check of the addon (e.g. generated files are current); the first failure stops the build.
+    "{python}" in a command stands for this interpreter."""
+    for step in addon.prebuild:
+        command = [sys.executable if part == "{python}" else part for part in step["run"]]
+        command[0] = shutil.which(command[0]) or command[0]   # npm is npm.cmd on Windows
+        cwd = os.path.join(addon.dir, step.get("cwd", ".").replace("/", os.sep))
+        try:
+            result = subprocess.run(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        except OSError as error:
+            raise PipelineError("prebuild '%s' in %s could not start: %s" % (" ".join(step["run"]), cwd, error))
+        if result.returncode != 0:
+            tail = result.stdout.decode("utf-8", "replace").strip().splitlines()[-15:]
+            raise PipelineError("prebuild '%s' in %s failed (exit %d):\n  %s"
+                                % (" ".join(step["run"]), cwd, result.returncode, "\n  ".join(tail)))
+        log("prebuild ok: %s (%s)" % (" ".join(step["run"]), step.get("cwd", ".")))
 
 
 def read_text(path):

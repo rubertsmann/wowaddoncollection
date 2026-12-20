@@ -64,6 +64,8 @@ return {
             for key in slurp(path):gmatch('%f[%w_]Text%["(.-)"%]') do used[key] = path end
         end
         harness.truthy(next(used), "found no Text[...] keys: the lint pattern is broken")
+        -- the Survivor pick menus carry their keys in the generated model; the arena translates them
+        for _, key in ipairs(addon.Survivor.View.MENU_KEYS) do used[key] = used[key] or "Survivor.View.MENU_KEYS" end
         local missing, unused, badPlaceholders = {}, {}, {}
         for key, path in pairs(used) do if german[key] == nil then missing[#missing + 1] = key .. " (" .. path .. ")" end end
         for key, translation in pairs(german) do

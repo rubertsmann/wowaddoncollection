@@ -5,8 +5,9 @@ local addonName, addon = ...
 --     projectiles (item icons or sparks with a short trail), the cleave as a sword sweeping round the tower plus a
 --     shockwave, the nova as a frost ring, blast rings, lightning, death puffs, a red flash when the tower is hurt
 --   HUD: timer with the live payout percent, a line towards the next minute, experience bar, level, the owned items
---   level-up: up to five item cards over the arena (the run is paused until one is picked); on prompt levels the element
---     menu: element cards, then a tile per free ability and a Back button
+--   pick menus (level-up, element, path; the run is paused until one is picked), drawn from Survivor.View like the web
+--     Play tab: a title, Back, a text box that reads the card under the mouse, and the cards (the element menu's first
+--     step: orbs); two rows of cards hide the HUD's ability rows
 --   end: survived = burst, ring, glow and the payout floating up; fallen = shake, red text
 -- The stake is booked as pending when the run starts (Survivor.Begin) and settled when it ends (Survivor.Settle).
 -- While a run is open the game switch is locked (GamesTab.IsBusy). Closing the window pauses the run (no OnUpdate).
@@ -31,17 +32,18 @@ local ICON_PROJECTILES = { arrows = "point", knives = "point", axe = "spin" }
 local MAXIMUM_DRAWN_ENEMIES = addon.Survivor.MAXIMUM_ENEMIES
 SurvivorArena.MAXIMUM_DRAWN_ENEMIES = MAXIMUM_DRAWN_ENEMIES
 local SWORD_TEXTURE = "Interface\\Icons\\INV_Sword_04"
-local CARD_WIDTH, CARD_HEIGHT, CARD_GAP, CARD_TITLE_HEIGHT = 54, 66, 3, 14
--- the element menu's second step: one tile per free ability (at most 5 attacks + 3 offensive passives), Back below
-local TILE_SIZE, TILE_GAP, TILE_ROW, BACK_SIZE = 30, 8, 5, 18
--- tiles of the element menu (free abilities) and of the path menu (owned skills: attacks and passives)
-local TILE_COUNT = math.max(addon.Survivor.MAXIMUM.active + #addon.Survivor.ELEMENT_PASSIVES,
-    addon.Survivor.MAXIMUM.active + addon.Survivor.MAXIMUM.passive)
-local PATH_COLOR = { 1, 0.82, 0.3 }   -- the path menu's rims and its cue; a skipped path menu shows a red X
+-- the pick menus' model and layout (generated from survivor/src/view, shared with the web Play tab)
+local View = addon.Survivor.View
+-- the most cards one menu shows: the path menu's owned attacks and passives, the element menu's free abilities
+local MENU_CARDS = math.max(addon.Survivor.OFFER_SIZE, addon.Survivor.MAXIMUM.active + addon.Survivor.MAXIMUM.passive,
+    addon.Survivor.MAXIMUM.active + #addon.Survivor.ELEMENT_PASSIVES)
+local MAXIMUM_PIPS = 0   -- the most levels an ability has (pips on a card)
+for _, item in ipairs(addon.Survivor.ITEMS) do MAXIMUM_PIPS = math.max(MAXIMUM_PIPS, item.maximum) end
+local PATH_COLOR = View.PATH_COLOR   -- the path menu's rings and its cue; a skipped path menu shows a red X
 -- the skipped path menu: "Choose a path", a red X over the tower and "No abilities with a path left"; the run holds for
 -- SKIP_SECONDS, then goes on by itself
 local SKIP_COLOR, SKIP_SECONDS, SKIP_TO = { 1, 0.35, 0.29 }, 1.8, 34
--- the path menu deals in: the ability tiles rise out of the tower one after another, then the path cards fly out of
+-- the path menu deals in: the ability cards rise out of the tower one after another, then the path cards fly out of
 -- the picked ability along golden fork lines
 local DEAL_SECONDS, DEAL_STAGGER, FORK_SECONDS = 0.34, 0.08, 0.9
 -- burning ground of the fireball paths: napalm patches and the flamesnake's trail
@@ -150,14 +152,6 @@ local function abilityName(run, key)
 end
 SurvivorArena.AbilityName = abilityName
 
--- What an ability does: the path's text once it took one, else its own.
----@param run SurvivorRun|nil
----@param key string
----@return string
-local function abilityDescription(run, key)
-    local path = run and run.paths and run.paths[key]
-    return path and PATH_TEXT[path] and PATH_TEXT[path].description or ITEM_TEXT[key].description
-end
 -- the elements: name, what it does in general (the element card) and per target type (the ability tiles)
 ---@type table<string, { name: string, description: string, attack: string, thorns: string, deflect: string, revenge: string }>
 local ELEMENT_TEXT = {
@@ -195,9 +189,9 @@ local ELEMENT_TEXT = {
 SurvivorArena.ELEMENT_TEXT = ELEMENT_TEXT
 -- the three ability groups: name (the card corner's tooltip) and colour (card corner, HUD row edge)
 local GROUP_STYLE = {
-    active = { name = Text["Attack"], color = { 1, 0.45, 0.25 } },
-    upgrade = { name = Text["Upgrade"], color = { 1, 0.82, 0.2 } },
-    passive = { name = Text["Passive effect"], color = { 0.35, 0.9, 0.45 } },
+    active = { name = Text["Attack"], color = View.GROUP_COLORS.active },
+    upgrade = { name = Text["Upgrade"], color = View.GROUP_COLORS.upgrade },
+    passive = { name = Text["Passive effect"], color = View.GROUP_COLORS.passive },
 }
 SurvivorArena.GROUP_STYLE = GROUP_STYLE
 SurvivorArena.ITEM_TEXT = ITEM_TEXT
@@ -357,6 +351,7 @@ local function drawHud(run)
     -- the time (gold once 1:00 pays); the line fills towards the next minute until the cap
     local Survivor = addon.Survivor
     widgets.timerText:SetText(clock(run.time))
+    widgets.timerText:SetShown(run.choices == nil)   -- an open menu's title row takes its place
     if Survivor.PercentAt(run.time) > 0 then widgets.timerText:SetTextColor(1, 0.82, 0) else widgets.timerText:SetTextColor(1, 1, 1) end
     local minute = Survivor.MILESTONE_SECONDS
     local share = run.time >= Survivor.MAXIMUM_SECONDS and 1 or (run.time % minute) / minute
@@ -384,7 +379,7 @@ local function drawHud(run)
                     slot.icon:SetPoint("TOPLEFT", inset, -inset); slot.icon:SetPoint("BOTTOMRIGHT", -inset, inset)
                 end
                 slot.level = level
-                slot:Show()
+                slot:SetShown(not widgets.hudHidden)   -- two rows of menu cards cover the HUD rows
             end
         end
     end
@@ -732,7 +727,101 @@ local function handleEvent(event)
     end
 end
 
------------------------------------------------------------------- item cards
+------------------------------------------------------------------ pick menus
+
+-- The pick menus (level-up, element, path) come from Survivor.View, generated from survivor/src/view: the same model
+-- the web Play tab draws. BuildMenu says what is shown (title, cards, the text box lines, Back), MenuLayout where. This
+-- part turns its text parts into words (Text and the text tables above) and its rects into frames.
+
+-- The words of one text part of a menu (a title, a card name, a line of the text box). The per-level numbers ("levels")
+-- belong to the web page only: they give "" here.
+---@param part table
+---@return string
+local function partText(part)
+    local kind = part.kind
+    if kind == "key" then
+        if not part.params then return Text[part.key] end
+        local params = {}
+        for name, param in pairs(part.params) do params[name] = partText(param) end
+        return Format(Text[part.key], params)
+    elseif kind == "ability" then
+        local path = part.path and PATH_TEXT[part.path]
+        return path and (ITEM_TEXT[part.key].name .. " - " .. path.name) or ITEM_TEXT[part.key].name
+    elseif kind == "path" then
+        return PATH_TEXT[part.key].name
+    elseif kind == "element" then
+        return ELEMENT_TEXT[part.key].name
+    elseif kind == "about" then
+        local path = part.path and PATH_TEXT[part.path]
+        return path and path.description or ITEM_TEXT[part.key].description
+    elseif kind == "elementOn" then
+        return ELEMENT_TEXT[part.key][part.on or "description"]
+    elseif kind == "group" then
+        return GROUP_STYLE[part.group].name
+    elseif kind == "raw" then
+        return part.text
+    end
+    return ""
+end
+SurvivorArena.PartText = partText
+
+-- The text box lines of a menu card: its lines in words and colours; a line without words is left out.
+---@param card table a MenuView card
+---@return { text: string, color: number[], wrap: boolean }[]
+function SurvivorArena.CardLines(card)
+    local lines = {}
+    for _, line in ipairs(card.lines) do
+        local words = {}
+        for _, part in ipairs(line.parts) do words[#words + 1] = partText(part) end
+        local text = table.concat(words)
+        if text ~= "" then lines[#lines + 1] = { text = text, color = line.color, wrap = line.wrap } end
+    end
+    return lines
+end
+
+-- the menu of `run` in arena rects (MenuLayout for this arena), or nil while nothing is to pick
+---@param run SurvivorRun
+---@return table|nil view, table|nil layout
+function SurvivorArena.Menu(run)
+    local view = View.BuildMenu(run)
+    if not view then return nil, nil end
+    return view, View.MenuLayout(view, ARENA_WIDTH, ARENA_HEIGHT, HUD_ROWS_TOP)
+end
+
+-- places `region` on an arena rect (top counting down)
+---@param region table
+---@param rect table
+local function placeOnArena(region, rect)
+    region:ClearAllPoints()
+    region:SetPoint("TOPLEFT", widgets.arena, "TOPLEFT", rect.left, -rect.top)
+    region:SetSize(rect.right - rect.left, rect.bottom - rect.top)
+end
+
+-- The text box shows the lines of the card or orb under the mouse (`source.lines`), else stays empty; its edge takes
+-- the card's rim colour.
+---@param source table|nil
+local function showText(source)
+    local box = widgets.textBox
+    if not box then return end
+    local lines = source and source.lines
+    box.lines = lines
+    if not lines then
+        box.text:SetText("")
+        box.edge:SetColorTexture(1, 1, 1, 0.15)
+        return
+    end
+    local shown = {}
+    for index, line in ipairs(lines) do
+        local color = line.color
+        shown[index] = ("|cff%02x%02x%02x%s|r"):format(math.floor(color[1] * 255 + 0.5), math.floor(color[2] * 255 + 0.5),
+            math.floor(color[3] * 255 + 0.5), line.text)
+    end
+    box.text:SetText(table.concat(shown, "\n"))
+    local rim = source.rimColor or { 1, 1, 1 }
+    box.edge:SetColorTexture(rim[1], rim[2], rim[3], 0.8)
+end
+
+local paintBomb   -- the bomb button hides while a menu is open (below, with the controls)
 
 local function hideOrbs()
     for _, orb in ipairs(widgets.orbs or {}) do orb:Hide() end
@@ -742,89 +831,21 @@ end
 local function hideCards()
     hideOrbs()
     for _, card in ipairs(widgets.cards) do card:Hide() end
-    for _, tile in ipairs(widgets.tiles or {}) do tile:Hide() end
     if widgets.backButton then widgets.backButton:Hide() end
+    if widgets.textBox then showText(nil); widgets.textBox:Hide() end
     widgets.cardTitle:Hide()
+    widgets.menu, widgets.menuLayout, widgets.hudHidden = nil, nil, false
+    if paintBomb then paintBomb() end
 end
 
--- The level-up picker in arena rectangles ({ name, left, right, top, bottom }; top counts down from the arena's top):
--- the title, one card per choice centred in a row, and the card face (icon, one name line, group icon) in card
--- coordinates.
----@param count integer cards shown, 1..Survivor.OFFER_SIZE
----@return { title: table, cards: table[], face: { icon: table, name: table, group: table } }
-function SurvivorArena.CardLayout(count)
-    local total = count * CARD_WIDTH + math.max(0, count - 1) * CARD_GAP
-    local left = math.floor((ARENA_WIDTH - total) / 2)
-    local top = math.floor((ARENA_HEIGHT - CARD_HEIGHT) / 2) + 8
-    local layout = {
-        title = { name = "title", left = 4, right = ARENA_WIDTH - 4, top = top - 4 - CARD_TITLE_HEIGHT, bottom = top - 4 },
-        cards = {},
-        face = {
-            icon = { name = "icon", left = (CARD_WIDTH - 30) / 2, right = (CARD_WIDTH + 30) / 2, top = 5, bottom = 35 },
-            name = { name = "name", left = 3, right = CARD_WIDTH - 3, top = 37, bottom = 48 },
-            group = { name = "group", left = (CARD_WIDTH - 14) / 2, right = (CARD_WIDTH + 14) / 2, top = 50, bottom = 64 },
-        },
-    }
-    for index = 1, count do
-        local cardLeft = left + (index - 1) * (CARD_WIDTH + CARD_GAP)
-        layout.cards[index] = { name = "card" .. index, left = cardLeft, right = cardLeft + CARD_WIDTH, top = top, bottom = top + CARD_HEIGHT }
-    end
-    return layout
-end
-
--- The element menu's second step in arena rectangles (as CardLayout): the title, one tile per free ability (one row of
--- up to TILE_ROW, else two rows, the first one longer), centred, and the Back button under them; the block keeps above
--- the HUD's ability rows.
----@param count integer tiles shown, 1..TILE_COUNT
----@return { title: table, tiles: table[], back: table }
-function SurvivorArena.ElementLayout(count)
-    local rows = count <= TILE_ROW and 1 or 2
-    local perRow = rows == 1 and count or math.ceil(count / 2)
-    local height = rows * TILE_SIZE + (rows - 1) * TILE_GAP + TILE_GAP + BACK_SIZE
-    local top = math.min(math.floor((ARENA_HEIGHT - height) / 2) + 8, HUD_ROWS_TOP - height)
-    local layout = {
-        title = { name = "title", left = 4, right = ARENA_WIDTH - 4, top = top - 4 - CARD_TITLE_HEIGHT, bottom = top - 4 },
-        tiles = {},
-    }
-    for index = 1, count do
-        local row = index <= perRow and 1 or 2
-        local inRow = row == 1 and math.min(count, perRow) or count - perRow
-        local column = row == 1 and index or index - perRow
-        local width = inRow * TILE_SIZE + (inRow - 1) * TILE_GAP
-        local left = math.floor((ARENA_WIDTH - width) / 2) + (column - 1) * (TILE_SIZE + TILE_GAP)
-        local tileTop = top + (row - 1) * (TILE_SIZE + TILE_GAP)
-        layout.tiles[index] = { name = "tile" .. index, left = left, right = left + TILE_SIZE, top = tileTop, bottom = tileTop + TILE_SIZE }
-    end
-    local backTop = top + rows * TILE_SIZE + (rows - 1) * TILE_GAP + TILE_GAP
-    local backLeft = math.floor((ARENA_WIDTH - BACK_SIZE) / 2)
-    layout.back = { name = "back", left = backLeft, right = backLeft + BACK_SIZE, top = backTop, bottom = backTop + BACK_SIZE }
-    return layout
-end
-
--- The path menu's second step in arena rectangles (as CardLayout): the title, one card per path centred in a row and the
--- Back button under them; the block keeps above the HUD's ability rows.
----@param count integer path cards shown, 1..Survivor.OFFER_SIZE
----@return { title: table, cards: table[], face: table, back: table }
-function SurvivorArena.PathLayout(count)
-    local layout = SurvivorArena.CardLayout(count)
-    local height = CARD_HEIGHT + TILE_GAP + BACK_SIZE
-    local shift = math.min(0, HUD_ROWS_TOP - height - layout.cards[1].top)
-    layout.title.top, layout.title.bottom = layout.title.top + shift, layout.title.bottom + shift
-    for _, card in ipairs(layout.cards) do card.top, card.bottom = card.top + shift, card.bottom + shift end
-    local backTop = layout.cards[1].bottom + TILE_GAP
-    local backLeft = math.floor((ARENA_WIDTH - BACK_SIZE) / 2)
-    layout.back = { name = "back", left = backLeft, right = backLeft + BACK_SIZE, top = backTop, bottom = backTop + BACK_SIZE }
-    return layout
-end
-
--- The element menu's first step in arena rectangles (as CardLayout): one round orb per element centred in a row and
--- the name line under each (shown on hover). The title is CardLayout's.
+-- The element menu's first step in arena rectangles: one round orb per element centred in a row and the name line under
+-- each (shown on hover). The title, Back and the text box are MenuLayout's.
 ---@param count integer orbs shown, 1..ELEMENT_OFFER
----@return { title: table, orbs: table[], labels: table[] }
+---@return { orbs: table[], labels: table[] }
 function SurvivorArena.OrbLayout(count)
     local total = count * ORB_SIZE + math.max(0, count - 1) * ORB_GAP
     local left = math.floor((ARENA_WIDTH - total) / 2)
-    local layout = { title = SurvivorArena.CardLayout(1).title, orbs = {}, labels = {} }
+    local layout = { orbs = {}, labels = {} }
     for index = 1, count do
         local orbLeft = left + (index - 1) * (ORB_SIZE + ORB_GAP)
         layout.orbs[index] = { name = "orb" .. index, left = orbLeft, right = orbLeft + ORB_SIZE, top = ORB_TOP, bottom = ORB_TOP + ORB_SIZE }
@@ -835,7 +856,6 @@ function SurvivorArena.OrbLayout(count)
     end
     return layout
 end
-
 -- Where orb `index` of `count` is drawn `age` seconds after the menu opened, `hover` (0..1) lifted. It spirals out of
 -- the arena centre (the tower) with ORB_TURNS turns, spinning and growing, staggered per orb; once landed it swings like
 -- a pendulum hanging above it (damped, then a slight sway) and glows once in its colour. Pure: no widgets.
@@ -874,65 +894,6 @@ function SurvivorArena.OrbPose(index, count, age, hover)
         alpha = math.min(1, progress * 3), glow = math.min(1, glow + 0.3 * hover), label = hover, landed = landed }
 end
 
--- The hover text of an ability tile of the element menu: the ability, then the element in its colour with what it does
--- to this ability (the line of its target type).
----@param key string the ability
----@param elementKey string
----@return { text: string, color: number[], wrap?: boolean }[] lines, the first is the title
-function SurvivorArena.ElementTileTooltip(key, elementKey)
-    local element = addon.Survivor.ELEMENT_BY_KEY[elementKey]
-    local texts = ELEMENT_TEXT[elementKey]
-    return { { text = ITEM_TEXT[key].name, color = { 1, 1, 1 } },
-        { text = texts.name, color = element.color },
-        { text = texts[addon.Survivor.ElementTargetType(key)], color = { 0.85, 0.85, 0.85 }, wrap = true } }
-end
-
--- The hover text of a level-up card: the name, then the group in its colour with "New! 3/5" (the group slot it fills)
--- or "Lv n", then the description. The heal card has no group line. An element card: its name, "Element" in its colour,
--- what it does.
----@param run SurvivorRun
----@param choice SurvivorChoice
----@return { text: string, color: number[], wrap?: boolean }[] lines, the first is the title
-function SurvivorArena.CardTooltip(run, choice)
-    local Survivor = addon.Survivor
-    if choice.pick == "element" then
-        local element, texts = Survivor.ELEMENT_BY_KEY[choice.key], ELEMENT_TEXT[choice.key]
-        return { { text = texts.name, color = { 1, 1, 1 } }, { text = Text["Element"], color = element.color },
-            { text = texts.description, color = { 0.85, 0.85, 0.85 }, wrap = true } }
-    end
-    if choice.pick == "pathAbility" or choice.pick == "path" then
-        local path = choice.pick == "path" and Survivor.PATH_BY_KEY[choice.key] or nil
-        local key = path and path.of or choice.key
-        local item = Survivor.ITEM_BY_KEY[key]
-        local style = GROUP_STYLE[item.kind]
-        local lines = { { text = path and (ITEM_TEXT[key].name .. " - " .. PATH_TEXT[choice.key].name) or ITEM_TEXT[key].name,
-            color = { 1, 1, 1 } },
-            { text = style.name .. "  " .. Format(Text["Lv {n}"], { n = choice.level }), color = style.color } }
-        if path then
-            lines[3] = { text = PATH_TEXT[choice.key].description, color = { 0.85, 0.85, 0.85 }, wrap = true }
-        else   -- an ability of the path menu: the paths it may take
-            for _, pathKey in ipairs(item.paths or {}) do
-                lines[#lines + 1] = { text = PATH_TEXT[pathKey].name, color = PATH_COLOR }
-            end
-        end
-        return lines
-    end
-    local item = Survivor.ITEM_BY_KEY[choice.key] or Survivor.HEAL
-    local lines = { { text = choice.key == Survivor.HEAL.key and ITEM_TEXT.heal.name or abilityName(run, choice.key), color = { 1, 1, 1 } } }
-    local style = GROUP_STYLE[item.kind]
-    if style then
-        local isNew = (run.items[choice.key] or 0) == 0
-        local status = isNew and (Text["New!"] .. " " .. ("%d/%d"):format(Survivor.GroupCounts(run)[item.kind] + 1, Survivor.MAXIMUM[item.kind]))
-            or Format(Text["Lv {n}"], { n = choice.level })
-        lines[#lines + 1] = { text = style.name .. "  " .. status, color = style.color }
-    end
-    lines[#lines + 1] = { text = choice.key == Survivor.HEAL.key and ITEM_TEXT.heal.description or abilityDescription(run, choice.key),
-        color = { 0.85, 0.85, 0.85 }, wrap = true }
-    return lines
-end
-
--- The element menu's second step: a tile per free ability (its icon framed in the element colour) and Back. The path
--- menu's first step uses the same tiles, framed in gold, without Back.
 -- Flies `region` (placed by its TOPLEFT in arena offsets, top counting down) from (fromLeft, fromTop) to (left, top),
 -- fading in, after `delay` seconds; the path menu deals its tiles and cards with it.
 ---@param key string
@@ -987,48 +948,6 @@ local function drawFork(from, cards)
     addon.Animate.Tween("survivorFork", FORK_SECONDS, step, function() for _, line in ipairs(lines) do line:Hide() end end)
 end
 
----@param run SurvivorRun
-local function showTiles(run)
-    local Survivor = addon.Survivor
-    local elementKey = run.elementPrompt and run.elementPrompt.element
-    local element = elementKey and Survivor.ELEMENT_BY_KEY[elementKey]
-    local rim = element and element.color or PATH_COLOR
-    for _, card in ipairs(widgets.cards) do card:Hide() end
-    hideOrbs()
-    local layout = SurvivorArena.ElementLayout(math.min(#run.choices, TILE_COUNT))
-    for index, tile in ipairs(widgets.tiles) do
-        local choice = run.choices[index]
-        local rect = layout.tiles[index]
-        if choice and rect then
-            local item = Survivor.ITEM_BY_KEY[choice.key]
-            addon.UIHelpers.SetTextureOr(tile.icon, item.icon, item.color)
-            tile.edge:SetColorTexture(rim[1], rim[2], rim[3], 0.95)
-            tile.key = choice.key
-            tile.tooltipLines = element and SurvivorArena.ElementTileTooltip(choice.key, elementKey) or SurvivorArena.CardTooltip(run, choice)
-            if element then
-                addon.Animate.FinishTween("survivorDeal:tile" .. index)
-                tile:ClearAllPoints()
-                tile:SetPoint("TOPLEFT", widgets.arena, "TOPLEFT", rect.left, -rect.top)
-                tile:Show()
-                addon.Animate.FadeIn(tile, 0.12 + 0.03 * index)
-            else   -- the path menu: the owned abilities rise out of the tower one after another
-                dealIn("tile" .. index, tile, (ARENA_WIDTH - TILE_SIZE) / 2, (ARENA_HEIGHT - TILE_SIZE) / 2, rect.left, rect.top,
-                    (index - 1) * DEAL_STAGGER)
-            end
-        else
-            tile:Hide()
-        end
-    end
-    local back = widgets.backButton
-    back:ClearAllPoints()
-    back:SetPoint("TOPLEFT", widgets.arena, "TOPLEFT", layout.back.left, -layout.back.top)
-    back:SetShown(element ~= nil)
-    widgets.cardTitle:SetText(element and Format(Text["Pick an ability for {element}"], { element = ELEMENT_TEXT[elementKey].name })
-        or Text["Choose a path"])
-    widgets.cardTitle:Show()
-    addon.Animate.FadeIn(widgets.cardTitle, 0.2)
-end
-
 -- one frame of the orbs: ease the hover lift, then draw every shown orb at its pose
 ---@param elapsedSeconds number
 local function updateOrbs(elapsedSeconds)
@@ -1054,25 +973,21 @@ local function updateOrbs(elapsedSeconds)
 end
 
 -- The element menu's first step: an orb per element (its icon in a ring of its colour), spiralling into place.
----@param run SurvivorRun
-local function showOrbs(run)
-    local Survivor = addon.Survivor
+---@param view table the MenuView (its cards are the elements)
+local function showOrbs(view)
     for _, card in ipairs(widgets.cards) do card:Hide() end
-    for _, tile in ipairs(widgets.tiles) do tile:Hide() end
-    widgets.backButton:Hide()
-    local count = math.min(#run.choices, #widgets.orbs)
+    local count = math.min(#view.cards, #widgets.orbs)
     local layout = SurvivorArena.OrbLayout(count)
     for index, orb in ipairs(widgets.orbs) do
-        local choice = run.choices[index]
-        if choice and index <= count then
-            local element = Survivor.ELEMENT_BY_KEY[choice.key]
-            local color = element.color
-            addon.UIHelpers.SetTextureOr(orb.icon, element.icon, color)
+        local card = view.cards[index]
+        if card and index <= count then
+            local color = card.rim
+            addon.UIHelpers.SetTextureOr(orb.icon, card.icon.wow, color)
             orb.rim:SetColorTexture(color[1], color[2], color[3], 1)
             orb.glow:SetVertexColor(color[1], color[2], color[3], 1)
-            orb.label:SetText(ELEMENT_TEXT[choice.key].name)
+            orb.label:SetText(partText(card.name))
             orb.label:SetTextColor(color[1], color[2], color[3])
-            orb.tooltipLines = SurvivorArena.CardTooltip(run, choice)
+            orb.lines, orb.rimColor = SurvivorArena.CardLines(card), color
             local rect, label = layout.orbs[index], layout.labels[index]
             orb:ClearAllPoints()
             orb:SetPoint("TOPLEFT", widgets.arena, "TOPLEFT", rect.left - 3, -(rect.top - 3))
@@ -1091,55 +1006,93 @@ local function showOrbs(run)
     widgets.orbCount, widgets.orbAge = count, 0
     updateOrbs(0)
     widgets.orbLayer:SetScript("OnUpdate", function(_, elapsedSeconds) updateOrbs(elapsedSeconds) end)
-    widgets.cardTitle:SetText(Text["Pick an element"])
-    widgets.cardTitle:Show()
-    addon.Animate.FadeIn(widgets.cardTitle, 0.2)
 end
 
+-- One card face from its MenuView card: the rim in its colour, the name on top, the icon (with the ring of a target or
+-- path card), the level pips (filled up to the level the card leads to) and the text box lines for hover.
+---@param card table card button
+---@param model table MenuView card
+---@param face table MenuLayout face rects (card coordinates)
+---@param rect table the card's arena rect
+local function paintCard(card, model, face, rect)
+    local width, height = rect.right - rect.left, rect.bottom - rect.top
+    card:SetSize(width, height)
+    local rim = model.rim
+    card.edge:SetColorTexture(rim[1], rim[2], rim[3], 0.9)
+    local function place(region, area, inset)
+        inset = inset or 0
+        region:ClearAllPoints()
+        region:SetPoint("TOPLEFT", card, "TOPLEFT", area.left - inset, -(area.top - inset))
+        region:SetSize(area.right - area.left + 2 * inset, area.bottom - area.top + 2 * inset)
+    end
+    place(card.icon, face.icon)
+    addon.UIHelpers.SetTextureOr(card.icon, model.icon.wow, rim)
+    place(card.ring, face.icon, 2)
+    card.ring:SetShown(model.ring ~= nil)
+    if model.ring then card.ring:SetColorTexture(model.ring[1], model.ring[2], model.ring[3], 1) end
+    place(card.nameText, face.name)
+    -- a long name shrinks to fit the card before it is cut with "..."
+    local name = partText(model.name)
+    local fitText = addon.UI.Widgets.FitText
+    if fitText then fitText(card.nameText, name, 0.7) else card.nameText:SetText(name) end
+    -- the pips: one per level the ability can reach, centred in the pip row
+    local count = math.min(model.maximum, #card.pips)
+    local pips = face.pips
+    local pipWidth = math.min(6, math.floor((pips.right - pips.left - (count - 1) * 2) / math.max(1, count)))
+    local left = pips.left + math.floor((pips.right - pips.left - (count * pipWidth + (count - 1) * 2)) / 2)
+    for index, pip in ipairs(card.pips) do
+        if index <= count then
+            pip:ClearAllPoints()
+            pip:SetPoint("TOPLEFT", card, "TOPLEFT", left + (index - 1) * (pipWidth + 2), -pips.top)
+            pip:SetSize(pipWidth, pips.bottom - pips.top)
+            if index <= model.level then pip:SetColorTexture(1, 0.82, 0.2, 1) else pip:SetColorTexture(1, 1, 1, 0.18) end
+            pip:Show()
+        else
+            pip:Hide()
+        end
+    end
+    card.lines, card.rimColor, card.key = SurvivorArena.CardLines(model), rim, model.key
+end
+
+-- The menu the run waits on: title, Back, the text box, then the orbs (element step) or a card per choice. The cards
+-- of the path menu's first step rise out of the tower one after another; its path cards fly out of the picked ability
+-- along golden fork lines.
 ---@param run SurvivorRun
 local function showCards(run)
-    local prompt = run.elementPrompt
-    if prompt and prompt.element then showTiles(run) return end
-    if prompt and run.choices[1] and run.choices[1].pick == "element" then showOrbs(run) return end
-    local pathPrompt = run.pathPrompt
-    if pathPrompt and not pathPrompt.ability then showTiles(run) return end
+    local view, layout = SurvivorArena.Menu(run)
+    if not view then hideCards() return end
+    widgets.menu, widgets.menuLayout = view, layout
+    placeOnArena(widgets.cardTitle, layout.title)
+    widgets.cardTitle:SetText(partText(view.title))
+    widgets.cardTitle:Show()
+    addon.Animate.FadeIn(widgets.cardTitle, 0.2)
+    local back = widgets.backButton
+    if layout.back then back:ClearAllPoints(); back:SetPoint("TOPLEFT", widgets.arena, "TOPLEFT", layout.back.left, -layout.back.top) end
+    back:SetShown(layout.back ~= nil)
+    placeOnArena(widgets.textBox, layout.text)
+    widgets.textBox:Show()
+    showText(nil)
+    -- two rows of cards reach over the HUD's ability rows: those hide while the menu is open; the timer's place is the
+    -- title row's (the run is paused anyway)
+    widgets.hudHidden = layout.hideHud
+    for _, slots in pairs(widgets.itemSlots) do
+        for _, slot in ipairs(slots) do if layout.hideHud then slot:Hide() end end
+    end
+    widgets.timerText:Hide()
+    paintBomb()
+    if view.kind == "element" then showOrbs(view) return end
     hideOrbs()
-    for _, tile in ipairs(widgets.tiles) do tile:Hide() end
-    widgets.backButton:Hide()
-    local choices = run.choices
-    local layout = pathPrompt and SurvivorArena.PathLayout(#choices) or SurvivorArena.CardLayout(#choices)
+    local from = view.kind == "path" and widgets.pathFrom or nil
     for index, card in ipairs(widgets.cards) do
-        local choice = choices[index]
-        if choice then
-            local Survivor = addon.Survivor
-            -- an element card: the element's icon and name, its colour on the rim and in the corner
-            local element = choice.pick == "element" and Survivor.ELEMENT_BY_KEY[choice.key] or nil
-            -- a path card shows its ability's icon; a card names the path (the card is too narrow for "<ability> - <path>",
-            -- the hover text carries the whole name)
-            local pathKey = choice.pick == "path" and choice.key or run.paths and run.paths[choice.key]
-            local base = choice.pick == "path" and Survivor.PATH_BY_KEY[choice.key].of or choice.key
-            local item = element or Survivor.ITEM_BY_KEY[base] or Survivor.HEAL
-            local name = element and ELEMENT_TEXT[choice.key].name or pathKey and PATH_TEXT[pathKey].name or ITEM_TEXT[base].name
-            addon.UIHelpers.SetTextureOr(card.icon, item.icon, item.color)
-            -- a long name shrinks to fit the card before it is cut with "..."
-            local fitText = addon.UI.Widgets.FitText
-            if fitText then fitText(card.nameText, name, 0.7) else card.nameText:SetText(name) end
-            -- the group: its icon in a frame of the group colour; the heal card has none
-            local style = not element and GROUP_STYLE[item.kind] or nil
-            card.groupName = style and style.name or false
-            card.groupFrame:SetShown(style ~= nil or element ~= nil); card.groupIcon:SetShown(style ~= nil)
-            local rim = element and element.color or choice.pick == "path" and PATH_COLOR or { 0.85, 0.66, 0.2 }
-            card.edge:SetColorTexture(rim[1], rim[2], rim[3], 0.9)
-            if element then card.groupFrame:SetColorTexture(rim[1], rim[2], rim[3], 0.95) end
-            if style then
-                card.groupFrame:SetColorTexture(style.color[1], style.color[2], style.color[3], 0.95)
-                addon.UIHelpers.SetTextureOr(card.groupIcon, Survivor.GROUP_ICONS[item.kind], style.color)
-            end
-            card.tooltipLines = SurvivorArena.CardTooltip(run, choice)
-            local rect = layout.cards[index]
-            local from = pathPrompt and widgets.pathFrom
-            if from then   -- a path card flies out of the picked ability
-                dealIn("card" .. index, card, (from.left + from.right - CARD_WIDTH) / 2, (from.top + from.bottom - CARD_HEIGHT) / 2,
+        local model, rect = view.cards[index], layout.cards[index]
+        if model and rect then
+            paintCard(card, model, layout.face, rect)
+            local width, height = rect.right - rect.left, rect.bottom - rect.top
+            if view.kind == "pathAbility" then   -- the owned abilities rise out of the tower
+                dealIn("card" .. index, card, (ARENA_WIDTH - width) / 2, (ARENA_HEIGHT - height) / 2, rect.left, rect.top,
+                    (index - 1) * DEAL_STAGGER)
+            elseif from then                      -- a path card flies out of the picked ability
+                dealIn("card" .. index, card, (from.left + from.right - width) / 2, (from.top + from.bottom - height) / 2,
                     rect.left, rect.top, 0.1 + (index - 1) * DEAL_STAGGER)
             else
                 addon.Animate.FinishTween("survivorDeal:card" .. index)
@@ -1153,19 +1106,7 @@ local function showCards(run)
             card:Hide()
         end
     end
-    if pathPrompt and widgets.pathFrom then drawFork(widgets.pathFrom, layout.cards) end
-    if pathPrompt then
-        local back = widgets.backButton
-        back:ClearAllPoints()
-        back:SetPoint("TOPLEFT", widgets.arena, "TOPLEFT", layout.back.left, -layout.back.top)
-        back:Show()
-    end
-    -- the first pick of a run (the tower owns nothing yet) has its own title, the element and path menus too
-    widgets.cardTitle:SetText(pathPrompt and Format(Text["{ability}: choose its path"], { ability = ITEM_TEXT[pathPrompt.ability].name })
-        or prompt and Text["Pick an element"]
-        or next(run.items) == nil and Text["Pick your first item"] or Text["Level up! Pick an item"])
-    widgets.cardTitle:Show()
-    addon.Animate.FadeIn(widgets.cardTitle, 0.2)
+    if from then drawFork(from, layout.cards) end
 end
 
 ------------------------------------------------------------------ controls
@@ -1189,13 +1130,14 @@ local function showHint()
     widgets.timerText:SetText(clock(0)); widgets.timerText:SetTextColor(1, 1, 1)
 end
 
--- The bomb button: shown during a run while I own a bomb; greyed out with the reason when it cannot be used.
-local function paintBomb()
+-- The bomb button: shown during a run while I own a bomb and no menu is open; greyed out with the reason when it cannot
+-- be used.
+function paintBomb()
     local button = widgets.bombButton
     if not button then return end
     local run = SurvivorArena.state.run
     local Items = addon.Items
-    button:SetShown(run ~= nil and Items.Count("bomb") > 0)
+    button:SetShown(run ~= nil and run.choices == nil and Items.Count("bomb") > 0)
     if not run then return end
     button.blocked = nil
     if run.stake > Items.BOMB_MAXIMUM_STAKE then
@@ -1292,9 +1234,8 @@ function SurvivorArena.Choose(index)
     local run = SurvivorArena.state.run
     if not run then return end
     -- the path menu's abilities: remember where the picked one sits, its path cards fly out of it
-    local pathPrompt = run.pathPrompt
-    local picked = pathPrompt and not pathPrompt.ability and run.choices
-        and SurvivorArena.ElementLayout(math.min(#run.choices, TILE_COUNT)).tiles[index] or nil
+    local menu, layout = widgets.menu, widgets.menuLayout
+    local picked = menu and menu.kind == "pathAbility" and layout.cards[index] or nil
     if not addon.Survivor.Choose(run, index) then return end
     widgets.pathFrom = picked
     addon.Api.PlaySoundNamed({ "IG_MAINMENU_OPTION_CHECKBOX_ON" })
@@ -1348,7 +1289,7 @@ end
 
 ------------------------------------------------------------------ build
 
--- OnEnter of a card, tile or HUD slot: its tooltipLines (the first line is the title)
+-- OnEnter of a HUD slot: its tooltipLines (the first line is the title)
 ---@param self table
 local function showLinesTooltip(self)
     if not self.tooltipLines or not GameTooltip then return end
@@ -1360,13 +1301,14 @@ local function showLinesTooltip(self)
     GameTooltip:Show()
 end
 
+-- A menu card: a plate with a rim (the card's colour), the name, the icon with an optional ring, and the level pips;
+-- paintCard places them for the open layout. Hover fills the arena's text box.
 ---@param parent table
 ---@param index integer
 ---@return table card button
 local function buildCard(parent, index)
     local Widgets = addon.UI.Widgets
     local card = CreateFrame("Button", nil, parent)
-    card:SetSize(CARD_WIDTH, CARD_HEIGHT)
     card:EnableMouse(true)
     local plate = card:CreateTexture(nil, "BACKGROUND")
     plate:SetAllPoints(); plate:SetColorTexture(0.06, 0.05, 0.03, 0.92)
@@ -1375,29 +1317,24 @@ local function buildCard(parent, index)
     card.edge = edge
     local highlight = card:CreateTexture(nil, "HIGHLIGHT")
     highlight:SetAllPoints(); highlight:SetColorTexture(1, 0.85, 0.3, 0.15)
-    local face = SurvivorArena.CardLayout(1).face
-    local function place(region, rect, inset)
-        inset = inset or 0
-        region:SetPoint("TOPLEFT", rect.left + inset, -(rect.top + inset))
-        region:SetSize(rect.right - rect.left - 2 * inset, rect.bottom - rect.top - 2 * inset)
-    end
+    card.ring = card:CreateTexture(nil, "BORDER")
+    card.ring:Hide()
     card.icon = card:CreateTexture(nil, "ARTWORK")
-    place(card.icon, face.icon); card.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    card.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     card.nameText = Widgets.CreateFontString(card, "GameFontNormalSmall", "CENTER")
-    place(card.nameText, face.name); card.nameText:SetWordWrap(false)
-    card.groupFrame = card:CreateTexture(nil, "ARTWORK")
-    place(card.groupFrame, face.group)
-    card.groupIcon = card:CreateTexture(nil, "OVERLAY")
-    place(card.groupIcon, face.group, 1); card.groupIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    card.nameText:SetWordWrap(false)
+    card.pips = {}
+    for pip = 1, MAXIMUM_PIPS do card.pips[pip] = card:CreateTexture(nil, "ARTWORK") end
     card:SetScript("OnClick", function() SurvivorArena.Choose(index) end)
-    card:SetScript("OnEnter", showLinesTooltip)
-    card:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    card:SetScript("OnEnter", function(self) showText(self) end)
+    card:SetScript("OnLeave", function() showText(nil) end)
     card:Hide()
     return card
 end
 
 -- An element orb of the element menu: a fixed button over the orb's place (the hit rect does not move); the drawn orb
--- (glow, ring, round icon) is its body, placed every frame by updateOrbs; the name under it shows on hover.
+-- (glow, ring, round icon) is its body, placed every frame by updateOrbs; the name under it shows on hover, its text in
+-- the arena's text box.
 ---@param parent table
 ---@param index integer
 ---@return table orb button
@@ -1424,31 +1361,10 @@ local function buildOrb(parent, index)
     orb.label = Widgets.CreateFontString(orb, "GameFontNormalSmall", "CENTER")
     orb.label:SetWordWrap(false); orb.label:SetAlpha(0)
     orb:SetScript("OnClick", function() SurvivorArena.Choose(index) end)
-    orb:SetScript("OnEnter", function(self) self.hoverTarget = 1; showLinesTooltip(self) end)
-    orb:SetScript("OnLeave", function(self) self.hoverTarget = 0; if GameTooltip then GameTooltip:Hide() end end)
+    orb:SetScript("OnEnter", function(self) self.hoverTarget = 1; showText(self) end)
+    orb:SetScript("OnLeave", function(self) self.hoverTarget = 0; showText(nil) end)
     orb:Hide()
     return orb
-end
-
--- An ability tile of the element menu: the ability's icon in a frame of the element colour.
----@param parent table
----@param index integer
----@return table tile button
-local function buildTile(parent, index)
-    local tile = CreateFrame("Button", nil, parent)
-    tile:SetSize(TILE_SIZE, TILE_SIZE)
-    tile:EnableMouse(true)
-    tile.edge = tile:CreateTexture(nil, "BACKGROUND")
-    tile.edge:SetAllPoints()
-    tile.icon = tile:CreateTexture(nil, "ARTWORK")
-    tile.icon:SetPoint("TOPLEFT", 2, -2); tile.icon:SetPoint("BOTTOMRIGHT", -2, 2); tile.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    local highlight = tile:CreateTexture(nil, "HIGHLIGHT")
-    highlight:SetAllPoints(); highlight:SetColorTexture(1, 1, 1, 0.18)
-    tile:SetScript("OnClick", function() SurvivorArena.Choose(index) end)
-    tile:SetScript("OnEnter", showLinesTooltip)
-    tile:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-    tile:Hide()
-    return tile
 end
 
 ---@param arena table
@@ -1683,20 +1599,28 @@ function SurvivorArena.Build(panel)
 
     buildHud(arena)
 
-    -- level-up cards (above the effects so they can be clicked)
+    -- the pick menus (above the effects so they can be clicked): title, Back, the text box, the cards; placed per menu
     local cardLayer = CreateFrame("Frame", nil, panel)
     cardLayer:SetAllPoints(arena); cardLayer:SetFrameLevel(addon.UIHelpers.FrameLevel(effects) + 3)
-    local titleRect = SurvivorArena.CardLayout(1).title
     widgets.cardTitle = Widgets.CreateFontString(cardLayer, "GameFontNormal", "CENTER")
-    widgets.cardTitle:SetPoint("TOPLEFT", arena, "TOPLEFT", titleRect.left, -titleRect.top)
-    widgets.cardTitle:SetSize(titleRect.right - titleRect.left, titleRect.bottom - titleRect.top)
     widgets.cardTitle:SetWordWrap(false)
     widgets.cardTitle:SetText(Text["Level up! Pick an item"]); widgets.cardTitle:Hide()
+    local textBox = CreateFrame("Frame", nil, cardLayer)
+    textBox.edge = textBox:CreateTexture(nil, "BACKGROUND", nil, -1)
+    textBox.edge:SetPoint("TOPLEFT", -1, 1); textBox.edge:SetPoint("BOTTOMRIGHT", 1, -1)
+    local textPlate = textBox:CreateTexture(nil, "BACKGROUND")
+    textPlate:SetAllPoints(); textPlate:SetColorTexture(0.06, 0.05, 0.03, 0.9)
+    textBox.text = Widgets.CreateFontString(textBox, "GameFontHighlightSmall", "LEFT")
+    textBox.text:SetPoint("TOPLEFT", 5, -4); textBox.text:SetPoint("BOTTOMRIGHT", -5, 4)
+    textBox.text:SetJustifyV("TOP"); textBox.text:SetWordWrap(true)
+    textBox:Hide()
+    widgets.textBox = textBox
     widgets.cards = {}
-    for index = 1, addon.Survivor.OFFER_SIZE do widgets.cards[index] = buildCard(cardLayer, index) end
-    widgets.tiles = {}
-    for index = 1, TILE_COUNT do widgets.tiles[index] = buildTile(cardLayer, index) end
-    widgets.backButton = Widgets.CreateIconButton(cardLayer, "back", BACK_SIZE, Text["Back"], function() SurvivorArena.Back() end)
+    for index = 1, MENU_CARDS do widgets.cards[index] = buildCard(cardLayer, index) end
+    local backRect = View.MenuLayout({ kind = "path", back = true, cards = {}, title = { kind = "raw", text = "" } },
+        ARENA_WIDTH, ARENA_HEIGHT, HUD_ROWS_TOP).back
+    widgets.backButton = Widgets.CreateIconButton(cardLayer, "back", backRect.right - backRect.left, Text["Back"],
+        function() SurvivorArena.Back() end)
     widgets.backButton:Hide()
     widgets.orbLayer = CreateFrame("Frame", nil, cardLayer)
     widgets.orbLayer:SetAllPoints(arena)

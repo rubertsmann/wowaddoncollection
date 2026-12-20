@@ -14,6 +14,7 @@ local function newWidget(world, kind)
     function methods:Hide() self.shown = false end
     function methods:SetShown(shown) self.shown = shown and true or false end
     function methods:IsShown() return self.shown end
+    function methods:IsMouseOver() return self.mouseOver == true end
     function methods:Enable() self.enabled = true end
     function methods:Disable() self.enabled = false end
     function methods:SetEnabled(enabled) self.enabled = enabled and true or false end
@@ -293,94 +294,47 @@ return {
             Survivor.Offer = function() return { { key = "nova", level = 1 }, { key = "venom", level = 1 }, { key = "bolt", level = 3 } } end
             Update(0.05)
             Survivor.Offer = offer
-            harness.equal(#widgets.cards, Survivor.OFFER_SIZE)
+            harness.truthy(#widgets.cards >= Survivor.MAXIMUM.active + Survivor.MAXIMUM.passive, "a card per owned skill fits")
             harness.truthy(widgets.cards[1].shown, "cards shown")
-            harness.equal(widgets.cards[4].shown, false, "three choices: cards 4 and 5 hidden")
-            harness.equal(widgets.cards[1].groupName, "Attack"); harness.equal(widgets.cards[1].groupIcon.texture, Survivor.GROUP_ICONS.active)
-            harness.equal(widgets.cards[2].groupName, "Upgrade"); harness.equal(widgets.cards[2].groupIcon.texture, Survivor.GROUP_ICONS.upgrade)
-            -- the face is icon, name and group icon only: slots, level and description are in the tooltip
-            local lines = widgets.cards[1].tooltipLines
+            harness.equal(widgets.cards[4].shown, false, "three choices: card 4 on hidden")
+            harness.equal(widgets.timerText.shown, false, "the title row takes the timer's place while the menu is open")
+            harness.equal(widgets.bombButton.shown, false, "no bomb while a menu is open")
+            harness.truthy(widgets.cards[1].rimColor == Survivor.View.GROUP_COLORS.active, "the rim shows the group")
+            harness.truthy(widgets.cards[2].rimColor == Survivor.View.GROUP_COLORS.upgrade)
+            -- the face is name, icon and level pips (filled up to the level the card leads to)
+            harness.equal(widgets.cards[3].pips[3].shown, true); harness.equal(widgets.cards[3].pips[Survivor.ITEM_BY_KEY.bolt.maximum + 1], nil)
+            -- slots, level and description are in the text box while the card is under the mouse
+            local lines = widgets.cards[1].lines
             harness.equal(lines[1].text, Arena.ITEM_TEXT.nova.name)
             harness.equal(lines[2].text, "Attack  New! 3/5")
             harness.equal(lines[3].text, Arena.ITEM_TEXT.nova.description)
-            harness.equal(widgets.cards[2].tooltipLines[2].text, "Upgrade  New! 2/5")
-            harness.equal(widgets.cards[3].tooltipLines[2].text, "Attack  Lv 3", "an owned ability fills no slot")
+            harness.equal(#lines, 3, "the per-level numbers are the web page's only")
+            harness.equal(widgets.cards[2].lines[2].text, "Upgrade  New! 2/5")
+            harness.equal(widgets.cards[3].lines[2].text, "Attack  Lv 3", "an owned ability fills no slot")
+            harness.truthy(widgets.textBox.shown and widgets.textBox.text.text == "", "the text box waits for a card")
+            widgets.cards[1].scripts.OnEnter(widgets.cards[1])
+            harness.truthy(widgets.textBox.lines == widgets.cards[1].lines)
+            harness.truthy(widgets.textBox.text.text:find(Arena.ITEM_TEXT.nova.description, 1, true), "the box shows the description")
+            widgets.cards[1].scripts.OnLeave(widgets.cards[1])
+            harness.equal(widgets.textBox.text.text, "")
             widgets.cards[2].scripts.OnClick()
             harness.equal(run.items.venom, 1)
             Update(0.05)
             local shown = 0
             for _, slot in ipairs(widgets.itemSlots.upgrade) do if slot.shown then shown = shown + 1 end end
             harness.equal(shown, 2, "might and venom in the upgrade row")
+            harness.equal(widgets.timerText.shown, true, "the timer is back once the menu closed")
+            harness.equal(widgets.textBox.shown, false)
             -- everything maxed: the heal card, no group corner
             for _, item in ipairs(Survivor.ITEMS) do run.items[item.key] = item.maximum end
             run.hp, run.xp = 10, run.xpNext
             Update(0.05)
             harness.truthy(run.choices and run.choices[1].key == "heal", "the heal card is offered")
-            harness.equal(widgets.cards[1].nameText.text, "Heal"); harness.equal(widgets.cards[1].groupName, false)
-            harness.equal(widgets.cards[1].groupIcon.shown, false); harness.equal(widgets.cards[1].groupFrame.shown, false)
-            harness.equal(#widgets.cards[1].tooltipLines, 2, "heal: name and description, no group line")
+            harness.equal(widgets.cards[1].nameText.text, "Heal"); harness.equal(widgets.cards[1].pips[1].shown, false, "no pips")
+            harness.equal(#widgets.cards[1].lines, 2, "heal: name and description, no group line")
             widgets.cards[1].scripts.OnClick()
             harness.truthy(run.hp > 10, "healed"); harness.equal(run.items.heal, nil)
             Arena.Start()   -- give up
-        end)
-    end,
-
-    ["games ui: survivor level-up cards: 1..5 cards and their faces never overlap and keep off the arena edge"] = function(harness)
-        withSetup(harness, nil, function(addon)
-            local Arena = addon.SurvivorArena
-            local function apart(a, b, gap)
-                return a.right + gap <= b.left or b.right + gap <= a.left or a.bottom + gap <= b.top or b.bottom + gap <= a.top
-            end
-            local function inside(rect, width, height, margin, what)
-                harness.truthy(rect.left >= margin and rect.top >= margin and rect.right <= width - margin and rect.bottom <= height - margin,
-                    what .. " " .. rect.name .. " keeps " .. margin .. " px inside")
-            end
-            for count = 1, addon.Survivor.OFFER_SIZE do
-                local layout = Arena.CardLayout(count)
-                local rects = { layout.title }
-                for _, card in ipairs(layout.cards) do rects[#rects + 1] = card end
-                harness.equal(#layout.cards, count)
-                for index, rect in ipairs(rects) do
-                    inside(rect, 290, 200, 4, count .. " cards:")
-                    for other = index + 1, #rects do
-                        harness.truthy(apart(rect, rects[other], 2), count .. " cards: " .. rect.name .. " / " .. rects[other].name)
-                    end
-                end
-                local middle = (layout.cards[1].left + layout.cards[count].right) / 2
-                harness.truthy(math.abs(middle - 145) <= 1, count .. " cards are centred")
-            end
-            local card, face = Arena.CardLayout(1).cards[1], Arena.CardLayout(1).face
-            local parts = { face.icon, face.name, face.group }
-            for index, rect in ipairs(parts) do
-                inside(rect, card.right - card.left, card.bottom - card.top, 2, "face:")
-                for other = index + 1, #parts do harness.truthy(apart(rect, parts[other], 2), rect.name .. " / " .. parts[other].name) end
-            end
-        end)
-    end,
-
-    ["games ui: survivor element menu: 1..8 ability tiles, title and Back never overlap, keep off the edge and the HUD rows"] = function(harness)
-        withSetup(harness, nil, function(addon)
-            local Arena = addon.SurvivorArena
-            local function apart(a, b, gap)
-                return a.right + gap <= b.left or b.right + gap <= a.left or a.bottom + gap <= b.top or b.bottom + gap <= a.top
-            end
-            local hudTop = 200 - 42 - 15   -- the top of the HUD's upgrade row
-            local maximum = addon.Survivor.MAXIMUM.active + #addon.Survivor.ELEMENT_PASSIVES
-            harness.equal(maximum, 8)
-            for count = 1, maximum do
-                local layout = Arena.ElementLayout(count)
-                harness.equal(#layout.tiles, count)
-                local rects = { layout.title, layout.back }
-                for _, tile in ipairs(layout.tiles) do rects[#rects + 1] = tile end
-                for index, rect in ipairs(rects) do
-                    harness.truthy(rect.left >= 4 and rect.top >= 22 and rect.right <= 286, count .. " tiles: " .. rect.name .. " inside, below the timer")
-                    harness.truthy(rect.bottom <= hudTop - 2, count .. " tiles: " .. rect.name .. " above the HUD rows (" .. rect.bottom .. ")")
-                    for other = index + 1, #rects do
-                        harness.truthy(apart(rect, rects[other], 2), count .. " tiles: " .. rect.name .. " / " .. rects[other].name)
-                    end
-                end
-                harness.truthy(math.abs((layout.back.left + layout.back.right) / 2 - 145) <= 1, count .. " tiles: Back is centred")
-            end
         end)
     end,
 
@@ -391,12 +345,15 @@ return {
                 return a.right + gap <= b.left or b.right + gap <= a.left or a.bottom + gap <= b.top or b.bottom + gap <= a.top
             end
             local hudTop = 200 - 42 - 15
+            local menu = addon.Survivor.View.MenuLayout({ kind = "element", back = false, cards = {}, title = { kind = "raw", text = "" } },
+                290, 200, 141)
+            menu.title.name, menu.text.name = "title", "text box"
             for count = 1, addon.Survivor.ELEMENT_OFFER do
                 local layout = Arena.OrbLayout(count)
-                local rects = { layout.title }
+                local rects = { menu.title, menu.text }
                 for index = 1, count do rects[#rects + 1] = layout.orbs[index]; rects[#rects + 1] = layout.labels[index] end
                 for index, rect in ipairs(rects) do
-                    harness.truthy(rect.left >= 4 and rect.top >= 22 and rect.right <= 286, count .. " orbs: " .. rect.name .. " inside")
+                    harness.truthy(rect.left >= 4 and rect.top >= 2 and rect.right <= 286, count .. " orbs: " .. rect.name .. " inside")
                     harness.truthy(rect.bottom <= hudTop - 2, count .. " orbs: " .. rect.name .. " above the HUD rows")
                     for other = index + 1, #rects do
                         harness.truthy(apart(rect, rects[other], 2), count .. " orbs: " .. rect.name .. " / " .. rects[other].name)
@@ -426,7 +383,7 @@ return {
         end)
     end,
 
-    ["games ui: survivor element menu: element orbs, ability tiles with the element line, Back, the HUD ring; give up while open"] = function(harness)
+    ["games ui: survivor element menu: element orbs, ability cards with the element line, Back, the HUD ring; give up while open"] = function(harness)
         withSetup(harness, nil, function(addon, world)
             local seed = 21
             addon.Api.Random = function() seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 end
@@ -449,7 +406,9 @@ return {
             harness.truthy(widgets.orbs[1].shown and widgets.orbs[3].shown, "three element orbs")
             harness.equal(widgets.orbs[1].label.text, Arena.ELEMENT_TEXT[first].name)
             harness.equal(widgets.orbs[1].icon.texture, Survivor.ELEMENT_BY_KEY[first].icon)
-            harness.equal(widgets.orbs[1].tooltipLines[2].text, "Element")
+            harness.equal(widgets.orbs[1].lines[2].text, "Element")
+            widgets.orbs[1].scripts.OnEnter(widgets.orbs[1])
+            harness.truthy(widgets.textBox.lines == widgets.orbs[1].lines, "an orb reads in the text box")
             harness.truthy(widgets.orbLayer.scripts.OnUpdate, "the orbs animate")
             widgets.orbLayer.scripts.OnUpdate(widgets.orbLayer, 0.5)
             widgets.orbs[1].scripts.OnLeave(widgets.orbs[1])
@@ -459,23 +418,25 @@ return {
             widgets.orbLayer.scripts.OnUpdate(widgets.orbLayer, 0.5)
             harness.equal(widgets.orbs[1].label.alpha, 1, "the name shows on hover")
             widgets.orbs[1].scripts.OnClick()
-            harness.equal(widgets.orbs[1].shown, false, "the orbs make room for the tiles")
+            harness.equal(widgets.orbs[1].shown, false, "the orbs make room for the cards")
             harness.equal(widgets.orbLayer.scripts.OnUpdate, nil, "the orb animation stops")
             local count = #run.choices
-            harness.truthy(count >= 1 and widgets.tiles[1].shown and widgets.backButton.shown, "tiles and Back shown")
-            harness.equal(widgets.tiles[count + 1].shown, false)
+            harness.truthy(count >= 1 and widgets.cards[1].shown and widgets.backButton.shown, "ability cards and Back shown")
+            harness.equal(widgets.cards[count + 1].shown, false)
             harness.equal(widgets.cardTitle.text, "Pick an ability for " .. Arena.ELEMENT_TEXT[first].name)
             local key = run.choices[1].key
-            local lines = widgets.tiles[1].tooltipLines
+            local lines = widgets.cards[1].lines
             harness.equal(lines[1].text, Arena.ITEM_TEXT[key].name)
+            harness.equal(lines[2].text, Arena.ELEMENT_TEXT[first].name)
             harness.equal(lines[3].text, Arena.ELEMENT_TEXT[first][Survivor.ElementTargetType(key)])
+            harness.equal(widgets.cards[1].ring.shown, true, "the element ring on the card")
             widgets.backButton.scripts.OnClick()
             harness.equal(run.elementPrompt.element, nil, "Back to the element orbs")
-            harness.truthy(widgets.orbs[1].shown and not widgets.tiles[1].shown and not widgets.backButton.shown)
+            harness.truthy(widgets.orbs[1].shown and not widgets.cards[1].shown and not widgets.backButton.shown)
             widgets.orbs[1].scripts.OnClick()
-            widgets.tiles[1].scripts.OnClick()
+            widgets.cards[1].scripts.OnClick()
             harness.equal(run.elements[key], first)
-            harness.equal(run.choices, nil); harness.equal(widgets.tiles[1].shown, false); harness.equal(widgets.cardTitle.shown, false)
+            harness.equal(run.choices, nil); harness.equal(widgets.cards[1].shown, false); harness.equal(widgets.cardTitle.shown, false)
             Arena.Update(0.05)
             local ringed = false
             for _, slots in pairs(widgets.itemSlots) do
@@ -499,42 +460,46 @@ return {
             Arena.Start()
             harness.equal(widgets.orbs[1].shown, false)
             harness.equal(Arena.state.run, nil)
-            harness.equal(widgets.tiles[1].shown, false); harness.equal(widgets.backButton.shown, false)
-            harness.equal(widgets.cardTitle.shown, false)
+            harness.equal(widgets.cards[1].shown, false); harness.equal(widgets.backButton.shown, false)
+            harness.equal(widgets.cardTitle.shown, false); harness.equal(widgets.textBox.shown, false)
         end)
     end,
 
-    ["games ui: survivor path menu: path cards and Back keep apart, inside and above the HUD rows; 10 skill tiles fit"] = function(harness)
-        withSetup(harness, nil, function(addon)
-            local Arena = addon.SurvivorArena
-            local function apart(a, b, gap)
-                return a.right + gap <= b.left or b.right + gap <= a.left or a.bottom + gap <= b.top or b.bottom + gap <= a.top
+    ["games ui: survivor path menu: ten skill cards wrap to two rows and hide the HUD rows while open"] = function(harness)
+        withSetup(harness, nil, function(addon, world)
+            local seed = 41
+            addon.Api.Random = function() seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 end
+            local GamesTab, Arena, Survivor = addon.GamesTab, addon.SurvivorArena, addon.Survivor
+            GamesTab.Build(newWidget(world, "Frame"))
+            GamesTab.widgets.gameButtons.survivor.scripts.OnClick()
+            local widgets = Arena.widgets
+            widgets.stake.Write(0)
+            local run = assert(Arena.Start())
+            run.choices, run.items = nil, {}
+            local skills = {}
+            for _, item in ipairs(Survivor.ITEMS) do
+                if item.kind ~= "upgrade" then skills[#skills + 1] = { key = item.key, level = 1, pick = "pathAbility" } end
+                if #skills == Survivor.MAXIMUM.active + Survivor.MAXIMUM.passive then break end
             end
-            local hudTop = 200 - 42 - 15
-            for count = 1, addon.Survivor.OFFER_SIZE do
-                local layout = Arena.PathLayout(count)
-                local rects = { layout.title, layout.back }
-                for _, card in ipairs(layout.cards) do rects[#rects + 1] = card end
-                for index, rect in ipairs(rects) do
-                    harness.truthy(rect.left >= 4 and rect.top >= 22 and rect.right <= 286, count .. " paths: " .. rect.name .. " inside, below the timer")
-                    harness.truthy(rect.bottom <= hudTop - 2, count .. " paths: " .. rect.name .. " above the HUD rows (" .. rect.bottom .. ")")
-                    for other = index + 1, #rects do
-                        harness.truthy(apart(rect, rects[other], 2), count .. " paths: " .. rect.name .. " / " .. rects[other].name)
-                    end
-                end
+            for _, skill in ipairs(skills) do run.items[skill.key] = 1 end
+            Arena.Update(0.05)
+            for _, slot in ipairs(widgets.itemSlots.active) do harness.truthy(slot.shown or not slot.key, "HUD rows shown before") end
+            local offer = Survivor.Offer
+            Survivor.Offer = function() return skills end   -- the widest menu: one card per owned skill
+            run.xp = run.xpNext
+            Arena.Update(0.05)
+            Survivor.Offer = offer
+            local view, layout = Arena.Menu(run)
+            harness.equal(#layout.rows, 2); harness.equal(layout.hideHud, true)
+            harness.truthy(widgets.cards[#skills].shown, "every skill has a card")
+            for _, slots in pairs(widgets.itemSlots) do
+                for _, slot in ipairs(slots) do harness.equal(slot.shown, false, "the HUD rows hide under two rows of cards") end
             end
-            -- the path menu offers every owned skill: attacks and passives
-            local skills = addon.Survivor.MAXIMUM.active + addon.Survivor.MAXIMUM.passive
-            local layout = Arena.ElementLayout(skills)
-            harness.equal(#layout.tiles, skills)
-            for index, rect in ipairs(layout.tiles) do
-                harness.truthy(rect.left >= 4 and rect.right <= 286 and rect.bottom <= hudTop - 2, "skill tile " .. index .. " inside")
-                for other = index + 1, #layout.tiles do harness.truthy(apart(rect, layout.tiles[other], 2), "skill tiles " .. index .. " / " .. other) end
-            end
+            harness.equal(view.kind, "pathAbility")
         end)
     end,
 
-    ["games ui: survivor path menu: ability tiles, path cards named Base - Path, Back, the pick and the skip X"] = function(harness)
+    ["games ui: survivor path menu: ability cards, path cards named Base - Path, Back, the pick and the skip X"] = function(harness)
         withSetup(harness, nil, function(addon, world)
             local seed = 33
             addon.Api.Random = function() seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 end
@@ -551,26 +516,27 @@ return {
             harness.truthy(run.pathPrompt, "the path menu is open")
             harness.equal(widgets.cardTitle.text, "Choose a path")
             harness.equal(#run.choices, 2)
-            harness.truthy(widgets.tiles[1].shown and widgets.tiles[2].shown and not widgets.tiles[3].shown, "a tile per ability with paths")
+            harness.truthy(widgets.cards[1].shown and widgets.cards[2].shown and not widgets.cards[3].shown, "a card per ability with paths")
             harness.equal(widgets.backButton.shown, false, "no Back on the first step")
-            harness.equal(widgets.cards[1].shown, false)
-            local lines = widgets.tiles[1].tooltipLines
+            harness.equal(widgets.cards[1].ring.shown, true, "the path ring")
+            local lines = widgets.cards[1].lines
             harness.equal(lines[1].text, Arena.ITEM_TEXT.vitality.name)
-            harness.equal(lines[3].text, Arena.PATH_TEXT.heartwood.name, "the tile names the paths")
+            harness.equal(lines[3].text, Arena.PATH_TEXT.heartwood.name, "the card names the paths")
             harness.equal(lines[4].text, Arena.PATH_TEXT.colossus.name)
-            widgets.tiles[1].scripts.OnClick()
+            widgets.cards[1].scripts.OnClick()
             harness.equal(run.pathPrompt.ability, "vitality")
             harness.equal(widgets.cardTitle.text, "Vitality: choose its path")
             harness.truthy(widgets.cards[1].shown and widgets.cards[2].shown and widgets.backButton.shown, "path cards and Back")
-            harness.equal(widgets.tiles[1].shown, false)
-            harness.equal(widgets.cards[1].nameText.text, Arena.PATH_TEXT.heartwood.name)
+            harness.equal(widgets.cards[3].shown, false)
+            harness.equal(widgets.cards[1].nameText.text, "Vitality - Heartwood")
             harness.equal(widgets.cards[1].icon.texture, Survivor.ITEM_BY_KEY.vitality.icon, "the card shows the ability it changes")
-            harness.equal(widgets.cards[1].tooltipLines[1].text, "Vitality - Heartwood")
-            harness.equal(widgets.cards[1].tooltipLines[3].text, Arena.PATH_TEXT.heartwood.description)
+            harness.equal(widgets.cards[1].lines[1].text, "Vitality - Heartwood")
+            harness.equal(widgets.cards[1].lines[3].text, Arena.PATH_TEXT.heartwood.description)
             widgets.backButton.scripts.OnClick()
             harness.equal(run.pathPrompt.ability, nil, "Back to the abilities")
-            harness.truthy(widgets.tiles[1].shown and not widgets.cards[1].shown and not widgets.backButton.shown)
-            widgets.tiles[1].scripts.OnClick()
+            harness.truthy(widgets.cards[1].shown and not widgets.backButton.shown)
+            harness.equal(widgets.cardTitle.text, "Choose a path")
+            widgets.cards[1].scripts.OnClick()
             widgets.cards[1].scripts.OnClick()
             harness.equal(run.paths.vitality, "heartwood")
             harness.equal(run.choices, nil); harness.equal(widgets.cards[1].shown, false); harness.equal(widgets.cardTitle.shown, false)
@@ -578,8 +544,9 @@ return {
             -- from now on the ability shows as its path: level-up card, its hover text and the HUD slot
             run.choices = { { key = "vitality", level = 3 } }
             Arena.Choose(0)   -- nothing chosen: only redraw
-            harness.equal(Arena.CardTooltip(run, run.choices[1])[1].text, "Vitality - Heartwood")
-            harness.equal(Arena.CardTooltip(run, run.choices[1])[3].text, Arena.PATH_TEXT.heartwood.description)
+            local card = Survivor.View.BuildMenu(run).cards[1]
+            harness.equal(Arena.CardLines(card)[1].text, "Vitality - Heartwood")
+            harness.equal(Arena.CardLines(card)[3].text, Arena.PATH_TEXT.heartwood.description)
             harness.equal(Arena.AbilityName(run, "vitality"), "Vitality - Heartwood")
             harness.equal(Arena.AbilityName(run, "bolt"), Arena.ITEM_TEXT.bolt.name)
             local named = false

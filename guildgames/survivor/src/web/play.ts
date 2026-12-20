@@ -1,8 +1,12 @@
-// The browser Play tab and test bench: a run of the shared rules drawn on a canvas, the level-up, element and path menus as
-// HTML cards, a HUD, and the bench controls (seed, same seed again, speed, pause and step, bot autopilot, event log,
-// per-minute stats). Texts come from the skills page data (the names the addon shows); no betting.
+// The browser Play tab and test bench: a run of the shared rules drawn on a canvas, the pick menus drawn from the shared
+// menu model (the same cards, titles and text box the addon draws), a HUD, and the bench controls (seed, same seed
+// again, speed, pause and step, bot autopilot, event log, per-minute stats). Texts come from the skills page data (the
+// names the addon shows); no betting.
 import { Survivor } from "../rules/rules";
 import type { Choice, Enemy, Run, SurvivorEvent } from "../rules/types";
+import { GLYPH_SHAPES } from "../view/icons";
+import { BuildMenu, GROUP_COLORS, MenuLayout } from "../view/menus";
+import type { MenuCard, MenuView, Part } from "../view/menus";
 import { BOT_ORDER, PICKS, runSeed, seeded } from "./bots";
 
 interface PageItem { key: string; kind: string; name: string; description: string; color: string; maximum: number;
@@ -26,7 +30,11 @@ interface MinuteRow { minute: number; level: number; kills: number; alive: numbe
 const SPEEDS = [1, 4, 16, 64];
 const LOG_GROUPS: [string, string][] = [["pick", "Picks"], ["element", "Elements"], ["path", "Paths"], ["tower", "Tower"],
     ["kill", "Kills"], ["minute", "Minutes"]];
-const GROUP_COLOR: Record<string, string> = { active: "#ff7340", upgrade: "#ffd133", passive: "#59e673" };
+const GROUP_NAME: Record<string, string> = { active: "Attack", upgrade: "Upgrade", passive: "Passive effect" };
+// the addon's arena, in which the menu model lays out its rows (the page only takes the rows from it)
+const ARENA_WIDTH = 290, ARENA_HEIGHT = 200, HUD_TOP = 141;
+// a touch on a card held this long reads it instead of picking it
+const HOLD_MS = 350;
 const AREA = new Set(["nova", "cleave"]);
 
 const esc = (text: string | number): string => String(text).replace(/[&<>"']/g, (c) =>
@@ -47,7 +55,6 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
     const pathName = (key: string): string => `${ITEM[PATH[key].of]?.name ?? PATH[key].of} - ${PATH[key].name}`;
     const nameOf = (key: string): string => key === Survivor.HEAL.key ? "Heal" : run.paths[key] !== undefined
         ? pathName(run.paths[key]!) : ITEM[key] ? ITEM[key].name : key;
-    const describe = (key: string): string => run.paths[key] !== undefined ? PATH[run.paths[key]!].description : ITEM[key].description;
 
     root.innerHTML = `
 <div class="bar pbar" role="toolbar" aria-label="Run">
@@ -68,8 +75,8 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
 <div class="play">
   <div class="arena">
     <div class="hud" id="p-hud"></div>
-    <div class="stage"><canvas id="p-arena" aria-label="Survivor arena"></canvas>
-    <div class="overlay" id="p-overlay" hidden></div></div>
+    <div class="stage"><canvas id="p-arena" aria-label="Survivor arena"></canvas></div>
+    <div class="overlay" id="p-overlay" hidden></div>
   </div>
   <aside class="panel">
     <h3>Tower</h3><div id="p-owned" class="owned"></div>
@@ -142,47 +149,88 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
         let guard = 0;
         while (bot !== "" && run.choices !== undefined && guard++ < 20) choose(PICKS[bot](run));
     }
-    function cardHtml(choice: Choice, index: number): string {
-        if (choice.pick === "element") {
-            const e = ELEMENT[choice.key];
-            // a round orb that spirals out of the tower (see placeOrbs); its name and text show on hover
-            return `<button class="porb" data-i="${index}" style="--c:${e?.color ?? "#fff"};--d:${(index - 1) * 120}ms" ` +
-                `aria-label="${esc(e?.name ?? choice.key)}"><span class="ov"><span class="ol"><span class="os">` +
-                `<span class="oi">${esc((e?.name ?? choice.key).charAt(0))}</span></span></span></span>` +
-                `<span class="ot"><b>${esc(e?.name ?? choice.key)}</b><small>${esc(e?.modifier ?? "")}</small></span></button>`;
-        }
-        if (choice.pick === "target") {
-            const e = ELEMENT[choice.element!], it = ITEM[choice.key];
-            return `<button class="pcard" data-i="${index}" style="--c:${it.color}"><span class="k">${index}</span>` +
-                `<b>${esc(it.name)}</b><small>Level ${choice.level}</small>` +
-                `<small style="color:${e?.color}">${esc(e?.on[Survivor.ElementTargetType(choice.key)] ?? "")}</small></button>`;
-        }
-        if (choice.pick === "pathAbility") {
-            const it = ITEM[choice.key], paths = Survivor.ITEM_BY_KEY[choice.key].paths ?? [];
-            return `<button class="pcard" data-i="${index}" style="--c:${it.color}"><span class="k">${index}</span>` +
-                `<i class="g" style="background:${GROUP_COLOR[it.kind]}"></i><b>${esc(it.name)}</b>` +
-                `<small>Level ${choice.level} of ${it.maximum}</small>` +
-                `<small>${esc(paths.map((key) => PATH[key]?.name ?? key).join(" or "))}</small></button>`;
-        }
-        if (choice.pick === "path") {
-            const path = PATH[choice.key], it = ITEM[path.of];
-            return `<button class="pcard" data-i="${index}" style="--c:${it.color}"><span class="k">${index}</span>` +
-                `<i class="g" style="background:${GROUP_COLOR[it.kind]}"></i><b>${esc(pathName(choice.key))}</b>` +
-                `<small>Level ${choice.level} of ${it.maximum}</small><small>${esc(path.description)}</small>` +
-                `<small class="lv">${esc(path.levels[choice.level - 1] ?? "")}</small></button>`;
-        }
-        if (choice.key === Survivor.HEAL.key) {
-            return `<button class="pcard" data-i="${index}" style="--c:#59e673"><span class="k">${index}</span><b>Heal</b>` +
-                `<small>Every ability is at its highest level: heal ${data.heal}.</small></button>`;
-        }
-        const taken = run.paths[choice.key];
-        const it = ITEM[choice.key], line = taken !== undefined ? PATH[taken].levels[choice.level - 1] : it.levels[choice.level - 1];
-        const text = typeof line === "string" ? line
+    // ------------------------------------------------------------------ menus (the shared menu model, in page words)
+    function levelLine(key: string, level: number, path?: string): string {
+        const line = path !== undefined ? PATH[path]?.levels[level - 1] : ITEM[key]?.levels[level - 1];
+        return typeof line === "string" ? line
             : line ? `Damage ${line.damage}, every ${line.cooldown} s${line.count ? `, ${line.count} at once` : ""}` : "";
-        return `<button class="pcard" data-i="${index}" style="--c:${it.color}"><span class="k">${index}</span>` +
-            `<i class="g" style="background:${GROUP_COLOR[it.kind]}"></i><b>${esc(nameOf(choice.key))}</b>` +
-            `<small>${choice.level === 1 ? "New" : "Level " + choice.level} of ${it.maximum}</small>` +
-            `<small>${esc(describe(choice.key))}</small><small class="lv">${esc(text)}</small></button>`;
+    }
+    function partText(part: Part): string {
+        switch (part.kind) {
+            case "key":
+                return part.key.replace(/\{(\w+)\}/g, (all, name: string) => part.params?.[name] ? partText(part.params[name]) : all);
+            case "ability":
+                if (part.key === Survivor.HEAL.key) return "Heal";
+                return part.path !== undefined ? pathName(part.path) : ITEM[part.key]?.name ?? part.key;
+            case "path": return PATH[part.key]?.name ?? part.key;
+            case "element": return ELEMENT[part.key]?.name ?? part.key;
+            case "about":
+                if (part.key === Survivor.HEAL.key) return `Heals the tower by ${data.heal}.`;
+                return part.path !== undefined ? PATH[part.path]?.description ?? "" : ITEM[part.key]?.description ?? "";
+            case "elementOn": {
+                const element = ELEMENT[part.key];
+                return part.on !== undefined ? element?.on[part.on] ?? "" : element?.modifier ?? "";
+            }
+            case "group": return GROUP_NAME[part.group] ?? part.group;
+            case "raw": return part.text;
+            case "levels": return levelLine(part.key, part.level, part.path);
+        }
+        return "";
+    }
+    // the text box lines of a card, as HTML: the first line bold, a line without words left out
+    function cardText(card: MenuCard): string {
+        return card.lines.map((line, i) => {
+            const text = line.parts.map(partText).join("");
+            if (text === "") return "";
+            const tag = i === 0 ? "b" : "small";
+            return `<${tag} style="color:${rgb(line.color)}">${esc(text)}</${tag}>`;
+        }).join("");
+    }
+    const glyphSvg = (card: MenuCard, r: number): string => {
+        const body = card.ability !== undefined && ITEM[card.ability] ? ITEM[card.ability].color
+            : card.element !== undefined && card.pick === "element" ? ELEMENT[card.element]?.color ?? rgb(card.rim) : rgb(card.rim);
+        const ring = rgb(card.ring ?? card.rim);
+        return `<svg viewBox="${-r - 3} ${-r - 3} ${2 * r + 6} ${2 * r + 6}" aria-hidden="true">` +
+            `<circle class="body" r="${r}" fill="${body}"/><circle class="ring${card.ring ? " on" : ""}" r="${r}" stroke="${ring}"/>` +
+            `<path transform="translate(${-r * 0.62},${-r * 0.62}) scale(${r * 1.24 / 24})" ` +
+            `d="${GLYPH_SHAPES[card.icon.glyph] ?? GLYPH_SHAPES.star}"/></svg>`;
+    };
+    // a picture card: name on top, the glyph, level pips (filled up to the level the card leads to); the rim in the
+    // group colour, a ring in the element or path colour
+    function cardHtml(card: MenuCard): string {
+        const pips = card.maximum > 0 ? `<span class="pips">${Array.from({ length: card.maximum },
+            (_, i) => `<i${i < card.level ? ' class="on"' : ""}></i>`).join("")}</span>` : "";
+        const label = card.lines.map((line) => line.parts.map(partText).join("")).filter((t) => t !== "").join(". ");
+        return `<button class="pcard" data-i="${card.index}" style="--c:${rgb(card.rim)}" aria-label="${esc(label)}">` +
+            `<span class="nm">${esc(partText(card.name))}</span><span class="pic">${glyphSvg(card, 22)}</span>${pips}</button>`;
+    }
+    // an element orb spirals out of the tower (see placeOrbs); it reads in the text box like a card
+    function orbHtml(card: MenuCard, i: number): string {
+        const element = ELEMENT[card.key];
+        const name = partText(card.name);
+        return `<button class="porb" data-i="${card.index}" style="--c:${element?.color ?? rgb(card.rim)};--d:${i * 120}ms" ` +
+            `aria-label="${esc(name)}"><span class="ov"><span class="ol"><span class="os">` +
+            `<svg class="oi" viewBox="0 0 24 24" aria-hidden="true"><path d="${GLYPH_SHAPES[card.icon.glyph] ?? GLYPH_SHAPES.star}"/></svg>` +
+            `</span></span></span></button>`;
+    }
+    let menuView: MenuView | undefined;
+    function menuHtml(view: MenuView): string {
+        if (view.kind === "element") return `<div class="porbs">${view.cards.map(orbHtml).join("")}</div>`;
+        const layout = MenuLayout(view, ARENA_WIDTH, ARENA_HEIGHT, HUD_TOP);
+        let at = 0;
+        return layout.rows.map((count) => {
+            const row = view.cards.slice(at, at + count);
+            at += count;
+            return `<div class="pcards">${row.map(cardHtml).join("")}</div>`;
+        }).join("");
+    }
+    // the text box above the cards: a card's lines while it is hovered, focused or held; empty otherwise
+    function showText(el: HTMLElement | null): void {
+        const box = overlay.querySelector<HTMLElement>(".tipbox");
+        if (!box) return;
+        const card = el ? menuView?.cards[Number(el.dataset.i) - 1] : undefined;
+        box.innerHTML = card ? cardText(card) : "";
+        box.style.borderColor = card && el ? getComputedStyle(el).getPropertyValue("--c") : "";
     }
     function renderOverlay(): void {
         if (run.finished !== undefined) {
@@ -206,24 +254,21 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
         if (run.choices === shownChoices) return;
         shownChoices = run.choices;
         if (run.choices === undefined || bot !== "") { overlay.hidden = true; overlay.innerHTML = ""; return; }
-        const first = run.choices[0];
-        const title = first.pick === "element" ? "Element received: pick one"
-            : first.pick === "target" ? `${ELEMENT[first.element!]?.name}: choose an ability`
-            : first.pick === "pathAbility" ? "Choose a path"
-            : first.pick === "path" ? `${ITEM[PATH[first.key].of]?.name}: choose its path` : `Level ${run.level}: pick a card`;
-        const back = first.pick === "target" || first.pick === "path";
-        const pathStep = first.pick === "pathAbility" || first.pick === "path";
-        const of = first.pick === "path" ? ITEM[PATH[first.key].of] : undefined;
+        const view = BuildMenu(run)!;
+        menuView = view;
+        const pathStep = view.kind === "pathAbility" || view.kind === "path";
+        const of = view.kind === "path" ? ITEM[PATH[view.cards[0].key].of] : undefined;
         overlay.hidden = false;
         overlay.innerHTML = `<div class="menu${pathStep ? " pmenu" : ""}">` +
-            (first.pick === "pathAbility" ? FORK_GLYPH : "") + `<h3>${esc(title)}</h3>` +
+            (view.kind === "pathAbility" ? FORK_GLYPH : "") + `<h3>${esc(partText(view.title))}</h3>` +
+            `<div class="tipslot"><div class="tipbox" aria-live="polite"></div></div>` +
             (of ? `<div class="pstem" style="--c:${of.color}"><i></i></div><svg class="pfork" aria-hidden="true"></svg>` : "") +
-            `<div class="${first.pick === "element" ? "porbs" : "pcards"}">` +
-            run.choices.map((c, i) => cardHtml(c, i + 1)).join("") + `</div>` +
-            (back ? `<button class="chip" data-act="back">Back</button>` : "") + `</div>`;
-        if (first.pick === "element") placeOrbs();
+            menuHtml(view) +
+            (view.back ? `<button class="chip" data-act="back">Back</button>` : "") + `</div>`;
+        fitNames();
+        if (view.kind === "element") placeOrbs();
         if (pathStep) stagePathMenu(of !== undefined);
-        if (first.pick !== "path") pickedFrom = undefined;
+        if (view.kind !== "path") pickedFrom = undefined;
     }
     // the path menu comes in stages: the ability cards one after another; after a pick, a node in the ability's
     // colour flies from its card to the top of the fork, the fork grows out of it, and the path cards appear one
@@ -237,7 +282,7 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
         overlay.querySelector<HTMLElement>(".pmenu > .chip")?.style.setProperty("--d", `${first + cards.length * step}s`);
         if (!paths) return;
         const from = pickedFrom;
-        // measured a frame later, once the phone view has turned the cards into pictures
+        // measured a frame later, once the cards have their size
         requestAnimationFrame(() => {
             const stem = overlay.querySelector<HTMLElement>(".pstem"), fork = overlay.querySelector<SVGSVGElement>(".pfork");
             if (!stem || !fork) return;
@@ -267,6 +312,43 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
             orb.style.setProperty("--vy", `${cy - (r.top + r.height / 2)}px`);
         });
     }
+    // a long word gets a smaller font until it fits the card, never a break inside the word
+    function fitNames(): void {
+        overlay.querySelectorAll<HTMLElement>(".pcard .nm").forEach((n) => {
+            let size = parseFloat(getComputedStyle(n).fontSize) || 12;
+            while (n.scrollWidth > n.clientWidth + 0.5 && size > 8) n.style.fontSize = (size -= 0.5) + "px";
+            if (n.scrollWidth > n.clientWidth + 0.5) n.style.overflowWrap = "anywhere";
+        });
+    }
+    // reading a card: hover with the mouse, keyboard focus, or a touch held for HOLD_MS (the click after a hold is
+    // swallowed: the hold only read the card)
+    let holdTimer = 0, held: HTMLElement | null = null, swallow = false;
+    const cardAt = (e: Event): HTMLElement | null => (e.target as HTMLElement).closest?.<HTMLElement>(".pcard, .porb") ?? null;
+    overlay.addEventListener("pointerover", (e) => { const c = cardAt(e); if (c && e.pointerType === "mouse") showText(c); });
+    overlay.addEventListener("pointerout", (e) => {
+        const c = cardAt(e);
+        if (c && e.pointerType === "mouse" && !c.contains(e.relatedTarget as Node | null)) showText(null);
+    });
+    overlay.addEventListener("focusin", (e) => { const c = cardAt(e); if (c) showText(c); });
+    overlay.addEventListener("pointerdown", (e) => {
+        const c = cardAt(e);
+        if (!c || e.pointerType === "mouse") return;
+        clearTimeout(holdTimer);
+        holdTimer = window.setTimeout(() => { held = c; c.classList.add("hold"); showText(c); }, HOLD_MS);
+    });
+    const release = (): void => {
+        clearTimeout(holdTimer);
+        if (!held) return;
+        held.classList.remove("hold");
+        held = null;
+        swallow = true;
+        showText(null);
+        window.setTimeout(() => { swallow = false; }, 400);
+    };
+    overlay.addEventListener("pointerup", release);
+    overlay.addEventListener("pointercancel", release);
+    overlay.addEventListener("click", (e) => { if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); } }, true);
+    overlay.addEventListener("contextmenu", (e) => { if (cardAt(e)) e.preventDefault(); });
     overlay.addEventListener("click", (e) => {
         const target = e.target as HTMLElement;
         const card = target.closest<HTMLElement>("[data-i]");
@@ -582,7 +664,7 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
         const list = Survivor.ITEMS.filter((item) => items[item.key] !== undefined);
         owned.innerHTML = list.length === 0 ? `<p class="foot">Nothing yet: pick a card.</p>` : list.map((item) => {
             const it = ITEM[item.key], element = ELEMENT[run.elements[item.key] ?? ""];
-            return `<div class="own" style="--c:${it.color}"><i class="g" style="background:${GROUP_COLOR[it.kind]}"></i>` +
+            return `<div class="own" style="--c:${it.color}"><i class="g" style="background:${rgb(GROUP_COLORS[it.kind])}"></i>` +
                 `<b>${esc(nameOf(item.key))}</b>${element ? `<span class="tag" style="color:${element.color};border-color:${element.color}">${esc(element.name)}</span>` : ""}` +
                 `<span class="lvd">${"<i></i>".repeat(items[item.key])}${"<i class=\"off\"></i>".repeat(it.maximum - items[item.key])}</span></div>`;
         }).join("");

@@ -15,6 +15,11 @@ addon.ChangeLog = ChangeLog
 
 ---@type ChangeLogEntry[]
 ChangeLog.ENTRIES = {
+    { version = "1.19.0", date = "2026-12-20", lines = {
+        "Survivor: every pick menu shows picture cards with a name, an icon and level pips.",
+        "Survivor: hover a card to read it in the text box above the cards.",
+        "Survivor: the timer and the bomb hide while a menu is open; many cards take two rows.",
+    } },
     { version = "1.18.0", date = "2026-12-20", lines = {
         "Survivor: a path menu lets you pick one of two paths for an ability you own.",
         "Survivor: Fireball paths: Napalm leaves burning ground, Flamesnake sends a wavy flame.",

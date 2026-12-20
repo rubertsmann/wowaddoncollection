@@ -23,6 +23,7 @@ def build(addon, allow_dirty=False):
         if dirty:
             raise wowpipe.PipelineError("uncommitted changes in shipped files (commit them, or --allow-dirty with --out):\n  "
                                         + "\n  ".join(dirty))
+    wowpipe.run_prebuild(addon, log=lambda message: None)
     files = wowpipe.collect(addon, untracked=allow_dirty)
     wowpipe.validate(addon, files, addon.name + ".toc", "live")
     return files, wowpipe.zip_bytes(files, addon.name)

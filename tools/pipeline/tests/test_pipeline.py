@@ -99,6 +99,24 @@ class BuildTest(Repo):
             build.build(self.addon)
         self.assertIn("Core/New.lua", build.build(self.addon, allow_dirty=True)[0])
 
+    def test_failing_prebuild_stops_build_and_deploy(self):
+        import json
+        path = os.path.join(self.root, "testaddon", "tools", "pipeline.json")
+        with open(path, encoding="utf-8") as handle:
+            config = json.load(handle)
+        config["prebuild"] = [{"run": ["{python}", "-c", "import sys; print('stale'); sys.exit(3)"]}]
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(config, handle)
+        addon = wowpipe.Addon("testaddon", self.root)
+        with self.assertRaisesRegex(wowpipe.PipelineError, "prebuild .* failed \\(exit 3\\):\n  stale"):
+            build.build(addon, allow_dirty=True)
+        with self.assertRaises(wowpipe.PipelineError):
+            deploy.deploy_once(addon, os.path.join(self.root, "AddOns"), False, [], log=lambda message: None)
+        config["prebuild"][0]["run"][2] = "pass"
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(config, handle)
+        build.build(wowpipe.Addon("testaddon", self.root), allow_dirty=True)
+
     def test_toc_naming_a_missing_file_fails(self):
         toc = os.path.join(self.root, "testaddon", "TestAddon.toc")
         with open(toc, "a") as handle:

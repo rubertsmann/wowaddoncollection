@@ -37,8 +37,10 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   Closing the window pauses the run.
   The tower starts empty: the run opens with the first cards (at least one of them an attack, and so on until the tower
   owns one) and waits for the pick. Every level-up pauses the run and offers up to five abilities (fewer when fewer can
-  still level) in three groups, at most five of each. A card shows the ability's icon, its name and its group's icon;
-  hover it for the group, "New! 3/5" (the group slot a new ability fills) or its next level, and what it does:
+  still level) in three groups, at most five of each. Every menu uses the same picture cards (also on the skills page):
+  the name, the icon in a ring of its group's colour and level pips. Hover or focus a card and the text box above the
+  cards shows the group, "New! 3/5" (the group slot a new ability fills) or its next level, and what it does. The
+  timer and the bomb hide while a menu is open; six or more cards take two rows and hide the HUD rows under them:
   - **Attacks** (13): fire bolt, cleave (melee), frost nova, and the ranged arcane missiles (homing), shadow bolt
     (piercing), multi-shot (arrow fan), chain lightning, fireball (explodes), ice lance (pierces and slows), smite and
     starfall (strike from above), throwing knives (spiral) and throwing axe (flies out and comes back).
@@ -57,14 +59,14 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
     rises again, 2 / 2.5 / 3 s without damage and with a full overgrowth shield). The bramble ring reaches 10 px a level
     and roots a monster entering it once.
   **Elements and paths:** at tower level 5 and every 8 levels after (13, 21, ...), after that level's cards, the run pauses for
-  the element menu: 3 element cards (fire, frost, storm, shadow, earth, arcane), then a tile for every owned attack and
+  the element menu: 3 element cards (fire, frost, storm, shadow, earth, arcane), then a card for every owned attack and
   for thorns, deflect and revenge that has no element yet (Back returns to the same 3 elements). The picked ability
   carries the element for the rest of the run: fire burns, frost slows, storm arcs to another monster, shadow heals the
-  tower, earth makes kills quake, arcane adds reach (hover a tile for what it does to that ability). Its HUD icon wears
+  tower, earth makes kills quake, arcane adds reach (hover a card for what it does to that ability). Its HUD icon wears
   a ring in the element colour. An ability is never offered its own element (no fire fireball). A prompt level with no
   free ability is kept (one at most) until a new attack or thorns, deflect or revenge is taken.
-  Between them, at levels 9, 17, 25, ..., the path menu: "Choose a path" shows a gold tile for every owned ability that
-  has paths and none taken yet (any level); a tile shows that ability's two paths, Back returns to the tiles. A path
+  Between them, at levels 9, 17, 25, ..., the path menu: "Choose a path" shows a card for every owned ability that
+  has paths and none taken yet (any level); a card shows that ability's two paths, Back returns to the abilities. A path
   is a sidegrade that changes how the ability plays, kept for the rest of the run; from then on the ability is named
   "Ability - Path" (hover text, HUD icon). Paths today: vitality - heartwood (1.5 health per tower level instead of
   the fixed health) or vitality - colossus (half the health, +10% damage per 100 maximum health); undying - phoenix

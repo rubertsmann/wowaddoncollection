@@ -1,5 +1,6 @@
 // The web build against the addon build: plays the golden bot runs (tests/fixtures/survivor_golden.lua, recorded from
-// the Lua rules) with the JS bundle and holds every minute against the Lua sample.
+// the Lua rules) with the JS bundle and holds every minute against the Lua sample; then the menu walks
+// (tests/fixtures/survivor_menus.lua) must give the same hashes.
 //   node scripts/golden.mjs            per-bot table, exit 1 when a minute is out of tolerance
 //   node scripts/golden.mjs --verbose  also every minute that differs at all
 // Tolerance, per minute up to 10:00 while both runs are alive: kills and alive monsters within 5% (at least 2), level
@@ -89,3 +90,24 @@ if (failures > 0) {
     process.exit(1);
 }
 console.log("the web build stays within tolerance of the addon build");
+
+// The menus must be equal, not near: every menu walk of tests/fixtures/survivor_menus.lua (recorded from the Lua build
+// by tools/survivor_menus.lua) gives the same hash in the web build.
+const menuText = readFileSync(join(root, "..", "tests", "fixtures", "survivor_menus.lua"), "utf8");
+const walks = [...menuText.matchAll(/\{ bot = "([^"]+)", seed = (\d+), steps = (\d+), hash = "([0-9a-f]+)" \}/g)];
+if (walks.length === 0) throw new Error("no menu walks found in tests/fixtures/survivor_menus.lua");
+let menuFailures = 0;
+for (const [, bot, seed, steps, hash] of walks) {
+    const lines = game.View.ParityLines(game.Bots.PICKS[bot], Number(seed));
+    const got = game.View.Fnv(lines.join("\n"));
+    if (got !== hash || lines.length !== Number(steps)) {
+        menuFailures += 1;
+        console.log(`  menus ${bot} seed ${seed}: lua ${hash} (${steps} steps), js ${got} (${lines.length} steps)`);
+        if (verbose) console.log(lines.join("\n"));
+    }
+}
+if (menuFailures > 0) {
+    console.error(`${menuFailures} menu walk(s) differ: the web build shows other menus than the addon`);
+    process.exit(1);
+}
+console.log(`the web build shows the same menus as the addon build (${walks.length} walks)`);

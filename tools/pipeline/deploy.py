@@ -58,6 +58,7 @@ def dev_build(addon):
 
 
 def deploy_once(addon, addons, force, companions, log=print):
+    wowpipe.run_prebuild(addon, log)
     folder, files = dev_build(addon)
     changed, removed = wowpipe.sync(files, os.path.join(addons, folder), force, log)
     log("%s: %d files, %d written, %d removed" % (folder, len(files), changed, removed))

@@ -17,7 +17,7 @@ function element(id) {
   return { id, hidden: false, innerHTML: '', textContent: '', clientWidth: 320, clientHeight: 180, width: 0, height: 0, dataset: {}, style: {},
     classList: classes(), setAttribute() {}, removeAttribute() {}, toggleAttribute() {}, dispatchEvent() {}, addEventListener() {},
     querySelector: sel => (sel.startsWith('#') ? document.getElementById(sel.slice(1)) : element('stub')), querySelectorAll: () => [],
-    insertAdjacentHTML() {}, closest: () => null,
+    insertAdjacentHTML() {}, closest: () => null, getBoundingClientRect: () => ({ left: 0, top: 0, width: 320, height: 180 }),
     getContext: () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ({ addColorStop() {} })), set: (t, k, v) => ((t[k] = v), true) }) };
 }
 const elements = {};
@@ -33,7 +33,8 @@ global.requestAnimationFrame = f => { if (frames < budget) { frames++; f(frames 
 global.cancelAnimationFrame = () => {};
 global.ResizeObserver = class { observe() {} };
 global.MutationObserver = class { observe() {} };
-global.window = { scrollTo() {} };
+global.window = { scrollTo() {}, setTimeout, clearTimeout };
+global.getComputedStyle = () => ({ fontSize: '12px', getPropertyValue: () => '' });
 
 const DATA = new Function(scripts[1] + '; return DATA;')();
 let hooks;
@@ -79,6 +80,19 @@ if (pathCards !== DATA.paths.length) fail(`paths and elements shows ${pathCards}
 for (const p of DATA.paths) for (const d of (Array.isArray(p.drops) ? p.drops : []))
   if (!paths.includes(`${p.name}</b>`) || !paths.includes(d.text.replace(/&/g, '&amp;'))) fail(`${p.key} does not show that it loses ${d.key}`);
 
+// an open menu is the shared menu model's: a WoW title, the text box, one picture card (or element orb) per choice
+const TITLES = [/^Pick your first item$/, /^Level up! Pick an item$/, /^Pick an element$/, /^Pick an ability for .+$/, /^Choose a path$/, /^.+: choose its path$/];
+let menusChecked = 0;
+function checkMenu(html, run) {
+  menusChecked++;
+  const title = (html.match(/<h3>([^<]*)<\/h3>/) || [])[1] || '';
+  if (!TITLES.some(t => t.test(title))) fail(`play menu title "${title}" is not one of the addon's titles`);
+  if (!html.includes('class="tipbox"')) fail(`play menu "${title}" has no text box`);
+  const shown = count(html, /class="pcard"/g) + count(html, /class="porb"/g);
+  if (shown !== run.choices.length) fail(`play menu "${title}" shows ${shown} cards for ${run.choices.length} choices`);
+  if (/class="pcard"/.test(html) && !/class="pips"|class="nm"/.test(html)) fail(`play menu "${title}" cards have no face`);
+}
+
 // play: every bot plays a seed to the end (or 3000 frames at x16), then "you" take the first card of every menu
 const plays = [];
 let kills = 0;
@@ -94,7 +108,7 @@ bots.forEach((bot, index) => {
       game.frame((frame + 1) * 100);
       if (game.run().choices !== undefined) {
         clean(`play menu (${bot || 'you'})`, elements['p-overlay'].innerHTML);
-        if (!elements['p-overlay'].innerHTML.includes('class="pcard"')) fail(`play (${bot || 'you'}): a menu is open but shows no cards`);
+        if (bot === '') checkMenu(elements['p-overlay'].innerHTML, game.run());
         game.choose(1);
         cards++;
       }
@@ -112,6 +126,28 @@ bots.forEach((bot, index) => {
 
 if (kills === 0) fail('play: no run killed a monster');
 
+// the Play tab and #game draw the same menu: one seed's first menus are the same HTML in both
+let now = 3000 * 100 * (bots.length + 1);   // frame times keep rising after the bot runs above
+const menusOf = hash => {
+  location.hash = hash;
+  hooks.route();
+  game.setSpeed(16);   // #game starts at x1: the same speed in both
+  game.start(7, '');
+  const seen = [];
+  for (let frame = 0; frame < 3000 && seen.length < 12 && game.run().finished === undefined; frame++) {
+    game.frame(now += 100);
+    if (game.run().choices !== undefined) {
+      seen.push(elements['p-overlay'].innerHTML);
+      checkMenu(seen[seen.length - 1], game.run());
+      game.choose(SurvivorGame.Bots.PICKS['weapon-first'](game.run()));   // a bot's picks, drawn as "you"
+    }
+  }
+  return seen;
+};
+const inPlay = menusOf('#play'), inGame = menusOf('#game');
+if (inPlay.length === 0 || inPlay.join('\n') !== inGame.join('\n')) fail(`the Play tab and #game draw different menus (${inPlay.length} / ${inGame.length})`);
+if (menusChecked < 8) fail(`play: only ${menusChecked} menus seen`);
+
 // routing: each hash shows exactly its view
 for (const [hash, view] of [['', 'relations'], ['#cards', 'cards'], ['#elements', 'elements'], ['#play', 'play'], ['#game', 'play'], ['#x', 'relations']]) {
   location.hash = hash;
@@ -123,5 +159,5 @@ for (const [hash, view] of [['', 'relations'], ['#cards', 'cards'], ['#elements'
 
 if (!process.exitCode) {
   console.log(`survivor-skills.html OK: ${DATA.items.length} abilities, ${E.list.length} elements, ${expect.forks[1]} split paths, ` +
-    `${frames} preview frames; play: ${plays.join(', ')}`);
+    `${frames} preview frames; play: ${plays.join(', ')}; ${menusChecked} menus checked, Play = #game`);
 }

@@ -2,6 +2,9 @@
     "name": "GuildGames",
     "ship": ["GuildGames.toc", "Bindings.xml", "Core", "Locales", "UI", "Libs", "README.md"],
     "savedVariables": "GuildGamesDB",
+    "prebuild": [
+        { "cwd": "survivor", "run": ["npm", "test"] }
+    ],
     "embeds": [
         { "from": "../libguildsync/LibGuildSync", "to": "Libs/LibGuildSync" }
     ],
