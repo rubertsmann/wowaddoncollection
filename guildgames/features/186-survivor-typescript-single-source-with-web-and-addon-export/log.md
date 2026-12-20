@@ -79,3 +79,20 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
   Memory after a full collect: loaded 385 KB vs 388 KB, after the runs 906 KB vs 857 KB
 - Evidence: scratch bench output above
 - Next: web bundle (T14) and the Play tab (T15-T18) first, so the browser check can start; T12 (view logic) after it
+
+## 2026-12-20 10:50 | TEST | emulator: the generated rules run inside the game UI
+- Did: evidence/sim-survivor-run.lua through `tools/wow-sim.ps1 -Addon guildgames -Mode shot -Lua ...`: opens the
+  Survivor panel, SurvivorArena.Start() with the default stake, takes card 1 at every pick, drives
+  SurvivorArena.Update(1/30) until the tower falls, then checks the run was settled
+- Result: 0 Lua errors in GuildGames. Run: 61.0 s, level 7, 67 kills, 9 picks, finished lost, settled through
+  SurvivorBetting.lua (Settle -> Games.RecordPlay), panel state cleared. First try hit "invalid play for survivor: net
+  10000": the simulator's GetServerTime returns 1797760224.381034 (a fraction; the client's is whole seconds), which
+  the record check refuses. Not a port problem: the scenario now floors the simulator clock
+- Evidence: SIMRUN lines in %LOCALAPPDATA%/wow-ui-sim/last-guildgames-errors.json; evidence/sim-survivor-after-run.png
+- Next: deploy for the in-game smoke (T13), then the web bundle (T14)
+
+## 2026-12-20 10:50 | BUILD | T13 deployed for the in-game smoke
+- Did: `python tools/pipeline/deploy.py guildgames`
+- Result: GuildGames-Dev: 124 files, 3 written, 0 removed. New TOC line (SurvivorBetting.lua): a game restart is needed
+- Evidence: deploy output above
+- Next: user plays one free and one staked run in game (verify.md "In game"); meanwhile T14 web bundle
