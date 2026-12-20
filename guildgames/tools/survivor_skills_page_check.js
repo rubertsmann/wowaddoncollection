@@ -8,16 +8,22 @@ const page = fs.readFileSync(process.argv[2] || 'docs/survivor-skills.html', 'ut
 const scripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
 const fail = message => { console.error('FAIL ' + message); process.exitCode = 1; };
 
+function classes() {
+  const set = new Set();
+  return { add: c => set.add(c), remove: c => set.delete(c), contains: c => set.has(c),
+    toggle: (c, on = !set.has(c)) => (on ? set.add(c) : set.delete(c), on) };
+}
 function element(id) {
   return { id, hidden: false, innerHTML: '', textContent: '', clientWidth: 320, clientHeight: 180, width: 0, height: 0, dataset: {}, style: {},
-    classList: { toggle() {}, add() {} }, setAttribute() {}, toggleAttribute() {}, addEventListener() {},
+    classList: classes(), setAttribute() {}, removeAttribute() {}, toggleAttribute() {}, dispatchEvent() {}, addEventListener() {},
     querySelector: sel => (sel.startsWith('#') ? document.getElementById(sel.slice(1)) : element('stub')), querySelectorAll: () => [],
     insertAdjacentHTML() {}, closest: () => null,
     getContext: () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ({ addColorStop() {} })), set: (t, k, v) => ((t[k] = v), true) }) };
 }
 const elements = {};
 let frames = 0, budget = 0;
-global.document = { getElementById: id => elements[id] || (elements[id] = element(id)), querySelectorAll: () => [] };
+global.document = { getElementById: id => elements[id] || (elements[id] = element(id)), querySelectorAll: () => [], body: element('body') };
+global.Event = class { constructor(type) { this.type = type; } };
 global.location = { hash: '' };
 global.addEventListener = () => {};
 global.matchMedia = () => ({ matches: false });
@@ -103,11 +109,12 @@ bots.forEach((bot, index) => {
 if (kills === 0) fail('play: no run killed a monster');
 
 // routing: each hash shows exactly its view
-for (const [hash, view] of [['', 'relations'], ['#cards', 'cards'], ['#elements', 'elements'], ['#play', 'play'], ['#x', 'relations']]) {
+for (const [hash, view] of [['', 'relations'], ['#cards', 'cards'], ['#elements', 'elements'], ['#play', 'play'], ['#game', 'play'], ['#x', 'relations']]) {
   location.hash = hash;
   hooks.route();
   const shown = ['relations', 'cards', 'elements', 'play'].filter(v => !elements['v-' + v].hidden);
   if (shown.join() !== view) fail(`hash "${hash}" shows ${shown.join() || 'nothing'}, wanted ${view}`);
+  if (document.body.classList.contains('gm') !== (hash === '#game')) fail(`hash "${hash}": game-only mode is ${hash === '#game' ? 'off' : 'still on'}`);
 }
 
 if (!process.exitCode) {

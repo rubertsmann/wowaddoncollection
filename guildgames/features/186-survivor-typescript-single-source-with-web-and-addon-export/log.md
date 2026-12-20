@@ -152,3 +152,27 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: `survivor-ts` merges into master and ships in GuildGames 1.17.0; the tag before the branch stays the rollback point
 - Evidence: user message 2026-12-20; suite and emulator lines in earlier entries
 - Next: open tasks stay on master: T12 view in TS, T19 staleness guard in build.py/deploy.py, T20 skill, T21 docs
+
+## 2026-12-20 14:42 | BUILD | skills page #game: game-only mobile view
+- Did: tools/survivor_skills_page.html: new route #game (nav link "Game only"). It shows only the arena, with a small time/level/health bar, and the live relation map as a card that slides up from a bottom header. Tapping the header or the backdrop, or pressing Escape, closes it. The run pauses while the card is open, unless it is already waiting for a pick. Picks are made by the player at x1 speed, each visit uses a fresh random seed, and the end screen offers only New run. Bench controls, the Tower/Per minute panel, the event log and the seed are hidden. On touch screens, element orb names always show (there is no hover). tools/survivor_skills_page_check.js: the stub DOM has a working classList; #game routes to play and toggles game mode on and off.
+- Result: in Chrome at 375 px wide: the arena fills the width, cards wrap two per row, the card slides up with the map, the clock holds while it is open, and the #play tab is unchanged. Artifact updated to 1797774137-4959.
+- Evidence: node tools/survivor_skills_page_check.js -> "survivor-skills.html OK: 39 abilities, 6 elements, 2 split paths, ..."
+- Next: the user checks https://claude.ai/artifact/S5gsFmuyUR4o4neShUAzx5#game on a phone; T12, T19-T21 stay open.
+
+## 2026-12-20 14:51 | BUILD | #game cards as pictures, text on hover or hold
+- Did: tools/survivor_skills_page.html: in #game every level-up and element-target card shows only the ability glyph (the page's SVG badge; Heal uses the heart) and level pips. On the element-target step the ring takes the element colour. The card text moves into one box under the cards. It shows on mouse hover or keyboard focus, and on touch after a 350 ms hold; the click that ends a hold does not pick. Element orbs use the same box. The long-press menu and text selection are off on the cards. The Play tab keeps its text cards.
+- Result: Chrome, 375 px frame: hovering Fireball shows its text; a simulated touch hold on Ice lance showed its text without picking; a tap picked. Frost orb text and the Frost target cards (frost ring, "Hits slow the monster for 1 s.") show correctly.
+- Evidence: node tools/survivor_skills_page_check.js -> "survivor-skills.html OK: ..."
+- Next: the user holds cards on a real phone; T12, T19-T21 stay open.
+
+## 2026-12-20 14:57 | BUILD | #game cards: name on top, no hint line
+- Did: tools/survivor_skills_page.html: each #game card shows the ability name centred above its glyph. The name row is two lines high so the icons line up. A long single word gets a smaller font until it fits; it never breaks inside the word. The "Hover/Hold a card to read it" line is gone: the text box stays hidden until a card is hovered or held.
+- Result: Chrome, 375 px frame: Regeneration, Overgrowth, Penetration and Retribution each fit whole (7.9-9.4 px). The icons line up in one row.
+- Evidence: node tools/survivor_skills_page_check.js -> "survivor-skills.html OK: ..."
+- Next: the user checks the cards on a phone.
+
+## 2026-12-20 14:57 | BUILD | #game card text above the cards
+- Did: tools/survivor_skills_page.html: the card text box now sits at the top of the pick menu, above the title and cards, so a finger holding a card does not cover it. Its space is kept while it is empty, so nothing moves when it appears.
+- Result: Chrome, 375 px frame: hovering Cleave shows the box at 125-254 px and the cards start at 297 px.
+- Evidence: node tools/survivor_skills_page_check.js -> "survivor-skills.html OK: ..."
+- Next: the user checks the cards on a phone.

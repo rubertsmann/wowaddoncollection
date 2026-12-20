@@ -56,6 +56,8 @@ On a conflict, someone changed it: `read_artifact`, then ask before overwriting.
 5. Rebuild, check, update the artifact; log it in the feature folder of the change.
 
 ## Upgrade the page (new view, section, control)
+- `#game` is the game-only phone view of the Play tab: body class `gm` hides everything but the arena and turns `.plive` into a bottom card (`setSheet`). It has no tab section of its own; keep the bench controls out of it.
+  Its pick cards are pictures (`pictureCards`, run by a MutationObserver on `#p-overlay`): name on top, glyph, level pips; the text moves into one `.tipbox` above the cards, shown on hover/focus or a 350 ms touch hold (the click ending a hold is swallowed). The Play tab keeps text cards.
 - Template rules: dark arena look, Cinzel headings, Inter body; group colours attack `#ff7340`, upgrade `#ffd133`,
   passive `#59e673`, synergy `#6fd3ff`, gold `#e8b04a`. No remote images (the artifact CSP blocks them): icons are SVG
   glyphs. Motion stops under `prefers-reduced-motion`. Targets at least 44 px; interactive cards are
