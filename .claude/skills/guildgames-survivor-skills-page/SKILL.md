@@ -14,7 +14,7 @@ only what is in the game: the Proposed tab was removed on 2026-12-20 (user reque
 |---|---|---|
 | `guildgames/tools/survivor_skills_page.lua` | generator: loads Survivor.lua, families, synergies, level lines, checks, writes the page | yes |
 | `guildgames/tools/survivor_skills_page.html` | template (CSS + JS); `__SURVIVOR_DATA__` is replaced by the data JSON | yes |
-| `guildgames/tools/survivor_proposed_items.lua` | old store of ideas; the page no longer reads it | only on request |
+| (removed) `guildgames/tools/survivor_proposed_items.lua` | old store of ideas, deleted after c49fb0a; `git show c49fb0a:guildgames/tools/survivor_proposed_items.lua` | - |
 | `guildgames/tools/survivor_skills_page_check.js` | browser-free check of the generated page | yes, when a view is added |
 | `guildgames/docs/survivor-skills.html` | output | never by hand: rebuild |
 | `guildgames/features/181-survivor-life-paths-and-proposed-items/` | the plan behind the page (its Proposed tab is gone) | log page changes |
