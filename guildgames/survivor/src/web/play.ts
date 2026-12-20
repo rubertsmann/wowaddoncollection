@@ -1,4 +1,4 @@
-// The browser Play tab and test bench: a run of the shared rules drawn on a canvas, the level-up and element menus as
+// The browser Play tab and test bench: a run of the shared rules drawn on a canvas, the level-up, element and path menus as
 // HTML cards, a HUD, and the bench controls (seed, same seed again, speed, pause and step, bot autopilot, event log,
 // per-minute stats). Texts come from the skills page data (the names the addon shows); no betting.
 import { Survivor } from "../rules/rules";
@@ -8,22 +8,24 @@ import { BOT_ORDER, PICKS, runSeed, seeded } from "./bots";
 interface PageItem { key: string; kind: string; name: string; description: string; color: string; maximum: number;
     levels: (string | { damage: number; cooldown: number; count?: number; dps: number })[] }
 interface PageElement { key: string; name: string; modifier: string; color: string; on: Record<string, string> }
-export interface PageData { items: PageItem[]; elements: { list: PageElement[] }; heal: number }
+interface PagePath { key: string; of: string; name: string; description: string; levels: string[] }
+export interface PageData { items: PageItem[]; elements: { list: PageElement[] }; paths: PagePath[]; heal: number }
 
 // what the page does with a run besides this tab (the live relation map)
 export interface PlayHooks {
-    onState?: (items: Record<string, number>, elements: Record<string, string>) => void;
+    onState?: (items: Record<string, number>, elements: Record<string, string>, paths: Record<string, string>) => void;
     onEvent?: (event: SurvivorEvent) => void;
 }
 
 interface Effect { kind: string; x: number; y: number; radius: number; color: string; age: number; life: number;
     points?: number[][] }
+interface Spark { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number }
 interface LogLine { time: number; group: string; text: string }
 interface MinuteRow { minute: number; level: number; kills: number; alive: number; hp: number; maxHp: number; owned: number }
 
 const SPEEDS = [1, 4, 16, 64];
-const LOG_GROUPS: [string, string][] = [["pick", "Picks"], ["element", "Elements"], ["tower", "Tower"], ["kill", "Kills"],
-    ["minute", "Minutes"]];
+const LOG_GROUPS: [string, string][] = [["pick", "Picks"], ["element", "Elements"], ["path", "Paths"], ["tower", "Tower"],
+    ["kill", "Kills"], ["minute", "Minutes"]];
 const GROUP_COLOR: Record<string, string> = { active: "#ff7340", upgrade: "#ffd133", passive: "#59e673" };
 const AREA = new Set(["nova", "cleave"]);
 
@@ -39,7 +41,13 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
     data.items.forEach((item) => { ITEM[item.key] = item; });
     const ELEMENT: Record<string, PageElement> = {};
     data.elements.list.forEach((element) => { ELEMENT[element.key] = element; });
-    const nameOf = (key: string): string => key === Survivor.HEAL.key ? "Heal" : ITEM[key] ? ITEM[key].name : key;
+    const PATH: Record<string, PagePath> = {};
+    data.paths.forEach((path) => { PATH[path.key] = path; });
+    // an ability that took a path is shown as "<ability> - <path>" with the path's description from then on
+    const pathName = (key: string): string => `${ITEM[PATH[key].of]?.name ?? PATH[key].of} - ${PATH[key].name}`;
+    const nameOf = (key: string): string => key === Survivor.HEAL.key ? "Heal" : run.paths[key] !== undefined
+        ? pathName(run.paths[key]!) : ITEM[key] ? ITEM[key].name : key;
+    const describe = (key: string): string => run.paths[key] !== undefined ? PATH[run.paths[key]!].description : ITEM[key].description;
 
     root.innerHTML = `
 <div class="bar pbar" role="toolbar" aria-label="Run">
@@ -82,6 +90,15 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
     let seed = 1, bot = "", speed = 1, paused = false, bombs = 1;
     let effects: Effect[] = [], lines: LogLine[] = [], rows: MinuteRow[] = [];
     let killBatch = 0, killSecond = 0, hurtFlash = 0, bombFlash = 0;
+    // a path menu with no ability left still opens as "Choose a path", shows a red X and "no abilities" and closes
+    // by itself; while you pick, the run waits for it (bots go on)
+    const SKIP_NOTICE = 1.8;
+    let skipNotice = 0, shownSkip = false;
+    let pickedFrom: DOMRect | undefined;
+    // fire look only (never read by the rules): embers in arena units, the last places of each flamesnake head,
+    // and the burning patches already lit once
+    let sparks: Spark[] = [];
+    let tails = new WeakMap<object, number[][]>(), lit = new WeakSet<object>();
     let shownChoices: Choice[] | undefined | null = null, shownOwned = "", logDirty = true, shownRows = -1, ended = false;
     const logShown: Record<string, boolean> = {};
     LOG_GROUPS.forEach(([g]) => { logShown[g] = true; });
@@ -99,6 +116,8 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
         botSelect.value = bot;
         run = Survivor.NewRun("web", 0, seeded(runSeed(seed)));
         effects = []; lines = []; rows = []; killBatch = 0; killSecond = 0; bombs = 1; hurtFlash = 0; bombFlash = 0;
+        skipNotice = 0; shownSkip = false;
+        sparks = []; tails = new WeakMap(); lit = new WeakSet();
         shownChoices = null; shownOwned = ""; shownRows = -1; ended = false;
         note("pick", `Seed ${seed}, picks by ${bot === "" ? "you" : "bot " + bot}`);
         botPicks();
@@ -110,7 +129,10 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
         const choice = run.choices?.[index - 1];
         if (choice === undefined) return;
         // an element is logged once its ability is chosen: Back can still undo the element pick
-        if (choice.pick === "element") { /* nothing yet */ }
+        // the path menu's second step grows out of the ability card that was picked: remember where it was
+        if (choice.pick === "pathAbility") pickedFrom = overlay.querySelector(`[data-i="${index}"]`)?.getBoundingClientRect();
+        if (choice.pick === "element" || choice.pick === "pathAbility") { /* nothing yet */ }
+        else if (choice.pick === "path") note("path", pathName(choice.key))
         else if (choice.pick === "target") note("element", `${ELEMENT[choice.element!]?.name ?? choice.element} on ${nameOf(choice.key)}`);
         else note("pick", choice.key === Survivor.HEAL.key ? `Heal +${data.heal}` : `${nameOf(choice.key)} level ${choice.level}`);
         Survivor.Choose(run, index);
@@ -135,17 +157,32 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
                 `<b>${esc(it.name)}</b><small>Level ${choice.level}</small>` +
                 `<small style="color:${e?.color}">${esc(e?.on[Survivor.ElementTargetType(choice.key)] ?? "")}</small></button>`;
         }
+        if (choice.pick === "pathAbility") {
+            const it = ITEM[choice.key], paths = Survivor.ITEM_BY_KEY[choice.key].paths ?? [];
+            return `<button class="pcard" data-i="${index}" style="--c:${it.color}"><span class="k">${index}</span>` +
+                `<i class="g" style="background:${GROUP_COLOR[it.kind]}"></i><b>${esc(it.name)}</b>` +
+                `<small>Level ${choice.level} of ${it.maximum}</small>` +
+                `<small>${esc(paths.map((key) => PATH[key]?.name ?? key).join(" or "))}</small></button>`;
+        }
+        if (choice.pick === "path") {
+            const path = PATH[choice.key], it = ITEM[path.of];
+            return `<button class="pcard" data-i="${index}" style="--c:${it.color}"><span class="k">${index}</span>` +
+                `<i class="g" style="background:${GROUP_COLOR[it.kind]}"></i><b>${esc(pathName(choice.key))}</b>` +
+                `<small>Level ${choice.level} of ${it.maximum}</small><small>${esc(path.description)}</small>` +
+                `<small class="lv">${esc(path.levels[choice.level - 1] ?? "")}</small></button>`;
+        }
         if (choice.key === Survivor.HEAL.key) {
             return `<button class="pcard" data-i="${index}" style="--c:#59e673"><span class="k">${index}</span><b>Heal</b>` +
                 `<small>Every ability is at its highest level: heal ${data.heal}.</small></button>`;
         }
-        const it = ITEM[choice.key], line = it.levels[choice.level - 1];
+        const taken = run.paths[choice.key];
+        const it = ITEM[choice.key], line = taken !== undefined ? PATH[taken].levels[choice.level - 1] : it.levels[choice.level - 1];
         const text = typeof line === "string" ? line
             : line ? `Damage ${line.damage}, every ${line.cooldown} s${line.count ? `, ${line.count} at once` : ""}` : "";
         return `<button class="pcard" data-i="${index}" style="--c:${it.color}"><span class="k">${index}</span>` +
-            `<i class="g" style="background:${GROUP_COLOR[it.kind]}"></i><b>${esc(it.name)}</b>` +
+            `<i class="g" style="background:${GROUP_COLOR[it.kind]}"></i><b>${esc(nameOf(choice.key))}</b>` +
             `<small>${choice.level === 1 ? "New" : "Level " + choice.level} of ${it.maximum}</small>` +
-            `<small>${esc(it.description)}</small><small class="lv">${esc(text)}</small></button>`;
+            `<small>${esc(describe(choice.key))}</small><small class="lv">${esc(text)}</small></button>`;
     }
     function renderOverlay(): void {
         if (run.finished !== undefined) {
@@ -156,17 +193,69 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
             shownChoices = null;
             return;
         }
+        if (skipNotice > 0) {
+            if (shownSkip) return;
+            shownSkip = true; shownChoices = null;
+            overlay.hidden = false;
+            overlay.innerHTML = `<div class="menu pskip" role="status"><h3>Choose a path</h3>` +
+                `<svg class="px" viewBox="0 0 60 60" aria-hidden="true"><path pathLength="1" d="M14 14 46 46"/>` +
+                `<path pathLength="1" d="M46 14 14 46"/></svg><p>No abilities with a path left</p></div>`;
+            return;
+        }
+        if (shownSkip) { shownSkip = false; shownChoices = null; overlay.hidden = true; overlay.innerHTML = ""; }
         if (run.choices === shownChoices) return;
         shownChoices = run.choices;
         if (run.choices === undefined || bot !== "") { overlay.hidden = true; overlay.innerHTML = ""; return; }
         const first = run.choices[0];
         const title = first.pick === "element" ? "Element received: pick one"
-            : first.pick === "target" ? `${ELEMENT[first.element!]?.name}: choose an ability` : `Level ${run.level}: pick a card`;
+            : first.pick === "target" ? `${ELEMENT[first.element!]?.name}: choose an ability`
+            : first.pick === "pathAbility" ? "Choose a path"
+            : first.pick === "path" ? `${ITEM[PATH[first.key].of]?.name}: choose its path` : `Level ${run.level}: pick a card`;
+        const back = first.pick === "target" || first.pick === "path";
+        const pathStep = first.pick === "pathAbility" || first.pick === "path";
+        const of = first.pick === "path" ? ITEM[PATH[first.key].of] : undefined;
         overlay.hidden = false;
-        overlay.innerHTML = `<div class="menu"><h3>${esc(title)}</h3><div class="${first.pick === "element" ? "porbs" : "pcards"}">` +
+        overlay.innerHTML = `<div class="menu${pathStep ? " pmenu" : ""}">` +
+            (first.pick === "pathAbility" ? FORK_GLYPH : "") + `<h3>${esc(title)}</h3>` +
+            (of ? `<div class="pstem" style="--c:${of.color}"><i></i></div><svg class="pfork" aria-hidden="true"></svg>` : "") +
+            `<div class="${first.pick === "element" ? "porbs" : "pcards"}">` +
             run.choices.map((c, i) => cardHtml(c, i + 1)).join("") + `</div>` +
-            (first.pick === "target" ? `<button class="chip" data-act="back">Back</button>` : "") + `</div>`;
+            (back ? `<button class="chip" data-act="back">Back</button>` : "") + `</div>`;
         if (first.pick === "element") placeOrbs();
+        if (pathStep) stagePathMenu(of !== undefined);
+        if (first.pick !== "path") pickedFrom = undefined;
+    }
+    // the path menu comes in stages: the ability cards one after another; after a pick, a node in the ability's
+    // colour flies from its card to the top of the fork, the fork grows out of it, and the path cards appear one
+    // after another at its ends
+    const FORK_GLYPH = `<svg class="pglyph" viewBox="0 0 40 32" aria-hidden="true"><path pathLength="1" d="M20 30V17"/>` +
+        `<path pathLength="1" d="M20 17C20 10 9 10 7 3"/><path pathLength="1" d="M20 17C20 10 31 10 33 3"/></svg>`;
+    function stagePathMenu(paths: boolean): void {
+        const first = paths ? 0.8 : 0.3, step = 0.16;
+        const cards = overlay.querySelectorAll<HTMLElement>(".pmenu .pcard");
+        cards.forEach((card, i) => card.style.setProperty("--d", `${first + i * step}s`));
+        overlay.querySelector<HTMLElement>(".pmenu > .chip")?.style.setProperty("--d", `${first + cards.length * step}s`);
+        if (!paths) return;
+        const from = pickedFrom;
+        // measured a frame later, once the phone view has turned the cards into pictures
+        requestAnimationFrame(() => {
+            const stem = overlay.querySelector<HTMLElement>(".pstem"), fork = overlay.querySelector<SVGSVGElement>(".pfork");
+            if (!stem || !fork) return;
+            const s = stem.querySelector("i")!.getBoundingClientRect();
+            if (from) {
+                stem.style.setProperty("--fx", `${from.left + from.width / 2 - (s.left + s.width / 2)}px`);
+                stem.style.setProperty("--fy", `${from.top + from.height / 2 - (s.top + s.height / 2)}px`);
+            }
+            stem.classList.add("fly");
+            const box = fork.getBoundingClientRect(), x0 = s.left + s.width / 2 - box.left, h = box.height;
+            fork.setAttribute("viewBox", `0 0 ${box.width} ${h}`);
+            fork.innerHTML = Array.from(overlay.querySelectorAll<HTMLElement>(".pmenu .pcard")).map((card) => {
+                const r = card.getBoundingClientRect(), x = r.left + r.width / 2 - box.left;
+                const color = getComputedStyle(card).getPropertyValue("--c").trim();
+                return `<path pathLength="1" style="stroke:${color};color:${color}" ` +
+                    `d="M${x0} 0C${x0} ${h * 0.6} ${x} ${h * 0.4} ${x} ${h}"/>`;
+            }).join("");
+        });
     }
     // each orb's spiral starts at the arena centre (the tower): its offset from there, for the CSS vortex
     function placeOrbs(): void {
@@ -183,7 +272,7 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
         const card = target.closest<HTMLElement>("[data-i]");
         if (card) { choose(Number(card.dataset.i)); render(); return; }
         const act = target.closest<HTMLElement>("[data-act]")?.dataset.act;
-        if (act === "back") { Survivor.ElementBack(run); render(); }
+        if (act === "back") { if (!Survivor.ElementBack(run)) Survivor.PathBack(run); render(); }
         else if (act === "again") start(seed);
         else if (act === "new") start(seed + 1);
     });
@@ -216,6 +305,9 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
             } else if (kind === "revive") {
                 effects.push({ kind: "ring", x: 0, y: 0, radius: 70, color: "#ffd34d", age: 0, life: 0.8 });
                 note("tower", "The tower rose again");
+            } else if (kind === "pathSkip") {
+                skipNotice = SKIP_NOTICE;
+                note("path", "Path menu skipped: no ability with a path left");
             } else if (kind === "bomb") {
                 bombFlash = 0.5;
                 note("tower", "Bomb");
@@ -297,6 +389,54 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
         ctx.beginPath(); ctx.setLineDash(dash ?? []); ctx.arc(x, y, Math.max(0, radius), 0, Math.PI * 2);
         ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(); ctx.setLineDash([]);
     }
+    function spark(x: number, y: number, vx: number, vy: number, life: number, size: number): void {
+        if (sparks.length < 500) sparks.push({ x, y, vx, vy, age: 0, life, size });
+    }
+    // one flame tongue standing on (x, y) in canvas pixels: a teardrop, white-yellow at the root, red at the tip
+    function flame(x: number, y: number, height: number, width: number, alpha: number): void {
+        if (height < 0.5 || alpha <= 0) return;
+        const g = ctx.createLinearGradient(x, y, x, y - height);
+        g.addColorStop(0, `rgba(255,240,170,${0.85 * alpha})`);
+        g.addColorStop(0.45, `rgba(255,140,30,${0.7 * alpha})`);
+        g.addColorStop(1, "rgba(200,30,10,0)");
+        ctx.fillStyle = g; ctx.beginPath();
+        ctx.moveTo(x - width, y);
+        ctx.quadraticCurveTo(x - width, y - height * 0.55, x, y - height);
+        ctx.quadraticCurveTo(x + width, y - height * 0.55, x + width, y);
+        ctx.arc(x, y, width, 0, Math.PI);
+        ctx.fill();
+    }
+    // a flamesnake: a tapered, glowing body through the head's last places and a bright head that sheds sparks
+    function drawSnake(shot: Run["projectiles"][number], scale: number, now: number, dt: number): void {
+        let tail = tails.get(shot);
+        if (!tail) { tail = []; tails.set(shot, tail); }
+        const head = tail[tail.length - 1];
+        if (!head || Math.hypot(head[0] - shot.x, head[1] - shot.y) > 1.5) {
+            tail.push([shot.x, shot.y]);
+            if (tail.length > 14) tail.shift();
+        }
+        const r = Math.max(2, shot.radius * scale);
+        ctx.lineCap = "round";
+        for (let i = 1; i < tail.length; i++) {
+            const k = i / (tail.length - 1);
+            ctx.strokeStyle = `rgb(${Math.round(150 + 105 * k)},${Math.round(30 + 190 * k * k)},${Math.round(10 + 110 * k * k * k)})`;
+            ctx.lineWidth = r * (0.25 + 0.75 * k) * (0.85 + 0.15 * Math.sin(now * 30 + i));
+            ctx.beginPath();
+            ctx.moveTo(tail[i - 1][0] * scale, -tail[i - 1][1] * scale); ctx.lineTo(tail[i][0] * scale, -tail[i][1] * scale);
+            ctx.stroke();
+        }
+        ctx.lineCap = "butt";
+        const x = shot.x * scale, y = -shot.y * scale;
+        ctx.globalCompositeOperation = "lighter";
+        const glow = ctx.createRadialGradient(x, y, 0, x, y, r * 1.5);
+        glow.addColorStop(0, "rgba(255,250,220,.9)"); glow.addColorStop(0.4, "rgba(255,170,50,.55)"); glow.addColorStop(1, "rgba(255,60,10,0)");
+        ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x, y, r * 1.5, 0, Math.PI * 2); ctx.fill();
+        ctx.globalCompositeOperation = "source-over";
+        if (Math.random() < dt * 25) {
+            const back = shot.snake!.angle + Math.PI + (Math.random() - 0.5) * 1.2, v = 15 + Math.random() * 20;
+            spark(shot.x, shot.y, Math.cos(back) * v, Math.sin(back) * v + 6, 0.3 + Math.random() * 0.3, 0.8 + Math.random() * 0.7);
+        }
+    }
     function draw(dt: number): void {
         const ratio = devicePixelRatio || 1, width = canvas.clientWidth || 580;
         const height = width * Survivor.HALF_HEIGHT / Survivor.HALF_WIDTH;
@@ -312,6 +452,54 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
             ctx.fillStyle = "rgba(140,200,255,.10)"; ctx.fill();
         }
         if (defense.thorns > 0) ring(0, 0, tower + (4 + defense.bramble) * scale, defense.venom > 0 ? "#76e04f" : "#7fbf4a", 2, [2, 3]);
+        // burning ground (fireball paths): a napalm patch is scorched ground with flame tongues licking round its rim,
+        // a flamesnake trail is a line of small flames that shrink as they burn out; both throw up embers
+        const now = performance.now() / 1000;
+        for (const zone of run.zones) {
+            const x = zone.x * scale, y = -zone.y * scale, r = zone.radius * scale;
+            const fade = Math.min(1, zone.life / 0.4), burn = zone.life / zone.maxLife;
+            const seedA = zone.x * 0.7 + zone.y * 1.3;
+            if (!lit.has(zone)) {
+                lit.add(zone);
+                const burst = zone.kind === "napalm" ? 16 : 2;
+                for (let i = 0; i < burst; i++) {
+                    const a = Math.random() * Math.PI * 2, v = (zone.kind === "napalm" ? 30 : 10) * (0.5 + Math.random());
+                    spark(zone.x, zone.y, Math.cos(a) * v, Math.sin(a) * v + 8, 0.5 + Math.random() * 0.4, 1.2 + Math.random());
+                }
+            }
+            if (zone.kind === "napalm") {
+                ctx.fillStyle = `rgba(24,10,2,${0.5 * fade})`;
+                ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.8, 0, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.globalCompositeOperation = "lighter";
+            const flicker = 0.75 + 0.25 * Math.sin(now * 22 + seedA);
+            const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
+            glow.addColorStop(0, `rgba(255,${zone.kind === "trail" ? 170 : 120},40,${0.5 * fade * flicker})`);
+            glow.addColorStop(0.6, `rgba(220,60,10,${0.25 * fade * flicker})`);
+            glow.addColorStop(1, "rgba(200,40,10,0)");
+            ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+            if (zone.kind === "napalm") {
+                const tongues = Math.max(6, Math.min(14, Math.round(r / 3)));
+                for (let i = 0; i < tongues; i++) {
+                    const a = i / tongues * Math.PI * 2 + now * 0.4 + seedA;
+                    const h = r * 0.5 * (0.55 + 0.45 * Math.sin(now * 9 + i * 2.3 + seedA)) * fade;
+                    flame(x + Math.cos(a) * r * 0.72, y + Math.sin(a) * r * 0.58, h, r * 0.12, fade);
+                }
+                for (let i = 0; i < 3; i++) {
+                    const a = i * 2.1 + seedA;
+                    flame(x + Math.cos(a) * r * 0.3, y + Math.sin(a) * r * 0.25, r * 0.6 * (0.6 + 0.4 * Math.sin(now * 11 + i)) * fade, r * 0.16, fade);
+                }
+                if (Math.random() < dt * zone.radius * 0.5)
+                    spark(zone.x + (Math.random() - 0.5) * zone.radius * 1.4, zone.y + (Math.random() - 0.5) * zone.radius,
+                        (Math.random() - 0.5) * 6, 14 + Math.random() * 14, 0.6 + Math.random() * 0.6, 0.8 + Math.random() * 0.8);
+            } else {
+                const h = r * (0.9 + 1.3 * burn) * (0.7 + 0.3 * Math.sin(now * 14 + seedA));
+                flame(x, y + r * 0.3, h, r * 0.35 * (0.5 + 0.5 * burn), fade);
+                if (Math.random() < dt * 1.5)
+                    spark(zone.x, zone.y, (Math.random() - 0.5) * 4, 10 + Math.random() * 10, 0.4 + Math.random() * 0.4, 0.6 + Math.random() * 0.6);
+            }
+            ctx.globalCompositeOperation = "source-over";
+        }
         for (const enemy of run.enemies) if (enemy.hp > 0) drawEnemy(enemy, scale);
         // tower
         ctx.beginPath(); ctx.arc(0, 0, tower, 0, Math.PI * 2);
@@ -324,6 +512,7 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
         if (run.invulnerable > 0) ring(0, 0, tower + 4, "#ffd34d", 2);
         // projectiles
         for (const shot of run.projectiles) {
+            if (shot.snake) { drawSnake(shot, scale, now, dt); continue; }
             const it = ITEM[shot.weapon], x = shot.x * scale, y = -shot.y * scale, r = Math.max(1.5, shot.radius * scale);
             const element = run.elements[shot.weapon];
             ctx.fillStyle = it ? it.color : "#fff";
@@ -336,6 +525,17 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
             }
             if (element) ring(x, y, r + 1.5, ELEMENT[element]?.color ?? "#fff", 1);
         }
+        // embers rise, slow down and fade from yellow to deep red
+        sparks = sparks.filter((p) => (p.age += dt) < p.life);
+        ctx.globalCompositeOperation = "lighter";
+        for (const p of sparks) {
+            p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - dt * 1.5; p.vy *= 1 - dt * 0.8;
+            const k = p.age / p.life;
+            ctx.fillStyle = `rgba(255,${Math.round(220 - 170 * k)},${Math.round(80 - 70 * k)},${(1 - k) * 0.9})`;
+            const size = p.size * scale * (1 - k * 0.5);
+            ctx.fillRect(p.x * scale - size / 2, -p.y * scale - size / 2, size, size);
+        }
+        ctx.globalCompositeOperation = "source-over";
         // effects
         effects = effects.filter((e) => (e.age += dt) < e.life);
         for (const e of effects) {
@@ -365,21 +565,25 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
         ($("p-giveup") as HTMLButtonElement).disabled = run.finished !== undefined;
     }
     function renderOwned(): void {
-        const items: Record<string, number> = {}, elements: Record<string, string> = {};
+        const items: Record<string, number> = {}, elements: Record<string, string> = {}, paths: Record<string, string> = {};
         let key = "";
         for (const item of Survivor.ITEMS) {
             const level = run.items[item.key] ?? 0;
-            if (level > 0) { items[item.key] = level; key += item.key + level + (run.elements[item.key] ?? "") + ","; }
+            if (level > 0) {
+                items[item.key] = level;
+                key += item.key + level + (run.elements[item.key] ?? "") + (run.paths[item.key] ?? "") + ",";
+            }
             if (run.elements[item.key]) elements[item.key] = run.elements[item.key]!;
+            if (run.paths[item.key]) paths[item.key] = run.paths[item.key]!;
         }
         if (key === shownOwned) return;
         shownOwned = key;
-        hooks.onState?.(items, elements);
+        hooks.onState?.(items, elements, paths);
         const list = Survivor.ITEMS.filter((item) => items[item.key] !== undefined);
         owned.innerHTML = list.length === 0 ? `<p class="foot">Nothing yet: pick a card.</p>` : list.map((item) => {
             const it = ITEM[item.key], element = ELEMENT[run.elements[item.key] ?? ""];
             return `<div class="own" style="--c:${it.color}"><i class="g" style="background:${GROUP_COLOR[it.kind]}"></i>` +
-                `<b>${esc(it.name)}</b>${element ? `<span class="tag" style="color:${element.color};border-color:${element.color}">${esc(element.name)}</span>` : ""}` +
+                `<b>${esc(nameOf(item.key))}</b>${element ? `<span class="tag" style="color:${element.color};border-color:${element.color}">${esc(element.name)}</span>` : ""}` +
                 `<span class="lvd">${"<i></i>".repeat(items[item.key])}${"<i class=\"off\"></i>".repeat(it.maximum - items[item.key])}</span></div>`;
         }).join("");
     }
@@ -441,7 +645,7 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
     addEventListener("keydown", (e: KeyboardEvent) => {
         if (root.hidden || (e.target as HTMLElement)?.tagName === "INPUT" || (e.target as HTMLElement)?.tagName === "SELECT") return;
         if (/^[1-9]$/.test(e.key) && run.choices !== undefined && bot === "") { choose(Number(e.key)); render(); }
-        else if (e.key === "Backspace" && Survivor.ElementBack(run)) render();
+        else if (e.key === "Backspace" && (Survivor.ElementBack(run) || Survivor.PathBack(run))) render();
         else if (e.key === "p") setPaused(!paused);
         else return;
         e.preventDefault();
@@ -453,7 +657,8 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
         const dt = last === 0 ? 0 : Math.min(0.1, (now - last) / 1000);
         last = now;
         if (!root.hidden) {
-            if (!paused && run.finished === undefined) advance(dt * speed);
+            if (skipNotice > 0) skipNotice = Math.max(0, skipNotice - dt);
+            if (!paused && run.finished === undefined && !(skipNotice > 0 && bot === "")) advance(dt * speed);
             draw(dt);
             render();
         }

@@ -1,5 +1,5 @@
 -- GENERATED from guildgames/survivor (TypeScript): do not edit. Change src/rules/*.ts, then run
--- `npm run build` in guildgames/survivor. checksum c0f937ea source 49f99004
+-- `npm run build` in guildgames/survivor. checksum 9e18a82c source 3a763572
 --
 -- Survivor (third game): the whole simulation (rules only), so it runs and is balanced offline, in the addon and in
 -- the web page. UI/SurvivorArena.lua draws a run; Core/Minigames/SurvivorBetting.lua books its stake.
@@ -284,7 +284,8 @@ ____exports.Survivor.ITEMS = {
         kind = "active",
         maximum = 5,
         icon = "Interface\\Icons\\Spell_Fire_FlameBolt",
-        color = {1, 0.4, 0.1}
+        color = {1, 0.4, 0.1},
+        paths = {"napalm", "flamesnake"}
     },
     {
         key = "icelance",
@@ -410,42 +411,6 @@ ____exports.Survivor.ITEMS = {
         requires = {"regen", "leech", "siphon", "undying"}
     },
     {
-        key = "heartwood",
-        kind = "upgrade",
-        maximum = 3,
-        icon = "Interface\\Icons\\Spell_Nature_ResistNature",
-        color = {0.45, 0.8, 0.35},
-        requires = {"vitality"},
-        excludes = {"colossus"}
-    },
-    {
-        key = "colossus",
-        kind = "upgrade",
-        maximum = 3,
-        icon = "Interface\\Icons\\Ability_Warrior_InnerRage",
-        color = {0.9, 0.5, 0.35},
-        requires = {"vitality"},
-        excludes = {"heartwood"}
-    },
-    {
-        key = "phoenix",
-        kind = "upgrade",
-        maximum = 3,
-        icon = "Interface\\Icons\\Spell_Fire_SealOfFire",
-        color = {1, 0.5, 0.15},
-        requires = {"undying"},
-        excludes = {"eternal"}
-    },
-    {
-        key = "eternal",
-        kind = "upgrade",
-        maximum = 3,
-        icon = "Interface\\Icons\\Spell_Nature_Reincarnation",
-        color = {1, 0.95, 0.7},
-        requires = {"undying"},
-        excludes = {"phoenix"}
-    },
-    {
         key = "armor",
         kind = "passive",
         maximum = 5,
@@ -457,7 +422,8 @@ ____exports.Survivor.ITEMS = {
         kind = "passive",
         maximum = 5,
         icon = "Interface\\Icons\\Spell_Holy_Heal",
-        color = {0.3, 1, 0.4}
+        color = {0.3, 1, 0.4},
+        paths = {"heartwood", "colossus"}
     },
     {
         key = "regen",
@@ -520,7 +486,8 @@ ____exports.Survivor.ITEMS = {
         kind = "passive",
         maximum = 3,
         icon = "Interface\\Icons\\Spell_Holy_Resurrection",
-        color = {1, 0.85, 0.3}
+        color = {1, 0.85, 0.3},
+        paths = {"phoenix", "eternal"}
     }
 }
 ____exports.Survivor.MAXIMUM = {active = 5, upgrade = 5, passive = 5}
@@ -536,6 +503,15 @@ for ____, item in ipairs(____exports.Survivor.ITEMS) do
     ____exports.Survivor.ICONS[#____exports.Survivor.ICONS + 1] = item.icon
     if item.kind == "active" then
         ____exports.Survivor.WEAPON_KEYS[#____exports.Survivor.WEAPON_KEYS + 1] = item.key
+    end
+end
+____exports.Survivor.PATHS = {}
+____exports.Survivor.PATH_BY_KEY = {}
+for ____, item in ipairs(____exports.Survivor.ITEMS) do
+    for ____, key in ipairs(item.paths or ({})) do
+        local path = {key = key, of = item.key}
+        ____exports.Survivor.PATHS[#____exports.Survivor.PATHS + 1] = path
+        ____exports.Survivor.PATH_BY_KEY[key] = path
     end
 end
 ____exports.Survivor.HEAL = {
@@ -697,17 +673,38 @@ ____exports.Survivor.UNDYING_SECONDS = {2, 2.5, 3}
 ____exports.Survivor.UNDYING_HEALTH = {0.2, 0.35, 0.5}
 ____exports.Survivor.VITALITY_HP = 25
 ____exports.Survivor.VITALITY_GROWTH = 1
-____exports.Survivor.HEARTWOOD_SHARE = 0.12
+____exports.Survivor.HEARTWOOD_HP = 0
+____exports.Survivor.HEARTWOOD_GROWTH = 1.5
+____exports.Survivor.COLOSSUS_HEALTH = 0.5
+____exports.Survivor.COLOSSUS_DAMAGE = 0.1
 ____exports.Survivor.BRAMBLE_STEP = 10
 ____exports.Survivor.BRAMBLE_ROOT = 0.3
 ____exports.Survivor.PHOENIX_RADIUS = 70
 ____exports.Survivor.PHOENIX_PUSH = 40
-____exports.Survivor.ETERNAL_SECONDS = {150, 120, 90}
+____exports.Survivor.PHOENIX_SHARE = 0.4
+____exports.Survivor.ETERNAL_SECONDS = {180, 150, 120}
+____exports.Survivor.ETERNAL_HEALTH = 0.5
+____exports.Survivor.NAPALM_SPLASH = 0.6
+____exports.Survivor.NAPALM_SECONDS = 3
+____exports.Survivor.NAPALM_SHARE = 0.3
+____exports.Survivor.NAPALM_PATCHES = 3
+____exports.Survivor.FLAMESNAKE_SHARE = 0.7
+____exports.Survivor.FLAMESNAKE_COOLDOWN = 1.2
+____exports.Survivor.FLAMESNAKE_SPEED = 200
+____exports.Survivor.FLAMESNAKE_SWAY = 18
+____exports.Survivor.FLAMESNAKE_WAVE = 60
+____exports.Survivor.FLAMESNAKE_WIDTH = 8
+____exports.Survivor.FLAMESNAKE_SEGMENT = 12
+____exports.Survivor.FLAMESNAKE_SEGMENTS = 40
+____exports.Survivor.FLAMESNAKE_SECONDS = 1
+____exports.Survivor.FLAMESNAKE_TRAIL_SHARE = 0.2
+____exports.Survivor.GROUND_TICK = 0.5
 ____exports.Survivor.NOVA_SLOW_SECONDS = 2
 ____exports.Survivor.NOVA_SLOW_FACTOR = 0.45
 ____exports.Survivor.CLEAVE_KNOCKBACK = 10
-____exports.Survivor.ELEMENT_FIRST = 5
-____exports.Survivor.ELEMENT_EVERY = 8
+____exports.Survivor.PROMPT_FIRST = 5
+____exports.Survivor.PROMPT_EVERY = 4
+____exports.Survivor.PROMPT_ORDER = {"element", "path"}
 ____exports.Survivor.ELEMENT_OFFER = 3
 ____exports.Survivor.ELEMENT_BANK = 1
 ____exports.Survivor.ELEMENT_PASSIVES = {"thorns", "deflect", "revenge"}
@@ -746,6 +743,7 @@ ____exports.Survivor.ARC_REVENGE = 2
 ____exports.Survivor.QUAKE_RADIUS = 25
 ____exports.Survivor.QUAKE_PUSH = 6
 ____exports.Survivor.CHILL_FACTOR = 0.7
+____exports.Survivor.SLOW_FLOOR = 0.4
 ____exports.Survivor.ARCANE_HOMING = 3
 ____exports.Survivor.ARCANE_REACH = 1.1
 ____exports.Survivor.FRENZY_FROM = 240
@@ -797,8 +795,13 @@ Survivor.PercentAt = function(time)
     local rise = math.floor(Survivor.PAYOUT_STEP * (at - Survivor.PAYOUT_FROM) / 60 + 1e-9)
     return math.min(Survivor.MAXIMUM_PERCENT, Survivor.PAYOUT_FIRST + rise)
 end
+Survivor.PathLevel = function(run, key)
+    local path = Survivor.PATH_BY_KEY[key]
+    return run.paths ~= nil and run.paths[path.of] == key and (run.items[path.of] or 0) or 0
+end
 local function might(run)
-    return 1 + 0.2 * (run.items.might or 0) + 0.06 * (run.items.colossus or 0) * run.maxHp / 100
+    local colossus = Survivor.PathLevel(run, "colossus") > 0 and Survivor.COLOSSUS_DAMAGE * run.maxHp / 100 or 0
+    return 1 + 0.2 * (run.items.might or 0) + colossus
 end
 local function haste(run)
     return 0.88 ^ (run.items.haste or 0)
@@ -808,7 +811,10 @@ local function area(run)
 end
 Survivor.MaxHealth = function(run)
     local vitality = run.items.vitality or 0
-    return (Survivor.BASE_HP + vitality * (Survivor.VITALITY_HP + Survivor.VITALITY_GROWTH * (run.level - 1))) * (1 + Survivor.HEARTWOOD_SHARE * (run.items.heartwood or 0))
+    local heartwood = Survivor.PathLevel(run, "heartwood") > 0
+    local perLevel = heartwood and Survivor.HEARTWOOD_HP + Survivor.HEARTWOOD_GROWTH * (run.level - 1) or Survivor.VITALITY_HP + Survivor.VITALITY_GROWTH * (run.level - 1)
+    local kept = Survivor.PathLevel(run, "colossus") > 0 and Survivor.COLOSSUS_HEALTH or 1
+    return Survivor.BASE_HP + vitality * perLevel * kept
 end
 local function refreshHealth(run)
     local maximum = Survivor.MaxHealth(run)
@@ -828,6 +834,8 @@ Survivor.DefenseStats = function(run)
     local frost = items.frostaura or 0
     local elements = run.elements or ({})
     local undying = items.undying or 0
+    local phoenix = Survivor.PathLevel(run, "phoenix")
+    local eternal = Survivor.PathLevel(run, "eternal")
     return {
         armor = 0.85 ^ (items.armor or 0),
         deflect = math.min(0.6, 0.1 * (items.deflect or 0)),
@@ -849,10 +857,10 @@ Survivor.DefenseStats = function(run)
         laststandHealing = 1 + 0.5 * laststand,
         frostRadius = frost > 0 and (45 + 5 * frost) * area(run) or 0,
         frostSlow = 0.08 * frost,
-        undying = Survivor.UNDYING_HEALTH[undying] or 0,
-        undyingSafe = Survivor.UNDYING_SECONDS[undying] or 0,
-        phoenix = 0.5 * (items.phoenix or 0) * run.maxHp * might(run),
-        eternal = Survivor.ETERNAL_SECONDS[items.eternal or 0] or 0
+        undying = (Survivor.UNDYING_HEALTH[undying] or 0) * (eternal > 0 and Survivor.ETERNAL_HEALTH or 1),
+        undyingSafe = phoenix > 0 and 0 or (Survivor.UNDYING_SECONDS[undying] or 0),
+        phoenix = Survivor.PHOENIX_SHARE * phoenix * run.maxHp * might(run),
+        eternal = Survivor.ETERNAL_SECONDS[eternal] or 0
     }
 end
 local function heal(run, amount, defense)
@@ -891,6 +899,13 @@ Survivor.WeaponStats = function(run, key)
         if stats.splash ~= nil then
             stats.splash = stats.splash * area(run)
         end
+        if Survivor.PathLevel(run, "napalm") > 0 and key == "fireball" then
+            stats.splash = stats.splash * Survivor.NAPALM_SPLASH
+        end
+        if Survivor.PathLevel(run, "flamesnake") > 0 and key == "fireball" then
+            stats.cooldown = stats.cooldown * Survivor.FLAMESNAKE_COOLDOWN
+            stats.splash = nil
+        end
         if stats.radius ~= nil then
             stats.radius = stats.radius * area(run) * focus
         end
@@ -910,7 +925,16 @@ Survivor.WeaponStats = function(run, key)
     }
 end
 Survivor.ElementTargetType = function(key) return Survivor.ITEM_BY_KEY[key].kind == "active" and "attack" or key end
-Survivor.ElementDue = function(level) return level >= Survivor.ELEMENT_FIRST and (level - Survivor.ELEMENT_FIRST) % Survivor.ELEMENT_EVERY == 0 end
+Survivor.PromptKind = function(level)
+    if level < Survivor.PROMPT_FIRST then
+        return nil
+    end
+    local steps = level - Survivor.PROMPT_FIRST
+    if steps % Survivor.PROMPT_EVERY ~= 0 then
+        return nil
+    end
+    return Survivor.PROMPT_ORDER[steps / Survivor.PROMPT_EVERY % #Survivor.PROMPT_ORDER + 1]
+end
 local function experienceFor(level)
     return 3 + 2 * level
 end
@@ -931,6 +955,7 @@ Survivor.NewRun = function(name, stake, randomFunction)
         spirals = {},
         enemies = {},
         projectiles = {},
+        zones = {},
         spawnTimer = 0.5,
         nextID = 0,
         backlog = 0,
@@ -948,7 +973,9 @@ Survivor.NewRun = function(name, stake, randomFunction)
         invulnerable = 0,
         elements = {},
         elementDue = 0,
-        elementBank = 0
+        elementBank = 0,
+        paths = {},
+        pathDue = 0
     }
     run.choices = Survivor.Offer(run)
     return run
@@ -1090,11 +1117,6 @@ Survivor.GroupCounts = function(run)
     return counts
 end
 Survivor.Unlocked = function(run, item)
-    for ____, key in ipairs(item.excludes or ({})) do
-        if (run.items[key] or 0) > 0 then
-            return false
-        end
-    end
     if item.requires == nil then
         return true
     end
@@ -1185,23 +1207,51 @@ local function elementChoices(offer)
     end
     return choices
 end
-local function openElementMenu(run)
-    if run.choices ~= nil or run.elementPrompt ~= nil or run.finished ~= nil or run.hp <= 0 or run.elementDue + run.elementBank == 0 then
+Survivor.PathAbilities = function(run)
+    local abilities = {}
+    for ____, item in ipairs(Survivor.ITEMS) do
+        if item.paths ~= nil and (run.items[item.key] or 0) > 0 and run.paths[item.key] == nil then
+            abilities[#abilities + 1] = item.key
+        end
+    end
+    return abilities
+end
+local function pathAbilityChoices(run, abilities)
+    local choices = {}
+    for ____, key in ipairs(abilities) do
+        choices[#choices + 1] = {key = key, level = run.items[key], pick = "pathAbility"}
+    end
+    return choices
+end
+local function openPrompt(run)
+    if run.choices ~= nil or run.elementPrompt ~= nil or run.pathPrompt ~= nil or run.finished ~= nil or run.hp <= 0 then
         return
     end
-    local offer = Survivor.ElementOffer(run)
-    if #offer == 0 then
+    if run.elementDue + run.elementBank > 0 then
+        local offer = Survivor.ElementOffer(run)
+        if #offer > 0 then
+            if run.elementDue > 0 then
+                run.elementDue = run.elementDue - 1
+            else
+                run.elementBank = run.elementBank - 1
+            end
+            run.elementPrompt = {offer = offer}
+            run.choices = elementChoices(offer)
+            return
+        end
         run.elementBank = math.min(Survivor.ELEMENT_BANK, run.elementBank + run.elementDue)
         run.elementDue = 0
-        return
     end
-    if run.elementDue > 0 then
-        run.elementDue = run.elementDue - 1
-    else
-        run.elementBank = run.elementBank - 1
+    while run.pathDue > 0 do
+        run.pathDue = run.pathDue - 1
+        local abilities = Survivor.PathAbilities(run)
+        if #abilities > 0 then
+            run.pathPrompt = {abilities = abilities}
+            run.choices = pathAbilityChoices(run, abilities)
+            return
+        end
+        emit(run, {kind = "pathSkip"})
     end
-    run.elementPrompt = {offer = offer}
-    run.choices = elementChoices(offer)
 end
 Survivor.ElementBack = function(run)
     local prompt = run.elementPrompt
@@ -1211,6 +1261,24 @@ Survivor.ElementBack = function(run)
     prompt.element = nil
     run.choices = elementChoices(prompt.offer)
     return true
+end
+Survivor.PathBack = function(run)
+    local prompt = run.pathPrompt
+    if prompt == nil or prompt.ability == nil then
+        return false
+    end
+    prompt.ability = nil
+    run.choices = pathAbilityChoices(run, prompt.abilities)
+    return true
+end
+local function resetHealth(run)
+    local maximum = Survivor.MaxHealth(run)
+    if maximum >= run.maxHp then
+        refreshHealth(run)
+        return
+    end
+    run.maxHp = maximum
+    run.hp = math.min(run.hp, maximum)
 end
 Survivor.Choose = function(run, index)
     local choice = run.choices ~= nil and run.choices[index] or nil
@@ -1230,7 +1298,27 @@ Survivor.Choose = function(run, index)
         run.elementPrompt = nil
         run.choices = nil
         emit(run, {kind = "element", weapon = choice.key, element = choice.element})
-        openElementMenu(run)
+        openPrompt(run)
+        return true
+    elseif choice.pick == "pathAbility" then
+        run.pathPrompt.ability = choice.key
+        local choices = {}
+        run.choices = choices
+        for ____, key in ipairs(Survivor.ITEM_BY_KEY[choice.key].paths) do
+            choices[#choices + 1] = {key = key, level = choice.level, pick = "path"}
+        end
+        return true
+    elseif choice.pick == "path" then
+        local ability = Survivor.PATH_BY_KEY[choice.key].of
+        run.paths[ability] = choice.key
+        run.pathPrompt = nil
+        run.choices = nil
+        resetHealth(run)
+        if choice.key == "eternal" and run.undyingReady == math.huge then
+            run.undyingReady = Survivor.DefenseStats(run).eternal
+        end
+        emit(run, {kind = "path", weapon = ability, path = choice.key})
+        openPrompt(run)
         return true
     end
     if choice.key == Survivor.HEAL.key then
@@ -1242,16 +1330,13 @@ Survivor.Choose = function(run, index)
         if choice.key == "barrier" or choice.key == "bulwark" then
             run.shield = Survivor.DefenseStats(run).shield
         end
-        if choice.key == "eternal" and run.undyingReady == math.huge then
-            run.undyingReady = Survivor.DefenseStats(run).eternal
-        end
     end
     run.choices = nil
     if run.pendingLevels > 0 then
         run.pendingLevels = run.pendingLevels - 1
         run.choices = Survivor.Offer(run)
     else
-        openElementMenu(run)
+        openPrompt(run)
     end
     return true
 end
@@ -1385,6 +1470,24 @@ local function blast(run, x, y, radius, damage, weapon, source)
     })
 end
 local function launch(run, key, spec, stats, angle)
+    if key == "fireball" and Survivor.PathLevel(run, "flamesnake") > 0 then
+        local speed = Survivor.FLAMESNAKE_SPEED
+        run.projectiles[#run.projectiles + 1] = {
+            weapon = key,
+            x = 0,
+            y = 0,
+            vx = math.cos(angle) * speed,
+            vy = math.sin(angle) * speed,
+            life = 10,
+            maxLife = 10,
+            damage = stats.damage * Survivor.FLAMESNAKE_SHARE,
+            radius = Survivor.FLAMESNAKE_WIDTH * area(run),
+            pierce = 0,
+            hits = {},
+            snake = {angle = angle, travelled = 0, segment = 0, trail = stats.damage * Survivor.FLAMESNAKE_TRAIL_SHARE}
+        }
+        return
+    end
     run.projectiles[#run.projectiles + 1] = {
         weapon = key,
         x = 0,
@@ -1583,6 +1686,78 @@ local function steer(run, projectile, stepSeconds)
     projectile.vx = math.cos(heading) * speed
     projectile.vy = math.sin(heading) * speed
 end
+local function addZone(run, zone, cap)
+    run.zones[#run.zones + 1] = zone
+    local alive = 0
+    for ____, other in ipairs(run.zones) do
+        if other.kind == zone.kind then
+            alive = alive + 1
+        end
+    end
+    if alive <= cap then
+        return
+    end
+    do
+        local index = 1
+        while index <= #run.zones do
+            if run.zones[index].kind == zone.kind then
+                takeAt(run.zones, index)
+                return
+            end
+            index = index + 1
+        end
+    end
+end
+local function moveSnake(run, projectile, stepSeconds)
+    local snake = projectile.snake
+    snake.travelled = snake.travelled + Survivor.FLAMESNAKE_SPEED * stepSeconds
+    local along = snake.travelled
+    local side = Survivor.FLAMESNAKE_SWAY * math.sin(2 * math.pi * along / Survivor.FLAMESNAKE_WAVE)
+    local cos = math.cos(snake.angle)
+    local sin = math.sin(snake.angle)
+    projectile.x = cos * along - sin * side
+    projectile.y = sin * along + cos * side
+    while snake.travelled >= snake.segment + Survivor.FLAMESNAKE_SEGMENT do
+        snake.segment = snake.segment + Survivor.FLAMESNAKE_SEGMENT
+        addZone(run, {
+            weapon = projectile.weapon,
+            kind = "trail",
+            x = projectile.x,
+            y = projectile.y,
+            radius = projectile.radius,
+            damage = snake.trail,
+            life = Survivor.FLAMESNAKE_SECONDS,
+            maxLife = Survivor.FLAMESNAKE_SECONDS
+        }, Survivor.FLAMESNAKE_SEGMENTS)
+    end
+    if math.abs(projectile.x) > Survivor.HALF_WIDTH or math.abs(projectile.y) > Survivor.HALF_HEIGHT then
+        projectile.life = 0
+    end
+end
+local function burnGround(run, stepSeconds)
+    if #run.zones == 0 then
+        return
+    end
+    local kept = {}
+    for ____, zone in ipairs(run.zones) do
+        zone.life = zone.life - stepSeconds
+        if zone.life > 0 then
+            kept[#kept + 1] = zone
+        end
+    end
+    run.zones = kept
+    for ____, enemy in ipairs(run.enemies) do
+        if enemy.hp > 0 and (enemy.groundAt or 0) <= run.time then
+            for ____, zone in ipairs(kept) do
+                if length(enemy.x - zone.x, enemy.y - zone.y) <= zone.radius + enemy.radius then
+                    enemy.groundAt = run.time + Survivor.GROUND_TICK
+                    applyHit(run, enemy, zone.damage, zone.weapon)
+                    break
+                end
+            end
+        end
+    end
+end
 local function moveProjectiles(run, stepSeconds)
     local kept = {}
     for ____, projectile in ipairs(run.projectiles) do
@@ -1599,39 +1774,66 @@ local function moveProjectiles(run, stepSeconds)
                 projectile.life = 0
             end
         end
-        local x = projectile.x + projectile.vx * stepSeconds
-        local y = projectile.y + projectile.vy * stepSeconds
-        projectile.x = x
-        projectile.y = y
+        if projectile.snake ~= nil then
+            moveSnake(run, projectile, stepSeconds)
+        else
+            projectile.x = projectile.x + projectile.vx * stepSeconds
+            projectile.y = projectile.y + projectile.vy * stepSeconds
+        end
         projectile.life = projectile.life - stepSeconds
         local alive = true
         for ____, enemy in ipairs(run.enemies) do
-            if enemy.hp > 0 and not projectile.hits[enemy.id] then
-                local reach = enemy.radius + projectile.radius
-                local dx = enemy.x - projectile.x
-                local dy = enemy.y - projectile.y
-                if dx * dx + dy * dy <= reach * reach then
-                    projectile.hits[enemy.id] = true
-                    if projectile.slow ~= nil then
-                        enemy.slow = math.max(enemy.slow, projectile.slow)
+            do
+                local __continue247
+                repeat
+                    if enemy.hp > 0 and not projectile.hits[enemy.id] then
+                        local reach = enemy.radius + projectile.radius
+                        local dx = enemy.x - projectile.x
+                        local dy = enemy.y - projectile.y
+                        if dx * dx + dy * dy <= reach * reach then
+                            projectile.hits[enemy.id] = true
+                            if projectile.slow ~= nil then
+                                enemy.slow = math.max(enemy.slow, projectile.slow)
+                            end
+                            applyHit(run, enemy, projectile.damage, projectile.weapon)
+                            if projectile.splash ~= nil then
+                                blast(
+                                    run,
+                                    projectile.x,
+                                    projectile.y,
+                                    projectile.splash,
+                                    projectile.damage * 0.6,
+                                    projectile.weapon,
+                                    projectile.weapon
+                                )
+                                if projectile.weapon == "fireball" and Survivor.PathLevel(run, "napalm") > 0 then
+                                    addZone(run, {
+                                        weapon = projectile.weapon,
+                                        kind = "napalm",
+                                        x = projectile.x,
+                                        y = projectile.y,
+                                        radius = projectile.splash,
+                                        damage = projectile.damage * Survivor.NAPALM_SHARE,
+                                        life = Survivor.NAPALM_SECONDS,
+                                        maxLife = Survivor.NAPALM_SECONDS
+                                    }, Survivor.NAPALM_PATCHES)
+                                end
+                            end
+                            if projectile.snake ~= nil then
+                                __continue247 = true
+                                break
+                            end
+                            projectile.pierce = projectile.pierce - 1
+                            if projectile.pierce < 0 then
+                                alive = false
+                                break
+                            end
+                        end
                     end
-                    applyHit(run, enemy, projectile.damage, projectile.weapon)
-                    if projectile.splash ~= nil then
-                        blast(
-                            run,
-                            projectile.x,
-                            projectile.y,
-                            projectile.splash,
-                            projectile.damage * 0.6,
-                            projectile.weapon,
-                            projectile.weapon
-                        )
-                    end
-                    projectile.pierce = projectile.pierce - 1
-                    if projectile.pierce < 0 then
-                        alive = false
-                        break
-                    end
+                    __continue247 = true
+                until true
+                if not __continue247 then
+                    break
                 end
             end
         end
@@ -1689,7 +1891,7 @@ local function moveEnemies(run, stepSeconds)
             if gap > contact then
                 local factor = enemy.root > 0 and 0 or (enemy.slow > 0 and Survivor.NOVA_SLOW_FACTOR or (enemy.chill > 0 and Survivor.CHILL_FACTOR or 1))
                 if defense.frostSlow > 0 and gap - enemy.radius <= Survivor.TOWER_RADIUS + defense.frostRadius then
-                    factor = factor * (1 - defense.frostSlow)
+                    factor = factor > 0 and math.max(Survivor.SLOW_FLOOR, factor * (1 - defense.frostSlow)) or 0
                 end
                 local step = math.min(enemy.speed * stepSeconds * factor, gap - contact)
                 local x = enemy.x - enemy.x / gap * step
@@ -1832,6 +2034,7 @@ local function step(run, stepSeconds)
     run.maxAlive = math.max(run.maxAlive, #run.enemies)
     fire(run, stepSeconds)
     moveProjectiles(run, stepSeconds)
+    burnGround(run, stepSeconds)
     local wasHp = run.hp
     if moveEnemies(run, stepSeconds) and math.floor(wasHp / 5) ~= math.floor(run.hp / 5) then
         emit(run, {kind = "hurt"})
@@ -1848,6 +2051,7 @@ local function step(run, stepSeconds)
             run.overgrowth = defense.overgrowth
         end
         emit(run, {kind = "revive"})
+        run.zones = {}
         if defense.phoenix > 0 then
             local radius = Survivor.PHOENIX_RADIUS * area(run)
             blast(
@@ -1870,8 +2074,11 @@ local function step(run, stepSeconds)
         run.level = run.level + 1
         run.xpNext = experienceFor(run.level)
         refreshHealth(run)
-        if Survivor.ElementDue(run.level) then
+        local prompt = Survivor.PromptKind(run.level)
+        if prompt == "element" then
             run.elementDue = run.elementDue + 1
+        elseif prompt == "path" then
+            run.pathDue = run.pathDue + 1
         end
         if run.choices ~= nil then
             run.pendingLevels = run.pendingLevels + 1
@@ -1880,7 +2087,7 @@ local function step(run, stepSeconds)
         end
         emit(run, {kind = "levelup"})
     end
-    openElementMenu(run)
+    openPrompt(run)
     local pct = Survivor.PercentAt(run.time)
     if pct > (run.reachedPercent or 0) then
         run.reachedPercent = pct

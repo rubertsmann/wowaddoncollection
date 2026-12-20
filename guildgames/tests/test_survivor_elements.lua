@@ -1,4 +1,4 @@
--- Survivor life paths (maximum health, vitality growth, the split paths heartwood/colossus and phoenix/eternal, undying,
+-- Survivor life (maximum health, vitality growth, the vitality and undying paths heartwood/colossus and phoenix/eternal, undying,
 -- overgrowth, the bramble root) and elemental afflictions (prompt levels, the two-step menu, the bank, every element
 -- on every target type), in standoffs (monsters placed by hand, no spawns) and seeded replays.
 local NOW = 1794873600   -- 2026-11-17 00:00 UTC
@@ -53,9 +53,13 @@ return {
         Survivor.Advance(run, Survivor.STEP)
         harness.equal(run.level, 12)
         harness.equal(run.maxHp, Survivor.BASE_HP + 2 * (25 + 11))
-        -- heartwood multiplies; a larger maximum set by hand is never shrunk
-        run.items.heartwood = 2
-        harness.equal(Survivor.MaxHealth(run), (Survivor.BASE_HP + 2 * (25 + 11)) * 1.24)
+        -- the vitality paths: heartwood has no fixed part but grows 1.5 a tower level, colossus keeps half
+        run.paths.vitality = "heartwood"
+        harness.equal(Survivor.MaxHealth(run), Survivor.BASE_HP + 2 * 1.5 * 11)
+        run.paths.vitality = "colossus"
+        harness.equal(Survivor.MaxHealth(run), Survivor.BASE_HP + 2 * (25 + 11) * 0.5)
+        run.paths.vitality = nil
+        -- a larger maximum set by hand is never shrunk by a card
         run.maxHp, run.hp = 1e9, 1e9
         run.choices = { { key = "vitality", level = 3 } }
         assert(Survivor.Choose(run, 1))
@@ -67,37 +71,28 @@ return {
         harness.equal(fallen.finished, "lost"); harness.equal(fallen.hp, 0)
     end,
 
-    ["survivor life: split paths exclude each other (mutual, walked over every item); never both offered"] = function(harness)
+    ["survivor life: the split paths are data on their ability, never cards; overgrowth opens with undying alone"] = function(harness)
         local Survivor = harness.addon({ now = NOW }).Survivor
-        for _, item in ipairs(Survivor.ITEMS) do
-            for _, other in ipairs(item.excludes or {}) do
-                local twin = Survivor.ITEM_BY_KEY[other]
-                harness.truthy(twin, item.key .. " excludes a known item")
-                local mutual = false
-                for _, back in ipairs(twin.excludes or {}) do mutual = mutual or back == item.key end
-                harness.truthy(mutual, item.key .. " / " .. other .. " exclude each other")
-            end
+        harness.equal(table.concat(Survivor.ITEM_BY_KEY.vitality.paths, ","), "heartwood,colossus")
+        harness.equal(table.concat(Survivor.ITEM_BY_KEY.undying.paths, ","), "phoenix,eternal")
+        for _, key in ipairs({ "heartwood", "colossus", "phoenix", "eternal" }) do
+            harness.equal(Survivor.ITEM_BY_KEY[key], nil, key .. " is no card")
         end
         local run = standoff(Survivor, { vitality = 1, undying = 1 }, {})
-        harness.truthy(Survivor.Unlocked(run, Survivor.ITEM_BY_KEY.heartwood) and Survivor.Unlocked(run, Survivor.ITEM_BY_KEY.colossus))
-        run.items.heartwood, run.items.eternal = 1, 1
-        harness.equal(Survivor.Unlocked(run, Survivor.ITEM_BY_KEY.colossus), false)
-        harness.equal(Survivor.Unlocked(run, Survivor.ITEM_BY_KEY.phoenix), false)
         for _ = 1, 300 do
-            for _, choice in ipairs(Survivor.Offer(run)) do
-                harness.truthy(choice.key ~= "colossus" and choice.key ~= "phoenix", "offered the other path: " .. choice.key)
-            end
+            for _, choice in ipairs(Survivor.Offer(run)) do harness.equal(Survivor.PATH_BY_KEY[choice.key], nil, "offered a path") end
         end
-        -- overgrowth opens with undying alone
         harness.truthy(Survivor.Unlocked(standoff(Survivor, { undying = 1 }, {}), Survivor.ITEM_BY_KEY.overgrowth))
     end,
 
     ["survivor life: colossus turns maximum health into damage; overgrowth holds 10% of maximum health a level"] = function(harness)
         local Survivor = harness.addon({ now = NOW }).Survivor
         local plain = standoff(Survivor, { bolt = 1, vitality = 4 }, {})
-        local giant = standoff(Survivor, { bolt = 1, vitality = 4, colossus = 2 }, {})
-        near(harness, Survivor.WeaponStats(giant, "bolt").damage / Survivor.WeaponStats(plain, "bolt").damage, 1 + 0.12 * 2, 1e-9,
-            "+12% per 100 health at 200 health")
+        local giant = standoff(Survivor, { bolt = 1, vitality = 4 }, {})
+        giant.paths.vitality = "colossus"; giant.maxHp = Survivor.MaxHealth(giant)
+        harness.equal(Survivor.MaxHealth(giant), 150, "half of vitality's 100")
+        near(harness, Survivor.WeaponStats(giant, "bolt").damage / Survivor.WeaponStats(plain, "bolt").damage, 1 + 0.1 * 1.5, 1e-9,
+            "+10% per 100 health at 150 health")
         near(harness, Survivor.DefenseStats(giant).thorns, 0, 1e-9, "no thorns owned")
         local green = standoff(Survivor, { regen = 5, overgrowth = 2, vitality = 4 }, {})
         harness.equal(Survivor.DefenseStats(green).overgrowth, 0.2 * 200)
@@ -116,39 +111,44 @@ return {
         harness.equal(run.finished, nil); near(harness, run.hp, 35, 1e-6, "35% health")
         harness.equal(run.overgrowth, 20, "the green shield is full")
         harness.equal(run.invulnerable, 2.5)
-        -- phoenix: a burst of 50% maximum health a level, monsters pushed 40 px out, once without eternal
-        local burning = standoff(Survivor, { undying = 1, phoenix = 2 }, { { x = TOUCHING, damage = 1e5 }, { x = -60, hp = 50 } })
+        -- phoenix: a burst of 40% maximum health per undying level, monsters pushed 40 px out, no safe seconds
+        local burning = standoff(Survivor, { undying = 2 }, { { x = TOUCHING, damage = 1e5 }, { x = -60, hp = 50 } })
+        burning.paths.undying = "phoenix"
         Survivor.Advance(burning, Survivor.STEP)
         local seen = kinds(Survivor, burning)
         harness.equal(seen.revive, 1)
-        near(harness, 1e6 - burning.enemies[1].hp, Survivor.BASE_HP, 1e-6, "burst of 100% of 100 health")
+        harness.equal(burning.invulnerable or 0, 0, "phoenix rises without safe seconds")
+        near(harness, 1e6 - burning.enemies[1].hp, 0.8 * Survivor.BASE_HP, 1e-6, "burst of 80% of 100 health")
         near(harness, burning.enemies[1].x, TOUCHING + Survivor.PHOENIX_PUSH, 1e-6, "pushed back")
         harness.equal(burning.kills, 1, "the small one died in the burst")
         harness.equal(burning.undyingReady, math.huge, "used: no eternal")
-        -- eternal: two rises 150 s apart; without it one
-        local function rises(items)
+        -- eternal: two rises 180 s apart, each with half the health; without it one
+        local function rises(items, path)
             local tower = standoff(Survivor, items, { { x = TOUCHING, damage = 1e5 } })
+            tower.paths.undying = path
             local count = 0
-            for _ = 1, math.floor(170 / Survivor.STEP) do
+            for _ = 1, math.floor(200 / Survivor.STEP) do
                 if tower.finished then break end
                 Survivor.Advance(tower, Survivor.STEP)
                 count = count + (kinds(Survivor, tower).revive or 0)
                 tower.enemies[1].hp = 1e6
                 while tower.choices do assert(Survivor.Choose(tower, 1)) end
-                if tower.time > 1 and tower.time < 150 then tower.invulnerable = 1 end   -- keep it alive until the recharge
+                if tower.time > 1 and tower.time < 180 then tower.invulnerable = 1 end   -- keep it alive until the recharge
             end
             return count, tower
         end
         local once = rises({ undying = 1 })
-        local twice, tower = rises({ undying = 1, eternal = 1 })
-        harness.equal(once, 1); harness.equal(twice, 2, "eternal: risen again after 150 s")
+        local twice, tower = rises({ undying = 1 }, "eternal")
+        harness.equal(once, 1); harness.equal(twice, 2, "eternal: risen again after 180 s")
+        harness.equal(Survivor.DefenseStats(tower).undying, Survivor.UNDYING_HEALTH[1] * 0.5, "with half the health")
         harness.equal(tower.finished, "lost")
         -- eternal taken after the rise starts the recharge then
-        local late = standoff(Survivor, { undying = 1, eternal = 2 }, {})
+        local late = standoff(Survivor, { undying = 3 }, {})
         late.undyingReady = math.huge
-        late.choices = { { key = "eternal", level = 3 } }
+        late.pathPrompt = { abilities = { "undying" }, ability = "undying" }
+        late.choices = { { key = "eternal", level = 3, pick = "path" } }
         assert(Survivor.Choose(late, 1))
-        harness.equal(late.undyingReady, 90)
+        harness.equal(late.undyingReady, 120)
     end,
 
     ["survivor life: the bramble ring reaches 10 px a level and roots a monster entering it once"] = function(harness)
@@ -170,7 +170,7 @@ return {
     ["survivor elements: prompt levels 5, 13, 21; cards first, then the element menu; Back keeps the same elements"] = function(harness)
         local Survivor = harness.addon({ now = NOW }).Survivor
         local due = {}
-        for level = 1, 30 do if Survivor.ElementDue(level) then due[#due + 1] = level end end
+        for level = 1, 30 do if Survivor.PromptKind(level) == "element" then due[#due + 1] = level end end
         harness.equal(table.concat(due, ","), "5,13,21,29")
         local run = standoff(Survivor, { bolt = 1, cleave = 1, thorns = 1 }, {})
         run.level, run.xp = 4, run.xpNext
@@ -226,6 +226,7 @@ return {
         local run = standoff(Survivor, { bolt = 1, armor = 1 }, {}, { bolt = "fire" })
         run.level, run.xp = 12, run.xpNext
         Survivor.Advance(run, Survivor.STEP)
+        run.choices = { { key = "armor", level = 2 } }   -- a card that frees no target
         assert(Survivor.Choose(run, 1))
         harness.equal(run.elementPrompt, nil, "nothing free: no menu")
         harness.equal(run.elementBank, 1)

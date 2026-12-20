@@ -48,9 +48,7 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
     (thorns and deflect poison attackers), bramble ring (thorns reach monsters before they touch), siphon (thorns,
     deflect and venom damage heals), bulwark (a bigger barrier that refills sooner and faster), retribution (a
     breaking barrier explodes), overgrowth (healing at full health becomes a green shield of up to 10% of maximum
-    health a level; also offered with undying) and two split paths, one side per run: heartwood (+12% maximum health)
-    or colossus (+6% damage per 100 maximum health) after vitality, phoenix (rising bursts and pushes monsters back)
-    or eternal (undying recharges after 150 / 120 / 90 s) after undying.
+    health a level; also offered with undying).
   - **Passive effects** (11) act on their own: armor, vitality (+25 maximum health, and 1 more for every tower level
     reached), regeneration, thorns (damage to monsters touching the
     tower), deflect (turns damage away and hits the attacker with 3x of it), barrier (a shield that refills after 3 s),
@@ -58,13 +56,20 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
     less damage, more healing), frost aura (monsters near the tower are slower) and undying (once per run the tower
     rises again, 2 / 2.5 / 3 s without damage and with a full overgrowth shield). The bramble ring reaches 10 px a level
     and roots a monster entering it once.
-  **Elements:** at tower level 5 and every 8 levels after (13, 21, ...), after that level's cards, the run pauses for
+  **Elements and paths:** at tower level 5 and every 8 levels after (13, 21, ...), after that level's cards, the run pauses for
   the element menu: 3 element cards (fire, frost, storm, shadow, earth, arcane), then a tile for every owned attack and
   for thorns, deflect and revenge that has no element yet (Back returns to the same 3 elements). The picked ability
   carries the element for the rest of the run: fire burns, frost slows, storm arcs to another monster, shadow heals the
   tower, earth makes kills quake, arcane adds reach (hover a tile for what it does to that ability). Its HUD icon wears
   a ring in the element colour. An ability is never offered its own element (no fire fireball). A prompt level with no
   free ability is kept (one at most) until a new attack or thorns, deflect or revenge is taken.
+  Between them, at levels 9, 17, 25, ..., the path menu: "Choose a path" shows a gold tile for every owned ability that
+  has paths and none taken yet (any level); a tile shows that ability's two paths, Back returns to the tiles. A path
+  is a sidegrade that changes how the ability plays, kept for the rest of the run; from then on the ability is named
+  "Ability - Path" (hover text, HUD icon). Paths today: vitality - heartwood (1.5 health per tower level instead of
+  the fixed health) or vitality - colossus (half the health, +10% damage per 100 maximum health); undying - phoenix
+  (rising bursts and pushes monsters back) or undying - eternal (rises again after a recharge, with half the health).
+  A path level with no such ability is skipped with a red X over the tower.
   When nothing can level any more, the card is a plain heal (+25 health).
   While the tower is young the monsters are frail: through tower level 5 a spider has about half its health, so most
   level-1 attacks kill it with one hit; from level 6 they quickly catch up with the time.

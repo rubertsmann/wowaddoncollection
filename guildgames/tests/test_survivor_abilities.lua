@@ -181,7 +181,11 @@ return {
         end
         near(harness, moved({}, 0), 10, 1e-6, "plain")
         near(harness, moved({ frostaura = 2 }, 0), 8.4, 1e-6, "inside the aura")
-        near(harness, moved({ frostaura = 2 }, 5), 10 * Survivor.NOVA_SLOW_FACTOR * 0.84, 1e-6, "stacks with the nova slow")
+        near(harness, moved({ frostaura = 2 }, 5), 10 * Survivor.SLOW_FLOOR, 1e-6, "stacks with the nova slow, never below the floor")
+        local deep = standoff(Survivor, { frostaura = 1 }, { { x = 70, radius = 7, speed = 10, slow = 5 } })
+        advance(Survivor, deep, 1)
+        near(harness, 70 - deep.enemies[1].x, 10 * math.max(Survivor.SLOW_FLOOR, Survivor.NOVA_SLOW_FACTOR * 0.92), 1e-6,
+            "a small aura on the nova slow")
         local far = standoff(Survivor, { frostaura = 2 }, { { x = 140, radius = 7, speed = 10 } })
         advance(Survivor, far, 1)
         near(harness, 140 - far.enemies[1].x, 10, 1e-6, "outside the aura")

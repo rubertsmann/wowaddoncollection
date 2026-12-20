@@ -317,7 +317,7 @@ return {
         harness.equal(Survivor.MAXIMUM_WEAPONS, nil)
         local counts = { active = 0, upgrade = 0, passive = 0 }
         for _, item in ipairs(Survivor.ITEMS) do counts[item.kind] = counts[item.kind] + 1 end
-        harness.equal(counts.active, 13); harness.equal(counts.upgrade, 15); harness.equal(counts.passive, 11)
+        harness.equal(counts.active, 13); harness.equal(counts.upgrade, 11); harness.equal(counts.passive, 11)
         local run = boltRun(Survivor, "Me-R", 1, seeded(5))
         run.items = { bolt = 1, cleave = 1, nova = 1, arcane = 1, shadow = 1, armor = 1, vitality = 1, regen = 1, thorns = 1,
             deflect = 1, might = 1, haste = 1, volley = 1, pierce = 1, reach = 1 }

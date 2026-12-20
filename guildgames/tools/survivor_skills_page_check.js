@@ -68,12 +68,16 @@ if (count(cards, /class="card"/g) !== DATA.items.length) fail(`all skills shows 
 const E = DATA.elements, paths = elements['v-elements'].innerHTML;
 clean('paths and elements', paths);
 const expect = { elements: [/class="elrow"/g, E.list.length], prompts: [/class="lvl"/g, E.slots],
-  forks: [/class="fork"/g, DATA.items.filter(i => (i.excludes || []).length).length / 2] };
+  forks: [/class="fork"/g, DATA.items.filter(i => (i.paths || []).length).length] };
 for (const [name, [pattern, wanted]] of Object.entries(expect)) {
   const got = count(paths, pattern);
   if (got !== wanted) fail(`paths and elements shows ${got} ${name}, the data has ${wanted}`);
 }
 if (!expect.forks[1]) fail('no split paths in the data');
+const pathCards = count(paths, /class="ptc"/g);
+if (pathCards !== DATA.paths.length) fail(`paths and elements shows ${pathCards} path cards, the data has ${DATA.paths.length} paths`);
+for (const p of DATA.paths) for (const d of (Array.isArray(p.drops) ? p.drops : []))
+  if (!paths.includes(`${p.name}</b>`) || !paths.includes(d.text.replace(/&/g, '&amp;'))) fail(`${p.key} does not show that it loses ${d.key}`);
 
 // play: every bot plays a seed to the end (or 3000 frames at x16), then "you" take the first card of every menu
 const plays = [];

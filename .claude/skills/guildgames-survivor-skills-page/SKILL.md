@@ -24,7 +24,24 @@ Where the data comes from: numbers from `Survivor.ITEMS`, `Survivor.RANGED`, `Su
 parsed by a pattern that needs each entry on ONE line: `key = { name = Text["..."], description = Text["..."] },`.
 Elements: `Survivor.ELEMENTS` / `ELEMENT_FIRST` / `ELEMENT_EVERY` / `ELEMENT_OFFER` / `ELEMENT_BANK` / `ELEMENT_PASSIVES`,
 texts from `ELEMENT_TEXT` in `UI/SurvivorArena.lua` (name, description, one line per target type; the generator asserts
-every line). Split paths come from the `excludes` of `Survivor.ITEMS`.
+every line). Split paths come from `Survivor.PATHS` (the `paths` field of `Survivor.ITEMS`), texts from `PATH_TEXT` in `UI/SurvivorArena.lua`, per-level lines from `PATH_SUMMARY` in the generator; how to add one: skill `guildgames-survivor-new-path`.
+
+### Path trees (`pathTree` in the template)
+An ability with paths shows as a tree: the ability on top, a fork drawn down out of it, and one card per path dealt in
+one after another (the look of the Play tab's path menu). The tree is at the bottom of the Relations detail panel and,
+one per ability, in the Paths & elements tab. A path can change which upgrades act on its ability (Fireball -
+Flamesnake is no projectile any more, so Penetration does nothing), so every card lists its own links from
+`PATH_LINKS` in the generator, one entry per path (an empty table when it changes no link):
+| Field | Meaning | Shown as |
+|---|---|---|
+| `drops = {{key, text}}` | an upgrade that boosts the plain ability but does nothing on this path | "No longer boosted by", struck through, red note |
+| `adds = {{key, text}}` | an upgrade that acts on this path in a new way (also when it already boosted the plain ability) | green-rimmed chip in "Boosted by", green note |
+| `boosts = {attacks, keys, text}` | what only this path makes stronger (`attacks = true`: every attack) | "Boosts" chips, green note |
+"Boosted by" on a card is the plain ability's "Boosted by" minus `drops`, plus `adds`. Every entry is read off the
+code by hand (rules.ts: WeaponStats, launch, the projectile loop, DefenseStats), like `SYNERGIES`. The generator
+refuses a path without an entry, a drop the plain ability is not boosted by, and an unknown key; where the numbers can
+show a link (might on the phoenix burst, maximum health on colossus damage, volley on flamesnake) it asserts it too, so
+add such an assert with each new entry. The check counts one card per path and each `drops` note.
 
 ## Rebuild (after every change to Survivor, the store, the generator or the template)
 Run from `guildgames/`:
@@ -39,11 +56,13 @@ extension is connected, also open the page (serve a copy from the scratchpad wit
 is refused) and look at all three tabs. Say so when you could not.
 
 ## Update the artifact
-The page is a private artifact, slug `cb1c0299-cabd-420d-8b07-decbe608d256`
-(https://claude.ai/artifact/S5gsFmuyUR4o4neShUAzx5). After a rebuild and a passing check:
+The page is a **public** artifact (anyone with the link), slug `cb1c0299-cabd-420d-8b07-decbe608d256`
+(https://claude.ai/artifact/S5gsFmuyUR4o4neShUAzx5). Republish only after the user says yes for this update (a yes
+is for one update, not the next). After a rebuild, a passing check and that yes:
 1. `list_files` on the slug (gives the live version; required before `publish_files`).
 2. `publish_files` with `slug`, `base_version` = that version, `files` = `[{as: "index.html", path: <absolute path of docs/survivor-skills.html>}]`, a short `label`.
-3. Tell the user it was **updated** (never "published"). If `read` is not `owner`, pass `shared_live`.
+   Pass `shared_live: "public"` and `artifact_title: "Survivor skills"` (the call is refused without them).
+3. Tell the user it was **updated** (never "published").
 On a conflict, someone changed it: `read_artifact`, then ask before overwriting.
 
 ## A Survivor change ships

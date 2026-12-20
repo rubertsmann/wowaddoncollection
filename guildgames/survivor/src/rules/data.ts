@@ -11,7 +11,7 @@
 //
 // Every field is read through the table at run time (never copied into a local), so tests and tools may change a
 // constant or replace a function.
-import type { SurvivorModule, Item, RangedWeapon } from "./types";
+import type { SurvivorModule, Item, Path, RangedWeapon } from "./types";
 
 export const Survivor = {} as SurvivorModule;
 
@@ -65,7 +65,8 @@ Survivor.ITEMS = [
     { key: "shadow", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Shadow_ShadowBolt", color: [0.6, 0.25, 0.85] },
     { key: "arrows", kind: "active", maximum: 5, icon: "Interface\\Icons\\Ability_UpgradeMoonGlaive", color: [0.85, 0.8, 0.55] },
     { key: "lightning", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_ChainLightning", color: [0.55, 0.8, 1] },
-    { key: "fireball", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Fire_FlameBolt", color: [1, 0.4, 0.1] },
+    { key: "fireball", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Fire_FlameBolt", color: [1, 0.4, 0.1],
+        paths: ["napalm", "flamesnake"] },
     { key: "icelance", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Frost_FrostBolt02", color: [0.6, 0.9, 1] },
     { key: "smite", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Holy_HolySmite", color: [1, 0.95, 0.6] },
     { key: "knives", kind: "active", maximum: 5, icon: "Interface\\Icons\\INV_ThrowingKnife_02", color: [0.8, 0.85, 0.8] },
@@ -93,17 +94,9 @@ Survivor.ITEMS = [
         requires: ["barrier"] },
     { key: "overgrowth", kind: "upgrade", maximum: 4, icon: "Interface\\Icons\\Spell_Nature_Tranquility", color: [0.35, 0.95, 0.45],
         requires: ["regen", "leech", "siphon", "undying"] },
-    // split paths: vitality leads to heartwood or colossus, undying to phoenix or eternal (one of each pair per run)
-    { key: "heartwood", kind: "upgrade", maximum: 3, icon: "Interface\\Icons\\Spell_Nature_ResistNature", color: [0.45, 0.8, 0.35],
-        requires: ["vitality"], excludes: ["colossus"] },
-    { key: "colossus", kind: "upgrade", maximum: 3, icon: "Interface\\Icons\\Ability_Warrior_InnerRage", color: [0.9, 0.5, 0.35],
-        requires: ["vitality"], excludes: ["heartwood"] },
-    { key: "phoenix", kind: "upgrade", maximum: 3, icon: "Interface\\Icons\\Spell_Fire_SealOfFire", color: [1, 0.5, 0.15],
-        requires: ["undying"], excludes: ["eternal"] },
-    { key: "eternal", kind: "upgrade", maximum: 3, icon: "Interface\\Icons\\Spell_Nature_Reincarnation", color: [1, 0.95, 0.7],
-        requires: ["undying"], excludes: ["phoenix"] },
     { key: "armor", kind: "passive", maximum: 5, icon: "Interface\\Icons\\INV_Shield_06", color: [0.7, 0.7, 0.7] },
-    { key: "vitality", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Spell_Holy_Heal", color: [0.3, 1, 0.4] },
+    { key: "vitality", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Spell_Holy_Heal", color: [0.3, 1, 0.4],
+        paths: ["heartwood", "colossus"] },
     { key: "regen", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_Rejuvenation", color: [0.3, 0.9, 0.6] },
     { key: "thorns", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_Thorns", color: [0.5, 0.8, 0.3] },
     { key: "deflect", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Ability_Parry", color: [0.9, 0.9, 0.6] },
@@ -112,7 +105,8 @@ Survivor.ITEMS = [
     { key: "revenge", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Ability_Warrior_Revenge", color: [1, 0.45, 0.3] },
     { key: "laststand", kind: "passive", maximum: 3, icon: "Interface\\Icons\\Spell_Holy_AshesToAshes", color: [1, 0.7, 0.35] },
     { key: "frostaura", kind: "passive", maximum: 4, icon: "Interface\\Icons\\Spell_Frost_FrostArmor02", color: [0.6, 0.85, 1] },
-    { key: "undying", kind: "passive", maximum: 3, icon: "Interface\\Icons\\Spell_Holy_Resurrection", color: [1, 0.85, 0.3] },
+    { key: "undying", kind: "passive", maximum: 3, icon: "Interface\\Icons\\Spell_Holy_Resurrection", color: [1, 0.85, 0.3],
+        paths: ["phoenix", "eternal"] },
 ] as Item[];
 // a tower holds at most this many abilities of each group; a full group offers only its owned ones that can still level
 Survivor.MAXIMUM = { active: 5, upgrade: 5, passive: 5 };
@@ -135,6 +129,18 @@ for (const item of Survivor.ITEMS) {
     Survivor.ITEM_BY_KEY[item.key] = item;
     Survivor.ICONS[Survivor.ICONS.length] = item.icon;
     if (item.kind === "active") Survivor.WEAPON_KEYS[Survivor.WEAPON_KEYS.length] = item.key;
+}
+// Split paths: an ability that lists `paths` may take one of them in the path menu (PromptKind), once per run and at any
+// level. The path keeps the ability's icon, level and slot and changes how it plays; its numbers follow the ability's
+// level (PathLevel). A path is a sidegrade, not a power step: it gives something and takes something.
+Survivor.PATHS = [];
+Survivor.PATH_BY_KEY = {};
+for (const item of Survivor.ITEMS) {
+    for (const key of item.paths ?? []) {
+        const path: Path = { key: key, of: item.key };
+        Survivor.PATHS[Survivor.PATHS.length] = path;
+        Survivor.PATH_BY_KEY[key] = path;
+    }
 }
 Survivor.HEAL = { key: "heal", kind: "heal", maximum: 0, icon: "Interface\\Icons\\Spell_Holy_FlashHeal", color: [0.4, 1, 0.5] };
 Survivor.ICONS[Survivor.ICONS.length] = Survivor.HEAL.icon;
@@ -190,22 +196,50 @@ Survivor.UNDYING_SECONDS = [2, 2.5, 3]   // no damage for this long after rising
 Survivor.UNDYING_HEALTH = [0.2, 0.35, 0.5]
 Survivor.VITALITY_HP = 25       // per vitality level: health, and more per tower level reached
 Survivor.VITALITY_GROWTH = 1
-Survivor.HEARTWOOD_SHARE = 0.12           // maximum health per heartwood level
+// vitality paths: heartwood trades vitality's health now for more growth per tower level; colossus keeps part of it and
+// turns maximum health into damage
+Survivor.HEARTWOOD_HP = 0                 // per vitality level, instead of VITALITY_HP
+Survivor.HEARTWOOD_GROWTH = 1.5            // per vitality level and tower level reached, instead of VITALITY_GROWTH
+Survivor.COLOSSUS_HEALTH = 0.5            // share of vitality's health kept
+Survivor.COLOSSUS_DAMAGE = 0.1            // damage share per 100 maximum health
 Survivor.BRAMBLE_STEP = 10                // px of bramble ring per level
 Survivor.BRAMBLE_ROOT = 0.3               // seconds of root per bramble level
 Survivor.PHOENIX_RADIUS = 70
 Survivor.PHOENIX_PUSH = 40
-Survivor.ETERNAL_SECONDS = [150, 120, 90]
+// undying paths: phoenix rises without the safe seconds but bursts and pushes; eternal rises weaker but recharges
+Survivor.PHOENIX_SHARE = 0.4              // burst damage per undying level, in maximum health
+Survivor.ETERNAL_SECONDS = [180, 150, 120]   // undying ready again after this long, by undying level
+Survivor.ETERNAL_HEALTH = 0.5             // share of undying's health on rising
+// fireball paths: napalm trades the explosion's size for burning ground that hurts monsters which stay; flamesnake trades
+// the explosion for a wavy flame to the arena edge that hits everything in its line once and leaves a short trail
+Survivor.NAPALM_SPLASH = 0.6              // explosion radius share
+Survivor.NAPALM_SECONDS = 3               // a patch burns this long, as big as the explosion
+Survivor.NAPALM_SHARE = 0.3               // of the hit, every GROUND_TICK
+Survivor.NAPALM_PATCHES = 3               // alive at most: a new patch puts out the oldest
+Survivor.FLAMESNAKE_SHARE = 0.7           // of the hit, once per monster touched
+Survivor.FLAMESNAKE_COOLDOWN = 1.2
+Survivor.FLAMESNAKE_SPEED = 200           // px per second
+Survivor.FLAMESNAKE_SWAY = 18             // px to each side
+Survivor.FLAMESNAKE_WAVE = 60             // px travelled per wave
+Survivor.FLAMESNAKE_WIDTH = 8             // px half width of the flame and its trail (reach widens it)
+Survivor.FLAMESNAKE_SEGMENT = 12          // px travelled per trail segment
+Survivor.FLAMESNAKE_SEGMENTS = 40         // trail segments alive at most: a new one puts out the oldest
+Survivor.FLAMESNAKE_SECONDS = 1           // a trail segment burns this long
+Survivor.FLAMESNAKE_TRAIL_SHARE = 0.2     // of the hit, every GROUND_TICK
+Survivor.GROUND_TICK = 0.5                // a monster takes burning ground damage at most this often
 
 Survivor.NOVA_SLOW_SECONDS = 2
 Survivor.NOVA_SLOW_FACTOR = 0.45
 Survivor.CLEAVE_KNOCKBACK = 10
 
-// Elemental afflictions: on prompt levels (ELEMENT_FIRST, then every ELEMENT_EVERY) the run pauses for a menu of up to
-// ELEMENT_OFFER elements; the picked one goes on an owned attack or offensive passive without one, for the rest of the
+// Prompts: from tower level PROMPT_FIRST, every PROMPT_EVERY levels, the run pauses for a menu after the level-up cards;
+// the menus take turns in PROMPT_ORDER (element 5, path 9, element 13, path 17, ...).
+Survivor.PROMPT_FIRST = 5
+Survivor.PROMPT_EVERY = 4
+Survivor.PROMPT_ORDER = ["element", "path"];
+
+// Elemental afflictions: on element prompt levels the run pauses for a menu of up to ELEMENT_OFFER elements; the picked one goes on an owned attack or offensive passive without one, for the rest of the
 // run. Every hit of that ability then carries the element (applyHit).
-Survivor.ELEMENT_FIRST = 5
-Survivor.ELEMENT_EVERY = 8
 Survivor.ELEMENT_OFFER = 3
 Survivor.ELEMENT_BANK = 1   // prompt levels with no free ability kept for later
 // the offensive passives that take an element (strike back sources: they never push)
@@ -249,6 +283,7 @@ Survivor.ARC_REVENGE = 2
 Survivor.QUAKE_RADIUS = 25
 Survivor.QUAKE_PUSH = 6
 Survivor.CHILL_FACTOR = 0.7   // frost element: share of speed kept
+Survivor.SLOW_FLOOR = 0.4     // slows stack (nova or chill times the frost aura) but never below this share of speed
 Survivor.ARCANE_HOMING = 3
 Survivor.ARCANE_REACH = 1.1
 

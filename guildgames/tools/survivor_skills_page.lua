@@ -4,8 +4,8 @@
 -- The numbers come from Core/Minigames/Survivor.lua, the names and descriptions from UI/SurvivorArena.lua (ITEM_TEXT), so
 -- run it again after a Survivor change. The page itself is tools/survivor_skills_page.html with __SURVIVOR_DATA__ in it,
 -- and __SURVIVOR_GAME__ for the web build of the rules (survivor/build/web/survivor.js: `npm run build` in survivor/ first).
--- The "Paths & elements" tab shows the split paths and the elemental afflictions as the game has them (Survivor.ELEMENTS
--- and the other element constants, the texts of ELEMENT_TEXT in UI/SurvivorArena.lua).
+-- The "Paths & elements" tab shows the split paths (Survivor.PATHS, texts of PATH_TEXT) and the elemental afflictions as
+-- the game has them (Survivor.ELEMENTS and the other element constants, the texts of ELEMENT_TEXT in UI/SurvivorArena.lua).
 GetServerTime = os.time
 dofile("Libs/LibStub/LibStub.lua")
 local xmlHandle = assert(io.open("Libs/LibGuildSync/LibGuildSync.xml", "rb"))
@@ -25,7 +25,7 @@ local function readFile(path)
     return text
 end
 
--- names and descriptions (English) from the arena's ITEM_TEXT
+-- names and descriptions (English) from the arena's ITEM_TEXT and PATH_TEXT (one line per entry, the same shape)
 local TEXT = {}
 for key, name, description in readFile("UI/SurvivorArena.lua"):gmatch(
         '\n%s+(%w+) = { name = Text%["(.-)"%], description = Text%["(.-)"%] }') do
@@ -41,7 +41,6 @@ local FAMILIES = {
     { group = "upgrade", name = "Thorn upgrades", keys = { "venom", "bramble", "siphon" } },
     { group = "upgrade", name = "Barrier upgrades", keys = { "bulwark", "retribution" } },
     { group = "upgrade", name = "Healing upgrade", keys = { "overgrowth" } },
-    { group = "upgrade", name = "Life upgrades", keys = { "heartwood", "colossus", "phoenix", "eternal" } },
     { group = "passive", name = "Hard skin", keys = { "thorns", "deflect", "armor", "frostaura" } },
     { group = "passive", name = "Shield", keys = { "barrier" } },
     { group = "passive", name = "Strike back", keys = { "revenge" } },
@@ -54,7 +53,6 @@ local SYNERGIES = {
     { from = "laststand", to = "leech", text = "Below 40% health leech heals 50% more per level" },
     { from = "laststand", to = "siphon", text = "Below 40% health siphon heals 50% more per level" },
     { from = "might", to = "venom", text = "Might also raises venom damage" },
-    { from = "heartwood", to = "overgrowth", text = "More maximum health makes a bigger overgrowth shield" },
     { from = "vitality", to = "overgrowth", text = "More maximum health makes a bigger overgrowth shield" },
 }
 
@@ -63,13 +61,13 @@ local function round(value, places)
     return math.floor(value * factor + 0.5) / factor
 end
 
--- a run with only `items` (level 1, no elements), for the numbers of one ability
-local function fake(items, level)
-    local run = { items = items, level = level or 1, elements = {}, maxHp = Survivor.BASE_HP }
+-- a run with only `items` (level 1, no elements, `paths` if given), for the numbers of one ability
+local function fake(items, level, paths)
+    local run = { items = items, level = level or 1, elements = {}, paths = paths or {}, maxHp = Survivor.BASE_HP }
     run.maxHp = Survivor.MaxHealth(run)
     return run
 end
-local function defense(items, level) return Survivor.DefenseStats(fake(items, level)) end
+local function defense(items, level, paths) return Survivor.DefenseStats(fake(items, level, paths)) end
 
 -- one short line per level for the abilities that are not weapons
 local SUMMARY = {
@@ -84,10 +82,6 @@ local SUMMARY = {
     laststand = function(l) local d = defense({ laststand = l }) return "below 40%: takes " .. round(100 * d.laststandTaken) .. "%, heals " .. round(100 * d.laststandHealing) .. "%" end,
     frostaura = function(l) local d = defense({ frostaura = l }) return round(d.frostRadius) .. " px aura, monsters " .. round(100 * d.frostSlow) .. "% slower" end,
     undying = function(l) local d = defense({ undying = l }) return "rises once with " .. round(100 * d.undying) .. "% health, " .. d.undyingSafe .. " s safe, overgrowth full" end,
-    heartwood = function(l) return "max health x" .. round(Survivor.MaxHealth(fake({ vitality = 1, heartwood = l })) / Survivor.MaxHealth(fake({ vitality = 1 })), 2) end,
-    colossus = function(l) return "damage x" .. round(Survivor.WeaponStats(fake({ bolt = 1, vitality = 4, colossus = l }), "bolt").damage / Survivor.WeaponStats(fake({ bolt = 1, vitality = 4 }), "bolt").damage, 2) .. " at 200 max health" end,
-    phoenix = function(l) return "rising burst of " .. round(defense({ undying = 1, phoenix = l }).phoenix) .. " (" .. (50 * l) .. "% of 100 max health), pushes " .. Survivor.PHOENIX_PUSH .. " px" end,
-    eternal = function(l) return "undying ready again after " .. defense({ undying = 1, eternal = l }).eternal .. " s" end,
     might = function(l) return "damage x" .. round(Survivor.WeaponStats(fake({ bolt = 1, might = l }), "bolt").damage / Survivor.WeaponStats(fake({ bolt = 1 }), "bolt").damage, 2) end,
     haste = function(l) return "cooldowns x" .. round(Survivor.WeaponStats(fake({ bolt = 1, haste = l }), "bolt").cooldown / Survivor.WeaponStats(fake({ bolt = 1 }), "bolt").cooldown, 2) end,
     volley = function(l) return "+" .. l .. " projectile per volley" end,
@@ -115,13 +109,77 @@ for index, family in ipairs(FAMILIES) do
     end
 end
 
+-- one short line per level of the base ability, for each split path
+local PATH_SUMMARY = {
+    heartwood = function(l) return "max health " .. round(Survivor.MaxHealth(fake({ vitality = l }, 1, { vitality = "heartwood" }))) ..
+        " at tower level 1, " .. round(Survivor.MaxHealth(fake({ vitality = l }, 40, { vitality = "heartwood" }))) .. " at 40 (plain: " ..
+        round(Survivor.MaxHealth(fake({ vitality = l }, 40))) .. ")" end,
+    colossus = function(l)
+        local run = fake({ bolt = 1, vitality = l }, 1, { vitality = "colossus" })
+        return "max health " .. round(run.maxHp) .. ", damage x" .. round(Survivor.WeaponStats(run, "bolt").damage /
+            Survivor.WeaponStats(fake({ bolt = 1, vitality = l }), "bolt").damage, 2) .. " at tower level 1" end,
+    phoenix = function(l) return "rising burst of " .. round(100 * Survivor.PHOENIX_SHARE * l) .. "% of max health, pushes " ..
+        Survivor.PHOENIX_PUSH .. " px, no safe seconds" end,
+    eternal = function(l) local d = defense({ undying = l }, 1, { undying = "eternal" })
+        return "rises with " .. round(100 * d.undying) .. "% health, ready again after " .. d.eternal .. " s" end,
+    napalm = function(l) local s = Survivor.WeaponStats(fake({ fireball = l }, 1, { fireball = "napalm" }), "fireball")
+        return "explosion " .. round(s.splash) .. " px, ground " .. round(s.damage * Survivor.NAPALM_SHARE, 1) .. " every " ..
+            Survivor.GROUND_TICK .. " s for " .. Survivor.NAPALM_SECONDS .. " s" end,
+    flamesnake = function(l) local s = Survivor.WeaponStats(fake({ fireball = l }, 1, { fireball = "flamesnake" }), "fireball")
+        return "flame " .. round(s.damage * Survivor.FLAMESNAKE_SHARE, 1) .. ", trail " ..
+            round(s.damage * Survivor.FLAMESNAKE_TRAIL_SHARE, 1) .. " every " .. Survivor.GROUND_TICK .. " s, every " ..
+            round(s.cooldown, 2) .. " s" end,
+}
+
+-- how a path changes which upgrades and abilities act on its ability (checked against the code by hand: keep them true).
+-- `drops`: upgrades that boost the plain ability but do nothing on this path; `adds`: what boosts only this path;
+-- `boosts`: what only this path makes better. The page lists the plain ability's "Boosted by" minus `drops`, plus `adds`.
+local PATH_LINKS = {
+    heartwood = {},
+    colossus = { boosts = { attacks = true, keys = { "thorns", "venom", "revenge", "retribution" },
+        text = "Works like might: maximum health raises the damage of every attack, thorns, venom, revenge and retribution" } },
+    phoenix = { adds = {
+        { key = "might", text = "Might raises the burst damage" },
+        { key = "reach", text = "Reach widens the burst" },
+        { key = "vitality", text = "The burst is a share of maximum health" } } },
+    eternal = {},
+    napalm = { adds = {
+        { key = "reach", text = "Reach also widens the burning ground" },
+        { key = "might", text = "Might also raises the burning ground's damage" } } },
+    flamesnake = {
+        drops = { { key = "pierce", text = "Not a projectile any more: the flame passes through every monster anyway" } },
+        adds = {
+            { key = "reach", text = "Reach makes the flame wider (no explosion any more)" },
+            { key = "volley", text = "Volley sends one more flame" } } },
+}
+
+-- the parts of PATH_LINKS the numbers can show are checked here
+do
+    local function damage(items, paths) return Survivor.WeaponStats(fake(items, 1, paths), "fireball") end
+    assert(damage({ fireball = 1, might = 1 }, { fireball = "napalm" }).damage > damage({ fireball = 1 }, { fireball = "napalm" }).damage,
+        "napalm: might no longer raises fireball damage")
+    assert(defense({ undying = 1, might = 1 }, 1, { undying = "phoenix" }).phoenix > defense({ undying = 1 }, 1, { undying = "phoenix" }).phoenix,
+        "phoenix: might no longer raises the burst")
+    local strong = fake({ undying = 1 }, 1, { undying = "phoenix" })
+    strong.maxHp = 2 * strong.maxHp
+    assert(Survivor.DefenseStats(strong).phoenix > defense({ undying = 1 }, 1, { undying = "phoenix" }).phoenix,
+        "phoenix: the burst no longer grows with maximum health")
+    local big = fake({ bolt = 1, vitality = 1 }, 1, { vitality = "colossus" })
+    local small = fake({ bolt = 1, vitality = 1 }, 1, { vitality = "colossus" })
+    big.maxHp, small.maxHp = 300, 100
+    assert(Survivor.WeaponStats(big, "bolt").damage > Survivor.WeaponStats(small, "bolt").damage,
+        "colossus: maximum health no longer raises damage")
+    assert(damage({ fireball = 1, volley = 1 }, { fireball = "flamesnake" }).count > damage({ fireball = 1 }, { fireball = "flamesnake" }).count,
+        "flamesnake: volley no longer adds a flame")
+end
+
 local items = {}
 for _, item in ipairs(Survivor.ITEMS) do
     assert(familyOf[item.key], item.key .. " has no family: add it to FAMILIES")
     assert(TEXT[item.key], item.key .. " has no name in UI/SurvivorArena.lua")
     local entry = { key = item.key, kind = item.kind, name = TEXT[item.key].name, description = TEXT[item.key].description,
         maximum = item.maximum, color = hex(item.color), icon = item.icon:match("[^\\]+$"), family = familyOf[item.key],
-        requires = item.requires or {}, excludes = item.excludes or {}, levels = {} }
+        requires = item.requires or {}, paths = item.paths or {}, levels = {} }
     if item.kind == "active" then
         local ranged = Survivor.RANGED[item.key]
         entry.fire = ranged and { fire = ranged.fire, aim = ranged.aim, homing = ranged.homing, boomerang = ranged.boomerang,
@@ -138,6 +196,27 @@ for _, item in ipairs(Survivor.ITEMS) do
         for level = 1, item.maximum do entry.levels[level] = SUMMARY[item.key](level) end
     end
     items[#items + 1] = entry
+end
+
+local paths = {}
+for _, path in ipairs(Survivor.PATHS) do
+    assert(not Survivor.ITEM_BY_KEY[path.key], path.key .. " is a path and an item")
+    assert(TEXT[path.key], path.key .. " has no PATH_TEXT entry in UI/SurvivorArena.lua")
+    assert(PATH_SUMMARY[path.key], path.key .. " has no PATH_SUMMARY line")
+    local links = PATH_LINKS[path.key]
+    assert(links, path.key .. " has no PATH_LINKS entry (an empty table when it changes no link)")
+    for _, link in ipairs(links.drops or {}) do
+        local upgrade = Survivor.ITEM_BY_KEY[link.key]
+        local boosts = false
+        for _, target in ipairs(upgrade and upgrade.requires or {}) do boosts = boosts or target == path.of end
+        assert(boosts, path.key .. " drops " .. link.key .. ", which does not boost " .. path.of)
+    end
+    for _, link in ipairs(links.adds or {}) do assert(Survivor.ITEM_BY_KEY[link.key], path.key .. " adds unknown " .. link.key) end
+    for _, key in ipairs(links.boosts and links.boosts.keys or {}) do assert(Survivor.ITEM_BY_KEY[key], path.key .. " boosts unknown " .. key) end
+    local entry = { key = path.key, of = path.of, name = TEXT[path.key].name, description = TEXT[path.key].description, levels = {},
+        drops = links.drops or {}, adds = links.adds or {}, boosts = links.boosts }
+    for level = 1, Survivor.ITEM_BY_KEY[path.of].maximum do entry.levels[level] = PATH_SUMMARY[path.key](level) end
+    paths[#paths + 1] = entry
 end
 
 local families = {}
@@ -174,11 +253,23 @@ for _, element in ipairs(Survivor.ELEMENTS) do
     elementList[#elementList + 1] = entry
 end
 for _, key in ipairs(Survivor.ELEMENT_PASSIVES) do assert(Survivor.ITEM_BY_KEY[key], "element passive " .. key .. " is no Survivor item") end
-local elements = { list = elementList, targets = TARGET_TYPES, first = Survivor.ELEMENT_FIRST, every = Survivor.ELEMENT_EVERY,
+-- prompt levels: the menus take turns in PROMPT_ORDER from PROMPT_FIRST, one every PROMPT_EVERY levels
+local function promptLevels(kind)
+    for index, name in ipairs(Survivor.PROMPT_ORDER) do
+        if name == kind then
+            return Survivor.PROMPT_FIRST + (index - 1) * Survivor.PROMPT_EVERY, Survivor.PROMPT_EVERY * #Survivor.PROMPT_ORDER
+        end
+    end
+    error("no " .. kind .. " in PROMPT_ORDER")
+end
+local elementFirst, elementEvery = promptLevels("element")
+local pathFirst, pathEvery = promptLevels("path")
+local elements = { list = elementList, targets = TARGET_TYPES, first = elementFirst, every = elementEvery,
     offer = Survivor.ELEMENT_OFFER, bank = Survivor.ELEMENT_BANK, slots = Survivor.MAXIMUM.active + #Survivor.ELEMENT_PASSIVES,
     passives = Survivor.ELEMENT_PASSIVES, targetKeys = Survivor.ELEMENT_TARGET_KEYS }
 
 local data = { items = items, families = families, synergies = SYNERGIES, maximum = Survivor.MAXIMUM, elements = elements,
+    paths = paths, pathLevels = { first = pathFirst, every = pathEvery },
     offer = Survivor.OFFER_SIZE, heal = Survivor.HEAL_AMOUNT, version = readFile("GuildGames.toc"):match("## Version:%s*([^\r\n]+)") }
 
 -- a small JSON writer (arrays are tables with [1], the rest objects with sorted keys)

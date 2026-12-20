@@ -3,7 +3,7 @@
 // the exact same play. Public functions are called through the Survivor table (tests replace some of them).
 import { Survivor } from "./data";
 import { mod, clamp } from "./mathx";
-import type { Run, Enemy, Projectile, SurvivorEvent, Choice, DefenseStats, WeaponStats, RangedWeapon } from "./types";
+import type { Run, Enemy, Projectile, Zone, SurvivorEvent, Choice, DefenseStats, WeaponStats, RangedWeapon } from "./types";
 
 // The payout after `time` seconds, in percent of the stake: 0 before 1:00, then 105 rising by PAYOUT_STEP per minute,
 // floored to a whole percent (a new percent every 12 s), capped at MAXIMUM_PERCENT from MAXIMUM_SECONDS on.
@@ -16,9 +16,16 @@ Survivor.PercentAt = (time) => {
 
 // ---------------------------------------------------------------- item stats (one place, also shown in the UI)
 
+// The level of a split path: its ability's level while the run has taken that path, else 0.
+Survivor.PathLevel = (run, key) => {
+    const path = Survivor.PATH_BY_KEY[key];
+    return run.paths !== undefined && run.paths[path.of] === key ? run.items[path.of] ?? 0 : 0;
+};
+
 // damage multiplier of "might", and of colossus (more damage the more maximum health the tower has)
 function might(run: Run): number {
-    return 1 + 0.2 * (run.items.might ?? 0) + 0.06 * (run.items.colossus ?? 0) * run.maxHp / 100;
+    const colossus = Survivor.PathLevel(run, "colossus") > 0 ? Survivor.COLOSSUS_DAMAGE * run.maxHp / 100 : 0;
+    return 1 + 0.2 * (run.items.might ?? 0) + colossus;
 }
 
 // cooldown multiplier of "haste"
@@ -27,12 +34,16 @@ function haste(run: Run): number { return 0.88 ** (run.items.haste ?? 0); }
 // radius multiplier of "reach" (cleave, nova, explosions, strikes)
 function area(run: Run): number { return 1 + 0.15 * (run.items.reach ?? 0); }
 
-// The tower's maximum health: vitality (VITALITY_HP a level, and VITALITY_GROWTH a level for every tower level reached),
-// times heartwood. The only place it is computed; refreshHealth() applies it.
+// The tower's maximum health: vitality (VITALITY_HP a level, and VITALITY_GROWTH a level for every tower level reached;
+// heartwood: HEARTWOOD_HP and HEARTWOOD_GROWTH instead; colossus keeps COLOSSUS_HEALTH of it). The only place it is
+// computed; refreshHealth() applies it.
 Survivor.MaxHealth = (run) => {
     const vitality = run.items.vitality ?? 0;
-    return (Survivor.BASE_HP + vitality * (Survivor.VITALITY_HP + Survivor.VITALITY_GROWTH * (run.level - 1)))
-        * (1 + Survivor.HEARTWOOD_SHARE * (run.items.heartwood ?? 0));
+    const heartwood = Survivor.PathLevel(run, "heartwood") > 0;
+    const perLevel = heartwood ? Survivor.HEARTWOOD_HP + Survivor.HEARTWOOD_GROWTH * (run.level - 1)
+        : Survivor.VITALITY_HP + Survivor.VITALITY_GROWTH * (run.level - 1);
+    const kept = Survivor.PathLevel(run, "colossus") > 0 ? Survivor.COLOSSUS_HEALTH : 1;
+    return Survivor.BASE_HP + vitality * perLevel * kept;
 };
 
 // Raises the maximum health to Survivor.MaxHealth and heals what it gained (never shrinks it: tests and dev runs set a
@@ -53,6 +64,8 @@ Survivor.DefenseStats = (run) => {
     const frost = items.frostaura ?? 0;
     const elements = run.elements ?? {};
     const undying = items.undying ?? 0;
+    const phoenix = Survivor.PathLevel(run, "phoenix");
+    const eternal = Survivor.PathLevel(run, "eternal");
     return { armor: 0.85 ** (items.armor ?? 0), deflect: Math.min(0.6, 0.1 * (items.deflect ?? 0)),
         reflect: elements.deflect === "arcane" ? 3.5 : 3,
         thorns: 5 * (items.thorns ?? 0) * might(run), shield: shield,
@@ -68,9 +81,10 @@ Survivor.DefenseStats = (run) => {
         revengeThreshold: (elements.revenge === "arcane" ? 24 : Survivor.REVENGE_THRESHOLD) * haste(run),
         laststandTaken: 1 - 0.1 * laststand, laststandHealing: 1 + 0.5 * laststand,
         frostRadius: frost > 0 ? (45 + 5 * frost) * area(run) : 0, frostSlow: 0.08 * frost,
-        undying: Survivor.UNDYING_HEALTH[undying - 1] ?? 0, undyingSafe: Survivor.UNDYING_SECONDS[undying - 1] ?? 0,
-        phoenix: 0.5 * (items.phoenix ?? 0) * run.maxHp * might(run),
-        eternal: Survivor.ETERNAL_SECONDS[(items.eternal ?? 0) - 1] ?? 0 };
+        undying: (Survivor.UNDYING_HEALTH[undying - 1] ?? 0) * (eternal > 0 ? Survivor.ETERNAL_HEALTH : 1),
+        undyingSafe: phoenix > 0 ? 0 : Survivor.UNDYING_SECONDS[undying - 1] ?? 0,
+        phoenix: Survivor.PHOENIX_SHARE * phoenix * run.maxHp * might(run),
+        eternal: Survivor.ETERNAL_SECONDS[eternal - 1] ?? 0 };
 };
 
 // Heals the tower by `amount` (last stand makes it more below 40% health); what goes past full health fills the
@@ -101,6 +115,11 @@ Survivor.WeaponStats = (run, key) => {
             stats.pierce = (stats.pierce ?? 0) + (run.items.pierce ?? 0);   // penetration: +1 monster passed through
         }
         if (stats.splash !== undefined) stats.splash = stats.splash * area(run);
+        if (Survivor.PathLevel(run, "napalm") > 0 && key === "fireball") stats.splash = stats.splash! * Survivor.NAPALM_SPLASH;
+        if (Survivor.PathLevel(run, "flamesnake") > 0 && key === "fireball") {
+            stats.cooldown = stats.cooldown * Survivor.FLAMESNAKE_COOLDOWN;
+            stats.splash = undefined;   // no explosion: the flame hits what it touches
+        }
         if (stats.radius !== undefined) stats.radius = stats.radius * area(run) * focus;
         stats.shots = stats.count;
         return stats;
@@ -117,9 +136,14 @@ Survivor.WeaponStats = (run, key) => {
 // "attack" for an attack, else the passive's own key (the target type of the element lines)
 Survivor.ElementTargetType = (key) => Survivor.ITEM_BY_KEY[key].kind === "active" ? "attack" : key;
 
-// True when tower level `level` earns an element menu.
-Survivor.ElementDue = (level) =>
-    level >= Survivor.ELEMENT_FIRST && (level - Survivor.ELEMENT_FIRST) % Survivor.ELEMENT_EVERY === 0;   // non-negative: level >= ELEMENT_FIRST
+// The menu tower level `level` earns after its level-up cards: "element", "path" or undefined (PROMPT_FIRST, then every
+// PROMPT_EVERY levels, taking turns in PROMPT_ORDER).
+Survivor.PromptKind = (level) => {
+    if (level < Survivor.PROMPT_FIRST) return undefined;
+    const steps = level - Survivor.PROMPT_FIRST;
+    if (steps % Survivor.PROMPT_EVERY !== 0) return undefined;   // non-negative: level >= PROMPT_FIRST
+    return Survivor.PROMPT_ORDER[(steps / Survivor.PROMPT_EVERY) % Survivor.PROMPT_ORDER.length];   // non-negative: whole steps
+};
 
 // ---------------------------------------------------------------- run
 
@@ -129,10 +153,10 @@ function experienceFor(level: number): number { return 3 + 2 * level; }
 Survivor.NewRun = (name, stake, randomFunction) => {
     const run: Run = { name: name, stake: stake, random: randomFunction, time: 0, hp: Survivor.BASE_HP,
         maxHp: Survivor.BASE_HP, level: 1, xp: 0, xpNext: experienceFor(1), kills: 0, items: {},
-        cooldowns: {}, spirals: {}, enemies: [], projectiles: [], spawnTimer: 0.5, nextID: 0,
+        cooldowns: {}, spirals: {}, enemies: [], projectiles: [], zones: [], spawnTimer: 0.5, nextID: 0,
         backlog: 0, maxAlive: 0, choices: undefined, pendingLevels: 0, finished: undefined, events: [], accumulator: 0,
         shield: 0, shieldPause: 0, overgrowth: 0, revengeCharge: 0, revengeCooldown: 0, invulnerable: 0,
-        elements: {}, elementDue: 0, elementBank: 0 };
+        elements: {}, elementDue: 0, elementBank: 0, paths: {}, pathDue: 0 };
     run.choices = Survivor.Offer(run);   // the tower starts empty: the first pick happens before anything moves
     return run;
 };
@@ -242,11 +266,8 @@ Survivor.GroupCounts = (run) => {
 };
 
 // True when an ability may be offered as new: attacks and passive effects always, an upgrade while the tower owns at
-// least one ability it upgrades; never while the tower owns the other side of its split path (excludes).
+// least one ability it upgrades.
 Survivor.Unlocked = (run, item) => {
-    for (const key of item.excludes ?? []) {
-        if ((run.items[key] ?? 0) > 0) return false;
-    }
     if (item.requires === undefined) return true;
     for (const key of item.requires) {
         if ((run.items[key] ?? 0) > 0) return true;
@@ -323,20 +344,50 @@ function elementChoices(offer: string[]): Choice[] {
     return choices;
 }
 
-// Opens the element menu when one is earned (or banked) and nothing else waits: run.choices then holds the element
-// cards. A menu that finds no free ability is banked (at most ELEMENT_BANK) until one becomes free.
-function openElementMenu(run: Run): void {
-    if (run.choices !== undefined || run.elementPrompt !== undefined || run.finished !== undefined || run.hp <= 0
-        || run.elementDue + run.elementBank === 0) return;
-    const offer = Survivor.ElementOffer(run);
-    if (offer.length === 0) {
+// The owned abilities that can still take a path, in item order (any level, D3: even level 1).
+Survivor.PathAbilities = (run) => {
+    const abilities: string[] = [];
+    for (const item of Survivor.ITEMS) {
+        if (item.paths !== undefined && (run.items[item.key] ?? 0) > 0 && run.paths[item.key] === undefined) {
+            abilities[abilities.length] = item.key;
+        }
+    }
+    return abilities;
+};
+
+function pathAbilityChoices(run: Run, abilities: string[]): Choice[] {
+    const choices: Choice[] = [];
+    for (const key of abilities) choices[choices.length] = { key: key, level: run.items[key]!, pick: "pathAbility" };
+    return choices;
+}
+
+// Opens the menu a prompt level earned, when nothing else waits: run.choices then holds its cards. An element menu that
+// finds no free ability is banked (at most ELEMENT_BANK) until one becomes free; a path menu without an ability to take
+// a path is dropped (the "pathSkip" event shows it). Element menus come before path menus.
+function openPrompt(run: Run): void {
+    if (run.choices !== undefined || run.elementPrompt !== undefined || run.pathPrompt !== undefined
+        || run.finished !== undefined || run.hp <= 0) return;
+    if (run.elementDue + run.elementBank > 0) {
+        const offer = Survivor.ElementOffer(run);
+        if (offer.length > 0) {
+            if (run.elementDue > 0) run.elementDue = run.elementDue - 1; else run.elementBank = run.elementBank - 1;
+            run.elementPrompt = { offer: offer };
+            run.choices = elementChoices(offer);
+            return;
+        }
         run.elementBank = Math.min(Survivor.ELEMENT_BANK, run.elementBank + run.elementDue);
         run.elementDue = 0;
-        return;
     }
-    if (run.elementDue > 0) run.elementDue = run.elementDue - 1; else run.elementBank = run.elementBank - 1;
-    run.elementPrompt = { offer: offer };
-    run.choices = elementChoices(offer);
+    while (run.pathDue > 0) {
+        run.pathDue = run.pathDue - 1;
+        const abilities = Survivor.PathAbilities(run);
+        if (abilities.length > 0) {
+            run.pathPrompt = { abilities: abilities };
+            run.choices = pathAbilityChoices(run, abilities);
+            return;
+        }
+        emit(run, { kind: "pathSkip" });
+    }
 }
 
 // Back from the abilities of the element menu to the same element cards. Returns false when there is nothing to go
@@ -349,8 +400,28 @@ Survivor.ElementBack = (run) => {
     return true;
 };
 
+// Back from the paths of one ability to the abilities of the path menu. Returns false when there is nothing to go back
+// to.
+Survivor.PathBack = (run) => {
+    const prompt = run.pathPrompt;
+    if (prompt === undefined || prompt.ability === undefined) return false;
+    prompt.ability = undefined;
+    run.choices = pathAbilityChoices(run, prompt.abilities);
+    return true;
+};
+
+// Sets the maximum health to Survivor.MaxHealth after a path changed it, lower too (a sidegrade may take health away);
+// the health left is never more than the new maximum.
+function resetHealth(run: Run): void {
+    const maximum = Survivor.MaxHealth(run);
+    if (maximum >= run.maxHp) { refreshHealth(run); return; }
+    run.maxHp = maximum;
+    run.hp = Math.min(run.hp, maximum);
+}
+
 // Takes one of the offered cards (1-based index into run.choices): a level-up item, an element (then its free abilities
-// are offered) or the ability that receives the chosen element. Returns false when there is no such choice.
+// are offered), the ability that receives the chosen element, an ability of the path menu (then its paths are offered)
+// or a path. Returns false when there is no such choice.
 Survivor.Choose = (run, index) => {
     const choice = run.choices !== undefined ? run.choices[index - 1] : undefined;
     if (choice === undefined) return false;
@@ -367,7 +438,26 @@ Survivor.Choose = (run, index) => {
         run.elementPrompt = undefined;
         run.choices = undefined;
         emit(run, { kind: "element", weapon: choice.key, element: choice.element });
-        openElementMenu(run);
+        openPrompt(run);
+        return true;
+    } else if (choice.pick === "pathAbility") {
+        run.pathPrompt!.ability = choice.key;
+        const choices: Choice[] = [];
+        run.choices = choices;
+        for (const key of Survivor.ITEM_BY_KEY[choice.key].paths!) {
+            choices[choices.length] = { key: key, level: choice.level, pick: "path" };
+        }
+        return true;
+    } else if (choice.pick === "path") {
+        const ability = Survivor.PATH_BY_KEY[choice.key].of;
+        run.paths[ability] = choice.key;
+        run.pathPrompt = undefined;
+        run.choices = undefined;
+        resetHealth(run);
+        // eternal taken after the tower already rose: the recharge starts now
+        if (choice.key === "eternal" && run.undyingReady === Infinity) run.undyingReady = Survivor.DefenseStats(run).eternal;
+        emit(run, { kind: "path", weapon: ability, path: choice.key });
+        openPrompt(run);
         return true;
     }
     if (choice.key === Survivor.HEAL.key) {
@@ -377,15 +467,13 @@ Survivor.Choose = (run, index) => {
         run.items[choice.key] = Math.min(item.maximum, (run.items[choice.key] ?? 0) + 1);
         refreshHealth(run);
         if (choice.key === "barrier" || choice.key === "bulwark") run.shield = Survivor.DefenseStats(run).shield;
-        // eternal taken after the tower already rose: the recharge starts now
-        if (choice.key === "eternal" && run.undyingReady === Infinity) run.undyingReady = Survivor.DefenseStats(run).eternal;
     }
     run.choices = undefined;
     if (run.pendingLevels > 0) {
         run.pendingLevels = run.pendingLevels - 1;
         run.choices = Survivor.Offer(run);
     } else {
-        openElementMenu(run);   // the element menu of a prompt level comes after its level-up cards
+        openPrompt(run);   // the menu of a prompt level comes after its level-up cards
     }
     return true;
 };
@@ -481,6 +569,14 @@ function blast(run: Run, x: number, y: number, radius: number, damage: number, w
 }
 
 function launch(run: Run, key: string, spec: RangedWeapon, stats: WeaponStats, angle: number): void {
+    if (key === "fireball" && Survivor.PathLevel(run, "flamesnake") > 0) {   // a wavy flame from the tower to the edge
+        const speed = Survivor.FLAMESNAKE_SPEED;
+        run.projectiles[run.projectiles.length] = { weapon: key, x: 0, y: 0, vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed, life: 10, maxLife: 10, damage: stats.damage * Survivor.FLAMESNAKE_SHARE,
+            radius: Survivor.FLAMESNAKE_WIDTH * area(run), pierce: 0, hits: {},
+            snake: { angle: angle, travelled: 0, segment: 0, trail: stats.damage * Survivor.FLAMESNAKE_TRAIL_SHARE } };
+        return;
+    }
     run.projectiles[run.projectiles.length] = { weapon: key, x: 0, y: 0, vx: Math.cos(angle) * spec.speed!,
         vy: Math.sin(angle) * spec.speed!, life: spec.life!, maxLife: spec.life!, damage: stats.damage, radius: spec.radius!,
         pierce: stats.pierce ?? 0, hits: {}, splash: stats.splash, slow: spec.slow,
@@ -603,6 +699,58 @@ function steer(run: Run, projectile: Projectile, stepSeconds: number): void {
     projectile.vy = Math.sin(heading) * speed;
 }
 
+// Adds burning ground; at most `cap` of its kind stay alive (the oldest goes out first).
+function addZone(run: Run, zone: Zone, cap: number): void {
+    run.zones[run.zones.length] = zone;
+    let alive = 0;
+    for (const other of run.zones) if (other.kind === zone.kind) alive = alive + 1;
+    if (alive <= cap) return;
+    for (let index = 1; index <= run.zones.length; index++) {
+        if (run.zones[index - 1].kind === zone.kind) { takeAt(run.zones, index); return; }
+    }
+}
+
+// A flamesnake moves along its wave: forward along its angle, swaying to the sides, leaving a trail segment every
+// FLAMESNAKE_SEGMENT px. Gone at the arena edge.
+function moveSnake(run: Run, projectile: Projectile, stepSeconds: number): void {
+    const snake = projectile.snake!;
+    snake.travelled = snake.travelled + Survivor.FLAMESNAKE_SPEED * stepSeconds;
+    const along = snake.travelled;
+    const side = Survivor.FLAMESNAKE_SWAY * Math.sin(2 * Math.PI * along / Survivor.FLAMESNAKE_WAVE);
+    const cos = Math.cos(snake.angle), sin = Math.sin(snake.angle);
+    projectile.x = cos * along - sin * side;
+    projectile.y = sin * along + cos * side;
+    while (snake.travelled >= snake.segment + Survivor.FLAMESNAKE_SEGMENT) {
+        snake.segment = snake.segment + Survivor.FLAMESNAKE_SEGMENT;
+        addZone(run, { weapon: projectile.weapon, kind: "trail", x: projectile.x, y: projectile.y, radius: projectile.radius,
+            damage: snake.trail, life: Survivor.FLAMESNAKE_SECONDS, maxLife: Survivor.FLAMESNAKE_SECONDS },
+            Survivor.FLAMESNAKE_SEGMENTS);
+    }
+    if (Math.abs(projectile.x) > Survivor.HALF_WIDTH || Math.abs(projectile.y) > Survivor.HALF_HEIGHT) projectile.life = 0;
+}
+
+// Burning ground: each monster takes the damage of the first patch it stands in, at most every GROUND_TICK.
+function burnGround(run: Run, stepSeconds: number): void {
+    if (run.zones.length === 0) return;
+    const kept: Zone[] = [];
+    for (const zone of run.zones) {
+        zone.life = zone.life - stepSeconds;
+        if (zone.life > 0) kept[kept.length] = zone;
+    }
+    run.zones = kept;
+    for (const enemy of run.enemies) {
+        if (enemy.hp > 0 && (enemy.groundAt ?? 0) <= run.time) {
+            for (const zone of kept) {
+                if (length(enemy.x - zone.x, enemy.y - zone.y) <= zone.radius + enemy.radius) {
+                    enemy.groundAt = run.time + Survivor.GROUND_TICK;
+                    applyHit(run, enemy, zone.damage, zone.weapon);
+                    break;
+                }
+            }
+        }
+    }
+}
+
 function moveProjectiles(run: Run, stepSeconds: number): void {
     const kept: Projectile[] = [];
     for (const projectile of run.projectiles) {
@@ -615,9 +763,12 @@ function moveProjectiles(run: Run, stepSeconds: number): void {
             }
             if (projectile.life < projectile.maxLife * 0.6 && away < Survivor.TOWER_RADIUS) projectile.life = 0;
         }
-        const x = projectile.x + projectile.vx * stepSeconds, y = projectile.y + projectile.vy * stepSeconds;
-        projectile.x = x;
-        projectile.y = y;
+        if (projectile.snake !== undefined) {
+            moveSnake(run, projectile, stepSeconds);
+        } else {
+            projectile.x = projectile.x + projectile.vx * stepSeconds;
+            projectile.y = projectile.y + projectile.vy * stepSeconds;
+        }
         projectile.life = projectile.life - stepSeconds;
         let alive = true;
         for (const enemy of run.enemies) {
@@ -631,7 +782,13 @@ function moveProjectiles(run: Run, stepSeconds: number): void {
                     if (projectile.splash !== undefined) {
                         blast(run, projectile.x, projectile.y, projectile.splash, projectile.damage * 0.6, projectile.weapon,
                             projectile.weapon);
+                        if (projectile.weapon === "fireball" && Survivor.PathLevel(run, "napalm") > 0) {
+                            addZone(run, { weapon: projectile.weapon, kind: "napalm", x: projectile.x, y: projectile.y,
+                                radius: projectile.splash, damage: projectile.damage * Survivor.NAPALM_SHARE,
+                                life: Survivor.NAPALM_SECONDS, maxLife: Survivor.NAPALM_SECONDS }, Survivor.NAPALM_PATCHES);
+                        }
                     }
+                    if (projectile.snake !== undefined) continue;   // the flame passes through everything
                     projectile.pierce = projectile.pierce - 1;
                     if (projectile.pierce < 0) { alive = false; break; }
                 }
@@ -676,7 +833,7 @@ function moveEnemies(run: Run, stepSeconds: number): boolean {
                 let factor = enemy.root! > 0 ? 0 : enemy.slow > 0 ? Survivor.NOVA_SLOW_FACTOR
                     : enemy.chill! > 0 ? Survivor.CHILL_FACTOR : 1;
                 if (defense.frostSlow > 0 && gap - enemy.radius <= Survivor.TOWER_RADIUS + defense.frostRadius) {
-                    factor = factor * (1 - defense.frostSlow);
+                    factor = factor > 0 ? Math.max(Survivor.SLOW_FLOOR, factor * (1 - defense.frostSlow)) : 0;   // a root stays a root
                 }
                 const step = Math.min(enemy.speed * stepSeconds * factor, gap - contact);
                 const x = enemy.x - enemy.x / gap * step, y = enemy.y - enemy.y / gap * step;
@@ -769,6 +926,7 @@ function step(run: Run, stepSeconds: number): void {
     run.maxAlive = Math.max(run.maxAlive, run.enemies.length);
     fire(run, stepSeconds);
     moveProjectiles(run, stepSeconds);
+    burnGround(run, stepSeconds);
     const wasHp = run.hp;
     if (moveEnemies(run, stepSeconds) && Math.floor(wasHp / 5) !== Math.floor(run.hp / 5)) emit(run, { kind: "hurt" });
     if ((run.items.regen ?? 0) > 0) heal(run, 0.8 * run.items.regen! * stepSeconds);
@@ -781,6 +939,7 @@ function step(run: Run, stepSeconds: number): void {
         run.invulnerable = defense.undyingSafe;
         if (defense.overgrowth > 0) run.overgrowth = defense.overgrowth;
         emit(run, { kind: "revive" });
+        run.zones = [];   // the burning ground goes out
         if (defense.phoenix > 0) {
             const radius = Survivor.PHOENIX_RADIUS * area(run);
             blast(run, 0, 0, radius, defense.phoenix, "phoenix");
@@ -795,11 +954,13 @@ function step(run: Run, stepSeconds: number): void {
         run.level = run.level + 1;
         run.xpNext = experienceFor(run.level);
         refreshHealth(run);   // vitality grows with the tower level
-        if (Survivor.ElementDue(run.level)) run.elementDue = run.elementDue + 1;
+        const prompt = Survivor.PromptKind(run.level);
+        if (prompt === "element") run.elementDue = run.elementDue + 1;
+        else if (prompt === "path") run.pathDue = run.pathDue + 1;
         if (run.choices !== undefined) run.pendingLevels = run.pendingLevels + 1; else run.choices = Survivor.Offer(run);
         emit(run, { kind: "levelup" });
     }
-    openElementMenu(run);
+    openPrompt(run);
     // a new whole percent raises the payout (the addon also raises its pending mark: a reload pays what was reached);
     // every whole minute up to the cap is a milestone, the cap itself one more
     const pct = Survivor.PercentAt(run.time);

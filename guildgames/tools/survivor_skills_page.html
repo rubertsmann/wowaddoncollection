@@ -115,11 +115,30 @@ td.n{text-align:right}
 .chg .row .new{color:var(--pas)}
 .forks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr));gap:12px}
 .fork{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px}
-.fork svg{display:block;width:100%;height:auto}
-.fork .edge{opacity:.8;stroke-width:2}
-.fork text{fill:var(--ink);font:600 13px Inter,sans-serif;text-anchor:middle}
-.fork text.sub{fill:var(--mute);font-weight:400;font-size:11.5px}
-.fork text.or{fill:var(--gold);font:700 14px Cinzel,Georgia,serif}
+.fork h3{margin:2px 0 8px}
+.ptree{margin-top:6px}
+.pt-h{margin:18px 0 6px;font-size:14px;color:var(--mute);font-weight:600}
+.pt-top{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
+.pt-top b{font-size:15px}.pt-top small{color:var(--mute);font-size:12px}
+.pt-fork{position:relative;height:30px;margin-top:4px}
+.pt-fork i{position:absolute;background:var(--c);border-radius:2px;box-shadow:0 0 6px var(--c)}
+.pt-fork .st{left:calc(50% - 1.5px);top:0;width:3px;height:14px;transform-origin:top;animation:pgrowy .18s ease-out .1s backwards}
+.pt-fork .bar{top:12px;height:3px;animation:pgrowx .22s ease-out .28s backwards}
+.pt-fork .dr{top:12px;width:3px;height:18px;margin-left:-1.5px;transform-origin:top;animation:pgrowy .18s ease-out .48s backwards}
+@keyframes pgrowx{from{transform:scaleX(0)}}
+@keyframes pgrowy{from{transform:scaleY(0)}}
+.pt-cards{display:grid;gap:10px}
+.ptc{background:#1a1511;border:2px solid var(--c);border-radius:12px;padding:10px;min-width:0;overflow-wrap:anywhere;animation:pdeal .42s cubic-bezier(.2,.9,.3,1.25) var(--d,0s) backwards}
+.ptc>b{font-size:14.5px}
+.ptc p{margin:6px 0;font-size:13.5px;color:var(--mute)}
+.ptc small.lv{display:block;font-size:12.5px;color:var(--ink)}
+.ptc h4{margin:10px 0 4px;font-size:12.5px;color:var(--mute);font-weight:600}
+.ptc .chip{min-height:30px;padding:2px 10px 2px 4px;font-size:13px;margin:0 4px 4px 0}
+.ptc .chip.new{border-color:var(--pas)}
+.ptc .chip.gone{opacity:.55;text-decoration:line-through}
+.ptc .chip.all{cursor:default}
+.ptc .note{font-size:12.5px;color:var(--mute);margin:2px 0 4px;display:flex;gap:6px}
+.ptc .note i{font-style:normal;font-weight:700}.ptc .plus{color:var(--pas)}.ptc .minus{color:#ff5a4a}
 .els{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:10px;margin-top:10px}
 .el{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px;padding:10px 12px;font-size:14px}
 .el b{color:var(--c);display:block}
@@ -175,6 +194,27 @@ td.n{text-align:right}
 .menu,.end{text-align:center;max-width:100%}
 .menu{width:100%}
 .menu h3,.end h3{margin-bottom:12px}
+.pskip{animation:pskip 1.8s ease both}
+.pskip .px{display:block;width:84px;height:84px;margin:4px auto 10px}
+.pskip .px path{fill:none;stroke:#ff5a4a;stroke-width:7;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:pdraw .25s ease-out .25s forwards}
+.pskip .px path+path{animation-delay:.45s}
+.pskip p{color:var(--mute,#b9a98f);margin:0}
+@keyframes pdraw{to{stroke-dashoffset:0}}
+@keyframes pskip{0%{opacity:0;transform:scale(.92)}12%{opacity:1;transform:none}82%{opacity:1}100%{opacity:0}}
+.pmenu .pglyph{display:block;width:40px;height:32px;margin:0 auto 4px}
+.pmenu .pglyph path,.pfork path{fill:none;stroke:var(--gold,#e8b84a);stroke-width:3;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:pdraw .3s ease-out forwards}
+.pmenu .pglyph path+path{animation-delay:.18s}
+.pmenu .pglyph+h3{animation:prise .35s ease-out backwards}
+.pmenu .pcard{animation:pdeal .42s cubic-bezier(.2,.9,.3,1.25) var(--d,0s) backwards}
+.pmenu>.chip{animation:prise .3s ease-out var(--d,0s) backwards}
+.pstem{display:flex;justify-content:center;height:22px;margin-top:-4px}
+.pstem i{display:block;width:18px;height:18px;border-radius:50%;background:var(--c);box-shadow:0 0 12px 1px var(--c);opacity:0}
+.pstem.fly i{animation:pfly .5s cubic-bezier(.2,.8,.3,1) forwards}
+.pfork{display:block;width:100%;height:34px;margin:-2px 0 0;overflow:visible}
+.pfork path{stroke-width:3.5;animation-delay:.45s;animation-duration:.35s;filter:drop-shadow(0 0 4px currentColor)}
+@keyframes pfly{0%{opacity:.35;transform:translate(var(--fx,0),var(--fy,24px)) scale(3.2)}70%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes pdeal{from{opacity:0;transform:translateY(28px) scale(.85) rotate(-4deg)}to{opacity:1;transform:none}}
+@keyframes prise{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
 .pcards{display:flex;flex-wrap:nowrap;gap:8px;justify-content:center;margin-bottom:10px}
 .pcard{position:relative;flex:1 1 0;min-width:0;max-width:180px;overflow-wrap:anywhere;background:#1a1511;border:2px solid var(--c);border-radius:12px;padding:12px 10px;cursor:pointer;display:flex;flex-direction:column;gap:4px;text-align:left}
 .pcard:hover,.pcard:focus-visible{transform:translateY(-3px);box-shadow:0 0 18px -4px var(--c)}
@@ -218,6 +258,9 @@ i.g{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6
 #lg .edge.on{opacity:1;stroke-width:2.6}
 #lg .node{opacity:.22;cursor:default}
 #lg .node.on{opacity:1}
+#lg .node.pnode.open.on{opacity:.55}
+#lg .edge.fork{opacity:.12;stroke-width:2.4;fill:none}
+#lg .edge.fork.on{opacity:.9}
 #lg .node.ping circle.body{filter:brightness(1.9)}
 #lg .node.ping circle.halo{opacity:1;animation:halo .5s ease-out}
 #lg text.lv{fill:var(--gold);font-weight:700}
@@ -268,6 +311,7 @@ body.gm{height:100dvh;overflow:hidden}
 #scrim{display:none}
 .gm #scrim.on{display:block;position:fixed;inset:0;z-index:5;background:#0008}
 @media(prefers-reduced-motion:reduce){.gm .plive{transition:none}}
+@media(prefers-reduced-motion:reduce){.pskip,.pskip .px path,.pmenu *,.pfork path,.pt-fork i,.ptc{animation:none!important;stroke-dashoffset:0}.pstem i{opacity:1}}
 @media(prefers-reduced-motion:reduce){.porb .ov,.porb .os{animation:none!important}.porb .ol{transition:none}.node .lift{transition:none}.node .in,.node .sw{animation:none!important}.edge,.node.sel circle.halo,.lvc.inf,.lvl,.sched i{animation:none}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}#q{width:100%;margin-left:0}}
 </style>
@@ -332,6 +376,7 @@ const GROUPS = {
 const ORDER = ['active', 'upgrade', 'passive'];
 const BY = {};
 D.items.forEach(i => { BY[i.key] = i; });
+const PATHS = {}; (D.paths || []).forEach(p => { PATHS[p.key] = p; });
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -352,7 +397,7 @@ const ICON = { bolt: 'arrow', arcane: 'fan', shadow: 'heavy', arrows: 'three', l
   knives: 'spiral', axe: 'boomerang', starfall: 'star', cleave: 'arc', nova: 'rings', might: 'up', haste: 'clock', volley: 'three', pierce: 'pierce',
   reach: 'rings', venom: 'drop', bramble: 'spikes', siphon: 'swirl', bulwark: 'wall', retribution: 'burst', overgrowth: 'leaf', armor: 'shield',
   vitality: 'heart', regen: 'plus', thorns: 'spikes', deflect: 'cross', barrier: 'shield', leech: 'fang', revenge: 'fist', laststand: 'flag',
-  frostaura: 'snow', undying: 'ankh', heartwood: 'leaf', colossus: 'up', phoenix: 'burst', eternal: 'clock' };
+  frostaura: 'snow', undying: 'ankh' };
 const glyph = (it, r) => `<circle class="body" r="${r}" fill="${it.color}"/><circle class="ring" r="${r}" stroke="${GROUPS[it.kind].color}"/>` +
   `<path transform="translate(${-r * 0.62},${-r * 0.62}) scale(${r * 1.24 / 24})" d="${GLYPH[ICON[it.key]] || GLYPH.star}"/>`;
 const badge = (it, r) => `<svg width="${2 * r + 6}" height="${2 * r + 6}" viewBox="${-r - 3} ${-r - 3} ${2 * r + 6} ${2 * r + 6}" aria-hidden="true" class="node">${glyph(it, r)}</svg>`;
@@ -378,26 +423,41 @@ document.getElementById('foot').textContent = `Numbers from Core/Minigames/Survi
 const svg = document.getElementById('g');
 const W = 960, COLW = 276, GAP = (W - 3 * COLW) / 4, ROW = 86, HEAD = 34, TOP = 64;
 const colX = i => GAP + i * (COLW + GAP);
-const pos = {}, boxes = [];
-let H = 0;
-ORDER.forEach((g, ci) => {
-  let y = TOP;
-  const x = colX(ci);
-  D.families.forEach(f => {
-    if (f.group !== g) return;
-    const rows = Math.ceil(f.keys.length / 2), h = HEAD + rows * ROW;
-    boxes.push({ x, y, h, name: f.name });
-    f.keys.forEach((k, i) => {
-      const lone = f.keys.length % 2 === 1 && i === f.keys.length - 1;
-      pos[k] = { x: x + (lone ? COLW / 2 : i % 2 ? COLW * 0.75 : COLW * 0.25), y: y + HEAD + Math.floor(i / 2) * ROW + 24 };
+const R = 21, PR = 16, PROW = 66, PDX = 38;
+// where every bubble sits; withPaths leaves a row under an ability with paths for its path bubbles
+function layout(withPaths) {
+  const pos = {}, boxes = [];
+  let H = 0;
+  ORDER.forEach((g, ci) => {
+    let y = TOP;
+    const x = colX(ci);
+    D.families.forEach(f => {
+      if (f.group !== g) return;
+      let rowY = y + HEAD;
+      for (let r = 0; r * 2 < f.keys.length; r++) {
+        const row = f.keys.slice(r * 2, r * 2 + 2);
+        let forked = false;
+        row.forEach((k, j) => {
+          const i = r * 2 + j, lone = f.keys.length % 2 === 1 && i === f.keys.length - 1;
+          pos[k] = { x: x + (lone ? COLW / 2 : i % 2 ? COLW * 0.75 : COLW * 0.25), y: rowY + 24 };
+          const ps = withPaths ? BY[k].paths || [] : [];
+          ps.forEach((pk, n) => { pos[pk] = { x: pos[k].x + (n - (ps.length - 1) / 2) * 2 * PDX, y: rowY + 24 + PROW }; });
+          forked = forked || ps.length > 0;
+        });
+        rowY += ROW + (forked ? PROW : 0);
+      }
+      const h = rowY - y;
+      boxes.push({ x, y, h, name: f.name });
+      y += h + 14;
     });
-    y += h + 14;
+    H = Math.max(H, y);
   });
-  H = Math.max(H, y);
-});
-const R = 21;
-function pathOf(e) {
-  const a = pos[e.from], b = pos[e.to], ga = BY[e.from].kind, gb = BY[e.to].kind;
+  return { pos, boxes, H };
+}
+const { pos, boxes, H } = layout(false);
+const kindOf = k => (BY[k] || BY[PATHS[k].of]).kind;
+function pathOf(e, P = pos) {
+  const a = P[e.from], b = P[e.to], ga = kindOf(e.from), gb = kindOf(e.to);
   if (ga === gb) {   // inside one column: bow out to the side
     const side = ga === 'active' ? -1 : 1;
     const cx = side > 0 ? Math.max(a.x, b.x) + 90 : Math.min(a.x, b.x) - 90;
@@ -406,12 +466,12 @@ function pathOf(e) {
   const dir = b.x > a.x ? 1 : -1, x0 = a.x + dir * R, x1 = b.x - dir * R, m = (x1 - x0) / 2;
   return `M${x0},${a.y} C${x0 + m},${a.y} ${x1 - m},${b.y} ${x1},${b.y}`;
 }
-const paths = edges.map(pathOf);
+const paths = edges.map(e => pathOf(e));
 svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-svg.innerHTML =
-  ORDER.map((g, ci) => `<text class="colh" x="${colX(ci) + COLW / 2}" y="26" text-anchor="middle" fill="${GROUPS[g].color}">${GROUPS[g].name}</text>` +
+const frame = bs => ORDER.map((g, ci) => `<text class="colh" x="${colX(ci) + COLW / 2}" y="26" text-anchor="middle" fill="${GROUPS[g].color}">${GROUPS[g].name}</text>` +
     `<text class="colh2" x="${colX(ci) + COLW / 2}" y="45" text-anchor="middle">${count(g)} skills, the tower holds ${D.maximum[g]}</text>`).join('') +
-  boxes.map(b => `<g class="box"><rect x="${b.x}" y="${b.y}" width="${COLW}" height="${b.h}" rx="12"/><text x="${b.x + 12}" y="${b.y + 21}">${esc(b.name)}</text></g>`).join('') +
+  bs.map(b => `<g class="box"><rect x="${b.x}" y="${b.y}" width="${COLW}" height="${b.h}" rx="12"/><text x="${b.x + 12}" y="${b.y + 21}">${esc(b.name)}</text></g>`).join('');
+svg.innerHTML = frame(boxes) +
   `<g id="edges">${edges.map((e, i) => `<path class="edge ${e.kind}" d="${paths[i]}" stroke="${e.kind === 'req' ? BY[e.from].color : ''}"/>`).join('')}</g>` +
   `<g id="pts"></g>` +
   D.items.map((it, i) => `<g class="node" tabindex="0" role="button" aria-label="${esc(it.name)}" data-k="${it.key}" transform="translate(${pos[it.key].x},${pos[it.key].y})"` +
@@ -501,7 +561,8 @@ function renderPanel() {
     `<span class="pill" style="background:${g.color}">${g.one}</span> <small>${esc(D.families[it.family - 1].name)}</small>` +
     `<div class="dots" title="Highest level ${it.maximum}">${'<i></i>'.repeat(it.maximum)}</div></div></div>` +
     `<p>${esc(it.description)}</p><canvas id="pv" aria-label="Animated preview of ${esc(it.name)}"></canvas>` +
-    linksOf(it, true) + levelTable(it);
+    linksOf(it, true) + levelTable(it) +
+    (it.paths.length ? `<h4 class="pt-h">Split paths</h4>${pathTree(it, true)}` : '');
   preview(it);
 }
 panel.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) select(b.dataset.go); });
@@ -534,8 +595,6 @@ function specOf(it) {
   if (k === 'venom' || k === 'bramble' || k === 'siphon') s.fx.thorns = 1;
   if (k === 'bulwark' || k === 'retribution') s.fx.barrier = 1;
   if (k === 'overgrowth') s.fx.regen = 1;
-  if (k === 'heartwood' || k === 'colossus') s.fx.vitality = 1;
-  if (k === 'phoenix' || k === 'eternal') s.fx.undying = 1;
   return s;
 }
 function preview(it) {
@@ -746,14 +805,36 @@ addEventListener('claude:export', e => e.detail.setRows('#v-cards', D.items.map(
 
 // ---------------------------------------------------------------- paths and elements (as the game has them)
 const E = D.elements;
-function fork(root, a, b) {
-  // root ability on the left, two exclusive paths on the right, animated links and an "or" between them
-  const r = BY[root], A = BY[a], B = BY[b];
-  const node = (it, x, y, label) => `<g class="node" transform="translate(${x},${y})">${glyph(it, 20)}<text y="36">${esc(it.name)}</text>${label ? `<text class="sub" y="51">${esc(label)}</text>` : ''}</g>`;
-  return `<div class="fork"><svg viewBox="0 0 420 186" role="img" aria-label="${esc(r.name)} splits into ${esc(A.name)} or ${esc(B.name)}">` +
-    `<path class="edge" stroke="${r.color}" d="M70 85 C160 85 200 40 300 40"/><path class="edge" stroke="${r.color}" d="M70 85 C160 85 200 130 300 130"/>` +
-    node(r, 50, 75, 'owned') + node(A, 320, 34, 'max ' + A.maximum) + node(B, 320, 124, 'max ' + B.maximum) +
-    `<text class="or" x="250" y="91">or</text></svg></div>`;
+const list = v => Array.isArray(v) ? v : [];
+// what boosts a path: the plain ability's "Boosted by" without what the path drops, plus what only the path adds
+function pathBoosts(p) {
+  const dropped = new Set(list(p.drops).map(l => l.key));
+  const added = {}; list(p.adds).forEach(l => { added[l.key] = l.text; });
+  const base = boostedBy(p.of).filter(k => !dropped.has(k));
+  return base.map(k => ({ key: k, text: added[k], added: k in added }))
+    .concat(list(p.adds).filter(l => !base.includes(l.key)).map(l => ({ key: l.key, text: l.text, added: true })));
+}
+// the ability on top, a fork growing down out of it, its paths below one after another (as the path menu shows them);
+// each path card names what boosts it on this path, what it loses and what it boosts
+function pathTree(it, interactive) {
+  const ps = it.paths.map(k => PATHS[k]), tag = interactive ? 'button' : 'span';
+  const chip = (k, note, cls) => `<${tag} class="chip${cls ? ' ' + cls : ''}"${interactive ? ` data-go="${k}"` : ''} title="${esc(note || BY[k].description)}">${badge(BY[k], 11)}${esc(BY[k].name)}</${tag}>`;
+  const n = ps.length, x = i => (100 * (2 * i + 1) / (2 * n)).toFixed(2);
+  const card = (p, i) => {
+    const boosts = pathBoosts(p), drops = list(p.drops), more = p.boosts;
+    return `<div class="ptc" style="--c:${it.color};--d:${(0.6 + i * 0.18).toFixed(2)}s"><b>${esc(it.name)} - ${esc(p.name)}</b>` +
+      `<p>${esc(p.description)}</p><small class="lv">${esc(p.levels[p.levels.length - 1])} at level ${p.levels.length}</small>` +
+      (boosts.length ? `<h4>Boosted by</h4><div>${boosts.map(b => chip(b.key, b.text, b.added ? 'new' : '')).join('')}</div>` +
+        boosts.filter(b => b.added).map(b => `<div class="note"><i class="plus">+</i>${esc(b.text)}</div>`).join('') : '') +
+      (drops.length ? `<h4>No longer boosted by</h4><div>${drops.map(d => chip(d.key, d.text, 'gone')).join('')}</div>` +
+        drops.map(d => `<div class="note"><i class="minus">−</i>${esc(d.text)}</div>`).join('') : '') +
+      (more ? `<h4>Boosts</h4><div>${more.attacks ? `<span class="chip all">${badge(BY.bolt, 11)}Every attack</span>` : ''}${list(more.keys).map(k => chip(k)).join('')}</div>` +
+        `<div class="note"><i class="plus">+</i>${esc(more.text)}</div>` : '') + `</div>`;
+  };
+  return `<div class="ptree" style="--c:${it.color}"><div class="pt-top">${badge(it, 18)}<b>${esc(it.name)}</b><small>owned, any level</small></div>` +
+    `<div class="pt-fork" aria-hidden="true"><i class="st"></i><i class="bar" style="left:${x(0)}%;right:${x(0)}%"></i>` +
+      ps.map((p, i) => `<i class="dr" style="left:${x(i)}%"></i>`).join('') + `</div>` +
+    `<div class="pt-cards" style="grid-template-columns:repeat(${n},minmax(0,1fr))" aria-label="${esc(it.name)} splits into ${esc(ps.map(p => p.name).join(' or '))}">${ps.map(card).join('')}</div></div>`;
 }
 function elementsBlock() {
   const el = E.list, T = E.targets, TN = { attack: 'Attacks' };
@@ -785,37 +866,69 @@ function elementsBlock() {
     el.map(e => `<tr class="elrow" style="--c:${e.color}"><td><b style="color:${e.color}">${esc(e.name)}</b><div class="foot">${esc(e.modifier)}</div></td>` +
       T.map(t => `<td>${esc(e.on[t])}</td>`).join('') + `</tr>`).join('') + `</tbody></table>`;
 }
-const forks = D.items.filter(i => (i.excludes || []).length && i.excludes[0] > i.key).map(i => fork(i.requires[0], i.key, i.excludes[0]));
+const forks = D.items.filter(i => (i.paths || []).length).map(i => `<div class="fork"><h3>${esc(i.name)}</h3>${pathTree(i, false)}</div>`), PL = D.pathLevels;
 document.getElementById('v-elements').innerHTML =
-  (forks.length ? `<div class="grp"><h2>Split paths</h2><span>each path is an upgrade of its own; taking one hides the other for the rest of the run</span></div><div class="forks" style="margin-top:10px">${forks.join('')}</div>` : '') +
+  (forks.length ? `<div class="grp"><h2>Split paths</h2><span>a path menu takes turns with the element menu: pick an owned ability, then one of its paths; it keeps the path for the rest of the run</span></div>` +
+    `<p class="foot">First at tower level ${PL.first}, then every ${PL.every} levels. Back returns to the abilities; with no ability left that has a path, the menu shows \"Choose a path\" with a red X for a moment and the run goes on.</p>` +
+    `<div class="forks" style="margin-top:10px">${forks.join('')}</div>` : '') +
   elementsBlock();
 
 // ---------------------------------------------------------------- play (the rules the addon runs, built from survivor/)
+// the live map: every ability, and under an ability with paths its path bubbles joined to it by a fork
 const liveSvg = document.getElementById('lg');
-liveSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-liveSvg.innerHTML = svg.innerHTML.replace(/ id="(pts|edges)"/g, ' class="$1"').replace(/ tabindex="0" role="button"/g, '');
-const liveNodes = {}, liveEdges = [...liveSvg.querySelectorAll('.edge')], livePts = liveSvg.querySelector('.pts'), pinged = {};
-liveSvg.querySelectorAll('.node').forEach(n => {
-  liveNodes[n.dataset.k] = n;
-  n.querySelector('.sw').insertAdjacentHTML('beforeend', `<text class="lv" y="${R + 31}"></text>`);
+const LL = layout(true), LP = LL.pos;
+const forkD = (a, b) => `M${a.x},${a.y + R} C${a.x},${a.y + R + 26} ${b.x},${b.y - PR - 26} ${b.x},${b.y - PR}`;
+const ledges = edges.map(e => ({ ...e }));
+D.paths.forEach(p => {
+  ledges.push({ from: p.of, to: p.key, kind: 'fork', path: p.key });
+  const base = new Set(boostedBy(p.of));
+  list(p.adds).filter(l => !base.has(l.key)).forEach(l => ledges.push({ from: l.key, to: p.key, kind: 'req', path: p.key }));
+  list(p.boosts && p.boosts.keys).forEach(k => ledges.push({ from: p.key, to: k, kind: 'req', path: p.key }));
 });
-function liveState(items, elements) {
+// a path's dropped upgrades no longer act on its ability once the path is taken
+const droppedBy = {}; D.paths.forEach(p => list(p.drops).forEach(d => { droppedBy[d.key + '>' + p.of + '>' + p.key] = true; }));
+const lpaths = ledges.map(e => e.kind === 'fork' ? forkD(LP[e.from], LP[e.to]) : pathOf(e, LP));
+const colorOf = k => (BY[k] || BY[PATHS[k].of]).color;
+const liveNode = (k, it, r, name, x, y) => `<g class="node${it === BY[k] ? '' : ' pnode'}" aria-label="${esc(name)}" data-k="${k}" transform="translate(${x},${y})"` +
+  ` style="--c:${it.color}"><g class="in"><g class="lift"><g class="sw"><circle class="halo" r="${r + 2}"/>${glyph(it, r)}` +
+  `<text y="${r + 17}">${esc(name)}</text><text class="lv" y="${r + 31}"></text></g></g></g></g>`;
+liveSvg.setAttribute('viewBox', `0 0 ${W} ${LL.H}`);
+liveSvg.innerHTML = frame(LL.boxes) +
+  `<g class="edges">${ledges.map((e, i) => `<path class="edge ${e.kind}" d="${lpaths[i]}" stroke="${e.kind === 'syn' ? '' : colorOf(e.from)}"/>`).join('')}</g><g class="pts"></g>` +
+  D.items.map(it => liveNode(it.key, it, R, it.name, LP[it.key].x, LP[it.key].y)).join('') +
+  D.paths.map(p => liveNode(p.key, BY[p.of], PR, `${BY[p.of].name} - ${p.name}`, LP[p.key].x, LP[p.key].y)).join('');
+const liveNodes = {}, liveEdges = [...liveSvg.querySelectorAll('.edge')], livePts = liveSvg.querySelector('.pts'), pinged = {};
+liveSvg.querySelectorAll('.node').forEach(n => { liveNodes[n.dataset.k] = n; });
+let liveTaken = {};
+function liveState(items, elements, taken) {
+  liveTaken = taken || {};
+  // a path bubble counts as owned once its path is taken
+  const has = k => PATHS[k] ? liveTaken[PATHS[k].of] === k && !!items[PATHS[k].of] : !!items[k];
   Object.entries(liveNodes).forEach(([k, n]) => {
-    n.classList.toggle('on', !!items[k]);
-    n.querySelector('text.lv').textContent = items[k] ? `level ${items[k]}` : '';
-    const el = D.elements.list.find(e => e.key === elements[k]), ring = n.querySelector('circle.ring');
+    const path = PATHS[k];
+    n.classList.toggle('on', has(k) || (!!path && !!items[path.of] && !liveTaken[path.of]));
+    n.classList.toggle('open', !!path && !has(k));
+    n.querySelector('text.lv').textContent = !path && items[k] ? `level ${items[k]}` : '';
+    const el = !path && D.elements.list.find(e => e.key === elements[k]), ring = n.querySelector('circle.ring');
     ring.style.stroke = el ? el.color : '';
     ring.style.strokeWidth = el ? '5' : '';
   });
   const lit = [];
-  edges.forEach((e, i) => { const on = !!(items[e.from] && items[e.to]); liveEdges[i]?.classList.toggle('on', on); if (on) lit.push(i); });
+  ledges.forEach((e, i) => {
+    let on;
+    if (e.kind === 'fork') on = !!items[e.from] && (!liveTaken[e.from] || liveTaken[e.from] === e.to);
+    else on = has(e.from) && has(e.to) && !droppedBy[e.from + '>' + e.to + '>' + liveTaken[e.to]];
+    liveEdges[i]?.classList.toggle('on', on);
+    if (on && e.kind !== 'fork') lit.push(i);
+  });
   livePts.innerHTML = still ? '' : lit.slice(0, 60).map((i, n) => {
-    const c = edges[i].kind === 'syn' ? '#6fd3ff' : BY[edges[i].from].color;
-    return `<circle r="3.4" fill="${c}"><animateMotion dur="1.7s" begin="${(n % 6) * 0.28}s" repeatCount="indefinite" path="${paths[i]}"/></circle>`;
+    const c = ledges[i].kind === 'syn' ? '#6fd3ff' : colorOf(ledges[i].from);
+    return `<circle r="3.4" fill="${c}"><animateMotion dur="1.7s" begin="${(n % 6) * 0.28}s" repeatCount="indefinite" path="${lpaths[i]}"/></circle>`;
   }).join('');
 }
 function liveEvent(e) {
-  const k = e.weapon || (BY[e.kind] && e.kind);
+  const base = e.weapon || (BY[e.kind] && e.kind);
+  const k = base && liveTaken[base] ? liveTaken[base] : base;
   const n = k && liveNodes[k];
   if (!n || still || performance.now() - (pinged[k] || 0) < 300) return;
   pinged[k] = performance.now();
@@ -873,14 +986,18 @@ function pictureCards() {
   menu.querySelectorAll('.pcard').forEach(card => {
     const c = choices[Number(card.dataset.i) - 1];
     if (!c) return;
-    const it = BY[c.key] || HEAL, max = BY[c.key] ? BY[c.key].maximum : 0;
+    // a path card carries the path key; its picture is the ability it changes, its name "Ability - Path"
+    const path = c.pick === 'path' ? PATHS[c.key] : PATHS[(game.run().paths || {})[c.key]];
+    const base = c.pick === 'path' && path ? path.of : c.key;
+    const it = BY[base] || HEAL, max = BY[base] ? BY[base].maximum : 0;
+    const name = BY[base] ? (path ? `${BY[base].name} - ${path.name}` : BY[base].name) : 'Heal';
     card.insertAdjacentHTML('beforeend', '<span class="tip"></span>');
     const tip = card.querySelector(':scope > .tip');
     card.querySelectorAll(':scope > b, :scope > small').forEach(t => tip.appendChild(t));
     card.querySelectorAll(':scope > .k, :scope > .g').forEach(t => t.remove());
     card.setAttribute('aria-label', tip.textContent);
     const ring = c.pick === 'target' && D.elements.list.find(e => e.key === c.element);
-    card.insertAdjacentHTML('afterbegin', `<span class="nm">${esc(BY[c.key] ? BY[c.key].name : 'Heal')}</span><span class="pic">${badge(it, 22)}</span>` +
+    card.insertAdjacentHTML('afterbegin', `<span class="nm">${esc(name)}</span><span class="pic">${badge(it, 22)}</span>` +
       (max ? `<span class="pips">${Array.from({ length: max }, (_, i) => `<i${i < c.level ? ' class="on"' : ''}></i>`).join('')}</span>` : ''));
     if (ring) { const r = card.querySelector('.pic .ring'); r.style.stroke = ring.color; r.style.strokeWidth = '5'; }
   });

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- Survivor: split paths get their own menu at levels 9, 17, 25, ... (taking turns with the element menu): pick an
+  owned ability, then one of its two paths; the ability is then shown as "Ability - Path". Heartwood, colossus,
+  phoenix and eternal are now paths of vitality and undying instead of upgrade cards. No ability left: a red X, skipped.
+
 ## 1.17.0 (2026-12-20, protocol 2.5, schema 4, LibGuildSync MINOR 12)
 - Survivor: the element pick shows round element orbs instead of cards. They spiral out of the tower into a row,
   swing and glow when they land, lift on hover and show their name only on hover (the tooltip keeps the full text).

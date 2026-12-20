@@ -20,6 +20,7 @@ export interface Enemy {
     rooted?: boolean;
     chill?: number;
     zapAt?: number;
+    groundAt?: number;
 }
 
 export interface Projectile {
@@ -38,6 +39,19 @@ export interface Projectile {
     slow?: number;
     homing?: number;
     boomerang?: number;
+    snake?: { angle: number; travelled: number; segment: number; trail: number };   // a flamesnake: wavy path, no explosion
+}
+
+// Burning ground (fireball paths): hurts monsters inside at most every GROUND_TICK; never spawns anything.
+export interface Zone {
+    weapon: string;
+    kind: string;   // "napalm" or "trail"
+    x: number;
+    y: number;
+    radius: number;
+    damage: number;
+    life: number;
+    maxLife: number;
 }
 
 export interface SurvivorEvent {
@@ -50,12 +64,13 @@ export interface SurvivorEvent {
     y?: number;
     radius?: number;
     enemy?: string;
+    path?: string;
 }
 
 export interface Choice {
     key: string;
     level: number;
-    pick?: "element" | "target";
+    pick?: "element" | "target" | "pathAbility" | "path";
     element?: string;
 }
 
@@ -77,6 +92,7 @@ export interface Run {
     spirals: { [key: string]: number | undefined };
     enemies: Enemy[];
     projectiles: Projectile[];
+    zones: Zone[];
     spawnTimer: number;
     nextID: number;
     backlog: number;
@@ -96,6 +112,9 @@ export interface Run {
     elementDue: number;
     elementBank: number;
     elementPrompt?: { offer: string[]; element?: string };
+    paths: { [key: string]: string | undefined };
+    pathDue: number;
+    pathPrompt?: { abilities: string[]; ability?: string };
     undyingReady?: number;
     reachedPercent?: number;
     minutesReached?: number;
@@ -122,7 +141,13 @@ export interface Item {
     icon: string;
     color: number[];
     requires?: string[];
-    excludes?: string[];
+    paths?: string[];
+}
+
+// a split path of an ability: once taken (path menu), the ability plays differently for the rest of the run
+export interface Path {
+    key: string;
+    of: string;
 }
 
 export interface WeaponStats {
@@ -227,17 +252,40 @@ export interface SurvivorModule {
     UNDYING_HEALTH: number[];
     VITALITY_HP: number;
     VITALITY_GROWTH: number;
-    HEARTWOOD_SHARE: number;
+    HEARTWOOD_HP: number;
+    HEARTWOOD_GROWTH: number;
     BRAMBLE_STEP: number;
     BRAMBLE_ROOT: number;
     PHOENIX_RADIUS: number;
     PHOENIX_PUSH: number;
+    COLOSSUS_HEALTH: number;
+    COLOSSUS_DAMAGE: number;
+    PHOENIX_SHARE: number;
     ETERNAL_SECONDS: number[];
+    ETERNAL_HEALTH: number;
+    NAPALM_SPLASH: number;
+    NAPALM_SECONDS: number;
+    NAPALM_SHARE: number;
+    NAPALM_PATCHES: number;
+    FLAMESNAKE_SHARE: number;
+    FLAMESNAKE_COOLDOWN: number;
+    FLAMESNAKE_SPEED: number;
+    FLAMESNAKE_SWAY: number;
+    FLAMESNAKE_WAVE: number;
+    FLAMESNAKE_WIDTH: number;
+    FLAMESNAKE_SEGMENT: number;
+    FLAMESNAKE_SEGMENTS: number;
+    FLAMESNAKE_SECONDS: number;
+    FLAMESNAKE_TRAIL_SHARE: number;
+    GROUND_TICK: number;
+    PATHS: Path[];
+    PATH_BY_KEY: { [key: string]: Path };
     NOVA_SLOW_SECONDS: number;
     NOVA_SLOW_FACTOR: number;
     CLEAVE_KNOCKBACK: number;
-    ELEMENT_FIRST: number;
-    ELEMENT_EVERY: number;
+    PROMPT_FIRST: number;
+    PROMPT_EVERY: number;
+    PROMPT_ORDER: string[];
     ELEMENT_OFFER: number;
     ELEMENT_BANK: number;
     ELEMENT_PASSIVES: string[];
@@ -253,6 +301,7 @@ export interface SurvivorModule {
     QUAKE_RADIUS: number;
     QUAKE_PUSH: number;
     CHILL_FACTOR: number;
+    SLOW_FLOOR: number;
     ARCANE_HOMING: number;
     ARCANE_REACH: number;
     FRENZY_FROM: number;
@@ -268,7 +317,10 @@ export interface SurvivorModule {
     DefenseStats: (this: void, run: Run) => DefenseStats;
     WeaponStats: (this: void, run: Run, key: string) => WeaponStats | undefined;
     ElementTargetType: (this: void, key: string) => string;
-    ElementDue: (this: void, level: number) => boolean;
+    PromptKind: (this: void, level: number) => string | undefined;
+    PathLevel: (this: void, run: Run, path: string) => number;
+    PathAbilities: (this: void, run: Run) => string[];
+    PathBack: (this: void, run: Run) => boolean;
     NewRun: (this: void, name: string, stake: number, randomFunction: (this: void) => number) => Run;
     Frenzy: (this: void, time: number) => number;
     Difficulty: (this: void, time: number) => LuaMultiReturn<[number, number]>;

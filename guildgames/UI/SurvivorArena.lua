@@ -34,7 +34,11 @@ local SWORD_TEXTURE = "Interface\\Icons\\INV_Sword_04"
 local CARD_WIDTH, CARD_HEIGHT, CARD_GAP, CARD_TITLE_HEIGHT = 54, 66, 3, 14
 -- the element menu's second step: one tile per free ability (at most 5 attacks + 3 offensive passives), Back below
 local TILE_SIZE, TILE_GAP, TILE_ROW, BACK_SIZE = 30, 8, 5, 18
-local TILE_COUNT = addon.Survivor.MAXIMUM.active + #addon.Survivor.ELEMENT_PASSIVES
+-- tiles of the element menu (free abilities) and of the path menu (owned skills: attacks and passives)
+local TILE_COUNT = math.max(addon.Survivor.MAXIMUM.active + #addon.Survivor.ELEMENT_PASSIVES,
+    addon.Survivor.MAXIMUM.active + addon.Survivor.MAXIMUM.passive)
+local PATH_COLOR = { 1, 0.82, 0.3 }   -- the path menu's rims and its cue; a skipped path menu shows a red X
+local SKIP_COLOR, SKIP_SECONDS, SKIP_FROM, SKIP_TO = { 1, 0.35, 0.29 }, 0.9, 12, 34
 -- the element menu's first step: round element orbs that spiral out of the tower into one row, swing and glow when they
 -- land, lift on hover and only then show their name
 local ORB_SIZE, ORB_GAP, ORB_TOP, ORB_LABEL_HEIGHT = 40, 26, 84, 12
@@ -110,16 +114,43 @@ local ITEM_TEXT = {
     bulwark = { name = Text["Bulwark"], description = Text["Barrier +5, refills sooner and faster."] },
     retribution = { name = Text["Retribution"], description = Text["A breaking barrier explodes for its strength."] },
     overgrowth = { name = Text["Overgrowth"], description = Text["Healing at full health becomes a shield of up to 10% of maximum health."] },
-    heartwood = { name = Text["Heartwood"], description = Text["+12% maximum health. Rules out Colossus."] },
-    colossus = { name = Text["Colossus"], description = Text["+6% damage for every 100 maximum health. Rules out Heartwood."] },
-    phoenix = { name = Text["Phoenix"], description = Text["Rising bursts for 50% of maximum health around the tower and pushes monsters back. Rules out Eternal."] },
-    eternal = { name = Text["Eternal"], description = Text["Undying is ready again 150 s after rising, 30 s sooner per level. Rules out Phoenix."] },
     revenge = { name = Text["Revenge"], description = Text["Every 30 damage taken strikes back around the tower."] },
     laststand = { name = Text["Last stand"], description = Text["Below 40% health: 10% less damage, heal 50% more."] },
     frostaura = { name = Text["Frost aura"], description = Text["Monsters near the tower move 8% slower."] },
     undying = { name = Text["Undying"], description = Text["Once per run the tower rises again with 20% health, 2 s without damage and a full overgrowth shield."] },
     heal = { name = Text["Heal"], description = Text["Heals the tower by 25."] },
 }
+-- the split paths: the path's own name (shown as "<ability> - <path>") and what the ability does once it took the path
+---@type table<string, { name: string, description: string }>
+local PATH_TEXT = {
+    heartwood = { name = Text["Heartwood"], description = Text["Vitality gives no fixed health, but 1.5 for every tower level reached instead of 25 plus 1: it pays off in long runs."] },
+    colossus = { name = Text["Colossus"], description = Text["Vitality gives half its health; +10% damage for every 100 maximum health."] },
+    phoenix = { name = Text["Phoenix"], description = Text["Rising bursts for 40% of maximum health per level and pushes monsters back, but gives no seconds without damage."] },
+    napalm = { name = Text["Napalm"], description = Text["The explosion is 40% smaller, but leaves burning ground as big for 3 s: 30% of the hit every 0.5 s to monsters inside, at most 3 patches."] },
+    flamesnake = { name = Text["Flamesnake"], description = Text["No explosion: a wavy flame runs to the arena edge, hits every monster it touches once for 70% and leaves a trail that burns 1 s for 20% every 0.5 s; 20% slower."] },
+    eternal = { name = Text["Eternal"], description = Text["Undying is ready again 180 s after rising, 30 s sooner per level, but rises with half the health."] },
+}
+SurvivorArena.PATH_TEXT = PATH_TEXT
+
+-- The shown name of an ability: "<ability> - <path>" once it took a path, else its own name.
+---@param run SurvivorRun|nil
+---@param key string
+---@return string
+local function abilityName(run, key)
+    local path = run and run.paths and run.paths[key]
+    if path and PATH_TEXT[path] then return ITEM_TEXT[key].name .. " - " .. PATH_TEXT[path].name end
+    return ITEM_TEXT[key].name
+end
+SurvivorArena.AbilityName = abilityName
+
+-- What an ability does: the path's text once it took one, else its own.
+---@param run SurvivorRun|nil
+---@param key string
+---@return string
+local function abilityDescription(run, key)
+    local path = run and run.paths and run.paths[key]
+    return path and PATH_TEXT[path] and PATH_TEXT[path].description or ITEM_TEXT[key].description
+end
 -- the elements: name, what it does in general (the element card) and per target type (the ability tiles)
 ---@type table<string, { name: string, description: string, attack: string, thorns: string, deflect: string, revenge: string }>
 local ELEMENT_TEXT = {
@@ -395,6 +426,28 @@ local function zap(points, color)
     end
 end
 
+-- The skipped path menu: a red X that grows over the tower and fades (SKIP_SECONDS); a client without Line regions gets
+-- a red ring instead.
+local function skipCross()
+    local lines = widgets.skipLines
+    if not lines then
+        addon.Animate.Ring("survivorPathSkip", widgets.effects, widgets.towerAnchor, 20, SKIP_TO * 4, SKIP_COLOR, SKIP_SECONDS)
+        return
+    end
+    local color = SKIP_COLOR
+    local function step(elapsed)
+        local progress = math.min(1, elapsed / SKIP_SECONDS)
+        local arm = SKIP_FROM + (SKIP_TO - SKIP_FROM) * (1 - (1 - progress) ^ 3)
+        local alpha = progress < 0.35 and 1 or 1 - (progress - 0.35) / 0.65
+        lines[1]:SetStartPoint("CENTER", widgets.towerAnchor, -arm, -arm); lines[1]:SetEndPoint("CENTER", widgets.towerAnchor, arm, arm)
+        lines[2]:SetStartPoint("CENTER", widgets.towerAnchor, -arm, arm); lines[2]:SetEndPoint("CENTER", widgets.towerAnchor, arm, -arm)
+        for _, line in ipairs(lines) do line:SetColorTexture(color[1], color[2], color[3], alpha); line:Show() end
+    end
+    step(0)
+    addon.Animate.Tween("survivorPathSkip", SKIP_SECONDS, step, function() for _, line in ipairs(lines) do line:Hide() end end)
+    addon.Api.PlaySoundNamed({ "IG_MAINMENU_OPTION_CHECKBOX_OFF" })
+end
+
 ---@param elapsedSeconds number
 local function updateWeaponEffects(elapsedSeconds)
     for _, entry in ipairs(widgets.blasts) do
@@ -521,6 +574,13 @@ local function handleEvent(event)
         Animate.Burst("survivorElement", widgets.effects, widgets.towerAnchor, 0, 0, { count = 20, speed = 160, gravity = 120, size = 12,
             color = element.color })
         addon.Api.PlaySoundNamed({ "UI_EPICLOOT_TOAST", "LEVELUP" })
+    elseif event.kind == "path" then   -- an ability took a path: a golden ring and sparks
+        Animate.Ring("survivorPath", widgets.effects, widgets.towerAnchor, 20, 200, PATH_COLOR, 0.6)
+        Animate.Burst("survivorPath", widgets.effects, widgets.towerAnchor, 0, 0, { count = 20, speed = 160, gravity = 120, size = 12,
+            color = PATH_COLOR })
+        addon.Api.PlaySoundNamed({ "UI_EPICLOOT_TOAST", "LEVELUP" })
+    elseif event.kind == "pathSkip" then   -- a path menu with no ability left to take a path: a red X over the tower
+        skipCross()
     elseif event.kind == "kill" then
         local kind = addon.Survivor.ENEMY_BY_KEY[event.enemy]
         puff(event.x, event.y, kind and kind.color or { 1, 0.8, 0.3 })
@@ -632,6 +692,22 @@ function SurvivorArena.ElementLayout(count)
     return layout
 end
 
+-- The path menu's second step in arena rectangles (as CardLayout): the title, one card per path centred in a row and the
+-- Back button under them; the block keeps above the HUD's ability rows.
+---@param count integer path cards shown, 1..Survivor.OFFER_SIZE
+---@return { title: table, cards: table[], face: table, back: table }
+function SurvivorArena.PathLayout(count)
+    local layout = SurvivorArena.CardLayout(count)
+    local height = CARD_HEIGHT + TILE_GAP + BACK_SIZE
+    local shift = math.min(0, HUD_ROWS_TOP - height - layout.cards[1].top)
+    layout.title.top, layout.title.bottom = layout.title.top + shift, layout.title.bottom + shift
+    for _, card in ipairs(layout.cards) do card.top, card.bottom = card.top + shift, card.bottom + shift end
+    local backTop = layout.cards[1].bottom + TILE_GAP
+    local backLeft = math.floor((ARENA_WIDTH - BACK_SIZE) / 2)
+    layout.back = { name = "back", left = backLeft, right = backLeft + BACK_SIZE, top = backTop, bottom = backTop + BACK_SIZE }
+    return layout
+end
+
 -- The element menu's first step in arena rectangles (as CardLayout): one round orb per element centred in a row and
 -- the name line under each (shown on hover). The title is CardLayout's.
 ---@param count integer orbs shown, 1..ELEMENT_OFFER
@@ -715,9 +791,25 @@ function SurvivorArena.CardTooltip(run, choice)
         return { { text = texts.name, color = { 1, 1, 1 } }, { text = Text["Element"], color = element.color },
             { text = texts.description, color = { 0.85, 0.85, 0.85 }, wrap = true } }
     end
+    if choice.pick == "pathAbility" or choice.pick == "path" then
+        local path = choice.pick == "path" and Survivor.PATH_BY_KEY[choice.key] or nil
+        local key = path and path.of or choice.key
+        local item = Survivor.ITEM_BY_KEY[key]
+        local style = GROUP_STYLE[item.kind]
+        local lines = { { text = path and (ITEM_TEXT[key].name .. " - " .. PATH_TEXT[choice.key].name) or ITEM_TEXT[key].name,
+            color = { 1, 1, 1 } },
+            { text = style.name .. "  " .. Format(Text["Lv {n}"], { n = choice.level }), color = style.color } }
+        if path then
+            lines[3] = { text = PATH_TEXT[choice.key].description, color = { 0.85, 0.85, 0.85 }, wrap = true }
+        else   -- an ability of the path menu: the paths it may take
+            for _, pathKey in ipairs(item.paths or {}) do
+                lines[#lines + 1] = { text = PATH_TEXT[pathKey].name, color = PATH_COLOR }
+            end
+        end
+        return lines
+    end
     local item = Survivor.ITEM_BY_KEY[choice.key] or Survivor.HEAL
-    local texts = ITEM_TEXT[choice.key]
-    local lines = { { text = texts.name, color = { 1, 1, 1 } } }
+    local lines = { { text = choice.key == Survivor.HEAL.key and ITEM_TEXT.heal.name or abilityName(run, choice.key), color = { 1, 1, 1 } } }
     local style = GROUP_STYLE[item.kind]
     if style then
         local isNew = (run.items[choice.key] or 0) == 0
@@ -725,16 +817,19 @@ function SurvivorArena.CardTooltip(run, choice)
             or Format(Text["Lv {n}"], { n = choice.level })
         lines[#lines + 1] = { text = style.name .. "  " .. status, color = style.color }
     end
-    lines[#lines + 1] = { text = texts.description, color = { 0.85, 0.85, 0.85 }, wrap = true }
+    lines[#lines + 1] = { text = choice.key == Survivor.HEAL.key and ITEM_TEXT.heal.description or abilityDescription(run, choice.key),
+        color = { 0.85, 0.85, 0.85 }, wrap = true }
     return lines
 end
 
--- The element menu's second step: a tile per free ability (its icon framed in the element colour) and Back.
+-- The element menu's second step: a tile per free ability (its icon framed in the element colour) and Back. The path
+-- menu's first step uses the same tiles, framed in gold, without Back.
 ---@param run SurvivorRun
 local function showTiles(run)
     local Survivor = addon.Survivor
-    local elementKey = run.elementPrompt.element
-    local element = Survivor.ELEMENT_BY_KEY[elementKey]
+    local elementKey = run.elementPrompt and run.elementPrompt.element
+    local element = elementKey and Survivor.ELEMENT_BY_KEY[elementKey]
+    local rim = element and element.color or PATH_COLOR
     for _, card in ipairs(widgets.cards) do card:Hide() end
     hideOrbs()
     local layout = SurvivorArena.ElementLayout(math.min(#run.choices, TILE_COUNT))
@@ -744,9 +839,9 @@ local function showTiles(run)
         if choice and rect then
             local item = Survivor.ITEM_BY_KEY[choice.key]
             addon.UIHelpers.SetTextureOr(tile.icon, item.icon, item.color)
-            tile.edge:SetColorTexture(element.color[1], element.color[2], element.color[3], 0.95)
+            tile.edge:SetColorTexture(rim[1], rim[2], rim[3], 0.95)
             tile.key = choice.key
-            tile.tooltipLines = SurvivorArena.ElementTileTooltip(choice.key, elementKey)
+            tile.tooltipLines = element and SurvivorArena.ElementTileTooltip(choice.key, elementKey) or SurvivorArena.CardTooltip(run, choice)
             tile:ClearAllPoints()
             tile:SetPoint("TOPLEFT", widgets.arena, "TOPLEFT", rect.left, -rect.top)
             tile:Show()
@@ -758,8 +853,9 @@ local function showTiles(run)
     local back = widgets.backButton
     back:ClearAllPoints()
     back:SetPoint("TOPLEFT", widgets.arena, "TOPLEFT", layout.back.left, -layout.back.top)
-    back:Show()
-    widgets.cardTitle:SetText(Format(Text["Pick an ability for {element}"], { element = ELEMENT_TEXT[elementKey].name }))
+    back:SetShown(element ~= nil)
+    widgets.cardTitle:SetText(element and Format(Text["Pick an ability for {element}"], { element = ELEMENT_TEXT[elementKey].name })
+        or Text["Choose a path"])
     widgets.cardTitle:Show()
     addon.Animate.FadeIn(widgets.cardTitle, 0.2)
 end
@@ -836,19 +932,25 @@ local function showCards(run)
     local prompt = run.elementPrompt
     if prompt and prompt.element then showTiles(run) return end
     if prompt and run.choices[1] and run.choices[1].pick == "element" then showOrbs(run) return end
+    local pathPrompt = run.pathPrompt
+    if pathPrompt and not pathPrompt.ability then showTiles(run) return end
     hideOrbs()
     for _, tile in ipairs(widgets.tiles) do tile:Hide() end
     widgets.backButton:Hide()
     local choices = run.choices
-    local layout = SurvivorArena.CardLayout(#choices)
+    local layout = pathPrompt and SurvivorArena.PathLayout(#choices) or SurvivorArena.CardLayout(#choices)
     for index, card in ipairs(widgets.cards) do
         local choice = choices[index]
         if choice then
             local Survivor = addon.Survivor
             -- an element card: the element's icon and name, its colour on the rim and in the corner
             local element = choice.pick == "element" and Survivor.ELEMENT_BY_KEY[choice.key] or nil
-            local item = element or Survivor.ITEM_BY_KEY[choice.key] or Survivor.HEAL
-            local name = element and ELEMENT_TEXT[choice.key].name or ITEM_TEXT[choice.key].name
+            -- a path card shows its ability's icon; a card names the path (the card is too narrow for "<ability> - <path>",
+            -- the hover text carries the whole name)
+            local pathKey = choice.pick == "path" and choice.key or run.paths and run.paths[choice.key]
+            local base = choice.pick == "path" and Survivor.PATH_BY_KEY[choice.key].of or choice.key
+            local item = element or Survivor.ITEM_BY_KEY[base] or Survivor.HEAL
+            local name = element and ELEMENT_TEXT[choice.key].name or pathKey and PATH_TEXT[pathKey].name or ITEM_TEXT[base].name
             addon.UIHelpers.SetTextureOr(card.icon, item.icon, item.color)
             -- a long name shrinks to fit the card before it is cut with "..."
             local fitText = addon.UI.Widgets.FitText
@@ -857,7 +959,7 @@ local function showCards(run)
             local style = not element and GROUP_STYLE[item.kind] or nil
             card.groupName = style and style.name or false
             card.groupFrame:SetShown(style ~= nil or element ~= nil); card.groupIcon:SetShown(style ~= nil)
-            local rim = element and element.color or { 0.85, 0.66, 0.2 }
+            local rim = element and element.color or choice.pick == "path" and PATH_COLOR or { 0.85, 0.66, 0.2 }
             card.edge:SetColorTexture(rim[1], rim[2], rim[3], 0.9)
             if element then card.groupFrame:SetColorTexture(rim[1], rim[2], rim[3], 0.95) end
             if style then
@@ -875,8 +977,15 @@ local function showCards(run)
             card:Hide()
         end
     end
-    -- the first pick of a run (the tower owns nothing yet) has its own title, the element menu too
-    widgets.cardTitle:SetText(prompt and Text["Pick an element"]
+    if pathPrompt then
+        local back = widgets.backButton
+        back:ClearAllPoints()
+        back:SetPoint("TOPLEFT", widgets.arena, "TOPLEFT", layout.back.left, -layout.back.top)
+        back:Show()
+    end
+    -- the first pick of a run (the tower owns nothing yet) has its own title, the element and path menus too
+    widgets.cardTitle:SetText(pathPrompt and Format(Text["{ability}: choose its path"], { ability = ITEM_TEXT[pathPrompt.ability].name })
+        or prompt and Text["Pick an element"]
         or next(run.items) == nil and Text["Pick your first item"] or Text["Level up! Pick an item"])
     widgets.cardTitle:Show()
     addon.Animate.FadeIn(widgets.cardTitle, 0.2)
@@ -1009,10 +1118,10 @@ function SurvivorArena.Choose(index)
     drawHud(run)
 end
 
--- Back from the abilities of the element menu to its element cards.
-function SurvivorArena.ElementBack()
+-- Back from the abilities of the element menu to its element cards, or from the paths of the path menu to its abilities.
+function SurvivorArena.Back()
     local run = SurvivorArena.state.run
-    if not run or not addon.Survivor.ElementBack(run) then return end
+    if not run or not (addon.Survivor.ElementBack(run) or addon.Survivor.PathBack(run)) then return end
     addon.Api.PlaySoundNamed({ "IG_MAINMENU_OPTION_CHECKBOX_OFF" })
     showCards(run)
 end
@@ -1185,7 +1294,7 @@ local function buildHud(arena)
             slot:EnableMouse(true)
             slot:SetScript("OnEnter", function(self)
                 if not self.key then return end
-                self.tooltipLines = { { text = ITEM_TEXT[self.key].name, color = { 1, 1, 1 } },
+                self.tooltipLines = { { text = abilityName(SurvivorArena.state.run, self.key), color = { 1, 1, 1 } },
                     { text = Format(Text["Lv {n}"], { n = self.level or 1 }), color = { 0.85, 0.85, 0.85 } } }
                 if self.element then
                     self.tooltipLines[3] = { text = ELEMENT_TEXT[self.element].name .. ": "
@@ -1337,6 +1446,15 @@ function SurvivorArena.Build(panel)
             widgets.zaps[index] = { line = line, age = 1 }
         end
     end)
+    -- the red X of a skipped path menu
+    local skipLines = {}
+    if pcall(function()
+        for index = 1, 2 do
+            local line = actors:CreateLine(nil, "OVERLAY")
+            line:SetThickness(5); line:Hide()
+            skipLines[index] = line
+        end
+    end) then widgets.skipLines = skipLines end
     for index = 1, PUFF_COUNT do
         local texture = actors:CreateTexture(nil, "OVERLAY")
         texture:SetTexture(addon.Animate.SPARKLE_TEXTURE); pcall(texture.SetBlendMode, texture, "ADD"); texture:Hide()
@@ -1374,7 +1492,7 @@ function SurvivorArena.Build(panel)
     for index = 1, addon.Survivor.OFFER_SIZE do widgets.cards[index] = buildCard(cardLayer, index) end
     widgets.tiles = {}
     for index = 1, TILE_COUNT do widgets.tiles[index] = buildTile(cardLayer, index) end
-    widgets.backButton = Widgets.CreateIconButton(cardLayer, "back", BACK_SIZE, Text["Back"], function() SurvivorArena.ElementBack() end)
+    widgets.backButton = Widgets.CreateIconButton(cardLayer, "back", BACK_SIZE, Text["Back"], function() SurvivorArena.Back() end)
     widgets.backButton:Hide()
     widgets.orbLayer = CreateFrame("Frame", nil, cardLayer)
     widgets.orbLayer:SetAllPoints(arena)
