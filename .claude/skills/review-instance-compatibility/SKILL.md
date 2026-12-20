@@ -34,9 +34,10 @@ not answer".
    `OnTooltipSetItem`/`TooltipDataProcessor`, chat `OnHyperlinkEnter`, `hooksecurefunc`) runs tainted by the addon
    ("execution tainted by 'ProfessionShare'") and gets secrets where a plain event handler would not (B021).
 3. **Addon messages refused.** `C_ChatInfo.SendAddonMessage` returns `AddOnMessageLockdown` in instances and combat.
-   LibGuildSync holds a refused chunk only for message types in the channel's `holdOnLockdown`
-   (`libguildsync/LibGuildSync/Channel.lua`); other types are dropped and logged. A periodic message (HELLO) is refused
-   again every interval. A refusal is expected there, not an ERROR (B022).
+   LibGuildSync (MINOR 12+) waits it out (`Channel.Waiting` in `libguildsync/LibGuildSync/Channel.lua`): nothing is
+   sent in combat in a dungeon or raid, a refused chunk waits and is tried again after 15 s, a newer HELLO replaces a
+   waiting one, and a message older than its type's `maximumWaitSeconds` is dropped. The queue is in memory only. A
+   refusal is expected there, not an ERROR (B022).
 4. **Protected actions and restricted reads in combat.** `InCombatLockdown()`: no `Show`/`SetPoint`/`SetAttribute` on
    secure or protected frames, no `CastSpell`-like calls. Retail restricts `CheckInteractDistance` on hostile units in
    combat. These can error or return nil (feature 031 RF3).
@@ -72,8 +73,9 @@ Each addon has one file for client calls (`Core/Game/Api.lua`), plus event handl
 4. **Check hooks and post-calls.** Every hook on Blizzard UI runs tainted (point 2 above). It needs the guards **and**
    a `pcall`/`Log.Protected` around it so one bad line doesn't break the Blizzard frame. Check it doesn't write to
    Blizzard frames (taint spreads).
-5. **Check sends.** For every addon message type, decide what should happen under lockdown: hold it
-   (`holdOnLockdown`), drop it silently, or re-send it later. A refusal must not be logged at ERROR and must not show a
+5. **Check sends.** For every addon message type, decide whether it is still worth sending after a long fight: if not,
+   give it a `maximumWaitSeconds` limit in the addon's channel options (ProfessionShare DROP/DROPA 900, GuildGames
+   DUEL 300). Don't send addon messages around the library's queue. A refusal must not be logged at ERROR and must not show a
    message to the player. Periodic sends shouldn't pile up in the queue during a long instance.
 6. **Check combat.** Frame changes on secure/protected frames wait for `PLAYER_REGEN_ENABLED`. Click handlers that call
    protected functions are refused in combat with a player-facing message, not an error.

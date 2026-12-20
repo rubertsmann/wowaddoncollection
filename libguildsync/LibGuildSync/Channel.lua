@@ -8,7 +8,7 @@
 -- The channel's functions are called with a dot (channel.Send(message, "GUILD")), and its state is plain fields
 -- (channel.queue, channel.roster, channel.sync, ...), so an addon can expose the channel as its own module.
 local lib = LibStub("LibGuildSync-1.0")
-local Channel = lib:Module("Channel", 11)
+local Channel = lib:Module("Channel", 12)
 if not Channel then return end
 
 ---@class QueuedChunk
@@ -16,6 +16,7 @@ if not Channel then return end
 ---@field target? string canonical whisper target (resolved to the client's form when sent)
 ---@field text string header + payload, one addon message
 ---@field queuedAt? integer server time the chunk was queued
+---@field login? boolean a HELLO chunk of a login HELLO (a newer HELLO that replaces it keeps the flag)
 ---@field traceEntry TraceEntry the message's trace entry (status updated as chunks leave)
 
 ---@class ReceiveBuffer
@@ -48,8 +49,9 @@ if not Channel then return end
 ---@field version? string addon version, for the log
 ---@field priorityTypes? table<string, boolean> small single-chunk messages that jump the queue
 ---@field replaceableTypes? table<string, boolean> record answers: a newer one to the same recipient replaces a waiting one
----@field holdOnLockdown? table<string, boolean> messages the client refuses with AddOnMessageLockdown (combat in an
---- instance) stay queued and are tried again, for at most LOCKDOWN_HOLD_SECONDS after they were queued
+---@field maximumWaitSeconds? table<string, integer> message types that are worthless when late: dropped once they waited
+--- longer than this (every other type: MAXIMUM_WAIT_SECONDS). Messages wait in a lockdown (Channel.Waiting).
+---@field holdOnLockdown? table<string, boolean> ignored: since MINOR 12 every message waits out a lockdown
 ---@field guild? GuildAccess|fun(): GuildAccess default lib.Guild
 ---@field newSync fun(channel: table): table builds the Sync engine when the channel starts
 ---@field onIncompatible? fun(kind: HintKind, sender: string) once per kind and session: tell the player
@@ -62,7 +64,11 @@ if not Channel then return end
 Channel.BUCKET_CAPACITY, Channel.REFILL_PER_SECOND = 5, 0.9   -- burst / refill per second (server allows 10 burst, 1/s)
 Channel.MAXIMUM_QUEUED_CHUNKS = 600
 Channel.THROTTLE_RESULT_CODE = 3   -- Enum.SendAddonMessageResult.AddonMessageThrottle
-Channel.LOCKDOWN_HOLD_SECONDS = 300
+-- the client refuses addon messages in a lockdown (combat in a dungeon or raid): the queue waits instead of sending.
+-- A refusal the instance check did not predict is tried again after LOCKDOWN_RETRY_SECONDS. A message that waited
+-- longer than MAXIMUM_WAIT_SECONDS (or its type's maximumWaitSeconds) is dropped: the next HELLO carries what it had.
+Channel.LOCKDOWN_RETRY_SECONDS = 15
+Channel.MAXIMUM_WAIT_SECONDS = 1800
 Channel.HELLO_INTERVAL_SECONDS = 30
 Channel.STALE_BUFFER_SECONDS = 60
 -- a member heard from this recently counts as online even if the (older) roster says otherwise
@@ -135,6 +141,15 @@ function Channel.Send(channel, message, chatChannel, target)
             { messageType = message.t, channel = chatChannel })
         return
     end
+    if message.t == "HELLO" then
+        -- a newer HELLO carries every change of one still waiting; a login HELLO's flag must not get lost with it
+        for _, queuedChunk in ipairs(channel.queue) do
+            local waitingEntry = queuedChunk.traceEntry
+            if queuedChunk.login and waitingEntry and waitingEntry.mt == "HELLO" and (waitingEntry.sentParts or 0) == 0 then
+                message.login = true
+            end
+        end
+    end
     local ok, encoded = pcall(codec.Encode, message)
     if not ok then
         log.Exception("communication.send", "a message could not be encoded", encoded,
@@ -152,6 +167,7 @@ function Channel.Send(channel, message, chatChannel, target)
         traceEntry.st, traceEntry.why = "dropped", ("too big: %d chunks > %d"):format(partCount, codec.MAXIMUM_PARTS)
         return
     end
+    Channel.DropStale(channel, lib.Utility.Now())
     if #channel.queue + partCount > Channel.MAXIMUM_QUEUED_CHUNKS then
         log.Error("communication.send", "the send queue is full; a message was dropped",
             { messageType = message.t, queuedChunks = #channel.queue, parts = partCount })
@@ -165,12 +181,17 @@ function Channel.Send(channel, message, chatChannel, target)
                 and queuedChunk.channel == chatChannel and queuedChunk.target == target
         end, "replaced", ("a newer %s to the same recipient was queued"):format(tostring(message.t)))
     end
+    if message.t == "HELLO" then
+        Channel.RemoveWaiting(channel, function(waitingEntry)
+            return waitingEntry ~= traceEntry and waitingEntry.mt == "HELLO" and (waitingEntry.sentParts or 0) == 0
+        end, "replaced", "a newer HELLO carries every change")
+    end
     local isPriority = channel.options.priorityTypes and channel.options.priorityTypes[message.t]
     local queuedAt = lib.Utility.Now()
     for partIndex = 1, partCount do
         local payload = encoded:sub((partIndex - 1) * codec.CHUNK_BYTES + 1, partIndex * codec.CHUNK_BYTES)
         local queuedChunk = { channel = chatChannel, target = target, text = codec.Header(transferID, partIndex, partCount) .. payload,
-            traceEntry = traceEntry, queuedAt = queuedAt }
+            traceEntry = traceEntry, queuedAt = queuedAt, login = message.t == "HELLO" and message.login == true or nil }
         if isPriority then
             table.insert(channel.queue, 1, queuedChunk)
         else
@@ -231,16 +252,62 @@ function Channel.Refill(elapsedSeconds)
     shared.tokens = math.min(Channel.BUCKET_CAPACITY, shared.tokens + elapsedSeconds * Channel.REFILL_PER_SECOND)
 end
 
--- Whether a chunk the client refused with AddOnMessageLockdown stays queued: its message type is in the channel's
--- holdOnLockdown and it was queued less than LOCKDOWN_HOLD_SECONDS ago.
+-- Removes the messages nobody has started sending that waited longer than their type allows (maximumWaitSeconds, else
+-- MAXIMUM_WAIT_SECONDS). Returns the number of chunks removed.
 ---@param channel table
----@param queuedChunk table
+---@param now integer
+---@return integer
+function Channel.DropStale(channel, now)
+    local limits = channel.options.maximumWaitSeconds or {}
+    local removedCount = Channel.RemoveWaiting(channel, function(traceEntry, queuedChunk)
+        local limit = traceEntry.mt and limits[traceEntry.mt] or Channel.MAXIMUM_WAIT_SECONDS
+        return (traceEntry.sentParts or 0) == 0 and queuedChunk.queuedAt ~= nil and now - queuedChunk.queuedAt > limit
+    end, "dropped", "waited too long to be worth sending")
+    if removedCount > 0 then
+        channel.options.log.Debug("communication.send", "messages that waited too long were dropped", { chunks = removedCount })
+    end
+    return removedCount
+end
+
+-- Whether the client answers the instance and combat questions with: in combat inside a dungeon or raid. A hidden
+-- (secret) or failed answer counts as no.
 ---@return boolean
-function Channel.HoldsOnLockdown(channel, queuedChunk)
-    local types = channel.options.holdOnLockdown
-    local messageType = queuedChunk.traceEntry and queuedChunk.traceEntry.mt
-    if not (types and messageType and types[messageType]) then return false end
-    return lib.Utility.Now() - (queuedChunk.queuedAt or 0) < Channel.LOCKDOWN_HOLD_SECONDS
+function Channel.InInstanceCombat()
+    local isInInstance, inCombatLockdown = rawget(_G, "IsInInstance"), rawget(_G, "InCombatLockdown")
+    if type(isInInstance) ~= "function" or type(inCombatLockdown) ~= "function" then return false end
+    local okCombat, inCombat = pcall(inCombatLockdown)
+    local okInstance, _, kind = pcall(isInInstance)
+    if not okCombat or not okInstance then return false end
+    local isSecretValue = rawget(_G, "issecretvalue")
+    if isSecretValue and (isSecretValue(inCombat) or isSecretValue(kind)) then return false end
+    return (inCombat and true or false) and (kind == "party" or kind == "raid")
+end
+
+-- Whether the queue waits now: the client refused a message in a lockdown less than LOCKDOWN_RETRY_SECONDS ago, or the
+-- player is in combat inside a dungeon or raid. Shared by every channel (the client's lockdown is per player). Notes the
+-- start and the end of a wait once per channel in its journal.
+---@param channel table
+---@param now integer
+---@return boolean
+function Channel.Waiting(channel, now)
+    local shared = Channel.shared
+    local reason
+    if shared.refusedAt and now - shared.refusedAt < Channel.LOCKDOWN_RETRY_SECONDS then
+        reason = "refused"
+    elseif Channel.InInstanceCombat() then
+        reason = "combat in an instance"
+    end
+    local log = channel.options.log
+    if reason and not channel.waitingSince then
+        channel.waitingSince = now
+        log.Debug("communication.send", "addon messages wait until the lockdown is over",
+            { reason = reason, queuedChunks = #channel.queue })
+    elseif not reason and channel.waitingSince then
+        log.Debug("communication.send", "addon messages go out again",
+            { waitedSeconds = now - channel.waitingSince, queuedChunks = #channel.queue })
+        channel.waitingSince = nil
+    end
+    return reason ~= nil
 end
 
 -- Hands one chunk to the client and records the outcome. Returns false when the client throttled it, or refused it in
@@ -256,12 +323,12 @@ function Channel.SendChunk(channel, queuedChunk)
     if ok and type(result) == "number" and result == Channel.THROTTLE_RESULT_CODE then return false end
     local delivered, reason = Channel.InterpretResult(ok, result)
     local traceEntry = queuedChunk.traceEntry
-    if reason == "AddOnMessageLockdown" and Channel.HoldsOnLockdown(channel, queuedChunk) then
-        if traceEntry and not traceEntry.held then
-            traceEntry.held, traceEntry.why = true, "held: AddOnMessageLockdown, tried again"
-            log.Debug("communication.send", "the client refused an addon message in a lockdown; it stays queued",
-                { channel = queuedChunk.channel, messageType = traceEntry.mt })
-        end
+    if reason == "AddOnMessageLockdown" then
+        -- expected in combat in an instance: the chunk stays first and the queue waits (Channel.Waiting)
+        Channel.shared.refusedAt = lib.Utility.Now()
+        if traceEntry then traceEntry.why = "waiting: AddOnMessageLockdown" end
+        log.Debug("communication.send", "the client refused an addon message in a lockdown; it waits",
+            { channel = queuedChunk.channel, messageType = traceEntry and traceEntry.mt })
         return false
     end
     if traceEntry then
@@ -300,13 +367,17 @@ function Channel.DropWhispersTo(channel, target)
         { target = target, chunks = math.max(1, removedCount) })
 end
 
--- Sends up to `maximumChunks` queued chunks of one channel while shared tokens last. Returns false when throttled.
+-- Sends up to `maximumChunks` queued chunks of one channel while shared tokens last. Returns false when throttled or
+-- waiting out a lockdown.
 -- Whispers to a member the roster shows offline are dropped on the way (they cost no token).
 ---@param channel table
 ---@param maximumChunks? integer
 ---@return boolean notThrottled
 function Channel.SendQueued(channel, maximumChunks)
     local shared = Channel.shared
+    local now = lib.Utility.Now()
+    if #channel.queue > 0 then Channel.DropStale(channel, now) end
+    if Channel.Waiting(channel, now) then return false end   -- nothing leaves in a lockdown (the wait is shared); tokens stay
     local sentCount = 0
     while shared.tokens >= 1 and #channel.queue > 0 and (not maximumChunks or sentCount < maximumChunks) do
         local queuedChunk = channel.queue[1]
@@ -688,6 +759,7 @@ end
 ---@class ChannelStatus
 ---@field active boolean
 ---@field guildOnly boolean
+---@field waiting boolean the queue waits out a lockdown (combat in an instance)
 ---@field queuedChunks integer chunks waiting to be sent
 ---@field queuedMessages integer messages those chunks belong to
 ---@field queuedAnswers integer of those messages, record answers (the replaceable types)
@@ -714,7 +786,7 @@ function Channel.Status(channel, now)
     local replaceableTypes = channel.options and channel.options.replaceableTypes or {}
     local status = { active = channel.active == true, guildOnly = (channel.options and channel.options.guildOnly) == true,
         queuedChunks = 0, queuedMessages = 0, queuedAnswers = 0, estimatedSeconds = 0, oldestQueuedSeconds = 0, inFlight = 0,
-        partsReceived = 0, partsTotal = 0, sendFailures = channel.sendFailures or 0, lastSendFailureAt = channel.lastSendFailureAt,
+        waiting = channel.waitingSince ~= nil, partsReceived = 0, partsTotal = 0, sendFailures = channel.sendFailures or 0, lastSendFailureAt = channel.lastSendFailureAt,
         rejected = channel.rejected or 0, peersSeen = 0, peersOlder = 0, peersNewer = 0 }
     local seenEntries = {}
     for _, queuedChunk in ipairs(channel.queue or {}) do

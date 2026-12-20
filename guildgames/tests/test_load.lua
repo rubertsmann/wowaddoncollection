@@ -2886,7 +2886,7 @@ return {
                 harness.equal(addon.Api.GroupMemberInCombat("Ann-R"), true)
                 harness.equal(addon.Api.GroupMemberInCombat("Cid-R"), nil, "not in my group")
                 unit.inCombat = false
-                harness.truthy(addon.Communication.options.holdOnLockdown.DUEL)
+                harness.equal(addon.Communication.options.maximumWaitSeconds.DUEL, 300)
             end)
             for key in pairs(globals) do rawset(_G, key, saved[key]) end
             harness.truthy(ok, tostring(problem))

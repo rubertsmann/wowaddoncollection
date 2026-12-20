@@ -20,7 +20,7 @@ local Communication = LibStub("LibGuildSync-1.0").Channel.New({
     version = addon.VERSION,
     guildOnly = true,
     priorityTypes = { HELLO = true, WANTG = true },
-    holdOnLockdown = { DUEL = true },   -- a duel message the client refuses in combat in a dungeon goes out after it
+    maximumWaitSeconds = { DUEL = 300 },   -- a duel message that waited out a lockdown longer than this is stale
     replaceableTypes = { GAMES = true },   -- a newer games record to the same member replaces one still waiting
     guild = function() return addon.Api end,
     newSync = function(channel)

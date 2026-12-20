@@ -32,6 +32,9 @@ local Communication = library.Channel.New({
     version = addon.VERSION,
     priorityTypes = PRIORITY_TYPES,
     replaceableTypes = REPLACEABLE_TYPES,
+    -- recipe drop alerts only matter while the drop is fresh (answers count for 15 minutes): one that waited out a long
+    -- lockdown is dropped, not sent late
+    maximumWaitSeconds = { DROP = 900, DROPA = 900 },
     guildOnly = true,
     guild = function() return addon.Api end,       -- Api delegates to LibGuildSync's Guild; tests replace it
     newSync = function(channel)

@@ -1,5 +1,20 @@
 # Changelog
 
+## MINOR 12 (unreleased)
+- Lockdown wait: the client refuses addon messages in combat in a dungeon or raid (AddOnMessageLockdown). The send
+  queue now waits instead: nothing is handed to the client while `Channel.InInstanceCombat()` (IsInInstance "party" /
+  "raid" and InCombatLockdown; a secret or failed answer counts as no), and a refusal it did not predict is kept and
+  tried again after `Channel.LOCKDOWN_RETRY_SECONDS` (15). The wait is shared by every channel (`Channel.Waiting`),
+  logged once at its start and end (DEBUG), and shown as `waiting` in `Channel.Status`. A lockdown refusal is no
+  longer an ERROR, counts no send failure and schedules no extra HELLO (B022 of ProfessionShare). Other refusals are
+  unchanged.
+- The queue lives in memory (a /reload empties it; the login HELLO rebuilds the stored state for the guild).
+- A newer HELLO replaces one still waiting (it carries every change) and keeps a login HELLO's `login` flag.
+- Channel option `maximumWaitSeconds` (type -> seconds): a message nobody started sending that waited longer is
+  dropped (`Channel.DropStale`, DEBUG line, trace "dropped"); every other type has `Channel.MAXIMUM_WAIT_SECONDS`
+  (1800). Replaces `holdOnLockdown` (ignored now) and `LOCKDOWN_HOLD_SECONDS`. ProfessionShare: DROP / DROPA 900;
+  GuildGames: DUEL 300. Tests: `tests/test_channel.lua` (5 new, the 2 hold tests replaced).
+
 ## MINOR 11 (unreleased, GuildGames 1.14.0)
 - Channel option `holdOnLockdown` (message types, off by default): a chunk of such a message that the client refuses
   with AddOnMessageLockdown (combat in an instance) stays first in the queue and is tried again, for at most

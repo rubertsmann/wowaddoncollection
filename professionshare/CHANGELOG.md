@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- Fixed: in combat in a dungeon or raid, guild sync messages now wait and go out after the fight instead of being
+  refused and logged as errors; recipe drop alerts older than 15 minutes are dropped instead of sent late (B022,
+  LibGuildSync MINOR 12).
+
 ## 2.16.2 (2026-12-19, protocol 3.5, schema 14)
 - Fixed: looting a recipe in a dungeon or raid no longer shows a Lua error when the game hides your target's identity;
   the drop is still counted, without the creature's name (B023).

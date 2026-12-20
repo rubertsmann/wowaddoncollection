@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Guild sync (LibGuildSync MINOR 12): in combat in a dungeon or raid, messages wait and go out after the fight instead
+  of being refused and logged as errors; a duel message older than 5 minutes is dropped instead of sent late.
 - Dungeon bosses: the catch now gives the boss's book (no longer the first win). After the catch the book grows out
   of the rope in a holy aura; click it to take it, with a big "You received" and the book's name. The book is in
   your bags from the catch on, also if you close the window early.

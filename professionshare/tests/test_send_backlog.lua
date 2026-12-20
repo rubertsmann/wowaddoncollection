@@ -22,6 +22,12 @@ return {
         for _, messageType in ipairs({ "WANT", "WANTO", "WANTA", "WANTF", "HELLO" }) do harness.truthy(options.priorityTypes[messageType], messageType) end
     end,
 
+    ["send queue: recipe drop alerts that waited out a long lockdown are not sent late, records keep the default limit"] = function(harness)
+        local options = harness.addon().Communication.options
+        harness.equal(options.maximumWaitSeconds.DROP, 900); harness.equal(options.maximumWaitSeconds.DROPA, 900)
+        for _, messageType in ipairs({ "HELLO", "OPUSH", "ORDER", "SNAP" }) do harness.equal(options.maximumWaitSeconds[messageType], nil, messageType) end
+    end,
+
     ["send queue: three record changes leave one answer waiting on GUILD"] = function(harness)
         local addon = harness.addon({ now = 1700000000 })
         withChat(function(calls)
