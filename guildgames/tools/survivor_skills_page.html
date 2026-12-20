@@ -48,8 +48,20 @@ main{max-width:1400px;margin:0 auto}
 .edge.syn{stroke:var(--syn);stroke-dasharray:2 5}
 @keyframes flow{to{stroke-dashoffset:-12}}
 .node{cursor:pointer;transition:opacity .25s}
-.node .in{animation:pop .5s cubic-bezier(.3,1.6,.5,1) both;animation-delay:var(--d);transform-box:fill-box;transform-origin:center}
-@keyframes pop{from{transform:scale(0);opacity:0}}
+.node .in,.node .lift,.node .sw{transform-box:view-box;transform-origin:0 0}
+.node .in{animation:vortex 1.25s cubic-bezier(.22,.8,.3,1) var(--d) both}
+@keyframes vortex{
+  from{transform:translate(var(--vx),var(--vy)) rotate(-540deg) scale(.04) translate(calc(-1*var(--vx)),calc(-1*var(--vy)));opacity:0}
+  25%{opacity:1}
+  to{transform:translate(var(--vx),var(--vy)) rotate(0deg) scale(1) translate(calc(-1*var(--vx)),calc(-1*var(--vy)))}}
+.node .lift{transition:transform .28s cubic-bezier(.3,1.5,.5,1),filter .28s}
+.node .sw{transform-origin:0 -34px;animation:swing 1.1s ease-out calc(var(--d) + 1.15s) both,sway 5.5s ease-in-out calc(var(--d) + 2.25s) infinite,glow 1.3s ease-out calc(var(--d) + 1.05s)}
+@keyframes swing{0%{transform:rotate(0)}18%{transform:rotate(13deg)}40%{transform:rotate(-8deg)}62%{transform:rotate(4deg)}82%{transform:rotate(-1.5deg)}100%{transform:rotate(0)}}
+@keyframes sway{0%,100%{transform:rotate(0)}25%{transform:rotate(2deg)}75%{transform:rotate(-2deg)}}
+@keyframes glow{0%{filter:drop-shadow(0 0 0 transparent)}30%{filter:drop-shadow(0 0 9px var(--c)) drop-shadow(0 0 3px var(--c))}100%{filter:drop-shadow(0 0 0 transparent)}}
+#g .node:hover .lift,#g .node:focus-visible .lift,#lg .node:hover .lift{transform:translateY(-7px) scale(1.12);filter:drop-shadow(0 9px 6px rgba(0,0,0,.55)) drop-shadow(0 0 7px var(--c))}
+#g .node text,#lg .node text{opacity:0;transition:opacity .2s}
+#g .node:hover text,#g .node:focus-visible text,#lg .node:hover text{opacity:1}
 .node circle.ring{fill:none;stroke-width:2.5}
 .node circle.halo{fill:none;stroke:var(--gold);stroke-width:2;opacity:0}
 .node.sel circle.halo{opacity:1;animation:halo 1.6s ease-out infinite;transform-box:fill-box;transform-origin:center}
@@ -170,6 +182,28 @@ td.n{text-align:right}
 .pcard small{color:var(--mute);font-size:12.5px;line-height:1.35}
 .pcard small.lv{color:var(--ink)}
 .pcard .k{position:absolute;top:6px;right:8px;color:var(--mute);font-size:12px}
+.porbs{display:flex;justify-content:center;gap:34px;margin:18px 0 64px}
+.porb{position:relative;background:none;border:0;padding:0;cursor:pointer;width:64px;height:64px}
+.porb .ov{display:block;width:64px;height:64px;animation:ovortex .95s cubic-bezier(.22,.8,.3,1) var(--d) both}
+@keyframes ovortex{
+  from{transform:translate(var(--vx),var(--vy)) rotate(-540deg) scale(.08) translate(calc(-1*var(--vx)),calc(-1*var(--vy)));opacity:0}
+  25%{opacity:1}
+  to{transform:translate(var(--vx),var(--vy)) rotate(0deg) scale(1) translate(calc(-1*var(--vx)),calc(-1*var(--vy)))}}
+.porb .ol{display:block;width:100%;height:100%;border-radius:50%;transition:transform .28s cubic-bezier(.3,1.5,.5,1),box-shadow .28s}
+.porb .os{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;border:3px solid var(--c);
+  background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 70%,#fff),var(--c) 45%,color-mix(in srgb,var(--c) 45%,#000));
+  transform-origin:50% -40%;
+  animation:oswing 1.1s ease-out calc(var(--d) + .95s) both,osway 5s ease-in-out calc(var(--d) + 2.05s) infinite,oglow 1.4s ease-out calc(var(--d) + .9s)}
+.porb .oi{font:700 26px Cinzel,Georgia,serif;color:#1d1611;text-shadow:0 1px 0 rgba(255,255,255,.35)}
+@keyframes oswing{0%{transform:rotate(0)}18%{transform:rotate(16deg)}40%{transform:rotate(-10deg)}62%{transform:rotate(5deg)}82%{transform:rotate(-2deg)}100%{transform:rotate(0)}}
+@keyframes osway{0%,100%{transform:rotate(0)}25%{transform:rotate(2.5deg)}75%{transform:rotate(-2.5deg)}}
+@keyframes oglow{0%{box-shadow:0 0 0 0 transparent}30%{box-shadow:0 0 26px 6px var(--c)}100%{box-shadow:0 0 8px 0 var(--c)}}
+.porb .os{box-shadow:0 0 8px 0 var(--c)}
+.porb:hover .ol,.porb:focus-visible .ol{transform:translateY(-8px) scale(1.12);box-shadow:0 14px 12px -6px rgba(0,0,0,.6),0 0 18px 2px var(--c)}
+.porb .ot{position:absolute;top:74px;left:50%;width:150px;margin-left:-75px;display:flex;flex-direction:column;gap:2px;opacity:0;transition:opacity .2s;pointer-events:none}
+.porb .ot b{color:var(--c);font-size:15px}
+.porb .ot small{color:var(--mute);font-size:12px;line-height:1.3}
+.porb:hover .ot,.porb:focus-visible .ot{opacity:1}
 i.g{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
 .owned{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .own{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:14px;border-left:3px solid var(--c);padding-left:8px}
@@ -195,7 +229,7 @@ i.g{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6
 .log .lg-tower{color:#ff9a7a}
 .log .lg-minute{color:var(--gold)}
 footer{color:var(--mute);font-size:13px;text-align:center;padding:24px 16px 40px}
-@media(prefers-reduced-motion:reduce){.edge,.node .in,.node.sel circle.halo,.lvc.inf,.lvl,.sched i{animation:none}}
+@media(prefers-reduced-motion:reduce){.porb .ov,.porb .os{animation:none!important}.porb .ol{transition:none}.node .lift{transition:none}.node .in,.node .sw{animation:none!important}.edge,.node.sel circle.halo,.lvc.inf,.lvl,.sched i{animation:none}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}#q{width:100%;margin-left:0}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -339,9 +373,10 @@ svg.innerHTML =
   boxes.map(b => `<g class="box"><rect x="${b.x}" y="${b.y}" width="${COLW}" height="${b.h}" rx="12"/><text x="${b.x + 12}" y="${b.y + 21}">${esc(b.name)}</text></g>`).join('') +
   `<g id="edges">${edges.map((e, i) => `<path class="edge ${e.kind}" d="${paths[i]}" stroke="${e.kind === 'req' ? BY[e.from].color : ''}"/>`).join('')}</g>` +
   `<g id="pts"></g>` +
-  D.items.map((it, i) => `<g class="node" tabindex="0" role="button" aria-label="${esc(it.name)}" data-k="${it.key}" transform="translate(${pos[it.key].x},${pos[it.key].y})">` +
-    `<g class="in" style="--d:${still ? 0 : i * 22}ms"><circle class="halo" r="${R + 2}"/>${glyph(it, R)}` +
-    `<text y="${R + 17}">${esc(it.name)}</text></g></g>`).join('');
+  D.items.map((it, i) => `<g class="node" tabindex="0" role="button" aria-label="${esc(it.name)}" data-k="${it.key}" transform="translate(${pos[it.key].x},${pos[it.key].y})"` +
+    ` style="--c:${it.color};--vx:${W / 2 - pos[it.key].x}px;--vy:${H / 2 - pos[it.key].y}px">` +
+    `<g class="in" style="--d:${still ? 0 : i * 28}ms"><g class="lift"><g class="sw"><circle class="halo" r="${R + 2}"/>${glyph(it, R)}` +
+    `<text y="${R + 17}">${esc(it.name)}</text></g></g></g></g>`).join('');
 const nodeEls = [...svg.querySelectorAll('.node')], edgeEls = [...svg.querySelectorAll('.edge')], pts = svg.querySelector('#pts');
 
 let filter = 'all', sel = 'bolt', hover = null;
@@ -721,7 +756,7 @@ liveSvg.innerHTML = svg.innerHTML.replace(/ id="(pts|edges)"/g, ' class="$1"').r
 const liveNodes = {}, liveEdges = [...liveSvg.querySelectorAll('.edge')], livePts = liveSvg.querySelector('.pts'), pinged = {};
 liveSvg.querySelectorAll('.node').forEach(n => {
   liveNodes[n.dataset.k] = n;
-  n.querySelector('.in').insertAdjacentHTML('beforeend', `<text class="lv" y="${R + 31}"></text>`);
+  n.querySelector('.sw').insertAdjacentHTML('beforeend', `<text class="lv" y="${R + 31}"></text>`);
 });
 function liveState(items, elements) {
   Object.entries(liveNodes).forEach(([k, n]) => {

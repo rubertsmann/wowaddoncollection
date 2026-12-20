@@ -35,6 +35,10 @@ local CARD_WIDTH, CARD_HEIGHT, CARD_GAP, CARD_TITLE_HEIGHT = 54, 66, 3, 14
 -- the element menu's second step: one tile per free ability (at most 5 attacks + 3 offensive passives), Back below
 local TILE_SIZE, TILE_GAP, TILE_ROW, BACK_SIZE = 30, 8, 5, 18
 local TILE_COUNT = addon.Survivor.MAXIMUM.active + #addon.Survivor.ELEMENT_PASSIVES
+-- the element menu's first step: round element orbs that spiral out of the tower into one row, swing and glow when they
+-- land, lift on hover and only then show their name
+local ORB_SIZE, ORB_GAP, ORB_TOP, ORB_LABEL_HEIGHT = 40, 26, 84, 12
+local ORB_SPIN, ORB_STAGGER, ORB_TURNS, ORB_LOOP = 0.9, 0.12, 1.5, 34
 -- the HUD's ability rows start this far down the arena (menus keep above them)
 local HUD_ROWS_TOP = ARENA_HEIGHT - 42 - 15 - 2
 local START_SIZE = 38
@@ -561,7 +565,13 @@ end
 
 ------------------------------------------------------------------ item cards
 
+local function hideOrbs()
+    for _, orb in ipairs(widgets.orbs or {}) do orb:Hide() end
+    if widgets.orbLayer then widgets.orbLayer:SetScript("OnUpdate", nil) end
+end
+
 local function hideCards()
+    hideOrbs()
     for _, card in ipairs(widgets.cards) do card:Hide() end
     for _, tile in ipairs(widgets.tiles or {}) do tile:Hide() end
     if widgets.backButton then widgets.backButton:Hide() end
@@ -622,6 +632,63 @@ function SurvivorArena.ElementLayout(count)
     return layout
 end
 
+-- The element menu's first step in arena rectangles (as CardLayout): one round orb per element centred in a row and
+-- the name line under each (shown on hover). The title is CardLayout's.
+---@param count integer orbs shown, 1..ELEMENT_OFFER
+---@return { title: table, orbs: table[], labels: table[] }
+function SurvivorArena.OrbLayout(count)
+    local total = count * ORB_SIZE + math.max(0, count - 1) * ORB_GAP
+    local left = math.floor((ARENA_WIDTH - total) / 2)
+    local layout = { title = SurvivorArena.CardLayout(1).title, orbs = {}, labels = {} }
+    for index = 1, count do
+        local orbLeft = left + (index - 1) * (ORB_SIZE + ORB_GAP)
+        layout.orbs[index] = { name = "orb" .. index, left = orbLeft, right = orbLeft + ORB_SIZE, top = ORB_TOP, bottom = ORB_TOP + ORB_SIZE }
+        local half = (ORB_SIZE + ORB_GAP) / 2 - 2
+        local middle = orbLeft + ORB_SIZE / 2
+        layout.labels[index] = { name = "label" .. index, left = middle - half, right = middle + half,
+            top = ORB_TOP + ORB_SIZE + 4, bottom = ORB_TOP + ORB_SIZE + 4 + ORB_LABEL_HEIGHT }
+    end
+    return layout
+end
+
+-- Where orb `index` of `count` is drawn `age` seconds after the menu opened, `hover` (0..1) lifted. It spirals out of
+-- the arena centre (the tower) with ORB_TURNS turns, spinning and growing, staggered per orb; once landed it swings like
+-- a pendulum hanging above it (damped, then a slight sway) and glows once in its colour. Pure: no widgets.
+---@param index integer
+---@param count integer
+---@param age number seconds
+---@param hover number 0 (rest) .. 1 (lifted)
+---@return { x: number, y: number, size: number, rotation: number, alpha: number, glow: number, label: number, landed: boolean }
+function SurvivorArena.OrbPose(index, count, age, hover)
+    local rect = SurvivorArena.OrbLayout(count).orbs[index]
+    local restX, restY = (rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2
+    local centreX, centreY = ARENA_WIDTH / 2, ARENA_HEIGHT / 2
+    local since = age - (index - 1) * ORB_STAGGER
+    if since <= 0 then
+        return { x = centreX, y = centreY, size = 0, rotation = 0, alpha = 0, glow = 0, label = 0, landed = false }
+    end
+    local progress = math.min(1, since / ORB_SPIN)
+    local eased = 1 - (1 - progress) ^ 3
+    local offsetX, offsetY = restX - centreX, restY - centreY
+    local radius = math.sqrt(offsetX * offsetX + offsetY * offsetY)
+    local angle = math.atan2(offsetY, offsetX) - (1 - eased) * ORB_TURNS * 2 * math.pi
+    local reach = radius * eased + ORB_LOOP * math.sin(math.pi * eased)
+    local x, y = centreX + reach * math.cos(angle), centreY + reach * math.sin(angle)
+    local rotation = -(1 - eased) * ORB_TURNS * 2 * math.pi
+    local glow = 0.25 * eased
+    local landed = since >= ORB_SPIN
+    if landed then
+        local swing = since - ORB_SPIN
+        local tilt = 0.35 * math.exp(-2.6 * swing) * math.sin(9 * swing) + 0.05 * math.sin(1.7 * swing) * math.min(1, swing)
+        local arm = ORB_SIZE * 0.6   -- the pivot hangs this far above the orb's centre
+        x, y = restX + arm * math.sin(tilt), restY - arm * (1 - math.cos(tilt))
+        rotation = tilt
+        glow = 0.9 * math.exp(-2.2 * swing) + 0.25 + 0.1 * math.sin(2.2 * swing + index)
+    end
+    return { x = x, y = y - 6 * hover, size = ORB_SIZE * (0.15 + 0.85 * eased) * (1 + 0.12 * hover), rotation = rotation,
+        alpha = math.min(1, progress * 3), glow = math.min(1, glow + 0.3 * hover), label = hover, landed = landed }
+end
+
 -- The hover text of an ability tile of the element menu: the ability, then the element in its colour with what it does
 -- to this ability (the line of its target type).
 ---@param key string the ability
@@ -669,6 +736,7 @@ local function showTiles(run)
     local elementKey = run.elementPrompt.element
     local element = Survivor.ELEMENT_BY_KEY[elementKey]
     for _, card in ipairs(widgets.cards) do card:Hide() end
+    hideOrbs()
     local layout = SurvivorArena.ElementLayout(math.min(#run.choices, TILE_COUNT))
     for index, tile in ipairs(widgets.tiles) do
         local choice = run.choices[index]
@@ -696,10 +764,79 @@ local function showTiles(run)
     addon.Animate.FadeIn(widgets.cardTitle, 0.2)
 end
 
+-- one frame of the orbs: ease the hover lift, then draw every shown orb at its pose
+---@param elapsedSeconds number
+local function updateOrbs(elapsedSeconds)
+    local step = elapsedSeconds * addon.Animate.speed
+    widgets.orbAge = widgets.orbAge + step
+    for index, orb in ipairs(widgets.orbs) do
+        if orb:IsShown() then
+            local towards = orb.hoverTarget - orb.hover
+            orb.hover = orb.hover + math.max(-step * 8, math.min(step * 8, towards))
+            local pose = SurvivorArena.OrbPose(index, widgets.orbCount, widgets.orbAge, orb.hover)
+            local body = orb.body
+            body:ClearAllPoints()
+            body:SetPoint("CENTER", widgets.arena, "TOPLEFT", pose.x, -pose.y)
+            body:SetSize(math.max(1, pose.size), math.max(1, pose.size))
+            body:SetAlpha(pose.alpha)
+            orb.glow:SetSize(math.max(1, pose.size * 1.5), math.max(1, pose.size * 1.5))
+            orb.glow:SetAlpha(pose.glow)
+            if orb.icon.SetRotation then pcall(orb.icon.SetRotation, orb.icon, pose.rotation) end
+            orb.label:SetAlpha(pose.label)
+            orb.shadow:SetAlpha(0.45 * orb.hover)
+        end
+    end
+end
+
+-- The element menu's first step: an orb per element (its icon in a ring of its colour), spiralling into place.
+---@param run SurvivorRun
+local function showOrbs(run)
+    local Survivor = addon.Survivor
+    for _, card in ipairs(widgets.cards) do card:Hide() end
+    for _, tile in ipairs(widgets.tiles) do tile:Hide() end
+    widgets.backButton:Hide()
+    local count = math.min(#run.choices, #widgets.orbs)
+    local layout = SurvivorArena.OrbLayout(count)
+    for index, orb in ipairs(widgets.orbs) do
+        local choice = run.choices[index]
+        if choice and index <= count then
+            local element = Survivor.ELEMENT_BY_KEY[choice.key]
+            local color = element.color
+            addon.UIHelpers.SetTextureOr(orb.icon, element.icon, color)
+            orb.rim:SetColorTexture(color[1], color[2], color[3], 1)
+            orb.glow:SetVertexColor(color[1], color[2], color[3], 1)
+            orb.label:SetText(ELEMENT_TEXT[choice.key].name)
+            orb.label:SetTextColor(color[1], color[2], color[3])
+            orb.tooltipLines = SurvivorArena.CardTooltip(run, choice)
+            local rect, label = layout.orbs[index], layout.labels[index]
+            orb:ClearAllPoints()
+            orb:SetPoint("TOPLEFT", widgets.arena, "TOPLEFT", rect.left - 3, -(rect.top - 3))
+            orb.label:ClearAllPoints()
+            orb.label:SetPoint("TOPLEFT", widgets.arena, "TOPLEFT", label.left, -label.top)
+            orb.label:SetSize(label.right - label.left, label.bottom - label.top)
+            orb.shadow:ClearAllPoints()
+            orb.shadow:SetPoint("CENTER", widgets.arena, "TOPLEFT", (rect.left + rect.right) / 2, -(rect.bottom + 2))
+            orb.hover, orb.hoverTarget = 0, 0
+            orb:Show()
+            if orb:IsMouseOver() and orb:GetScript("OnEnter") then orb:GetScript("OnEnter")(orb) end
+        else
+            orb:Hide()
+        end
+    end
+    widgets.orbCount, widgets.orbAge = count, 0
+    updateOrbs(0)
+    widgets.orbLayer:SetScript("OnUpdate", function(_, elapsedSeconds) updateOrbs(elapsedSeconds) end)
+    widgets.cardTitle:SetText(Text["Pick an element"])
+    widgets.cardTitle:Show()
+    addon.Animate.FadeIn(widgets.cardTitle, 0.2)
+end
+
 ---@param run SurvivorRun
 local function showCards(run)
     local prompt = run.elementPrompt
     if prompt and prompt.element then showTiles(run) return end
+    if prompt and run.choices[1] and run.choices[1].pick == "element" then showOrbs(run) return end
+    hideOrbs()
     for _, tile in ipairs(widgets.tiles) do tile:Hide() end
     widgets.backButton:Hide()
     local choices = run.choices
@@ -963,6 +1100,40 @@ local function buildCard(parent, index)
     return card
 end
 
+-- An element orb of the element menu: a fixed button over the orb's place (the hit rect does not move); the drawn orb
+-- (glow, ring, round icon) is its body, placed every frame by updateOrbs; the name under it shows on hover.
+---@param parent table
+---@param index integer
+---@return table orb button
+local function buildOrb(parent, index)
+    local Widgets = addon.UI.Widgets
+    local orb = CreateFrame("Button", nil, parent)
+    orb:SetSize(ORB_SIZE + 6, ORB_SIZE + 6)
+    orb:EnableMouse(true)
+    orb.hover, orb.hoverTarget = 0, 0
+    orb.shadow = orb:CreateTexture(nil, "BACKGROUND")
+    orb.shadow:SetSize(ORB_SIZE * 0.8, 7); orb.shadow:SetColorTexture(0, 0, 0, 1); orb.shadow:SetAlpha(0)
+    addon.GamesTab.MaskCircle(orb, orb.shadow)
+    local body = CreateFrame("Frame", nil, orb)
+    body:SetSize(ORB_SIZE, ORB_SIZE)
+    orb.body = body
+    orb.glow = body:CreateTexture(nil, "BACKGROUND")
+    orb.glow:SetPoint("CENTER"); orb.glow:SetTexture(addon.GamesTab.GLOW_TEXTURE); orb.glow:SetBlendMode("ADD")
+    orb.rim = body:CreateTexture(nil, "BORDER")
+    orb.rim:SetAllPoints()
+    addon.GamesTab.MaskCircle(body, orb.rim)
+    orb.icon = body:CreateTexture(nil, "ARTWORK")
+    orb.icon:SetPoint("TOPLEFT", 3, -3); orb.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+    addon.GamesTab.MaskCircle(body, orb.icon)
+    orb.label = Widgets.CreateFontString(orb, "GameFontNormalSmall", "CENTER")
+    orb.label:SetWordWrap(false); orb.label:SetAlpha(0)
+    orb:SetScript("OnClick", function() SurvivorArena.Choose(index) end)
+    orb:SetScript("OnEnter", function(self) self.hoverTarget = 1; showLinesTooltip(self) end)
+    orb:SetScript("OnLeave", function(self) self.hoverTarget = 0; if GameTooltip then GameTooltip:Hide() end end)
+    orb:Hide()
+    return orb
+end
+
 -- An ability tile of the element menu: the ability's icon in a frame of the element colour.
 ---@param parent table
 ---@param index integer
@@ -1205,6 +1376,10 @@ function SurvivorArena.Build(panel)
     for index = 1, TILE_COUNT do widgets.tiles[index] = buildTile(cardLayer, index) end
     widgets.backButton = Widgets.CreateIconButton(cardLayer, "back", BACK_SIZE, Text["Back"], function() SurvivorArena.ElementBack() end)
     widgets.backButton:Hide()
+    widgets.orbLayer = CreateFrame("Frame", nil, cardLayer)
+    widgets.orbLayer:SetAllPoints(arena)
+    widgets.orbs, widgets.orbCount, widgets.orbAge = {}, 0, 0
+    for index = 1, addon.Survivor.ELEMENT_OFFER do widgets.orbs[index] = buildOrb(widgets.orbLayer, index) end
 
     -- controls: the stake with the start / give up / cash out icon on its line (right of the "!" slot), the result
     widgets.stake = addon.GamesTab.CreateStakeRow(panel, 36, -STAKE_TOP, function() SurvivorArena.Start() end, function()

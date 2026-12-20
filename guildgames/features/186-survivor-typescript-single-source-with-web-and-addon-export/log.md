@@ -146,3 +146,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: 0 Lua errors in GuildGames; the run is identical to the 10:50 one (61.0 s, level 7, 67 kills, 9 picks, lost, settled, state cleared). Deploy: 1 file written (/reload is enough after the earlier restart)
 - Evidence: SIMRUN lines in %LOCALAPPDATA%/wow-ui-sim/last-guildgames-errors.json; deploy "GuildGames-Dev: 124 files, 1 written, 0 removed"
 - Next: user in-game smoke (T13); then T19 staleness guard in build.py/deploy.py, T20 skills, T21 docs, T22 merge after approval
+
+## 2026-12-20 14:33 | DECISION | merge into master for 1.17.0
+- Did: user ran Survivor in game up to the element menu (with the generated rules) and asked to commit, push and release; T13 smoke and T22 merge approval taken from that
+- Result: `survivor-ts` merges into master and ships in GuildGames 1.17.0; the tag before the branch stays the rollback point
+- Evidence: user message 2026-12-20; suite and emulator lines in earlier entries
+- Next: open tasks stay on master: T12 view in TS, T19 staleness guard in build.py/deploy.py, T20 skill, T21 docs

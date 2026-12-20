@@ -123,8 +123,11 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
     function cardHtml(choice: Choice, index: number): string {
         if (choice.pick === "element") {
             const e = ELEMENT[choice.key];
-            return `<button class="pcard" data-i="${index}" style="--c:${e?.color ?? "#fff"}"><span class="k">${index}</span>` +
-                `<b style="color:var(--c)">${esc(e?.name ?? choice.key)}</b><small>${esc(e?.modifier ?? "")}</small></button>`;
+            // a round orb that spirals out of the tower (see placeOrbs); its name and text show on hover
+            return `<button class="porb" data-i="${index}" style="--c:${e?.color ?? "#fff"};--d:${(index - 1) * 120}ms" ` +
+                `aria-label="${esc(e?.name ?? choice.key)}"><span class="ov"><span class="ol"><span class="os">` +
+                `<span class="oi">${esc((e?.name ?? choice.key).charAt(0))}</span></span></span></span>` +
+                `<span class="ot"><b>${esc(e?.name ?? choice.key)}</b><small>${esc(e?.modifier ?? "")}</small></span></button>`;
         }
         if (choice.pick === "target") {
             const e = ELEMENT[choice.element!], it = ITEM[choice.key];
@@ -160,9 +163,20 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
         const title = first.pick === "element" ? "Element received: pick one"
             : first.pick === "target" ? `${ELEMENT[first.element!]?.name}: choose an ability` : `Level ${run.level}: pick a card`;
         overlay.hidden = false;
-        overlay.innerHTML = `<div class="menu"><h3>${esc(title)}</h3><div class="pcards">` +
+        overlay.innerHTML = `<div class="menu"><h3>${esc(title)}</h3><div class="${first.pick === "element" ? "porbs" : "pcards"}">` +
             run.choices.map((c, i) => cardHtml(c, i + 1)).join("") + `</div>` +
             (first.pick === "target" ? `<button class="chip" data-act="back">Back</button>` : "") + `</div>`;
+        if (first.pick === "element") placeOrbs();
+    }
+    // each orb's spiral starts at the arena centre (the tower): its offset from there, for the CSS vortex
+    function placeOrbs(): void {
+        const box = canvas.getBoundingClientRect();
+        const cx = box.left + box.width / 2, cy = box.top + box.height / 2;
+        overlay.querySelectorAll<HTMLElement>(".porb .ov").forEach((orb) => {
+            const r = orb.getBoundingClientRect();
+            orb.style.setProperty("--vx", `${cx - (r.left + r.width / 2)}px`);
+            orb.style.setProperty("--vy", `${cy - (r.top + r.height / 2)}px`);
+        });
     }
     overlay.addEventListener("click", (e) => {
         const target = e.target as HTMLElement;

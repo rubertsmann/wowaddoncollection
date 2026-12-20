@@ -1,0 +1,14 @@
+SIMORB element menu at level 5, orbs shown: true, cards shown: false, animating: true
+SIMORB t=0.1 orb1 x 101.6 size 16.1 alpha 0.33
+SIMORB t=0.2 orb1 x 159.9 size 24.0 alpha 0.67
+SIMORB t=0.3 orb1 x 215.8 size 29.9 alpha 1.00
+SIMORB t=0.4 orb1 x 152.6 size 34.2 alpha 1.00
+SIMORB t=0.5 orb1 x 101.1 size 37.0 alpha 1.00
+SIMORB t=0.6 orb1 x 83.0 size 38.7 alpha 1.00
+SIMORB t=0.7 orb1 x 79.3 size 39.6 alpha 1.00
+SIMORB t=0.8 orb1 x 79.0 size 40.0 alpha 1.00
+SIMORB t=0.9 orb1 x 79.0 size 40.0 alpha 1.00
+SIMORB t=1.0 orb1 x 84.1 size 40.0 alpha 1.00
+SIMORB t=1.1 orb1 x 83.9 size 40.0 alpha 1.00
+SIMORB t=1.2 orb1 x 80.8 size 40.0 alpha 1.00
+SIMORB hovered orb2 label alpha 1, orb1 label alpha 0, label 'Shadow'

@@ -384,7 +384,49 @@ return {
         end)
     end,
 
-    ["games ui: survivor element menu: element cards, ability tiles with the element line, Back, the HUD ring; give up while open"] = function(harness)
+    ["games ui: survivor element orbs: layout apart, inside, above the HUD rows; the vortex starts at the tower and lands on the row"] = function(harness)
+        withSetup(harness, nil, function(addon)
+            local Arena = addon.SurvivorArena
+            local function apart(a, b, gap)
+                return a.right + gap <= b.left or b.right + gap <= a.left or a.bottom + gap <= b.top or b.bottom + gap <= a.top
+            end
+            local hudTop = 200 - 42 - 15
+            for count = 1, addon.Survivor.ELEMENT_OFFER do
+                local layout = Arena.OrbLayout(count)
+                local rects = { layout.title }
+                for index = 1, count do rects[#rects + 1] = layout.orbs[index]; rects[#rects + 1] = layout.labels[index] end
+                for index, rect in ipairs(rects) do
+                    harness.truthy(rect.left >= 4 and rect.top >= 22 and rect.right <= 286, count .. " orbs: " .. rect.name .. " inside")
+                    harness.truthy(rect.bottom <= hudTop - 2, count .. " orbs: " .. rect.name .. " above the HUD rows")
+                    for other = index + 1, #rects do
+                        harness.truthy(apart(rect, rects[other], 2), count .. " orbs: " .. rect.name .. " / " .. rects[other].name)
+                    end
+                end
+                local middle = (layout.orbs[1].left + layout.orbs[count].right) / 2
+                harness.truthy(math.abs(middle - 145) <= 1, count .. " orbs are centred")
+                for index = 1, count do
+                    local rect = layout.orbs[index]
+                    local start = Arena.OrbPose(index, count, 0, 0)
+                    harness.equal(start.alpha, 0, "hidden before its turn")
+                    local early = Arena.OrbPose(index, count, (index - 1) * 0.12 + 0.05, 0)
+                    harness.truthy(early.size < 20 and math.abs(early.x - 145) < 40 and math.abs(early.y - 100) < 40, "starts small near the tower")
+                    local landed = Arena.OrbPose(index, count, (index - 1) * 0.12 + 0.9, 0)
+                    harness.truthy(landed.landed, "landed after the spin")
+                    harness.truthy(math.abs(landed.x - (rect.left + rect.right) / 2) < 0.5 and math.abs(landed.y - (rect.top + rect.bottom) / 2) < 0.5,
+                        "lands on its place")
+                    harness.truthy(landed.glow > 0.9, "glows when it lands")
+                    local swinging = Arena.OrbPose(index, count, (index - 1) * 0.12 + 1.0, 0)
+                    harness.truthy(math.abs(swinging.rotation) > 0.1, "swings after landing")
+                    local still = Arena.OrbPose(index, count, 30, 0)
+                    harness.truthy(math.abs(still.x - (rect.left + rect.right) / 2) < 3 and still.glow < 0.5, "settles to a slight sway")
+                    local lifted = Arena.OrbPose(index, count, 30, 1)
+                    harness.truthy(lifted.y < still.y - 5 and lifted.size > still.size and lifted.label == 1 and still.label == 0, "hover lifts and names")
+                end
+            end
+        end)
+    end,
+
+    ["games ui: survivor element menu: element orbs, ability tiles with the element line, Back, the HUD ring; give up while open"] = function(harness)
         withSetup(harness, nil, function(addon, world)
             local seed = 21
             addon.Api.Random = function() seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 end
@@ -402,12 +444,23 @@ return {
             harness.truthy(run.elementPrompt, "the element menu is open")
             harness.equal(widgets.cardTitle.text, "Pick an element")
             local first = run.choices[1].key
-            harness.equal(widgets.cards[1].nameText.text, Arena.ELEMENT_TEXT[first].name)
-            harness.equal(widgets.cards[1].icon.texture, Survivor.ELEMENT_BY_KEY[first].icon)
-            harness.equal(widgets.cards[1].tooltipLines[2].text, "Element")
-            harness.equal(widgets.cards[4].shown, false, "three element cards")
-            widgets.cards[1].scripts.OnClick()
-            harness.equal(widgets.cards[1].shown, false, "the cards make room for the tiles")
+            harness.equal(widgets.cards[1].shown, false, "the element menu shows orbs, not cards")
+            harness.equal(#widgets.orbs, 3)
+            harness.truthy(widgets.orbs[1].shown and widgets.orbs[3].shown, "three element orbs")
+            harness.equal(widgets.orbs[1].label.text, Arena.ELEMENT_TEXT[first].name)
+            harness.equal(widgets.orbs[1].icon.texture, Survivor.ELEMENT_BY_KEY[first].icon)
+            harness.equal(widgets.orbs[1].tooltipLines[2].text, "Element")
+            harness.truthy(widgets.orbLayer.scripts.OnUpdate, "the orbs animate")
+            widgets.orbLayer.scripts.OnUpdate(widgets.orbLayer, 0.5)
+            widgets.orbs[1].scripts.OnLeave(widgets.orbs[1])
+            widgets.orbLayer.scripts.OnUpdate(widgets.orbLayer, 2)
+            harness.equal(widgets.orbs[1].label.alpha, 0, "the name hides when not hovered")
+            widgets.orbs[1].scripts.OnEnter(widgets.orbs[1])
+            widgets.orbLayer.scripts.OnUpdate(widgets.orbLayer, 0.5)
+            harness.equal(widgets.orbs[1].label.alpha, 1, "the name shows on hover")
+            widgets.orbs[1].scripts.OnClick()
+            harness.equal(widgets.orbs[1].shown, false, "the orbs make room for the tiles")
+            harness.equal(widgets.orbLayer.scripts.OnUpdate, nil, "the orb animation stops")
             local count = #run.choices
             harness.truthy(count >= 1 and widgets.tiles[1].shown and widgets.backButton.shown, "tiles and Back shown")
             harness.equal(widgets.tiles[count + 1].shown, false)
@@ -417,9 +470,9 @@ return {
             harness.equal(lines[1].text, Arena.ITEM_TEXT[key].name)
             harness.equal(lines[3].text, Arena.ELEMENT_TEXT[first][Survivor.ElementTargetType(key)])
             widgets.backButton.scripts.OnClick()
-            harness.equal(run.elementPrompt.element, nil, "Back to the element cards")
-            harness.truthy(widgets.cards[1].shown and not widgets.tiles[1].shown and not widgets.backButton.shown)
-            widgets.cards[1].scripts.OnClick()
+            harness.equal(run.elementPrompt.element, nil, "Back to the element orbs")
+            harness.truthy(widgets.orbs[1].shown and not widgets.tiles[1].shown and not widgets.backButton.shown)
+            widgets.orbs[1].scripts.OnClick()
             widgets.tiles[1].scripts.OnClick()
             harness.equal(run.elements[key], first)
             harness.equal(run.choices, nil); harness.equal(widgets.tiles[1].shown, false); harness.equal(widgets.cardTitle.shown, false)
@@ -441,9 +494,10 @@ return {
             run.items.nova = 1
             run.choices = { { key = "might", level = 1 } }
             Arena.Choose(1)
-            harness.truthy(run.elementPrompt and widgets.cards[1].shown, "a second menu")
-            widgets.cards[1].scripts.OnClick()
+            harness.truthy(run.elementPrompt and widgets.orbs[1].shown, "a second menu")
+            widgets.orbs[1].scripts.OnClick()
             Arena.Start()
+            harness.equal(widgets.orbs[1].shown, false)
             harness.equal(Arena.state.run, nil)
             harness.equal(widgets.tiles[1].shown, false); harness.equal(widgets.backButton.shown, false)
             harness.equal(widgets.cardTitle.shown, false)

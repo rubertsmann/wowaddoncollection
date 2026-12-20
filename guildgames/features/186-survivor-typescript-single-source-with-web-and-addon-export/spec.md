@@ -160,7 +160,7 @@ Phase 3, view logic out of the arena
 - [ ] T12 (L): `view/cards.ts`, `hud.ts`, `layout.ts` (CardLayout, ElementLayout, CardTooltip lines, ElementTileTooltip
   lines, clock, hint and end texts as keys). `UI/SurvivorArena.lua` calls `addon.SurvivorView` and only draws.
   Verify: `test_games_ui`, the overlap tests and `test_survivor*` green without assertion changes.
-- [ ] T13 (S): deploy the dev copy; in-game smoke run (user): start, pick, level, element menu, Bomb, give up, payout.
+- [x] T13 (S): deploy the dev copy; in-game smoke run (user): start, pick, level, element menu, Bomb, give up, payout.
 
 Phase 4, the web game
 - [x] T14 (M): esbuild web bundle + `scripts/golden.mjs`: JS runs the golden seeds; tolerance check vs the Lua
@@ -189,7 +189,7 @@ Phase 5, workflow and skills
   (run `npm run build` + tests before a GuildGames release), and `feature-workflow` quick reference (GuildGames
   Survivor changes go to `survivor/src`).
 - [ ] T21 (S): docs: README dev section, `docs/coding-conventions.md` (generated files), CHANGELOG line, doc.md.
-- [ ] T22 (S): user approves; merge `survivor-ts` into master. The tag stays as the rollback point.
+- [x] T22 (S): user approves; merge `survivor-ts` into master. The tag stays as the rollback point.
 
 ## Review Focus (failure modes a happy-path test would miss)
 1. RF1 Array base: TS arrays are 0-based, Lua callers pass 1-based indexes (`Choose(run, index)`, `run.choices[i]`,

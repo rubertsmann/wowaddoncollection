@@ -123,4 +123,5 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 183 | Survivor starts with a pick | verifying | 1.16.0 | - | [183-survivor-starts-with-a-pick](183-survivor-starts-with-a-pick/spec.md) |
 | 184 | Boss book reveal after the catch | verifying | 1.16.0 | - | [184-boss-book-reveal-after-the-catch](184-boss-book-reveal-after-the-catch/spec.md) |
 | 185 | Survivor upgrades reach more abilities | verifying | 1.16.0 | - | [185-survivor-upgrades-reach-more-abilities](185-survivor-upgrades-reach-more-abilities/spec.md) |
-| 186 | Survivor TypeScript single source with web and addon export | in-progress | - | - | [186-survivor-typescript-single-source-with-web-and-addon-export](186-survivor-typescript-single-source-with-web-and-addon-export/spec.md) |
+| 186 | Survivor TypeScript single source with web and addon export | in-progress | 1.17.0 (partial) | - | [186-survivor-typescript-single-source-with-web-and-addon-export](186-survivor-typescript-single-source-with-web-and-addon-export/spec.md) |
+| 187 | Vortex element orbs (game + skills page) | done | 1.17.0 | - | [187-skills-page-vortex-icons](187-skills-page-vortex-icons/spec.md) |
