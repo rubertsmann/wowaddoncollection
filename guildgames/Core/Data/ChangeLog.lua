@@ -15,6 +15,11 @@ addon.ChangeLog = ChangeLog
 
 ---@type ChangeLogEntry[]
 ChangeLog.ENTRIES = {
+    { version = "1.18.0", date = "2026-12-20", lines = {
+        "Survivor: a path menu lets you pick one of two paths for an ability you own.",
+        "Survivor: Fireball paths: Napalm leaves burning ground, Flamesnake sends a wavy flame.",
+        "Survivor: vitality and undying's split upgrades now come from the path menu.",
+    } },
     { version = "1.17.0", date = "2026-12-20", lines = {
         "Survivor: elements spin in as glowing orbs; hover one to see its name.",
         "Survivor: rules rebuilt behind the scenes; runs play exactly as before.",

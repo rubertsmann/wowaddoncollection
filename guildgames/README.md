@@ -69,7 +69,7 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   "Ability - Path" (hover text, HUD icon). Paths today: vitality - heartwood (1.5 health per tower level instead of
   the fixed health) or vitality - colossus (half the health, +10% damage per 100 maximum health); undying - phoenix
   (rising bursts and pushes monsters back) or undying - eternal (rises again after a recharge, with half the health).
-  A path level with no such ability is skipped with a red X over the tower.
+  A path level with no such ability shows "No abilities with a path left" over a red X and goes on by itself.
   When nothing can level any more, the card is a plain heal (+25 health).
   While the tower is young the monsters are frail: through tower level 5 a spider has about half its health, so most
   level-1 attacks kill it with one hit; from level 6 they quickly catch up with the time.

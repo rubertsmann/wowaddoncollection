@@ -1,3 +1,16 @@
+# GuildGames 1.18.0
+
+Survivor gets split paths. At tower level 9 and every few levels after (taking turns with the element pick), choose
+one of your abilities, then one of its two paths. The path changes how the ability plays, not how strong it is, and
+the ability is shown as "Ability - Path" from then on. Vitality and undying's heartwood, colossus, phoenix and eternal
+upgrades now come from this menu.
+
+Fireball has two new paths: Napalm leaves burning ground where it explodes, and Flamesnake sends a wavy flame to the
+edge of the arena that leaves a short trail of fire behind it. When none of your abilities has a path left, the menu
+says so briefly and the run goes on by itself.
+
+A /reload is enough after updating.
+
 # GuildGames 1.17.0
 
 Survivor's element pick has a new look: the elements spin out of the tower like a vortex and land as glowing orbs

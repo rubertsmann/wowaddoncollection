@@ -125,5 +125,7 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 185 | Survivor upgrades reach more abilities | verifying | 1.16.0 | - | [185-survivor-upgrades-reach-more-abilities](185-survivor-upgrades-reach-more-abilities/spec.md) |
 | 186 | Survivor TypeScript single source with web and addon export | in-progress | 1.17.0 (partial) | - | [186-survivor-typescript-single-source-with-web-and-addon-export](186-survivor-typescript-single-source-with-web-and-addon-export/spec.md) |
 | 187 | Vortex element orbs (game + skills page) | done | 1.17.0 | - | [187-skills-page-vortex-icons](187-skills-page-vortex-icons/spec.md) |
-| 188 | Survivor path menu for every ability | verifying | - | - | [188-survivor-path-menu-for-every-ability](188-survivor-path-menu-for-every-ability/spec.md) |
+| 188 | Survivor path menu for every ability | done | 1.18.0 | - | [188-survivor-path-menu-for-every-ability](188-survivor-path-menu-for-every-ability/spec.md) |
 | 189 | Survivor paths for ten abilities | in-progress | - | - | [189-survivor-paths-for-ten-abilities](189-survivor-paths-for-ten-abilities/spec.md) |
+| 190 | Survivor shared menus and cards for game and web | planned | - | - | [190-survivor-shared-menus-and-cards-for-game-and-web](190-survivor-shared-menus-and-cards-for-game-and-web/spec.md) |
+| 191 | Survivor live relation map in game and web | planned | - | - | [191-survivor-live-relation-map-in-game-and-web](191-survivor-live-relation-map-in-game-and-web/spec.md) |

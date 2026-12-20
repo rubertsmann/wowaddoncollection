@@ -1,9 +1,16 @@
 # Changelog
 
-## Unreleased
+## 1.18.0 (2026-12-20, protocol 2.5, schema 4, LibGuildSync MINOR 12)
 - Survivor: split paths get their own menu at levels 9, 17, 25, ... (taking turns with the element menu): pick an
   owned ability, then one of its two paths; the ability is then shown as "Ability - Path". Heartwood, colossus,
-  phoenix and eternal are now paths of vitality and undying instead of upgrade cards. No ability left: a red X, skipped.
+  phoenix and eternal are now paths of vitality and undying instead of upgrade cards. No ability left: the menu says
+  "Choose a path" / "No abilities with a path left" over a red X, holds the run for a moment and goes on by itself.
+- Survivor: Fireball gets two paths: Napalm (explosions leave burning ground) and Flamesnake (a wavy flame to the
+  arena edge that leaves a short trail of fire, no explosion).
+- Survivor: the path menu deals in: the ability tiles rise out of the tower one after another, the path cards fly out
+  of the picked ability along golden fork lines.
+- Skills page: a path tree per ability with each path's own upgrade links; path bubbles under their ability on the
+  live map.
 
 ## 1.17.0 (2026-12-20, protocol 2.5, schema 4, LibGuildSync MINOR 12)
 - Survivor: the element pick shows round element orbs instead of cards. They spiral out of the tower into a row,
