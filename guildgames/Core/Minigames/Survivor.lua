@@ -1,5 +1,5 @@
 -- GENERATED from guildgames/survivor (TypeScript): do not edit. Change src/rules/*.ts, then run
--- `npm run build` in guildgames/survivor. checksum c0f937ea source 56830976
+-- `npm run build` in guildgames/survivor. checksum c0f937ea source 49f99004
 --
 -- Survivor (third game): the whole simulation (rules only), so it runs and is balanced offline, in the addon and in
 -- the web page. UI/SurvivorArena.lua draws a run; Core/Minigames/SurvivorBetting.lua books its stake.

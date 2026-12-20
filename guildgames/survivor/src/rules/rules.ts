@@ -119,7 +119,7 @@ Survivor.ElementTargetType = (key) => Survivor.ITEM_BY_KEY[key].kind === "active
 
 // True when tower level `level` earns an element menu.
 Survivor.ElementDue = (level) =>
-    level >= Survivor.ELEMENT_FIRST && (level - Survivor.ELEMENT_FIRST) % Survivor.ELEMENT_EVERY === 0;
+    level >= Survivor.ELEMENT_FIRST && (level - Survivor.ELEMENT_FIRST) % Survivor.ELEMENT_EVERY === 0;   // non-negative: level >= ELEMENT_FIRST
 
 // ---------------------------------------------------------------- run
 
@@ -508,7 +508,7 @@ function fireRanged(run: Run, key: string, stats: WeaponStats, targets: Enemy[])
         } else {   // nearest: one projectile per monster, nearest first; more projectiles than monsters fan out a little
             for (let index = 1; index <= count; index++) {
                 const round = Math.floor((index - 1) / targets.length);
-                launch(run, key, spec, stats, angleTo(targets[(index - 1) % targets.length]) + round * 0.25);
+                launch(run, key, spec, stats, angleTo(targets[(index - 1) % targets.length]) + round * 0.25);   // non-negative
             }
         }
     } else if (spec.fire === "chain") {

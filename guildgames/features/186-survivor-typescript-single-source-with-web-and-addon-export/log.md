@@ -96,3 +96,15 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: GuildGames-Dev: 124 files, 3 written, 0 removed. New TOC line (SurvivorBetting.lua): a game restart is needed
 - Evidence: deploy output above
 - Next: user plays one free and one staked run in game (verify.md "In game"); meanwhile T14 web bundle
+
+## 2026-12-20 10:56 | BUILD | T14 web bundle and JS-vs-Lua golden check
+- Did: survivor/src/host/web-entry.ts (Survivor + Bots + Golden), src/web/bots.ts (Lua-exact LCG, the five bots),
+  src/web/golden.ts (mirror of tests/survivor_golden_run.lua), scripts/golden.mjs (runs the bundle in node:vm against
+  tests/fixtures/survivor_golden.lua); build.mjs lints a raw `%` in src/rules (two lines marked non-negative);
+  `npm test` = freshness check + golden check
+- Result: 0 samples out of tolerance, end times identical for all five bots; exact samples with the position
+  fingerprint first 122/140, last 167/173, second 198/216, weapon-first 1217/1838, passive-first 102/102; without the
+  fingerprint 2469/2469 exact; largest relative drift 9.1e-13 (last-bit float rounding, no count differs)
+- Evidence: `npm test` -> "the web build stays within tolerance of the addon build"; `luajit tests/run.lua` -> 800 passed, 0 failed;
+  lint probe in data.ts rejected, then removed
+- Next: T15/T16 Play tab (web/play.ts) inlined into the skills page (T18), verified in Chrome

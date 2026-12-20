@@ -71,6 +71,23 @@ async function buildWeb() {
     });
 }
 
+// Lua `%` floors and JS `%` keeps the sign, so the rules use mathx.mod; a raw `%` is allowed only on a line that says
+// "non-negative" (both builds agree when no operand is negative).
+function lintModulo() {
+    const problems = [];
+    for (const file of readdirSync(join(root, "src", "rules"))) {
+        if (file === "mathx.ts") continue;
+        readFileSync(join(root, "src", "rules", file), "utf8").split(/\r?\n/).forEach((line, index) => {
+            const code = line.replace(/\/\/.*$/, "").replace(/"[^"]*"/g, '""');
+            if (code.includes("%") && !line.includes("non-negative")) problems.push(`src/rules/${file}:${index + 1}: ${line.trim()}`);
+        });
+    }
+    if (problems.length > 0) {
+        throw new Error("raw % in the rules (use mod() from mathx, or mark the line non-negative):\n" + problems.join("\n"));
+    }
+}
+
+lintModulo();
 const lua = buildLua();
 if (existsSync(join(root, "src", "host", "web-entry.ts"))) await buildWeb();
 if (check) {

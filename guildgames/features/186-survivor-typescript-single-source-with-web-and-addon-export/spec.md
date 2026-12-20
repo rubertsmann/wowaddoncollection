@@ -163,7 +163,7 @@ Phase 3, view logic out of the arena
 - [ ] T13 (S): deploy the dev copy; in-game smoke run (user): start, pick, level, element menu, Bomb, give up, payout.
 
 Phase 4, the web game
-- [ ] T14 (M): esbuild web bundle + `scripts/golden.mjs`: JS runs the golden seeds; tolerance check vs the Lua
+- [x] T14 (M): esbuild web bundle + `scripts/golden.mjs`: JS runs the golden seeds; tolerance check vs the Lua
   fixtures (R6). Tolerance proposal: per minute, kills and alive within 5%, level within 1, hp within 10% of max, for
   10 minutes. Verify: `npm test` prints the per-build table and passes.
 - [ ] T15 (L): `web/play.ts`: canvas arena in the skills-page style (circles/shapes per enemy kind, projectile shapes
