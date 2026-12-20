@@ -7,9 +7,16 @@ local function seeded(seed)
     return function() seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 end
 end
 
+-- a run as it was before the first pick existed: the fire bolt owned, no cards open (for tests that set up abilities)
+local function boltRun(Survivor, name, stake, randomFunction)
+    local run = Survivor.NewRun(name, stake, randomFunction)
+    run.items, run.cooldowns, run.choices = { bolt = 1 }, { bolt = 0.4 }, nil
+    return run
+end
+
 -- an endless run whose tower cannot fall and has no weapons: monsters pile up at the fastest spawn rate
 local function crowded(addon, seed)
-    local run = addon.Survivor.NewRun("Me-R", 0, seeded(seed))
+    local run = boltRun(addon.Survivor, "Me-R", 0, seeded(seed))
     run.items, run.time = {}, 300
     return run
 end
@@ -28,10 +35,10 @@ local FULL = { nova = 4, cleave = 5, lightning = 5, starfall = 5, smite = 5, kni
 
 -- plays an endless run with `items` from the start to its end; returns the seconds survived
 local function survive(Survivor, items, seed)
-    local run = Survivor.NewRun("Me-R", 0, seeded(seed))
+    local run = boltRun(Survivor, "Me-R", 0, seeded(seed))
     run.items = {}
     for key, level in pairs(items) do run.items[key] = level end
-    run.maxHp = Survivor.BASE_HP + 25 * (run.items.vitality or 0)
+    run.maxHp = Survivor.MaxHealth(run)
     run.hp, run.shield = run.maxHp, Survivor.DefenseStats(run).shield
     while not run.finished and run.time < 1800 do
         Survivor.Advance(run, 0.25)

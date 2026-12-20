@@ -5,7 +5,8 @@ local addonName, addon = ...
 --     projectiles (item icons or sparks with a short trail), the cleave as a sword sweeping round the tower plus a
 --     shockwave, the nova as a frost ring, blast rings, lightning, death puffs, a red flash when the tower is hurt
 --   HUD: timer with the live payout percent, a line towards the next minute, experience bar, level, the owned items
---   level-up: up to three item cards over the arena (the run is paused until one is picked)
+--   level-up: up to five item cards over the arena (the run is paused until one is picked); on prompt levels the element
+--     menu: element cards, then a tile per free ability and a Back button
 --   end: survived = burst, ring, glow and the payout floating up; fallen = shake, red text
 -- The stake is booked as pending when the run starts (Survivor.Begin) and settled when it ends (Survivor.Settle).
 -- While a run is open the game switch is locked (GamesTab.IsBusy). Closing the window pauses the run (no OnUpdate).
@@ -31,6 +32,11 @@ local MAXIMUM_DRAWN_ENEMIES = addon.Survivor.MAXIMUM_ENEMIES
 SurvivorArena.MAXIMUM_DRAWN_ENEMIES = MAXIMUM_DRAWN_ENEMIES
 local SWORD_TEXTURE = "Interface\\Icons\\INV_Sword_04"
 local CARD_WIDTH, CARD_HEIGHT, CARD_GAP, CARD_TITLE_HEIGHT = 54, 66, 3, 14
+-- the element menu's second step: one tile per free ability (at most 5 attacks + 3 offensive passives), Back below
+local TILE_SIZE, TILE_GAP, TILE_ROW, BACK_SIZE = 30, 8, 5, 18
+local TILE_COUNT = addon.Survivor.MAXIMUM.active + #addon.Survivor.ELEMENT_PASSIVES
+-- the HUD's ability rows start this far down the arena (menus keep above them)
+local HUD_ROWS_TOP = ARENA_HEIGHT - 42 - 15 - 2
 local START_SIZE = 38
 -- the companion in the tower's place: seen from above when the client lets the model camera be placed, else from the
 -- front; it turns to the nearest monster and attacks whenever a weapon fires
@@ -73,9 +79,9 @@ local ITEM_TEXT = {
     cleave = { name = Text["Cleave"], description = Text["Hits every monster next to the tower and pushes it back."] },
     nova = { name = Text["Frost nova"], description = Text["Damages and slows every monster around the tower."] },
     might = { name = Text["Might"], description = Text["+20% damage for every weapon."] },
-    haste = { name = Text["Haste"], description = Text["Weapons recharge 12% faster."] },
+    haste = { name = Text["Haste"], description = Text["Weapons and the barrier recharge 12% faster; revenge needs 12% less damage."] },
     armor = { name = Text["Armor"], description = Text["The tower takes 15% less damage."] },
-    vitality = { name = Text["Vitality"], description = Text["+25 maximum health and heals 25."] },
+    vitality = { name = Text["Vitality"], description = Text["+25 maximum health, and 1 more for every tower level reached."] },
     regen = { name = Text["Regeneration"], description = Text["The tower heals 0.8 health per second."] },
     arcane = { name = Text["Arcane missiles"], description = Text["A fan of missiles that seek out monsters."] },
     shadow = { name = Text["Shadow bolt"], description = Text["A slow, heavy bolt that passes through several monsters."] },
@@ -87,25 +93,64 @@ local ITEM_TEXT = {
     knives = { name = Text["Throwing knives"], description = Text["Knives fly out in a turning spiral, very fast."] },
     axe = { name = Text["Throwing axe"], description = Text["Flies out, hits everything in its way and comes back."] },
     starfall = { name = Text["Starfall"], description = Text["Stars rain down on many monsters at once."] },
-    volley = { name = Text["Volley"], description = Text["+1 projectile for every projectile weapon."] },
+    volley = { name = Text["Volley"], description = Text["Every ranged attack hits once more: one more missile, chain jump or strike."] },
     pierce = { name = Text["Penetration"], description = Text["Projectiles pass through one more monster."] },
-    reach = { name = Text["Reach"], description = Text["+15% area for cleave, nova, explosions and strikes."] },
+    reach = { name = Text["Reach"], description = Text["+15% area for cleave, nova, explosions, strikes and thorns."] },
     thorns = { name = Text["Thorns"], description = Text["Monsters touching the tower take 5 damage per second."] },
     deflect = { name = Text["Deflect"], description = Text["Turns 10% of the damage away and hits the attacker with 3x of it."] },
     barrier = { name = Text["Barrier"], description = Text["A shield of 15 that takes hits first and refills after 3 seconds."] },
     leech = { name = Text["Leech"], description = Text["Every kill heals the tower by 0.6."] },
     venom = { name = Text["Venom spikes"], description = Text["Thorns poison attackers: 4 damage per second for 3 s."] },
-    bramble = { name = Text["Bramble ring"], description = Text["Thorns reach 8 px further out."] },
+    bramble = { name = Text["Bramble ring"], description = Text["Thorns reach 10 px further out; a monster entering the ring is rooted for 0.3 s, once."] },
     siphon = { name = Text["Siphon"], description = Text["Heals 4% of the damage thorns, deflect and venom deal."] },
     bulwark = { name = Text["Bulwark"], description = Text["Barrier +5, refills sooner and faster."] },
     retribution = { name = Text["Retribution"], description = Text["A breaking barrier explodes for its strength."] },
-    overgrowth = { name = Text["Overgrowth"], description = Text["Healing at full health becomes a shield of up to 10."] },
+    overgrowth = { name = Text["Overgrowth"], description = Text["Healing at full health becomes a shield of up to 10% of maximum health."] },
+    heartwood = { name = Text["Heartwood"], description = Text["+12% maximum health. Rules out Colossus."] },
+    colossus = { name = Text["Colossus"], description = Text["+6% damage for every 100 maximum health. Rules out Heartwood."] },
+    phoenix = { name = Text["Phoenix"], description = Text["Rising bursts for 50% of maximum health around the tower and pushes monsters back. Rules out Eternal."] },
+    eternal = { name = Text["Eternal"], description = Text["Undying is ready again 150 s after rising, 30 s sooner per level. Rules out Phoenix."] },
     revenge = { name = Text["Revenge"], description = Text["Every 30 damage taken strikes back around the tower."] },
     laststand = { name = Text["Last stand"], description = Text["Below 40% health: 10% less damage, heal 50% more."] },
     frostaura = { name = Text["Frost aura"], description = Text["Monsters near the tower move 8% slower."] },
-    undying = { name = Text["Undying"], description = Text["Once per run the tower rises again with 20% health."] },
+    undying = { name = Text["Undying"], description = Text["Once per run the tower rises again with 20% health, 2 s without damage and a full overgrowth shield."] },
     heal = { name = Text["Heal"], description = Text["Heals the tower by 25."] },
 }
+-- the elements: name, what it does in general (the element card) and per target type (the ability tiles)
+---@type table<string, { name: string, description: string, attack: string, thorns: string, deflect: string, revenge: string }>
+local ELEMENT_TEXT = {
+    fire = { name = Text["Fire"], description = Text["Burn: hits keep burning for a while."],
+        attack = Text["Hits burn for 30% of the hit over 3 s."],
+        thorns = Text["Monsters on the thorns burn for 2 s."],
+        deflect = Text["The attacker burns for 50% of what is sent back over 3 s."],
+        revenge = Text["Every monster in the shockwave burns for 30% of it over 3 s."] },
+    frost = { name = Text["Frost"], description = Text["Chill: slows what it hits (never on top of the frost nova)."],
+        attack = Text["Hits slow the monster for 1 s."],
+        thorns = Text["Monsters in the thorns are slowed while inside."],
+        deflect = Text["The attacker is slowed for 1 s."],
+        revenge = Text["The shockwave slows every monster it hits for 1.5 s."] },
+    storm = { name = Text["Storm"], description = Text["Arc: part of every hit jumps to another monster."],
+        attack = Text["Each hit jumps to 1 monster within 50 px for 40%."],
+        thorns = Text["Thorns damage jumps to 1 monster within 60 px for 40%."],
+        deflect = Text["What is sent back jumps to 1 monster within 50 px for 40%."],
+        revenge = Text["The shockwave chains to 2 monsters outside it for 40%."] },
+    shadow = { name = Text["Shadow"], description = Text["Drain: the tower heals from the damage."],
+        attack = Text["Kills heal the tower by 0.5% of its maximum health."],
+        thorns = Text["The tower heals 3% of the thorns damage."],
+        deflect = Text["The tower heals 5% of what is sent back."],
+        revenge = Text["The tower heals 5% of the shockwave damage."] },
+    earth = { name = Text["Earth"], description = Text["Quake: kills shake the ground around them."],
+        attack = Text["Kills deal 25% of the hit around the corpse and push monsters back."],
+        thorns = Text["Kills deal one second of thorns damage around the corpse."],
+        deflect = Text["Kills deal 25% of the hit around the corpse."],
+        revenge = Text["The shockwave reaches 25% further."] },
+    arcane = { name = Text["Arcane"], description = Text["Focus: more reach and precision."],
+        attack = Text["Projectiles home in; other attacks reach 10% further."],
+        thorns = Text["Thorns reach 10 px further out."],
+        deflect = Text["Sends back 3.5x instead of 3x."],
+        revenge = Text["A shockwave every 24 damage taken instead of 30."] },
+}
+SurvivorArena.ELEMENT_TEXT = ELEMENT_TEXT
 -- the three ability groups: name (the card corner's tooltip) and colour (card corner, HUD row edge)
 local GROUP_STYLE = {
     active = { name = Text["Attack"], color = { 1, 0.45, 0.25 } },
@@ -166,8 +211,10 @@ local function drawEnemies(run)
         end
         place(texture, enemy.x, enemy.y, enemy.radius * 2 + 4)
         if enemy.flash > 0 then texture:SetVertexColor(1, 0.4, 0.4)
+        elseif (enemy.root or 0) > 0 then texture:SetVertexColor(0.75, 0.6, 0.35)
+        elseif (enemy.burn or 0) > 0 then texture:SetVertexColor(1, 0.6, 0.3)
         elseif (enemy.poison or 0) > 0 then texture:SetVertexColor(0.55, 1, 0.45)
-        elseif enemy.slow > 0 then texture:SetVertexColor(0.55, 0.8, 1)
+        elseif enemy.slow > 0 or (enemy.chill or 0) > 0 then texture:SetVertexColor(0.55, 0.8, 1)
         else texture:SetVertexColor(1, 1, 1) end
         texture:SetAlpha(1)
         texture:Show()
@@ -243,6 +290,17 @@ local function drawHud(run)
             if slot then
                 if slot.key ~= item.key then slot.key = item.key; addon.UIHelpers.SetTextureOr(slot.icon, item.icon, item.color) end
                 slot.levelText:SetText(tostring(level))
+                -- an element: a ring in its colour inside the slot (the icon shrinks by a pixel)
+                local element = addon.Survivor.ELEMENT_BY_KEY[run.elements and run.elements[item.key] or ""]
+                if slot.element ~= (element and element.key or false) then
+                    slot.element = element and element.key or false
+                    slot.ring:SetShown(element ~= nil)
+                    if element then slot.ring:SetColorTexture(element.color[1], element.color[2], element.color[3], 1) end
+                    local inset = element and 1.5 or 0
+                    slot.icon:ClearAllPoints()
+                    slot.icon:SetPoint("TOPLEFT", inset, -inset); slot.icon:SetPoint("BOTTOMRIGHT", -inset, inset)
+                end
+                slot.level = level
                 slot:Show()
             end
         end
@@ -440,14 +498,25 @@ local function handleEvent(event)
     local Animate = addon.Animate
     local run = SurvivorArena.state.run
     if run and ATTACK_EVENTS[event.kind] then petAttack(run) end
+    local Survivor = addon.Survivor
     if event.kind == "blast" then
-        local item = addon.Survivor.ITEM_BY_KEY[event.weapon]
-        local color = item and item.color or { 1, 0.8, 0.3 }
+        local source = Survivor.ITEM_BY_KEY[event.weapon or ""] or Survivor.ELEMENT_BY_KEY[event.element or ""]
+        local color = source and source.color or { 1, 0.8, 0.3 }
         blastRing(event.x, event.y, event.radius, color)
-        if event.weapon ~= "fireball" then puff(event.x, event.y, color) end   -- strikes flash where they land
+        if event.weapon ~= "fireball" then puff(event.x, event.y, color) end   -- strikes and quakes flash where they land
+        if event.weapon == "phoenix" then
+            Animate.Burst("survivorPhoenix", widgets.effects, widgets.towerAnchor, 0, 0, { count = 26, speed = 200, gravity = -60, size = 14,
+                color = color })
+        end
     elseif event.kind == "zap" then
-        local item = addon.Survivor.ITEM_BY_KEY[event.weapon]
-        zap(event.points, item and item.color or { 0.6, 0.8, 1 })
+        local source = Survivor.ITEM_BY_KEY[event.weapon or ""] or Survivor.ELEMENT_BY_KEY[event.element or ""]
+        zap(event.points, source and source.color or { 0.6, 0.8, 1 })
+    elseif event.kind == "element" then   -- an ability took an element: a ring and sparks in its colour
+        local element = Survivor.ELEMENT_BY_KEY[event.element]
+        Animate.Ring("survivorElement", widgets.effects, widgets.towerAnchor, 20, 200, element.color, 0.6)
+        Animate.Burst("survivorElement", widgets.effects, widgets.towerAnchor, 0, 0, { count = 20, speed = 160, gravity = 120, size = 12,
+            color = element.color })
+        addon.Api.PlaySoundNamed({ "UI_EPICLOOT_TOAST", "LEVELUP" })
     elseif event.kind == "kill" then
         local kind = addon.Survivor.ENEMY_BY_KEY[event.enemy]
         puff(event.x, event.y, kind and kind.color or { 1, 0.8, 0.3 })
@@ -494,6 +563,8 @@ end
 
 local function hideCards()
     for _, card in ipairs(widgets.cards) do card:Hide() end
+    for _, tile in ipairs(widgets.tiles or {}) do tile:Hide() end
+    if widgets.backButton then widgets.backButton:Hide() end
     widgets.cardTitle:Hide()
 end
 
@@ -522,13 +593,61 @@ function SurvivorArena.CardLayout(count)
     return layout
 end
 
+-- The element menu's second step in arena rectangles (as CardLayout): the title, one tile per free ability (one row of
+-- up to TILE_ROW, else two rows, the first one longer), centred, and the Back button under them; the block keeps above
+-- the HUD's ability rows.
+---@param count integer tiles shown, 1..TILE_COUNT
+---@return { title: table, tiles: table[], back: table }
+function SurvivorArena.ElementLayout(count)
+    local rows = count <= TILE_ROW and 1 or 2
+    local perRow = rows == 1 and count or math.ceil(count / 2)
+    local height = rows * TILE_SIZE + (rows - 1) * TILE_GAP + TILE_GAP + BACK_SIZE
+    local top = math.min(math.floor((ARENA_HEIGHT - height) / 2) + 8, HUD_ROWS_TOP - height)
+    local layout = {
+        title = { name = "title", left = 4, right = ARENA_WIDTH - 4, top = top - 4 - CARD_TITLE_HEIGHT, bottom = top - 4 },
+        tiles = {},
+    }
+    for index = 1, count do
+        local row = index <= perRow and 1 or 2
+        local inRow = row == 1 and math.min(count, perRow) or count - perRow
+        local column = row == 1 and index or index - perRow
+        local width = inRow * TILE_SIZE + (inRow - 1) * TILE_GAP
+        local left = math.floor((ARENA_WIDTH - width) / 2) + (column - 1) * (TILE_SIZE + TILE_GAP)
+        local tileTop = top + (row - 1) * (TILE_SIZE + TILE_GAP)
+        layout.tiles[index] = { name = "tile" .. index, left = left, right = left + TILE_SIZE, top = tileTop, bottom = tileTop + TILE_SIZE }
+    end
+    local backTop = top + rows * TILE_SIZE + (rows - 1) * TILE_GAP + TILE_GAP
+    local backLeft = math.floor((ARENA_WIDTH - BACK_SIZE) / 2)
+    layout.back = { name = "back", left = backLeft, right = backLeft + BACK_SIZE, top = backTop, bottom = backTop + BACK_SIZE }
+    return layout
+end
+
+-- The hover text of an ability tile of the element menu: the ability, then the element in its colour with what it does
+-- to this ability (the line of its target type).
+---@param key string the ability
+---@param elementKey string
+---@return { text: string, color: number[], wrap?: boolean }[] lines, the first is the title
+function SurvivorArena.ElementTileTooltip(key, elementKey)
+    local element = addon.Survivor.ELEMENT_BY_KEY[elementKey]
+    local texts = ELEMENT_TEXT[elementKey]
+    return { { text = ITEM_TEXT[key].name, color = { 1, 1, 1 } },
+        { text = texts.name, color = element.color },
+        { text = texts[addon.Survivor.ElementTargetType(key)], color = { 0.85, 0.85, 0.85 }, wrap = true } }
+end
+
 -- The hover text of a level-up card: the name, then the group in its colour with "New! 3/5" (the group slot it fills)
--- or "Lv n", then the description. The heal card has no group line.
+-- or "Lv n", then the description. The heal card has no group line. An element card: its name, "Element" in its colour,
+-- what it does.
 ---@param run SurvivorRun
 ---@param choice SurvivorChoice
 ---@return { text: string, color: number[], wrap?: boolean }[] lines, the first is the title
 function SurvivorArena.CardTooltip(run, choice)
     local Survivor = addon.Survivor
+    if choice.pick == "element" then
+        local element, texts = Survivor.ELEMENT_BY_KEY[choice.key], ELEMENT_TEXT[choice.key]
+        return { { text = texts.name, color = { 1, 1, 1 } }, { text = Text["Element"], color = element.color },
+            { text = texts.description, color = { 0.85, 0.85, 0.85 }, wrap = true } }
+    end
     local item = Survivor.ITEM_BY_KEY[choice.key] or Survivor.HEAL
     local texts = ITEM_TEXT[choice.key]
     local lines = { { text = texts.name, color = { 1, 1, 1 } } }
@@ -543,23 +662,67 @@ function SurvivorArena.CardTooltip(run, choice)
     return lines
 end
 
+-- The element menu's second step: a tile per free ability (its icon framed in the element colour) and Back.
+---@param run SurvivorRun
+local function showTiles(run)
+    local Survivor = addon.Survivor
+    local elementKey = run.elementPrompt.element
+    local element = Survivor.ELEMENT_BY_KEY[elementKey]
+    for _, card in ipairs(widgets.cards) do card:Hide() end
+    local layout = SurvivorArena.ElementLayout(math.min(#run.choices, TILE_COUNT))
+    for index, tile in ipairs(widgets.tiles) do
+        local choice = run.choices[index]
+        local rect = layout.tiles[index]
+        if choice and rect then
+            local item = Survivor.ITEM_BY_KEY[choice.key]
+            addon.UIHelpers.SetTextureOr(tile.icon, item.icon, item.color)
+            tile.edge:SetColorTexture(element.color[1], element.color[2], element.color[3], 0.95)
+            tile.key = choice.key
+            tile.tooltipLines = SurvivorArena.ElementTileTooltip(choice.key, elementKey)
+            tile:ClearAllPoints()
+            tile:SetPoint("TOPLEFT", widgets.arena, "TOPLEFT", rect.left, -rect.top)
+            tile:Show()
+            addon.Animate.FadeIn(tile, 0.12 + 0.03 * index)
+        else
+            tile:Hide()
+        end
+    end
+    local back = widgets.backButton
+    back:ClearAllPoints()
+    back:SetPoint("TOPLEFT", widgets.arena, "TOPLEFT", layout.back.left, -layout.back.top)
+    back:Show()
+    widgets.cardTitle:SetText(Format(Text["Pick an ability for {element}"], { element = ELEMENT_TEXT[elementKey].name }))
+    widgets.cardTitle:Show()
+    addon.Animate.FadeIn(widgets.cardTitle, 0.2)
+end
+
 ---@param run SurvivorRun
 local function showCards(run)
+    local prompt = run.elementPrompt
+    if prompt and prompt.element then showTiles(run) return end
+    for _, tile in ipairs(widgets.tiles) do tile:Hide() end
+    widgets.backButton:Hide()
     local choices = run.choices
     local layout = SurvivorArena.CardLayout(#choices)
     for index, card in ipairs(widgets.cards) do
         local choice = choices[index]
         if choice then
             local Survivor = addon.Survivor
-            local item = Survivor.ITEM_BY_KEY[choice.key] or Survivor.HEAL
+            -- an element card: the element's icon and name, its colour on the rim and in the corner
+            local element = choice.pick == "element" and Survivor.ELEMENT_BY_KEY[choice.key] or nil
+            local item = element or Survivor.ITEM_BY_KEY[choice.key] or Survivor.HEAL
+            local name = element and ELEMENT_TEXT[choice.key].name or ITEM_TEXT[choice.key].name
             addon.UIHelpers.SetTextureOr(card.icon, item.icon, item.color)
             -- a long name shrinks to fit the card before it is cut with "..."
             local fitText = addon.UI.Widgets.FitText
-            if fitText then fitText(card.nameText, ITEM_TEXT[choice.key].name, 0.7) else card.nameText:SetText(ITEM_TEXT[choice.key].name) end
+            if fitText then fitText(card.nameText, name, 0.7) else card.nameText:SetText(name) end
             -- the group: its icon in a frame of the group colour; the heal card has none
-            local style = GROUP_STYLE[item.kind]
+            local style = not element and GROUP_STYLE[item.kind] or nil
             card.groupName = style and style.name or false
-            card.groupFrame:SetShown(style ~= nil); card.groupIcon:SetShown(style ~= nil)
+            card.groupFrame:SetShown(style ~= nil or element ~= nil); card.groupIcon:SetShown(style ~= nil)
+            local rim = element and element.color or { 0.85, 0.66, 0.2 }
+            card.edge:SetColorTexture(rim[1], rim[2], rim[3], 0.9)
+            if element then card.groupFrame:SetColorTexture(rim[1], rim[2], rim[3], 0.95) end
             if style then
                 card.groupFrame:SetColorTexture(style.color[1], style.color[2], style.color[3], 0.95)
                 addon.UIHelpers.SetTextureOr(card.groupIcon, Survivor.GROUP_ICONS[item.kind], style.color)
@@ -575,6 +738,9 @@ local function showCards(run)
             card:Hide()
         end
     end
+    -- the first pick of a run (the tower owns nothing yet) has its own title, the element menu too
+    widgets.cardTitle:SetText(prompt and Text["Pick an element"]
+        or next(run.items) == nil and Text["Pick your first item"] or Text["Level up! Pick an item"])
     widgets.cardTitle:Show()
     addon.Animate.FadeIn(widgets.cardTitle, 0.2)
 end
@@ -706,6 +872,14 @@ function SurvivorArena.Choose(index)
     drawHud(run)
 end
 
+-- Back from the abilities of the element menu to its element cards.
+function SurvivorArena.ElementBack()
+    local run = SurvivorArena.state.run
+    if not run or not addon.Survivor.ElementBack(run) then return end
+    addon.Api.PlaySoundNamed({ "IG_MAINMENU_OPTION_CHECKBOX_OFF" })
+    showCards(run)
+end
+
 -- The Start button: book the stake as pending and open a run; during a run the same button gives up before 1:00 (a loss)
 -- or cashes out the percent reached.
 ---@return SurvivorRun|nil
@@ -735,10 +909,23 @@ function SurvivorArena.Start()
     addon.Log.Debug("games.survivor", "a survivor run started", { stake = stake })
     drawHud(run)
     paintBomb()
+    if run.choices then showCards(run) end   -- the first pick: the run waits until an item is taken
     return run
 end
 
 ------------------------------------------------------------------ build
+
+-- OnEnter of a card, tile or HUD slot: its tooltipLines (the first line is the title)
+---@param self table
+local function showLinesTooltip(self)
+    if not self.tooltipLines or not GameTooltip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    for lineIndex, line in ipairs(self.tooltipLines) do
+        local r, g, b = line.color[1], line.color[2], line.color[3]
+        if lineIndex == 1 then GameTooltip:SetText(line.text, r, g, b) else GameTooltip:AddLine(line.text, r, g, b, line.wrap) end
+    end
+    GameTooltip:Show()
+end
 
 ---@param parent table
 ---@param index integer
@@ -752,6 +939,7 @@ local function buildCard(parent, index)
     plate:SetAllPoints(); plate:SetColorTexture(0.06, 0.05, 0.03, 0.92)
     local edge = card:CreateTexture(nil, "BACKGROUND", nil, -1)
     edge:SetPoint("TOPLEFT", -1, 1); edge:SetPoint("BOTTOMRIGHT", 1, -1); edge:SetColorTexture(0.85, 0.66, 0.2, 0.9)
+    card.edge = edge
     local highlight = card:CreateTexture(nil, "HIGHLIGHT")
     highlight:SetAllPoints(); highlight:SetColorTexture(1, 0.85, 0.3, 0.15)
     local face = SurvivorArena.CardLayout(1).face
@@ -769,18 +957,31 @@ local function buildCard(parent, index)
     card.groupIcon = card:CreateTexture(nil, "OVERLAY")
     place(card.groupIcon, face.group, 1); card.groupIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     card:SetScript("OnClick", function() SurvivorArena.Choose(index) end)
-    card:SetScript("OnEnter", function(self)
-        if not self.tooltipLines or not GameTooltip then return end
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        for lineIndex, line in ipairs(self.tooltipLines) do
-            local r, g, b = line.color[1], line.color[2], line.color[3]
-            if lineIndex == 1 then GameTooltip:SetText(line.text, r, g, b) else GameTooltip:AddLine(line.text, r, g, b, line.wrap) end
-        end
-        GameTooltip:Show()
-    end)
+    card:SetScript("OnEnter", showLinesTooltip)
     card:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     card:Hide()
     return card
+end
+
+-- An ability tile of the element menu: the ability's icon in a frame of the element colour.
+---@param parent table
+---@param index integer
+---@return table tile button
+local function buildTile(parent, index)
+    local tile = CreateFrame("Button", nil, parent)
+    tile:SetSize(TILE_SIZE, TILE_SIZE)
+    tile:EnableMouse(true)
+    tile.edge = tile:CreateTexture(nil, "BACKGROUND")
+    tile.edge:SetAllPoints()
+    tile.icon = tile:CreateTexture(nil, "ARTWORK")
+    tile.icon:SetPoint("TOPLEFT", 2, -2); tile.icon:SetPoint("BOTTOMRIGHT", -2, 2); tile.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    local highlight = tile:CreateTexture(nil, "HIGHLIGHT")
+    highlight:SetAllPoints(); highlight:SetColorTexture(1, 1, 1, 0.18)
+    tile:SetScript("OnClick", function() SurvivorArena.Choose(index) end)
+    tile:SetScript("OnEnter", showLinesTooltip)
+    tile:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    tile:Hide()
+    return tile
 end
 
 ---@param arena table
@@ -806,7 +1007,23 @@ local function buildHud(arena)
         for index = 1, addon.Survivor.MAXIMUM[kind] do
             local slot = CreateFrame("Frame", nil, arena)
             slot:SetSize(15, 15); slot:SetPoint("BOTTOMRIGHT", arena, "BOTTOMRIGHT", -4 - (index - 1) * 17, rowY)   -- right to left
+            slot.ring = slot:CreateTexture(nil, "BACKGROUND"); slot.ring:SetAllPoints(); slot.ring:Hide()
             slot.icon = slot:CreateTexture(nil, "ARTWORK"); slot.icon:SetAllPoints(); slot.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            slot.element = false
+            -- hover: the ability, its level and its element
+            slot:EnableMouse(true)
+            slot:SetScript("OnEnter", function(self)
+                if not self.key then return end
+                self.tooltipLines = { { text = ITEM_TEXT[self.key].name, color = { 1, 1, 1 } },
+                    { text = Format(Text["Lv {n}"], { n = self.level or 1 }), color = { 0.85, 0.85, 0.85 } } }
+                if self.element then
+                    self.tooltipLines[3] = { text = ELEMENT_TEXT[self.element].name .. ": "
+                        .. ELEMENT_TEXT[self.element][addon.Survivor.ElementTargetType(self.key)],
+                        color = addon.Survivor.ELEMENT_BY_KEY[self.element].color, wrap = true }
+                end
+                showLinesTooltip(self)
+            end)
+            slot:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
             slot.levelText = Widgets.CreateFontString(slot, "NumberFontNormalSmall", "RIGHT")
             slot.levelText:SetPoint("BOTTOMRIGHT", slot, "BOTTOMRIGHT", 2, -2)
             slot:Hide()
@@ -984,6 +1201,10 @@ function SurvivorArena.Build(panel)
     widgets.cardTitle:SetText(Text["Level up! Pick an item"]); widgets.cardTitle:Hide()
     widgets.cards = {}
     for index = 1, addon.Survivor.OFFER_SIZE do widgets.cards[index] = buildCard(cardLayer, index) end
+    widgets.tiles = {}
+    for index = 1, TILE_COUNT do widgets.tiles[index] = buildTile(cardLayer, index) end
+    widgets.backButton = Widgets.CreateIconButton(cardLayer, "back", BACK_SIZE, Text["Back"], function() SurvivorArena.ElementBack() end)
+    widgets.backButton:Hide()
 
     -- controls: the stake with the start / give up / cash out icon on its line (right of the "!" slot), the result
     widgets.stake = addon.GamesTab.CreateStakeRow(panel, 36, -STAKE_TOP, function() SurvivorArena.Start() end, function()

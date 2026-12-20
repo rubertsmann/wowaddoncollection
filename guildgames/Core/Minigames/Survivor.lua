@@ -4,8 +4,9 @@ local addonName, addon = ...
 -- draws a run and forwards the item choices.
 --
 -- A tower stands in the middle of the arena. Monsters walk in from the edges and hurt the tower while they touch it. The
--- tower fights on its own with its attacks: it starts with a bolt (projectile at the nearest monster); more abilities
--- come from level-ups. Kills give experience; every level offers up to 3 abilities (new ones or a level of an owned one)
+-- tower fights on its own with its attacks: it starts with none and picks its first ability (at least one attack is on
+-- the cards) before anything moves; more abilities
+-- come from level-ups. Kills give experience; every level offers up to OFFER_SIZE abilities (new ones or a level of an owned one)
 -- and the run pauses until one is picked. Abilities come in three groups of at most five each (Survivor.MAXIMUM):
 -- attacks (deal damage on their own cooldown), upgrades (make owned abilities better; offered only while the tower owns
 -- something they upgrade, `requires`) and passive effects (act on their own all the time).
@@ -35,6 +36,11 @@ local addonName, addon = ...
 ---@field flash number seconds of hit flash left (drawing only)
 ---@field poison? number seconds of venom left
 ---@field poisonDps? number venom damage per second
+---@field burn? number seconds of burn left (fire element)
+---@field burnDps? number burn damage per second
+---@field root? number seconds the monster cannot move (bramble ring)
+---@field rooted? boolean the bramble ring has rooted it once (never again)
+---@field chill? number seconds of frost element slow left (CHILL_FACTOR)
 
 ---@class SurvivorProjectile
 ---@field weapon string
@@ -54,8 +60,9 @@ local addonName, addon = ...
 ---@field maxLife number
 
 ---@class SurvivorEvent
----@field kind "shot"|"hit"|"kill"|"cleave"|"nova"|"blast"|"zap"|"hurt"|"shieldbreak"|"levelup"|"milestone"|"capped"|"revive"|"lost"
----@field weapon? string shot, blast, zap: the ability key (blast: also "retribution" and "revenge", around the tower)
+---@field kind "shot"|"hit"|"kill"|"cleave"|"nova"|"blast"|"zap"|"hurt"|"shieldbreak"|"levelup"|"milestone"|"capped"|"revive"|"lost"|"element"
+---@field weapon? string shot, blast, zap: the ability key (blast: also "retribution", "revenge" and "phoenix", around the tower); element: the ability that received it
+---@field element? string zap, blast: the element that made it (an arc or a quake); element: the element applied
 ---@field points? number[][] zap: the chain's points { x, y }, from the tower
 ---@field pct? integer milestone, capped: the payout percent reached
 ---@field x? number
@@ -64,8 +71,10 @@ local addonName, addon = ...
 ---@field enemy? string
 
 ---@class SurvivorChoice
----@field key string item key (Survivor.ITEM_BY_KEY), or "heal" (the fallback when nothing can level)
----@field level integer the level it reaches when picked (0 for the heal)
+---@field key string item key (Survivor.ITEM_BY_KEY), "heal" (the fallback when nothing can level), an element key (pick "element") or the ability that receives the element (pick "target")
+---@field level integer the level it reaches when picked (0 for the heal and elements; targets: the ability's level)
+---@field pick? "element"|"target" the element menu: step 1 (an element card), step 2 (an ability for the chosen element)
+---@field element? string pick "target": the element it receives
 
 ---@class SurvivorRun
 ---@field name string
@@ -100,7 +109,11 @@ local addonName, addon = ...
 ---@field overgrowth number green shield points left (overgrowth: healing above full health)
 ---@field revengeCharge number damage taken towards the next revenge shockwave
 ---@field revengeCooldown number seconds until revenge may strike again
----@field undyingUsed? boolean undying has risen the tower in this run
+---@field undyingReady? number seconds until undying can rise the tower again (0 or nil: ready; math.huge: used, no eternal)
+---@field elements table<string, string> ability key -> element it carries (for the rest of the run)
+---@field elementPrompt? { offer: string[], element?: string } the open element menu (run.choices holds its cards)
+---@field elementDue integer element menus earned on prompt levels and not opened yet
+---@field elementBank integer a prompt level that found no free ability (at most Survivor.ELEMENT_BANK)
 ---@field invulnerable number seconds the tower takes no damage (after undying)
 ---@field net? integer set by Settle
 ---@field bombed? boolean a Survivor Bomb was used (the play is marked)
@@ -188,14 +201,19 @@ for _, kind in ipairs(Survivor.ENEMIES) do Survivor.ENEMY_BY_KEY[kind.key] = kin
 ---@field icon string
 ---@field color number[]
 ---@field requires? string[] upgrades only: offered while the tower owns at least one of these
+---@field excludes? string[] split paths: never offered while the tower owns one of these (always mutual)
 
 -- what the upgrades upgrade (Survivor.Unlocked)
 local PROJECTILES = { "bolt", "arcane", "shadow", "arrows", "fireball", "icelance", "knives", "axe" }
-local AREAS = { "cleave", "nova", "fireball", "smite", "starfall", "bramble", "frostaura", "revenge", "retribution" }
+local RANGED = { "lightning", "smite", "starfall" }   -- every ranged weapon: the projectiles plus these
+for _, key in ipairs(PROJECTILES) do RANGED[#RANGED + 1] = key end
+local AREAS = { "cleave", "nova", "fireball", "smite", "starfall", "thorns", "bramble", "frostaura", "revenge", "retribution" }
 local ATTACKS = { "bolt", "cleave", "nova", "arcane", "shadow", "arrows", "lightning", "fireball", "icelance", "smite",
     "knives", "axe", "starfall" }
 local DAMAGING = { "thorns", "deflect", "revenge", "retribution" }
 for _, key in ipairs(ATTACKS) do DAMAGING[#DAMAGING + 1] = key end
+local HASTENED = { "barrier", "revenge" }   -- haste: attacks recharge, the barrier refills, revenge needs less damage
+for _, key in ipairs(ATTACKS) do HASTENED[#HASTENED + 1] = key end
 
 ---@type SurvivorItem[] (names and descriptions: UI/SurvivorArena.lua, localized)
 Survivor.ITEMS = {
@@ -215,9 +233,9 @@ Survivor.ITEMS = {
     { key = "might", kind = "upgrade", maximum = 5, icon = "Interface\\Icons\\Spell_Nature_Strength", color = { 1, 0.3, 0.3 },
         requires = DAMAGING },
     { key = "haste", kind = "upgrade", maximum = 5, icon = "Interface\\Icons\\Spell_Nature_Invisibilty", color = { 1, 1, 0.4 },
-        requires = ATTACKS },
+        requires = HASTENED },
     { key = "volley", kind = "upgrade", maximum = 2, icon = "Interface\\Icons\\Ability_Marksmanship", color = { 1, 0.85, 0.4 },
-        requires = PROJECTILES },
+        requires = RANGED },
     { key = "pierce", kind = "upgrade", maximum = 3, icon = "Interface\\Icons\\Ability_ImpalingBolt", color = { 0.85, 0.85, 1 },
         requires = PROJECTILES },
     { key = "reach", kind = "upgrade", maximum = 4, icon = "Interface\\Icons\\Spell_Nature_WispSplode", color = { 0.6, 0.6, 1 },
@@ -233,7 +251,16 @@ Survivor.ITEMS = {
     { key = "retribution", kind = "upgrade", maximum = 4, icon = "Interface\\Icons\\Spell_Holy_AuraOfLight", color = { 1, 0.9, 0.45 },
         requires = { "barrier" } },
     { key = "overgrowth", kind = "upgrade", maximum = 4, icon = "Interface\\Icons\\Spell_Nature_Tranquility", color = { 0.35, 0.95, 0.45 },
-        requires = { "regen", "leech", "siphon" } },
+        requires = { "regen", "leech", "siphon", "undying" } },
+    -- split paths: vitality leads to heartwood or colossus, undying to phoenix or eternal (one of each pair per run)
+    { key = "heartwood", kind = "upgrade", maximum = 3, icon = "Interface\\Icons\\Spell_Nature_ResistNature", color = { 0.45, 0.8, 0.35 },
+        requires = { "vitality" }, excludes = { "colossus" } },
+    { key = "colossus", kind = "upgrade", maximum = 3, icon = "Interface\\Icons\\Ability_Warrior_InnerRage", color = { 0.9, 0.5, 0.35 },
+        requires = { "vitality" }, excludes = { "heartwood" } },
+    { key = "phoenix", kind = "upgrade", maximum = 3, icon = "Interface\\Icons\\Spell_Fire_SealOfFire", color = { 1, 0.5, 0.15 },
+        requires = { "undying" }, excludes = { "eternal" } },
+    { key = "eternal", kind = "upgrade", maximum = 3, icon = "Interface\\Icons\\Spell_Nature_Reincarnation", color = { 1, 0.95, 0.7 },
+        requires = { "undying" }, excludes = { "phoenix" } },
     { key = "armor", kind = "passive", maximum = 5, icon = "Interface\\Icons\\INV_Shield_06", color = { 0.7, 0.7, 0.7 } },
     { key = "vitality", kind = "passive", maximum = 5, icon = "Interface\\Icons\\Spell_Holy_Heal", color = { 0.3, 1, 0.4 } },
     { key = "regen", kind = "passive", maximum = 5, icon = "Interface\\Icons\\Spell_Nature_Rejuvenation", color = { 0.3, 0.9, 0.6 } },
@@ -336,10 +363,12 @@ Survivor.RANGED = {
 
 ------------------------------------------------------------------ item stats (one place, also shown in the UI)
 
--- damage multiplier of "might"
+-- damage multiplier of "might", and of colossus (more damage the more maximum health the tower has)
 ---@param run SurvivorRun
 ---@return number
-local function might(run) return 1 + 0.2 * (run.items.might or 0) end
+local function might(run)
+    return 1 + 0.2 * (run.items.might or 0) + 0.06 * (run.items.colossus or 0) * run.maxHp / 100
+end
 
 -- cooldown multiplier of "haste"
 ---@param run SurvivorRun
@@ -361,16 +390,21 @@ local function area(run) return 1 + 0.15 * (run.items.reach or 0) end
 ---@field shieldRefill number barrier points refilled per second
 ---@field leech number health per kill
 ---@field venom number venom damage per second on monsters hit by thorns or deflect
----@field bramble number px beyond the wall that thorns still reach
+---@field bramble number px beyond the wall that thorns still reach (bramble ring and reach)
 ---@field siphon number share of thorns, deflect and venom damage healed
 ---@field retribution number damage of the blast when the barrier breaks
 ---@field overgrowth number most green shield points from healing at full health
 ---@field revenge number damage of a revenge shockwave
+---@field revengeThreshold number damage taken that charges one revenge shockwave
 ---@field laststandTaken number damage taken multiplier below LASTSTAND_HEALTH
 ---@field laststandHealing number healing multiplier below LASTSTAND_HEALTH
 ---@field frostRadius number frost aura reach around the tower (px, from the wall of the monster)
 ---@field frostSlow number share of speed lost inside the frost aura
 ---@field undying number health share the tower rises with (0: not owned)
+---@field undyingSafe number seconds without damage after rising
+---@field root number seconds the bramble ring roots a monster entering it (once per monster)
+---@field phoenix number damage of the phoenix burst when the tower rises
+---@field eternal number seconds until undying is ready again after rising (0: once per run)
 
 Survivor.BARRIER_PAUSE, Survivor.BARRIER_REFILL = 3, 20   -- seconds without damage, then refill per second
 Survivor.VENOM_SECONDS = 3
@@ -379,8 +413,35 @@ Survivor.RETRIBUTION_RADIUS = 55
 Survivor.REVENGE_THRESHOLD, Survivor.REVENGE_RADIUS = 30, 60
 Survivor.REVENGE_COOLDOWN = 1   -- at most one shockwave a second, whatever the damage taken
 Survivor.LASTSTAND_HEALTH = 0.4
-Survivor.UNDYING_SECONDS = 2
+Survivor.UNDYING_SECONDS = { 2, 2.5, 3 }   -- no damage for this long after rising, by undying level
 Survivor.UNDYING_HEALTH = { 0.2, 0.35, 0.5 }
+Survivor.VITALITY_HP, Survivor.VITALITY_GROWTH = 25, 1   -- per vitality level: health, and more per tower level reached
+Survivor.HEARTWOOD_SHARE = 0.12           -- maximum health per heartwood level
+Survivor.BRAMBLE_STEP = 10                -- px of bramble ring per level
+Survivor.BRAMBLE_ROOT = 0.3               -- seconds of root per bramble level
+Survivor.PHOENIX_RADIUS, Survivor.PHOENIX_PUSH = 70, 40
+Survivor.ETERNAL_SECONDS = { 150, 120, 90 }
+
+-- The tower's maximum health: vitality (VITALITY_HP a level, and VITALITY_GROWTH a level for every tower level reached),
+-- times heartwood.
+-- The only place it is computed; refreshHealth() applies it.
+---@param run SurvivorRun
+---@return number
+function Survivor.MaxHealth(run)
+    local vitality = run.items.vitality or 0
+    return (Survivor.BASE_HP + vitality * (Survivor.VITALITY_HP + Survivor.VITALITY_GROWTH * (run.level - 1)))
+        * (1 + Survivor.HEARTWOOD_SHARE * (run.items.heartwood or 0))
+end
+
+-- Raises the maximum health to Survivor.MaxHealth and heals what it gained (never shrinks it: tests and dev runs set a
+-- larger one; a fallen tower is not healed back).
+---@param run SurvivorRun
+local function refreshHealth(run)
+    local maximum = Survivor.MaxHealth(run)
+    if maximum <= run.maxHp then return end
+    if run.hp > 0 then run.hp = run.hp + maximum - run.maxHp end
+    run.maxHp = maximum
+end
 
 -- The tower's defensive numbers from its items (one place, also shown in the UI).
 ---@param run SurvivorRun
@@ -391,16 +452,26 @@ function Survivor.DefenseStats(run)
     local shield = (items.barrier or 0) > 0 and 15 * items.barrier + 5 * bulwark or 0
     local laststand = items.laststand or 0
     local frost = items.frostaura or 0
-    return { armor = 0.85 ^ (items.armor or 0), deflect = math.min(0.6, 0.1 * (items.deflect or 0)), reflect = 3,
+    local elements = run.elements or {}
+    local undying = items.undying or 0
+    return { armor = 0.85 ^ (items.armor or 0), deflect = math.min(0.6, 0.1 * (items.deflect or 0)),
+        reflect = elements.deflect == "arcane" and 3.5 or 3,
         thorns = 5 * (items.thorns or 0) * might(run), shield = shield,
-        shieldPause = Survivor.BARRIER_PAUSE - 0.5 * bulwark, shieldRefill = Survivor.BARRIER_REFILL * (1 + 0.25 * bulwark),
-        leech = 0.6 * (items.leech or 0), venom = 4 * (items.venom or 0) * might(run), bramble = 8 * (items.bramble or 0) * area(run),
+        shieldPause = (Survivor.BARRIER_PAUSE - 0.5 * bulwark) * haste(run),
+        shieldRefill = Survivor.BARRIER_REFILL * (1 + 0.25 * bulwark) / haste(run),
+        leech = 0.6 * (items.leech or 0), venom = 4 * (items.venom or 0) * might(run),
+        bramble = (Survivor.BRAMBLE_STEP * (items.bramble or 0) + Survivor.TOWER_RADIUS) * area(run) - Survivor.TOWER_RADIUS
+            + (elements.thorns == "arcane" and 10 or 0),
+        root = Survivor.BRAMBLE_ROOT * (items.bramble or 0),
         siphon = 0.04 * (items.siphon or 0),
         retribution = (items.retribution or 0) > 0 and shield * (0.6 + 0.3 * items.retribution) * might(run) or 0,
-        overgrowth = 10 * (items.overgrowth or 0), revenge = 12 * (items.revenge or 0) * might(run),
+        overgrowth = 0.1 * (items.overgrowth or 0) * run.maxHp, revenge = 12 * (items.revenge or 0) * might(run),
+        revengeThreshold = (elements.revenge == "arcane" and 24 or Survivor.REVENGE_THRESHOLD) * haste(run),
         laststandTaken = 1 - 0.1 * laststand, laststandHealing = 1 + 0.5 * laststand,
         frostRadius = frost > 0 and (45 + 5 * frost) * area(run) or 0, frostSlow = 0.08 * frost,
-        undying = Survivor.UNDYING_HEALTH[items.undying or 0] or 0 }
+        undying = Survivor.UNDYING_HEALTH[undying] or 0, undyingSafe = Survivor.UNDYING_SECONDS[undying] or 0,
+        phoenix = 0.5 * (items.phoenix or 0) * run.maxHp * might(run),
+        eternal = Survivor.ETERNAL_SECONDS[items.eternal or 0] or 0 }
 end
 
 -- Heals the tower by `amount` (last stand makes it more below 40% health); what goes past full health fills the
@@ -426,27 +497,97 @@ function Survivor.WeaponStats(run, key)
     local level = run.items[key] or 0
     if level <= 0 then return nil end
     local ranged = Survivor.RANGED[key]
+    -- the arcane element: attacks that are not projectiles reach further (projectiles home in instead)
+    local focus = (run.elements and run.elements[key] == "arcane") and Survivor.ARCANE_REACH or 1
     if ranged then
         local stats = ranged.stats(level)
         stats.damage, stats.cooldown = stats.damage * might(run), stats.cooldown * haste(run)
+        stats.count = stats.count + (run.items.volley or 0)   -- volley: +1 missile, chain jump or strike
         if ranged.fire == "projectile" then
-            stats.count = stats.count + (run.items.volley or 0)                 -- volley: +1 projectile per volley
             stats.pierce = (stats.pierce or 0) + (run.items.pierce or 0)        -- penetration: +1 monster passed through
         end
         if stats.splash then stats.splash = stats.splash * area(run) end
-        if stats.radius then stats.radius = stats.radius * area(run) end
+        if stats.radius then stats.radius = stats.radius * area(run) * focus end
         stats.shots = stats.count
         return stats
     elseif key == "cleave" then
         return { damage = (9 + 5 * (level - 1)) * might(run), cooldown = 1.5 * 0.9 ^ (level - 1) * haste(run),
-            radius = (36 + 5 * level) * area(run) }
+            radius = (36 + 5 * level) * area(run) * focus }
     end
     return { damage = (5 + 4 * (level - 1)) * might(run), cooldown = 4.5 * 0.9 ^ (level - 1) * haste(run),
-        radius = (70 + 10 * level) * area(run) }
+        radius = (70 + 10 * level) * area(run) * focus }
 end
 
 Survivor.NOVA_SLOW_SECONDS, Survivor.NOVA_SLOW_FACTOR = 2, 0.45
 Survivor.CLEAVE_KNOCKBACK = 10
+
+------------------------------------------------------------------ elements
+
+-- Elemental afflictions: on prompt levels (ELEMENT_FIRST, then every ELEMENT_EVERY) the run pauses for a menu of up to
+-- ELEMENT_OFFER elements; the picked one goes on an owned attack or offensive passive without one, for the rest of the
+-- run. Every hit of that ability then carries the element (applyHit). Names and texts: UI/SurvivorArena.lua.
+Survivor.ELEMENT_FIRST, Survivor.ELEMENT_EVERY = 5, 8
+Survivor.ELEMENT_OFFER = 3
+Survivor.ELEMENT_BANK = 1   -- prompt levels with no free ability kept for later
+---@type string[] the offensive passives that take an element (strike back sources: they never push)
+Survivor.ELEMENT_PASSIVES = { "thorns", "deflect", "revenge" }
+---@class SurvivorElement
+---@field key string
+---@field icon string
+---@field color number[]
+---@field natives table<string, boolean> attacks that already are this element (never offered as its target)
+---@type SurvivorElement[]
+Survivor.ELEMENTS = {
+    { key = "fire", icon = "Interface\\Icons\\Spell_Fire_Fire", color = { 1, 0.35, 0.16 }, natives = { fireball = true } },
+    { key = "frost", icon = "Interface\\Icons\\Spell_Frost_FrostShock", color = { 0.49, 0.78, 1 }, natives = { icelance = true } },
+    { key = "storm", icon = "Interface\\Icons\\Spell_Nature_Lightning", color = { 0.66, 0.55, 1 }, natives = { lightning = true } },
+    { key = "shadow", icon = "Interface\\Icons\\Spell_Shadow_ShadowWordPain", color = { 0.69, 0.31, 0.85 }, natives = {} },
+    { key = "earth", icon = "Interface\\Icons\\Spell_Nature_EarthBindTotem", color = { 0.73, 0.54, 0.32 }, natives = {} },
+    { key = "arcane", icon = "Interface\\Icons\\Spell_Holy_MagicalSentry", color = { 1, 0.48, 0.85 }, natives = {} },
+}
+---@type table<string, SurvivorElement>
+Survivor.ELEMENT_BY_KEY = {}
+for _, element in ipairs(Survivor.ELEMENTS) do
+    Survivor.ELEMENT_BY_KEY[element.key] = element
+    Survivor.ICONS[#Survivor.ICONS + 1] = element.icon
+end
+---@type string[] every ability that can take an element, in item order (attacks, then the offensive passives)
+Survivor.ELEMENT_TARGET_KEYS = {}
+for _, key in ipairs(Survivor.WEAPON_KEYS) do Survivor.ELEMENT_TARGET_KEYS[#Survivor.ELEMENT_TARGET_KEYS + 1] = key end
+for _, key in ipairs(Survivor.ELEMENT_PASSIVES) do Survivor.ELEMENT_TARGET_KEYS[#Survivor.ELEMENT_TARGET_KEYS + 1] = key end
+
+-- The numbers of each element by target type (attack, thorns, deflect, revenge):
+--   fire: burn, a share of the hit over BURN_SECONDS (thorns: a share of the thorns damage per second, for 2 s)
+--   frost: seconds of slow (thorns: refreshed every tick while inside)
+--   storm: share of the hit that arcs to one more monster (revenge: to ARC_REVENGE monsters outside the shockwave)
+--   shadow: share of the damage dealt that heals the tower (attacks: share of maximum health healed per kill)
+--   earth: kills deal this share of the hit around the corpse (thorns: seconds of thorns damage; revenge: radius factor)
+Survivor.ELEMENT_EFFECTS = {
+    fire = { attack = 0.3, thorns = 0.5, deflect = 0.5, revenge = 0.3 },
+    frost = { attack = 1, thorns = 0.2, deflect = 1, revenge = 1.5 },
+    storm = { attack = 0.4, thorns = 0.4, deflect = 0.4, revenge = 0.4 },
+    shadow = { attack = 0.005, thorns = 0.03, deflect = 0.05, revenge = 0.05 },
+    earth = { attack = 0.25, thorns = 1, deflect = 0.25, revenge = 1.25 },
+}
+Survivor.BURN_SECONDS, Survivor.THORNS_BURN_SECONDS = 3, 2
+Survivor.ARC_JUMP, Survivor.THORNS_ARC_JUMP, Survivor.ARC_REVENGE = 50, 60, 2
+Survivor.QUAKE_RADIUS, Survivor.QUAKE_PUSH = 25, 6
+Survivor.CHILL_FACTOR = 0.7   -- frost element: share of speed kept
+Survivor.ARCANE_HOMING, Survivor.ARCANE_REACH = 3, 1.1
+
+-- "attack" for an attack, else the passive's own key (the target type of the element lines)
+---@param key string
+---@return string
+function Survivor.ElementTargetType(key)
+    return Survivor.ITEM_BY_KEY[key].kind == "active" and "attack" or key
+end
+
+-- True when tower level `level` earns an element menu.
+---@param level integer
+---@return boolean
+function Survivor.ElementDue(level)
+    return level >= Survivor.ELEMENT_FIRST and (level - Survivor.ELEMENT_FIRST) % Survivor.ELEMENT_EVERY == 0
+end
 
 ------------------------------------------------------------------ run
 
@@ -454,17 +595,20 @@ Survivor.CLEAVE_KNOCKBACK = 10
 ---@return integer experience to the next level
 local function experienceFor(level) return 3 + 2 * level end
 
--- A new run (no storage; Survivor.Begin also books the stake as pending).
+-- A new run (no storage; Survivor.Begin also books the stake as pending). It opens with the first cards to pick from.
 ---@param name string
 ---@param stake integer
 ---@param randomFunction fun(): number
 ---@return SurvivorRun
 function Survivor.NewRun(name, stake, randomFunction)
-    return { name = name, stake = stake, random = randomFunction, time = 0, hp = Survivor.BASE_HP,
-        maxHp = Survivor.BASE_HP, level = 1, xp = 0, xpNext = experienceFor(1), kills = 0, items = { bolt = 1 },
-        cooldowns = { bolt = 0.4 }, spirals = {}, enemies = {}, projectiles = {}, spawnTimer = 0.5, nextID = 0,
+    local run = { name = name, stake = stake, random = randomFunction, time = 0, hp = Survivor.BASE_HP,
+        maxHp = Survivor.BASE_HP, level = 1, xp = 0, xpNext = experienceFor(1), kills = 0, items = {},
+        cooldowns = {}, spirals = {}, enemies = {}, projectiles = {}, spawnTimer = 0.5, nextID = 0,
         backlog = 0, maxAlive = 0, choices = nil, pendingLevels = 0, finished = nil, events = {}, accumulator = 0,
-        shield = 0, shieldPause = 0, overgrowth = 0, revengeCharge = 0, revengeCooldown = 0, invulnerable = 0 }
+        shield = 0, shieldPause = 0, overgrowth = 0, revengeCharge = 0, revengeCooldown = 0, invulnerable = 0,
+        elements = {}, elementDue = 0, elementBank = 0 }
+    run.choices = Survivor.Offer(run)   -- the tower starts empty: the first pick happens before anything moves
+    return run
 end
 
 ---@param run SurvivorRun
@@ -497,6 +641,24 @@ function Survivor.Difficulty(time)
     return math.max(0.16, 1.05 - time * 0.0065), (1 + time / 50 + (time / 70) ^ 2.1) * Survivor.Frenzy(time)
 end
 
+-- A young tower meets frail monsters: through tower level EARLY_LEVELS the health factor is at most EARLY_HEALTH[level]
+-- (most level-1 abilities kill a spider with one hit), then the cap grows EARLY_RAMP per level until the time curve
+-- of Survivor.Difficulty takes over (about level 7). Late runs never reach the cap.
+Survivor.EARLY_HEALTH = { 0.55, 0.55, 0.6, 0.65, 0.7 }
+Survivor.EARLY_LEVELS = #Survivor.EARLY_HEALTH
+Survivor.EARLY_RAMP = 3.3
+
+-- The health factor of a monster spawning now: the time curve, capped while the tower is young.
+---@param run SurvivorRun
+---@return number
+function Survivor.HealthFactor(run)
+    local _, healthFactor = Survivor.Difficulty(run.time)
+    local level = math.max(1, run.level or 1)
+    local cap = Survivor.EARLY_HEALTH[math.min(level, Survivor.EARLY_LEVELS)]
+        * Survivor.EARLY_RAMP ^ math.max(0, level - Survivor.EARLY_LEVELS)
+    return math.min(healthFactor, cap)
+end
+
 ---@param run SurvivorRun
 local function spawn(run)
     local random = run.random
@@ -517,7 +679,7 @@ local function spawn(run)
     elseif along < 2 * w + 2 * h then x, y = w, h - (along - 2 * w)
     elseif along < 4 * w + 2 * h then x, y = w - (along - 2 * w - 2 * h), -h
     else x, y = -w, -h + (along - 4 * w - 2 * h) end
-    local _, healthFactor = Survivor.Difficulty(run.time)
+    local healthFactor = Survivor.HealthFactor(run)
     run.nextID = run.nextID + 1
     local hp = chosen.hp * healthFactor
     run.enemies[#run.enemies + 1] = { id = run.nextID, kind = chosen.key, x = x, y = y, hp = hp, maxHp = hp,
@@ -588,11 +750,14 @@ function Survivor.GroupCounts(run)
 end
 
 -- True when an ability may be offered as new: attacks and passive effects always, an upgrade while the tower owns at
--- least one ability it upgrades.
+-- least one ability it upgrades; never while the tower owns the other side of its split path (excludes).
 ---@param run SurvivorRun
 ---@param item SurvivorItem
 ---@return boolean
 function Survivor.Unlocked(run, item)
+    for _, key in ipairs(item.excludes or {}) do
+        if (run.items[key] or 0) > 0 then return false end
+    end
     if not item.requires then return true end
     for _, key in ipairs(item.requires) do
         if (run.items[key] or 0) > 0 then return true end
@@ -601,7 +766,8 @@ function Survivor.Unlocked(run, item)
 end
 
 -- Up to OFFER_SIZE different abilities that can still level up, drawn at random: owned ones below their maximum, and new
--- ones whose group has room and that are unlocked. A plain heal when nothing can level.
+-- ones whose group has room and that are unlocked. While the tower owns no attack, at least one card is an attack (the
+-- last card makes room for one). A plain heal when nothing can level.
 ---@param run SurvivorRun
 ---@return SurvivorChoice[]
 function Survivor.Offer(run)
@@ -612,38 +778,129 @@ function Survivor.Offer(run)
         local allowed = not new or (counts[item.kind] < Survivor.MAXIMUM[item.kind] and Survivor.Unlocked(run, item))
         if level < item.maximum and allowed then open[#open + 1] = item.key end
     end
-    local choices = {}
+    local choices, weaponShown = {}, false
     while #choices < Survivor.OFFER_SIZE and #open > 0 do
         local index = math.min(#open, 1 + math.floor(run.random() * #open))
         local key = table.remove(open, index)
         choices[#choices + 1] = { key = key, level = (run.items[key] or 0) + 1 }
+        weaponShown = weaponShown or Survivor.ITEM_BY_KEY[key].kind == "active"
+    end
+    if counts.active == 0 and not weaponShown and #choices > 0 then
+        local weapons = {}
+        for _, key in ipairs(open) do
+            if Survivor.ITEM_BY_KEY[key].kind == "active" then weapons[#weapons + 1] = key end
+        end
+        if #weapons > 0 then
+            local key = weapons[math.min(#weapons, 1 + math.floor(run.random() * #weapons))]
+            choices[#choices] = { key = key, level = 1 }
+        end
     end
     if #choices == 0 then choices[1] = { key = Survivor.HEAL.key, level = 0 } end
     return choices
 end
 
--- Takes one of the offered items (index into run.choices). Returns false when there is no such choice.
+-- The owned abilities that can still take an element, in item order: attacks and offensive passives without one; with
+-- `element`, also without the attacks that already are that element.
+---@param run SurvivorRun
+---@param element? string
+---@return string[]
+function Survivor.ElementTargets(run, element)
+    local natives = element and Survivor.ELEMENT_BY_KEY[element].natives or {}
+    local targets = {}
+    for _, key in ipairs(Survivor.ELEMENT_TARGET_KEYS) do
+        if (run.items[key] or 0) > 0 and not run.elements[key] and not natives[key] then targets[#targets + 1] = key end
+    end
+    return targets
+end
+
+-- Up to ELEMENT_OFFER different elements that have at least one free ability, drawn at random (run.random).
+---@param run SurvivorRun
+---@return string[]
+function Survivor.ElementOffer(run)
+    local open = {}
+    for _, element in ipairs(Survivor.ELEMENTS) do
+        if #Survivor.ElementTargets(run, element.key) > 0 then open[#open + 1] = element.key end
+    end
+    local offer = {}
+    while #offer < Survivor.ELEMENT_OFFER and #open > 0 do
+        offer[#offer + 1] = table.remove(open, math.min(#open, 1 + math.floor(run.random() * #open)))
+    end
+    return offer
+end
+
+---@param offer string[]
+---@return SurvivorChoice[]
+local function elementChoices(offer)
+    local choices = {}
+    for index, key in ipairs(offer) do choices[index] = { key = key, level = 0, pick = "element" } end
+    return choices
+end
+
+-- Opens the element menu when one is earned (or banked) and nothing else waits: run.choices then holds the element
+-- cards. A menu that finds no free ability is banked (at most ELEMENT_BANK) until one becomes free.
+---@param run SurvivorRun
+local function openElementMenu(run)
+    if run.choices or run.elementPrompt or run.finished or run.hp <= 0 or run.elementDue + run.elementBank == 0 then return end
+    local offer = Survivor.ElementOffer(run)
+    if #offer == 0 then
+        run.elementBank, run.elementDue = math.min(Survivor.ELEMENT_BANK, run.elementBank + run.elementDue), 0
+        return
+    end
+    if run.elementDue > 0 then run.elementDue = run.elementDue - 1 else run.elementBank = run.elementBank - 1 end
+    run.elementPrompt = { offer = offer }
+    run.choices = elementChoices(offer)
+end
+
+-- Back from the abilities of the element menu to the same element cards. Returns false when there is nothing to go
+-- back to.
+---@param run SurvivorRun
+---@return boolean
+function Survivor.ElementBack(run)
+    local prompt = run.elementPrompt
+    if not prompt or not prompt.element then return false end
+    prompt.element = nil
+    run.choices = elementChoices(prompt.offer)
+    return true
+end
+
+-- Takes one of the offered cards (index into run.choices): a level-up item, an element (then its free abilities are
+-- offered) or the ability that receives the chosen element. Returns false when there is no such choice.
 ---@param run SurvivorRun
 ---@param index integer
 ---@return boolean
 function Survivor.Choose(run, index)
     local choice = run.choices and run.choices[index]
     if not choice then return false end
+    if choice.pick == "element" then
+        run.elementPrompt.element = choice.key
+        run.choices = {}
+        for _, key in ipairs(Survivor.ElementTargets(run, choice.key)) do
+            run.choices[#run.choices + 1] = { key = key, level = run.items[key], pick = "target", element = choice.key }
+        end
+        return true
+    elseif choice.pick == "target" then
+        run.elements[choice.key] = choice.element
+        run.elementPrompt, run.choices = nil, nil
+        emit(run, { kind = "element", weapon = choice.key, element = choice.element })
+        openElementMenu(run)
+        return true
+    end
     if choice.key == Survivor.HEAL.key then
         run.hp = math.min(run.maxHp, run.hp + Survivor.HEAL_AMOUNT)
     else
         local item = Survivor.ITEM_BY_KEY[choice.key]
         run.items[choice.key] = math.min(item.maximum, (run.items[choice.key] or 0) + 1)
+        refreshHealth(run)
         if choice.key == "barrier" or choice.key == "bulwark" then run.shield = Survivor.DefenseStats(run).shield end
-        if choice.key == "vitality" then
-            run.maxHp = Survivor.BASE_HP + 25 * run.items.vitality
-            run.hp = math.min(run.maxHp, run.hp + 25)
-        end
+        -- eternal taken after the tower already rose: the recharge starts now
+        if choice.key == "eternal" and run.undyingReady == math.huge then run.undyingReady = Survivor.DefenseStats(run).eternal end
     end
     run.choices = nil
     if run.pendingLevels > 0 then
         run.pendingLevels = run.pendingLevels - 1
         run.choices = Survivor.Offer(run)
+    else
+        openElementMenu(run)   -- the element menu of a prompt level comes after its level-up cards
     end
     return true
 end
@@ -653,16 +910,116 @@ end
 ---@return number
 local function length(x, y) return math.sqrt(x * x + y * y) end
 
--- Damages every monster within `radius` of (x, y) (an explosion or a strike from the sky).
+-- Pushes a monster `pixels` away from the tower.
+---@param enemy SurvivorEnemy
+---@param pixels number
+local function push(enemy, pixels)
+    local away = math.max(1, distance(enemy))
+    enemy.x, enemy.y = enemy.x + enemy.x / away * pixels, enemy.y + enemy.y / away * pixels
+end
+
+-- Burns a monster for `dps` damage per second for `seconds` (fire element): refreshed, not stacked (the stronger burn
+-- and the longer time win). Burn ticks beside venom.
+---@param enemy SurvivorEnemy
+---@param dps number
+---@param seconds number
+local function burn(enemy, dps, seconds)
+    enemy.burnDps = (enemy.burn or 0) > 0 and math.max(enemy.burnDps or 0, dps) or dps
+    enemy.burn = math.max(enemy.burn or 0, seconds)
+end
+
+-- Chills a monster for `seconds` (frost element): CHILL_FACTOR of its speed; never on top of the nova slow (the
+-- stronger slow wins), so frost on a fast attack cannot hold the line.
+---@param enemy SurvivorEnemy
+---@param seconds number
+local function chill(enemy, seconds) enemy.chill = math.max(enemy.chill or 0, seconds) end
+
+-- The storm element: `damage` jumps from `from` to the nearest other living monster within `jump` (a zap line when
+-- `quiet` is not set; thorns arc every tick and draw at most every ZAP_GAP seconds per monster).
+---@param run SurvivorRun
+---@param from SurvivorEnemy
+---@param damage number
+---@param jump number
+---@param quiet? boolean
+local function arc(run, from, damage, jump, quiet)
+    local target, best = nil, jump
+    for _, enemy in ipairs(run.enemies) do
+        if enemy ~= from and enemy.hp > 0 then
+            local gap = length(enemy.x - from.x, enemy.y - from.y)
+            if gap <= best then target, best = enemy, gap end
+        end
+    end
+    if not target then return end
+    local x, y = target.x, target.y
+    hurtEnemy(run, target, damage)
+    if not quiet or run.time >= (from.zapAt or 0) then
+        from.zapAt = run.time + 0.25
+        emit(run, { kind = "zap", points = { { from.x, from.y }, { x, y } }, element = "storm" })
+    end
+end
+
+-- The earth element: a kill shakes the ground around the corpse for `damage` (attacks also push PUSH px out).
+---@param run SurvivorRun
+---@param x number
+---@param y number
+---@param damage number
+---@param pushes boolean
+local function quake(run, x, y, damage, pushes)
+    local radius = Survivor.QUAKE_RADIUS
+    for _, enemy in ipairs(run.enemies) do
+        if enemy.hp > 0 and length(enemy.x - x, enemy.y - y) <= radius + enemy.radius then
+            hurtEnemy(run, enemy, damage)
+            if pushes and enemy.hp > 0 then push(enemy, Survivor.QUAKE_PUSH) end
+        end
+    end
+    emit(run, { kind = "blast", x = x, y = y, radius = radius, element = "earth" })
+end
+
+-- One hit of an ability on a monster: the damage, then the element the ability carries (run.elements[source]) with the
+-- line for its target type. Strike back sources (thorns, deflect, revenge) never push. `rate`: thorns damage per
+-- second (thorns hit in small ticks). Returns the damage dealt (at most the monster's health).
+---@param run SurvivorRun
+---@param enemy SurvivorEnemy
+---@param damage number
+---@param source? string the ability that hit (nil: no element, e.g. venom, burn, retribution)
+---@param rate? number
+---@return number dealt
+local function applyHit(run, enemy, damage, source, rate)
+    if enemy.hp <= 0 then return 0 end
+    local dealt = math.min(damage, enemy.hp)
+    local x, y = enemy.x, enemy.y
+    hurtEnemy(run, enemy, damage)
+    local element = source and run.elements and run.elements[source]
+    if not element then return dealt end
+    local kind = Survivor.ElementTargetType(source)
+    local value = (Survivor.ELEMENT_EFFECTS[element] or {})[kind]
+    if element == "fire" and enemy.hp > 0 then
+        if kind == "thorns" then burn(enemy, value * (rate or 0), Survivor.THORNS_BURN_SECONDS)
+        else burn(enemy, value * damage / Survivor.BURN_SECONDS, Survivor.BURN_SECONDS) end
+    elseif element == "frost" and enemy.hp > 0 then
+        chill(enemy, value)
+    elseif element == "storm" and kind ~= "revenge" then   -- revenge chains outside its shockwave (moveEnemies)
+        arc(run, enemy, value * damage, kind == "thorns" and Survivor.THORNS_ARC_JUMP or Survivor.ARC_JUMP, kind == "thorns")
+    elseif element == "shadow" then   -- attacks drain on kills (a share of maximum health), the rest from the damage
+        if kind ~= "attack" then heal(run, dealt * value) elseif enemy.hp <= 0 then heal(run, value * run.maxHp) end
+    elseif element == "earth" and kind ~= "revenge" and enemy.hp <= 0 then   -- revenge reaches further instead
+        quake(run, x, y, kind == "thorns" and value * (rate or 0) or value * damage, kind == "attack")
+    end
+    return dealt
+end
+
+-- Damages every monster within `radius` of (x, y) (an explosion or a strike from the sky). `source`: the ability whose
+-- element the hits carry (nil: none).
 ---@param run SurvivorRun
 ---@param x number
 ---@param y number
 ---@param radius number
 ---@param damage number
 ---@param weapon string
-local function blast(run, x, y, radius, damage, weapon)
+---@param source? string
+local function blast(run, x, y, radius, damage, weapon, source)
     for _, enemy in ipairs(run.enemies) do
-        if enemy.hp > 0 and length(enemy.x - x, enemy.y - y) <= radius + enemy.radius then hurtEnemy(run, enemy, damage) end
+        if enemy.hp > 0 and length(enemy.x - x, enemy.y - y) <= radius + enemy.radius then applyHit(run, enemy, damage, source) end
     end
     emit(run, { kind = "blast", x = x, y = y, radius = radius, weapon = weapon })
 end
@@ -675,8 +1032,8 @@ end
 local function launch(run, key, spec, stats, angle)
     run.projectiles[#run.projectiles + 1] = { weapon = key, x = 0, y = 0, vx = math.cos(angle) * spec.speed,
         vy = math.sin(angle) * spec.speed, life = spec.life, maxLife = spec.life, damage = stats.damage, radius = spec.radius,
-        pierce = stats.pierce or 0, hits = {}, splash = stats.splash, slow = spec.slow, homing = spec.homing,
-        boomerang = spec.boomerang }
+        pierce = stats.pierce or 0, hits = {}, splash = stats.splash, slow = spec.slow,
+        homing = spec.homing or (run.elements[key] == "arcane" and Survivor.ARCANE_HOMING or nil), boomerang = spec.boomerang }
 end
 
 ---@param enemy SurvivorEnemy
@@ -714,8 +1071,8 @@ local function fireRanged(run, key, stats, targets)
         for _ = 1, stats.count do
             struck[current.id] = true
             points[#points + 1] = { current.x, current.y }
-            hurtEnemy(run, current, stats.damage)
-            local nextEnemy, best = nil, spec.jump
+            applyHit(run, current, stats.damage, key)
+            local nextEnemy, best = nil, spec.jump * (run.elements[key] == "arcane" and Survivor.ARCANE_REACH or 1)
             for _, enemy in ipairs(run.enemies) do
                 if enemy.hp > 0 and not struck[enemy.id] then
                     local gap = length(enemy.x - current.x, enemy.y - current.y)
@@ -731,7 +1088,7 @@ local function fireRanged(run, key, stats, targets)
         for index, enemy in ipairs(targets) do pool[index] = enemy end
         for _ = 1, math.min(stats.count, #pool) do
             local enemy = table.remove(pool, math.min(#pool, 1 + math.floor(run.random() * #pool)))
-            blast(run, enemy.x, enemy.y, stats.radius, stats.damage, key)
+            blast(run, enemy.x, enemy.y, stats.radius, stats.damage, key, key)
         end
     end
     emit(run, { kind = "shot", weapon = key })
@@ -761,11 +1118,9 @@ local function fire(run, stepSeconds)
                             hitAny = true
                             if key == "nova" then enemy.slow = Survivor.NOVA_SLOW_SECONDS end
                             if key == "cleave" and enemy.hp > stats.damage then   -- survivors are pushed back
-                                local away = math.max(1, distance(enemy))
-                                enemy.x = enemy.x + enemy.x / away * Survivor.CLEAVE_KNOCKBACK
-                                enemy.y = enemy.y + enemy.y / away * Survivor.CLEAVE_KNOCKBACK
+                                push(enemy, Survivor.CLEAVE_KNOCKBACK)
                             end
-                            hurtEnemy(run, enemy, stats.damage)
+                            applyHit(run, enemy, stats.damage, key)
                         end
                     end
                     -- only swing when something is in reach; the nova always pulses on cooldown
@@ -826,9 +1181,10 @@ local function moveProjectiles(run, stepSeconds)
                 if dx * dx + dy * dy <= reach * reach then
                     projectile.hits[enemy.id] = true
                     if projectile.slow then enemy.slow = math.max(enemy.slow, projectile.slow) end
-                    hurtEnemy(run, enemy, projectile.damage)
+                    applyHit(run, enemy, projectile.damage, projectile.weapon)
                     if projectile.splash then
-                        blast(run, projectile.x, projectile.y, projectile.splash, projectile.damage * 0.6, projectile.weapon)
+                        blast(run, projectile.x, projectile.y, projectile.splash, projectile.damage * 0.6, projectile.weapon,
+                            projectile.weapon)
                     end
                     projectile.pierce = projectile.pierce - 1
                     if projectile.pierce < 0 then alive = false break end
@@ -846,9 +1202,9 @@ end
 ---@param damage number
 ---@param defense DefenseStats
 ---@param poisons boolean thorns or deflect (venom applies), false for the venom tick itself
-local function strikeBack(run, enemy, damage, defense, poisons)
-    local dealt = math.min(damage, enemy.hp)
-    hurtEnemy(run, enemy, damage)
+---@param source? "thorns"|"deflect" whose element the hit carries (nil: the venom tick)
+local function strikeBack(run, enemy, damage, defense, poisons, source)
+    local dealt = applyHit(run, enemy, damage, source, source == "thorns" and defense.thorns or nil)
     if poisons and defense.venom > 0 and enemy.hp > 0 then enemy.poison, enemy.poisonDps = Survivor.VENOM_SECONDS, defense.venom end
     if defense.siphon > 0 then heal(run, dealt * defense.siphon, defense) end
 end
@@ -863,32 +1219,42 @@ local function moveEnemies(run, stepSeconds)
         if enemy.hp > 0 then
             enemy.flash = math.max(0, enemy.flash - stepSeconds)
             enemy.slow = math.max(0, enemy.slow - stepSeconds)
+            enemy.root = math.max(0, (enemy.root or 0) - stepSeconds)
+            enemy.chill = math.max(0, (enemy.chill or 0) - stepSeconds)
             if (enemy.poison or 0) > 0 then   -- venom ticks
                 enemy.poison = math.max(0, enemy.poison - stepSeconds)
                 strikeBack(run, enemy, enemy.poisonDps * stepSeconds, defense, false)
+            end
+            if (enemy.burn or 0) > 0 and enemy.hp > 0 then   -- burn ticks beside venom
+                enemy.burn = math.max(0, enemy.burn - stepSeconds)
+                hurtEnemy(run, enemy, enemy.burnDps * stepSeconds)
             end
         end
         if enemy.hp > 0 then
             local length = distance(enemy)
             local contact = Survivor.TOWER_RADIUS + enemy.radius
             if length > contact then
-                local factor = enemy.slow > 0 and Survivor.NOVA_SLOW_FACTOR or 1
+                local factor = enemy.root > 0 and 0 or enemy.slow > 0 and Survivor.NOVA_SLOW_FACTOR
+                    or enemy.chill > 0 and Survivor.CHILL_FACTOR or 1
                 if defense.frostSlow > 0 and length - enemy.radius <= Survivor.TOWER_RADIUS + defense.frostRadius then
                     factor = factor * (1 - defense.frostSlow)
                 end
                 local step = math.min(enemy.speed * stepSeconds * factor, length - contact)
                 enemy.x, enemy.y = enemy.x - enemy.x / length * step, enemy.y - enemy.y / length * step
-                -- bramble: thorns reach monsters before they touch
+                -- bramble: thorns reach monsters before they touch; a monster entering the ring is rooted once
                 if defense.thorns > 0 and defense.bramble > 0 and length - step - contact <= defense.bramble then
-                    strikeBack(run, enemy, defense.thorns * stepSeconds, defense, true)
+                    if defense.root > 0 and not enemy.rooted then enemy.root, enemy.rooted = defense.root, true end
+                    strikeBack(run, enemy, defense.thorns * stepSeconds, defense, true, "thorns")
                 end
             else
                 touching = true
                 local damage = enemy.damage * defense.armor * stepSeconds
                 local deflected = damage * defense.deflect
                 incoming = incoming + damage - deflected
-                local back = deflected * defense.reflect + defense.thorns * stepSeconds
-                if back > 0 then strikeBack(run, enemy, back, defense, true) end
+                if deflected > 0 then strikeBack(run, enemy, deflected * defense.reflect, defense, true, "deflect") end
+                if defense.thorns > 0 and enemy.hp > 0 then
+                    strikeBack(run, enemy, defense.thorns * stepSeconds, defense, true, "thorns")
+                end
             end
         end
         if enemy.hp > 0 then kept[#kept + 1] = enemy end
@@ -910,7 +1276,7 @@ local function moveEnemies(run, stepSeconds)
         run.overgrowth = run.overgrowth - green
         run.hp = run.hp - (rest - green)
         run.shieldPause = defense.shieldPause
-        if defense.revenge > 0 then run.revengeCharge = math.min(Survivor.REVENGE_THRESHOLD, run.revengeCharge + incoming) end
+        if defense.revenge > 0 then run.revengeCharge = math.min(defense.revengeThreshold, run.revengeCharge + incoming) end
     else
         run.shieldPause = math.max(0, run.shieldPause - stepSeconds)
         if run.shieldPause == 0 then run.shield = math.min(defense.shield, run.shield + defense.shieldRefill * stepSeconds) end
@@ -920,9 +1286,23 @@ local function moveEnemies(run, stepSeconds)
         blast(run, 0, 0, Survivor.RETRIBUTION_RADIUS * area(run), defense.retribution, "retribution")
     end
     run.revengeCooldown = math.max(0, run.revengeCooldown - stepSeconds)
-    if defense.revenge > 0 and run.revengeCharge >= Survivor.REVENGE_THRESHOLD and run.revengeCooldown == 0 then
+    if defense.revenge > 0 and run.revengeCharge >= defense.revengeThreshold and run.revengeCooldown == 0 then
         run.revengeCharge, run.revengeCooldown = 0, Survivor.REVENGE_COOLDOWN
-        blast(run, 0, 0, Survivor.REVENGE_RADIUS * area(run), defense.revenge, "revenge")
+        local element = run.elements.revenge
+        local radius = Survivor.REVENGE_RADIUS * area(run) * (element == "earth" and Survivor.ELEMENT_EFFECTS.earth.revenge or 1)
+        blast(run, 0, 0, radius, defense.revenge, "revenge", "revenge")
+        if element == "storm" then   -- chains to the nearest monsters outside the shockwave
+            local chained = 0
+            for _, enemy in ipairs(nearest(run)) do
+                if chained >= Survivor.ARC_REVENGE then break end
+                if distance(enemy) - enemy.radius > radius then
+                    chained = chained + 1
+                    local x, y = enemy.x, enemy.y
+                    hurtEnemy(run, enemy, defense.revenge * Survivor.ELEMENT_EFFECTS.storm.revenge)
+                    emit(run, { kind = "zap", points = { { 0, 0 }, { x, y } }, element = "storm" })
+                end
+            end
+        end
     end
     return touching
 end
@@ -932,6 +1312,9 @@ end
 local function step(run, stepSeconds)
     run.time = run.time + stepSeconds
     run.invulnerable = math.max(0, run.invulnerable - stepSeconds)
+    if (run.undyingReady or 0) > 0 and run.undyingReady < math.huge then   -- eternal: undying recharges
+        run.undyingReady = math.max(0, run.undyingReady - stepSeconds)
+    end
     -- spawning
     run.spawnTimer = run.spawnTimer - stepSeconds
     while run.spawnTimer <= 0 do
@@ -948,21 +1331,34 @@ local function step(run, stepSeconds)
     local wasHp = run.hp
     if moveEnemies(run, stepSeconds) and math.floor(wasHp / 5) ~= math.floor(run.hp / 5) then emit(run, { kind = "hurt" }) end
     if (run.items.regen or 0) > 0 then heal(run, 0.8 * run.items.regen * stepSeconds) end
-    -- undying: once per run the fallen tower rises again and takes no damage for a moment
-    if run.hp <= 0 and not run.undyingUsed and (run.items.undying or 0) > 0 then
-        run.undyingUsed = true
-        run.hp = run.maxHp * Survivor.DefenseStats(run).undying
-        run.invulnerable = Survivor.UNDYING_SECONDS
+    -- undying: the fallen tower rises again (once per run, with eternal again after a recharge), takes no damage for a
+    -- moment and fills the overgrowth shield; phoenix bursts around it and pushes the monsters back
+    if run.hp <= 0 and (run.undyingReady or 0) <= 0 and (run.items.undying or 0) > 0 then
+        local defense = Survivor.DefenseStats(run)
+        run.undyingReady = defense.eternal > 0 and defense.eternal or math.huge
+        run.hp = run.maxHp * defense.undying
+        run.invulnerable = defense.undyingSafe
+        if defense.overgrowth > 0 then run.overgrowth = defense.overgrowth end
         emit(run, { kind = "revive" })
+        if defense.phoenix > 0 then
+            local radius = Survivor.PHOENIX_RADIUS * area(run)
+            blast(run, 0, 0, radius, defense.phoenix, "phoenix")
+            for _, enemy in ipairs(run.enemies) do
+                if enemy.hp > 0 and distance(enemy) - enemy.radius <= radius then push(enemy, Survivor.PHOENIX_PUSH) end
+            end
+        end
     end
     -- levels
     while run.xp >= run.xpNext do
         run.xp = run.xp - run.xpNext
         run.level = run.level + 1
         run.xpNext = experienceFor(run.level)
+        refreshHealth(run)   -- vitality grows with the tower level
+        if Survivor.ElementDue(run.level) then run.elementDue = run.elementDue + 1 end
         if run.choices then run.pendingLevels = run.pendingLevels + 1 else run.choices = Survivor.Offer(run) end
         emit(run, { kind = "levelup" })
     end
+    openElementMenu(run)
     -- a new whole percent raises the payout and the pending mark (a reload pays what was reached); every whole minute
     -- up to the cap is a milestone, the cap itself one more
     local pct = Survivor.PercentAt(run.time)

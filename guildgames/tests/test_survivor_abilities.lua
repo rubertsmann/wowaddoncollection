@@ -6,13 +6,20 @@ local function seeded(seed)
     return function() seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 end
 end
 
+-- a run as it was before the first pick existed: the fire bolt owned, no cards open (for tests that set up abilities)
+local function boltRun(Survivor, name, stake, randomFunction)
+    local run = Survivor.NewRun(name, stake, randomFunction)
+    run.items, run.cooldowns, run.choices = { bolt = 1 }, { bolt = 0.4 }, nil
+    return run
+end
+
 local function near(harness, value, expected, tolerance, label)
     harness.truthy(math.abs(value - expected) <= tolerance, label .. ": " .. tostring(value) .. " (expected " .. expected .. ")")
 end
 
 -- a run with `items`, no spawns, and the given monsters { x, y, radius, speed, damage } (a bear by default)
 local function standoff(Survivor, items, monsters)
-    local run = Survivor.NewRun("Me-R", 0, seeded(2))
+    local run = boltRun(Survivor, "Me-R", 0, seeded(2))
     run.items, run.spawnTimer = items, 1e9
     for index, spec in ipairs(monsters) do
         run.nextID = index
@@ -43,11 +50,11 @@ return {
         advance(Survivor, run, 4)
         near(harness, before - enemy.hp, 8 * Survivor.VENOM_SECONDS, 0.6, "venom ticks 3 s, then stops")
         harness.equal(enemy.poison, 0)
-        -- bramble: 2 levels reach 16 px beyond the wall
-        local reaching = standoff(Survivor, { thorns = 2, bramble = 2 }, { { x = TOUCHING + 10 }, { x = -(TOUCHING + 20) } })
+        -- bramble: 2 levels reach 20 px beyond the wall
+        local reaching = standoff(Survivor, { thorns = 2, bramble = 2 }, { { x = TOUCHING + 10 }, { x = -(TOUCHING + 30) } })
         advance(Survivor, reaching, 1)
         near(harness, 1e6 - reaching.enemies[1].hp, 10, 0.5, "10 px out: thorns hit")
-        harness.equal(reaching.enemies[2].hp, 1e6, "20 px out: too far")
+        harness.equal(reaching.enemies[2].hp, 1e6, "30 px out: too far")
         harness.equal(reaching.hp, Survivor.BASE_HP, "nothing touched the tower")
         local plain = standoff(Survivor, { thorns = 2 }, { { x = TOUCHING + 10 } })
         advance(Survivor, plain, 1)
@@ -78,6 +85,26 @@ return {
         advance(Survivor, order, 2)
         harness.equal(order.overgrowth, 0)
         near(harness, order.hp, Survivor.BASE_HP - 5, 0.4, "then health")
+    end,
+
+    ["survivor abilities: haste refills the barrier and charges revenge sooner; reach widens the thorns"] = function(harness)
+        local Survivor = harness.addon({ now = NOW }).Survivor
+        local plain = Survivor.DefenseStats(standoff(Survivor, { barrier = 1 }, {}))
+        local hasted = Survivor.DefenseStats(standoff(Survivor, { barrier = 1, haste = 2 }, {}))
+        near(harness, hasted.shieldPause, plain.shieldPause * 0.88 ^ 2, 1e-9, "haste shortens the pause")
+        near(harness, hasted.shieldRefill, plain.shieldRefill / 0.88 ^ 2, 1e-9, "haste speeds the refill")
+        harness.equal(Survivor.DefenseStats(standoff(Survivor, { thorns = 1 }, {})).bramble, 0, "thorns alone: only on touch")
+        local reached = Survivor.DefenseStats(standoff(Survivor, { thorns = 1, reach = 4 }, {})).bramble
+        near(harness, reached, Survivor.TOWER_RADIUS * 0.6, 1e-9, "reach lets thorns hit before the touch")
+        local both = Survivor.DefenseStats(standoff(Survivor, { thorns = 1, bramble = 2, reach = 2 }, {})).bramble
+        near(harness, both, (20 + Survivor.TOWER_RADIUS) * 1.3 - Survivor.TOWER_RADIUS, 1e-9, "reach widens the bramble ring too")
+        local items = {}
+        for _, item in ipairs(Survivor.ITEMS) do items[item.key] = item end
+        harness.truthy(Survivor.Unlocked({ items = { barrier = 1 } }, items.haste), "haste is offered with only the barrier")
+        harness.truthy(Survivor.Unlocked({ items = { revenge = 1 } }, items.haste), "haste is offered with only revenge")
+        near(harness, Survivor.DefenseStats(standoff(Survivor, { revenge = 1, haste = 3 }, {})).revengeThreshold,
+            Survivor.REVENGE_THRESHOLD * 0.88 ^ 3, 1e-9, "haste: revenge needs less damage taken")
+        harness.truthy(Survivor.Unlocked({ items = { thorns = 1 } }, items.reach), "reach is offered with only thorns")
     end,
 
     ["survivor abilities: bulwark strengthens the barrier; retribution blasts around the tower when it breaks"] = function(harness)
@@ -193,7 +220,7 @@ return {
     ["survivor abilities: the same seed and picks replay the same run with every new ability"] = function(harness)
         local Survivor = harness.addon({ now = NOW }).Survivor
         local function play()
-            local run = Survivor.NewRun("Me-R", 0, seeded(77))
+            local run = boltRun(Survivor, "Me-R", 0, seeded(77))
             run.items = { bolt = 3, nova = 2, thorns = 3, venom = 2, bramble = 2, siphon = 2, barrier = 2, bulwark = 2,
                 retribution = 2, regen = 2, overgrowth = 2, revenge = 2, laststand = 2, frostaura = 2, undying = 1 }
             run.shield = Survivor.DefenseStats(run).shield

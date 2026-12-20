@@ -86,6 +86,8 @@ local ICON_BUTTON = {
     cashout = { texture = "Interface\\Icons\\INV_Misc_Coin_02", color = { 1, 0.82, 0.2 }, crop = true },
     -- the next page of the NPC duel dialogue
     nextpage = { texture = "Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up", color = { 0.9, 0.9, 0.9 } },
+    -- back one step (the Survivor element menu)
+    back = { texture = "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Up", color = { 0.9, 0.9, 0.9 } },
     -- the innkeeper's rest tab at its dialog
     rest = { texture = "Interface\\Icons\\Spell_Holy_Heal", color = { 0.3, 0.85, 0.3 }, crop = true },
     -- the innkeeper's companion box tab, and the box's own buttons

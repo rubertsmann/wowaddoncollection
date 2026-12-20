@@ -42,7 +42,7 @@ Bots.PICKS = {
     ["passive-first"] = byPriority(PASSIVE_FIRST),
 }
 
--- One run from the fire bolt to its end (or LIMIT). Returns the run.
+-- One run from the first pick to its end (or LIMIT). Returns the run.
 ---@param Survivor table
 ---@param name string
 ---@param seed integer

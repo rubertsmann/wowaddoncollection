@@ -15,6 +15,13 @@ local function seeded(seed)
     return function() seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 end
 end
 
+-- a run as it was before the first pick existed: the fire bolt owned, no cards open (for tests that set up abilities)
+local function boltRun(Survivor, name, stake, randomFunction)
+    local run = Survivor.NewRun(name, stake, randomFunction)
+    run.items, run.cooldowns, run.choices = { bolt = 1 }, { bolt = 0.4 }, nil
+    return run
+end
+
 -- plays a run to its end: `pick` chooses the card index (default the first card)
 local function playOut(addon, run, pick)
     local guard = 0
@@ -111,7 +118,7 @@ return {
         local addon = fresh(harness)
         local Survivor = addon.Survivor
         for seed = 1, 12 do
-            local run = Survivor.NewRun("Me-R", 100, seeded(seed))
+            local run = boltRun(Survivor, "Me-R", 100, seeded(seed))
             local sawChoice = false
             while not run.finished do
                 Survivor.Advance(run, 0.1)
@@ -140,8 +147,8 @@ return {
 
     ["survivor: the same seed and picks replay the same run"] = function(harness)
         local addon = fresh(harness)
-        local first = playOut(addon, addon.Survivor.NewRun("Me-R", 1, seeded(42)))
-        local second = playOut(addon, addon.Survivor.NewRun("Me-R", 1, seeded(42)))
+        local first = playOut(addon, boltRun(addon.Survivor, "Me-R", 1, seeded(42)))
+        local second = playOut(addon, boltRun(addon.Survivor, "Me-R", 1, seeded(42)))
         harness.equal(first.finished, second.finished); harness.equal(first.time, second.time)
         harness.equal(first.kills, second.kills); harness.equal(first.level, second.level)
     end,
@@ -149,7 +156,7 @@ return {
     ["survivor: items level up to their maximum; vitality raises and heals health"] = function(harness)
         local addon = fresh(harness)
         local Survivor = addon.Survivor
-        local run = Survivor.NewRun("Me-R", 1, seeded(9))
+        local run = boltRun(Survivor, "Me-R", 1, seeded(9))
         run.hp = 40
         run.choices = { { key = "vitality", level = 1 } }
         assert(Survivor.Choose(run, 1))
@@ -193,7 +200,7 @@ return {
 
     ["survivor payout: before 1:00 the stake is lost; a fallen tower still pays the percent reached"] = function(harness)
         local Survivor = fresh(harness).Survivor
-        local run = Survivor.NewRun("Me-R", 100 * C, seeded(1))
+        local run = boltRun(Survivor, "Me-R", 100 * C, seeded(1))
         run.time = 30; harness.equal(Survivor.Net(run), -100 * C)
         run.time = 125; harness.equal(Survivor.Net(run), 10 * C, "110% at 2:05")
         run.finished = "lost"; harness.equal(Survivor.Net(run), 10 * C, "the tower fell, the percent reached still pays")
@@ -269,7 +276,7 @@ return {
         harness.equal(#Survivor.WEAPON_KEYS, 13)
         for key in pairs(Survivor.RANGED) do harness.truthy(Survivor.ITEM_BY_KEY[key], key .. " is an item") end
         for _, key in ipairs(Survivor.WEAPON_KEYS) do
-            local run = Survivor.NewRun("Me-R", 1, seeded(3))
+            local run = boltRun(Survivor, "Me-R", 1, seeded(3))
             run.items = { [key] = 3 }
             run.cooldowns = {}
             -- rings of tough monsters around the tower, outside the melee reach
@@ -310,8 +317,8 @@ return {
         harness.equal(Survivor.MAXIMUM_WEAPONS, nil)
         local counts = { active = 0, upgrade = 0, passive = 0 }
         for _, item in ipairs(Survivor.ITEMS) do counts[item.kind] = counts[item.kind] + 1 end
-        harness.equal(counts.active, 13); harness.equal(counts.upgrade, 11); harness.equal(counts.passive, 11)
-        local run = Survivor.NewRun("Me-R", 1, seeded(5))
+        harness.equal(counts.active, 13); harness.equal(counts.upgrade, 15); harness.equal(counts.passive, 11)
+        local run = boltRun(Survivor, "Me-R", 1, seeded(5))
         run.items = { bolt = 1, cleave = 1, nova = 1, arcane = 1, shadow = 1, armor = 1, vitality = 1, regen = 1, thorns = 1,
             deflect = 1, might = 1, haste = 1, volley = 1, pierce = 1, reach = 1 }
         for _ = 1, 300 do
@@ -342,7 +349,7 @@ return {
                 harness.equal(item.requires, nil, item.key .. " is never gated")
             end
         end
-        local run = Survivor.NewRun("Me-R", 1, seeded(7))
+        local run = boltRun(Survivor, "Me-R", 1, seeded(7))
         local function offered(times)
             local seen = {}
             for _ = 1, times do for _, choice in ipairs(Survivor.Offer(run)) do seen[choice.key] = true end end
@@ -368,7 +375,7 @@ return {
 
     ["survivor groups: the heal fallback heals 25 and adds no ability; never an empty or duplicate card"] = function(harness)
         local Survivor = fresh(harness).Survivor
-        local run = Survivor.NewRun("Me-R", 1, seeded(3))
+        local run = boltRun(Survivor, "Me-R", 1, seeded(3))
         for _, item in ipairs(Survivor.ITEMS) do run.items[item.key] = item.maximum end
         local offer = Survivor.Offer(run)
         harness.equal(#offer, 1); harness.equal(offer[1].key, "heal")
@@ -381,7 +388,7 @@ return {
         -- one group full, others with a few open: always 1..OFFER_SIZE distinct cards
         for seed = 1, 60 do
             local random = seeded(seed)
-            local mixed = Survivor.NewRun("Me-R", 1, random)
+            local mixed = boltRun(Survivor, "Me-R", 1, random)
             for _, item in ipairs(Survivor.ITEMS) do
                 if random() < 0.5 then mixed.items[item.key] = math.max(1, math.floor(random() * item.maximum) + 1) end
             end
@@ -394,16 +401,25 @@ return {
         end
     end,
 
-    ["survivor upgrades: volley and penetration add projectiles and pierce, reach widens areas"] = function(harness)
+    ["survivor upgrades: volley adds a shot to every ranged weapon, penetration pierce, reach widens areas"] = function(harness)
         local Survivor = fresh(harness).Survivor
-        local run = Survivor.NewRun("Me-R", 1, seeded(1))
-        run.items = { bolt = 1, fireball = 1, cleave = 1, lightning = 1 }
-        local bolt, fireball, cleave, lightning = Survivor.WeaponStats(run, "bolt"), Survivor.WeaponStats(run, "fireball"),
-            Survivor.WeaponStats(run, "cleave"), Survivor.WeaponStats(run, "lightning")
+        local run = boltRun(Survivor, "Me-R", 1, seeded(1))
+        run.items = { bolt = 1, fireball = 1, cleave = 1, lightning = 1, smite = 1, starfall = 1 }
+        local bolt, fireball, cleave = Survivor.WeaponStats(run, "bolt"), Survivor.WeaponStats(run, "fireball"),
+            Survivor.WeaponStats(run, "cleave")
+        local lightning, smite, starfall = Survivor.WeaponStats(run, "lightning"), Survivor.WeaponStats(run, "smite"),
+            Survivor.WeaponStats(run, "starfall")
         run.items.volley, run.items.pierce, run.items.reach = 2, 3, 4
         harness.equal(Survivor.WeaponStats(run, "bolt").count, bolt.count + 2)
         harness.equal(Survivor.WeaponStats(run, "bolt").pierce, bolt.pierce + 3)
-        harness.equal(Survivor.WeaponStats(run, "lightning").count, lightning.count, "volley is for projectile weapons")
+        harness.equal(Survivor.WeaponStats(run, "lightning").count, lightning.count + 2, "volley: one more chain jump")
+        harness.equal(Survivor.WeaponStats(run, "smite").count, smite.count + 2, "volley: one more smite")
+        harness.equal(Survivor.WeaponStats(run, "starfall").count, starfall.count + 2, "volley: one more star")
+        harness.equal(Survivor.WeaponStats(run, "lightning").pierce, nil, "penetration stays with the missiles")
+        harness.equal(Survivor.WeaponStats(run, "cleave").count, nil, "volley leaves the cleave alone")
+        local volley
+        for _, item in ipairs(Survivor.ITEMS) do if item.key == "volley" then volley = item end end
+        harness.truthy(Survivor.Unlocked({ items = { smite = 1 } }, volley), "volley is offered with only smite")
         harness.truthy(math.abs(Survivor.WeaponStats(run, "fireball").splash - fireball.splash * 1.6) < 1e-9)
         harness.truthy(math.abs(Survivor.WeaponStats(run, "cleave").radius - cleave.radius * 1.6) < 1e-9)
     end,
@@ -412,7 +428,7 @@ return {
         local Survivor = fresh(harness).Survivor
         -- one monster pressed against the tower; no weapons, no spawns
         local function standoff(items, seconds)
-            local run = Survivor.NewRun("Me-R", 1, seeded(2))
+            local run = boltRun(Survivor, "Me-R", 1, seeded(2))
             run.items, run.spawnTimer = items, 1e9
             run.enemies[1] = { id = 1, kind = "bear", x = 24, y = 0, hp = 1e6, maxHp = 1e6, radius = 10, speed = 0, damage = 10,
                 slow = 0, flash = 0 }
@@ -433,7 +449,7 @@ return {
         shielded.enemies = {}
         for _ = 1, math.floor((Survivor.BARRIER_PAUSE + 1) / Survivor.STEP) do Survivor.Advance(shielded, Survivor.STEP) end
         harness.truthy(math.abs(shielded.shield - 15) < 1e-6, "refilled after the pause")
-        local leeching = Survivor.NewRun("Me-R", 1, seeded(3))
+        local leeching = boltRun(Survivor, "Me-R", 1, seeded(3))
         leeching.items, leeching.hp = { leech = 5 }, 50
         leeching.choices = { { key = "leech", level = 5 } }
         harness.equal(Survivor.DefenseStats(leeching).leech, 3)
@@ -453,7 +469,7 @@ return {
         local longest = 0
         for _, pick in pairs(strategies) do
             for seed = 1, 200 do
-                local run = Survivor.NewRun("Me-R", 100, seeded(seed * 7919 + 13))
+                local run = boltRun(Survivor, "Me-R", 100, seeded(seed * 7919 + 13))
                 while not run.finished and run.time <= 1800 do
                     Survivor.Advance(run, 0.25)
                     while run.choices do assert(Survivor.Choose(run, pick(run))) end
@@ -467,5 +483,67 @@ return {
         local _, healthAt20 = Survivor.Difficulty(1200)
         harness.truthy(healthAt20 > 1000 and (1 + 1200 / 90) * Survivor.Frenzy(1200) > 100, "monsters at 20:00: health x" .. healthAt20)
     end,
-}
 
+    ["survivor early monsters: through tower level 5 most level-1 attacks kill a spider with one hit, then the cap lifts"] = function(harness)
+        local Survivor = fresh(harness).Survivor
+        local run = Survivor.NewRun("Me-R", 0, seeded(5))
+        run.choices = nil
+        local spider = Survivor.ENEMY_BY_KEY.spider.hp
+        for level = 1, Survivor.EARLY_LEVELS do
+            run.level, run.time = level, 60   -- a slow tower: the time curve alone is far above the cap
+            harness.equal(Survivor.HealthFactor(run), Survivor.EARLY_HEALTH[level], "level " .. level)
+        end
+        run.level = 1
+        local oneShots, attacks = 0, 0
+        for _, item in ipairs(Survivor.ITEMS) do
+            if item.kind == "active" then
+                run.items = { [item.key] = 1 }
+                attacks = attacks + 1
+                if Survivor.WeaponStats(run, item.key).damage >= spider * Survivor.HealthFactor(run) then oneShots = oneShots + 1 end
+            end
+        end
+        harness.truthy(oneShots * 2 > attacks, oneShots .. " of " .. attacks .. " level-1 attacks kill a spider at once")
+        -- the first bigger rise comes after level 5, and a few levels later the time curve rules again
+        run.level, run.time = Survivor.EARLY_LEVELS + 1, 60
+        harness.truthy(Survivor.HealthFactor(run) > Survivor.EARLY_HEALTH[Survivor.EARLY_LEVELS] * 3, "the cap lifts at level 6")
+        local _, atMinute = Survivor.Difficulty(60)
+        run.level = Survivor.EARLY_LEVELS + 2
+        harness.equal(Survivor.HealthFactor(run), atMinute, "level 7 at 1:00 meets the time curve")
+        -- a young tower early in the run still meets the time curve when it is lower
+        run.level, run.time = 1, 0
+        harness.equal(Survivor.HealthFactor(run), math.min(1, Survivor.EARLY_HEALTH[1]))
+    end,
+
+    ["survivor start: no fire bolt; the first cards open at once and always hold an attack until one is owned"] = function(harness)
+        local addon = fresh(harness)
+        local Survivor = addon.Survivor
+        for seed = 1, 200 do
+            local run = Survivor.NewRun("Me-R", 0, seeded(seed))
+            harness.equal(next(run.items), nil, "the tower starts empty")
+            harness.truthy(run.choices and #run.choices == Survivor.OFFER_SIZE, "the first cards are open")
+            local attacks = 0
+            for _, choice in ipairs(run.choices) do
+                if Survivor.ITEM_BY_KEY[choice.key].kind == "active" then attacks = attacks + 1 end
+            end
+            harness.truthy(attacks >= 1, "seed " .. seed .. ": an attack on the first cards")
+            -- nothing moves before the pick
+            Survivor.Advance(run, 1)
+            harness.equal(run.time, 0)
+        end
+        -- a passive taken first: the next cards still hold an attack
+        for seed = 1, 100 do
+            local run = Survivor.NewRun("Me-R", 0, seeded(seed))
+            run.choices = { { key = "armor", level = 1 } }
+            Survivor.Choose(run, 1)
+            local offer = Survivor.Offer(run)
+            local attack = false
+            for _, choice in ipairs(offer) do attack = attack or Survivor.ITEM_BY_KEY[choice.key].kind == "active" end
+            harness.truthy(attack, "seed " .. seed .. ": still an attack offered")
+        end
+        -- once an attack is owned the guarantee is off (a draw of passives only can happen)
+        local run = Survivor.NewRun("Me-R", 0, seeded(3))
+        run.choices = { { key = "cleave", level = 1 } }
+        Survivor.Choose(run, 1)
+        harness.equal(run.items.cleave, 1); harness.equal(run.choices, nil, "the run goes on after the first pick")
+    end,
+}

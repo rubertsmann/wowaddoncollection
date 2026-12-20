@@ -12,6 +12,17 @@
   side and flip; click the coin to flip again on the same side.
 - Slots: the Spin button is gone; the lever's knob spins (it glows on hover).
 - Survivor: the run no longer shows the payout percent; the start icon sits on the stake line.
+- Survivor: the first monsters are frail: through tower level 5 most level-1 attacks kill a spider with one hit;
+  the first big rise comes after level 5.
+- Survivor: no more fire bolt to start with. The run opens with the cards and waits for your first pick; until the
+  tower owns an attack, at least one card is an attack.
+- Survivor upgrades reach more: volley adds a jump to chain lightning and a strike to smite and starfall; reach
+  widens thorns; haste refills the barrier sooner and faster and lowers the damage revenge needs.
+- Survivor: elements. At tower level 5 and every 8 levels the run pauses for 3 element cards (fire, frost, storm,
+  shadow, earth, arcane); the picked one goes on an attack or on thorns, deflect or revenge for the rest of the run.
+- Survivor: vitality grows with the tower level; undying is safe for longer and fills the overgrowth shield;
+  overgrowth holds 10% of maximum health a level; the bramble ring reaches 10 px and roots a monster once. New split
+  upgrades: heartwood or colossus after vitality, phoenix or eternal after undying.
 - Survivor Dash and Companion Dash: a start icon instead of the Start button (it gives up a running run; Companion
   Dash can now be given up too), and the best distance and board places on two lines so nothing overlaps.
 

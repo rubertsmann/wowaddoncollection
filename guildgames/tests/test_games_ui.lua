@@ -207,6 +207,15 @@ return {
             harness.equal(widgets.startButton.kind, "start")
             widgets.stake.Write(4 * 10000)
             local run = assert(Arena.Start())
+            -- the tower starts empty: the first cards are open at once, with at least one attack, and the run waits
+            harness.equal(next(run.items), nil, "no fire bolt to start with")
+            harness.truthy(run.choices and widgets.cards[1].shown, "the first cards show at the start")
+            harness.equal(widgets.cardTitle.text, "Pick your first item")
+            local attackOffered = false
+            for _, choice in ipairs(run.choices) do attackOffered = attackOffered or addon.Survivor.ITEM_BY_KEY[choice.key].kind == "active" end
+            harness.truthy(attackOffered, "at least one attack on the first cards")
+            Arena.Update(1)
+            harness.equal(run.time, 0, "nothing moves before the first pick")
             harness.equal(addon.Store.Character().survivorPending.c, 4 * 10000, "the stake is pending while the run is open")
             harness.equal(widgets.startButton.kind, "giveup"); harness.equal(widgets.startButton.tooltip, "Give up")
             harness.equal(GamesTab.widgets.gameButtons.coin.enabled, false, "selector locked during the run")
@@ -276,7 +285,7 @@ return {
             for _, group in ipairs(Survivor.GROUPS) do harness.equal(#widgets.itemSlots[group], 5, group .. " row") end
             widgets.stake.Write(0)
             local run = assert(Arena.Start())
-            run.items = { bolt = 2, cleave = 1, thorns = 1, might = 1 }
+            run.items, run.choices = { bolt = 2, cleave = 1, thorns = 1, might = 1 }, nil
             -- a new attack: "3/5" (two attacks owned), a new upgrade "2/5"; a level of an owned one: no slots
             local Update = Arena.Update
             run.xp = run.xpNext
@@ -349,6 +358,98 @@ return {
         end)
     end,
 
+    ["games ui: survivor element menu: 1..8 ability tiles, title and Back never overlap, keep off the edge and the HUD rows"] = function(harness)
+        withSetup(harness, nil, function(addon)
+            local Arena = addon.SurvivorArena
+            local function apart(a, b, gap)
+                return a.right + gap <= b.left or b.right + gap <= a.left or a.bottom + gap <= b.top or b.bottom + gap <= a.top
+            end
+            local hudTop = 200 - 42 - 15   -- the top of the HUD's upgrade row
+            local maximum = addon.Survivor.MAXIMUM.active + #addon.Survivor.ELEMENT_PASSIVES
+            harness.equal(maximum, 8)
+            for count = 1, maximum do
+                local layout = Arena.ElementLayout(count)
+                harness.equal(#layout.tiles, count)
+                local rects = { layout.title, layout.back }
+                for _, tile in ipairs(layout.tiles) do rects[#rects + 1] = tile end
+                for index, rect in ipairs(rects) do
+                    harness.truthy(rect.left >= 4 and rect.top >= 22 and rect.right <= 286, count .. " tiles: " .. rect.name .. " inside, below the timer")
+                    harness.truthy(rect.bottom <= hudTop - 2, count .. " tiles: " .. rect.name .. " above the HUD rows (" .. rect.bottom .. ")")
+                    for other = index + 1, #rects do
+                        harness.truthy(apart(rect, rects[other], 2), count .. " tiles: " .. rect.name .. " / " .. rects[other].name)
+                    end
+                end
+                harness.truthy(math.abs((layout.back.left + layout.back.right) / 2 - 145) <= 1, count .. " tiles: Back is centred")
+            end
+        end)
+    end,
+
+    ["games ui: survivor element menu: element cards, ability tiles with the element line, Back, the HUD ring; give up while open"] = function(harness)
+        withSetup(harness, nil, function(addon, world)
+            local seed = 21
+            addon.Api.Random = function() seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 end
+            local GamesTab, Arena, Survivor = addon.GamesTab, addon.SurvivorArena, addon.Survivor
+            GamesTab.Build(newWidget(world, "Frame"))
+            GamesTab.widgets.gameButtons.survivor.scripts.OnClick()
+            local widgets = Arena.widgets
+            widgets.stake.Write(0)
+            local run = assert(Arena.Start())
+            run.items, run.choices = { bolt = 2, cleave = 1, thorns = 1, deflect = 1 }, nil
+            run.level, run.xp = 4, run.xpNext
+            Arena.Update(0.05)
+            harness.equal(run.level, 5)
+            widgets.cards[1].scripts.OnClick()   -- the level-up card, then the element menu
+            harness.truthy(run.elementPrompt, "the element menu is open")
+            harness.equal(widgets.cardTitle.text, "Pick an element")
+            local first = run.choices[1].key
+            harness.equal(widgets.cards[1].nameText.text, Arena.ELEMENT_TEXT[first].name)
+            harness.equal(widgets.cards[1].icon.texture, Survivor.ELEMENT_BY_KEY[first].icon)
+            harness.equal(widgets.cards[1].tooltipLines[2].text, "Element")
+            harness.equal(widgets.cards[4].shown, false, "three element cards")
+            widgets.cards[1].scripts.OnClick()
+            harness.equal(widgets.cards[1].shown, false, "the cards make room for the tiles")
+            local count = #run.choices
+            harness.truthy(count >= 1 and widgets.tiles[1].shown and widgets.backButton.shown, "tiles and Back shown")
+            harness.equal(widgets.tiles[count + 1].shown, false)
+            harness.equal(widgets.cardTitle.text, "Pick an ability for " .. Arena.ELEMENT_TEXT[first].name)
+            local key = run.choices[1].key
+            local lines = widgets.tiles[1].tooltipLines
+            harness.equal(lines[1].text, Arena.ITEM_TEXT[key].name)
+            harness.equal(lines[3].text, Arena.ELEMENT_TEXT[first][Survivor.ElementTargetType(key)])
+            widgets.backButton.scripts.OnClick()
+            harness.equal(run.elementPrompt.element, nil, "Back to the element cards")
+            harness.truthy(widgets.cards[1].shown and not widgets.tiles[1].shown and not widgets.backButton.shown)
+            widgets.cards[1].scripts.OnClick()
+            widgets.tiles[1].scripts.OnClick()
+            harness.equal(run.elements[key], first)
+            harness.equal(run.choices, nil); harness.equal(widgets.tiles[1].shown, false); harness.equal(widgets.cardTitle.shown, false)
+            Arena.Update(0.05)
+            local ringed = false
+            for _, slots in pairs(widgets.itemSlots) do
+                for _, slot in ipairs(slots) do
+                    if slot.shown and slot.key == key then
+                        ringed = slot.ring.shown
+                        slot.scripts.OnEnter(slot)
+                        harness.truthy(slot.tooltipLines[3] and slot.tooltipLines[3].text:find(Arena.ELEMENT_TEXT[first].name, 1, true),
+                            "the slot tooltip names the element")
+                    end
+                end
+            end
+            harness.truthy(ringed, "the HUD slot wears the element ring")
+            -- give up while the menu is open: the run ends cleanly, the menu goes away
+            run.elementDue = 1
+            run.items.nova = 1
+            run.choices = { { key = "might", level = 1 } }
+            Arena.Choose(1)
+            harness.truthy(run.elementPrompt and widgets.cards[1].shown, "a second menu")
+            widgets.cards[1].scripts.OnClick()
+            Arena.Start()
+            harness.equal(Arena.state.run, nil)
+            harness.equal(widgets.tiles[1].shown, false); harness.equal(widgets.backButton.shown, false)
+            harness.equal(widgets.cardTitle.shown, false)
+        end)
+    end,
+
     ["games ui: survivor draws every alive monster; the draw pool is the alive cap"] = function(harness)
         withSetup(harness, nil, function(addon, world)
             local seed = 5
@@ -359,7 +460,7 @@ return {
             GamesTab.widgets.gameButtons.survivor.scripts.OnClick()
             Arena.widgets.stake.Write(0)
             local run = assert(Arena.Start())
-            run.items, run.time = {}, 300   -- no weapons, the fastest spawns: monsters pile up to the cap
+            run.items, run.time, run.choices = {}, 300, nil   -- no weapons, the fastest spawns: monsters pile up to the cap
             local frames = 0
             while run.backlog == 0 and frames < 2000 do
                 frames = frames + 1

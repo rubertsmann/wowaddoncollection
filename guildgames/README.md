@@ -35,23 +35,39 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   shows no percent, the result shows what was paid. The start icon sits on the stake line.
   The stake and the percent reached are kept in the saved data, so a /reload or logout mid-run pays what was reached.
   Closing the window pauses the run.
-  The tower starts with a fire bolt. Every level-up pauses the run and offers up to five abilities (fewer when fewer can
+  The tower starts empty: the run opens with the first cards (at least one of them an attack, and so on until the tower
+  owns one) and waits for the pick. Every level-up pauses the run and offers up to five abilities (fewer when fewer can
   still level) in three groups, at most five of each. A card shows the ability's icon, its name and its group's icon;
   hover it for the group, "New! 3/5" (the group slot a new ability fills) or its next level, and what it does:
   - **Attacks** (13): fire bolt, cleave (melee), frost nova, and the ranged arcane missiles (homing), shadow bolt
     (piercing), multi-shot (arrow fan), chain lightning, fireball (explodes), ice lance (pierces and slows), smite and
     starfall (strike from above), throwing knives (spiral) and throwing axe (flies out and comes back).
-  - **Upgrades** (11) make owned abilities better and are offered only while the tower owns something they upgrade:
-    might (+20% damage), haste, volley (+1 projectile), penetration (+1 pierce), reach (+15% area), venom spikes
+  - **Upgrades** (15) make owned abilities better and are offered only while the tower owns something they upgrade:
+    might (+20% damage), haste (faster attacks and barrier, revenge needs less damage), volley (+1 missile, chain
+    jump or strike for every ranged attack), penetration (+1 pierce), reach (+15% area, thorns included), venom spikes
     (thorns and deflect poison attackers), bramble ring (thorns reach monsters before they touch), siphon (thorns,
     deflect and venom damage heals), bulwark (a bigger barrier that refills sooner and faster), retribution (a
-    breaking barrier explodes) and overgrowth (healing at full health becomes a green shield).
-  - **Passive effects** (11) act on their own: armor, vitality, regeneration, thorns (damage to monsters touching the
+    breaking barrier explodes), overgrowth (healing at full health becomes a green shield of up to 10% of maximum
+    health a level; also offered with undying) and two split paths, one side per run: heartwood (+12% maximum health)
+    or colossus (+6% damage per 100 maximum health) after vitality, phoenix (rising bursts and pushes monsters back)
+    or eternal (undying recharges after 150 / 120 / 90 s) after undying.
+  - **Passive effects** (11) act on their own: armor, vitality (+25 maximum health, and 1 more for every tower level
+    reached), regeneration, thorns (damage to monsters touching the
     tower), deflect (turns damage away and hits the attacker with 3x of it), barrier (a shield that refills after 3 s),
     leech (kills heal), revenge (every 30 damage taken strikes back around the tower), last stand (below 40% health:
     less damage, more healing), frost aura (monsters near the tower are slower) and undying (once per run the tower
-    rises again).
+    rises again, 2 / 2.5 / 3 s without damage and with a full overgrowth shield). The bramble ring reaches 10 px a level
+    and roots a monster entering it once.
+  **Elements:** at tower level 5 and every 8 levels after (13, 21, ...), after that level's cards, the run pauses for
+  the element menu: 3 element cards (fire, frost, storm, shadow, earth, arcane), then a tile for every owned attack and
+  for thorns, deflect and revenge that has no element yet (Back returns to the same 3 elements). The picked ability
+  carries the element for the rest of the run: fire burns, frost slows, storm arcs to another monster, shadow heals the
+  tower, earth makes kills quake, arcane adds reach (hover a tile for what it does to that ability). Its HUD icon wears
+  a ring in the element colour. An ability is never offered its own element (no fire fireball). A prompt level with no
+  free ability is kept (one at most) until a new attack or thorns, deflect or revenge is taken.
   When nothing can level any more, the card is a plain heal (+25 health).
+  While the tower is young the monsters are frail: through tower level 5 a spider has about half its health, so most
+  level-1 attacks kill it with one hit; from level 6 they quickly catch up with the time.
   From 4:00 the monsters grow much stronger every minute (x2.5); from 6:00 only x1.05 a minute, so long runs still tell
   players apart on the guild board, and every run still ends (the best builds last about 13 minutes). At most 120
   monsters are alive at once, and every one of them is drawn; more wait at the edge until a place frees up.

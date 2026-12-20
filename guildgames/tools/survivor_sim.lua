@@ -52,7 +52,7 @@ local BUILDS = {
     -- starts with every item at half its level, then picks by priority
     half = { start = function() local items = {} for key, level in pairs(FULL) do items[key] = math.ceil(level / 2) end return items end,
         pick = byPriority },
-    -- starts with the bolt like a player and picks a random card
+    -- starts empty like a player (the first cards always hold an attack) and picks a random card
     weak = { pick = function(run, pickRandom) return math.min(#run.choices, 1 + math.floor(pickRandom() * #run.choices)) end },
 }
 local BUILD_ORDER = { "full", "half", "weak" }
@@ -78,8 +78,8 @@ local function play(buildName, seed)
     local build = BUILDS[buildName]
     if build.start then
         run.items = build.start()
-        run.maxHp = Survivor.BASE_HP + 25 * (run.items.vitality or 0)
-        run.hp, run.shield = run.maxHp, Survivor.DefenseStats(run).shield
+        run.maxHp = Survivor.MaxHealth(run)
+        run.hp, run.shield, run.choices = run.maxHp, Survivor.DefenseStats(run).shield, nil
     end
     local minutes = {}
     local hiddenTotal, maxAlive = 0, 0
