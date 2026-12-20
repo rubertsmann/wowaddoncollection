@@ -140,3 +140,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
   10 moving dots and the element ring, no console errors.
 - Evidence: Chrome console errors: none; screenshot of the run with Earth on Fireball (session only, not saved to the repo).
 - Next: artifact updated (version 1797761186-c5de); commit; then T19 staleness guard in build.py/deploy.py.
+
+## 2026-12-20 11:07 | TEST | emulator rerun on the current build + deploy
+- Did: same scenario (evidence/sim-survivor-run.lua, `tools/wow-sim.ps1 -Addon guildgames -Mode shot`) after the Play tab commit; `python tools/pipeline/deploy.py guildgames`
+- Result: 0 Lua errors in GuildGames; the run is identical to the 10:50 one (61.0 s, level 7, 67 kills, 9 picks, lost, settled, state cleared). Deploy: 1 file written (/reload is enough after the earlier restart)
+- Evidence: SIMRUN lines in %LOCALAPPDATA%/wow-ui-sim/last-guildgames-errors.json; deploy "GuildGames-Dev: 124 files, 1 written, 0 removed"
+- Next: user in-game smoke (T13); then T19 staleness guard in build.py/deploy.py, T20 skills, T21 docs, T22 merge after approval
