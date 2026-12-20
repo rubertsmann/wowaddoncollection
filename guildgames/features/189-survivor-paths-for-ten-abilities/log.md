@@ -96,3 +96,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: seed 21, Fireball - Flamesnake taken: flamesnake bubble and its fork lit, napalm dimmed; before the pick both path bubbles half lit; Vitality and Undying path bubbles inside the Life box, no overlap
 - Evidence: node tools/survivor_skills_page_check.js OK (same line as before); screenshot-1797798382769-15.jpg, screenshot-1797798389383-16.jpg
 - Next: the user's browser QA; public page NOT republished (needs a yes); WoW staging in T11
+
+## 2026-12-20 21:42 | BUILD | WoW arena: Fireball path cues, skip notice, path menu deal-in; deployed
+- Did: UI/SurvivorArena.lua: drawZones (napalm patch = flickering glow + turning flame, trail = small flames that shrink as they burn out, sparks when ground lights), drawSnake (bright head + tapering tail through its last places); skipNotice replaces the bare X ("Choose a path", the X drawing itself, "No abilities with a path left", the run holds SKIP_SECONDS 1.8 then goes on); dealIn (path tiles rise out of the tower one after another, path cards fly out of the picked tile) and drawFork (golden lines from the tile to each card, then fade); Locales/deDE.lua: the notice line; tests/test_games_ui.lua: notice + hold + resume asserts, new test "survivor fireball paths: napalm ground and the flamesnake are drawn, then go out"; verify.md in-game checklist G1-G8
+- Result: offline green; deployed (4 files written), `/reload` is enough (no TOC change)
+- Evidence: `luajit tests/run.lua` -> 815 passed, 0 failed; `python tools/pipeline/deploy.py guildgames` -> GuildGames-Dev: 124 files, 4 written, 0 removed
+- Next: the user's in-game run of verify.md G1-G8; T11 stays open for the other abilities' paths (only Fireball, Vitality and Undying have paths so far)

@@ -38,7 +38,14 @@ local TILE_SIZE, TILE_GAP, TILE_ROW, BACK_SIZE = 30, 8, 5, 18
 local TILE_COUNT = math.max(addon.Survivor.MAXIMUM.active + #addon.Survivor.ELEMENT_PASSIVES,
     addon.Survivor.MAXIMUM.active + addon.Survivor.MAXIMUM.passive)
 local PATH_COLOR = { 1, 0.82, 0.3 }   -- the path menu's rims and its cue; a skipped path menu shows a red X
-local SKIP_COLOR, SKIP_SECONDS, SKIP_FROM, SKIP_TO = { 1, 0.35, 0.29 }, 0.9, 12, 34
+-- the skipped path menu: "Choose a path", a red X over the tower and "No abilities with a path left"; the run holds for
+-- SKIP_SECONDS, then goes on by itself
+local SKIP_COLOR, SKIP_SECONDS, SKIP_TO = { 1, 0.35, 0.29 }, 1.8, 34
+-- the path menu deals in: the ability tiles rise out of the tower one after another, then the path cards fly out of
+-- the picked ability along golden fork lines
+local DEAL_SECONDS, DEAL_STAGGER, FORK_SECONDS = 0.34, 0.08, 0.9
+-- burning ground of the fireball paths: napalm patches and the flamesnake's trail
+local NAPALM_COLOR, TRAIL_COLOR, SNAKE_TAIL = { 1, 0.42, 0.08 }, { 1, 0.62, 0.16 }, 6
 -- the element menu's first step: round element orbs that spiral out of the tower into one row, swing and glow when they
 -- land, lift on hover and only then show their name
 local ORB_SIZE, ORB_GAP, ORB_TOP, ORB_LABEL_HEIGHT = 40, 26, 84, 12
@@ -277,25 +284,66 @@ local function styleProjectile(texture, weapon)
     end
 end
 
+-- the places a flamesnake's head went through (drawing only; the rules never read it)
+local snakeTails = setmetatable({}, { __mode = "k" })
+-- burning ground that has already thrown its sparks
+local litZones = setmetatable({}, { __mode = "k" })
+
+-- a flamesnake: a bright head and a glowing body through its last places, thinner towards the tail
+---@param projectile table
+---@param drawn integer textures of the bolt pool used so far
+---@return integer drawn
+local function drawSnake(projectile, drawn)
+    local tail = snakeTails[projectile]
+    if not tail then tail = {}; snakeTails[projectile] = tail end
+    local last = tail[#tail]
+    if not last or math.abs(last[1] - projectile.x) + math.abs(last[2] - projectile.y) > 2 then
+        tail[#tail + 1] = { projectile.x, projectile.y }
+        if #tail > SNAKE_TAIL then table.remove(tail, 1) end
+    end
+    local size = math.max(6, projectile.radius * 2.4)
+    for index, point in ipairs(tail) do
+        local share = index / #tail
+        drawn = drawn + 1
+        local texture = widgets.boltPool[drawn] or widgets.actors:CreateTexture(nil, "ARTWORK")
+        widgets.boltPool[drawn] = texture
+        if texture.weapon ~= "snake" then
+            texture.weapon = "snake"
+            texture:SetTexture(addon.Animate.SPARKLE_TEXTURE); texture:SetTexCoord(0, 1, 0, 1)
+            pcall(texture.SetBlendMode, texture, "ADD"); pcall(texture.SetRotation, texture, 0)
+        end
+        local head = index == #tail
+        texture:SetVertexColor(1, 0.35 + 0.55 * share * share, 0.1 + 0.5 * share * share * share)
+        place(texture, point[1], point[2], head and size * 1.3 or size * (0.35 + 0.6 * share))
+        texture:SetAlpha(head and 1 or 0.35 + 0.5 * share)
+        texture:Show()
+    end
+    return drawn
+end
+
 ---@param run SurvivorRun
 local function drawProjectiles(run)
     local drawn = 0
     for _, projectile in ipairs(run.projectiles) do
-        local spec = addon.Survivor.RANGED[projectile.weapon] or {}
-        local size, style = spec.size or 12, ICON_PROJECTILES[projectile.weapon]
-        for ghost = 0, style and 0 or 1 do   -- sparks leave one fainter ghost behind
-            drawn = drawn + 1
-            local texture = pooled(widgets.boltPool, widgets.actors, drawn, false)
-            styleProjectile(texture, projectile.weapon)
-            local back = ghost * 0.035
-            place(texture, projectile.x - projectile.vx * back, projectile.y - projectile.vy * back, ghost == 0 and size or size * 0.65)
-            if style == "spin" then
-                pcall(texture.SetRotation, texture, (projectile.maxLife - projectile.life) * 14)
-            elseif style == "point" then
-                pcall(texture.SetRotation, texture, math.atan2(projectile.vy, projectile.vx) - math.pi / 4)
+        if projectile.snake then
+            drawn = drawSnake(projectile, drawn)
+        else
+            local spec = addon.Survivor.RANGED[projectile.weapon] or {}
+            local size, style = spec.size or 12, ICON_PROJECTILES[projectile.weapon]
+            for ghost = 0, style and 0 or 1 do   -- sparks leave one fainter ghost behind
+                drawn = drawn + 1
+                local texture = pooled(widgets.boltPool, widgets.actors, drawn, false)
+                styleProjectile(texture, projectile.weapon)
+                local back = ghost * 0.035
+                place(texture, projectile.x - projectile.vx * back, projectile.y - projectile.vy * back, ghost == 0 and size or size * 0.65)
+                if style == "spin" then
+                    pcall(texture.SetRotation, texture, (projectile.maxLife - projectile.life) * 14)
+                elseif style == "point" then
+                    pcall(texture.SetRotation, texture, math.atan2(projectile.vy, projectile.vx) - math.pi / 4)
+                end
+                texture:SetAlpha(ghost == 0 and 1 or 0.45)
+                texture:Show()
             end
-            texture:SetAlpha(ghost == 0 and 1 or 0.45)
-            texture:Show()
         end
     end
     hideFrom(widgets.boltPool, drawn + 1)
@@ -387,6 +435,53 @@ local function updatePuffs(elapsedSeconds)
     end
 end
 
+-- burning ground: a napalm patch is a wide flickering glow with flames turning inside, a flamesnake trail a row of small
+-- flames that shrink as they burn out; both fade in their last moments
+---@param run SurvivorRun
+local function drawZones(run)
+    local glows, flames = 0, 0
+    local clock = run.time or 0
+    for _, zone in ipairs(run.zones or {}) do
+        local fade = math.min(1, zone.life / 0.4)
+        local burn = zone.life / zone.maxLife
+        local seed = zone.x * 0.7 + zone.y * 1.3
+        local flicker = 0.75 + 0.25 * math.sin(clock * 22 + seed)
+        if not litZones[zone] then
+            litZones[zone] = true
+            puff(zone.x, zone.y, zone.kind == "napalm" and NAPALM_COLOR or TRAIL_COLOR)
+        end
+        glows = glows + 1
+        local glow = widgets.zonePool[glows]
+        if not glow then
+            glow = widgets.actors:CreateTexture(nil, "BORDER")
+            glow:SetTexture(addon.GamesTab.GLOW_TEXTURE); pcall(glow.SetBlendMode, glow, "ADD")
+            widgets.zonePool[glows] = glow
+        end
+        local napalm = zone.kind == "napalm"
+        local color = napalm and NAPALM_COLOR or TRAIL_COLOR
+        glow:SetVertexColor(color[1], color[2], color[3])
+        place(glow, zone.x, zone.y, zone.radius * (napalm and 2.4 or 2 * (0.6 + 0.6 * burn)))
+        glow:SetAlpha((napalm and 0.6 or 0.75) * fade * flicker)
+        glow:Show()
+        if napalm then   -- flames turning inside the patch
+            flames = flames + 1
+            local flame = widgets.flamePool[flames]
+            if not flame then
+                flame = widgets.actors:CreateTexture(nil, "BORDER", nil, 1)
+                flame:SetTexture(addon.Animate.SPARKLE_TEXTURE); pcall(flame.SetBlendMode, flame, "ADD")
+                widgets.flamePool[flames] = flame
+            end
+            flame:SetVertexColor(1, 0.7, 0.25)
+            place(flame, zone.x, zone.y, zone.radius * (1.2 + 0.25 * math.sin(clock * 9 + seed)))
+            pcall(flame.SetRotation, flame, clock * 1.6 + seed)
+            flame:SetAlpha(0.7 * fade)
+            flame:Show()
+        end
+    end
+    hideFrom(widgets.zonePool, glows + 1)
+    hideFrom(widgets.flamePool, flames + 1)
+end
+
 -- an expanding ring where a fireball exploded or a strike landed
 ---@param x number
 ---@param y number
@@ -426,25 +521,39 @@ local function zap(points, color)
     end
 end
 
--- The skipped path menu: a red X that grows over the tower and fades (SKIP_SECONDS); a client without Line regions gets
--- a red ring instead.
-local function skipCross()
+-- The skipped path menu: "Choose a path" above the tower, a red X that draws itself over the tower and "No abilities
+-- with a path left" under the title; the run holds (widgets.skipHold) until it fades out after SKIP_SECONDS. A client
+-- without Line regions gets a red ring instead of the X.
+local function skipNotice()
     local lines = widgets.skipLines
+    local title, note = widgets.skipTitle, widgets.skipText
+    widgets.skipHold = SKIP_SECONDS
     if not lines then
         addon.Animate.Ring("survivorPathSkip", widgets.effects, widgets.towerAnchor, 20, SKIP_TO * 4, SKIP_COLOR, SKIP_SECONDS)
-        return
     end
     local color = SKIP_COLOR
     local function step(elapsed)
         local progress = math.min(1, elapsed / SKIP_SECONDS)
-        local arm = SKIP_FROM + (SKIP_TO - SKIP_FROM) * (1 - (1 - progress) ^ 3)
-        local alpha = progress < 0.35 and 1 or 1 - (progress - 0.35) / 0.65
-        lines[1]:SetStartPoint("CENTER", widgets.towerAnchor, -arm, -arm); lines[1]:SetEndPoint("CENTER", widgets.towerAnchor, arm, arm)
-        lines[2]:SetStartPoint("CENTER", widgets.towerAnchor, -arm, arm); lines[2]:SetEndPoint("CENTER", widgets.towerAnchor, arm, -arm)
-        for _, line in ipairs(lines) do line:SetColorTexture(color[1], color[2], color[3], alpha); line:Show() end
+        local alpha = progress < 0.75 and math.min(1, progress / 0.12) or 1 - (progress - 0.75) / 0.25
+        title:SetAlpha(alpha); title:Show()
+        note:SetAlpha(math.max(0, math.min(1, (progress - 0.2) / 0.12)) * alpha); note:Show()
+        if not lines then return end
+        -- each arm draws itself from its corner, the second after the first
+        for index, line in ipairs(lines) do
+            local drawn = math.max(0, math.min(1, (progress - 0.06 - (index - 1) * 0.08) / 0.12))
+            local fromX, fromY = -SKIP_TO, index == 1 and SKIP_TO or -SKIP_TO
+            local toX, toY = SKIP_TO, index == 1 and -SKIP_TO or SKIP_TO
+            line:SetStartPoint("CENTER", widgets.towerAnchor, fromX, fromY)
+            line:SetEndPoint("CENTER", widgets.towerAnchor, fromX + (toX - fromX) * math.max(0.02, drawn), fromY + (toY - fromY) * math.max(0.02, drawn))
+            line:SetColorTexture(color[1], color[2], color[3], drawn > 0 and alpha or 0)
+            line:Show()
+        end
     end
     step(0)
-    addon.Animate.Tween("survivorPathSkip", SKIP_SECONDS, step, function() for _, line in ipairs(lines) do line:Hide() end end)
+    addon.Animate.Tween("survivorPathSkip", SKIP_SECONDS, step, function()
+        title:Hide(); note:Hide()
+        if lines then for _, line in ipairs(lines) do line:Hide() end end
+    end)
     addon.Api.PlaySoundNamed({ "IG_MAINMENU_OPTION_CHECKBOX_OFF" })
 end
 
@@ -579,8 +688,8 @@ local function handleEvent(event)
         Animate.Burst("survivorPath", widgets.effects, widgets.towerAnchor, 0, 0, { count = 20, speed = 160, gravity = 120, size = 12,
             color = PATH_COLOR })
         addon.Api.PlaySoundNamed({ "UI_EPICLOOT_TOAST", "LEVELUP" })
-    elseif event.kind == "pathSkip" then   -- a path menu with no ability left to take a path: a red X over the tower
-        skipCross()
+    elseif event.kind == "pathSkip" then   -- a path menu with no ability left to take a path: the notice, then on
+        skipNotice()
     elseif event.kind == "kill" then
         local kind = addon.Survivor.ENEMY_BY_KEY[event.enemy]
         puff(event.x, event.y, kind and kind.color or { 1, 0.8, 0.3 })
@@ -824,6 +933,60 @@ end
 
 -- The element menu's second step: a tile per free ability (its icon framed in the element colour) and Back. The path
 -- menu's first step uses the same tiles, framed in gold, without Back.
+-- Flies `region` (placed by its TOPLEFT in arena offsets, top counting down) from (fromLeft, fromTop) to (left, top),
+-- fading in, after `delay` seconds; the path menu deals its tiles and cards with it.
+---@param key string
+---@param region table
+---@param fromLeft number
+---@param fromTop number
+---@param left number
+---@param top number
+---@param delay number
+local function dealIn(key, region, fromLeft, fromTop, left, top, delay)
+    local function at(x, y)
+        region:ClearAllPoints()
+        region:SetPoint("TOPLEFT", widgets.arena, "TOPLEFT", x, -y)
+    end
+    local function step(elapsed)
+        local progress = math.max(0, math.min(1, (elapsed - delay) / DEAL_SECONDS))
+        local eased = 1 - (1 - progress) ^ 3
+        at(fromLeft + (left - fromLeft) * eased, fromTop + (top - fromTop) * eased)
+        region:SetAlpha(progress)
+    end
+    step(0)
+    region:Show()
+    addon.Animate.Tween("survivorDeal:" .. key, delay + DEAL_SECONDS, step, function() at(left, top); region:SetAlpha(1) end)
+end
+
+-- The golden fork of the path menu: a line from the picked ability (`from`, an arena rectangle) to the top of each path
+-- card; the lines draw themselves while the cards fly, then fade.
+---@param from table
+---@param cards table[] arena rectangles of the path cards
+local function drawFork(from, cards)
+    local lines = widgets.forkLines
+    if not lines then return end
+    local fromX, fromY = (from.left + from.right) / 2, (from.top + from.bottom) / 2
+    local function step(elapsed)
+        local progress = math.min(1, elapsed / FORK_SECONDS)
+        local alpha = progress < 0.6 and 0.9 or 0.9 * (1 - (progress - 0.6) / 0.4)
+        for index, line in ipairs(lines) do
+            local card = cards[index]
+            if card then
+                local drawn = math.max(0.02, math.min(1, (progress - (index - 1) * 0.08) / 0.35))
+                local toX, toY = (card.left + card.right) / 2, card.top
+                line:SetStartPoint("TOPLEFT", widgets.arena, fromX, -fromY)
+                line:SetEndPoint("TOPLEFT", widgets.arena, fromX + (toX - fromX) * drawn, -(fromY + (toY - fromY) * drawn))
+                line:SetColorTexture(PATH_COLOR[1], PATH_COLOR[2], PATH_COLOR[3], alpha)
+                line:Show()
+            else
+                line:Hide()
+            end
+        end
+    end
+    step(0)
+    addon.Animate.Tween("survivorFork", FORK_SECONDS, step, function() for _, line in ipairs(lines) do line:Hide() end end)
+end
+
 ---@param run SurvivorRun
 local function showTiles(run)
     local Survivor = addon.Survivor
@@ -842,10 +1005,16 @@ local function showTiles(run)
             tile.edge:SetColorTexture(rim[1], rim[2], rim[3], 0.95)
             tile.key = choice.key
             tile.tooltipLines = element and SurvivorArena.ElementTileTooltip(choice.key, elementKey) or SurvivorArena.CardTooltip(run, choice)
-            tile:ClearAllPoints()
-            tile:SetPoint("TOPLEFT", widgets.arena, "TOPLEFT", rect.left, -rect.top)
-            tile:Show()
-            addon.Animate.FadeIn(tile, 0.12 + 0.03 * index)
+            if element then
+                addon.Animate.FinishTween("survivorDeal:tile" .. index)
+                tile:ClearAllPoints()
+                tile:SetPoint("TOPLEFT", widgets.arena, "TOPLEFT", rect.left, -rect.top)
+                tile:Show()
+                addon.Animate.FadeIn(tile, 0.12 + 0.03 * index)
+            else   -- the path menu: the owned abilities rise out of the tower one after another
+                dealIn("tile" .. index, tile, (ARENA_WIDTH - TILE_SIZE) / 2, (ARENA_HEIGHT - TILE_SIZE) / 2, rect.left, rect.top,
+                    (index - 1) * DEAL_STAGGER)
+            end
         else
             tile:Hide()
         end
@@ -968,15 +1137,23 @@ local function showCards(run)
             end
             card.tooltipLines = SurvivorArena.CardTooltip(run, choice)
             local rect = layout.cards[index]
-            card:ClearAllPoints()
-            card:SetPoint("TOPLEFT", widgets.arena, "TOPLEFT", rect.left, -rect.top)
-            card:Show()
-            addon.Animate.FadeIn(card, 0.15 + 0.04 * index)
+            local from = pathPrompt and widgets.pathFrom
+            if from then   -- a path card flies out of the picked ability
+                dealIn("card" .. index, card, (from.left + from.right - CARD_WIDTH) / 2, (from.top + from.bottom - CARD_HEIGHT) / 2,
+                    rect.left, rect.top, 0.1 + (index - 1) * DEAL_STAGGER)
+            else
+                addon.Animate.FinishTween("survivorDeal:card" .. index)
+                card:ClearAllPoints()
+                card:SetPoint("TOPLEFT", widgets.arena, "TOPLEFT", rect.left, -rect.top)
+                card:Show()
+                addon.Animate.FadeIn(card, 0.15 + 0.04 * index)
+            end
             if card:IsMouseOver() and card:GetScript("OnEnter") then card:GetScript("OnEnter")(card) end
         else
             card:Hide()
         end
     end
+    if pathPrompt and widgets.pathFrom then drawFork(widgets.pathFrom, layout.cards) end
     if pathPrompt then
         local back = widgets.backButton
         back:ClearAllPoints()
@@ -1094,9 +1271,11 @@ function SurvivorArena.Update(elapsedSeconds)
     local run = SurvivorArena.state.run
     if run then
         local hadChoices = run.choices ~= nil
-        addon.Survivor.Advance(run, elapsedSeconds * addon.Animate.speed)
+        local hold = widgets.skipHold or 0
+        widgets.skipHold = math.max(0, hold - elapsedSeconds * addon.Animate.speed)
+        if hold <= 0 then addon.Survivor.Advance(run, elapsedSeconds * addon.Animate.speed) end
         for _, event in ipairs(addon.Survivor.TakeEvents(run)) do handleEvent(event) end
-        drawEnemies(run); drawProjectiles(run); drawHud(run)
+        drawZones(run); drawEnemies(run); drawProjectiles(run); drawHud(run)
         if run.finished then
             finish(run)
         elseif run.choices and not hadChoices then
@@ -1111,7 +1290,13 @@ end
 ---@param index integer
 function SurvivorArena.Choose(index)
     local run = SurvivorArena.state.run
-    if not run or not addon.Survivor.Choose(run, index) then return end
+    if not run then return end
+    -- the path menu's abilities: remember where the picked one sits, its path cards fly out of it
+    local pathPrompt = run.pathPrompt
+    local picked = pathPrompt and not pathPrompt.ability and run.choices
+        and SurvivorArena.ElementLayout(math.min(#run.choices, TILE_COUNT)).tiles[index] or nil
+    if not addon.Survivor.Choose(run, index) then return end
+    widgets.pathFrom = picked
     addon.Api.PlaySoundNamed({ "IG_MAINMENU_OPTION_CHECKBOX_ON" })
     addon.Animate.Pulse(widgets.tower, 1.25, 0.3)
     if run.choices then showCards(run) else hideCards() end
@@ -1146,6 +1331,8 @@ function SurvivorArena.Start()
     end
     addon.UIHelpers.Settings().lastSurvivorStakeCopper = stake
     state.run = run
+    widgets.skipHold = 0
+    addon.Animate.FinishTween("survivorPathSkip")
     addon.GamesTab.SetBusy(true)
     widgets.resultText:SetText(""); widgets.bannerText:SetText(""); widgets.hintText:SetText("")
     addon.Animate.FinishTween("float:survivor")
@@ -1429,7 +1616,7 @@ function SurvivorArena.Build(panel)
     local actors = CreateFrame("Frame", nil, arena)
     actors:SetAllPoints(); actors:SetFrameLevel(addon.UIHelpers.FrameLevel(towerLayer) + 3)
     widgets.actors = actors
-    widgets.enemyPool, widgets.boltPool = {}, {}
+    widgets.enemyPool, widgets.boltPool, widgets.zonePool, widgets.flamePool = {}, {}, {}, {}
     widgets.puffs, widgets.puffIndex = {}, 0
     widgets.blasts, widgets.blastIndex = {}, 0
     for index = 1, BLAST_COUNT do
@@ -1455,6 +1642,15 @@ function SurvivorArena.Build(panel)
             skipLines[index] = line
         end
     end) then widgets.skipLines = skipLines end
+    -- the golden fork lines of the path menu, from the picked ability to its path cards
+    local forkLines = {}
+    if pcall(function()
+        for index = 1, addon.Survivor.OFFER_SIZE do
+            local line = actors:CreateLine(nil, "OVERLAY")
+            line:SetThickness(2); pcall(line.SetBlendMode, line, "ADD"); line:Hide()
+            forkLines[index] = line
+        end
+    end) then widgets.forkLines = forkLines end
     for index = 1, PUFF_COUNT do
         local texture = actors:CreateTexture(nil, "OVERLAY")
         texture:SetTexture(addon.Animate.SPARKLE_TEXTURE); pcall(texture.SetBlendMode, texture, "ADD"); texture:Hide()
@@ -1470,6 +1666,14 @@ function SurvivorArena.Build(panel)
     widgets.floatText = Widgets.CreateFontString(effects, "GameFontNormalHuge", "CENTER"); widgets.floatText:Hide()
     widgets.bannerText = Widgets.CreateFontString(effects, "GameFontNormalHuge", "CENTER")
     widgets.bannerText:SetPoint("CENTER", arena, "CENTER", 0, 56); widgets.bannerText:SetTextColor(1, 0.9, 0.3)
+    -- the skipped path menu's words: the title high above the tower, the reason under it (both clear of the X)
+    widgets.skipTitle = Widgets.CreateFontString(effects, "GameFontNormalLarge", "CENTER")
+    widgets.skipTitle:SetPoint("CENTER", arena, "CENTER", 0, 72); widgets.skipTitle:SetWidth(ARENA_WIDTH - 20)
+    widgets.skipTitle:SetText(Text["Choose a path"]); widgets.skipTitle:SetTextColor(PATH_COLOR[1], PATH_COLOR[2], PATH_COLOR[3])
+    widgets.skipTitle:Hide()
+    widgets.skipText = Widgets.CreateFontString(effects, "GameFontHighlightSmall", "CENTER")
+    widgets.skipText:SetPoint("CENTER", arena, "CENTER", 0, 52); widgets.skipText:SetWidth(ARENA_WIDTH - 20)
+    widgets.skipText:SetText(Text["No abilities with a path left"]); widgets.skipText:Hide()
     widgets.hintText = Widgets.CreateFontString(effects, "GameFontHighlightSmall", "CENTER")
     widgets.hintText:SetPoint("BOTTOM", arena, "BOTTOM", 0, 22); widgets.hintText:SetWidth(ARENA_WIDTH - 20)
     widgets.bombButton = addon.UIHelpers.CreateItemButton(effects, 26, "bomb", function() SurvivorArena.UseBomb() end)

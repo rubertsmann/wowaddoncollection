@@ -600,10 +600,61 @@ return {
             harness.equal(run.pathPrompt, nil, "skipped")
             Arena.Update(0.05)
             harness.truthy(widgets.skipLines and widgets.skipLines[1].shown and widgets.skipLines[2].shown, "the X is drawn")
+            harness.truthy(widgets.skipTitle.shown, "the notice names the menu")
+            harness.equal(widgets.skipTitle.text, "Choose a path")
+            harness.equal(widgets.skipText.text, "No abilities with a path left")
+            local heldAt = run.time
+            Arena.Update(0.5)
+            harness.equal(run.time, heldAt, "the run holds while the notice shows")
             for _ = 1, 30 do addon.Animate.FinishTween("survivorPathSkip") end
             harness.equal(widgets.skipLines[1].shown, false, "the X goes away")
+            harness.equal(widgets.skipTitle.shown, false, "the notice goes away")
+            for _ = 1, 40 do Arena.Update(0.05) end
+            harness.truthy(run.time > heldAt, "the run goes on by itself")
             Arena.Start()
             harness.equal(Arena.state.run, nil)
+        end)
+    end,
+
+    ["games ui: survivor fireball paths: napalm ground and the flamesnake are drawn, then go out"] = function(harness)
+        withSetup(harness, nil, function(addon, world)
+            local seed = 7
+            addon.Api.Random = function() seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 end
+            local GamesTab, Arena = addon.GamesTab, addon.SurvivorArena
+            GamesTab.Build(newWidget(world, "Frame"))
+            GamesTab.widgets.gameButtons.survivor.scripts.OnClick()
+            local widgets = Arena.widgets
+            widgets.stake.Write(0)
+            local function shown(pool)
+                local count = 0
+                for _, texture in ipairs(pool) do if texture.shown then count = count + 1 end end
+                return count
+            end
+            for _, path in ipairs({ "napalm", "flamesnake" }) do
+                local run = assert(Arena.Start())
+                run.items, run.paths, run.choices = { fireball = 3 }, { fireball = path }, nil
+                run.elementDue, run.pathDue = 0, 0
+                local drawnGround, drawnSnake = 0, false
+                for _ = 1, 400 do
+                    Arena.Update(0.05)
+                    if run.choices then Arena.Choose(1) end
+                    if not Arena.state.run then break end
+                    drawnGround = math.max(drawnGround, shown(widgets.zonePool))
+                    for _, texture in ipairs(widgets.boltPool) do
+                        if texture.shown and texture.weapon == "snake" then drawnSnake = true end
+                    end
+                    if drawnGround > 0 and (path == "napalm" or drawnSnake) then break end
+                end
+                harness.truthy(drawnGround > 0, path .. ": burning ground is drawn")
+                if path == "flamesnake" then harness.truthy(drawnSnake, "the flamesnake is drawn") end
+                if path == "napalm" then harness.truthy(shown(widgets.flamePool) > 0, "napalm flames turn inside the patch") end
+                if Arena.state.run then
+                    Arena.state.run.zones = {}
+                    Arena.Update(0.01)
+                    harness.equal(shown(widgets.zonePool), 0, path .. ": ground that went out is no longer drawn")
+                    Arena.Start()
+                end
+            end
         end)
     end,
 
