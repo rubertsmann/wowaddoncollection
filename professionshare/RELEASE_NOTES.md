@@ -1,3 +1,9 @@
+# ProfessionShare 2.16.3
+
+A fix: in combat in a dungeon or raid the game refuses addon messages, and ProfessionShare logged each refusal as an
+error. Guild sync messages now wait until the fight is over and go out then; recipe drop alerts that waited longer
+than 15 minutes are left out instead of arriving late. Updating is recommended; it works together with 2.16.x.
+
 # ProfessionShare 2.16.2
 
 A fix: looting a recipe in a dungeon or raid could show a Lua error, and some players turned their addons off because

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.16.3 (2026-12-20, protocol 3.5, schema 14, LibGuildSync MINOR 12)
 - Fixed: in combat in a dungeon or raid, guild sync messages now wait and go out after the fight instead of being
   refused and logged as errors; recipe drop alerts older than 15 minutes are dropped instead of sent late (B022,
   LibGuildSync MINOR 12).

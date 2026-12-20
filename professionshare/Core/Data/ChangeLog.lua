@@ -15,6 +15,9 @@ addon.ChangeLog = ChangeLog
 
 ---@type ChangeLogEntry[]
 ChangeLog.ENTRIES = {
+    { version = "2.16.3", date = "2026-12-20", lines = {
+        "Fixed: in combat in dungeons and raids, guild sync waits for the fight to end.",
+    } },
     { version = "2.16.2", date = "2026-12-19", lines = {
         "Fixed: looting a recipe in a dungeon or raid no longer shows a Lua error.",
     } },

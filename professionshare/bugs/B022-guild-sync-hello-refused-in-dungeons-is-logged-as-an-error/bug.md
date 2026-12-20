@@ -4,7 +4,7 @@
 - Severity: S3
 - Reported: 2026-12-18
 - Found in: 2.16.0 / 2.16.0-dev (seen since 1.4.1, 2026-11-24, as WANT)
-- Fixed in: -
+- Fixed in: 2.16.3
 - Links: [log](log.md)
 
 ## Report
