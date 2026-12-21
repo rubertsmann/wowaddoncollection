@@ -358,8 +358,8 @@ body.gm{height:100dvh;overflow:hidden}
 </main>
 <footer id="foot"></footer>
 
-<script>const DATA = {"elements":{"bank":1,"every":8,"first":5,"list":[{"color":"#ff5929","key":"fire","modifier":"Burn: hits keep burning for a while.","name":"Fire","natives":["fireball"],"on":{"attack":"Hits burn for 30% of the hit over 3 s.","deflect":"The attacker burns for 50% of what is sent back over 3 s.","revenge":"Every monster in the shockwave burns for 30% of it over 3 s.","thorns":"Monsters on the thorns burn for 2 s."}},{"color":"#7dc7ff","key":"frost","modifier":"Chill: slows what it hits (never on top of the frost nova).","name":"Frost","natives":["icelance"],"on":{"attack":"Hits slow the monster for 1 s.","deflect":"The attacker is slowed for 1 s.","revenge":"The shockwave slows every monster it hits for 1.5 s.","thorns":"Monsters in the thorns are slowed while inside."}},{"color":"#a88cff","key":"storm","modifier":"Arc: part of every hit jumps to another monster.","name":"Storm","natives":["lightning"],"on":{"attack":"Each hit jumps to 1 monster within 50 px for 40%.","deflect":"What is sent back jumps to 1 monster within 50 px for 40%.","revenge":"The shockwave chains to 2 monsters outside it for 40%.","thorns":"Thorns damage jumps to 1 monster within 60 px for 40%."}},{"color":"#b04fd9","key":"shadow","modifier":"Drain: the tower heals from the damage.","name":"Shadow","natives":[],"on":{"attack":"Kills heal the tower by 0.5% of its maximum health.","deflect":"The tower heals 5% of what is sent back.","revenge":"The tower heals 5% of the shockwave damage.","thorns":"The tower heals 3% of the thorns damage."}},{"color":"#ba8a52","key":"earth","modifier":"Quake: kills shake the ground around them.","name":"Earth","natives":[],"on":{"attack":"Kills deal 25% of the hit around the corpse and push monsters back.","deflect":"Kills deal 25% of the hit around the corpse.","revenge":"The shockwave reaches 25% further.","thorns":"Kills deal one second of thorns damage around the corpse."}},{"color":"#ff7ad9","key":"arcane","modifier":"Focus: more reach and precision.","name":"Arcane","natives":[],"on":{"attack":"Projectiles home in; other attacks reach 10% further.","deflect":"Sends back 3.5x instead of 3x.","revenge":"A shockwave every 24 damage taken instead of 30.","thorns":"Thorns reach 10 px further out."}}],"offer":3,"passives":["thorns","deflect","revenge"],"slots":8,"targetKeys":["bolt","cleave","nova","arcane","shadow","arrows","lightning","fireball","icelance","smite","knives","axe","starfall","thorns","deflect","revenge"],"targets":["attack","thorns","deflect","revenge"]},"families":[{"group":"active","keys":["bolt","arcane","shadow","arrows","fireball","icelance","knives","axe"],"name":"Projectiles"},{"group":"active","keys":["cleave","nova"],"name":"Around the tower"},{"group":"active","keys":["lightning","smite","starfall"],"name":"Chains and strikes"},{"group":"upgrade","keys":["might","haste","volley","pierce","reach"],"name":"Weapon upgrades"},{"group":"upgrade","keys":["venom","bramble","siphon"],"name":"Thorn upgrades"},{"group":"upgrade","keys":["bulwark","retribution"],"name":"Barrier upgrades"},{"group":"upgrade","keys":["overgrowth"],"name":"Healing upgrade"},{"group":"passive","keys":["thorns","deflect","armor","frostaura"],"name":"Hard skin"},{"group":"passive","keys":["barrier"],"name":"Shield"},{"group":"passive","keys":["revenge"],"name":"Strike back"},{"group":"passive","keys":["regen","leech","laststand","vitality","undying"],"name":"Life"}],"heal":25,"items":[{"color":"#ff9933","description":"Shoots the nearest monster. Levels add damage, speed and more bolts.","family":1,"fire":{"aim":"nearest","fire":"projectile","speed":240},"icon":"Spell_Fire_FireBolt02","key":"bolt","kind":"active","levels":[{"area":0,"cooldown":0.8,"count":1,"damage":10,"dps":12.5},{"area":0,"cooldown":0.72,"count":2,"damage":13,"dps":36.1},{"area":0,"cooldown":0.65,"count":2,"damage":16,"dps":49.4},{"area":0,"cooldown":0.58,"count":3,"damage":19,"dps":97.7},{"area":0,"cooldown":0.52,"count":3,"damage":22,"dps":125.7}],"maximum":5,"name":"Fire bolt","paths":[],"requires":[]},{"color":"#cccce6","description":"Hits every monster next to the tower and pushes it back.","family":2,"fire":{"fire":"cleave"},"icon":"Ability_Warrior_Cleave","key":"cleave","kind":"active","levels":[{"area":41,"cooldown":1.5,"damage":9,"dps":6},{"area":46,"cooldown":1.35,"damage":14,"dps":10.4},{"area":51,"cooldown":1.22,"damage":19,"dps":15.6},{"area":56,"cooldown":1.09,"damage":24,"dps":21.9},{"area":61,"cooldown":0.98,"damage":29,"dps":29.5}],"maximum":5,"name":"Cleave","paths":[],"requires":[]},{"color":"#66b3ff","description":"Damages and slows every monster around the tower.","family":2,"fire":{"fire":"nova"},"icon":"Spell_Frost_FrostNova","key":"nova","kind":"active","levels":[{"area":80,"cooldown":4.5,"damage":5,"dps":1.1},{"area":90,"cooldown":4.05,"damage":9,"dps":2.2},{"area":100,"cooldown":3.65,"damage":13,"dps":3.6},{"area":110,"cooldown":3.28,"damage":17,"dps":5.2}],"maximum":4,"name":"Frost nova","paths":[],"requires":[]},{"color":"#d973ff","description":"Focus: more reach and precision.\u0022],\u000a        attack = Text[\u0022Projectiles home in; other attacks reach 10% further.\u0022],\u000a        thorns = Text[\u0022Thorns reach 10 px further out.\u0022],\u000a        deflect = Text[\u0022Sends back 3.5x instead of 3x.\u0022],\u000a        revenge = Text[\u0022A shockwave every 24 damage taken instead of 30.","family":1,"fire":{"aim":"spread","fire":"projectile","homing":6,"speed":150},"icon":"Spell_Nature_StarFall","key":"arcane","kind":"active","levels":[{"area":0,"cooldown":1.6,"count":2,"damage":4,"dps":5},{"area":0,"cooldown":1.47,"count":3,"damage":6,"dps":12.2},{"area":0,"cooldown":1.35,"count":3,"damage":8,"dps":17.7},{"area":0,"cooldown":1.25,"count":4,"damage":10,"dps":32.1},{"area":0,"cooldown":1.15,"count":4,"damage":12,"dps":41.9}],"maximum":5,"name":"Arcane","paths":[],"requires":[]},{"color":"#9940d9","description":"Drain: the tower heals from the damage.\u0022],\u000a        attack = Text[\u0022Kills heal the tower by 0.5% of its maximum health.\u0022],\u000a        thorns = Text[\u0022The tower heals 3% of the thorns damage.\u0022],\u000a        deflect = Text[\u0022The tower heals 5% of what is sent back.\u0022],\u000a        revenge = Text[\u0022The tower heals 5% of the shockwave damage.","family":1,"fire":{"aim":"nearest","fire":"projectile","speed":120},"icon":"Spell_Shadow_ShadowBolt","key":"shadow","kind":"active","levels":[{"area":0,"cooldown":2.4,"count":1,"damage":14,"dps":5.8,"pierce":2},{"area":0,"cooldown":2.16,"count":1,"damage":20,"dps":9.3,"pierce":3},{"area":0,"cooldown":1.94,"count":1,"damage":26,"dps":13.4,"pierce":3},{"area":0,"cooldown":1.75,"count":1,"damage":32,"dps":18.3,"pierce":4},{"area":0,"cooldown":1.57,"count":1,"damage":38,"dps":24.1,"pierce":4}],"maximum":5,"name":"Shadow","paths":[],"requires":[]},{"color":"#d9cc8c","description":"A volley of arrows in a fan. Levels add arrows.","family":1,"fire":{"aim":"spread","fire":"projectile","speed":280},"icon":"Ability_UpgradeMoonGlaive","key":"arrows","kind":"active","levels":[{"area":0,"cooldown":1.3,"count":3,"damage":5,"dps":11.5},{"area":0,"cooldown":1.2,"count":4,"damage":7,"dps":23.4},{"area":0,"cooldown":1.1,"count":5,"damage":9,"dps":40.9},{"area":0,"cooldown":1.01,"count":6,"damage":11,"dps":65.2},{"area":0,"cooldown":0.93,"count":7,"damage":13,"dps":97.7}],"maximum":5,"name":"Multi-shot","paths":[],"requires":[]},{"color":"#8cccff","description":"Strikes the nearest monster and jumps to the next ones.","family":3,"fire":{"fire":"chain"},"icon":"Spell_Nature_ChainLightning","key":"lightning","kind":"active","levels":[{"area":0,"cooldown":2,"count":3,"damage":7,"dps":10.5},{"area":0,"cooldown":1.84,"count":4,"damage":10,"dps":21.7},{"area":0,"cooldown":1.69,"count":5,"damage":13,"dps":38.4},{"area":0,"cooldown":1.56,"count":6,"damage":16,"dps":61.6},{"area":0,"cooldown":1.43,"count":7,"damage":19,"dps":92.8}],"maximum":5,"name":"Chain lightning","paths":[],"requires":[]},{"color":"#ff661a","description":"Explodes on impact and burns everything nearby.","family":1,"fire":{"aim":"nearest","fire":"projectile","speed":170},"icon":"Spell_Fire_FlameBolt","key":"fireball","kind":"active","levels":[{"area":34,"cooldown":2.2,"count":1,"damage":8,"dps":3.6},{"area":38,"cooldown":1.98,"count":1,"damage":12,"dps":6.1},{"area":42,"cooldown":1.78,"count":2,"damage":16,"dps":18},{"area":46,"cooldown":1.6,"count":2,"damage":20,"dps":24.9},{"area":50,"cooldown":1.44,"count":3,"damage":24,"dps":49.9}],"maximum":5,"name":"Fireball","paths":["napalm","flamesnake"],"requires":[]},{"color":"#99e6ff","description":"A fast lance that pierces and slows.","family":1,"fire":{"aim":"nearest","fire":"projectile","slow":1.5,"speed":260},"icon":"Spell_Frost_FrostBolt02","key":"icelance","kind":"active","levels":[{"area":0,"cooldown":1.4,"count":1,"damage":6,"dps":4.3,"pierce":1},{"area":0,"cooldown":1.29,"count":1,"damage":9,"dps":7,"pierce":2},{"area":0,"cooldown":1.18,"count":2,"damage":12,"dps":20.3,"pierce":2},{"area":0,"cooldown":1.09,"count":2,"damage":15,"dps":27.5,"pierce":3},{"area":0,"cooldown":1,"count":2,"damage":18,"dps":35.9,"pierce":3}],"maximum":5,"name":"Ice lance","paths":[],"requires":[]},{"color":"#fff299","description":"Holy light strikes random monsters from above.","family":3,"fire":{"fire":"strike"},"icon":"Spell_Holy_HolySmite","key":"smite","kind":"active","levels":[{"area":25,"cooldown":2,"count":1,"damage":10,"dps":5},{"area":28,"cooldown":1.84,"count":2,"damage":15,"dps":16.3},{"area":31,"cooldown":1.69,"count":2,"damage":20,"dps":23.6},{"area":34,"cooldown":1.56,"count":3,"damage":25,"dps":48.2},{"area":37,"cooldown":1.43,"count":3,"damage":30,"dps":62.8}],"maximum":5,"name":"Smite","paths":[],"requires":[]},{"color":"#ccd9cc","description":"Knives fly out in a turning spiral, very fast.","family":1,"fire":{"aim":"spiral","fire":"projectile","speed":230},"icon":"INV_ThrowingKnife_02","key":"knives","kind":"active","levels":[{"area":0,"cooldown":0.5,"count":1,"damage":5,"dps":10},{"area":0,"cooldown":0.46,"count":2,"damage":7,"dps":30.4},{"area":0,"cooldown":0.42,"count":2,"damage":9,"dps":42.5},{"area":0,"cooldown":0.39,"count":3,"damage":11,"dps":84.8},{"area":0,"cooldown":0.36,"count":3,"damage":13,"dps":108.9}],"maximum":5,"name":"Throwing knives","paths":[],"requires":[]},{"color":"#bf8c59","description":"Flies out, hits everything in its way and comes back.","family":1,"fire":{"aim":"nearest","boomerang":260,"fire":"projectile","speed":210},"icon":"INV_ThrowingAxe_01","key":"axe","kind":"active","levels":[{"area":0,"cooldown":2,"count":1,"damage":8,"dps":4,"pierce":"all"},{"area":0,"cooldown":1.84,"count":1,"damage":12,"dps":6.5,"pierce":"all"},{"area":0,"cooldown":1.69,"count":2,"damage":16,"dps":18.9,"pierce":"all"},{"area":0,"cooldown":1.56,"count":2,"damage":20,"dps":25.7,"pierce":"all"},{"area":0,"cooldown":1.43,"count":3,"damage":24,"dps":50.3,"pierce":"all"}],"maximum":5,"name":"Throwing axe","paths":[],"requires":[]},{"color":"#b399ff","description":"Stars rain down on many monsters at once.","family":3,"fire":{"fire":"strike"},"icon":"Spell_Arcane_StarFire","key":"starfall","kind":"active","levels":[{"area":18,"cooldown":3.2,"count":3,"damage":6,"dps":5.6},{"area":18,"cooldown":2.94,"count":4,"damage":9,"dps":12.2},{"area":18,"cooldown":2.71,"count":5,"damage":12,"dps":22.2},{"area":18,"cooldown":2.49,"count":6,"damage":15,"dps":36.1},{"area":18,"cooldown":2.29,"count":7,"damage":18,"dps":55}],"maximum":5,"name":"Starfall","paths":[],"requires":[]},{"color":"#ff4d4d","description":"+20% damage for every weapon.","family":4,"icon":"Spell_Nature_Strength","key":"might","kind":"upgrade","levels":["damage x1.2","damage x1.4","damage x1.6","damage x1.8","damage x2"],"maximum":5,"name":"Might","paths":[],"requires":["thorns","deflect","revenge","retribution","bolt","cleave","nova","arcane","shadow","arrows","lightning","fireball","icelance","smite","knives","axe","starfall"]},{"color":"#ffff66","description":"Weapons and the barrier recharge 12% faster; revenge needs 12% less damage.","family":4,"icon":"Spell_Nature_Invisibilty","key":"haste","kind":"upgrade","levels":["cooldowns x0.88","cooldowns x0.77","cooldowns x0.68","cooldowns x0.6","cooldowns x0.53"],"maximum":5,"name":"Haste","paths":[],"requires":["barrier","revenge","bolt","cleave","nova","arcane","shadow","arrows","lightning","fireball","icelance","smite","knives","axe","starfall"]},{"color":"#ffd966","description":"Every ranged attack hits once more: one more missile, chain jump or strike.","family":4,"icon":"Ability_Marksmanship","key":"volley","kind":"upgrade","levels":["+1 projectile per volley","+2 projectile per volley"],"maximum":2,"name":"Volley","paths":[],"requires":["lightning","smite","starfall","bolt","arcane","shadow","arrows","fireball","icelance","knives","axe"]},{"color":"#d9d9ff","description":"Projectiles pass through one more monster.","family":4,"icon":"Ability_ImpalingBolt","key":"pierce","kind":"upgrade","levels":["+1 monster passed through","+2 monster passed through","+3 monster passed through"],"maximum":3,"name":"Penetration","paths":[],"requires":["bolt","arcane","shadow","arrows","fireball","icelance","knives","axe"]},{"color":"#9999ff","description":"+15% area for cleave, nova, explosions, strikes and thorns.","family":4,"icon":"Spell_Nature_WispSplode","key":"reach","kind":"upgrade","levels":["areas x1.15","areas x1.3","areas x1.45","areas x1.6"],"maximum":4,"name":"Reach","paths":[],"requires":["cleave","nova","fireball","smite","starfall","thorns","bramble","frostaura","revenge","retribution"]},{"color":"#73e64d","description":"Thorns poison attackers: 4 damage per second for 3 s.","family":5,"icon":"Ability_Creature_Poison_02","key":"venom","kind":"upgrade","levels":["4 poison damage per second for 3 s","8 poison damage per second for 3 s","12 poison damage per second for 3 s","16 poison damage per second for 3 s","20 poison damage per second for 3 s"],"maximum":5,"name":"Venom spikes","paths":[],"requires":["thorns","deflect"]},{"color":"#66a640","description":"Thorns reach 10 px further out; a monster entering the ring is rooted for 0.3 s, once.","family":5,"icon":"Spell_Nature_StrangleVines","key":"bramble","kind":"upgrade","levels":["thorns reach 10 px further, root 0.3 s once","thorns reach 20 px further, root 0.6 s once","thorns reach 30 px further, root 0.9 s once","thorns reach 40 px further, root 1.2 s once"],"maximum":4,"name":"Bramble ring","paths":[],"requires":["thorns"]},{"color":"#bf4d8c","description":"Heals 4% of the damage thorns, deflect and venom deal.","family":5,"icon":"Spell_Shadow_DeathPact","key":"siphon","kind":"upgrade","levels":["heals 4% of thorn, deflect and venom damage","heals 8% of thorn, deflect and venom damage","heals 12% of thorn, deflect and venom damage","heals 16% of thorn, deflect and venom damage","heals 20% of thorn, deflect and venom damage"],"maximum":5,"name":"Siphon","paths":[],"requires":["thorns","deflect"]},{"color":"#8cbfff","description":"Barrier +5, refills sooner and faster.","family":6,"icon":"Ability_Warrior_ShieldWall","key":"bulwark","kind":"upgrade","levels":["shield +5, refills 25/s after 2.5 s","shield +10, refills 30/s after 2 s","shield +15, refills 35/s after 1.5 s","shield +20, refills 40/s after 1 s"],"maximum":4,"name":"Bulwark","paths":[],"requires":["barrier"]},{"color":"#ffe673","description":"A breaking barrier explodes for its strength.","family":6,"icon":"Spell_Holy_AuraOfLight","key":"retribution","kind":"upgrade","levels":["blast of 90% of the shield (67.5 with barrier 5)","blast of 120% of the shield (90 with barrier 5)","blast of 150% of the shield (112.5 with barrier 5)","blast of 180% of the shield (135 with barrier 5)"],"maximum":4,"name":"Retribution","paths":[],"requires":["barrier"]},{"color":"#59f273","description":"Healing at full health becomes a shield of up to 10% of maximum health.","family":7,"icon":"Spell_Nature_Tranquility","key":"overgrowth","kind":"upgrade","levels":["overflow healing becomes a shield of up to 10% of max health (10 at 100)","overflow healing becomes a shield of up to 20% of max health (20 at 100)","overflow healing becomes a shield of up to 30% of max health (30 at 100)","overflow healing becomes a shield of up to 40% of max health (40 at 100)"],"maximum":4,"name":"Overgrowth","paths":[],"requires":["regen","leech","siphon","undying"]},{"color":"#b3b3b3","description":"The tower takes 15% less damage.","family":8,"icon":"INV_Shield_06","key":"armor","kind":"passive","levels":["takes 85% contact damage","takes 72.2% contact damage","takes 61.4% contact damage","takes 52.2% contact damage","takes 44.4% contact damage"],"maximum":5,"name":"Armor","paths":[],"requires":[]},{"color":"#4dff66","description":"+25 maximum health, and 1 more for every tower level reached.","family":11,"icon":"Spell_Holy_Heal","key":"vitality","kind":"passive","levels":["max health 125 at tower level 1, +1 every tower level","max health 150 at tower level 1, +2 every tower level","max health 175 at tower level 1, +3 every tower level","max health 200 at tower level 1, +4 every tower level","max health 225 at tower level 1, +5 every tower level"],"maximum":5,"name":"Vitality","paths":["heartwood","colossus"],"requires":[]},{"color":"#4de699","description":"The tower heals 0.8 health per second.","family":11,"icon":"Spell_Nature_Rejuvenation","key":"regen","kind":"passive","levels":["heals 0.8 health per second","heals 1.6 health per second","heals 2.4 health per second","heals 3.2 health per second","heals 4 health per second"],"maximum":5,"name":"Regeneration","paths":[],"requires":[]},{"color":"#80cc4d","description":"Monsters touching the tower take 5 damage per second.","family":8,"icon":"Spell_Nature_Thorns","key":"thorns","kind":"passive","levels":["5 damage per second to touching monsters","10 damage per second to touching monsters","15 damage per second to touching monsters","20 damage per second to touching monsters","25 damage per second to touching monsters"],"maximum":5,"name":"Thorns","paths":[],"requires":[]},{"color":"#e6e699","description":"Turns 10% of the damage away and hits the attacker with 3x of it.","family":8,"icon":"Ability_Parry","key":"deflect","kind":"passive","levels":["10% turned away, 3x sent back","20% turned away, 3x sent back","30% turned away, 3x sent back","40% turned away, 3x sent back","50% turned away, 3x sent back"],"maximum":5,"name":"Deflect","paths":[],"requires":[]},{"color":"#66b3ff","description":"A shield of 15 that takes hits first and refills after 3 seconds.","family":9,"icon":"Spell_Holy_PowerWordShield","key":"barrier","kind":"passive","levels":["shield 15, refills 20/s after 3 s","shield 30, refills 20/s after 3 s","shield 45, refills 20/s after 3 s","shield 60, refills 20/s after 3 s","shield 75, refills 20/s after 3 s"],"maximum":5,"name":"Barrier","paths":[],"requires":[]},{"color":"#cc334d","description":"Every kill heals the tower by 0.6.","family":11,"icon":"Spell_Shadow_LifeDrain02","key":"leech","kind":"passive","levels":["0.6 health per kill","1.2 health per kill","1.8 health per kill","2.4 health per kill","3 health per kill"],"maximum":5,"name":"Leech","paths":[],"requires":[]},{"color":"#ff734d","description":"Every 30 damage taken strikes back around the tower.","family":10,"icon":"Ability_Warrior_Revenge","key":"revenge","kind":"passive","levels":["12 damage around the tower every 30 damage taken","24 damage around the tower every 30 damage taken","36 damage around the tower every 30 damage taken","48 damage around the tower every 30 damage taken","60 damage around the tower every 30 damage taken"],"maximum":5,"name":"Revenge","paths":[],"requires":[]},{"color":"#ffb359","description":"Below 40% health: 10% less damage, heal 50% more.","family":11,"icon":"Spell_Holy_AshesToAshes","key":"laststand","kind":"passive","levels":["below 40%: takes 90%, heals 150%","below 40%: takes 80%, heals 200%","below 40%: takes 70%, heals 250%"],"maximum":3,"name":"Last stand","paths":[],"requires":[]},{"color":"#99d9ff","description":"Monsters near the tower move 8% slower.","family":8,"icon":"Spell_Frost_FrostArmor02","key":"frostaura","kind":"passive","levels":["50 px aura, monsters 8% slower","55 px aura, monsters 16% slower","60 px aura, monsters 24% slower","65 px aura, monsters 32% slower"],"maximum":4,"name":"Frost aura","paths":[],"requires":[]},{"color":"#ffd94d","description":"Once per run the tower rises again with 20% health, 2 s without damage and a full overgrowth shield.","family":11,"icon":"Spell_Holy_Resurrection","key":"undying","kind":"passive","levels":["rises once with 20% health, 2 s safe, overgrowth full","rises once with 35% health, 2.5 s safe, overgrowth full","rises once with 50% health, 3 s safe, overgrowth full"],"maximum":3,"name":"Undying","paths":["phoenix","eternal"],"requires":[]}],"maximum":{"active":5,"passive":5,"upgrade":5},"offer":5,"pathLevels":{"every":8,"first":9},"paths":[{"adds":[{"key":"reach","text":"Reach also widens the burning ground"},{"key":"might","text":"Might also raises the burning ground's damage"}],"description":"The explosion is 40% smaller, but leaves burning ground as big for 3 s: 30% of the hit every 0.5 s to monsters inside, at most 3 patches.","drops":[],"key":"napalm","levels":["explosion 20.4 px, ground 2.4 every 0.5 s for 3 s","explosion 22.8 px, ground 3.6 every 0.5 s for 3 s","explosion 25.2 px, ground 4.8 every 0.5 s for 3 s","explosion 27.6 px, ground 6 every 0.5 s for 3 s","explosion 30 px, ground 7.2 every 0.5 s for 3 s"],"name":"Napalm","of":"fireball"},{"adds":[{"key":"reach","text":"Reach makes the flame wider (no explosion any more)"},{"key":"volley","text":"Volley sends one more flame"}],"description":"No explosion: a wavy flame runs to the arena edge, hits every monster it touches once for 70% and leaves a trail that burns 1 s for 20% every 0.5 s; 20% slower.","drops":[{"key":"pierce","text":"Not a projectile any more: the flame passes through every monster anyway"}],"key":"flamesnake","levels":["flame 5.6, trail 1.6 every 0.5 s, every 2.64 s","flame 8.4, trail 2.4 every 0.5 s, every 2.38 s","flame 11.2, trail 3.2 every 0.5 s, every 2.14 s","flame 14, trail 4 every 0.5 s, every 1.92 s","flame 16.8, trail 4.8 every 0.5 s, every 1.73 s"],"name":"Flamesnake","of":"fireball"},{"adds":[],"description":"Vitality gives no fixed health, but 1.5 for every tower level reached instead of 25 plus 1: it pays off in long runs.","drops":[],"key":"heartwood","levels":["max health 100 at tower level 1, 158.5 at 40 (plain: 164)","max health 100 at tower level 1, 217 at 40 (plain: 228)","max health 100 at tower level 1, 275.5 at 40 (plain: 292)","max health 100 at tower level 1, 334 at 40 (plain: 356)","max health 100 at tower level 1, 392.5 at 40 (plain: 420)"],"name":"Heartwood","of":"vitality"},{"adds":[],"boosts":{"attacks":true,"keys":["thorns","venom","revenge","retribution"],"text":"Works like might: maximum health raises the damage of every attack, thorns, venom, revenge and retribution"},"description":"Vitality gives half its health; +10% damage for every 100 maximum health.","drops":[],"key":"colossus","levels":["max health 112.5, damage x1.11 at tower level 1","max health 125, damage x1.13 at tower level 1","max health 137.5, damage x1.14 at tower level 1","max health 150, damage x1.15 at tower level 1","max health 162.5, damage x1.16 at tower level 1"],"name":"Colossus","of":"vitality"},{"adds":[{"key":"might","text":"Might raises the burst damage"},{"key":"reach","text":"Reach widens the burst"},{"key":"vitality","text":"The burst is a share of maximum health"}],"description":"Rising bursts for 40% of maximum health per level and pushes monsters back, but gives no seconds without damage.","drops":[],"key":"phoenix","levels":["rising burst of 40% of max health, pushes 40 px, no safe seconds","rising burst of 80% of max health, pushes 40 px, no safe seconds","rising burst of 120% of max health, pushes 40 px, no safe seconds"],"name":"Phoenix","of":"undying"},{"adds":[],"description":"Undying is ready again 180 s after rising, 30 s sooner per level, but rises with half the health.","drops":[],"key":"eternal","levels":["rises with 10% health, ready again after 180 s","rises with 17.5% health, ready again after 150 s","rises with 25% health, ready again after 120 s"],"name":"Eternal","of":"undying"}],"synergies":[{"from":"laststand","text":"Below 40% health regeneration heals 50% more per level","to":"regen"},{"from":"laststand","text":"Below 40% health leech heals 50% more per level","to":"leech"},{"from":"laststand","text":"Below 40% health siphon heals 50% more per level","to":"siphon"},{"from":"might","text":"Might also raises venom damage","to":"venom"},{"from":"vitality","text":"More maximum health makes a bigger overgrowth shield","to":"overgrowth"}],"version":"1.19.0"};</script>
-<script>// GENERATED from guildgames/survivor (TypeScript): source c203d23c
+<script>const DATA = {"elements":{"bank":1,"every":8,"first":5,"list":[{"color":"#ff5929","key":"fire","modifier":"Burn: hits keep burning for a while.","name":"Fire","natives":["fireball"],"on":{"attack":"Hits burn for 30% of the hit over 3 s.","deflect":"The attacker burns for 50% of what is sent back over 3 s.","revenge":"Every monster in the shockwave burns for 30% of it over 3 s.","thorns":"Monsters on the thorns burn for 2 s."}},{"color":"#7dc7ff","key":"frost","modifier":"Chill: slows what it hits (never on top of the frost nova).","name":"Frost","natives":["icelance"],"on":{"attack":"Hits slow the monster for 1 s.","deflect":"The attacker is slowed for 1 s.","revenge":"The shockwave slows every monster it hits for 1.5 s.","thorns":"Monsters in the thorns are slowed while inside."}},{"color":"#a88cff","key":"storm","modifier":"Arc: part of every hit jumps to another monster.","name":"Storm","natives":["lightning"],"on":{"attack":"Each hit jumps to 1 monster within 50 px for 40%.","deflect":"What is sent back jumps to 1 monster within 50 px for 40%.","revenge":"The shockwave chains to 2 monsters outside it for 40%.","thorns":"Thorns damage jumps to 1 monster within 60 px for 40%."}},{"color":"#b04fd9","key":"shadow","modifier":"Drain: the tower heals from the damage.","name":"Shadow","natives":[],"on":{"attack":"Kills heal the tower by 0.5% of its maximum health.","deflect":"The tower heals 5% of what is sent back.","revenge":"The tower heals 5% of the shockwave damage.","thorns":"The tower heals 3% of the thorns damage."}},{"color":"#ba8a52","key":"earth","modifier":"Quake: kills shake the ground around them.","name":"Earth","natives":[],"on":{"attack":"Kills deal 25% of the hit around the corpse and push monsters back.","deflect":"Kills deal 25% of the hit around the corpse.","revenge":"The shockwave reaches 25% further.","thorns":"Kills deal one second of thorns damage around the corpse."}},{"color":"#ff7ad9","key":"arcane","modifier":"Focus: more reach and precision.","name":"Arcane","natives":[],"on":{"attack":"Projectiles home in; other attacks reach 10% further.","deflect":"Sends back 3.5x instead of 3x.","revenge":"A shockwave every 24 damage taken instead of 30.","thorns":"Thorns reach 10 px further out."}}],"offer":3,"passives":["thorns","deflect","revenge"],"slots":8,"targetKeys":["bolt","cleave","nova","arcane","shadow","arrows","lightning","fireball","icelance","smite","knives","axe","starfall","thorns","deflect","revenge"],"targets":["attack","thorns","deflect","revenge"]},"families":[{"group":"active","keys":["bolt","arcane","shadow","arrows","fireball","icelance","knives","axe"],"name":"Projectiles"},{"group":"active","keys":["cleave","nova"],"name":"Around the tower"},{"group":"active","keys":["lightning","smite","starfall"],"name":"Chains and strikes"},{"group":"upgrade","keys":["might","haste","volley","pierce","reach"],"name":"Weapon upgrades"},{"group":"upgrade","keys":["siphon"],"name":"Thorn upgrade"},{"group":"upgrade","keys":["overgrowth"],"name":"Healing upgrade"},{"group":"passive","keys":["thorns","deflect","armor","frostaura"],"name":"Hard skin"},{"group":"passive","keys":["barrier","revenge"],"name":"Shield and strike back"},{"group":"passive","keys":["vitality","undying","regen","leech","laststand"],"name":"Life"}],"heal":25,"items":[{"color":"#ff9933","description":"Shoots the nearest monster. Levels add damage, speed and more bolts.","family":1,"fire":{"aim":"nearest","fire":"projectile","speed":240},"icon":"Spell_Fire_FireBolt02","key":"bolt","kind":"active","levels":[{"area":0,"cooldown":0.8,"count":1,"damage":10,"dps":12.5},{"area":0,"cooldown":0.72,"count":2,"damage":13,"dps":36.1},{"area":0,"cooldown":0.65,"count":2,"damage":16,"dps":49.4},{"area":0,"cooldown":0.58,"count":3,"damage":19,"dps":97.7},{"area":0,"cooldown":0.52,"count":3,"damage":22,"dps":125.7}],"maximum":5,"name":"Fire bolt","paths":[],"requires":[]},{"color":"#cccce6","description":"Hits every monster next to the tower and pushes it back.","family":2,"fire":{"fire":"cleave"},"icon":"Ability_Warrior_Cleave","key":"cleave","kind":"active","levels":[{"area":41,"cooldown":1.5,"damage":9,"dps":6},{"area":46,"cooldown":1.35,"damage":14,"dps":10.4},{"area":51,"cooldown":1.22,"damage":19,"dps":15.6},{"area":56,"cooldown":1.09,"damage":24,"dps":21.9},{"area":61,"cooldown":0.98,"damage":29,"dps":29.5}],"maximum":5,"name":"Cleave","paths":[],"requires":[]},{"color":"#66b3ff","description":"Damages and slows every monster around the tower.","family":2,"fire":{"fire":"nova"},"icon":"Spell_Frost_FrostNova","key":"nova","kind":"active","levels":[{"area":80,"cooldown":4.5,"damage":5,"dps":1.1},{"area":90,"cooldown":4.05,"damage":9,"dps":2.2},{"area":100,"cooldown":3.65,"damage":13,"dps":3.6},{"area":110,"cooldown":3.28,"damage":17,"dps":5.2}],"maximum":4,"name":"Frost nova","paths":[],"requires":[]},{"color":"#d973ff","description":"Focus: more reach and precision.\u0022],\u000a        attack = Text[\u0022Projectiles home in; other attacks reach 10% further.\u0022],\u000a        thorns = Text[\u0022Thorns reach 10 px further out.\u0022],\u000a        deflect = Text[\u0022Sends back 3.5x instead of 3x.\u0022],\u000a        revenge = Text[\u0022A shockwave every 24 damage taken instead of 30.","family":1,"fire":{"aim":"spread","fire":"projectile","homing":6,"speed":150},"icon":"Spell_Nature_StarFall","key":"arcane","kind":"active","levels":[{"area":0,"cooldown":1.6,"count":2,"damage":4,"dps":5},{"area":0,"cooldown":1.47,"count":3,"damage":6,"dps":12.2},{"area":0,"cooldown":1.35,"count":3,"damage":8,"dps":17.7},{"area":0,"cooldown":1.25,"count":4,"damage":10,"dps":32.1},{"area":0,"cooldown":1.15,"count":4,"damage":12,"dps":41.9}],"maximum":5,"name":"Arcane","paths":[],"requires":[]},{"color":"#9940d9","description":"Drain: the tower heals from the damage.\u0022],\u000a        attack = Text[\u0022Kills heal the tower by 0.5% of its maximum health.\u0022],\u000a        thorns = Text[\u0022The tower heals 3% of the thorns damage.\u0022],\u000a        deflect = Text[\u0022The tower heals 5% of what is sent back.\u0022],\u000a        revenge = Text[\u0022The tower heals 5% of the shockwave damage.","family":1,"fire":{"aim":"nearest","fire":"projectile","speed":120},"icon":"Spell_Shadow_ShadowBolt","key":"shadow","kind":"active","levels":[{"area":0,"cooldown":2.4,"count":1,"damage":14,"dps":5.8,"pierce":2},{"area":0,"cooldown":2.16,"count":1,"damage":20,"dps":9.3,"pierce":3},{"area":0,"cooldown":1.94,"count":1,"damage":26,"dps":13.4,"pierce":3},{"area":0,"cooldown":1.75,"count":1,"damage":32,"dps":18.3,"pierce":4},{"area":0,"cooldown":1.57,"count":1,"damage":38,"dps":24.1,"pierce":4}],"maximum":5,"name":"Shadow","paths":["imps","void"],"requires":[]},{"color":"#d9cc8c","description":"A volley of arrows in a fan. Levels add arrows.","family":1,"fire":{"aim":"spread","fire":"projectile","speed":280},"icon":"Ability_UpgradeMoonGlaive","key":"arrows","kind":"active","levels":[{"area":0,"cooldown":1.3,"count":3,"damage":5,"dps":11.5},{"area":0,"cooldown":1.2,"count":4,"damage":7,"dps":23.4},{"area":0,"cooldown":1.1,"count":5,"damage":9,"dps":40.9},{"area":0,"cooldown":1.01,"count":6,"damage":11,"dps":65.2},{"area":0,"cooldown":0.93,"count":7,"damage":13,"dps":97.7}],"maximum":5,"name":"Multi-shot","paths":[],"requires":[]},{"color":"#8cccff","description":"Strikes the nearest monster and jumps to the next ones.","family":3,"fire":{"fire":"chain"},"icon":"Spell_Nature_ChainLightning","key":"lightning","kind":"active","levels":[{"area":0,"cooldown":2,"count":3,"damage":7,"dps":10.5},{"area":0,"cooldown":1.84,"count":4,"damage":10,"dps":21.7},{"area":0,"cooldown":1.69,"count":5,"damage":13,"dps":38.4},{"area":0,"cooldown":1.56,"count":6,"damage":16,"dps":61.6},{"area":0,"cooldown":1.43,"count":7,"damage":19,"dps":92.8}],"maximum":5,"name":"Chain lightning","paths":[],"requires":[]},{"color":"#ff661a","description":"Explodes on impact and burns everything nearby.","family":1,"fire":{"aim":"nearest","fire":"projectile","speed":170},"icon":"Spell_Fire_FlameBolt","key":"fireball","kind":"active","levels":[{"area":34,"cooldown":2.2,"count":1,"damage":8,"dps":3.6},{"area":38,"cooldown":1.98,"count":1,"damage":12,"dps":6.1},{"area":42,"cooldown":1.78,"count":2,"damage":16,"dps":18},{"area":46,"cooldown":1.6,"count":2,"damage":20,"dps":24.9},{"area":50,"cooldown":1.44,"count":3,"damage":24,"dps":49.9}],"maximum":5,"name":"Fireball","paths":["napalm","flamesnake"],"requires":[]},{"color":"#99e6ff","description":"A fast lance that pierces and slows.","family":1,"fire":{"aim":"nearest","fire":"projectile","slow":1.5,"speed":260},"icon":"Spell_Frost_FrostBolt02","key":"icelance","kind":"active","levels":[{"area":0,"cooldown":1.4,"count":1,"damage":6,"dps":4.3,"pierce":1},{"area":0,"cooldown":1.29,"count":1,"damage":9,"dps":7,"pierce":2},{"area":0,"cooldown":1.18,"count":2,"damage":12,"dps":20.3,"pierce":2},{"area":0,"cooldown":1.09,"count":2,"damage":15,"dps":27.5,"pierce":3},{"area":0,"cooldown":1,"count":2,"damage":18,"dps":35.9,"pierce":3}],"maximum":5,"name":"Ice lance","paths":[],"requires":[]},{"color":"#fff299","description":"Holy light strikes random monsters from above.","family":3,"fire":{"fire":"strike"},"icon":"Spell_Holy_HolySmite","key":"smite","kind":"active","levels":[{"area":25,"cooldown":2,"count":1,"damage":10,"dps":5},{"area":28,"cooldown":1.84,"count":2,"damage":15,"dps":16.3},{"area":31,"cooldown":1.69,"count":2,"damage":20,"dps":23.6},{"area":34,"cooldown":1.56,"count":3,"damage":25,"dps":48.2},{"area":37,"cooldown":1.43,"count":3,"damage":30,"dps":62.8}],"maximum":5,"name":"Smite","paths":[],"requires":[]},{"color":"#ccd9cc","description":"Knives fly out in a turning spiral, very fast.","family":1,"fire":{"aim":"spiral","fire":"projectile","speed":230},"icon":"INV_ThrowingKnife_02","key":"knives","kind":"active","levels":[{"area":0,"cooldown":0.5,"count":1,"damage":5,"dps":10},{"area":0,"cooldown":0.46,"count":2,"damage":7,"dps":30.4},{"area":0,"cooldown":0.42,"count":2,"damage":9,"dps":42.5},{"area":0,"cooldown":0.39,"count":3,"damage":11,"dps":84.8},{"area":0,"cooldown":0.36,"count":3,"damage":13,"dps":108.9}],"maximum":5,"name":"Throwing knives","paths":[],"requires":[]},{"color":"#bf8c59","description":"Flies out, hits everything in its way and comes back.","family":1,"fire":{"aim":"nearest","boomerang":260,"fire":"projectile","speed":210},"icon":"INV_ThrowingAxe_01","key":"axe","kind":"active","levels":[{"area":0,"cooldown":2,"count":1,"damage":8,"dps":4,"pierce":"all"},{"area":0,"cooldown":1.84,"count":1,"damage":12,"dps":6.5,"pierce":"all"},{"area":0,"cooldown":1.69,"count":2,"damage":16,"dps":18.9,"pierce":"all"},{"area":0,"cooldown":1.56,"count":2,"damage":20,"dps":25.7,"pierce":"all"},{"area":0,"cooldown":1.43,"count":3,"damage":24,"dps":50.3,"pierce":"all"}],"maximum":5,"name":"Throwing axe","paths":[],"requires":[]},{"color":"#b399ff","description":"Stars rain down on many monsters at once.","family":3,"fire":{"fire":"strike"},"icon":"Spell_Arcane_StarFire","key":"starfall","kind":"active","levels":[{"area":18,"cooldown":3.2,"count":3,"damage":6,"dps":5.6},{"area":18,"cooldown":2.94,"count":4,"damage":9,"dps":12.2},{"area":18,"cooldown":2.71,"count":5,"damage":12,"dps":22.2},{"area":18,"cooldown":2.49,"count":6,"damage":15,"dps":36.1},{"area":18,"cooldown":2.29,"count":7,"damage":18,"dps":55}],"maximum":5,"name":"Starfall","paths":[],"requires":[]},{"color":"#ff4d4d","description":"+20% damage for every weapon.","family":4,"icon":"Spell_Nature_Strength","key":"might","kind":"upgrade","levels":["damage x1.2","damage x1.4","damage x1.6","damage x1.8","damage x2"],"maximum":5,"name":"Might","paths":[],"requires":["thorns","deflect","revenge","bolt","cleave","nova","arcane","shadow","arrows","lightning","fireball","icelance","smite","knives","axe","starfall"]},{"color":"#ffff66","description":"Weapons and the barrier recharge 12% faster; revenge needs 12% less damage.","family":4,"icon":"Spell_Nature_Invisibilty","key":"haste","kind":"upgrade","levels":["cooldowns x0.88","cooldowns x0.77","cooldowns x0.68","cooldowns x0.6","cooldowns x0.53"],"maximum":5,"name":"Haste","paths":[],"requires":["barrier","revenge","bolt","cleave","nova","arcane","shadow","arrows","lightning","fireball","icelance","smite","knives","axe","starfall"]},{"color":"#ffd966","description":"Every ranged attack hits once more: one more missile, chain jump or strike.","family":4,"icon":"Ability_Marksmanship","key":"volley","kind":"upgrade","levels":["+1 projectile per volley","+2 projectile per volley"],"maximum":2,"name":"Volley","paths":[],"requires":["lightning","smite","starfall","bolt","arcane","shadow","arrows","fireball","icelance","knives","axe"]},{"color":"#d9d9ff","description":"Projectiles pass through one more monster.","family":4,"icon":"Ability_ImpalingBolt","key":"pierce","kind":"upgrade","levels":["+1 monster passed through","+2 monster passed through","+3 monster passed through"],"maximum":3,"name":"Penetration","paths":[],"requires":["bolt","arcane","shadow","arrows","fireball","icelance","knives","axe"]},{"color":"#9999ff","description":"+15% area for cleave, nova, explosions, strikes and thorns.","family":4,"icon":"Spell_Nature_WispSplode","key":"reach","kind":"upgrade","levels":["areas x1.15","areas x1.3","areas x1.45","areas x1.6"],"maximum":4,"name":"Reach","paths":[],"requires":["cleave","nova","fireball","smite","starfall","thorns","frostaura","revenge"]},{"color":"#bf4d8c","description":"Heals 4% of the damage thorns, deflect and poison deal.","family":5,"icon":"Spell_Shadow_DeathPact","key":"siphon","kind":"upgrade","levels":["heals 4% of thorn, deflect and poison damage","heals 8% of thorn, deflect and poison damage","heals 12% of thorn, deflect and poison damage","heals 16% of thorn, deflect and poison damage","heals 20% of thorn, deflect and poison damage"],"maximum":5,"name":"Siphon","paths":[],"requires":["thorns","deflect"]},{"color":"#59f273","description":"Healing at full health becomes a shield of up to 10% of maximum health.","family":6,"icon":"Spell_Nature_Tranquility","key":"overgrowth","kind":"upgrade","levels":["overflow healing becomes a shield of up to 10% of max health (10 at 100)","overflow healing becomes a shield of up to 20% of max health (20 at 100)","overflow healing becomes a shield of up to 30% of max health (30 at 100)","overflow healing becomes a shield of up to 40% of max health (40 at 100)"],"maximum":4,"name":"Overgrowth","paths":[],"requires":["regen","leech","siphon","undying"]},{"color":"#b3b3b3","description":"The tower takes 15% less damage.","family":7,"icon":"INV_Shield_06","key":"armor","kind":"passive","levels":["takes 85% contact damage","takes 72.2% contact damage","takes 61.4% contact damage","takes 52.2% contact damage","takes 44.4% contact damage"],"maximum":5,"name":"Armor","paths":[],"requires":[]},{"color":"#4dff66","description":"+25 maximum health, and 1 more for every tower level reached.","family":9,"icon":"Spell_Holy_Heal","key":"vitality","kind":"passive","levels":["max health 125 at tower level 1, +1 every tower level","max health 150 at tower level 1, +2 every tower level","max health 175 at tower level 1, +3 every tower level","max health 200 at tower level 1, +4 every tower level","max health 225 at tower level 1, +5 every tower level"],"maximum":5,"name":"Vitality","paths":["heartwood","colossus"],"requires":[]},{"color":"#4de699","description":"The tower heals 0.8 health per second.","family":9,"icon":"Spell_Nature_Rejuvenation","key":"regen","kind":"passive","levels":["heals 0.8 health per second","heals 1.6 health per second","heals 2.4 health per second","heals 3.2 health per second","heals 4 health per second"],"maximum":5,"name":"Regeneration","paths":[],"requires":[]},{"color":"#80cc4d","description":"Monsters touching the tower take 5 damage per second.","family":7,"icon":"Spell_Nature_Thorns","key":"thorns","kind":"passive","levels":["5 damage per second to touching monsters","10 damage per second to touching monsters","15 damage per second to touching monsters","20 damage per second to touching monsters","25 damage per second to touching monsters"],"maximum":5,"name":"Thorns","paths":["venom","bramble"],"requires":[]},{"color":"#e6e699","description":"Turns 10% of the damage away and hits the attacker with 3x of it.","family":7,"icon":"Ability_Parry","key":"deflect","kind":"passive","levels":["10% turned away, 3x sent back","20% turned away, 3x sent back","30% turned away, 3x sent back","40% turned away, 3x sent back","50% turned away, 3x sent back"],"maximum":5,"name":"Deflect","paths":[],"requires":[]},{"color":"#66b3ff","description":"A shield of 15 that takes hits first and refills after 3 seconds.","family":8,"icon":"Spell_Holy_PowerWordShield","key":"barrier","kind":"passive","levels":["shield 15, refills 20/s after 3 s","shield 30, refills 20/s after 3 s","shield 45, refills 20/s after 3 s","shield 60, refills 20/s after 3 s","shield 75, refills 20/s after 3 s"],"maximum":5,"name":"Barrier","paths":["bulwark","retribution"],"requires":[]},{"color":"#cc334d","description":"Every kill heals the tower by 0.6.","family":9,"icon":"Spell_Shadow_LifeDrain02","key":"leech","kind":"passive","levels":["0.6 health per kill","1.2 health per kill","1.8 health per kill","2.4 health per kill","3 health per kill"],"maximum":5,"name":"Leech","paths":[],"requires":[]},{"color":"#ff734d","description":"Every 30 damage taken strikes back around the tower.","family":8,"icon":"Ability_Warrior_Revenge","key":"revenge","kind":"passive","levels":["12 damage around the tower every 30 damage taken","24 damage around the tower every 30 damage taken","36 damage around the tower every 30 damage taken","48 damage around the tower every 30 damage taken","60 damage around the tower every 30 damage taken"],"maximum":5,"name":"Revenge","paths":[],"requires":[]},{"color":"#ffb359","description":"Below 40% health: 10% less damage, heal 50% more.","family":9,"icon":"Spell_Holy_AshesToAshes","key":"laststand","kind":"passive","levels":["below 40%: takes 90%, heals 150%","below 40%: takes 80%, heals 200%","below 40%: takes 70%, heals 250%"],"maximum":3,"name":"Last stand","paths":[],"requires":[]},{"color":"#99d9ff","description":"Monsters near the tower move 8% slower.","family":7,"icon":"Spell_Frost_FrostArmor02","key":"frostaura","kind":"passive","levels":["50 px aura, monsters 8% slower","55 px aura, monsters 16% slower","60 px aura, monsters 24% slower","65 px aura, monsters 32% slower"],"maximum":4,"name":"Frost aura","paths":[],"requires":[]},{"color":"#ffd94d","description":"Once per run the tower rises again with 20% health, 2 s without damage and a full overgrowth shield.","family":9,"icon":"Spell_Holy_Resurrection","key":"undying","kind":"passive","levels":["rises once with 20% health, 2 s safe, overgrowth full","rises once with 35% health, 2.5 s safe, overgrowth full","rises once with 50% health, 3 s safe, overgrowth full"],"maximum":3,"name":"Undying","paths":["phoenix","eternal"],"requires":[]}],"maximum":{"active":5,"passive":5,"upgrade":5},"offer":5,"pathLevels":{"every":8,"first":9},"paths":[{"adds":[{"key":"reach","text":"Reach widens the imps' blast"}],"description":"The bolt stops in the first monster. Every monster it kills leaves an imp that runs to the next monster and blows up for 60% of the hit in 25 px; at most 6 imps.","drops":[{"key":"pierce","text":"The bolt stops in the first monster: penetration does nothing"}],"key":"imps","levels":["bolt 14 into the first monster, imp blast 8.4 in 25 px, at most 6 imps","bolt 20 into the first monster, imp blast 12 in 25 px, at most 6 imps","bolt 26 into the first monster, imp blast 15.6 in 25 px, at most 6 imps","bolt 32 into the first monster, imp blast 19.2 in 25 px, at most 6 imps","bolt 38 into the first monster, imp blast 22.8 in 25 px, at most 6 imps"],"name":"Imps","of":"shadow"},{"adds":[{"key":"reach","text":"Reach widens the black hole's pull and core"}],"description":"Every 10th bolt kill opens a black hole for 2 s: it pulls in monsters within 90 px and hits those in its core for 50% every 0.5 s. 25% slower, passes one monster less.","drops":[],"key":"void","levels":["hole every 10 kills: pull 90 px, core 7 every 0.5 s, bolt every 3 s, passes 1","hole every 10 kills: pull 90 px, core 10 every 0.5 s, bolt every 2.7 s, passes 2","hole every 10 kills: pull 90 px, core 13 every 0.5 s, bolt every 2.43 s, passes 2","hole every 10 kills: pull 90 px, core 16 every 0.5 s, bolt every 2.19 s, passes 3","hole every 10 kills: pull 90 px, core 19 every 0.5 s, bolt every 1.97 s, passes 3"],"name":"Void","of":"shadow"},{"adds":[{"key":"reach","text":"Reach also widens the burning ground"},{"key":"might","text":"Might also raises the burning ground's damage"}],"description":"The explosion is 40% smaller, but leaves burning ground as big for 3 s: 30% of the hit every 0.5 s to monsters inside, at most 3 patches.","drops":[],"key":"napalm","levels":["explosion 20.4 px, ground 2.4 every 0.5 s for 3 s","explosion 22.8 px, ground 3.6 every 0.5 s for 3 s","explosion 25.2 px, ground 4.8 every 0.5 s for 3 s","explosion 27.6 px, ground 6 every 0.5 s for 3 s","explosion 30 px, ground 7.2 every 0.5 s for 3 s"],"name":"Napalm","of":"fireball"},{"adds":[{"key":"reach","text":"Reach makes the flame wider (no explosion any more)"},{"key":"volley","text":"Volley sends one more flame"}],"description":"No explosion: a wavy flame runs to the arena edge, hits every monster it touches once for 70% and leaves a trail that burns 1 s for 20% every 0.5 s; 20% slower.","drops":[{"key":"pierce","text":"Not a projectile any more: the flame passes through every monster anyway"}],"key":"flamesnake","levels":["flame 5.6, trail 1.6 every 0.5 s, every 2.64 s","flame 8.4, trail 2.4 every 0.5 s, every 2.38 s","flame 11.2, trail 3.2 every 0.5 s, every 2.14 s","flame 14, trail 4 every 0.5 s, every 1.92 s","flame 16.8, trail 4.8 every 0.5 s, every 1.73 s"],"name":"Flamesnake","of":"fireball"},{"adds":[],"description":"Vitality gives no fixed health, but 1.5 for every tower level reached instead of 25 plus 1: it pays off in long runs.","drops":[],"key":"heartwood","levels":["max health 100 at tower level 1, 158.5 at 40 (plain: 164)","max health 100 at tower level 1, 217 at 40 (plain: 228)","max health 100 at tower level 1, 275.5 at 40 (plain: 292)","max health 100 at tower level 1, 334 at 40 (plain: 356)","max health 100 at tower level 1, 392.5 at 40 (plain: 420)"],"name":"Heartwood","of":"vitality"},{"adds":[],"boosts":{"attacks":true,"keys":["thorns","revenge","barrier"],"text":"Works like might: maximum health raises the damage of every attack, thorns, poison, revenge and the barrier's retribution"},"description":"Vitality gives half its health; +10% damage for every 100 maximum health.","drops":[],"key":"colossus","levels":["max health 112.5, damage x1.11 at tower level 1","max health 125, damage x1.13 at tower level 1","max health 137.5, damage x1.14 at tower level 1","max health 150, damage x1.15 at tower level 1","max health 162.5, damage x1.16 at tower level 1"],"name":"Colossus","of":"vitality"},{"adds":[{"key":"might","text":"Might also raises the poison's damage"},{"key":"siphon","text":"Siphon also heals from the poison"}],"description":"Thorns deal 40%, but poison: 3 damage per second for 3 s. When a poisoned monster dies, the poison jumps once to the nearest monster within 40 px.","drops":[],"key":"venom","levels":["thorns 2/s, poison 3/s for 3 s, jumps once 40 px","thorns 4/s, poison 6/s for 3 s, jumps once 40 px","thorns 6/s, poison 9/s for 3 s, jumps once 40 px","thorns 8/s, poison 12/s for 3 s, jumps once 40 px","thorns 10/s, poison 15/s for 3 s, jumps once 40 px"],"name":"Venom","of":"thorns"},{"adds":[{"key":"reach","text":"Reach widens the root ring"}],"description":"Thorns deal 60%, but reach a ring 10 px beyond the tower; a monster entering it is rooted for 0.3 s, once.","drops":[],"key":"bramble","levels":["thorns 3/s from 10 px out, root 0.3 s once","thorns 6/s from 20 px out, root 0.6 s once","thorns 9/s from 30 px out, root 0.9 s once","thorns 12/s from 40 px out, root 1.2 s once","thorns 15/s from 50 px out, root 1.5 s once"],"name":"Bramble","of":"thorns"},{"adds":[],"description":"A smaller barrier (10 a level) that refills after 1.5 s at 40 per second. When full, it blocks the hit that breaks it whole.","drops":[],"key":"bulwark","levels":["shield 10, refills 40/s after 1.5 s, blocks one whole hit per fill","shield 20, refills 40/s after 1.5 s, blocks one whole hit per fill","shield 30, refills 40/s after 1.5 s, blocks one whole hit per fill","shield 40, refills 40/s after 1.5 s, blocks one whole hit per fill","shield 50, refills 40/s after 1.5 s, blocks one whole hit per fill"],"name":"Bulwark","of":"barrier"},{"adds":[{"key":"might","text":"Might raises the reflected damage and the break blast"},{"key":"reach","text":"Reach widens the break blast"}],"description":"The barrier sends 25% of the damage it absorbs back to the attackers and explodes for its strength when it breaks, but refills only 4.5 s after a break.","drops":[],"key":"retribution","levels":["shield 15, 25% back, break blast 15, refill 4.5 s after a break","shield 30, 25% back, break blast 30, refill 4.5 s after a break","shield 45, 25% back, break blast 45, refill 4.5 s after a break","shield 60, 25% back, break blast 60, refill 4.5 s after a break","shield 75, 25% back, break blast 75, refill 4.5 s after a break"],"name":"Retribution","of":"barrier"},{"adds":[{"key":"might","text":"Might raises the burst damage"},{"key":"reach","text":"Reach widens the burst"},{"key":"vitality","text":"The burst is a share of maximum health"}],"description":"Rising bursts for 40% of maximum health per level and pushes monsters back, but gives no seconds without damage.","drops":[],"key":"phoenix","levels":["rising burst of 40% of max health, pushes 40 px, no safe seconds","rising burst of 80% of max health, pushes 40 px, no safe seconds","rising burst of 120% of max health, pushes 40 px, no safe seconds"],"name":"Phoenix","of":"undying"},{"adds":[],"description":"Undying is ready again 180 s after rising, 30 s sooner per level, but rises with half the health.","drops":[],"key":"eternal","levels":["rises with 10% health, ready again after 180 s","rises with 17.5% health, ready again after 150 s","rises with 25% health, ready again after 120 s"],"name":"Eternal","of":"undying"}],"synergies":[{"from":"laststand","text":"Below 40% health regeneration heals 50% more per level","to":"regen"},{"from":"laststand","text":"Below 40% health leech heals 50% more per level","to":"leech"},{"from":"laststand","text":"Below 40% health siphon heals 50% more per level","to":"siphon"},{"from":"vitality","text":"More maximum health makes a bigger overgrowth shield","to":"overgrowth"}],"version":"1.21.0"};</script>
+<script>// GENERATED from guildgames/survivor (TypeScript): source 793c87d7
 var $multi = (...values) => values;
 "use strict";
 var SurvivorGame = (() => {
@@ -449,7 +449,7 @@ var SurvivorGame = (() => {
   var PROJECTILES = ["bolt", "arcane", "shadow", "arrows", "fireball", "icelance", "knives", "axe"];
   var RANGED = ["lightning", "smite", "starfall"];
   for (const key of PROJECTILES) RANGED[RANGED.length] = key;
-  var AREAS = ["cleave", "nova", "fireball", "smite", "starfall", "thorns", "bramble", "frostaura", "revenge", "retribution"];
+  var AREAS = ["cleave", "nova", "fireball", "smite", "starfall", "thorns", "frostaura", "revenge"];
   var ATTACKS = [
     "bolt",
     "cleave",
@@ -465,7 +465,7 @@ var SurvivorGame = (() => {
     "axe",
     "starfall"
   ];
-  var DAMAGING = ["thorns", "deflect", "revenge", "retribution"];
+  var DAMAGING = ["thorns", "deflect", "revenge"];
   for (const key of ATTACKS) DAMAGING[DAMAGING.length] = key;
   var HASTENED = ["barrier", "revenge"];
   for (const key of ATTACKS) HASTENED[HASTENED.length] = key;
@@ -474,7 +474,14 @@ var SurvivorGame = (() => {
     { key: "cleave", kind: "active", maximum: 5, icon: "Interface\\Icons\\Ability_Warrior_Cleave", color: [0.8, 0.8, 0.9] },
     { key: "nova", kind: "active", maximum: 4, icon: "Interface\\Icons\\Spell_Frost_FrostNova", color: [0.4, 0.7, 1] },
     { key: "arcane", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_StarFall", color: [0.85, 0.45, 1] },
-    { key: "shadow", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Shadow_ShadowBolt", color: [0.6, 0.25, 0.85] },
+    {
+      key: "shadow",
+      kind: "active",
+      maximum: 5,
+      icon: "Interface\\Icons\\Spell_Shadow_ShadowBolt",
+      color: [0.6, 0.25, 0.85],
+      paths: ["imps", "void"]
+    },
     { key: "arrows", kind: "active", maximum: 5, icon: "Interface\\Icons\\Ability_UpgradeMoonGlaive", color: [0.85, 0.8, 0.55] },
     { key: "lightning", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_ChainLightning", color: [0.55, 0.8, 1] },
     {
@@ -531,44 +538,12 @@ var SurvivorGame = (() => {
       requires: AREAS
     },
     {
-      key: "venom",
-      kind: "upgrade",
-      maximum: 5,
-      icon: "Interface\\Icons\\Ability_Creature_Poison_02",
-      color: [0.45, 0.9, 0.3],
-      requires: ["thorns", "deflect"]
-    },
-    {
-      key: "bramble",
-      kind: "upgrade",
-      maximum: 4,
-      icon: "Interface\\Icons\\Spell_Nature_StrangleVines",
-      color: [0.4, 0.65, 0.25],
-      requires: ["thorns"]
-    },
-    {
       key: "siphon",
       kind: "upgrade",
       maximum: 5,
       icon: "Interface\\Icons\\Spell_Shadow_DeathPact",
       color: [0.75, 0.3, 0.55],
       requires: ["thorns", "deflect"]
-    },
-    {
-      key: "bulwark",
-      kind: "upgrade",
-      maximum: 4,
-      icon: "Interface\\Icons\\Ability_Warrior_ShieldWall",
-      color: [0.55, 0.75, 1],
-      requires: ["barrier"]
-    },
-    {
-      key: "retribution",
-      kind: "upgrade",
-      maximum: 4,
-      icon: "Interface\\Icons\\Spell_Holy_AuraOfLight",
-      color: [1, 0.9, 0.45],
-      requires: ["barrier"]
     },
     {
       key: "overgrowth",
@@ -588,9 +563,23 @@ var SurvivorGame = (() => {
       paths: ["heartwood", "colossus"]
     },
     { key: "regen", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_Rejuvenation", color: [0.3, 0.9, 0.6] },
-    { key: "thorns", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_Thorns", color: [0.5, 0.8, 0.3] },
+    {
+      key: "thorns",
+      kind: "passive",
+      maximum: 5,
+      icon: "Interface\\Icons\\Spell_Nature_Thorns",
+      color: [0.5, 0.8, 0.3],
+      paths: ["venom", "bramble"]
+    },
     { key: "deflect", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Ability_Parry", color: [0.9, 0.9, 0.6] },
-    { key: "barrier", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Spell_Holy_PowerWordShield", color: [0.4, 0.7, 1] },
+    {
+      key: "barrier",
+      kind: "passive",
+      maximum: 5,
+      icon: "Interface\\Icons\\Spell_Holy_PowerWordShield",
+      color: [0.4, 0.7, 1],
+      paths: ["bulwark", "retribution"]
+    },
     { key: "leech", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Spell_Shadow_LifeDrain02", color: [0.8, 0.2, 0.3] },
     { key: "revenge", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Ability_Warrior_Revenge", color: [1, 0.45, 0.3] },
     { key: "laststand", kind: "passive", maximum: 3, icon: "Interface\\Icons\\Spell_Holy_AshesToAshes", color: [1, 0.7, 0.35] },
@@ -767,6 +756,16 @@ var SurvivorGame = (() => {
   Survivor.BARRIER_PAUSE = 3;
   Survivor.BARRIER_REFILL = 20;
   Survivor.VENOM_SECONDS = 3;
+  Survivor.VENOM_THORNS = 0.4;
+  Survivor.VENOM_POISON = 3;
+  Survivor.VENOM_JUMP = 40;
+  Survivor.BRAMBLE_THORNS = 0.6;
+  Survivor.BULWARK_SHIELD = 10;
+  Survivor.BULWARK_PAUSE = 1.5;
+  Survivor.BULWARK_REFILL = 40;
+  Survivor.RETRIBUTION_REFLECT = 0.25;
+  Survivor.RETRIBUTION_PAUSE = 4.5;
+  Survivor.RETRIBUTION_SPARK = 0.25;
   Survivor.RETRIBUTION_RADIUS = 55;
   Survivor.REVENGE_THRESHOLD = 30;
   Survivor.REVENGE_RADIUS = 60;
@@ -801,6 +800,18 @@ var SurvivorGame = (() => {
   Survivor.FLAMESNAKE_SEGMENTS = 40;
   Survivor.FLAMESNAKE_SECONDS = 1;
   Survivor.FLAMESNAKE_TRAIL_SHARE = 0.2;
+  Survivor.IMP_SPEED = 90;
+  Survivor.IMP_SHARE = 0.6;
+  Survivor.IMP_RADIUS = 25;
+  Survivor.IMP_TOUCH = 4;
+  Survivor.IMP_SECONDS = 3;
+  Survivor.IMP_MAXIMUM = 6;
+  Survivor.VOID_KILLS = 10;
+  Survivor.VOID_CORE = 25;
+  Survivor.VOID_SHARE = 0.5;
+  Survivor.VOID_TICK = 0.5;
+  Survivor.VOID_COOLDOWN = 1.25;
+  Survivor.VOID_PIERCE = 1;
   Survivor.GROUND_TICK = 0.5;
   Survivor.NOVA_SLOW_SECONDS = 2;
   Survivor.NOVA_SLOW_FACTOR = 0.45;
@@ -843,6 +854,33 @@ var SurvivorGame = (() => {
   Survivor.QUAKE_PUSH = 6;
   Survivor.CHILL_FACTOR = 0.7;
   Survivor.SLOW_FLOOR = 0.4;
+  Survivor.FORCE_RESPONSE_BASE = 24;
+  Survivor.FORCE_RESPONSE_MIN = 0.5;
+  Survivor.FORCE_RESPONSE_MAX = 1;
+  Survivor.FRICTION = 15;
+  Survivor.SLIDE_REST = 1;
+  Survivor.MAX_FORCE_SPEED = 600;
+  Survivor.MAXIMUM_FIELDS = 8;
+  Survivor.FORCES = {
+    cleave: { kind: "impulse", pixels: Survivor.CLEAVE_KNOCKBACK },
+    // survivors of a swing
+    quake: { kind: "impulse", pixels: Survivor.QUAKE_PUSH },
+    // earth element on attacks
+    phoenix: { kind: "impulse", pixels: Survivor.PHOENIX_PUSH },
+    // the rising tower's burst
+    bramble: { kind: "hold", seconds: Survivor.BRAMBLE_ROOT, timer: "root", once: true },
+    // x thorns level (bramble path)
+    nova: { kind: "slow", seconds: Survivor.NOVA_SLOW_SECONDS, factor: Survivor.NOVA_SLOW_FACTOR, timer: "slow" },
+    icelance: { kind: "slow", seconds: 1, factor: Survivor.NOVA_SLOW_FACTOR, timer: "slow" },
+    // x the lance's slow
+    chill: { kind: "slow", seconds: 1, factor: Survivor.CHILL_FACTOR, timer: "chill" },
+    // x the frost seconds
+    void: { kind: "pull", speed: 60, radius: 90, seconds: 2 },
+    // shadow bolt's black hole
+    shockwave: { kind: "ring", pixels: 20, radius: 1, seconds: 0.3 }
+    // x the cleave radius
+  };
+  Survivor.FORCE_KEYS = ["cleave", "quake", "phoenix", "bramble", "nova", "icelance", "chill", "void", "shockwave"];
   Survivor.ARCANE_HOMING = 3;
   Survivor.ARCANE_REACH = 1.1;
   Survivor.FRENZY_FROM = 240;
@@ -862,6 +900,166 @@ var SurvivorGame = (() => {
     if (value > highest) return highest;
     return value;
   }
+
+  // src/rules/motion.ts
+  function timer(enemy, name) {
+    return enemy[name] ?? 0;
+  }
+  function setTimer(enemy, name, seconds) {
+    enemy[name] = seconds;
+  }
+  function Response(enemy) {
+    return Math.min(Survivor.FORCE_RESPONSE_MAX, Math.max(Survivor.FORCE_RESPONSE_MIN, enemy.speed / Survivor.FORCE_RESPONSE_BASE));
+  }
+  function knock(enemy, x, y, pixels) {
+    const dx = enemy.x - x, dy = enemy.y - y;
+    const away = Math.max(1, Math.sqrt(dx * dx + dy * dy));
+    const keep = Math.exp(-Survivor.FRICTION * Survivor.STEP);
+    const speed = pixels * Response(enemy) * (1 - keep) / Survivor.STEP;
+    enemy.vx = (enemy.vx ?? 0) + dx / away * speed;
+    enemy.vy = (enemy.vy ?? 0) + dy / away * speed;
+  }
+  function place(enemy, x, y) {
+    if (Math.abs(x) > Survivor.HALF_WIDTH && Math.abs(x) > Math.abs(enemy.x)) {
+      x = (x < 0 ? -1 : 1) * Math.max(Survivor.HALF_WIDTH, Math.abs(enemy.x));
+    }
+    if (Math.abs(y) > Survivor.HALF_HEIGHT && Math.abs(y) > Math.abs(enemy.y)) {
+      y = (y < 0 ? -1 : 1) * Math.max(Survivor.HALF_HEIGHT, Math.abs(enemy.y));
+    }
+    const gap = Math.sqrt(x * x + y * y), contact = Survivor.TOWER_RADIUS + enemy.radius;
+    if (gap < contact) {
+      const scale = contact / Math.max(gap, 1e-3);
+      x = x * scale;
+      y = y * scale;
+    }
+    enemy.x = x;
+    enemy.y = y;
+  }
+  function Apply(key, enemy, scale) {
+    const force = Survivor.FORCES[key];
+    const size = scale ?? 1;
+    if (force.kind === "impulse") {
+      knock(enemy, 0, 0, force.pixels * size);
+    } else if (force.kind === "hold") {
+      if (force.once === true) {
+        if (enemy.rooted === true) return;
+        enemy.rooted = true;
+      }
+      setTimer(enemy, force.timer, force.seconds * size);
+    } else if (force.kind === "slow") {
+      const name = force.timer;
+      setTimer(enemy, name, Math.max(timer(enemy, name), force.seconds * size));
+    }
+  }
+  function closeField(run, field) {
+    run.events[run.events.length] = { kind: "fieldend", field: field.key, x: field.x, y: field.y, radius: field.radius };
+  }
+  function Open(run, key, x, y, scale) {
+    const force = Survivor.FORCES[key];
+    const fields = run.fields ?? [];
+    run.fields = fields;
+    if (fields.length >= Survivor.MAXIMUM_FIELDS) {
+      closeField(run, fields[0]);
+      fields.splice(0, 1);
+    }
+    run.nextFieldID = (run.nextFieldID ?? 0) + 1;
+    const field = {
+      id: run.nextFieldID,
+      key,
+      kind: force.kind,
+      x,
+      y,
+      radius: force.radius * (scale ?? 1),
+      life: force.seconds,
+      seconds: force.seconds,
+      hits: {}
+    };
+    fields[fields.length] = field;
+    run.events[run.events.length] = { kind: "field", field: key, x, y, radius: field.radius };
+    return field;
+  }
+  function Age(run, stepSeconds) {
+    if (run.fields === void 0 || run.fields.length === 0) return;
+    const kept = [];
+    for (const field of run.fields) {
+      field.life = field.life - stepSeconds;
+      if (field.life > 1e-9) kept[kept.length] = field;
+      else closeField(run, field);
+    }
+    run.fields = kept;
+  }
+  function Reach(field) {
+    if (field.kind !== "ring") return field.radius;
+    return field.radius * Math.min(1, 1 - field.life / field.seconds);
+  }
+  function Fields(run, enemy, stepSeconds) {
+    if (run.fields === void 0 || run.fields.length === 0) return;
+    for (const field of run.fields) {
+      const force = Survivor.FORCES[field.key];
+      const dx = enemy.x - field.x, dy = enemy.y - field.y;
+      const apart = Math.sqrt(dx * dx + dy * dy);
+      if (apart <= Reach(field) + enemy.radius) {
+        if (field.kind === "ring") {
+          if (field.hits[enemy.id] !== true) {
+            field.hits[enemy.id] = true;
+            knock(enemy, field.x, field.y, force.pixels);
+          }
+        } else if (apart > 0) {
+          const step2 = force.speed * Response(enemy) * stepSeconds;
+          const along = field.kind === "pull" ? -Math.min(step2, apart) : step2;
+          place(enemy, enemy.x + dx / apart * along, enemy.y + dy / apart * along);
+        }
+      }
+    }
+  }
+  function Clear(run) {
+    for (const field of run.fields ?? []) closeField(run, field);
+    run.fields = [];
+  }
+  function Tick(enemy, stepSeconds) {
+    enemy.slow = Math.max(0, enemy.slow - stepSeconds);
+    enemy.root = Math.max(0, (enemy.root ?? 0) - stepSeconds);
+    enemy.chill = Math.max(0, (enemy.chill ?? 0) - stepSeconds);
+  }
+  function SpeedFactor(enemy, aura) {
+    let factor = 1;
+    for (const key of Survivor.FORCE_KEYS) {
+      const force = Survivor.FORCES[key];
+      if ((force.kind === "hold" || force.kind === "slow") && timer(enemy, force.timer) > 0) {
+        if (force.kind === "hold") return 0;
+        factor = Math.min(factor, force.factor);
+      }
+    }
+    if (aura > 0) factor = Math.max(Survivor.SLOW_FLOOR, factor * (1 - aura));
+    return factor;
+  }
+  function Walk(enemy, gap, contact, factor, stepSeconds) {
+    const step2 = Math.min(enemy.speed * stepSeconds * factor, gap - contact);
+    const x = enemy.x - enemy.x / gap * step2, y = enemy.y - enemy.y / gap * step2;
+    enemy.x = x;
+    enemy.y = y;
+    return step2;
+  }
+  function Slide(enemy, stepSeconds) {
+    let vx = enemy.vx ?? 0, vy = enemy.vy ?? 0;
+    if (vx === 0 && vy === 0) return;
+    const fast = Math.sqrt(vx * vx + vy * vy);
+    if (fast > Survivor.MAX_FORCE_SPEED) {
+      vx = vx / fast * Survivor.MAX_FORCE_SPEED;
+      vy = vy / fast * Survivor.MAX_FORCE_SPEED;
+    }
+    place(enemy, enemy.x + vx * stepSeconds, enemy.y + vy * stepSeconds);
+    const keep = Math.exp(-Survivor.FRICTION * stepSeconds);
+    vx = vx * keep;
+    vy = vy * keep;
+    if (vx * vx + vy * vy < Survivor.SLIDE_REST * Survivor.SLIDE_REST) {
+      vx = 0;
+      vy = 0;
+    }
+    enemy.vx = vx;
+    enemy.vy = vy;
+  }
+  var Motion = { Apply, Open, Age, Reach, Fields, Clear, Tick, SpeedFactor, Walk, Slide, Response };
 
   // src/rules/rules.ts
   Survivor.PercentAt = (time) => {
@@ -897,30 +1095,44 @@ var SurvivorGame = (() => {
     if (run.hp > 0) run.hp = run.hp + maximum - run.maxHp;
     run.maxHp = maximum;
   }
+  function fillShield(run) {
+    const defense = Survivor.DefenseStats(run);
+    run.shield = defense.shield;
+    run.shieldWhole = defense.bulwark ? true : void 0;
+    run.shieldLong = void 0;
+  }
   Survivor.DefenseStats = (run) => {
     const items = run.items;
-    const bulwark = items.bulwark ?? 0;
-    const shield = (items.barrier ?? 0) > 0 ? 15 * items.barrier + 5 * bulwark : 0;
+    const barrier = items.barrier ?? 0;
+    const bulwark = Survivor.PathLevel(run, "bulwark") > 0;
+    const retribution = Survivor.PathLevel(run, "retribution") > 0;
+    const shield = barrier * (bulwark ? Survivor.BULWARK_SHIELD : 15);
     const laststand = items.laststand ?? 0;
     const frost = items.frostaura ?? 0;
     const elements = run.elements ?? {};
     const undying = items.undying ?? 0;
     const phoenix = Survivor.PathLevel(run, "phoenix");
     const eternal = Survivor.PathLevel(run, "eternal");
+    const venom = Survivor.PathLevel(run, "venom");
+    const bramble = Survivor.PathLevel(run, "bramble");
+    const thorns = venom > 0 ? Survivor.VENOM_THORNS : bramble > 0 ? Survivor.BRAMBLE_THORNS : 1;
     return {
       armor: 0.85 ** (items.armor ?? 0),
       deflect: Math.min(0.6, 0.1 * (items.deflect ?? 0)),
       reflect: elements.deflect === "arcane" ? 3.5 : 3,
-      thorns: 5 * (items.thorns ?? 0) * might(run),
+      thorns: 5 * (items.thorns ?? 0) * thorns * might(run),
       shield,
-      shieldPause: (Survivor.BARRIER_PAUSE - 0.5 * bulwark) * haste(run),
-      shieldRefill: Survivor.BARRIER_REFILL * (1 + 0.25 * bulwark) / haste(run),
+      shieldPause: (bulwark ? Survivor.BULWARK_PAUSE : Survivor.BARRIER_PAUSE) * haste(run),
+      shieldRefill: (bulwark ? Survivor.BULWARK_REFILL : Survivor.BARRIER_REFILL) / haste(run),
+      shieldBreakPause: (retribution ? Survivor.RETRIBUTION_PAUSE : bulwark ? Survivor.BULWARK_PAUSE : Survivor.BARRIER_PAUSE) * haste(run),
+      bulwark: bulwark && shield > 0,
+      shieldReflect: retribution ? Survivor.RETRIBUTION_REFLECT * might(run) : 0,
       leech: 0.6 * (items.leech ?? 0),
-      venom: 4 * (items.venom ?? 0) * might(run),
-      bramble: (Survivor.BRAMBLE_STEP * (items.bramble ?? 0) + Survivor.TOWER_RADIUS) * area(run) - Survivor.TOWER_RADIUS + (elements.thorns === "arcane" ? 10 : 0),
-      root: Survivor.BRAMBLE_ROOT * (items.bramble ?? 0),
+      venom: Survivor.VENOM_POISON * venom * might(run),
+      bramble: (Survivor.BRAMBLE_STEP * bramble + Survivor.TOWER_RADIUS) * area(run) - Survivor.TOWER_RADIUS + (elements.thorns === "arcane" ? 10 : 0),
+      root: Survivor.BRAMBLE_ROOT * bramble,
       siphon: 0.04 * (items.siphon ?? 0),
-      retribution: (items.retribution ?? 0) > 0 ? shield * (0.6 + 0.3 * items.retribution) * might(run) : 0,
+      retribution: retribution ? shield * might(run) : 0,
       overgrowth: 0.1 * (items.overgrowth ?? 0) * run.maxHp,
       revenge: 12 * (items.revenge ?? 0) * might(run),
       revengeThreshold: (elements.revenge === "arcane" ? 24 : Survivor.REVENGE_THRESHOLD) * haste(run),
@@ -958,6 +1170,11 @@ var SurvivorGame = (() => {
       stats.count = stats.count + (run.items.volley ?? 0);
       if (ranged2.fire === "projectile") {
         stats.pierce = (stats.pierce ?? 0) + (run.items.pierce ?? 0);
+      }
+      if (key === "shadow" && Survivor.PathLevel(run, "imps") > 0) stats.pierce = 0;
+      if (key === "shadow" && Survivor.PathLevel(run, "void") > 0) {
+        stats.cooldown = stats.cooldown * Survivor.VOID_COOLDOWN;
+        stats.pierce = Math.max(0, stats.pierce - Survivor.VOID_PIERCE);
       }
       if (stats.splash !== void 0) stats.splash = stats.splash * area(run);
       if (Survivor.PathLevel(run, "napalm") > 0 && key === "fireball") stats.splash = stats.splash * Survivor.NAPALM_SPLASH;
@@ -1114,6 +1331,25 @@ var SurvivorGame = (() => {
     });
     return sorted;
   }
+  function poisonJump(run, dead) {
+    let target, best = Survivor.VENOM_JUMP;
+    for (const enemy of run.enemies) {
+      if (enemy !== dead && enemy.hp > 0) {
+        const gap = Math.sqrt((enemy.x - dead.x) ** 2 + (enemy.y - dead.y) ** 2) - enemy.radius;
+        if (gap <= best && (target === void 0 || gap < best || enemy.id < target.id)) {
+          target = enemy;
+          best = gap;
+        }
+      }
+    }
+    if (target === void 0) return;
+    if ((target.poison ?? 0) <= dead.poison) {
+      target.poison = dead.poison;
+      target.poisonDps = dead.poisonDps;
+      target.jumped = true;
+    }
+    emit(run, { kind: "poisonjump", points: [[dead.x, dead.y], [target.x, target.y]] });
+  }
   function hurtEnemy(run, enemy, damage) {
     if (enemy.hp <= 0) return;
     enemy.hp = enemy.hp - damage;
@@ -1123,6 +1359,7 @@ var SurvivorGame = (() => {
       if ((run.items.leech ?? 0) > 0) heal(run, Survivor.DefenseStats(run).leech);
       run.xp = run.xp + Survivor.ENEMY_BY_KEY[enemy.kind].xp;
       emit(run, { kind: "kill", x: enemy.x, y: enemy.y, enemy: enemy.kind });
+      if ((enemy.poison ?? 0) > 0 && enemy.jumped !== true) poisonJump(run, enemy);
     } else {
       emit(run, { kind: "hit", x: enemy.x, y: enemy.y });
     }
@@ -1307,6 +1544,7 @@ var SurvivorGame = (() => {
       run.choices = void 0;
       resetHealth(run);
       if (choice.key === "eternal" && run.undyingReady === Infinity) run.undyingReady = Survivor.DefenseStats(run).eternal;
+      if (ability === "barrier") fillShield(run);
       emit(run, { kind: "path", weapon: ability, path: choice.key });
       openPrompt(run);
       return true;
@@ -1317,7 +1555,7 @@ var SurvivorGame = (() => {
       const item = Survivor.ITEM_BY_KEY[choice.key];
       run.items[choice.key] = Math.min(item.maximum, (run.items[choice.key] ?? 0) + 1);
       refreshHealth(run);
-      if (choice.key === "barrier" || choice.key === "bulwark") run.shield = Survivor.DefenseStats(run).shield;
+      if (choice.key === "barrier") fillShield(run);
     }
     run.choices = void 0;
     if (run.pendingLevels > 0) {
@@ -1331,18 +1569,9 @@ var SurvivorGame = (() => {
   function length(x, y) {
     return Math.sqrt(x * x + y * y);
   }
-  function push(enemy, pixels) {
-    const away = Math.max(1, distance(enemy));
-    const x = enemy.x + enemy.x / away * pixels, y = enemy.y + enemy.y / away * pixels;
-    enemy.x = x;
-    enemy.y = y;
-  }
   function burn(enemy, dps, seconds) {
     enemy.burnDps = (enemy.burn ?? 0) > 0 ? Math.max(enemy.burnDps ?? 0, dps) : dps;
     enemy.burn = Math.max(enemy.burn ?? 0, seconds);
-  }
-  function chill(enemy, seconds) {
-    enemy.chill = Math.max(enemy.chill ?? 0, seconds);
   }
   function arc(run, from, damage, jump, quiet) {
     let target = void 0;
@@ -1369,7 +1598,7 @@ var SurvivorGame = (() => {
     for (const enemy of run.enemies) {
       if (enemy.hp > 0 && length(enemy.x - x, enemy.y - y) <= radius + enemy.radius) {
         hurtEnemy(run, enemy, damage);
-        if (pushes && enemy.hp > 0) push(enemy, Survivor.QUAKE_PUSH);
+        if (pushes && enemy.hp > 0) Motion.Apply("quake", enemy);
       }
     }
     emit(run, { kind: "blast", x, y, radius, element: "earth" });
@@ -1388,7 +1617,7 @@ var SurvivorGame = (() => {
       if (kind === "thorns") burn(enemy, value * (rate ?? 0), Survivor.THORNS_BURN_SECONDS);
       else burn(enemy, value * damage / Survivor.BURN_SECONDS, Survivor.BURN_SECONDS);
     } else if (element === "frost" && enemy.hp > 0) {
-      chill(enemy, value);
+      Motion.Apply("chill", enemy, value);
     } else if (element === "storm" && kind !== "revenge") {
       arc(run, enemy, value * damage, kind === "thorns" ? Survivor.THORNS_ARC_JUMP : Survivor.ARC_JUMP, kind === "thorns");
     } else if (element === "shadow") {
@@ -1520,9 +1749,9 @@ var SurvivorGame = (() => {
               const reach = distance(enemy) - enemy.radius;
               if (enemy.hp > 0 && reach <= stats.radius) {
                 hitAny = true;
-                if (key === "nova") enemy.slow = Survivor.NOVA_SLOW_SECONDS;
+                if (key === "nova") Motion.Apply("nova", enemy);
                 if (key === "cleave" && enemy.hp > stats.damage) {
-                  push(enemy, Survivor.CLEAVE_KNOCKBACK);
+                  Motion.Apply("cleave", enemy);
                 }
                 applyHit(run, enemy, stats.damage, key);
               }
@@ -1558,6 +1787,81 @@ var SurvivorGame = (() => {
     heading = heading + clamp(turn, -maximum, maximum);
     projectile.vx = Math.cos(heading) * speed;
     projectile.vy = Math.sin(heading) * speed;
+  }
+  function shadowKill(run, enemy, hit) {
+    if (Survivor.PathLevel(run, "imps") > 0) {
+      if (run.imps === void 0) run.imps = [];
+      if (run.imps.length >= Survivor.IMP_MAXIMUM) takeAt(run.imps, 1);
+      run.nextImpID = (run.nextImpID ?? 0) + 1;
+      run.imps[run.imps.length] = {
+        id: run.nextImpID,
+        x: enemy.x,
+        y: enemy.y,
+        damage: hit * Survivor.IMP_SHARE,
+        radius: Survivor.IMP_RADIUS * area(run),
+        life: Survivor.IMP_SECONDS
+      };
+      emit(run, { kind: "imp", x: enemy.x, y: enemy.y });
+    } else if (Survivor.PathLevel(run, "void") > 0) {
+      run.voidKills = Math.min(Survivor.VOID_KILLS, (run.voidKills ?? 0) + 1);
+      for (const field2 of run.fields ?? []) if (field2.key === "void") return;
+      if (run.voidKills < Survivor.VOID_KILLS) return;
+      run.voidKills = 0;
+      const field = Motion.Open(run, "void", enemy.x, enemy.y, area(run));
+      field.damage = hit * Survivor.VOID_SHARE;
+      field.core = Survivor.VOID_CORE * area(run);
+      field.tickIn = Survivor.VOID_TICK;
+    }
+  }
+  function moveImps(run, stepSeconds) {
+    if (run.imps === void 0 || run.imps.length === 0) return;
+    const kept = [];
+    for (const imp of run.imps) {
+      let target = void 0;
+      let best = Infinity;
+      for (const enemy of run.enemies) {
+        if (enemy.hp > 0) {
+          const gap = length(enemy.x - imp.x, enemy.y - imp.y);
+          if (gap < best) {
+            target = enemy;
+            best = gap;
+          }
+        }
+      }
+      let alive = true;
+      if (target === void 0) {
+        imp.life = imp.life - stepSeconds;
+        alive = imp.life > 1e-9;
+      } else {
+        const touch = target.radius + Survivor.IMP_TOUCH;
+        const travel = Math.min(Survivor.IMP_SPEED * stepSeconds, Math.max(0, best - touch));
+        if (best > 0) {
+          imp.x = imp.x + (target.x - imp.x) / best * travel;
+          imp.y = imp.y + (target.y - imp.y) / best * travel;
+        }
+        if (best - travel <= touch + 1e-9) {
+          blast(run, imp.x, imp.y, imp.radius, imp.damage, "imp", "shadow");
+          alive = false;
+        }
+      }
+      if (alive) kept[kept.length] = imp;
+    }
+    run.imps = kept;
+  }
+  function voidCores(run, stepSeconds) {
+    for (const field of run.fields ?? []) {
+      if (field.damage !== void 0) {
+        field.tickIn = field.tickIn - stepSeconds;
+        if (field.tickIn <= 1e-9) {
+          field.tickIn = field.tickIn + Survivor.VOID_TICK;
+          for (const enemy of run.enemies) {
+            if (enemy.hp > 0 && length(enemy.x - field.x, enemy.y - field.y) <= field.core + enemy.radius) {
+              applyHit(run, enemy, field.damage, "shadow");
+            }
+          }
+        }
+      }
+    }
   }
   function addZone(run, zone, cap) {
     run.zones[run.zones.length] = zone;
@@ -1644,8 +1948,9 @@ var SurvivorGame = (() => {
           const dx = enemy.x - projectile.x, dy = enemy.y - projectile.y;
           if (dx * dx + dy * dy <= reach * reach) {
             projectile.hits[enemy.id] = true;
-            if (projectile.slow !== void 0) enemy.slow = Math.max(enemy.slow, projectile.slow);
+            if (projectile.slow !== void 0) Motion.Apply("icelance", enemy, projectile.slow);
             applyHit(run, enemy, projectile.damage, projectile.weapon);
+            if (projectile.weapon === "shadow" && enemy.hp <= 0) shadowKill(run, enemy, projectile.damage);
             if (projectile.splash !== void 0) {
               blast(
                 run,
@@ -1682,27 +1987,43 @@ var SurvivorGame = (() => {
     }
     run.projectiles = kept;
   }
-  function strikeBack(run, enemy, damage, defense, poisons, source) {
+  function strikeBack(run, enemy, damage, defense, source) {
     const dealt = applyHit(run, enemy, damage, source, source === "thorns" ? defense.thorns : void 0);
-    if (poisons && defense.venom > 0 && enemy.hp > 0) {
+    if (source === "thorns" && defense.venom > 0 && enemy.hp > 0) {
       enemy.poison = Survivor.VENOM_SECONDS;
       enemy.poisonDps = defense.venom;
+      enemy.jumped = void 0;
     }
     if (defense.siphon > 0) heal(run, dealt * defense.siphon, defense);
+  }
+  function reflectShield(run, attackers, dealt, absorbed, defense) {
+    let total = 0;
+    for (const amount of dealt) total = total + amount;
+    if (total <= 0) return;
+    const share = absorbed / total;
+    for (let i = 0; i < attackers.length; i++) {
+      const enemy = attackers[i];
+      if (enemy.hp > 0) {
+        if ((enemy.spark ?? 0) <= run.time) {
+          enemy.spark = run.time + Survivor.RETRIBUTION_SPARK;
+          emit(run, { kind: "shieldspark", points: [[0, 0], [enemy.x, enemy.y]] });
+        }
+        applyHit(run, enemy, dealt[i] * share * defense.shieldReflect);
+      }
+    }
   }
   function moveEnemies(run, stepSeconds) {
     const defense = Survivor.DefenseStats(run);
     let touching = false, incoming = 0;
     const kept = [];
+    const attackers = [], dealt = [];
     for (const enemy of run.enemies) {
       if (enemy.hp > 0) {
         enemy.flash = Math.max(0, enemy.flash - stepSeconds);
-        enemy.slow = Math.max(0, enemy.slow - stepSeconds);
-        enemy.root = Math.max(0, (enemy.root ?? 0) - stepSeconds);
-        enemy.chill = Math.max(0, (enemy.chill ?? 0) - stepSeconds);
+        Motion.Tick(enemy, stepSeconds);
         if ((enemy.poison ?? 0) > 0) {
           enemy.poison = Math.max(0, enemy.poison - stepSeconds);
-          strikeBack(run, enemy, enemy.poisonDps * stepSeconds, defense, false);
+          strikeBack(run, enemy, enemy.poisonDps * stepSeconds, defense);
         }
         if ((enemy.burn ?? 0) > 0 && enemy.hp > 0) {
           enemy.burn = Math.max(0, enemy.burn - stepSeconds);
@@ -1710,32 +2031,30 @@ var SurvivorGame = (() => {
         }
       }
       if (enemy.hp > 0) {
+        Motion.Slide(enemy, stepSeconds);
+        Motion.Fields(run, enemy, stepSeconds);
         const gap = distance(enemy);
         const contact = Survivor.TOWER_RADIUS + enemy.radius;
         if (gap > contact) {
-          let factor = enemy.root > 0 ? 0 : enemy.slow > 0 ? Survivor.NOVA_SLOW_FACTOR : enemy.chill > 0 ? Survivor.CHILL_FACTOR : 1;
-          if (defense.frostSlow > 0 && gap - enemy.radius <= Survivor.TOWER_RADIUS + defense.frostRadius) {
-            factor = factor > 0 ? Math.max(Survivor.SLOW_FLOOR, factor * (1 - defense.frostSlow)) : 0;
-          }
-          const step2 = Math.min(enemy.speed * stepSeconds * factor, gap - contact);
-          const x = enemy.x - enemy.x / gap * step2, y = enemy.y - enemy.y / gap * step2;
-          enemy.x = x;
-          enemy.y = y;
+          const inAura = defense.frostSlow > 0 && gap - enemy.radius <= Survivor.TOWER_RADIUS + defense.frostRadius;
+          const factor = Motion.SpeedFactor(enemy, inAura ? defense.frostSlow : 0);
+          const step2 = Motion.Walk(enemy, gap, contact, factor, stepSeconds);
           if (defense.thorns > 0 && defense.bramble > 0 && gap - step2 - contact <= defense.bramble) {
-            if (defense.root > 0 && !enemy.rooted) {
-              enemy.root = defense.root;
-              enemy.rooted = true;
-            }
-            strikeBack(run, enemy, defense.thorns * stepSeconds, defense, true, "thorns");
+            if (defense.root > 0) Motion.Apply("bramble", enemy, Survivor.PathLevel(run, "bramble"));
+            strikeBack(run, enemy, defense.thorns * stepSeconds, defense, "thorns");
           }
         } else {
           touching = true;
           const damage = enemy.damage * defense.armor * stepSeconds;
           const deflected = damage * defense.deflect;
           incoming = incoming + damage - deflected;
-          if (deflected > 0) strikeBack(run, enemy, deflected * defense.reflect, defense, true, "deflect");
+          if (defense.shieldReflect > 0) {
+            attackers[attackers.length] = enemy;
+            dealt[dealt.length] = damage - deflected;
+          }
+          if (deflected > 0) strikeBack(run, enemy, deflected * defense.reflect, defense, "deflect");
           if (defense.thorns > 0 && enemy.hp > 0) {
-            strikeBack(run, enemy, defense.thorns * stepSeconds, defense, true, "thorns");
+            strikeBack(run, enemy, defense.thorns * stepSeconds, defense, "thorns");
           }
         }
       }
@@ -1747,20 +2066,41 @@ var SurvivorGame = (() => {
     let broke = false;
     if (incoming > 0) {
       const absorbed = Math.min(run.shield, incoming);
+      let rest = incoming - absorbed;
       if (absorbed > 0 && absorbed === run.shield && defense.shield > 0) {
         emit(run, { kind: "shieldbreak" });
         broke = true;
+        if (run.shieldWhole && rest > 0) {
+          rest = 0;
+          emit(run, { kind: "shieldblock" });
+        }
+        run.shieldWhole = void 0;
       }
       run.shield = run.shield - absorbed;
-      const rest = incoming - absorbed;
       const green = Math.min(run.overgrowth, rest);
       run.overgrowth = run.overgrowth - green;
       run.hp = run.hp - (rest - green);
-      run.shieldPause = defense.shieldPause;
+      if (broke && defense.shieldBreakPause > defense.shieldPause) {
+        run.shieldPause = defense.shieldBreakPause;
+        run.shieldLong = true;
+      } else if (run.shieldLong) {
+        run.shieldPause = Math.max(run.shieldPause, defense.shieldPause);
+      } else {
+        run.shieldPause = defense.shieldPause;
+      }
       if (defense.revenge > 0) run.revengeCharge = Math.min(defense.revengeThreshold, run.revengeCharge + incoming);
+      if (absorbed > 0 && defense.shieldReflect > 0) reflectShield(run, attackers, dealt, absorbed, defense);
     } else {
       run.shieldPause = Math.max(0, run.shieldPause - stepSeconds);
-      if (run.shieldPause === 0) run.shield = Math.min(defense.shield, run.shield + defense.shieldRefill * stepSeconds);
+      if (run.shieldPause === 0) {
+        run.shieldLong = void 0;
+        const full = run.shield >= defense.shield;
+        run.shield = Math.min(defense.shield, run.shield + defense.shieldRefill * stepSeconds);
+        if (defense.bulwark && !full && run.shield >= defense.shield) {
+          run.shieldWhole = true;
+          emit(run, { kind: "shieldfull" });
+        }
+      }
     }
     if (broke && defense.retribution > 0) {
       blast(run, 0, 0, Survivor.RETRIBUTION_RADIUS * area(run), defense.retribution, "retribution");
@@ -1807,7 +2147,10 @@ var SurvivorGame = (() => {
     fire(run, stepSeconds);
     moveProjectiles(run, stepSeconds);
     burnGround(run, stepSeconds);
+    voidCores(run, stepSeconds);
+    moveImps(run, stepSeconds);
     const wasHp = run.hp;
+    Motion.Age(run, stepSeconds);
     if (moveEnemies(run, stepSeconds) && Math.floor(wasHp / 5) !== Math.floor(run.hp / 5)) emit(run, { kind: "hurt" });
     if ((run.items.regen ?? 0) > 0) heal(run, 0.8 * run.items.regen * stepSeconds);
     if (run.hp <= 0 && (run.undyingReady ?? 0) <= 0 && (run.items.undying ?? 0) > 0) {
@@ -1818,11 +2161,13 @@ var SurvivorGame = (() => {
       if (defense.overgrowth > 0) run.overgrowth = defense.overgrowth;
       emit(run, { kind: "revive" });
       run.zones = [];
+      Motion.Clear(run);
+      run.imps = [];
       if (defense.phoenix > 0) {
         const radius = Survivor.PHOENIX_RADIUS * area(run);
         blast(run, 0, 0, radius, defense.phoenix, "phoenix");
         for (const enemy of run.enemies) {
-          if (enemy.hp > 0 && distance(enemy) - enemy.radius <= radius) push(enemy, Survivor.PHOENIX_PUSH);
+          if (enemy.hp > 0 && distance(enemy) - enemy.radius <= radius) Motion.Apply("phoenix", enemy);
         }
       }
     }
@@ -1854,6 +2199,8 @@ var SurvivorGame = (() => {
     if (run.hp <= 0) {
       run.hp = 0;
       run.finished = "lost";
+      Motion.Clear(run);
+      run.imps = [];
       emit(run, { kind: "lost" });
     }
   }
@@ -1870,6 +2217,7 @@ var SurvivorGame = (() => {
     run.events = [];
     return events;
   };
+  Survivor.Motion = Motion;
 
   // src/web/bots.ts
   function seeded(seed) {
@@ -1942,10 +2290,6 @@ var SurvivorGame = (() => {
     "laststand",
     "leech",
     "vitality",
-    "venom",
-    "bramble",
-    "bulwark",
-    "retribution",
     "siphon",
     "overgrowth",
     "might",
@@ -2117,11 +2461,7 @@ var SurvivorGame = (() => {
     volley: "three",
     pierce: "pierce",
     reach: "rings",
-    venom: "drop",
-    bramble: "spikes",
     siphon: "swirl",
-    bulwark: "wall",
-    retribution: "burst",
     overgrowth: "leaf",
     armor: "shield",
     vitality: "heart",
@@ -2467,6 +2807,10 @@ var SurvivorGame = (() => {
   var HUD_TOP = 141;
   var HOLD_MS = 350;
   var AREA = /* @__PURE__ */ new Set(["nova", "cleave"]);
+  var SHADOW = "#a64ed9";
+  var VENOM = "#6fe24a";
+  var VINE = "#8a6a32";
+  var HOLY = "#ffd75e";
   var esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   var rgb = (color) => `rgb(${Math.round(color[0] * 255)},${Math.round(color[1] * 255)},${Math.round(color[2] * 255)})`;
   var clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
@@ -2529,6 +2873,7 @@ var SurvivorGame = (() => {
     let skipNotice = 0, shownSkip = false;
     let pickedFrom;
     let sparks = [];
+    let motes = [];
     let tails = /* @__PURE__ */ new WeakMap(), lit = /* @__PURE__ */ new WeakSet();
     let shownChoices = null, shownOwned = "", logDirty = true, shownRows = -1, ended = false;
     const logShown = {};
@@ -2557,6 +2902,7 @@ var SurvivorGame = (() => {
       skipNotice = 0;
       shownSkip = false;
       sparks = [];
+      motes = [];
       tails = /* @__PURE__ */ new WeakMap();
       lit = /* @__PURE__ */ new WeakSet();
       shownChoices = null;
@@ -2811,8 +3157,32 @@ var SurvivorGame = (() => {
           killBatch++;
         } else if (kind === "zap") {
           effects.push({ kind: "zap", x: 0, y: 0, radius: 0, color, age: 0, life: 0.18, points: event.points });
+        } else if (kind === "blast" && event.weapon === "imp") {
+          effects.push({ kind: "ring", x: event.x, y: event.y, radius: event.radius, color: SHADOW, age: 0, life: 0.3 });
+          burst(event.x, event.y, 10, 50);
+        } else if (kind === "poisonjump") {
+          effects.push({ kind: "drop", x: 0, y: 0, radius: 0, color: VENOM, age: 0, life: 0.35, points: event.points });
+        } else if (kind === "shieldspark") {
+          effects.push({ kind: "zap", x: 0, y: 0, radius: 0, color: HOLY, age: 0, life: 0.2, points: event.points });
+        } else if (kind === "shieldfull") {
+          effects.push({ kind: "ring", x: 0, y: 0, radius: Survivor.TOWER_RADIUS + 9, color: "#8fc8ff", age: 0, life: 0.3 });
+        } else if (kind === "shieldblock") {
+          effects.push({ kind: "ring", x: 0, y: 0, radius: Survivor.TOWER_RADIUS + 6, color: "#ffffff", age: 0, life: 0.35 });
+          note("tower", "Bulwark blocked a whole hit");
         } else if (kind === "blast") {
-          effects.push({ kind: "ring", x: event.x, y: event.y, radius: event.radius, color, age: 0, life: 0.35 });
+          effects.push({
+            kind: "ring",
+            x: event.x,
+            y: event.y,
+            radius: event.radius,
+            color: event.weapon === "retribution" ? HOLY : color,
+            age: 0,
+            life: 0.35
+          });
+        } else if (kind === "fieldend" && event.field === "void") {
+          effects.push({ kind: "collapse", x: event.x, y: event.y, radius: event.radius, color: SHADOW, age: 0, life: 0.35 });
+          burst(event.x, event.y, 18, 70);
+          motes = motes.filter((m) => m.hole === void 0 || m.hole.x !== event.x || m.hole.y !== event.y);
         } else if (AREA.has(kind)) {
           effects.push({
             kind: kind === "nova" ? "ring" : "sweep",
@@ -2918,12 +3288,23 @@ var SurvivorGame = (() => {
         }
         ctx.stroke();
       }
-      const status = (enemy.burn ?? 0) > 0 ? "#ff8a3a" : (enemy.poison ?? 0) > 0 ? "#6fe24a" : enemy.rooted ? "#a5793f" : "";
+      const status = (enemy.burn ?? 0) > 0 ? "#ff8a3a" : (enemy.poison ?? 0) > 0 ? "#6fe24a" : "";
       if (status) {
         ctx.strokeStyle = status;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(x, y, r + 2, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if ((enemy.root ?? 0) > 0) {
+        ctx.strokeStyle = VINE;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (let i = 0; i < 4; i++) {
+          const a = i * Math.PI / 2 + 0.4;
+          ctx.moveTo(x + Math.cos(a) * (r + 4), y + Math.sin(a) * (r + 4));
+          ctx.quadraticCurveTo(x + Math.cos(a + 0.6) * (r + 1), y + Math.sin(a + 0.6) * (r + 1), x + Math.cos(a + 1.1) * r * 0.4, y + Math.sin(a + 1.1) * r * 0.4);
+        }
         ctx.stroke();
       }
       if (enemy.hp < enemy.maxHp) {
@@ -2941,6 +3322,12 @@ var SurvivorGame = (() => {
       ctx.lineWidth = width;
       ctx.stroke();
       ctx.setLineDash([]);
+    }
+    function burst(x, y, count, speed2) {
+      for (let i = 0; i < count && motes.length < 400; i++) {
+        const a = Math.random() * Math.PI * 2, v = speed2 * (0.4 + 0.6 * Math.random());
+        motes.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, life: 0.3 + Math.random() * 0.3, angle: 0, out: 0 });
+      }
     }
     function spark(x, y, vx, vy, life, size) {
       if (sparks.length < 500) sparks.push({ x, y, vx, vy, age: 0, life, size });
@@ -3020,6 +3407,23 @@ var SurvivorGame = (() => {
         ctx.fill();
       }
       if (defense.thorns > 0) ring(0, 0, tower + (4 + defense.bramble) * scale, defense.venom > 0 ? "#76e04f" : "#7fbf4a", 2, [2, 3]);
+      if (defense.root > 0) {
+        const v = tower + (4 + defense.bramble) * scale;
+        ctx.strokeStyle = VINE;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i <= 72; i++) {
+          const a = i * Math.PI / 36, w = v + Math.sin(i * 1.7) * 1.5 * scale;
+          if (i === 0) ctx.moveTo(Math.cos(a) * w, Math.sin(a) * w);
+          else ctx.lineTo(Math.cos(a) * w, Math.sin(a) * w);
+        }
+        for (let i = 0; i < 24; i++) {
+          const a = i * Math.PI / 12 + 0.1;
+          ctx.moveTo(Math.cos(a) * v, Math.sin(a) * v);
+          ctx.lineTo(Math.cos(a + 0.05) * (v + 4 * scale), Math.sin(a + 0.05) * (v + 4 * scale));
+        }
+        ctx.stroke();
+      }
       const now = performance.now() / 1e3;
       for (const zone of run.zones) {
         const x = zone.x * scale, y = -zone.y * scale, r = zone.radius * scale;
@@ -3027,8 +3431,8 @@ var SurvivorGame = (() => {
         const seedA = zone.x * 0.7 + zone.y * 1.3;
         if (!lit.has(zone)) {
           lit.add(zone);
-          const burst = zone.kind === "napalm" ? 16 : 2;
-          for (let i = 0; i < burst; i++) {
+          const burst2 = zone.kind === "napalm" ? 16 : 2;
+          for (let i = 0; i < burst2; i++) {
             const a = Math.random() * Math.PI * 2, v = (zone.kind === "napalm" ? 30 : 10) * (0.5 + Math.random());
             spark(zone.x, zone.y, Math.cos(a) * v, Math.sin(a) * v + 8, 0.5 + Math.random() * 0.4, 1.2 + Math.random());
           }
@@ -3077,6 +3481,59 @@ var SurvivorGame = (() => {
         }
         ctx.globalCompositeOperation = "source-over";
       }
+      for (const field of run.fields ?? []) {
+        if (field.key !== "void") continue;
+        const x = field.x * scale, y = -field.y * scale, fade = Math.min(1, field.life / 0.3, (field.seconds - field.life) / 0.15);
+        ctx.globalAlpha = 0.35 * fade;
+        ring(x, y, field.radius * scale, SHADOW, 1, [2, 5]);
+        ctx.globalAlpha = 1;
+        for (let i = 0; i < Math.ceil(dt * 90) && motes.length < 400; i++) {
+          motes.push({
+            x: 0,
+            y: 0,
+            vx: 0,
+            vy: 0,
+            age: 0,
+            life: 1.2,
+            hole: { x: field.x, y: field.y },
+            angle: Math.random() * Math.PI * 2,
+            out: field.radius * (0.75 + 0.25 * Math.random())
+          });
+        }
+        const core = (field.core ?? 0) * scale * (0.85 + 0.15 * Math.sin(now * 9));
+        const glow = ctx.createRadialGradient(x, y, 0, x, y, core * 1.5);
+        glow.addColorStop(0, `rgba(0,0,0,${0.95 * fade})`);
+        glow.addColorStop(0.6, `rgba(20,0,30,${0.9 * fade})`);
+        glow.addColorStop(0.68, `rgba(166,78,217,${0.8 * fade})`);
+        glow.addColorStop(1, "rgba(120,40,180,0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(x, y, core * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      motes = motes.filter((m) => (m.age += dt) < m.life && (m.hole === void 0 || m.out > 2));
+      ctx.globalCompositeOperation = "lighter";
+      for (const m of motes) {
+        let px, py;
+        if (m.hole !== void 0) {
+          m.out = m.out - dt * (30 + 900 / (m.out + 10));
+          m.angle = m.angle + dt * (1.5 + 60 / (m.out + 10));
+          px = m.hole.x + Math.cos(m.angle) * m.out;
+          py = m.hole.y + Math.sin(m.angle) * m.out;
+        } else {
+          m.x += m.vx * dt;
+          m.y += m.vy * dt;
+          m.vx *= 1 - dt * 4;
+          m.vy *= 1 - dt * 4;
+          px = m.x;
+          py = m.y;
+        }
+        const k = m.hole !== void 0 ? Math.min(1, m.age * 4) : 1 - m.age / m.life;
+        ctx.fillStyle = `rgba(190,110,255,${0.8 * k})`;
+        const size = Math.max(2, 1.2 * scale);
+        ctx.fillRect(px * scale - size / 2, -py * scale - size / 2, size, size);
+      }
+      ctx.globalCompositeOperation = "source-over";
       for (const enemy of run.enemies) if (enemy.hp > 0) drawEnemy(enemy, scale);
       ctx.beginPath();
       ctx.arc(0, 0, tower, 0, Math.PI * 2);
@@ -3099,6 +3556,13 @@ var SurvivorGame = (() => {
         ctx.stroke();
       }
       if (run.invulnerable > 0) ring(0, 0, tower + 4, "#ffd34d", 2);
+      if (run.paths.shadow === "void" && (run.items.shadow ?? 0) > 0) {
+        ctx.beginPath();
+        ctx.arc(0, 0, tower * 0.78, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (run.voidKills ?? 0) / Survivor.VOID_KILLS);
+        ctx.strokeStyle = SHADOW;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
       for (const shot of run.projectiles) {
         if (shot.snake) {
           drawSnake(shot, scale, now, dt);
@@ -3122,6 +3586,26 @@ var SurvivorGame = (() => {
         }
         if (element) ring(x, y, r + 1.5, ELEMENT[element]?.color ?? "#fff", 1);
       }
+      for (const imp of run.imps ?? []) {
+        const trail = tails.get(imp) ?? [];
+        trail.push([imp.x, imp.y]);
+        if (trail.length > 8) trail.shift();
+        tails.set(imp, trail);
+        for (let i = 0; i < trail.length - 1; i++) {
+          ctx.globalAlpha = (i + 1) / trail.length * 0.6;
+          ctx.fillStyle = SHADOW;
+          ctx.beginPath();
+          ctx.arc(trail[i][0] * scale, -trail[i][1] * scale, Math.max(1.2, (1 + i * 0.25) * scale), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        const r = Math.max(3, 3.5 * scale);
+        ctx.fillStyle = "#d9a6ff";
+        ctx.beginPath();
+        ctx.arc(imp.x * scale, -imp.y * scale, r, 0, Math.PI * 2);
+        ctx.fill();
+        ring(imp.x * scale, -imp.y * scale, r + 1.5, SHADOW, 1.5);
+      }
       sparks = sparks.filter((p) => (p.age += dt) < p.life);
       ctx.globalCompositeOperation = "lighter";
       for (const p of sparks) {
@@ -3140,6 +3624,16 @@ var SurvivorGame = (() => {
         const k = e.age / e.life;
         ctx.globalAlpha = Math.max(0, 1 - k);
         if (e.kind === "ring") ring(e.x * scale, -e.y * scale, e.radius * scale * Math.min(1, k * 1.8 + 0.2), e.color, 3);
+        else if (e.kind === "drop" && e.points) {
+          const [from, to] = e.points, t = Math.min(1, k * 1.25), lift = Math.sin(t * Math.PI) * 14;
+          const dx = from[0] + (to[0] - from[0]) * t, dy = from[1] + (to[1] - from[1]) * t + lift;
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = e.color;
+          ctx.beginPath();
+          ctx.arc(dx * scale, -dy * scale, Math.max(2.5, 2.5 * scale), 0, Math.PI * 2);
+          ctx.fill();
+          if (t >= 1) ring(to[0] * scale, -to[1] * scale, 8 * scale * (k - 0.8) * 5, e.color, 2);
+        } else if (e.kind === "collapse") ring(e.x * scale, -e.y * scale, e.radius * scale * (1 - k), e.color, 2.5);
         else if (e.kind === "sweep") {
           ctx.beginPath();
           ctx.arc(0, 0, e.radius * scale, k * Math.PI * 2 - 1, k * Math.PI * 2);
@@ -3292,27 +3786,24 @@ var SurvivorGame = (() => {
     { group: "active", name: "Around the tower", keys: ["cleave", "nova"] },
     { group: "active", name: "Chains and strikes", keys: ["lightning", "smite", "starfall"] },
     { group: "upgrade", name: "Weapon upgrades", keys: ["might", "haste", "volley", "pierce", "reach"] },
-    { group: "upgrade", name: "Thorn upgrades", keys: ["venom", "bramble", "siphon"] },
-    { group: "upgrade", name: "Barrier upgrades", keys: ["bulwark", "retribution"] },
+    { group: "upgrade", name: "Thorn upgrade", keys: ["siphon"] },
     { group: "upgrade", name: "Healing upgrade", keys: ["overgrowth"] },
     { group: "passive", name: "Hard skin", keys: ["thorns", "deflect", "armor", "frostaura"] },
-    { group: "passive", name: "Shield", keys: ["barrier"] },
-    { group: "passive", name: "Strike back", keys: ["revenge"] },
-    { group: "passive", name: "Life", keys: ["regen", "leech", "laststand", "vitality", "undying"] }
+    { group: "passive", name: "Shield and strike back", keys: ["barrier", "revenge"] },
+    { group: "passive", name: "Life", keys: ["vitality", "undying", "regen", "leech", "laststand"] }
   ];
   var SYNERGIES = [
     { from: "laststand", to: "regen", text: "Below 40% health regeneration heals 50% more per level" },
     { from: "laststand", to: "leech", text: "Below 40% health leech heals 50% more per level" },
     { from: "laststand", to: "siphon", text: "Below 40% health siphon heals 50% more per level" },
-    { from: "might", to: "venom", text: "Might also raises venom damage" },
     { from: "vitality", to: "overgrowth", text: "More maximum health makes a bigger overgrowth shield" }
   ];
   var PATH_LINKS = {
     heartwood: {},
     colossus: { boosts: {
       attacks: true,
-      keys: ["thorns", "venom", "revenge", "retribution"],
-      text: "Works like might: maximum health raises the damage of every attack, thorns, venom, revenge and retribution"
+      keys: ["thorns", "revenge", "barrier"],
+      text: "Works like might: maximum health raises the damage of every attack, thorns, poison, revenge and the barrier's retribution"
     } },
     phoenix: { adds: [
       { key: "might", text: "Might raises the burst damage" },
@@ -3330,7 +3821,22 @@ var SurvivorGame = (() => {
         { key: "reach", text: "Reach makes the flame wider (no explosion any more)" },
         { key: "volley", text: "Volley sends one more flame" }
       ]
-    }
+    },
+    imps: {
+      drops: [{ key: "pierce", text: "The bolt stops in the first monster: penetration does nothing" }],
+      adds: [{ key: "reach", text: "Reach widens the imps' blast" }]
+    },
+    void: { adds: [{ key: "reach", text: "Reach widens the black hole's pull and core" }] },
+    venom: { adds: [
+      { key: "might", text: "Might also raises the poison's damage" },
+      { key: "siphon", text: "Siphon also heals from the poison" }
+    ] },
+    bramble: { adds: [{ key: "reach", text: "Reach widens the root ring" }] },
+    bulwark: {},
+    retribution: { adds: [
+      { key: "might", text: "Might raises the reflected damage and the break blast" },
+      { key: "reach", text: "Reach widens the break blast" }
+    ] }
   };
   var SIZE = {
     width: 960,
@@ -3479,7 +3985,10 @@ var SurvivorGame = (() => {
     for (const link of PATH_LINKS[path]?.drops ?? []) if (link.key === upgrade) return true;
     return false;
   }
+  var PATH_CUES = { imp: "imps", void: "void" };
   function PingKey(event, paths) {
+    const cue = PATH_CUES[event.weapon ?? event.field ?? ""];
+    if (cue !== void 0) return cue;
     const base = event.weapon ?? (Survivor.ITEM_BY_KEY[event.kind] !== void 0 ? event.kind : void 0);
     if (base === void 0) return void 0;
     return paths[base] ?? base;
@@ -3549,8 +4058,8 @@ var SurvivorGame = (() => {
     }
     const digits = "0123456789abcdef";
     let out = "";
-    for (let place = 7; place >= 0; place--) {
-      const digit = mod(Math.floor(hash / 16 ** place), 16);
+    for (let place2 = 7; place2 >= 0; place2--) {
+      const digit = mod(Math.floor(hash / 16 ** place2), 16);
       out = out + digits.substring(digit, digit + 1);
     }
     return out;
@@ -3558,7 +4067,7 @@ var SurvivorGame = (() => {
   function xorByte(a, b) {
     let result = 0;
     let bit = 1;
-    for (let place = 0; place < 8; place++) {
+    for (let place2 = 0; place2 < 8; place2++) {
       if (mod(Math.floor(a / bit), 2) !== mod(Math.floor(b / bit), 2)) result = result + bit;
       bit = bit * 2;
     }

@@ -3,7 +3,8 @@
 // the exact same play. Public functions are called through the Survivor table (tests replace some of them).
 import { Survivor } from "./data";
 import { mod, clamp } from "./mathx";
-import type { Run, Enemy, Projectile, Zone, SurvivorEvent, Choice, DefenseStats, WeaponStats, RangedWeapon } from "./types";
+import { Motion } from "./motion";
+import type { Run, Enemy, Imp, Projectile, Zone, SurvivorEvent, Choice, DefenseStats, WeaponStats, RangedWeapon } from "./types";
 
 // The payout after `time` seconds, in percent of the stake: 0 before 1:00, then 105 rising by PAYOUT_STEP per minute,
 // floored to a whole percent (a new percent every 12 s), capped at MAXIMUM_PERCENT from MAXIMUM_SECONDS on.
@@ -55,28 +56,44 @@ function refreshHealth(run: Run): void {
     run.maxHp = maximum;
 }
 
+// Fills the barrier to its strength (on picking it or one of its paths); bulwark is then ready to block a whole hit.
+function fillShield(run: Run): void {
+    const defense = Survivor.DefenseStats(run);
+    run.shield = defense.shield;
+    run.shieldWhole = defense.bulwark ? true : undefined;
+    run.shieldLong = undefined;
+}
+
 // The tower's defensive numbers from its items (one place, also shown in the UI).
 Survivor.DefenseStats = (run) => {
     const items = run.items;
-    const bulwark = items.bulwark ?? 0;
-    const shield = (items.barrier ?? 0) > 0 ? 15 * items.barrier! + 5 * bulwark : 0;
+    const barrier = items.barrier ?? 0;
+    const bulwark = Survivor.PathLevel(run, "bulwark") > 0;
+    const retribution = Survivor.PathLevel(run, "retribution") > 0;
+    const shield = barrier * (bulwark ? Survivor.BULWARK_SHIELD : 15);
     const laststand = items.laststand ?? 0;
     const frost = items.frostaura ?? 0;
     const elements = run.elements ?? {};
     const undying = items.undying ?? 0;
     const phoenix = Survivor.PathLevel(run, "phoenix");
     const eternal = Survivor.PathLevel(run, "eternal");
+    const venom = Survivor.PathLevel(run, "venom");
+    const bramble = Survivor.PathLevel(run, "bramble");
+    const thorns = venom > 0 ? Survivor.VENOM_THORNS : bramble > 0 ? Survivor.BRAMBLE_THORNS : 1;
     return { armor: 0.85 ** (items.armor ?? 0), deflect: Math.min(0.6, 0.1 * (items.deflect ?? 0)),
         reflect: elements.deflect === "arcane" ? 3.5 : 3,
-        thorns: 5 * (items.thorns ?? 0) * might(run), shield: shield,
-        shieldPause: (Survivor.BARRIER_PAUSE - 0.5 * bulwark) * haste(run),
-        shieldRefill: Survivor.BARRIER_REFILL * (1 + 0.25 * bulwark) / haste(run),
-        leech: 0.6 * (items.leech ?? 0), venom: 4 * (items.venom ?? 0) * might(run),
-        bramble: (Survivor.BRAMBLE_STEP * (items.bramble ?? 0) + Survivor.TOWER_RADIUS) * area(run) - Survivor.TOWER_RADIUS
+        thorns: 5 * (items.thorns ?? 0) * thorns * might(run), shield: shield,
+        shieldPause: (bulwark ? Survivor.BULWARK_PAUSE : Survivor.BARRIER_PAUSE) * haste(run),
+        shieldRefill: (bulwark ? Survivor.BULWARK_REFILL : Survivor.BARRIER_REFILL) / haste(run),
+        shieldBreakPause: (retribution ? Survivor.RETRIBUTION_PAUSE : bulwark ? Survivor.BULWARK_PAUSE
+            : Survivor.BARRIER_PAUSE) * haste(run),
+        bulwark: bulwark && shield > 0, shieldReflect: retribution ? Survivor.RETRIBUTION_REFLECT * might(run) : 0,
+        leech: 0.6 * (items.leech ?? 0), venom: Survivor.VENOM_POISON * venom * might(run),
+        bramble: (Survivor.BRAMBLE_STEP * bramble + Survivor.TOWER_RADIUS) * area(run) - Survivor.TOWER_RADIUS
             + (elements.thorns === "arcane" ? 10 : 0),
-        root: Survivor.BRAMBLE_ROOT * (items.bramble ?? 0),
+        root: Survivor.BRAMBLE_ROOT * bramble,
         siphon: 0.04 * (items.siphon ?? 0),
-        retribution: (items.retribution ?? 0) > 0 ? shield * (0.6 + 0.3 * items.retribution!) * might(run) : 0,
+        retribution: retribution ? shield * might(run) : 0,
         overgrowth: 0.1 * (items.overgrowth ?? 0) * run.maxHp, revenge: 12 * (items.revenge ?? 0) * might(run),
         revengeThreshold: (elements.revenge === "arcane" ? 24 : Survivor.REVENGE_THRESHOLD) * haste(run),
         laststandTaken: 1 - 0.1 * laststand, laststandHealing: 1 + 0.5 * laststand,
@@ -113,6 +130,11 @@ Survivor.WeaponStats = (run, key) => {
         stats.count = stats.count! + (run.items.volley ?? 0);   // volley: +1 missile, chain jump or strike
         if (ranged.fire === "projectile") {
             stats.pierce = (stats.pierce ?? 0) + (run.items.pierce ?? 0);   // penetration: +1 monster passed through
+        }
+        if (key === "shadow" && Survivor.PathLevel(run, "imps") > 0) stats.pierce = 0;   // the imp goes on, not the bolt
+        if (key === "shadow" && Survivor.PathLevel(run, "void") > 0) {
+            stats.cooldown = stats.cooldown * Survivor.VOID_COOLDOWN;
+            stats.pierce = Math.max(0, stats.pierce! - Survivor.VOID_PIERCE);
         }
         if (stats.splash !== undefined) stats.splash = stats.splash * area(run);
         if (Survivor.PathLevel(run, "napalm") > 0 && key === "fireball") stats.splash = stats.splash! * Survivor.NAPALM_SPLASH;
@@ -228,6 +250,23 @@ function nearest(run: Run): Enemy[] {
     return sorted;
 }
 
+// The rest of a dead monster's poison jumps to the nearest living monster within VENOM_JUMP, once: a jumped poison
+// never jumps again. It refreshes a poison already there (the longer time wins), never adds to it.
+function poisonJump(run: Run, dead: Enemy): void {
+    let target: Enemy | undefined, best = Survivor.VENOM_JUMP;
+    for (const enemy of run.enemies) {
+        if (enemy !== dead && enemy.hp > 0) {
+            const gap = Math.sqrt((enemy.x - dead.x) ** 2 + (enemy.y - dead.y) ** 2) - enemy.radius;
+            if (gap <= best && (target === undefined || gap < best || enemy.id < target.id)) { target = enemy; best = gap; }
+        }
+    }
+    if (target === undefined) return;
+    if ((target.poison ?? 0) <= dead.poison!) {
+        target.poison = dead.poison; target.poisonDps = dead.poisonDps; target.jumped = true;
+    }
+    emit(run, { kind: "poisonjump", points: [[dead.x, dead.y], [target.x, target.y]] });
+}
+
 function hurtEnemy(run: Run, enemy: Enemy, damage: number): void {
     if (enemy.hp <= 0) return;
     enemy.hp = enemy.hp - damage;
@@ -237,6 +276,7 @@ function hurtEnemy(run: Run, enemy: Enemy, damage: number): void {
         if ((run.items.leech ?? 0) > 0) heal(run, Survivor.DefenseStats(run).leech);
         run.xp = run.xp + Survivor.ENEMY_BY_KEY[enemy.kind].xp;
         emit(run, { kind: "kill", x: enemy.x, y: enemy.y, enemy: enemy.kind });
+        if ((enemy.poison ?? 0) > 0 && enemy.jumped !== true) poisonJump(run, enemy);
     } else {
         emit(run, { kind: "hit", x: enemy.x, y: enemy.y });
     }
@@ -456,6 +496,7 @@ Survivor.Choose = (run, index) => {
         resetHealth(run);
         // eternal taken after the tower already rose: the recharge starts now
         if (choice.key === "eternal" && run.undyingReady === Infinity) run.undyingReady = Survivor.DefenseStats(run).eternal;
+        if (ability === "barrier") fillShield(run);
         emit(run, { kind: "path", weapon: ability, path: choice.key });
         openPrompt(run);
         return true;
@@ -466,7 +507,7 @@ Survivor.Choose = (run, index) => {
         const item = Survivor.ITEM_BY_KEY[choice.key];
         run.items[choice.key] = Math.min(item.maximum, (run.items[choice.key] ?? 0) + 1);
         refreshHealth(run);
-        if (choice.key === "barrier" || choice.key === "bulwark") run.shield = Survivor.DefenseStats(run).shield;
+        if (choice.key === "barrier") fillShield(run);
     }
     run.choices = undefined;
     if (run.pendingLevels > 0) {
@@ -480,24 +521,12 @@ Survivor.Choose = (run, index) => {
 
 function length(x: number, y: number): number { return Math.sqrt(x * x + y * y); }
 
-// Pushes a monster `pixels` away from the tower.
-function push(enemy: Enemy, pixels: number): void {
-    const away = Math.max(1, distance(enemy));
-    const x = enemy.x + enemy.x / away * pixels, y = enemy.y + enemy.y / away * pixels;
-    enemy.x = x;
-    enemy.y = y;
-}
-
 // Burns a monster for `dps` damage per second for `seconds` (fire element): refreshed, not stacked (the stronger burn
-// and the longer time win). Burn ticks beside venom.
+// and the longer time win). Burn ticks beside the poison.
 function burn(enemy: Enemy, dps: number, seconds: number): void {
     enemy.burnDps = (enemy.burn ?? 0) > 0 ? Math.max(enemy.burnDps ?? 0, dps) : dps;
     enemy.burn = Math.max(enemy.burn ?? 0, seconds);
 }
-
-// Chills a monster for `seconds` (frost element): CHILL_FACTOR of its speed; never on top of the nova slow (the
-// stronger slow wins), so frost on a fast attack cannot hold the line.
-function chill(enemy: Enemy, seconds: number): void { enemy.chill = Math.max(enemy.chill ?? 0, seconds); }
 
 // The storm element: `damage` jumps from `from` to the nearest other living monster within `jump` (a zap line when
 // `quiet` is not set; thorns arc every tick and draw at most every 0.25 s per monster).
@@ -525,7 +554,7 @@ function quake(run: Run, x: number, y: number, damage: number, pushes: boolean):
     for (const enemy of run.enemies) {
         if (enemy.hp > 0 && length(enemy.x - x, enemy.y - y) <= radius + enemy.radius) {
             hurtEnemy(run, enemy, damage);
-            if (pushes && enemy.hp > 0) push(enemy, Survivor.QUAKE_PUSH);
+            if (pushes && enemy.hp > 0) Motion.Apply("quake", enemy);
         }
     }
     emit(run, { kind: "blast", x: x, y: y, radius: radius, element: "earth" });
@@ -548,7 +577,7 @@ function applyHit(run: Run, enemy: Enemy, damage: number, source?: string, rate?
         if (kind === "thorns") burn(enemy, value * (rate ?? 0), Survivor.THORNS_BURN_SECONDS);
         else burn(enemy, value * damage / Survivor.BURN_SECONDS, Survivor.BURN_SECONDS);
     } else if (element === "frost" && enemy.hp > 0) {
-        chill(enemy, value);
+        Motion.Apply("chill", enemy, value);   // never on top of the nova slow: the stronger slow wins
     } else if (element === "storm" && kind !== "revenge") {   // revenge chains outside its shockwave (moveEnemies)
         arc(run, enemy, value * damage, kind === "thorns" ? Survivor.THORNS_ARC_JUMP : Survivor.ARC_JUMP, kind === "thorns");
     } else if (element === "shadow") {   // attacks drain on kills (a share of maximum health), the rest from the damage
@@ -659,9 +688,9 @@ function fire(run: Run, stepSeconds: number): void {
                         const reach = distance(enemy) - enemy.radius;
                         if (enemy.hp > 0 && reach <= stats.radius!) {
                             hitAny = true;
-                            if (key === "nova") enemy.slow = Survivor.NOVA_SLOW_SECONDS;
+                            if (key === "nova") Motion.Apply("nova", enemy);
                             if (key === "cleave" && enemy.hp > stats.damage) {   // survivors are pushed back
-                                push(enemy, Survivor.CLEAVE_KNOCKBACK);
+                                Motion.Apply("cleave", enemy);
                             }
                             applyHit(run, enemy, stats.damage, key);
                         }
@@ -697,6 +726,80 @@ function steer(run: Run, projectile: Projectile, stepSeconds: number): void {
     heading = heading + clamp(turn, -maximum, maximum);
     projectile.vx = Math.cos(heading) * speed;
     projectile.vy = Math.sin(heading) * speed;
+}
+
+// A shadow bolt killed `enemy` with a hit of `hit`: imps leaves an imp there; void counts the kill and opens a black hole
+// on every VOID_KILLS-th, one at a time (kills made while it is open wait, at most one hole's worth).
+function shadowKill(run: Run, enemy: Enemy, hit: number): void {
+    if (Survivor.PathLevel(run, "imps") > 0) {
+        if (run.imps === undefined) run.imps = [];
+        if (run.imps.length >= Survivor.IMP_MAXIMUM) takeAt(run.imps, 1);
+        run.nextImpID = (run.nextImpID ?? 0) + 1;
+        run.imps[run.imps.length] = { id: run.nextImpID, x: enemy.x, y: enemy.y, damage: hit * Survivor.IMP_SHARE,
+            radius: Survivor.IMP_RADIUS * area(run), life: Survivor.IMP_SECONDS };
+        emit(run, { kind: "imp", x: enemy.x, y: enemy.y });
+    } else if (Survivor.PathLevel(run, "void") > 0) {
+        run.voidKills = Math.min(Survivor.VOID_KILLS, (run.voidKills ?? 0) + 1);
+        for (const field of run.fields ?? []) if (field.key === "void") return;
+        if (run.voidKills < Survivor.VOID_KILLS) return;
+        run.voidKills = 0;
+        const field = Motion.Open(run, "void", enemy.x, enemy.y, area(run));
+        field.damage = hit * Survivor.VOID_SHARE;
+        field.core = Survivor.VOID_CORE * area(run);
+        field.tickIn = Survivor.VOID_TICK;
+    }
+}
+
+// Imps run to the nearest monster and blow up on touching it; with no monster left they fade after IMP_SECONDS. Their
+// blasts never make imps (only shadow bolt hits do).
+function moveImps(run: Run, stepSeconds: number): void {
+    if (run.imps === undefined || run.imps.length === 0) return;
+    const kept: Imp[] = [];
+    for (const imp of run.imps) {
+        let target: Enemy | undefined = undefined;
+        let best = Infinity;
+        for (const enemy of run.enemies) {
+            if (enemy.hp > 0) {
+                const gap = length(enemy.x - imp.x, enemy.y - imp.y);
+                if (gap < best) { target = enemy; best = gap; }
+            }
+        }
+        let alive = true;
+        if (target === undefined) {
+            imp.life = imp.life - stepSeconds;
+            alive = imp.life > 1e-9;
+        } else {
+            const touch = target.radius + Survivor.IMP_TOUCH;
+            const travel = Math.min(Survivor.IMP_SPEED * stepSeconds, Math.max(0, best - touch));
+            if (best > 0) {
+                imp.x = imp.x + (target.x - imp.x) / best * travel;
+                imp.y = imp.y + (target.y - imp.y) / best * travel;
+            }
+            if (best - travel <= touch + 1e-9) {
+                blast(run, imp.x, imp.y, imp.radius, imp.damage, "imp", "shadow");
+                alive = false;
+            }
+        }
+        if (alive) kept[kept.length] = imp;
+    }
+    run.imps = kept;
+}
+
+// The cores of open black holes hurt every monster inside every VOID_TICK (up to the hole's seconds / VOID_TICK times).
+function voidCores(run: Run, stepSeconds: number): void {
+    for (const field of run.fields ?? []) {
+        if (field.damage !== undefined) {
+            field.tickIn = field.tickIn! - stepSeconds;
+            if (field.tickIn <= 1e-9) {
+                field.tickIn = field.tickIn + Survivor.VOID_TICK;
+                for (const enemy of run.enemies) {
+                    if (enemy.hp > 0 && length(enemy.x - field.x, enemy.y - field.y) <= field.core! + enemy.radius) {
+                        applyHit(run, enemy, field.damage, "shadow");
+                    }
+                }
+            }
+        }
+    }
 }
 
 // Adds burning ground; at most `cap` of its kind stay alive (the oldest goes out first).
@@ -777,8 +880,9 @@ function moveProjectiles(run: Run, stepSeconds: number): void {
                 const dx = enemy.x - projectile.x, dy = enemy.y - projectile.y;
                 if (dx * dx + dy * dy <= reach * reach) {
                     projectile.hits[enemy.id] = true;
-                    if (projectile.slow !== undefined) enemy.slow = Math.max(enemy.slow, projectile.slow);
+                    if (projectile.slow !== undefined) Motion.Apply("icelance", enemy, projectile.slow);
                     applyHit(run, enemy, projectile.damage, projectile.weapon);
+                    if (projectile.weapon === "shadow" && enemy.hp <= 0) shadowKill(run, enemy, projectile.damage);
                     if (projectile.splash !== undefined) {
                         blast(run, projectile.x, projectile.y, projectile.splash, projectile.damage * 0.6, projectile.weapon,
                             projectile.weapon);
@@ -799,59 +903,76 @@ function moveProjectiles(run: Run, stepSeconds: number): void {
     run.projectiles = kept;
 }
 
-// Thorns, deflect and venom hit `enemy` for `damage`: venom poisons it, siphon heals a share of what was dealt.
-// `source`: whose element the hit carries (undefined: the venom tick).
-function strikeBack(run: Run, enemy: Enemy, damage: number, defense: DefenseStats, poisons: boolean, source?: string): void {
+// Thorns, deflect and the poison hit `enemy` for `damage`: a thorn hit poisons it on the venom path (refreshed, never
+// added), siphon heals a share of what was dealt. `source`: whose element the hit carries (undefined: the poison tick).
+function strikeBack(run: Run, enemy: Enemy, damage: number, defense: DefenseStats, source?: string): void {
     const dealt = applyHit(run, enemy, damage, source, source === "thorns" ? defense.thorns : undefined);
-    if (poisons && defense.venom > 0 && enemy.hp > 0) { enemy.poison = Survivor.VENOM_SECONDS; enemy.poisonDps = defense.venom; }
+    if (source === "thorns" && defense.venom > 0 && enemy.hp > 0) {
+        enemy.poison = Survivor.VENOM_SECONDS; enemy.poisonDps = defense.venom; enemy.jumped = undefined;
+    }
     if (defense.siphon > 0) heal(run, dealt * defense.siphon, defense);
+}
+
+// Retribution: each monster that hit the tower this step takes back its part of the `absorbed` damage, by the share of
+// its hit; a gold spark is drawn to it at most every RETRIBUTION_SPARK seconds.
+function reflectShield(run: Run, attackers: Enemy[], dealt: number[], absorbed: number, defense: DefenseStats): void {
+    let total = 0;
+    for (const amount of dealt) total = total + amount;
+    if (total <= 0) return;
+    const share = absorbed / total;
+    for (let i = 0; i < attackers.length; i++) {
+        const enemy = attackers[i];
+        if (enemy.hp > 0) {
+            if ((enemy.spark ?? 0) <= run.time) {
+                enemy.spark = run.time + Survivor.RETRIBUTION_SPARK;
+                emit(run, { kind: "shieldspark", points: [[0, 0], [enemy.x, enemy.y]] });
+            }
+            applyHit(run, enemy, dealt[i] * share * defense.shieldReflect);
+        }
+    }
 }
 
 function moveEnemies(run: Run, stepSeconds: number): boolean {
     const defense = Survivor.DefenseStats(run);
     let touching = false, incoming = 0;
     const kept: Enemy[] = [];
+    const attackers: Enemy[] = [], dealt: number[] = [];   // retribution: who hit the tower this step, and how hard
     for (const enemy of run.enemies) {
         if (enemy.hp > 0) {
             enemy.flash = Math.max(0, enemy.flash - stepSeconds);
-            enemy.slow = Math.max(0, enemy.slow - stepSeconds);
-            enemy.root = Math.max(0, (enemy.root ?? 0) - stepSeconds);
-            enemy.chill = Math.max(0, (enemy.chill ?? 0) - stepSeconds);
-            if ((enemy.poison ?? 0) > 0) {   // venom ticks
+            Motion.Tick(enemy, stepSeconds);
+            if ((enemy.poison ?? 0) > 0) {   // poison ticks
                 enemy.poison = Math.max(0, enemy.poison! - stepSeconds);
-                strikeBack(run, enemy, enemy.poisonDps! * stepSeconds, defense, false);
+                strikeBack(run, enemy, enemy.poisonDps! * stepSeconds, defense);
             }
-            if ((enemy.burn ?? 0) > 0 && enemy.hp > 0) {   // burn ticks beside venom
+            if ((enemy.burn ?? 0) > 0 && enemy.hp > 0) {   // burn ticks beside the poison
                 enemy.burn = Math.max(0, enemy.burn! - stepSeconds);
                 hurtEnemy(run, enemy, enemy.burnDps! * stepSeconds);
             }
         }
         if (enemy.hp > 0) {
+            Motion.Slide(enemy, stepSeconds);
+            Motion.Fields(run, enemy, stepSeconds);
             const gap = distance(enemy);
             const contact = Survivor.TOWER_RADIUS + enemy.radius;
             if (gap > contact) {
-                let factor = enemy.root! > 0 ? 0 : enemy.slow > 0 ? Survivor.NOVA_SLOW_FACTOR
-                    : enemy.chill! > 0 ? Survivor.CHILL_FACTOR : 1;
-                if (defense.frostSlow > 0 && gap - enemy.radius <= Survivor.TOWER_RADIUS + defense.frostRadius) {
-                    factor = factor > 0 ? Math.max(Survivor.SLOW_FLOOR, factor * (1 - defense.frostSlow)) : 0;   // a root stays a root
-                }
-                const step = Math.min(enemy.speed * stepSeconds * factor, gap - contact);
-                const x = enemy.x - enemy.x / gap * step, y = enemy.y - enemy.y / gap * step;
-                enemy.x = x;
-                enemy.y = y;
+                const inAura = defense.frostSlow > 0 && gap - enemy.radius <= Survivor.TOWER_RADIUS + defense.frostRadius;
+                const factor = Motion.SpeedFactor(enemy, inAura ? defense.frostSlow : 0);
+                const step = Motion.Walk(enemy, gap, contact, factor, stepSeconds);
                 // bramble: thorns reach monsters before they touch; a monster entering the ring is rooted once
                 if (defense.thorns > 0 && defense.bramble > 0 && gap - step - contact <= defense.bramble) {
-                    if (defense.root > 0 && !enemy.rooted) { enemy.root = defense.root; enemy.rooted = true; }
-                    strikeBack(run, enemy, defense.thorns * stepSeconds, defense, true, "thorns");
+                    if (defense.root > 0) Motion.Apply("bramble", enemy, Survivor.PathLevel(run, "bramble"));
+                    strikeBack(run, enemy, defense.thorns * stepSeconds, defense, "thorns");
                 }
             } else {
                 touching = true;
                 const damage = enemy.damage * defense.armor * stepSeconds;
                 const deflected = damage * defense.deflect;
                 incoming = incoming + damage - deflected;
-                if (deflected > 0) strikeBack(run, enemy, deflected * defense.reflect, defense, true, "deflect");
+                if (defense.shieldReflect > 0) { attackers[attackers.length] = enemy; dealt[dealt.length] = damage - deflected; }
+                if (deflected > 0) strikeBack(run, enemy, deflected * defense.reflect, defense, "deflect");
                 if (defense.thorns > 0 && enemy.hp > 0) {
-                    strikeBack(run, enemy, defense.thorns * stepSeconds, defense, true, "thorns");
+                    strikeBack(run, enemy, defense.thorns * stepSeconds, defense, "thorns");
                 }
             }
         }
@@ -861,23 +982,45 @@ function moveEnemies(run: Run, stepSeconds: number): boolean {
     if (run.invulnerable > 0) incoming = 0;
     if (incoming > 0 && run.hp < Survivor.LASTSTAND_HEALTH * run.maxHp) incoming = incoming * defense.laststandTaken;
     // the barrier takes the hit first, then the overgrowth shield, then health; the barrier refills after a pause
+    // (bulwark: the hit that breaks a full shield is blocked whole; retribution: a share of what it absorbs goes back)
     let broke = false;
     if (incoming > 0) {
         const absorbed = Math.min(run.shield, incoming);
+        let rest = incoming - absorbed;
         if (absorbed > 0 && absorbed === run.shield && defense.shield > 0) {
             emit(run, { kind: "shieldbreak" });
             broke = true;
+            if (run.shieldWhole && rest > 0) {
+                rest = 0;
+                emit(run, { kind: "shieldblock" });
+            }
+            run.shieldWhole = undefined;
         }
         run.shield = run.shield - absorbed;
-        const rest = incoming - absorbed;
         const green = Math.min(run.overgrowth, rest);
         run.overgrowth = run.overgrowth - green;
         run.hp = run.hp - (rest - green);
-        run.shieldPause = defense.shieldPause;
+        if (broke && defense.shieldBreakPause > defense.shieldPause) {
+            run.shieldPause = defense.shieldBreakPause;
+            run.shieldLong = true;
+        } else if (run.shieldLong) {
+            run.shieldPause = Math.max(run.shieldPause, defense.shieldPause);
+        } else {
+            run.shieldPause = defense.shieldPause;
+        }
         if (defense.revenge > 0) run.revengeCharge = Math.min(defense.revengeThreshold, run.revengeCharge + incoming);
+        if (absorbed > 0 && defense.shieldReflect > 0) reflectShield(run, attackers, dealt, absorbed, defense);
     } else {
         run.shieldPause = Math.max(0, run.shieldPause - stepSeconds);
-        if (run.shieldPause === 0) run.shield = Math.min(defense.shield, run.shield + defense.shieldRefill * stepSeconds);
+        if (run.shieldPause === 0) {
+            run.shieldLong = undefined;
+            const full = run.shield >= defense.shield;
+            run.shield = Math.min(defense.shield, run.shield + defense.shieldRefill * stepSeconds);
+            if (defense.bulwark && !full && run.shield >= defense.shield) {
+                run.shieldWhole = true;
+                emit(run, { kind: "shieldfull" });
+            }
+        }
     }
     // blasts after the monster loop: what they kill is counted once and leaves the list next step
     if (broke && defense.retribution > 0) {
@@ -927,7 +1070,10 @@ function step(run: Run, stepSeconds: number): void {
     fire(run, stepSeconds);
     moveProjectiles(run, stepSeconds);
     burnGround(run, stepSeconds);
+    voidCores(run, stepSeconds);
+    moveImps(run, stepSeconds);
     const wasHp = run.hp;
+    Motion.Age(run, stepSeconds);
     if (moveEnemies(run, stepSeconds) && Math.floor(wasHp / 5) !== Math.floor(run.hp / 5)) emit(run, { kind: "hurt" });
     if ((run.items.regen ?? 0) > 0) heal(run, 0.8 * run.items.regen! * stepSeconds);
     // undying: the fallen tower rises again (once per run, with eternal again after a recharge), takes no damage for a
@@ -940,11 +1086,13 @@ function step(run: Run, stepSeconds: number): void {
         if (defense.overgrowth > 0) run.overgrowth = defense.overgrowth;
         emit(run, { kind: "revive" });
         run.zones = [];   // the burning ground goes out
+        Motion.Clear(run);   // and every field closes
+        run.imps = [];
         if (defense.phoenix > 0) {
             const radius = Survivor.PHOENIX_RADIUS * area(run);
             blast(run, 0, 0, radius, defense.phoenix, "phoenix");
             for (const enemy of run.enemies) {
-                if (enemy.hp > 0 && distance(enemy) - enemy.radius <= radius) push(enemy, Survivor.PHOENIX_PUSH);
+                if (enemy.hp > 0 && distance(enemy) - enemy.radius <= radius) Motion.Apply("phoenix", enemy);
             }
         }
     }
@@ -979,6 +1127,8 @@ function step(run: Run, stepSeconds: number): void {
     if (run.hp <= 0) {
         run.hp = 0;
         run.finished = "lost";
+        Motion.Clear(run);
+        run.imps = [];
         emit(run, { kind: "lost" });
     }
 }
@@ -999,5 +1149,7 @@ Survivor.TakeEvents = (run) => {
     run.events = [];
     return events;
 };
+
+Survivor.Motion = Motion;
 
 export { Survivor };

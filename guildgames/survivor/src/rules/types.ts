@@ -18,7 +18,11 @@ export interface Enemy {
     burnDps?: number;
     root?: number;
     rooted?: boolean;
+    jumped?: boolean;   // its poison came from a dead monster: it never jumps again
+    spark?: number;     // seconds until the next retribution spark to it is drawn
     chill?: number;
+    vx?: number;            // slide velocity from knockback, px/s (rules/motion.ts)
+    vy?: number;
     zapAt?: number;
     groundAt?: number;
 }
@@ -54,6 +58,32 @@ export interface Zone {
     maxLife: number;
 }
 
+// An open field (rules/motion.ts): a preset of Survivor.FORCES placed at a point.
+export interface Field {
+    id: number;
+    key: string;      // its FORCES preset
+    kind: string;
+    x: number;
+    y: number;
+    radius: number;
+    life: number;     // seconds left
+    seconds: number;
+    hits: { [enemy: number]: boolean };   // ring: monsters already kicked
+    damage?: number;  // a field that hurts (the skill's, never read by Motion): damage per tick in `core` px
+    core?: number;
+    tickIn?: number;  // seconds to its next tick
+}
+
+// A shadow bolt imp: runs to the nearest monster and blows up on contact.
+export interface Imp {
+    id: number;
+    x: number;
+    y: number;
+    damage: number;
+    radius: number;   // blast
+    life: number;     // seconds left without a monster to run to
+}
+
 export interface SurvivorEvent {
     kind: string;
     weapon?: string;
@@ -65,6 +95,7 @@ export interface SurvivorEvent {
     radius?: number;
     enemy?: string;
     path?: string;
+    field?: string;   // "field" / "fieldend": the FORCES preset
 }
 
 export interface Choice {
@@ -93,6 +124,11 @@ export interface Run {
     enemies: Enemy[];
     projectiles: Projectile[];
     zones: Zone[];
+    fields?: Field[];
+    imps?: Imp[];
+    nextImpID?: number;
+    voidKills?: number;   // shadow bolt kills toward the next black hole
+    nextFieldID?: number;
     spawnTimer: number;
     nextID: number;
     backlog: number;
@@ -104,6 +140,8 @@ export interface Run {
     accumulator: number;
     shield: number;
     shieldPause: number;
+    shieldLong?: boolean;    // retribution: the wait after a break is running (a hit never shortens it)
+    shieldWhole?: boolean;   // bulwark: the shield is full and will block the hit that breaks it whole
     overgrowth: number;
     revengeCharge: number;
     revengeCooldown: number;
@@ -119,6 +157,24 @@ export interface Run {
     reachedPercent?: number;
     minutesReached?: number;
     bombed?: boolean;
+}
+
+// A preset of Survivor.FORCES: what an ability does to a monster's movement (rules/motion.ts applies it).
+//   impulse: moves the monster `pixels` away from the tower (towards it when negative)
+//   hold: no walking for `seconds` (a root), counted in the monster's `timer` field; `once`: once per monster and run
+//   slow: `factor` of its walking speed for `seconds`, counted in `timer`; the strongest running slow wins
+//   pull / push: a field of `radius` px for `seconds` that moves every monster inside `speed` px/s towards its centre
+//     (never past it) or away from it
+//   ring: a field whose edge runs out to `radius` px over `seconds` and kicks each monster it passes `pixels` away once
+export interface Force {
+    kind: string;
+    pixels?: number;
+    speed?: number;
+    radius?: number;
+    seconds?: number;
+    factor?: number;
+    timer?: string;
+    once?: boolean;
 }
 
 export interface EnemyKind {
@@ -184,6 +240,9 @@ export interface DefenseStats {
     shield: number;
     shieldPause: number;
     shieldRefill: number;
+    shieldBreakPause: number;
+    bulwark: boolean;
+    shieldReflect: number;
     leech: number;
     venom: number;
     bramble: number;
@@ -243,6 +302,16 @@ export interface SurvivorModule {
     BARRIER_PAUSE: number;
     BARRIER_REFILL: number;
     VENOM_SECONDS: number;
+    VENOM_THORNS: number;
+    VENOM_POISON: number;
+    VENOM_JUMP: number;
+    BRAMBLE_THORNS: number;
+    BULWARK_SHIELD: number;
+    BULWARK_PAUSE: number;
+    BULWARK_REFILL: number;
+    RETRIBUTION_REFLECT: number;
+    RETRIBUTION_PAUSE: number;
+    RETRIBUTION_SPARK: number;
     RETRIBUTION_RADIUS: number;
     REVENGE_THRESHOLD: number;
     REVENGE_RADIUS: number;
@@ -278,6 +347,18 @@ export interface SurvivorModule {
     FLAMESNAKE_SECONDS: number;
     FLAMESNAKE_TRAIL_SHARE: number;
     GROUND_TICK: number;
+    IMP_SPEED: number;
+    IMP_SHARE: number;
+    IMP_RADIUS: number;
+    IMP_TOUCH: number;
+    IMP_SECONDS: number;
+    IMP_MAXIMUM: number;
+    VOID_KILLS: number;
+    VOID_CORE: number;
+    VOID_SHARE: number;
+    VOID_TICK: number;
+    VOID_COOLDOWN: number;
+    VOID_PIERCE: number;
     PATHS: Path[];
     PATH_BY_KEY: { [key: string]: Path };
     NOVA_SLOW_SECONDS: number;
@@ -301,6 +382,15 @@ export interface SurvivorModule {
     QUAKE_RADIUS: number;
     QUAKE_PUSH: number;
     CHILL_FACTOR: number;
+    FORCES: { [key: string]: Force };
+    FORCE_RESPONSE_BASE: number;
+    FORCE_RESPONSE_MIN: number;
+    FORCE_RESPONSE_MAX: number;
+    FRICTION: number;
+    SLIDE_REST: number;
+    MAX_FORCE_SPEED: number;
+    MAXIMUM_FIELDS: number;
+    FORCE_KEYS: string[];
     SLOW_FLOOR: number;
     ARCANE_HOMING: number;
     ARCANE_REACH: number;
@@ -314,6 +404,19 @@ export interface SurvivorModule {
 
     PercentAt: (this: void, time: number | undefined) => number;
     MaxHealth: (this: void, run: Run) => number;
+    Motion: {
+        Apply: (this: void, key: string, enemy: Enemy, scale?: number) => void;
+        Open: (this: void, run: Run, key: string, x: number, y: number, scale?: number) => Field;
+        Age: (this: void, run: Run, stepSeconds: number) => void;
+        Reach: (this: void, field: Field) => number;
+        Fields: (this: void, run: Run, enemy: Enemy, stepSeconds: number) => void;
+        Clear: (this: void, run: Run) => void;
+        Tick: (this: void, enemy: Enemy, stepSeconds: number) => void;
+        SpeedFactor: (this: void, enemy: Enemy, aura: number) => number;
+        Walk: (this: void, enemy: Enemy, gap: number, contact: number, factor: number, stepSeconds: number) => number;
+        Slide: (this: void, enemy: Enemy, stepSeconds: number) => void;
+        Response: (this: void, enemy: Enemy) => number;
+    };
     DefenseStats: (this: void, run: Run) => DefenseStats;
     WeaponStats: (this: void, run: Run, key: string) => WeaponStats | undefined;
     ElementTargetType: (this: void, key: string) => string;

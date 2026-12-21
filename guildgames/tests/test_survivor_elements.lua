@@ -1,5 +1,5 @@
 -- Survivor life (maximum health, vitality growth, the vitality and undying paths heartwood/colossus and phoenix/eternal, undying,
--- overgrowth, the bramble root) and elemental afflictions (prompt levels, the two-step menu, the bank, every element
+-- overgrowth, the thorns - bramble root) and elemental afflictions (prompt levels, the two-step menu, the bank, every element
 -- on every target type), in standoffs (monsters placed by hand, no spawns) and seeded replays.
 local NOW = 1794873600   -- 2026-11-17 00:00 UTC
 
@@ -119,7 +119,9 @@ return {
         harness.equal(seen.revive, 1)
         harness.equal(burning.invulnerable or 0, 0, "phoenix rises without safe seconds")
         near(harness, 1e6 - burning.enemies[1].hp, 0.8 * Survivor.BASE_HP, 1e-6, "burst of 80% of 100 health")
-        near(harness, burning.enemies[1].x, TOUCHING + Survivor.PHOENIX_PUSH, 1e-6, "pushed back")
+        local pushed = burning.enemies[1]
+        for _ = 1, 60 do Survivor.Motion.Slide(pushed, Survivor.STEP) end   -- the knockback slides out
+        near(harness, pushed.x, TOUCHING + Survivor.PHOENIX_PUSH * Survivor.Motion.Response(pushed), 0.1, "pushed back")
         harness.equal(burning.kills, 1, "the small one died in the burst")
         harness.equal(burning.undyingReady, math.huge, "used: no eternal")
         -- eternal: two rises 180 s apart, each with half the health; without it one
@@ -151,9 +153,10 @@ return {
         harness.equal(late.undyingReady, 120)
     end,
 
-    ["survivor life: the bramble ring reaches 10 px a level and roots a monster entering it once"] = function(harness)
+    ["survivor life: thorns - bramble reaches 10 px a level and roots a monster entering it once"] = function(harness)
         local Survivor = harness.addon({ now = NOW }).Survivor
-        local run = standoff(Survivor, { thorns = 1, bramble = 2 }, { { x = 120, speed = 20 } })
+        local run = standoff(Survivor, { thorns = 2 }, { { x = 120, speed = 20 } })
+        run.paths = { thorns = "bramble" }
         harness.equal(Survivor.DefenseStats(run).bramble, 20); harness.equal(Survivor.DefenseStats(run).root, 0.6)
         local enemy = run.enemies[1]
         local stoppedAt, guard = nil, 0
@@ -207,7 +210,7 @@ return {
     ["survivor elements: targets are owned attacks, thorns, deflect and revenge without one; never a native pair"] = function(harness)
         local Survivor = harness.addon({ now = NOW }).Survivor
         local run = standoff(Survivor, { fireball = 1, icelance = 1, lightning = 1, bolt = 1, thorns = 1, deflect = 1, revenge = 1,
-            armor = 1, might = 1, barrier = 1, retribution = 1 }, {})
+            armor = 1, might = 1, barrier = 1 }, {})
         harness.equal(table.concat(Survivor.ElementTargets(run), ","), "bolt,lightning,fireball,icelance,thorns,deflect,revenge")
         harness.equal(table.concat(Survivor.ElementTargets(run, "fire"), ","), "bolt,lightning,icelance,thorns,deflect,revenge")
         harness.equal(table.concat(Survivor.ElementTargets(run, "frost"), ","), "bolt,lightning,fireball,thorns,deflect,revenge")
@@ -294,8 +297,10 @@ return {
         earth.cooldowns.cleave = 0
         Survivor.Advance(earth, STEP)
         near(harness, 1e6 - shaken.hp, damage + 0.25 * damage, 1e-6, "earth: the kill quakes around the corpse")
-        near(harness, math.sqrt(shaken.x ^ 2 + shaken.y ^ 2), math.sqrt(40 ^ 2 + 20 ^ 2) + Survivor.CLEAVE_KNOCKBACK + Survivor.QUAKE_PUSH,
-            1e-6, "attacks push in the quake (and the cleave's own knockback)")
+        for _ = 1, 60 do Survivor.Motion.Slide(shaken, Survivor.STEP) end   -- the knockback slides out
+        near(harness, math.sqrt(shaken.x ^ 2 + shaken.y ^ 2), math.sqrt(40 ^ 2 + 20 ^ 2)
+            + (Survivor.CLEAVE_KNOCKBACK + Survivor.QUAKE_PUSH) * Survivor.Motion.Response(shaken),
+            0.1, "attacks push in the quake (and the cleave's own knockback)")
         local arcane = standoff(Survivor, { cleave = 1, bolt = 1 }, {}, { cleave = "arcane" })
         near(harness, Survivor.WeaponStats(arcane, "cleave").radius, Survivor.WeaponStats(standoff(Survivor, { cleave = 1 }, {}), "cleave").radius * 1.1,
             1e-9, "arcane: 10% more reach")
@@ -353,16 +358,17 @@ return {
         harness.equal(revenge("earth", { { x = TOUCHING } }).enemies[1].x, TOUCHING, "revenge never pushes")
     end,
 
-    ["survivor elements: burn ticks beside venom; frost never stacks on the nova slow"] = function(harness)
+    ["survivor elements: burn ticks beside the poison; frost never stacks on the nova slow"] = function(harness)
         local Survivor = harness.addon({ now = NOW }).Survivor
-        local run = standoff(Survivor, { thorns = 1, venom = 1 }, { { x = TOUCHING } }, { thorns = "fire" })
+        local run = standoff(Survivor, { thorns = 1 }, { { x = TOUCHING } }, { thorns = "fire" })
+        run.paths = { thorns = "venom" }
         advance(Survivor, run, 1)
         local enemy = run.enemies[1]
         harness.truthy(enemy.burn > 0 and enemy.poison > 0, "both run")
         enemy.x = 200
         local before = enemy.hp
         advance(Survivor, run, 1)
-        near(harness, before - enemy.hp, 4 + 0.5 * 5, 0.3, "venom 4/s and burn 2.5/s tick together")
+        near(harness, before - enemy.hp, 3 + 0.5 * 2, 0.3, "poison 3/s and burn 1/s (half of thorns 2/s) tick together")
         -- the frost element alone: 70% speed; with the nova slow only the nova's 45%
         local function moved(chill, slow)
             local walker = standoff(Survivor, {}, { { x = 120, speed = 10 } })
@@ -378,7 +384,7 @@ return {
         local Survivor = harness.addon({ now = NOW }).Survivor
         -- every slow and the bramble root, frost on every ability that takes it; wolves that cannot die walk in
         -- (no cleave: its knockback with the nova and the frost aura held fast monsters before elements existed)
-        local items = { nova = 4, icelance = 5, knives = 5, smite = 5, starfall = 5, frostaura = 4, thorns = 5, bramble = 4,
+        local items = { nova = 4, icelance = 5, knives = 5, smite = 5, starfall = 5, frostaura = 4, thorns = 5,
             revenge = 5, deflect = 5, reach = 4, haste = 5 }
         local wolves = {}
         for index = 1, 6 do
@@ -387,6 +393,7 @@ return {
         end
         local run = standoff(Survivor, items, wolves, { nova = "frost", starfall = "frost", knives = "frost", smite = "frost",
             thorns = "frost", deflect = "frost", revenge = "frost" })
+        run.paths = { thorns = "bramble" }
         local touched = 0
         for _ = 1, math.floor(30 / Survivor.STEP) do
             run.hp, run.maxHp = 1e9, 1e9

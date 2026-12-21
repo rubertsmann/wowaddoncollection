@@ -102,3 +102,46 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: offline green; deployed (4 files written), `/reload` is enough (no TOC change)
 - Evidence: `luajit tests/run.lua` -> 815 passed, 0 failed; `python tools/pipeline/deploy.py guildgames` -> GuildGames-Dev: 124 files, 4 written, 0 removed
 - Next: the user's in-game run of verify.md G1-G8; T11 stays open for the other abilities' paths (only Fireball, Vitality and Undying have paths so far)
+
+## 2026-12-21 10:13 | BUILD | T13 Shadow bolt paths Imps / Void
+- Did: survivor/src/rules/data.ts (shadow paths, IMP_ and VOID_ constants), types.ts (Imp, run.imps, run.voidKills, field damage/core/tickIn), rules.ts (WeaponStats: Imps pierce 0, Void cooldown x1.25 and pierce -1; shadowKill, moveImps, voidCores; imps and holes end on undying and run end; the hole opens through Motion.Open(run, "void", ...)); view/relations.ts (path links and cues); web/play.ts (imp mote with trail and purple burst; black hole: dark core with purple rim, particles spiralling inward over the pull area, collapse ring; fill arc inside the tower toward the next hole); UI/SurvivorArena.lua (drawShadow: imp motes, black hole disk + rim + two inward spirals, 10 count pips inside the tower; imp blast purple; collapse ring); path texts in SurvivorArena.lua, deDE.lua, tools/survivor_skills_page.lua; tests in test_survivor_paths.lua, test_survivor_relations.lua, test_games_ui.lua; goldens and menu fixtures re-recorded; tools/survivor_skills_page_check.js stub style gained setProperty (the menu walk now reaches a path menu)
+- Result: offline green, parity green, page regenerated and checked; Play tab checked in the browser (black hole, spiral, tower count, imp mote)
+- Evidence: `luajit tests/run.lua` -> 849 passed, 0 failed; `npm test` -> "the web build stays within tolerance of the addon build", "the web build shows the same menus as the addon build (100 walks)"; `node tools/survivor_skills_page_check.js` -> survivor-skills.html OK: 35 abilities, 6 elements, 4 split paths; sidegrade over 20 s at level 3 (plain/imps/void): swarm 580/420/766, line 1092/286/702, pack 824/1418/516
+- Next: user QA in the browser and in game (verify.md D1-D7); then T8 Thorns (Venom / Bramble)
+
+## 2026-12-21 10:13 | DEVIATION | Void kill count capped
+- Did: kills while a hole is open still count, but the count stops at 10, so a second hole never queues behind the first; spec Decisions updated
+- Result: one hole at a time and never two in a row from banked kills
+- Evidence: test "void: the 10th kill opens one hole ..." (voidKills = 1 after a second kill in the same volley)
+- Next: as above
+
+## 2026-12-21 10:13 | NOTE | deployed
+- Did: `python tools/pipeline/deploy.py guildgames` (the watcher had stopped copying at 09:50 while fixtures were being re-recorded; this run found the copy current)
+- Result: prebuild ok: npm test (survivor); GuildGames-Dev: 125 files, 0 written, 0 removed; /reload is enough (no TOC change)
+- Evidence: deploy output above
+- Next: user QA (verify.md D1-D7)
+
+## 2026-12-21 10:23 | VERIFY | T13 Shadow bolt paths in game
+- Did: user ran the in-game checklist D1-D7 (Imps motes, Void pips, black hole pull and collapse, no overlap).
+- Result: user: "works as expected". verify.md D1-D7 ticked.
+- Evidence: user message in chat, 2026-12-21.
+- Next: T8 Thorns: Venom / Bramble (design confirmed 2026-12-20).
+
+## 2026-12-21 10:42 | BUILD | T8 Thorns paths Venom / Bramble, with the WoW cue; deployed
+- Did: survivor/src/rules/data.ts (venom and bramble upgrades removed, thorns `paths: ["venom", "bramble"]`, VENOM_THORNS 0.4, VENOM_POISON 3, VENOM_JUMP 40, BRAMBLE_THORNS 0.6); types.ts; rules.ts (DefenseStats by path level; only thorns contact poisons, refreshed never added; poisonJump on a poisoned kill, once, `jumped` flag; the bramble root through Motion.Apply("bramble", ...)); view/icons.ts, view/relations.ts (Thorn upgrade family is siphon only, PATH_LINKS venom: might, siphon; bramble: reach; Life family reordered so the map stays under 560 px); bots (both lists); web/play.ts (vine ring with thorns, vines on rooted monsters, green drop for the jump); UI/SurvivorArena.lua (PATH_TEXT, thorns ring coloured by path, vines pool on rooted monsters, poisonjump zap + green puff); deDE.lua; tools/survivor_skills_page.lua; tests in test_survivor_paths.lua (4 new), test_games_ui.lua (1 new), and the tests that used the removed upgrades
+- Result: offline green, parity green, page regenerated and checked; goldens and menu fixtures re-recorded (intended: two fewer upgrades in the level-up pool moves every run from its first level-up); Play tab checked in the browser: Bramble vine ring and vines on rooted monsters seen, Venom 42 poison jumps in 20 s
+- Evidence: `luajit tests/run.lua` -> 853 passed, 0 failed; `npm test` -> "the web build stays within tolerance of the addon build", "the web build shows the same menus as the addon build (100 walks)"; `node tools/survivor_skills_page_check.js` -> OK: 33 abilities, 6 elements, 5 split paths; sidegrade over 30 s at thorns 5, 36 walkers (plain/venom/bramble): 150 hp dealt 5400 each, taken 652/651/508; 400 hp dealt 14354/14354/13520, taken 1726/1726/2131; deploy -> GuildGames-Dev: 125 files, 0 written (the watcher had copied it), /reload is enough
+- Next: user QA in game (verify.md V1-V6); then T9 Barrier (Bulwark / Retribution); watch the map height (560 px) when barrier and revenge paths add links
+
+## 2026-12-21 10:45 | VERIFY | T8 Thorns paths in game
+- Did: user ran the in-game checklist V1-V6 (Venom ring, poison and leap; Bramble ring, vines; no overlap).
+- Result: user: "looks good". verify.md V1-V6 ticked.
+- Evidence: user message in chat, 2026-12-21.
+- Next: T9 Barrier: Bulwark / Retribution (design confirmed 2026-12-20).
+
+## 2026-12-21 11:07 | BUILD | T9 Barrier paths Bulwark / Retribution, with the WoW cue; deployed
+- Did: survivor/src/rules/data.ts (bulwark and retribution upgrades removed, barrier `paths: ["bulwark", "retribution"]`, BULWARK_SHIELD 10, BULWARK_PAUSE 1.5, BULWARK_REFILL 40, RETRIBUTION_REFLECT 0.25, RETRIBUTION_PAUSE 4.5, RETRIBUTION_SPARK 0.25); types.ts; rules.ts (fillShield on the path pick and the barrier pick; DefenseStats by path; whole-hit block once per fill, `shieldfull`/`shieldblock` events; reflect of the absorbed damage by share with throttled `shieldspark`; 4.5 s wait after a break, kept through continuous contact; the break blast is the whole shield); view/icons.ts, view/relations.ts (Barrier upgrades family gone; colossus boosts barrier; PATH_LINKS retribution: might, reach; "Shield" and "Strike back" merged into "Shield and strike back" so the WoW map stays under 560 px); bots (both lists); web/play.ts (gold sparks, blue pulse, white ring, gold blast); UI/SurvivorArena.lua (PATH_TEXT, HOLY colour, spark zap, full and block rings, gold blast); deDE.lua; tools/survivor_skills_page.lua; tests in test_survivor_paths.lua (4 new), test_games_ui.lua (1 new), and the tests that used the removed upgrades
+- Result: offline green, parity green, page regenerated and checked; goldens and menu fixtures re-recorded (intended: two fewer upgrades in the level-up pool move every run from its first level-up). Play tab: the scripted runs did not reach a path menu with Barrier owned in 19 seeds, so the web cues are NOT seen in the browser; no console errors.
+- Evidence: `luajit tests/run.lua` -> 857 passed, 0 failed; `npm test` -> "the web build stays within tolerance of the addon build", "the web build shows the same menus as the addon build (100 walks)"; `node tools/survivor_skills_page_check.js` -> OK: 31 abilities, 6 elements, 6 split paths; bouts at barrier 5 over 60 s, taken plain/bulwark/retribution (retribution sent back): steady 287/0/287 (244), paced 824/150/824 (319), heavy 2058/2128/2268 (2472), burst 1064/1000/1334 (791), swarm 1427/1452/1427 (469), lone 300/400/300 (375); bot runs over 40 seeds: no survival change (barrier rarely owned at the path menu); deploy -> GuildGames-Dev: 125 files, 0 written (the watcher had copied it), /reload is enough
+- Note: monster damage is continuous (per step), so the "whole hit" Bulwark blocks is one step of contact (about 1/30 s of damage), not a big hit.
+- Next: user QA in the browser and in game (verify.md B1-B6); then T10 Revenge (Wrath / Retaliate)

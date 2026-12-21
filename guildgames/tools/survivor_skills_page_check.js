@@ -14,7 +14,7 @@ function classes() {
     toggle: (c, on = !set.has(c)) => (on ? set.add(c) : set.delete(c), on) };
 }
 function element(id) {
-  return { id, hidden: false, innerHTML: '', textContent: '', clientWidth: 320, clientHeight: 180, width: 0, height: 0, dataset: {}, style: {},
+  return { id, hidden: false, innerHTML: '', textContent: '', clientWidth: 320, clientHeight: 180, width: 0, height: 0, dataset: {}, style: { setProperty() {} },
     classList: classes(), setAttribute() {}, removeAttribute() {}, toggleAttribute() {}, dispatchEvent() {}, addEventListener() {},
     querySelector: sel => (sel.startsWith('#') ? document.getElementById(sel.slice(1)) : element('stub')), querySelectorAll: () => [],
     insertAdjacentHTML() {}, closest: () => null, getBoundingClientRect: () => ({ left: 0, top: 0, width: 320, height: 180 }),

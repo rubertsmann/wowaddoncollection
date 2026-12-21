@@ -15,6 +15,12 @@ addon.ChangeLog = ChangeLog
 
 ---@type ChangeLogEntry[]
 ChangeLog.ENTRIES = {
+    { version = "1.21.0", date = "2026-12-21", lines = {
+        "Survivor: knockbacks slide monsters back; slow monsters are pushed less.",
+        "Survivor: Shadow bolt paths: Imps that blow up, or a Void that pulls monsters in.",
+        "Survivor: Thorns paths: Venom that poisons, or Bramble that roots.",
+        "Survivor: Barrier paths: Bulwark that refills fast, or Retribution that strikes back.",
+    } },
     { version = "1.20.0", date = "2026-12-21", lines = {
         "Survivor: a map button in every pick menu shows which of your abilities boost which.",
         "Survivor: links light up and carry moving dots; an ability flashes when it strikes.",

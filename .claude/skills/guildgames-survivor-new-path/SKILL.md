@@ -42,6 +42,7 @@ has not answered is a proposal, not a design. Then go on to the build steps for 
 |---|---|---|
 | Data | `survivor/src/rules/data.ts` | `paths: ["a", "b"]` on the item; new constants next to the item's own, upper case, one comment line saying what the path trades |
 | Rules | `survivor/src/rules/rules.ts` | the effect behind `Survivor.PathLevel(run, "a") > 0`, inside the function that already runs the ability (WeaponStats, fireRanged, DefenseStats, ...); events for the cue go through the existing event list |
+| Physics | `survivor/src/rules/data.ts` `FORCES` + `FORCE_KEYS` (applied only by `survivor/src/rules/motion.ts`; guide `docs/survivor-motion.md`) | anything that moves, roots or slows monsters names a preset: `Motion.Apply("key", enemy, scale)` per monster (impulse, hold, slow) or `Motion.Open(run, "key", x, y, scale)` for a field (pull, push, ring); pick an existing preset or add one row; never write `enemy.x`/`enemy.y` in rules.ts (`tests/test_survivor_motion.lua` fails); a new kind is a change to motion.ts with its own tests |
 | Types | `survivor/src/rules/types.ts` | only when a new field, event kind or flag is needed |
 | Text | `UI/SurvivorArena.lua` `PATH_TEXT` | `a = { name = Text["A"], description = Text["..."] },` on ONE line (the page generator parses it) |
 | German | `Locales/deDE.lua` | the name and the description |

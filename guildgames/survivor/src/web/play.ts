@@ -24,6 +24,9 @@ export interface PlayHooks {
 interface Effect { kind: string; x: number; y: number; radius: number; color: string; age: number; life: number;
     points?: number[][] }
 interface Spark { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number }
+// a shadow particle: streams round a black hole towards its core (`hole` set), or flies out of a burst
+interface Mote { x: number; y: number; vx: number; vy: number; age: number; life: number; hole?: { x: number; y: number };
+    angle: number; out: number }
 interface LogLine { time: number; group: string; text: string }
 interface MinuteRow { minute: number; level: number; kills: number; alive: number; hp: number; maxHp: number; owned: number }
 
@@ -36,6 +39,8 @@ const ARENA_WIDTH = 290, ARENA_HEIGHT = 200, HUD_TOP = 141;
 // a touch on a card held this long reads it instead of picking it
 const HOLD_MS = 350;
 const AREA = new Set(["nova", "cleave"]);
+const SHADOW = "#a64ed9";
+const VENOM = "#6fe24a", VINE = "#8a6a32", HOLY = "#ffd75e";
 
 const esc = (text: string | number): string => String(text).replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -105,6 +110,7 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
     // fire look only (never read by the rules): embers in arena units, the last places of each flamesnake head,
     // and the burning patches already lit once
     let sparks: Spark[] = [];
+    let motes: Mote[] = [];
     let tails = new WeakMap<object, number[][]>(), lit = new WeakSet<object>();
     let shownChoices: Choice[] | undefined | null = null, shownOwned = "", logDirty = true, shownRows = -1, ended = false;
     const logShown: Record<string, boolean> = {};
@@ -124,7 +130,7 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
         run = Survivor.NewRun("web", 0, seeded(runSeed(seed)));
         effects = []; lines = []; rows = []; killBatch = 0; killSecond = 0; bombs = 1; hurtFlash = 0; bombFlash = 0;
         skipNotice = 0; shownSkip = false;
-        sparks = []; tails = new WeakMap(); lit = new WeakSet();
+        sparks = []; motes = []; tails = new WeakMap(); lit = new WeakSet();
         shownChoices = null; shownOwned = ""; shownRows = -1; ended = false;
         note("pick", `Seed ${seed}, picks by ${bot === "" ? "you" : "bot " + bot}`);
         botPicks();
@@ -372,8 +378,25 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
                 killBatch++;
             } else if (kind === "zap") {
                 effects.push({ kind: "zap", x: 0, y: 0, radius: 0, color, age: 0, life: 0.18, points: event.points });
+            } else if (kind === "blast" && event.weapon === "imp") {   // an imp blows up: a purple burst
+                effects.push({ kind: "ring", x: event.x!, y: event.y!, radius: event.radius!, color: SHADOW, age: 0, life: 0.3 });
+                burst(event.x!, event.y!, 10, 50);
+            } else if (kind === "poisonjump") {   // the poison leaps on: a green drop arcs to the next monster
+                effects.push({ kind: "drop", x: 0, y: 0, radius: 0, color: VENOM, age: 0, life: 0.35, points: event.points });
+            } else if (kind === "shieldspark") {   // retribution: a thin gold spark back at the attacker
+                effects.push({ kind: "zap", x: 0, y: 0, radius: 0, color: HOLY, age: 0, life: 0.2, points: event.points });
+            } else if (kind === "shieldfull") {   // bulwark: a short blue pulse when the shield is full again
+                effects.push({ kind: "ring", x: 0, y: 0, radius: Survivor.TOWER_RADIUS + 9, color: "#8fc8ff", age: 0, life: 0.3 });
+            } else if (kind === "shieldblock") {   // bulwark: the breaking hit is blocked whole
+                effects.push({ kind: "ring", x: 0, y: 0, radius: Survivor.TOWER_RADIUS + 6, color: "#ffffff", age: 0, life: 0.35 });
+                note("tower", "Bulwark blocked a whole hit");
             } else if (kind === "blast") {
-                effects.push({ kind: "ring", x: event.x!, y: event.y!, radius: event.radius!, color, age: 0, life: 0.35 });
+                effects.push({ kind: "ring", x: event.x!, y: event.y!, radius: event.radius!,
+                    color: event.weapon === "retribution" ? HOLY : color, age: 0, life: 0.35 });
+            } else if (kind === "fieldend" && event.field === "void") {   // the hole collapses
+                effects.push({ kind: "collapse", x: event.x!, y: event.y!, radius: event.radius!, color: SHADOW, age: 0, life: 0.35 });
+                burst(event.x!, event.y!, 18, 70);
+                motes = motes.filter((m) => m.hole === undefined || m.hole.x !== event.x || m.hole.y !== event.y);
             } else if (AREA.has(kind)) {
                 effects.push({ kind: kind === "nova" ? "ring" : "sweep", x: 0, y: 0, radius: event.radius!,
                     color: ELEMENT[run.elements[kind] ?? ""]?.color ?? ITEM[kind].color, age: 0, life: 0.35 });
@@ -460,8 +483,17 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
             for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4 + Math.PI / 8; ctx.moveTo(x - Math.cos(a) * r * 1.6, y - Math.sin(a) * r * 1.6); ctx.lineTo(x + Math.cos(a) * r * 1.6, y + Math.sin(a) * r * 1.6); }
             ctx.stroke();
         }
-        const status = (enemy.burn ?? 0) > 0 ? "#ff8a3a" : (enemy.poison ?? 0) > 0 ? "#6fe24a" : enemy.rooted ? "#a5793f" : "";
+        const status = (enemy.burn ?? 0) > 0 ? "#ff8a3a" : (enemy.poison ?? 0) > 0 ? "#6fe24a" : "";
         if (status) { ctx.strokeStyle = status; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r + 2, 0, Math.PI * 2); ctx.stroke(); }
+        if ((enemy.root ?? 0) > 0) {   // rooted: vines curl up round the monster
+            ctx.strokeStyle = VINE; ctx.lineWidth = 1.5; ctx.beginPath();
+            for (let i = 0; i < 4; i++) {
+                const a = i * Math.PI / 2 + 0.4;
+                ctx.moveTo(x + Math.cos(a) * (r + 4), y + Math.sin(a) * (r + 4));
+                ctx.quadraticCurveTo(x + Math.cos(a + 0.6) * (r + 1), y + Math.sin(a + 0.6) * (r + 1), x + Math.cos(a + 1.1) * r * 0.4, y + Math.sin(a + 1.1) * r * 0.4);
+            }
+            ctx.stroke();
+        }
         if (enemy.hp < enemy.maxHp) {
             ctx.fillStyle = "#000a"; ctx.fillRect(x - r, y - r - 5, 2 * r, 3);
             ctx.fillStyle = "#ff5a4a"; ctx.fillRect(x - r, y - r - 5, 2 * r * Math.max(0, enemy.hp / enemy.maxHp), 3);
@@ -470,6 +502,12 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
     function ring(x: number, y: number, radius: number, color: string, width: number, dash?: number[]): void {
         ctx.beginPath(); ctx.setLineDash(dash ?? []); ctx.arc(x, y, Math.max(0, radius), 0, Math.PI * 2);
         ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(); ctx.setLineDash([]);
+    }
+    function burst(x: number, y: number, count: number, speed: number): void {
+        for (let i = 0; i < count && motes.length < 400; i++) {
+            const a = Math.random() * Math.PI * 2, v = speed * (0.4 + 0.6 * Math.random());
+            motes.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, life: 0.3 + Math.random() * 0.3, angle: 0, out: 0 });
+        }
     }
     function spark(x: number, y: number, vx: number, vy: number, life: number, size: number): void {
         if (sparks.length < 500) sparks.push({ x, y, vx, vy, age: 0, life, size });
@@ -534,6 +572,20 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
             ctx.fillStyle = "rgba(140,200,255,.10)"; ctx.fill();
         }
         if (defense.thorns > 0) ring(0, 0, tower + (4 + defense.bramble) * scale, defense.venom > 0 ? "#76e04f" : "#7fbf4a", 2, [2, 3]);
+        if (defense.root > 0) {   // bramble: a vine ring with thorns pointing out
+            const v = tower + (4 + defense.bramble) * scale;
+            ctx.strokeStyle = VINE; ctx.lineWidth = 2; ctx.beginPath();
+            for (let i = 0; i <= 72; i++) {
+                const a = i * Math.PI / 36, w = v + Math.sin(i * 1.7) * 1.5 * scale;
+                if (i === 0) ctx.moveTo(Math.cos(a) * w, Math.sin(a) * w); else ctx.lineTo(Math.cos(a) * w, Math.sin(a) * w);
+            }
+            for (let i = 0; i < 24; i++) {
+                const a = i * Math.PI / 12 + 0.1;
+                ctx.moveTo(Math.cos(a) * v, Math.sin(a) * v);
+                ctx.lineTo(Math.cos(a + 0.05) * (v + 4 * scale), Math.sin(a + 0.05) * (v + 4 * scale));
+            }
+            ctx.stroke();
+        }
         // burning ground (fireball paths): a napalm patch is scorched ground with flame tongues licking round its rim,
         // a flamesnake trail is a line of small flames that shrink as they burn out; both throw up embers
         const now = performance.now() / 1000;
@@ -582,6 +634,44 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
             }
             ctx.globalCompositeOperation = "source-over";
         }
+        // black holes (shadow bolt - void): a faint edge where the pull reaches, particles streaming inward in a spiral
+        // over the whole area, and a dark core with a purple rim
+        for (const field of run.fields ?? []) {
+            if (field.key !== "void") continue;
+            const x = field.x * scale, y = -field.y * scale, fade = Math.min(1, field.life / 0.3, (field.seconds - field.life) / 0.15);
+            ctx.globalAlpha = 0.35 * fade;
+            ring(x, y, field.radius * scale, SHADOW, 1, [2, 5]);
+            ctx.globalAlpha = 1;
+            for (let i = 0; i < Math.ceil(dt * 90) && motes.length < 400; i++) {
+                motes.push({ x: 0, y: 0, vx: 0, vy: 0, age: 0, life: 1.2, hole: { x: field.x, y: field.y },
+                    angle: Math.random() * Math.PI * 2, out: field.radius * (0.75 + 0.25 * Math.random()) });
+            }
+            const core = (field.core ?? 0) * scale * (0.85 + 0.15 * Math.sin(now * 9));
+            const glow = ctx.createRadialGradient(x, y, 0, x, y, core * 1.5);
+            glow.addColorStop(0, `rgba(0,0,0,${0.95 * fade})`);
+            glow.addColorStop(0.6, `rgba(20,0,30,${0.9 * fade})`);
+            glow.addColorStop(0.68, `rgba(166,78,217,${0.8 * fade})`);
+            glow.addColorStop(1, "rgba(120,40,180,0)");
+            ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x, y, core * 1.5, 0, Math.PI * 2); ctx.fill();
+        }
+        motes = motes.filter((m) => (m.age += dt) < m.life && (m.hole === undefined || m.out > 2));
+        ctx.globalCompositeOperation = "lighter";
+        for (const m of motes) {
+            let px: number, py: number;
+            if (m.hole !== undefined) {   // inward and round: faster the closer it gets
+                m.out = m.out - dt * (30 + 900 / (m.out + 10));
+                m.angle = m.angle + dt * (1.5 + 60 / (m.out + 10));
+                px = m.hole.x + Math.cos(m.angle) * m.out; py = m.hole.y + Math.sin(m.angle) * m.out;
+            } else {
+                m.x += m.vx * dt; m.y += m.vy * dt; m.vx *= 1 - dt * 4; m.vy *= 1 - dt * 4;
+                px = m.x; py = m.y;
+            }
+            const k = m.hole !== undefined ? Math.min(1, m.age * 4) : 1 - m.age / m.life;
+            ctx.fillStyle = `rgba(190,110,255,${0.8 * k})`;
+            const size = Math.max(2, 1.2 * scale);
+            ctx.fillRect(px * scale - size / 2, -py * scale - size / 2, size, size);
+        }
+        ctx.globalCompositeOperation = "source-over";
         for (const enemy of run.enemies) if (enemy.hp > 0) drawEnemy(enemy, scale);
         // tower
         ctx.beginPath(); ctx.arc(0, 0, tower, 0, Math.PI * 2);
@@ -592,6 +682,10 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
         if (run.shield > 0) ring(0, 0, tower + 6, "rgba(110,180,255,.8)", 2.5);
         if (run.overgrowth > 0) { ctx.beginPath(); ctx.arc(0, 0, tower + 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, run.overgrowth / run.maxHp * 4)); ctx.strokeStyle = "#59e673"; ctx.lineWidth = 2; ctx.stroke(); }
         if (run.invulnerable > 0) ring(0, 0, tower + 4, "#ffd34d", 2);
+        if (run.paths.shadow === "void" && (run.items.shadow ?? 0) > 0) {   // the count toward the next hole, inside the tower
+            ctx.beginPath(); ctx.arc(0, 0, tower * 0.78, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (run.voidKills ?? 0) / Survivor.VOID_KILLS);
+            ctx.strokeStyle = SHADOW; ctx.lineWidth = 3; ctx.stroke();
+        }
         // projectiles
         for (const shot of run.projectiles) {
             if (shot.snake) { drawSnake(shot, scale, now, dt); continue; }
@@ -606,6 +700,21 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
                 ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
             }
             if (element) ring(x, y, r + 1.5, ELEMENT[element]?.color ?? "#fff", 1);
+        }
+        // imps: a small purple mote running with a short fading trail
+        for (const imp of run.imps ?? []) {
+            const trail = tails.get(imp) ?? [];
+            trail.push([imp.x, imp.y]); if (trail.length > 8) trail.shift();
+            tails.set(imp, trail);
+            for (let i = 0; i < trail.length - 1; i++) {
+                ctx.globalAlpha = (i + 1) / trail.length * 0.6;
+                ctx.fillStyle = SHADOW;
+                ctx.beginPath(); ctx.arc(trail[i][0] * scale, -trail[i][1] * scale, Math.max(1.2, (1 + i * 0.25) * scale), 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            const r = Math.max(3, 3.5 * scale);
+            ctx.fillStyle = "#d9a6ff"; ctx.beginPath(); ctx.arc(imp.x * scale, -imp.y * scale, r, 0, Math.PI * 2); ctx.fill();
+            ring(imp.x * scale, -imp.y * scale, r + 1.5, SHADOW, 1.5);
         }
         // embers rise, slow down and fade from yellow to deep red
         sparks = sparks.filter((p) => (p.age += dt) < p.life);
@@ -624,6 +733,14 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
             const k = e.age / e.life;
             ctx.globalAlpha = Math.max(0, 1 - k);
             if (e.kind === "ring") ring(e.x * scale, -e.y * scale, e.radius * scale * Math.min(1, k * 1.8 + 0.2), e.color, 3);
+            else if (e.kind === "drop" && e.points) {
+                const [from, to] = e.points, t = Math.min(1, k * 1.25), lift = Math.sin(t * Math.PI) * 14;
+                const dx = from[0] + (to[0] - from[0]) * t, dy = from[1] + (to[1] - from[1]) * t + lift;
+                ctx.globalAlpha = 1; ctx.fillStyle = e.color; ctx.beginPath();
+                ctx.arc(dx * scale, -dy * scale, Math.max(2.5, 2.5 * scale), 0, Math.PI * 2); ctx.fill();
+                if (t >= 1) ring(to[0] * scale, -to[1] * scale, 8 * scale * (k - 0.8) * 5, e.color, 2);
+            }
+            else if (e.kind === "collapse") ring(e.x * scale, -e.y * scale, e.radius * scale * (1 - k), e.color, 2.5);
             else if (e.kind === "sweep") { ctx.beginPath(); ctx.arc(0, 0, e.radius * scale, k * Math.PI * 2 - 1, k * Math.PI * 2); ctx.strokeStyle = e.color; ctx.lineWidth = 5; ctx.stroke(); }
             else if (e.kind === "pop") { ctx.fillStyle = e.color; for (let i = 0; i < 6; i++) { const a = i * 1.05; ctx.fillRect(e.x * scale + Math.cos(a) * k * 10, -e.y * scale + Math.sin(a) * k * 10, 2, 2); } }
             else if (e.kind === "zap" && e.points) { ctx.beginPath(); e.points.forEach((p, i) => i ? ctx.lineTo(p[0] * scale, -p[1] * scale) : ctx.moveTo(p[0] * scale, -p[1] * scale)); ctx.strokeStyle = e.color; ctx.lineWidth = 2; ctx.stroke(); }

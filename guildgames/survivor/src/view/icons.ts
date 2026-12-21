@@ -28,8 +28,8 @@ export const GLYPH_SHAPES: { [name: string]: string } = {
 export const ITEM_GLYPHS: { [key: string]: string } = {
     bolt: "arrow", arcane: "fan", shadow: "heavy", arrows: "three", lightning: "chain", fireball: "burst", icelance: "snow",
     smite: "down", knives: "spiral", axe: "boomerang", starfall: "star", cleave: "arc", nova: "rings", might: "up",
-    haste: "clock", volley: "three", pierce: "pierce", reach: "rings", venom: "drop", bramble: "spikes", siphon: "swirl",
-    bulwark: "wall", retribution: "burst", overgrowth: "leaf", armor: "shield", vitality: "heart", regen: "plus",
+    haste: "clock", volley: "three", pierce: "pierce", reach: "rings", siphon: "swirl",
+    overgrowth: "leaf", armor: "shield", vitality: "heart", regen: "plus",
     thorns: "spikes", deflect: "cross", barrier: "shield", leech: "fang", revenge: "fist", laststand: "flag",
     frostaura: "snow", undying: "ankh", heal: "heart",
 };

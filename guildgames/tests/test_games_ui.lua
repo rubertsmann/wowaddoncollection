@@ -291,7 +291,7 @@ return {
             local Update = Arena.Update
             run.xp = run.xpNext
             local offer = Survivor.Offer
-            Survivor.Offer = function() return { { key = "nova", level = 1 }, { key = "venom", level = 1 }, { key = "bolt", level = 3 } } end
+            Survivor.Offer = function() return { { key = "nova", level = 1 }, { key = "siphon", level = 1 }, { key = "bolt", level = 3 } } end
             Update(0.05)
             Survivor.Offer = offer
             harness.truthy(#widgets.cards >= Survivor.MAXIMUM.active + Survivor.MAXIMUM.passive, "a card per owned skill fits")
@@ -318,11 +318,11 @@ return {
             widgets.cards[1].scripts.OnLeave(widgets.cards[1])
             harness.equal(widgets.textBox.text.text, "")
             widgets.cards[2].scripts.OnClick()
-            harness.equal(run.items.venom, 1)
+            harness.equal(run.items.siphon, 1)
             Update(0.05)
             local shown = 0
             for _, slot in ipairs(widgets.itemSlots.upgrade) do if slot.shown then shown = shown + 1 end end
-            harness.equal(shown, 2, "might and venom in the upgrade row")
+            harness.equal(shown, 2, "might and siphon in the upgrade row")
             harness.equal(widgets.timerText.shown, true, "the timer is back once the menu closed")
             harness.equal(widgets.textBox.shown, false)
             -- everything maxed: the heal card, no group corner
@@ -622,6 +622,103 @@ return {
                     Arena.Start()
                 end
             end
+        end)
+    end,
+
+    ["games ui: survivor shadow bolt paths: imps, the black hole and its count pips are drawn, then go"] = function(harness)
+        withSetup(harness, nil, function(addon, world)
+            local seed = 7
+            addon.Api.Random = function() seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 end
+            local GamesTab, Arena = addon.GamesTab, addon.SurvivorArena
+            GamesTab.Build(newWidget(world, "Frame"))
+            GamesTab.widgets.gameButtons.survivor.scripts.OnClick()
+            local widgets = Arena.widgets
+            widgets.stake.Write(0)
+            local function shown(pool)
+                local count = 0
+                for _, texture in ipairs(pool) do if texture.shown then count = count + 1 end end
+                return count
+            end
+            local run = assert(Arena.Start())
+            run.items, run.paths, run.choices = { shadow = 3 }, { shadow = "imps" }, nil
+            run.elementDue, run.pathDue = 0, 0
+            run.imps = { { id = 1, x = 40, y = 0, damage = 1, radius = 25, life = 3 } }
+            Arena.Update(0.01)
+            harness.truthy(shown(widgets.impPool) >= 2, "an imp is drawn")
+            harness.equal(shown(widgets.voidPips), 0, "no count pips without the void path")
+            run.paths.shadow, run.imps, run.voidKills = "void", {}, 3
+            local field = addon.Survivor.Motion.Open(run, "void", -60, 20, 1)
+            field.damage, field.core, field.tickIn = 1, 25, 0.5
+            Arena.Update(0.01)
+            harness.equal(shown(widgets.impPool), 0, "a gone imp is no longer drawn")
+            harness.equal(shown(widgets.holePool), 4, "the black hole is drawn")
+            harness.equal(shown(widgets.voidPips), addon.Survivor.VOID_KILLS, "the count pips show with the void path")
+            harness.equal(widgets.voidPips[3].alpha, 1, "filled pips are lit")
+            harness.truthy(widgets.voidPips[4].alpha < 1, "pips still to fill are dim")
+            run.fields = {}
+            Arena.Update(0.01)
+            harness.equal(shown(widgets.holePool), 0, "a closed hole is no longer drawn")
+        end)
+    end,
+
+    ["games ui: survivor thorns paths: vines on rooted monsters, the poison jump is drawn"] = function(harness)
+        withSetup(harness, nil, function(addon, world)
+            local seed = 9
+            addon.Api.Random = function() seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 end
+            local GamesTab, Arena = addon.GamesTab, addon.SurvivorArena
+            GamesTab.Build(newWidget(world, "Frame"))
+            GamesTab.widgets.gameButtons.survivor.scripts.OnClick()
+            local widgets = Arena.widgets
+            widgets.stake.Write(0)
+            local function shown(pool)
+                local count = 0
+                for _, texture in ipairs(pool) do if texture.shown then count = count + 1 end end
+                return count
+            end
+            local run = assert(Arena.Start())
+            run.items, run.paths, run.choices = { thorns = 2 }, { thorns = "bramble" }, nil
+            run.elementDue, run.pathDue = 0, 0
+            run.enemies = {}
+            Arena.Update(0.01)
+            harness.truthy(widgets.thornsAura.shown, "the thorns ring shows")
+            run.enemies = {
+                { id = 1, kind = "spider", x = 60, y = 0, hp = 50, maxHp = 50, radius = 8, speed = 0, damage = 0, flash = 0,
+                    slow = 0, root = 0.3, rooted = true },
+                { id = 2, kind = "spider", x = -60, y = 0, hp = 50, maxHp = 50, radius = 8, speed = 0, damage = 0, flash = 0, slow = 0 },
+            }
+            Arena.Update(0.01)
+            harness.equal(shown(widgets.vinePool), 1, "only the rooted monster wears vines")
+            run.enemies[1].root = 0
+            Arena.Update(0.01)
+            harness.equal(shown(widgets.vinePool), 0, "the vines go when the root ends")
+            run.paths.thorns = "venom"
+            run.events[#run.events + 1] = { kind = "poisonjump", points = { { 60, 0 }, { -60, 0 } } }
+            Arena.Update(0.01)
+            harness.truthy(widgets.thornsAura.shown, "the venom ring shows")
+        end)
+    end,
+
+    ["games ui: survivor barrier paths: the pulse, the whole-hit flash, sparks and the gold blast are drawn"] = function(harness)
+        withSetup(harness, nil, function(addon, world)
+            local seed = 9
+            addon.Api.Random = function() seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 end
+            local GamesTab, Arena = addon.GamesTab, addon.SurvivorArena
+            GamesTab.Build(newWidget(world, "Frame"))
+            GamesTab.widgets.gameButtons.survivor.scripts.OnClick()
+            Arena.widgets.stake.Write(0)
+            local run = assert(Arena.Start())
+            run.items, run.paths, run.choices = { barrier = 2 }, { barrier = "bulwark" }, nil
+            run.elementDue, run.pathDue = 0, 0
+            run.enemies = {}
+            run.events[#run.events + 1] = { kind = "shieldfull" }
+            run.events[#run.events + 1] = { kind = "shieldbreak" }
+            run.events[#run.events + 1] = { kind = "shieldblock" }
+            Arena.Update(0.01)
+            run.paths.barrier = "retribution"
+            run.events[#run.events + 1] = { kind = "shieldspark", points = { { 0, 0 }, { 40, 10 } } }
+            run.events[#run.events + 1] = { kind = "blast", x = 0, y = 0, radius = 55, weapon = "retribution" }
+            Arena.Update(0.01)
+            harness.equal(#run.events, 0, "every barrier event is taken and drawn without an error")
         end)
     end,
 

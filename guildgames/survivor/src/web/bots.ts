@@ -39,7 +39,7 @@ const ATTACKS = ["nova", "cleave", "lightning", "starfall", "smite", "knives", "
 const WEAPON_FIRST = [...ATTACKS, "might", "haste", "reach", "volley", "pierce", "armor", "regen", "barrier", "vitality",
     "leech", "deflect", "thorns"];
 const PASSIVE_FIRST = ["thorns", "barrier", "deflect", "armor", "regen", "revenge", "frostaura", "undying", "laststand",
-    "leech", "vitality", "venom", "bramble", "bulwark", "retribution", "siphon", "overgrowth", "might", "reach", "haste",
+    "leech", "vitality", "siphon", "overgrowth", "might", "reach", "haste",
     ...ATTACKS];
 
 export const BOT_ORDER = ["first", "last", "second", "weapon-first", "passive-first"];

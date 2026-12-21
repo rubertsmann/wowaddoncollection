@@ -27,8 +27,15 @@ for _, key in ipairs(ATTACKS) do WEAPON_FIRST[#WEAPON_FIRST + 1] = key end
 for _, key in ipairs({ "might", "haste", "reach", "volley", "pierce", "armor", "regen", "barrier", "vitality", "leech",
     "deflect", "thorns" }) do WEAPON_FIRST[#WEAPON_FIRST + 1] = key end
 local PASSIVE_FIRST = { "thorns", "barrier", "deflect", "armor", "regen", "revenge", "frostaura", "undying", "laststand",
-    "leech", "vitality", "venom", "bramble", "bulwark", "retribution", "siphon", "overgrowth", "might", "reach", "haste" }
+    "leech", "vitality", "siphon", "overgrowth", "might", "reach", "haste" }
 for _, key in ipairs(ATTACKS) do PASSIVE_FIRST[#PASSIVE_FIRST + 1] = key end
+
+-- the strongest crowd control first: what pulls, pushes, slows or hurts on touch (a path menu offers the path keys)
+local CROWD_CONTROL = { "shadow", "void", "cleave", "nova" }
+for _, key in ipairs(ATTACKS) do CROWD_CONTROL[#CROWD_CONTROL + 1] = key end
+for _, key in ipairs({ "frostaura", "thorns", "reach", "haste", "might", "barrier", "armor", "regen" }) do
+    CROWD_CONTROL[#CROWD_CONTROL + 1] = key
+end
 
 local Bots = {}
 Bots.LIMIT = LIMIT
@@ -40,6 +47,8 @@ Bots.PICKS = {
     second = function(run) return math.min(2, #run.choices) end,
     ["weapon-first"] = byPriority(WEAPON_FIRST),
     ["passive-first"] = byPriority(PASSIVE_FIRST),
+    -- not in ORDER (not a balance baseline): it bounds the run length when crowd control piles up
+    ["crowd-control"] = byPriority(CROWD_CONTROL),
 }
 
 -- One run from the first pick to its end (or LIMIT). Returns the run.

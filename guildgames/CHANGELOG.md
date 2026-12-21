@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.21.0 (2026-12-21, protocol 2.5, schema 4, LibGuildSync MINOR 12)
+- Survivor: shared monster physics. Every push, pull, root and slow goes through one motion module with named force
+  presets: knockbacks now slide (slow monsters are pushed less), fields pull or push for a while and end on undying
+  and at run end.
+- Survivor: Shadow bolt gets two paths: Imps (the bolt stops in the first monster, kills leave imps that run to the
+  next monster and blow up, at most 6) and Void (every 10th bolt kill opens a black hole that pulls monsters in).
+- Survivor: Thorns gets two paths: Venom (weaker thorns that poison; the poison jumps once on death) and Bramble
+  (weaker thorns that reach a ring around the tower and root a monster once). The venom and bramble upgrades are gone.
+- Survivor: Barrier gets two paths: Bulwark (smaller shield that refills fast and blocks the breaking hit whole) and
+  Retribution (reflects 25% of what it absorbs, explodes on break, refills later). The bulwark and retribution
+  upgrades are gone; the map's "Shield" and "Strike back" families are merged.
+
 ## 1.20.0 (2026-12-21, protocol 2.5, schema 4, LibGuildSync MINOR 12)
 - Survivor: a "Who affects what" map button in every pick menu opens the relation map over the arena: owned abilities
   lit with level and element, links between them in the source's colour with moving dots, a flash when an ability

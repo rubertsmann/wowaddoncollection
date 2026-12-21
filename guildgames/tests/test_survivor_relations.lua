@@ -72,6 +72,12 @@ return {
             "colossus: maximum health no longer raises damage")
         harness.truthy(damage({ fireball = 1, volley = 1 }, { fireball = "flamesnake" }).count > damage({ fireball = 1 }, { fireball = "flamesnake" }).count,
             "flamesnake: volley no longer adds a flame")
+        local function shadow(items, paths) return Survivor.WeaponStats(fake(Survivor, items, 1, paths), "shadow") end
+        harness.equal(shadow({ shadow = 3, pierce = 2 }, { shadow = "imps" }).pierce, 0, "imps: penetration still passes the bolt on")
+        harness.truthy(shadow({ shadow = 3, pierce = 1 }, { shadow = "void" }).pierce > shadow({ shadow = 3 }, { shadow = "void" }).pierce,
+            "void: penetration no longer acts")
+        harness.equal(Survivor.View.Relations.PingKey({ kind = "blast", weapon = "imp" }, { shadow = "imps" }), "imps")
+        harness.equal(Survivor.View.Relations.PingKey({ kind = "field", field = "void" }, { shadow = "void" }), "void")
     end,
 
     ["survivor relations: graph has one node per ability and path, apart and inside their family box"] = function(harness)
@@ -149,7 +155,7 @@ return {
         end
         local function apart(a, b) return a.right <= b.left or b.right <= a.left or a.bottom <= b.top or b.bottom <= a.top end
         local function circle(node) return { left = node.x - node.r, top = node.y - node.r, right = node.x + node.r, bottom = node.y + node.r } end
-        harness.truthy(layout.width <= 520 and layout.height <= 560, "the overlay fits a small screen")
+        harness.truthy(layout.width <= 520 and layout.height <= 560, "the overlay fits a small screen: " .. layout.width .. "x" .. layout.height)
         harness.truthy(apart(layout.title, layout.close), "title and close")
         local fixed = { layout.title, layout.close }
         for _, head in ipairs(layout.heads) do fixed[#fixed + 1] = head end

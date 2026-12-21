@@ -48,10 +48,10 @@ for (const kind of Survivor.ENEMIES) Survivor.ENEMY_BY_KEY[kind.key] = kind;
 const PROJECTILES = ["bolt", "arcane", "shadow", "arrows", "fireball", "icelance", "knives", "axe"];
 const RANGED = ["lightning", "smite", "starfall"];   // every ranged weapon: the projectiles plus these
 for (const key of PROJECTILES) RANGED[RANGED.length] = key;
-const AREAS = ["cleave", "nova", "fireball", "smite", "starfall", "thorns", "bramble", "frostaura", "revenge", "retribution"];
+const AREAS = ["cleave", "nova", "fireball", "smite", "starfall", "thorns", "frostaura", "revenge"];
 const ATTACKS = ["bolt", "cleave", "nova", "arcane", "shadow", "arrows", "lightning", "fireball", "icelance", "smite",
     "knives", "axe", "starfall"];
-const DAMAGING = ["thorns", "deflect", "revenge", "retribution"];
+const DAMAGING = ["thorns", "deflect", "revenge"];
 for (const key of ATTACKS) DAMAGING[DAMAGING.length] = key;
 const HASTENED = ["barrier", "revenge"];   // haste: attacks recharge, the barrier refills, revenge needs less damage
 for (const key of ATTACKS) HASTENED[HASTENED.length] = key;
@@ -62,7 +62,8 @@ Survivor.ITEMS = [
     { key: "cleave", kind: "active", maximum: 5, icon: "Interface\\Icons\\Ability_Warrior_Cleave", color: [0.8, 0.8, 0.9] },
     { key: "nova", kind: "active", maximum: 4, icon: "Interface\\Icons\\Spell_Frost_FrostNova", color: [0.4, 0.7, 1] },
     { key: "arcane", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_StarFall", color: [0.85, 0.45, 1] },
-    { key: "shadow", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Shadow_ShadowBolt", color: [0.6, 0.25, 0.85] },
+    { key: "shadow", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Shadow_ShadowBolt", color: [0.6, 0.25, 0.85],
+        paths: ["imps", "void"] },
     { key: "arrows", kind: "active", maximum: 5, icon: "Interface\\Icons\\Ability_UpgradeMoonGlaive", color: [0.85, 0.8, 0.55] },
     { key: "lightning", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_ChainLightning", color: [0.55, 0.8, 1] },
     { key: "fireball", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Fire_FlameBolt", color: [1, 0.4, 0.1],
@@ -82,25 +83,19 @@ Survivor.ITEMS = [
         requires: PROJECTILES },
     { key: "reach", kind: "upgrade", maximum: 4, icon: "Interface\\Icons\\Spell_Nature_WispSplode", color: [0.6, 0.6, 1],
         requires: AREAS },
-    { key: "venom", kind: "upgrade", maximum: 5, icon: "Interface\\Icons\\Ability_Creature_Poison_02", color: [0.45, 0.9, 0.3],
-        requires: ["thorns", "deflect"] },
-    { key: "bramble", kind: "upgrade", maximum: 4, icon: "Interface\\Icons\\Spell_Nature_StrangleVines", color: [0.4, 0.65, 0.25],
-        requires: ["thorns"] },
     { key: "siphon", kind: "upgrade", maximum: 5, icon: "Interface\\Icons\\Spell_Shadow_DeathPact", color: [0.75, 0.3, 0.55],
         requires: ["thorns", "deflect"] },
-    { key: "bulwark", kind: "upgrade", maximum: 4, icon: "Interface\\Icons\\Ability_Warrior_ShieldWall", color: [0.55, 0.75, 1],
-        requires: ["barrier"] },
-    { key: "retribution", kind: "upgrade", maximum: 4, icon: "Interface\\Icons\\Spell_Holy_AuraOfLight", color: [1, 0.9, 0.45],
-        requires: ["barrier"] },
     { key: "overgrowth", kind: "upgrade", maximum: 4, icon: "Interface\\Icons\\Spell_Nature_Tranquility", color: [0.35, 0.95, 0.45],
         requires: ["regen", "leech", "siphon", "undying"] },
     { key: "armor", kind: "passive", maximum: 5, icon: "Interface\\Icons\\INV_Shield_06", color: [0.7, 0.7, 0.7] },
     { key: "vitality", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Spell_Holy_Heal", color: [0.3, 1, 0.4],
         paths: ["heartwood", "colossus"] },
     { key: "regen", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_Rejuvenation", color: [0.3, 0.9, 0.6] },
-    { key: "thorns", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_Thorns", color: [0.5, 0.8, 0.3] },
+    { key: "thorns", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_Thorns", color: [0.5, 0.8, 0.3],
+        paths: ["venom", "bramble"] },
     { key: "deflect", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Ability_Parry", color: [0.9, 0.9, 0.6] },
-    { key: "barrier", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Spell_Holy_PowerWordShield", color: [0.4, 0.7, 1] },
+    { key: "barrier", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Spell_Holy_PowerWordShield", color: [0.4, 0.7, 1],
+        paths: ["bulwark", "retribution"] },
     { key: "leech", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Spell_Shadow_LifeDrain02", color: [0.8, 0.2, 0.3] },
     { key: "revenge", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Ability_Warrior_Revenge", color: [1, 0.45, 0.3] },
     { key: "laststand", kind: "passive", maximum: 3, icon: "Interface\\Icons\\Spell_Holy_AshesToAshes", color: [1, 0.7, 0.35] },
@@ -186,6 +181,20 @@ Survivor.RANGED = ranged;
 Survivor.BARRIER_PAUSE = 3      // seconds without damage, then refill per second
 Survivor.BARRIER_REFILL = 20
 Survivor.VENOM_SECONDS = 3
+// thorns paths: venom trades thorn damage for a poison that jumps on once when its monster dies; bramble trades thorn
+// damage for a ring beyond the tower that roots each monster once
+Survivor.VENOM_THORNS = 0.4               // share of thorn damage kept
+Survivor.VENOM_POISON = 3                 // poison damage per second per thorns level
+Survivor.VENOM_JUMP = 40                  // px from the dead monster to the next one
+Survivor.BRAMBLE_THORNS = 0.6             // share of thorn damage kept
+// barrier paths: bulwark trades shield size for a fast refill and one whole hit blocked per fill; retribution keeps the
+// shield but hits back and explodes on break, paid for with a longer wait after the break
+Survivor.BULWARK_SHIELD = 10              // shield per barrier level, instead of 15
+Survivor.BULWARK_PAUSE = 1.5              // seconds without damage before the refill, instead of BARRIER_PAUSE
+Survivor.BULWARK_REFILL = 40              // refill per second, instead of BARRIER_REFILL
+Survivor.RETRIBUTION_REFLECT = 0.25       // share of what the shield absorbs that goes back to the attackers
+Survivor.RETRIBUTION_PAUSE = 4.5          // seconds before the refill after a break, instead of BARRIER_PAUSE
+Survivor.RETRIBUTION_SPARK = 0.25         // seconds between two drawn sparks to one monster
 Survivor.RETRIBUTION_RADIUS = 55
 // revenge has no push: with cleave and the nova it held every monster off the tower and a run never ended
 Survivor.REVENGE_THRESHOLD = 30
@@ -202,8 +211,8 @@ Survivor.HEARTWOOD_HP = 0                 // per vitality level, instead of VITA
 Survivor.HEARTWOOD_GROWTH = 1.5            // per vitality level and tower level reached, instead of VITALITY_GROWTH
 Survivor.COLOSSUS_HEALTH = 0.5            // share of vitality's health kept
 Survivor.COLOSSUS_DAMAGE = 0.1            // damage share per 100 maximum health
-Survivor.BRAMBLE_STEP = 10                // px of bramble ring per level
-Survivor.BRAMBLE_ROOT = 0.3               // seconds of root per bramble level
+Survivor.BRAMBLE_STEP = 10                // px of bramble ring per thorns level
+Survivor.BRAMBLE_ROOT = 0.3               // seconds of root per thorns level
 Survivor.PHOENIX_RADIUS = 70
 Survivor.PHOENIX_PUSH = 40
 // undying paths: phoenix rises without the safe seconds but bursts and pushes; eternal rises weaker but recharges
@@ -226,6 +235,20 @@ Survivor.FLAMESNAKE_SEGMENT = 12          // px travelled per trail segment
 Survivor.FLAMESNAKE_SEGMENTS = 40         // trail segments alive at most: a new one puts out the oldest
 Survivor.FLAMESNAKE_SECONDS = 1           // a trail segment burns this long
 Survivor.FLAMESNAKE_TRAIL_SHARE = 0.2     // of the hit, every GROUND_TICK
+// shadow bolt paths: imps trade the bolt's pass-throughs for an imp from every kill that runs to the next monster and
+// blows up; void trades bolt rate and one pass-through for a black hole every few kills that gathers and hurts monsters
+Survivor.IMP_SPEED = 90                   // px per second
+Survivor.IMP_SHARE = 0.6                  // of the bolt's hit, to every monster in the blast
+Survivor.IMP_RADIUS = 25                  // px blast (reach widens it)
+Survivor.IMP_TOUCH = 4                    // px: the imp's own size, it blows up on touching a monster
+Survivor.IMP_SECONDS = 3                  // an imp without a monster to run to fades after this long
+Survivor.IMP_MAXIMUM = 6                  // alive at most: a new imp replaces the oldest
+Survivor.VOID_KILLS = 10                  // shadow bolt kills per black hole
+Survivor.VOID_CORE = 25                   // px core that hurts (reach widens it, and the pull with the FORCES "void" preset)
+Survivor.VOID_SHARE = 0.5                 // of the bolt's hit, every VOID_TICK to monsters in the core
+Survivor.VOID_TICK = 0.5
+Survivor.VOID_COOLDOWN = 1.25
+Survivor.VOID_PIERCE = 1                  // pass-throughs the bolt loses
 Survivor.GROUND_TICK = 0.5                // a monster takes burning ground damage at most this often
 
 Survivor.NOVA_SLOW_SECONDS = 2
@@ -284,6 +307,31 @@ Survivor.QUAKE_RADIUS = 25
 Survivor.QUAKE_PUSH = 6
 Survivor.CHILL_FACTOR = 0.7   // frost element: share of speed kept
 Survivor.SLOW_FLOOR = 0.4     // slows stack (nova or chill times the frost aura) but never below this share of speed
+
+// knockback slides instead of jumping: it slows down by FRICTION per second (about 95% of the way in 0.2 s) and moves
+// a monster speed / FORCE_RESPONSE_BASE times its pixels, between _MIN and _MAX (bear 0.58, spider and wolf 1). Never
+// above 1: wolves knocked further were held off the tower for good and filled the arena, so runs never ended.
+Survivor.FORCE_RESPONSE_BASE = 24
+Survivor.FORCE_RESPONSE_MIN = 0.5
+Survivor.FORCE_RESPONSE_MAX = 1
+Survivor.FRICTION = 15
+Survivor.SLIDE_REST = 1          // px/s: a slower slide stops
+Survivor.MAX_FORCE_SPEED = 600   // px/s
+Survivor.MAXIMUM_FIELDS = 8      // open fields at once; a new one closes the oldest
+// What abilities do to a monster's movement, applied only by rules/motion.ts (Motion.Apply(key, enemy, scale)). A new
+// ability that moves, roots or slows monsters adds a preset here instead of moving them itself.
+Survivor.FORCES = {
+    cleave: { kind: "impulse", pixels: Survivor.CLEAVE_KNOCKBACK },      // survivors of a swing
+    quake: { kind: "impulse", pixels: Survivor.QUAKE_PUSH },             // earth element on attacks
+    phoenix: { kind: "impulse", pixels: Survivor.PHOENIX_PUSH },         // the rising tower's burst
+    bramble: { kind: "hold", seconds: Survivor.BRAMBLE_ROOT, timer: "root", once: true },   // x thorns level (bramble path)
+    nova: { kind: "slow", seconds: Survivor.NOVA_SLOW_SECONDS, factor: Survivor.NOVA_SLOW_FACTOR, timer: "slow" },
+    icelance: { kind: "slow", seconds: 1, factor: Survivor.NOVA_SLOW_FACTOR, timer: "slow" },   // x the lance's slow
+    chill: { kind: "slow", seconds: 1, factor: Survivor.CHILL_FACTOR, timer: "chill" },        // x the frost seconds
+    void: { kind: "pull", speed: 60, radius: 90, seconds: 2 },          // shadow bolt's black hole
+    shockwave: { kind: "ring", pixels: 20, radius: 1, seconds: 0.3 },   // x the cleave radius
+};
+Survivor.FORCE_KEYS = ["cleave", "quake", "phoenix", "bramble", "nova", "icelance", "chill", "void", "shockwave"];
 Survivor.ARCANE_HOMING = 3
 Survivor.ARCANE_REACH = 1.1
 

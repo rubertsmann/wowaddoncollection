@@ -317,7 +317,7 @@ return {
         harness.equal(Survivor.MAXIMUM_WEAPONS, nil)
         local counts = { active = 0, upgrade = 0, passive = 0 }
         for _, item in ipairs(Survivor.ITEMS) do counts[item.kind] = counts[item.kind] + 1 end
-        harness.equal(counts.active, 13); harness.equal(counts.upgrade, 11); harness.equal(counts.passive, 11)
+        harness.equal(counts.active, 13); harness.equal(counts.upgrade, 7); harness.equal(counts.passive, 11)
         local run = boltRun(Survivor, "Me-R", 1, seeded(5))
         run.items = { bolt = 1, cleave = 1, nova = 1, arcane = 1, shadow = 1, armor = 1, vitality = 1, regen = 1, thorns = 1,
             deflect = 1, might = 1, haste = 1, volley = 1, pierce = 1, reach = 1 }
@@ -356,7 +356,7 @@ return {
             return seen
         end
         local start = offered(400)
-        for _, key in ipairs({ "venom", "bramble", "siphon", "bulwark", "retribution", "overgrowth" }) do
+        for _, key in ipairs({ "siphon", "overgrowth" }) do
             harness.equal(start[key], nil, key .. " is locked with only the fire bolt")
         end
         for _, key in ipairs({ "might", "haste", "volley", "pierce", "revenge", "laststand", "frostaura", "undying" }) do
@@ -365,7 +365,7 @@ return {
         harness.equal(start.reach, nil, "reach waits for an area ability")
         run.items.thorns, run.items.barrier = 1, 1
         local opened = offered(400)
-        for _, key in ipairs({ "venom", "bramble", "siphon", "bulwark", "retribution" }) do harness.truthy(opened[key], key .. " opens") end
+        for _, key in ipairs({ "siphon" }) do harness.truthy(opened[key], key .. " opens") end
         harness.equal(opened.overgrowth, nil, "overgrowth waits for regen, leech or siphon")
         run.items.siphon = 1
         harness.truthy(offered(400).overgrowth, "siphon opens overgrowth")

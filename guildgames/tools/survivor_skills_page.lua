@@ -68,11 +68,7 @@ local SUMMARY = {
     volley = function(l) return "+" .. l .. " projectile per volley" end,
     pierce = function(l) return "+" .. l .. " monster passed through" end,
     reach = function(l) return "areas x" .. round(Survivor.WeaponStats(fake({ cleave = 1, reach = l }), "cleave").radius / Survivor.WeaponStats(fake({ cleave = 1 }), "cleave").radius, 2) end,
-    venom = function(l) return round(defense({ venom = l }).venom) .. " poison damage per second for " .. Survivor.VENOM_SECONDS .. " s" end,
-    bramble = function(l) local d = defense({ bramble = l }) return "thorns reach " .. round(d.bramble) .. " px further, root " .. round(d.root) .. " s once" end,
-    siphon = function(l) return "heals " .. round(100 * defense({ siphon = l }).siphon) .. "% of thorn, deflect and venom damage" end,
-    bulwark = function(l) local d = defense({ barrier = 1, bulwark = l }) return "shield +" .. (5 * l) .. ", refills " .. round(d.shieldRefill) .. "/s after " .. round(d.shieldPause) .. " s" end,
-    retribution = function(l) return "blast of " .. round(60 + 30 * l) .. "% of the shield (" .. round(defense({ barrier = 5, retribution = l }).retribution) .. " with barrier 5)" end,
+    siphon = function(l) return "heals " .. round(100 * defense({ siphon = l }).siphon) .. "% of thorn, deflect and poison damage" end,
     overgrowth = function(l) return "overflow healing becomes a shield of up to " .. (10 * l) .. "% of max health (" .. round(defense({ overgrowth = l }).overgrowth) .. " at 100)" end,
 }
 
@@ -105,6 +101,23 @@ local PATH_SUMMARY = {
         return "flame " .. round(s.damage * Survivor.FLAMESNAKE_SHARE, 1) .. ", trail " ..
             round(s.damage * Survivor.FLAMESNAKE_TRAIL_SHARE, 1) .. " every " .. Survivor.GROUND_TICK .. " s, every " ..
             round(s.cooldown, 2) .. " s" end,
+    imps = function(l) local s = Survivor.WeaponStats(fake({ shadow = l }, 1, { shadow = "imps" }), "shadow")
+        return "bolt " .. round(s.damage, 1) .. " into the first monster, imp blast " .. round(s.damage * Survivor.IMP_SHARE, 1) ..
+            " in " .. Survivor.IMP_RADIUS .. " px, at most " .. Survivor.IMP_MAXIMUM .. " imps" end,
+    void = function(l) local s = Survivor.WeaponStats(fake({ shadow = l }, 1, { shadow = "void" }), "shadow")
+        return "hole every " .. Survivor.VOID_KILLS .. " kills: pull " .. Survivor.FORCES.void.radius .. " px, core " ..
+            round(s.damage * Survivor.VOID_SHARE, 1) .. " every " .. Survivor.VOID_TICK .. " s, bolt every " ..
+            round(s.cooldown, 2) .. " s, passes " .. s.pierce end,
+    venom = function(l) local d = defense({ thorns = l }, 1, { thorns = "venom" })
+        return "thorns " .. round(d.thorns, 1) .. "/s, poison " .. round(d.venom, 1) .. "/s for " .. Survivor.VENOM_SECONDS ..
+            " s, jumps once " .. Survivor.VENOM_JUMP .. " px" end,
+    bramble = function(l) local d = defense({ thorns = l }, 1, { thorns = "bramble" })
+        return "thorns " .. round(d.thorns, 1) .. "/s from " .. round(d.bramble) .. " px out, root " .. round(d.root, 1) .. " s once" end,
+    bulwark = function(l) local d = defense({ barrier = l }, 1, { barrier = "bulwark" })
+        return "shield " .. round(d.shield) .. ", refills " .. round(d.shieldRefill) .. "/s after " .. round(d.shieldPause, 1) .. " s, blocks one whole hit per fill" end,
+    retribution = function(l) local d = defense({ barrier = l }, 1, { barrier = "retribution" })
+        return "shield " .. round(d.shield) .. ", " .. round(100 * d.shieldReflect) .. "% back, break blast " .. round(d.retribution) ..
+            ", refill " .. round(d.shieldBreakPause, 1) .. " s after a break" end,
 }
 
 local items = {}

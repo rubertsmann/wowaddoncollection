@@ -47,6 +47,19 @@ local function play(Survivor, run, seconds, each)
     end
 end
 
+-- the damage a shadow bolt at level 3 (`path` or plain) deals in `seconds` to monsters of `hp` (nil: they never die) at
+-- `spots`, counting each monster's damage up to its health
+local function shadowDamage(Survivor, path, spots, hp, seconds)
+    local run = standoff(Survivor, { shadow = 3 })
+    run.paths.shadow = path; run.xpNext = 1e9
+    local placed = {}
+    for index, spot in ipairs(spots) do placed[index] = dummy(index, spot[1], spot[2], hp); run.enemies[index] = placed[index] end
+    play(Survivor, run, seconds)
+    local total = 0
+    for _, enemy in ipairs(placed) do total = total + math.min(enemy.maxHp, enemy.maxHp - enemy.hp) end
+    return total
+end
+
 -- the damage a fireball (`path` or plain) deals in `seconds` to monsters placed at `spots`
 local function fireballDamage(Survivor, path, spots, seconds)
     local run = standoff(Survivor, { fireball = 3 })
@@ -56,6 +69,54 @@ local function fireballDamage(Survivor, path, spots, seconds)
     local total = 0
     for _, enemy in ipairs(run.enemies) do total = total + enemy.maxHp - enemy.hp end
     return total
+end
+
+-- thorns at level 5 (`path` or plain) against a wave of walkers of `hp` closing in for 30 s: damage dealt (each
+-- monster's up to its health) and damage the tower took
+local function thornsWave(Survivor, path, hp)
+    local run = standoff(Survivor, { thorns = 5 })
+    run.paths.thorns = path; run.xpNext = 1e9
+    run.maxHp, run.hp = 1e6, 1e6
+    local placed = {}
+    for index = 1, 36 do
+        local angle, out = index * 2.4, 40 + 5 * index
+        local walker = dummy(index, out * math.cos(angle), out * 0.66 * math.sin(angle), hp)
+        walker.speed, walker.damage = 12, 3
+        placed[index] = walker; run.enemies[index] = walker
+    end
+    play(Survivor, run, 30)
+    local dealt = 0
+    for _, enemy in ipairs(placed) do dealt = dealt + math.min(enemy.maxHp, enemy.maxHp - enemy.hp) end
+    return dealt, 1e6 - run.hp
+end
+
+-- barrier 5 (`path` or plain) against monsters that come in bouts: `count` attackers of `dps` each touch the tower for
+-- `touch` seconds, then step back for `rest` seconds, for 60 s. Damage the tower took and damage dealt back.
+local function barrierBouts(Survivor, path, count, dps, touch, rest)
+    local run = standoff(Survivor, { barrier = 5 })
+    run.xpNext = 1e9
+    if path then
+        run.pathPrompt = { abilities = { "barrier" } }
+        run.choices = { { key = "barrier", level = 5, pick = "pathAbility" } }
+        assert(Survivor.Choose(run, 1)); assert(Survivor.Choose(run, path == "bulwark" and 1 or 2))
+    end
+    run.maxHp, run.hp = 1e6, 1e6
+    local attackers = {}
+    for index = 1, count do
+        attackers[index] = dummy(index, 0, 0); attackers[index].damage = dps; run.enemies[index] = attackers[index]
+    end
+    local clock = 0
+    play(Survivor, run, 60, function()
+        clock = clock + 0.05
+        local touching = clock % (touch + rest) < touch
+        for index, enemy in ipairs(attackers) do
+            local angle, out = index * 2.4, touching and Survivor.TOWER_RADIUS + 6 or 200
+            enemy.x, enemy.y = out * math.cos(angle), out * math.sin(angle)
+        end
+    end)
+    local dealt = 0
+    for _, enemy in ipairs(attackers) do dealt = dealt + enemy.maxHp - enemy.hp end
+    return 1e6 - run.hp, dealt
 end
 
 return {
@@ -277,5 +338,427 @@ return {
         harness.truthy(result.napalm.line < result.plain.line, "napalm's smaller explosion loses on a line")
         harness.truthy(result.flamesnake.line > 1.4 * result.plain.line, "the flame runs down a line")
         harness.truthy(result.flamesnake.pack < 1.1 * result.plain.pack, "no explosion: no gain on a pack")
+    end,
+
+    ["survivor paths: shadow imps: the bolt never passes on, every level; penetration does nothing"] = function(harness)
+        local Survivor = harness.addon({ now = NOW }).Survivor
+        for level = 1, Survivor.ITEM_BY_KEY.shadow.maximum do
+            local run = standoff(Survivor, { shadow = level, pierce = 2 })
+            local plain = Survivor.WeaponStats(run, "shadow")
+            run.paths.shadow = "imps"; run.xpNext = 1e9
+            local stats = Survivor.WeaponStats(run, "shadow")
+            harness.equal(stats.pierce, 0, "level " .. level)
+            harness.equal(stats.damage, plain.damage); harness.equal(stats.cooldown, plain.cooldown); harness.equal(stats.count, plain.count)
+        end
+    end,
+
+    ["survivor paths: shadow imps: a bolt kill leaves an imp that runs to the next monster and blows up; its kill makes none"] = function(harness)
+        local Survivor = harness.addon({ now = NOW }).Survivor
+        local run = standoff(Survivor, { shadow = 1 })
+        run.paths.shadow = "imps"; run.xpNext = 1e9
+        local hit = Survivor.WeaponStats(run, "shadow").damage
+        local target, neighbour = dummy(2, 100, 0), dummy(3, 110, 0, 5)
+        run.enemies = { dummy(1, 40, 0, 1), target, neighbour }
+        local imp, spawned, blasts = nil, 0, 0
+        play(Survivor, run, 2, function()
+            imp = imp or (run.imps and run.imps[1])
+            local seen = kinds(Survivor, run)
+            spawned = spawned + (seen.imp or 0)
+        end)
+        harness.truthy(imp, "the kill left an imp")
+        near(harness, imp.damage, hit * Survivor.IMP_SHARE, "60% of the hit")
+        near(harness, imp.radius, Survivor.IMP_RADIUS)
+        harness.equal(spawned, 1, "the imp's kill made no imp")
+        harness.truthy(neighbour.hp <= 0, "the blast killed the monster next to the one it ran to")
+        harness.truthy(target.maxHp - target.hp >= hit * Survivor.IMP_SHARE - 1e-9, "the blast hit the one it ran to")
+        harness.equal(#run.imps, 0, "the imp is gone after blowing up")
+        local wide = standoff(Survivor, { shadow = 1, reach = 2 })
+        wide.paths.shadow = "imps"; wide.xpNext = 1e9
+        wide.enemies = { dummy(1, 40, 0, 1), dummy(2, 140, 0) }
+        play(Survivor, wide, 0.6)
+        near(harness, wide.imps[1].radius, Survivor.IMP_RADIUS * 1.3, "reach widens the blast")
+    end,
+
+    ["survivor paths: shadow imps: at most 6 alive, they fade without monsters, end on undying"] = function(harness)
+        local Survivor = harness.addon({ now = NOW }).Survivor
+        local run = standoff(Survivor, { shadow = 1, volley = 7 })
+        run.paths.shadow = "imps"; run.xpNext = 1e9
+        for index = 1, 8 do
+            local angle = index * math.pi / 4
+            run.enemies[index] = dummy(index, 40 * math.cos(angle), 40 * math.sin(angle), 1)
+        end
+        local most, faded = 0, nil
+        play(Survivor, run, 4, function()
+            most = math.max(most, #(run.imps or {}))
+            if most > 0 and #run.imps == 0 and not faded then faded = run.time end
+        end)
+        harness.equal(most, Survivor.IMP_MAXIMUM, "capped")
+        harness.truthy(faded and faded <= Survivor.IMP_SECONDS + 1, "faded without a monster to run to")
+        local fallen = standoff(Survivor, { undying = 1, shadow = 1 })
+        fallen.paths.shadow = "imps"
+        fallen.imps = { { id = 1, x = 50, y = 50, damage = 5, radius = 25, life = 3 } }
+        fallen.hp = 0
+        Survivor.Advance(fallen, Survivor.STEP)
+        harness.equal(fallen.finished, nil, "rose again")
+        harness.equal(#fallen.imps, 0, "the imps went with it")
+    end,
+
+    ["survivor paths: shadow void: slower, one pass-through less, every level"] = function(harness)
+        local Survivor = harness.addon({ now = NOW }).Survivor
+        for level = 1, Survivor.ITEM_BY_KEY.shadow.maximum do
+            local run = standoff(Survivor, { shadow = level })
+            local plain = Survivor.WeaponStats(run, "shadow")
+            run.paths.shadow = "void"; run.xpNext = 1e9
+            local stats = Survivor.WeaponStats(run, "shadow")
+            near(harness, stats.cooldown, plain.cooldown * Survivor.VOID_COOLDOWN, "level " .. level)
+            harness.equal(stats.pierce, math.max(0, plain.pierce - Survivor.VOID_PIERCE), "level " .. level)
+            harness.equal(stats.damage, plain.damage)
+        end
+    end,
+
+    ["survivor paths: shadow void: the 10th bolt kill opens one hole there; kills while open wait"] = function(harness)
+        local Survivor = harness.addon({ now = NOW }).Survivor
+        local run = standoff(Survivor, { shadow = 1, volley = 1 })
+        run.paths.shadow = "void"; run.xpNext = 1e9
+        local hit = Survivor.WeaponStats(run, "shadow").damage
+        run.voidKills = Survivor.VOID_KILLS - 1
+        run.enemies = { dummy(1, 40, 0, 1), dummy(2, -40, 0, 1) }
+        local opened
+        play(Survivor, run, 1, function()
+            for _, event in ipairs(Survivor.TakeEvents(run)) do if event.kind == "field" then opened = opened or event end end
+        end)
+        harness.truthy(opened, "a hole opened")
+        harness.equal(opened.field, "void")
+        harness.truthy(math.abs(math.abs(opened.x) - 40) < 10 and math.abs(opened.y) < 1e-9, "where the monster died")
+        harness.equal(#run.fields, 1, "one hole at a time")
+        harness.equal(run.voidKills, 1, "the other kill counts toward the next")
+        near(harness, run.fields[1].damage, hit * Survivor.VOID_SHARE)
+        near(harness, run.fields[1].core, Survivor.VOID_CORE)
+        near(harness, run.fields[1].radius, Survivor.FORCES.void.radius)
+        local wide = standoff(Survivor, { shadow = 1, reach = 2 })
+        wide.paths.shadow = "void"; wide.xpNext = 1e9
+        wide.voidKills = Survivor.VOID_KILLS - 1
+        wide.enemies = { dummy(1, 40, 0, 1) }
+        play(Survivor, wide, 0.6)
+        near(harness, wide.fields[1].core, Survivor.VOID_CORE * 1.3, "reach widens the core")
+        near(harness, wide.fields[1].radius, Survivor.FORCES.void.radius * 1.3, "and the pull")
+    end,
+
+    ["survivor paths: shadow void: the core hits 4 times in 2 s; only bolt kills count; the hole ends on undying"] = function(harness)
+        local Survivor = harness.addon({ now = NOW }).Survivor
+        local run = standoff(Survivor, { shadow = 1 })
+        run.paths.shadow = "void"; run.xpNext = 1e9
+        run.cooldowns.shadow = 1e9   -- no bolts: only the hole hurts
+        run.voidKills = Survivor.VOID_KILLS - 1
+        local field = Survivor.Motion.Open(run, "void", 0, 60)
+        field.damage, field.core, field.tickIn = 3, Survivor.VOID_CORE, Survivor.VOID_TICK
+        local inside, outside, weak = dummy(1, 0, 60), dummy(2, 100, 60), dummy(3, 5, 60, 4)
+        run.enemies = { inside, outside, weak }
+        play(Survivor, run, 3)
+        near(harness, inside.maxHp - inside.hp, 12, "four ticks")
+        harness.equal(outside.hp, outside.maxHp, "outside the pull: untouched")
+        harness.truthy(weak.hp <= 0, "the core killed one")
+        harness.equal(run.voidKills, Survivor.VOID_KILLS - 1, "a core kill does not count")
+        harness.equal(#run.fields, 0, "closed after its seconds, no new hole")
+        local fallen = standoff(Survivor, { undying = 1, shadow = 1 })
+        fallen.paths.shadow = "void"
+        local hole = Survivor.Motion.Open(fallen, "void", 0, 60)
+        hole.damage, hole.core, hole.tickIn = 3, Survivor.VOID_CORE, Survivor.VOID_TICK
+        fallen.hp = 0
+        Survivor.Advance(fallen, Survivor.STEP)
+        harness.equal(fallen.finished, nil, "rose again")
+        harness.equal(#fallen.fields, 0, "the hole closed")
+    end,
+
+    ["survivor paths: shadow sidegrade: imps win on a tight pack, void on a spread swarm, both lose on a line"] = function(harness)
+        local Survivor = harness.addon({ now = NOW }).Survivor
+        local swarm, line, pack = {}, {}, {}
+        for index = 1, 40 do
+            local angle, out = index * 2.4, 50 + 2 * index
+            swarm[index] = { out * math.cos(angle), out * 0.66 * math.sin(angle) }
+        end
+        for index = 1, 6 do line[index] = { 25 * index, 0 } end
+        for index = 1, 30 do pack[index] = { 90 + 8 * (index % 5), 8 * math.floor(index / 5) - 20 } end
+        local result = {}
+        for _, path in ipairs({ "plain", "imps", "void" }) do
+            local taken = path ~= "plain" and path or nil
+            result[path] = { swarm = shadowDamage(Survivor, taken, swarm, 20, 20), line = shadowDamage(Survivor, taken, line, nil, 20),
+                pack = shadowDamage(Survivor, taken, pack, 60, 20) }
+        end
+        -- 20 s at shadow bolt level 3 (plain / imps / void): swarm 580 / 420 / 766, line 1092 / 286 / 702, pack 824 / 1418 / 516
+        harness.truthy(result.imps.pack > 1.4 * result.plain.pack, "imps chain through a tight pack")
+        harness.truthy(result.imps.line < result.plain.line, "imps lose the pass-throughs on a line")
+        harness.truthy(result.void.swarm > 1.15 * result.plain.swarm, "the hole gathers a spread swarm")
+        harness.truthy(result.void.line < result.plain.line, "void's slower bolt loses on a line")
+        harness.truthy(result.void.pack < result.plain.pack, "few kills in a tough pack: few holes")
+    end,
+
+    ["survivor paths: thorns venom: thorns 40%, a poison of 3 a level refreshed never added, every level"] = function(harness)
+        local Survivor = harness.addon({ now = NOW }).Survivor
+        for level = 1, Survivor.ITEM_BY_KEY.thorns.maximum do
+            local run = standoff(Survivor, { thorns = level, might = 1 })
+            local plain = Survivor.DefenseStats(run)
+            harness.equal(plain.venom, 0, "plain thorns never poison")
+            run.paths.thorns = "venom"
+            local stats = Survivor.DefenseStats(run)
+            near(harness, stats.thorns, plain.thorns * Survivor.VENOM_THORNS, "level " .. level .. ": 40% of the thorns")
+            near(harness, stats.venom, Survivor.VENOM_POISON * level * plain.thorns / (5 * level), "level " .. level .. ": poison x might")
+            harness.equal(stats.bramble, 0); harness.equal(stats.root, 0)
+        end
+        local run = standoff(Survivor, { thorns = 1 })
+        run.paths.thorns = "venom"; run.xpNext = 1e9
+        local enemy = dummy(1, Survivor.TOWER_RADIUS + 6, 0)
+        run.enemies = { enemy }
+        play(Survivor, run, 2)
+        harness.truthy(math.abs(enemy.poison - Survivor.VENOM_SECONDS) <= 0.05 + 1e-9, "refreshed while thorns keep hitting")
+        harness.equal(enemy.poisonDps, Survivor.VENOM_POISON)
+        harness.truthy(math.abs((1e6 - enemy.hp) - (2 * 2 + 3 * 2)) < 0.4, "thorns 2/s and poison 3/s for 2 s: " .. (1e6 - enemy.hp))
+        enemy.x = 200
+        local before = enemy.hp
+        play(Survivor, run, 4)
+        harness.truthy(math.abs((before - enemy.hp) - 3 * Survivor.VENOM_SECONDS) < 0.4, "the poison ticks 3 s, then stops")
+        harness.equal(enemy.poison, 0)
+    end,
+
+    ["survivor paths: thorns venom: a dying monster's poison jumps once to the nearest within 40 px, never again"] = function(harness)
+        local Survivor = harness.addon({ now = NOW }).Survivor
+        local run = standoff(Survivor, { thorns = 1 })
+        run.paths.thorns = "venom"; run.xpNext = 1e9
+        local dying, near1, near2, far = dummy(1, 100, 0, 0.5), dummy(2, 130, 0), dummy(3, 100, 28), dummy(4, 100, -80)
+        dying.poison, dying.poisonDps = 2, 3
+        near2.poison, near2.poisonDps = 5, 9   -- a longer poison already there: kept, never added to
+        run.enemies = { dying, near1, near2, far }
+        local jumps = 0
+        play(Survivor, run, 0.5, function() jumps = jumps + (kinds(Survivor, run).poisonjump or 0) end)
+        harness.truthy(dying.hp <= 0, "the poison killed it")
+        harness.equal(jumps, 1)
+        harness.equal(near2.poisonDps, 9, "the nearest (22 px to its rim) kept its longer poison")
+        harness.equal(near1.poison, nil, "only one monster takes the jump")
+        harness.equal(far.poison, nil, "80 px: too far")
+        -- a jumped poison never jumps again
+        local chain = standoff(Survivor, { thorns = 1 })
+        chain.paths.thorns = "venom"; chain.xpNext = 1e9
+        local first, second, third = dummy(1, 100, 0, 0.5), dummy(2, 125, 0, 0.5), dummy(3, 150, 0)
+        first.poison, first.poisonDps = 2, 3
+        chain.enemies = { first, second, third }
+        jumps = 0
+        play(Survivor, chain, 1, function() jumps = jumps + (kinds(Survivor, chain).poisonjump or 0) end)
+        harness.truthy(first.hp <= 0 and second.hp <= 0, "both died of the poison")
+        harness.equal(jumps, 1, "the jumped poison killed the second without jumping on")
+        harness.equal(third.poison, nil)
+    end,
+
+    ["survivor paths: thorns bramble: thorns 60%, a ring of 10 px and a root of 0.3 s a level, every level"] = function(harness)
+        local Survivor = harness.addon({ now = NOW }).Survivor
+        for level = 1, Survivor.ITEM_BY_KEY.thorns.maximum do
+            local run = standoff(Survivor, { thorns = level })
+            local plain = Survivor.DefenseStats(run)
+            harness.equal(plain.bramble, 0, "plain thorns need contact"); harness.equal(plain.root, 0)
+            run.paths.thorns = "bramble"
+            local stats = Survivor.DefenseStats(run)
+            near(harness, stats.thorns, plain.thorns * Survivor.BRAMBLE_THORNS, "level " .. level .. ": 60% of the thorns")
+            near(harness, stats.bramble, Survivor.BRAMBLE_STEP * level, "level " .. level .. ": the ring")
+            near(harness, stats.root, Survivor.BRAMBLE_ROOT * level, "level " .. level .. ": the root")
+            harness.equal(stats.venom, 0)
+        end
+        local run = standoff(Survivor, { thorns = 2 })
+        run.paths.thorns = "bramble"; run.xpNext = 1e9
+        local inside, outside = dummy(1, Survivor.TOWER_RADIUS + 6 + 15, 0), dummy(2, -(Survivor.TOWER_RADIUS + 6 + 30), 0)
+        run.enemies = { inside, outside }
+        play(Survivor, run, 1)
+        harness.truthy(math.abs((1e6 - inside.hp) - 6) < 0.4, "15 px out: thorns 6/s hit")
+        harness.equal(outside.hp, 1e6, "30 px out: beyond the 20 px ring")
+    end,
+
+    ["survivor paths: thorns sidegrade: venom deals about as much, bramble keeps more off the tower"] = function(harness)
+        local Survivor = harness.addon({ now = NOW }).Survivor
+        local result = {}
+        for _, path in ipairs({ "plain", "venom", "bramble" }) do
+            result[path] = {}
+            for _, hp in ipairs({ 150, 400 }) do
+                local dealt, taken = thornsWave(Survivor, path ~= "plain" and path or nil, hp)
+                result[path][hp] = { dealt = dealt, taken = taken }
+            end
+        end
+        -- 30 s at thorns 5, 36 walkers (plain / venom / bramble): 150 hp dealt 5400 each, taken 652 / 651 / 508;
+        -- 400 hp dealt 14354 / 14354 / 13520, taken 1726 / 1726 / 2131
+        for _, hp in ipairs({ 150, 400 }) do
+            local plain, venom = result.plain[hp], result.venom[hp]
+            harness.truthy(math.abs(venom.dealt / plain.dealt - 1) <= 0.15, hp .. " hp: venom deals within 15% of plain")
+            harness.truthy(math.abs(venom.taken / plain.taken - 1) <= 0.15, hp .. " hp: and lets as much through")
+            harness.truthy(math.abs(result.bramble[hp].dealt / plain.dealt - 1) <= 0.15, hp .. " hp: bramble deals within 15%")
+        end
+        harness.truthy(result.bramble[150].taken < 0.85 * result.plain[150].taken, "bramble kills weak walkers before they touch")
+        harness.truthy(result.bramble[400].taken > result.plain[400].taken, "but tough ones get through its weaker thorns")
+    end,
+
+    ["survivor paths: barrier bulwark: 10 a level, back after 1.5 s at 40/s, every level; the pick fills it"] = function(harness)
+        local Survivor = harness.addon({ now = NOW }).Survivor
+        for level = 1, Survivor.ITEM_BY_KEY.barrier.maximum do
+            local run = standoff(Survivor, { barrier = level })
+            local plain = Survivor.DefenseStats(run)
+            harness.equal(plain.shield, 15 * level); harness.equal(plain.bulwark, false); harness.equal(plain.shieldReflect, 0)
+            run.paths.barrier = "bulwark"
+            local stats = Survivor.DefenseStats(run)
+            harness.equal(stats.shield, Survivor.BULWARK_SHIELD * level, "level " .. level)
+            harness.equal(stats.shieldPause, Survivor.BULWARK_PAUSE); harness.equal(stats.shieldRefill, Survivor.BULWARK_REFILL)
+            harness.equal(stats.shieldBreakPause, Survivor.BULWARK_PAUSE); harness.equal(stats.retribution, 0)
+            harness.equal(stats.bulwark, true)
+        end
+        local run = standoff(Survivor, { barrier = 3 })
+        run.shield = 0
+        run.pathPrompt = { abilities = { "barrier" } }
+        run.choices = { { key = "barrier", level = 3, pick = "pathAbility" } }
+        assert(Survivor.Choose(run, 1)); assert(Survivor.Choose(run, 1))
+        harness.equal(run.paths.barrier, "bulwark")
+        harness.equal(run.shield, 30, "taking the path fills the shield")
+        harness.equal(run.shieldWhole, true, "and it is ready to block a whole hit")
+    end,
+
+    ["survivor paths: barrier bulwark: the hit that breaks a full shield is blocked whole, once per fill"] = function(harness)
+        local Survivor = harness.addon({ now = NOW }).Survivor
+        local run = standoff(Survivor, { barrier = 1 })
+        run.paths.barrier = "bulwark"; run.xpNext = 1e9
+        run.shield, run.shieldWhole = 10, true
+        local hitter = dummy(1, Survivor.TOWER_RADIUS + 6, 0)
+        hitter.damage = 600   -- 20 a step: twice the shield
+        run.enemies = { hitter }
+        local hp = run.hp
+        Survivor.Advance(run, Survivor.STEP)
+        local seen = kinds(Survivor, run)
+        harness.equal(seen.shieldbreak, 1); harness.equal(seen.shieldblock, 1)
+        harness.equal(run.hp, hp, "the 10 past the shield never reach the health")
+        harness.equal(run.shield, 0); harness.equal(run.shieldWhole, nil)
+        Survivor.Advance(run, Survivor.STEP)
+        near(harness, run.hp, hp - 20, "the next hit lands")
+        -- a part refill: the next break spills over
+        hitter.x = 200
+        play(Survivor, run, Survivor.BULWARK_PAUSE + 0.15)
+        harness.truthy(run.shield > 0 and run.shield < 10, "part refilled: " .. run.shield)
+        hp = run.hp
+        hitter.x = Survivor.TOWER_RADIUS + 6
+        Survivor.Advance(run, Survivor.STEP)
+        seen = kinds(Survivor, run)
+        harness.equal(seen.shieldblock, nil, "a part refilled shield blocks no whole hit")
+        harness.truthy(run.hp < hp, "the rest spills over")
+        -- full again: a blue pulse, and the next break is blocked whole again
+        hitter.x = 200
+        local full = 0
+        play(Survivor, run, 3, function() full = full + (kinds(Survivor, run).shieldfull or 0) end)
+        harness.equal(full, 1, "one pulse when full"); harness.equal(run.shieldWhole, true); harness.equal(run.shield, 10)
+        hp = run.hp
+        hitter.x = Survivor.TOWER_RADIUS + 6
+        Survivor.Advance(run, Survivor.STEP)
+        harness.equal(kinds(Survivor, run).shieldblock, 1); harness.equal(run.hp, hp)
+        -- the plain barrier never blocks whole and never pulses
+        local plain = standoff(Survivor, { barrier = 1 })
+        plain.xpNext = 1e9
+        local other = dummy(1, Survivor.TOWER_RADIUS + 6, 0)
+        other.damage = 900
+        plain.enemies = { other }
+        hp = plain.hp
+        Survivor.Advance(plain, Survivor.STEP)
+        harness.equal(kinds(Survivor, plain).shieldblock, nil)
+        near(harness, plain.hp, hp - 15, "30 a step: 15 past the shield")
+        other.x = 200
+        full = 0
+        play(Survivor, plain, 5, function() full = full + (kinds(Survivor, plain).shieldfull or 0) end)
+        harness.equal(full, 0); harness.equal(plain.shieldWhole, nil)
+    end,
+
+    ["survivor paths: barrier retribution: 25% of the absorbed damage back, a blast of the shield, 4.5 s wait, every level"] = function(harness)
+        local Survivor = harness.addon({ now = NOW }).Survivor
+        for level = 1, Survivor.ITEM_BY_KEY.barrier.maximum do
+            local run = standoff(Survivor, { barrier = level })
+            run.paths.barrier = "retribution"
+            local stats = Survivor.DefenseStats(run)
+            harness.equal(stats.shield, 15 * level, "level " .. level .. ": the plain shield")
+            harness.equal(stats.retribution, 15 * level, "level " .. level .. ": the blast is the whole shield")
+            harness.equal(stats.shieldReflect, Survivor.RETRIBUTION_REFLECT)
+            harness.equal(stats.shieldPause, Survivor.BARRIER_PAUSE); harness.equal(stats.shieldBreakPause, Survivor.RETRIBUTION_PAUSE)
+            harness.equal(stats.bulwark, false)
+        end
+        -- two attackers (6/s and 3/s) against a shield that holds: 9 absorbed a second, 2.25 sent back by share
+        local run = standoff(Survivor, { barrier = 5 })
+        run.paths.barrier = "retribution"; run.xpNext = 1e9
+        local strong, weak = dummy(1, Survivor.TOWER_RADIUS + 6, 0), dummy(2, -(Survivor.TOWER_RADIUS + 6), 0)
+        strong.damage, weak.damage = 6, 3
+        run.enemies = { strong, weak }
+        local sparks = 0
+        play(Survivor, run, 1, function() sparks = sparks + (kinds(Survivor, run).shieldspark or 0) end)
+        harness.truthy(math.abs((1e6 - strong.hp) - 1.5) < 0.05, "the strong one takes 25% of its 6: " .. (1e6 - strong.hp))
+        harness.truthy(math.abs((1e6 - weak.hp) - 0.75) < 0.05, "the weak one 25% of its 3: " .. (1e6 - weak.hp))
+        harness.truthy(sparks >= 8 and sparks <= 10, "a spark per monster every 0.25 s at most: " .. sparks)
+        -- deflected damage never reaches the shield, so it is never sent back twice
+        local deflecting = standoff(Survivor, { barrier = 5, deflect = 5 })
+        deflecting.paths.barrier = "retribution"; deflecting.xpNext = 1e9
+        local hitter = dummy(1, Survivor.TOWER_RADIUS + 6, 0)
+        hitter.damage = 10
+        deflecting.enemies = { hitter }
+        play(Survivor, deflecting, 1)
+        local deflect = Survivor.DefenseStats(deflecting)
+        local expected = 10 * deflect.deflect * deflect.reflect + 10 * (1 - deflect.deflect) * 0.25
+        harness.truthy(math.abs((1e6 - hitter.hp) - expected) < 1e-6, "deflect plus 25% of the rest: " .. (1e6 - hitter.hp))
+        -- the break: a blast of the shield in 55 px, then 4.5 s before the refill even if the hits go on
+        local breaking = standoff(Survivor, { barrier = 2 })
+        breaking.paths.barrier = "retribution"; breaking.xpNext = 1e9
+        breaking.maxHp, breaking.hp = 1e6, 1e6
+        local biter, close, far = dummy(1, Survivor.TOWER_RADIUS + 6, 0), dummy(2, 0, 50), dummy(3, 0, -120)
+        biter.damage = 60
+        breaking.enemies = { biter, close, far }
+        local blasts = 0
+        play(Survivor, breaking, 1, function()
+            for _, event in ipairs(Survivor.TakeEvents(breaking)) do
+                if event.kind == "blast" and event.weapon == "retribution" then blasts = blasts + 1 end
+            end
+        end)
+        harness.equal(blasts, 1)
+        near(harness, 1e6 - close.hp, 30, "50 px away: the whole shield of 30")
+        harness.equal(far.hp, 1e6, "120 px: out of reach")
+        play(Survivor, breaking, 2)
+        biter.x = 200
+        play(Survivor, breaking, 4.4)
+        harness.equal(breaking.shield, 0, "4.4 s after the last hit: still waiting")
+        play(Survivor, breaking, 0.3)
+        harness.truthy(breaking.shield > 0, "refilling after 4.5 s")
+        play(Survivor, breaking, 4)
+        harness.equal(breaking.shield, 30)
+        -- a hit with no break keeps the plain 3 s wait
+        breaking.shield = 20
+        biter.x = Survivor.TOWER_RADIUS + 6; biter.damage = 3
+        Survivor.Advance(breaking, Survivor.STEP)
+        biter.x = 200
+        play(Survivor, breaking, 3.1)
+        harness.truthy(breaking.shield > 20, "no break: 3 s")
+    end,
+
+    ["survivor paths: barrier sidegrade: bulwark wins on steady small bouts, loses on a lone burst; retribution hits back"] = function(harness)
+        local Survivor = harness.addon({ now = NOW }).Survivor
+        -- bouts: attackers, damage per second each, seconds touching, seconds away (60 s at barrier 5)
+        local BOUTS = { steady = { 3, 10, 0.5, 2 }, paced = { 2, 30, 1, 3 }, heavy = { 4, 40, 2, 6 }, burst = { 1, 150, 1, 5 },
+            swarm = { 6, 10, 1, 1 }, lone = { 1, 150, 1, 15 } }
+        local taken, dealt = {}, {}
+        for _, path in ipairs({ "plain", "bulwark", "retribution" }) do
+            taken[path], dealt[path] = {}, {}
+            for name, bout in pairs(BOUTS) do
+                taken[path][name], dealt[path][name] = barrierBouts(Survivor, path ~= "plain" and path or nil, bout[1], bout[2], bout[3], bout[4])
+            end
+        end
+        -- taken (plain / bulwark / retribution): steady 287 / 0 / 287, paced 824 / 150 / 824, heavy 2058 / 2128 / 2268,
+        -- burst 1064 / 1000 / 1334, swarm 1427 / 1452 / 1427, lone 300 / 400 / 300; retribution sends back 244 to 2472
+        harness.truthy(taken.bulwark.steady < 0.5 * taken.plain.steady, "bulwark: steady small bouts never get through")
+        harness.truthy(taken.bulwark.paced < 0.5 * taken.plain.paced, "bulwark: paced bouts")
+        harness.truthy(taken.bulwark.lone > taken.plain.lone, "bulwark: a lone burst gets more through the smaller shield")
+        for _, name in ipairs({ "heavy", "burst", "swarm" }) do
+            harness.truthy(math.abs(taken.bulwark[name] / taken.plain[name] - 1) <= 0.15, "bulwark within 15% on " .. name)
+        end
+        local plainAll, retributionAll = 0, 0
+        for name in pairs(BOUTS) do
+            plainAll, retributionAll = plainAll + taken.plain[name], retributionAll + taken.retribution[name]
+            harness.truthy(taken.retribution[name] >= taken.plain[name], "retribution never takes less (" .. name .. ")")
+            harness.truthy(dealt.retribution[name] > 0, "retribution hits back (" .. name .. ")")
+            harness.equal(dealt.plain[name], 0); harness.equal(dealt.bulwark[name], 0)
+        end
+        harness.truthy(plainAll / retributionAll >= 0.85, "retribution survives at least 0.85x of plain: " .. plainAll / retributionAll)
     end,
 }

@@ -48,6 +48,11 @@ local SKIP_COLOR, SKIP_SECONDS, SKIP_TO = { 1, 0.35, 0.29 }, 1.8, 34
 local DEAL_SECONDS, DEAL_STAGGER, FORK_SECONDS = 0.34, 0.08, 0.9
 -- burning ground of the fireball paths: napalm patches and the flamesnake's trail
 local NAPALM_COLOR, TRAIL_COLOR, SNAKE_TAIL = { 1, 0.42, 0.08 }, { 1, 0.62, 0.16 }, 6
+-- shadow bolt paths: imps are small purple motes, a black hole a dark disk with a purple rim and sparkles spiralling
+-- inward over its pull area; pips round the inside of the tower fill toward the next hole
+local SHADOW_COLOR, SPIRAL_SECONDS = { 0.65, 0.31, 0.85 }, 0.7
+local HOLY_COLOR = { 1, 0.84, 0.37 }   -- retribution: sparks back at the attackers and the break blast
+local THORNS_COLORS = { plain = { 0.5, 0.85, 0.3 }, venom = { 0.45, 1, 0.3 }, bramble = { 0.7, 0.5, 0.22 } }
 -- the element menu's first step: round element orbs that spiral out of the tower into one row, swing and glow when they
 -- land, lift on hover and only then show their name
 local ORB_SIZE, ORB_GAP, ORB_TOP, ORB_LABEL_HEIGHT = 40, 26, 84, 12
@@ -117,11 +122,7 @@ local ITEM_TEXT = {
     deflect = { name = Text["Deflect"], description = Text["Turns 10% of the damage away and hits the attacker with 3x of it."] },
     barrier = { name = Text["Barrier"], description = Text["A shield of 15 that takes hits first and refills after 3 seconds."] },
     leech = { name = Text["Leech"], description = Text["Every kill heals the tower by 0.6."] },
-    venom = { name = Text["Venom spikes"], description = Text["Thorns poison attackers: 4 damage per second for 3 s."] },
-    bramble = { name = Text["Bramble ring"], description = Text["Thorns reach 10 px further out; a monster entering the ring is rooted for 0.3 s, once."] },
-    siphon = { name = Text["Siphon"], description = Text["Heals 4% of the damage thorns, deflect and venom deal."] },
-    bulwark = { name = Text["Bulwark"], description = Text["Barrier +5, refills sooner and faster."] },
-    retribution = { name = Text["Retribution"], description = Text["A breaking barrier explodes for its strength."] },
+    siphon = { name = Text["Siphon"], description = Text["Heals 4% of the damage thorns, deflect and poison deal."] },
     overgrowth = { name = Text["Overgrowth"], description = Text["Healing at full health becomes a shield of up to 10% of maximum health."] },
     revenge = { name = Text["Revenge"], description = Text["Every 30 damage taken strikes back around the tower."] },
     laststand = { name = Text["Last stand"], description = Text["Below 40% health: 10% less damage, heal 50% more."] },
@@ -137,6 +138,12 @@ local PATH_TEXT = {
     phoenix = { name = Text["Phoenix"], description = Text["Rising bursts for 40% of maximum health per level and pushes monsters back, but gives no seconds without damage."] },
     napalm = { name = Text["Napalm"], description = Text["The explosion is 40% smaller, but leaves burning ground as big for 3 s: 30% of the hit every 0.5 s to monsters inside, at most 3 patches."] },
     flamesnake = { name = Text["Flamesnake"], description = Text["No explosion: a wavy flame runs to the arena edge, hits every monster it touches once for 70% and leaves a trail that burns 1 s for 20% every 0.5 s; 20% slower."] },
+    imps = { name = Text["Imps"], description = Text["The bolt stops in the first monster. Every monster it kills leaves an imp that runs to the next monster and blows up for 60% of the hit in 25 px; at most 6 imps."] },
+    void = { name = Text["Void"], description = Text["Every 10th bolt kill opens a black hole for 2 s: it pulls in monsters within 90 px and hits those in its core for 50% every 0.5 s. 25% slower, passes one monster less."] },
+    venom = { name = Text["Venom"], description = Text["Thorns deal 40%, but poison: 3 damage per second for 3 s. When a poisoned monster dies, the poison jumps once to the nearest monster within 40 px."] },
+    bramble = { name = Text["Bramble"], description = Text["Thorns deal 60%, but reach a ring 10 px beyond the tower; a monster entering it is rooted for 0.3 s, once."] },
+    bulwark = { name = Text["Bulwark"], description = Text["A smaller barrier (10 a level) that refills after 1.5 s at 40 per second. When full, it blocks the hit that breaks it whole."] },
+    retribution = { name = Text["Retribution"], description = Text["The barrier sends 25% of the damage it absorbs back to the attackers and explodes for its strength when it breaks, but refills only 4.5 s after a break."] },
     eternal = { name = Text["Eternal"], description = Text["Undying is ready again 180 s after rising, 30 s sooner per level, but rises with half the health."] },
 }
 SurvivorArena.PATH_TEXT = PATH_TEXT
@@ -234,7 +241,7 @@ end
 
 ---@param run SurvivorRun
 local function drawEnemies(run)
-    local drawn = 0
+    local drawn, rooted = 0, 0
     for _, enemy in ipairs(run.enemies) do
         if drawn >= MAXIMUM_DRAWN_ENEMIES then break end
         drawn = drawn + 1
@@ -254,8 +261,22 @@ local function drawEnemies(run)
         else texture:SetVertexColor(1, 1, 1) end
         texture:SetAlpha(1)
         texture:Show()
+        if (enemy.root or 0) > 0 then   -- bramble vines wrap a rooted monster
+            rooted = rooted + 1
+            local vines = widgets.vinePool[rooted]
+            if not vines then
+                vines = widgets.actors:CreateTexture(nil, "ARTWORK", nil, 2)
+                vines:SetTexture(addon.Animate.SPARKLE_TEXTURE)
+                vines:SetVertexColor(THORNS_COLORS.bramble[1], THORNS_COLORS.bramble[2], THORNS_COLORS.bramble[3])
+                widgets.vinePool[rooted] = vines
+            end
+            place(vines, enemy.x, enemy.y, enemy.radius * 2 + 10)
+            pcall(vines.SetRotation, vines, enemy.id or 0)
+            vines:SetAlpha(math.min(1, enemy.root * 6)); vines:Show()
+        end
     end
     hideFrom(widgets.enemyPool, drawn + 1)
+    hideFrom(widgets.vinePool, rooted + 1)
 end
 
 -- sets a pooled projectile texture up for `weapon` (only when it changes)
@@ -387,13 +408,16 @@ local function drawHud(run)
         for index = shown[kind] + 1, #slots do slots[index]:Hide() end
     end
     -- defenses: the barrier bubble shows how much shield is left (green while overgrowth holds), the thorns aura turns
-    -- while owned and widens with bramble, the frost aura is a faint ring at its reach
+    -- while owned and widens with reach and the bramble path (vine brown; poison green on the venom path), the frost aura
+    -- is a faint ring at its reach
     local defense = addon.Survivor.DefenseStats(run)
     widgets.barrier:SetAlpha(defense.shield > 0 and 0.75 * run.shield / defense.shield or 0)
     widgets.overgrowth:SetAlpha(defense.overgrowth > 0 and 0.7 * (run.overgrowth or 0) / defense.overgrowth or 0)
     widgets.thornsAura:SetShown((run.items.thorns or 0) > 0)
     local thornsSize = TOWER_SIZE * 1.9 + 2 * defense.bramble
     widgets.thornsAura:SetSize(thornsSize, thornsSize)
+    local thornsColor = THORNS_COLORS[run.paths and run.paths.thorns or ""] or THORNS_COLORS.plain
+    widgets.thornsAura:SetVertexColor(thornsColor[1], thornsColor[2], thornsColor[3])
     pcall(widgets.thornsAura.SetRotation, widgets.thornsAura, run.time * 0.8)
     widgets.frostAura:SetShown(defense.frostRadius > 0)
     if defense.frostRadius > 0 then
@@ -475,6 +499,72 @@ local function drawZones(run)
     end
     hideFrom(widgets.zonePool, glows + 1)
     hideFrom(widgets.flamePool, flames + 1)
+end
+
+---@param poolTable table[]
+---@param index integer
+---@param texturePath string
+---@param blend string
+---@param subLevel integer
+---@return table texture
+local function shadowTexture(poolTable, index, texturePath, blend, subLevel)
+    local texture = poolTable[index]
+    if not texture then
+        texture = widgets.actors:CreateTexture(nil, "BORDER", nil, subLevel)
+        texture:SetTexture(texturePath); pcall(texture.SetBlendMode, texture, blend)
+        poolTable[index] = texture
+    end
+    return texture
+end
+
+-- black holes, imps and the count toward the next hole
+---@param run SurvivorRun
+local function drawShadow(run)
+    local holes, imps, clock = 0, 0, run.time or 0
+    for _, field in ipairs(run.fields or {}) do
+        if field.key == "void" then
+            local fade = math.min(1, field.life / 0.3, (field.seconds - field.life) / 0.15)
+            local core = (field.core or 0) * (0.9 + 0.1 * math.sin(clock * 9))
+            local base = holes * 4
+            holes = holes + 1
+            local spiral = shadowTexture(widgets.holePool, base + 1, addon.Animate.SPARKLE_TEXTURE, "ADD", 0)
+            local inward = (clock % SPIRAL_SECONDS) / SPIRAL_SECONDS
+            spiral:SetVertexColor(SHADOW_COLOR[1], SHADOW_COLOR[2], SHADOW_COLOR[3])
+            place(spiral, field.x, field.y, 2 * field.radius * (1 - inward) + core)
+            pcall(spiral.SetRotation, spiral, clock * 4)
+            spiral:SetAlpha(0.6 * fade * math.min(1, inward * 3)); spiral:Show()
+            local swirl = shadowTexture(widgets.holePool, base + 2, addon.Animate.SPARKLE_TEXTURE, "ADD", 0)
+            swirl:SetVertexColor(SHADOW_COLOR[1], SHADOW_COLOR[2], SHADOW_COLOR[3])
+            place(swirl, field.x, field.y, 2 * field.radius * (1 - (inward + 0.5) % 1) + core)
+            pcall(swirl.SetRotation, swirl, -clock * 3)
+            swirl:SetAlpha(0.4 * fade * math.min(1, ((inward + 0.5) % 1) * 3)); swirl:Show()
+            local rim = shadowTexture(widgets.holePool, base + 3, addon.GamesTab.GLOW_TEXTURE, "ADD", 1)
+            rim:SetVertexColor(SHADOW_COLOR[1], SHADOW_COLOR[2], SHADOW_COLOR[3])
+            place(rim, field.x, field.y, core * 3.2)
+            rim:SetAlpha(0.9 * fade); rim:Show()
+            local disk = shadowTexture(widgets.holePool, base + 4, GRASS_DISC, "BLEND", 2)
+            disk:SetVertexColor(0.03, 0, 0.06)
+            place(disk, field.x, field.y, core * 2)
+            disk:SetAlpha(0.95 * fade); disk:Show()
+        end
+    end
+    hideFrom(widgets.holePool, holes * 4 + 1)
+    for _, imp in ipairs(run.imps or {}) do
+        imps = imps + 1
+        local glow = shadowTexture(widgets.impPool, imps * 2 - 1, addon.GamesTab.GLOW_TEXTURE, "ADD", 3)
+        glow:SetVertexColor(SHADOW_COLOR[1], SHADOW_COLOR[2], SHADOW_COLOR[3])
+        place(glow, imp.x, imp.y, 18); glow:SetAlpha(0.8); glow:Show()
+        local mote = shadowTexture(widgets.impPool, imps * 2, GRASS_DISC, "BLEND", 4)
+        mote:SetVertexColor(0.85, 0.65, 1)
+        place(mote, imp.x, imp.y, 6); mote:SetAlpha(1); mote:Show()
+    end
+    hideFrom(widgets.impPool, imps * 2 + 1)
+    local counting = run.paths and run.paths.shadow == "void" and (run.items.shadow or 0) > 0
+    local filled = counting and (run.voidKills or 0) or 0
+    for index, pip in ipairs(widgets.voidPips) do
+        pip:SetShown(counting)
+        pip:SetAlpha(index <= filled and 1 or 0.25)
+    end
 end
 
 -- an expanding ring where a fireball exploded or a strike landed
@@ -663,13 +753,27 @@ local function handleEvent(event)
     local Survivor = addon.Survivor
     if event.kind == "blast" then
         local source = Survivor.ITEM_BY_KEY[event.weapon or ""] or Survivor.ELEMENT_BY_KEY[event.element or ""]
-        local color = source and source.color or { 1, 0.8, 0.3 }
+        local color = event.weapon == "imp" and SHADOW_COLOR or event.weapon == "retribution" and HOLY_COLOR
+            or source and source.color or { 1, 0.8, 0.3 }
         blastRing(event.x, event.y, event.radius, color)
         if event.weapon ~= "fireball" then puff(event.x, event.y, color) end   -- strikes and quakes flash where they land
         if event.weapon == "phoenix" then
             Animate.Burst("survivorPhoenix", widgets.effects, widgets.towerAnchor, 0, 0, { count = 26, speed = 200, gravity = -60, size = 14,
                 color = color })
         end
+    elseif event.kind == "poisonjump" then   -- the poison leaps from a dead monster to the next one
+        local to = event.points[2]
+        zap(event.points, THORNS_COLORS.venom)
+        puff(to[1], to[2], THORNS_COLORS.venom)
+    elseif event.kind == "shieldspark" then   -- retribution: a thin gold spark back at the attacker
+        zap(event.points, HOLY_COLOR)
+    elseif event.kind == "shieldfull" then   -- bulwark: a short blue pulse when the shield is full again
+        Animate.Ring("survivorShieldFull", widgets.effects, widgets.towerAnchor, TOWER_SIZE * 1.6, TOWER_SIZE * 2.4, { 0.55, 0.8, 1 }, 0.3)
+    elseif event.kind == "shieldblock" then   -- bulwark: the breaking hit is blocked whole
+        Animate.Ring("survivorShieldBlock", widgets.effects, widgets.towerAnchor, TOWER_SIZE * 1.6, TOWER_SIZE * 3, { 1, 1, 1 }, 0.35)
+    elseif event.kind == "fieldend" and event.field == "void" then   -- the black hole collapses
+        blastRing(event.x, event.y, event.radius * 0.5, SHADOW_COLOR)
+        puff(event.x, event.y, SHADOW_COLOR)
     elseif event.kind == "zap" then
         local source = Survivor.ITEM_BY_KEY[event.weapon or ""] or Survivor.ELEMENT_BY_KEY[event.element or ""]
         zap(event.points, source and source.color or { 0.6, 0.8, 1 })
@@ -1224,7 +1328,7 @@ function SurvivorArena.Update(elapsedSeconds)
         widgets.skipHold = math.max(0, hold - elapsedSeconds * addon.Animate.speed)
         if hold <= 0 then addon.Survivor.Advance(run, elapsedSeconds * addon.Animate.speed) end
         for _, event in ipairs(addon.Survivor.TakeEvents(run)) do handleEvent(event) end
-        drawZones(run); drawEnemies(run); drawProjectiles(run); drawHud(run)
+        drawZones(run); drawShadow(run); drawEnemies(run); drawProjectiles(run); drawHud(run)
         if run.finished then
             finish(run)
         elseif run.choices and not hadChoices then
@@ -1510,9 +1614,19 @@ function SurvivorArena.Build(panel)
     widgets.frostAura:SetPoint("CENTER", arena, "CENTER", 0, 0); widgets.frostAura:SetTexture(addon.GamesTab.GLOW_TEXTURE)
     widgets.frostAura:SetVertexColor(0.6, 0.85, 1); pcall(widgets.frostAura.SetBlendMode, widgets.frostAura, "ADD")
     widgets.frostAura:SetAlpha(0.16); widgets.frostAura:Hide()
+    widgets.voidPips = {}
+    for index = 1, addon.Survivor.VOID_KILLS do
+        local angle = math.pi / 2 - (index - 1) / addon.Survivor.VOID_KILLS * 2 * math.pi
+        local pip = towerLayer:CreateTexture(nil, "OVERLAY", nil, 6)
+        pip:SetTexture(GRASS_DISC); pip:SetVertexColor(SHADOW_COLOR[1], SHADOW_COLOR[2], SHADOW_COLOR[3])
+        pip:SetSize(4, 4)
+        pip:SetPoint("CENTER", arena, "CENTER", math.cos(angle) * TOWER_SIZE * 0.4, math.sin(angle) * TOWER_SIZE * 0.4)
+        pip:Hide()
+        widgets.voidPips[index] = pip
+    end
     widgets.thornsAura = towerLayer:CreateTexture(nil, "BACKGROUND", nil, 3)
     widgets.thornsAura:SetSize(TOWER_SIZE * 1.9, TOWER_SIZE * 1.9); widgets.thornsAura:SetPoint("CENTER", arena, "CENTER", 0, 0)
-    widgets.thornsAura:SetTexture(addon.Animate.SPARKLE_TEXTURE); widgets.thornsAura:SetVertexColor(0.5, 0.85, 0.3)
+    widgets.thornsAura:SetTexture(addon.Animate.SPARKLE_TEXTURE)
     pcall(widgets.thornsAura.SetBlendMode, widgets.thornsAura, "ADD"); widgets.thornsAura:SetAlpha(0.55); widgets.thornsAura:Hide()
     widgets.tower = towerLayer:CreateTexture(nil, "ARTWORK")
     widgets.tower:SetSize(TOWER_SIZE, TOWER_SIZE); widgets.tower:SetPoint("CENTER", arena, "CENTER", 0, 0)
@@ -1541,6 +1655,8 @@ function SurvivorArena.Build(panel)
     actors:SetAllPoints(); actors:SetFrameLevel(addon.UIHelpers.FrameLevel(towerLayer) + 3)
     widgets.actors = actors
     widgets.enemyPool, widgets.boltPool, widgets.zonePool, widgets.flamePool = {}, {}, {}, {}
+    widgets.vinePool = {}
+    widgets.holePool, widgets.impPool = {}, {}
     widgets.puffs, widgets.puffIndex = {}, 0
     widgets.blasts, widgets.blastIndex = {}, 0
     for index = 1, BLAST_COUNT do

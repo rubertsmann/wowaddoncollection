@@ -1,5 +1,5 @@
 -- GENERATED from guildgames/survivor (TypeScript): do not edit. Change src/rules/*.ts or src/view/*.ts, then run
--- `npm run build` in guildgames/survivor. checksum 19dca8b3 source c203d23c
+-- `npm run build` in guildgames/survivor. checksum 329b8b11 source 793c87d7
 --
 -- Survivor (third game): the whole simulation (rules only), so it runs and is balanced offline, in the addon and in
 -- the web page. UI/SurvivorArena.lua draws a run; Core/Minigames/SurvivorBetting.lua books its stake.
@@ -27,18 +27,6 @@ local function require(file, ...)
 end
 ____modules = {
 ["lualib_bundle"] = function(...) 
-local function __TS__ArraySort(self, compareFn)
-    if compareFn ~= nil then
-        table.sort(
-            self,
-            function(a, b) return compareFn(nil, a, b) < 0 end
-        )
-    else
-        table.sort(self)
-    end
-    return self
-end
-
 local function __TS__CountVarargs(...)
     return select("#", ...)
 end
@@ -117,6 +105,18 @@ local function __TS__ArraySplice(self, ...)
     return out
 end
 
+local function __TS__ArraySort(self, compareFn)
+    if compareFn ~= nil then
+        table.sort(
+            self,
+            function(a, b) return compareFn(nil, a, b) < 0 end
+        )
+    else
+        table.sort(self)
+    end
+    return self
+end
+
 local function __TS__NumberToFixed(self, fractionDigits)
     if math.abs(self) >= 1e+21 or self ~= self then
         return tostring(self)
@@ -186,8 +186,8 @@ local function __TS__StringSubstring(self, start, ____end)
 end
 
 return {
-  __TS__ArraySort = __TS__ArraySort,
   __TS__ArraySplice = __TS__ArraySplice,
+  __TS__ArraySort = __TS__ArraySort,
   __TS__NumberToFixed = __TS__NumberToFixed,
   __TS__ObjectKeys = __TS__ObjectKeys,
   __TS__ArrayIsArray = __TS__ArrayIsArray,
@@ -274,10 +274,8 @@ local AREAS = {
     "smite",
     "starfall",
     "thorns",
-    "bramble",
     "frostaura",
-    "revenge",
-    "retribution"
+    "revenge"
 }
 local ATTACKS = {
     "bolt",
@@ -294,7 +292,7 @@ local ATTACKS = {
     "axe",
     "starfall"
 }
-local DAMAGING = {"thorns", "deflect", "revenge", "retribution"}
+local DAMAGING = {"thorns", "deflect", "revenge"}
 for ____, key in ipairs(ATTACKS) do
     DAMAGING[#DAMAGING + 1] = key
 end
@@ -336,7 +334,8 @@ ____exports.Survivor.ITEMS = {
         kind = "active",
         maximum = 5,
         icon = "Interface\\Icons\\Spell_Shadow_ShadowBolt",
-        color = {0.6, 0.25, 0.85}
+        color = {0.6, 0.25, 0.85},
+        paths = {"imps", "void"}
     },
     {
         key = "arrows",
@@ -436,44 +435,12 @@ ____exports.Survivor.ITEMS = {
         requires = AREAS
     },
     {
-        key = "venom",
-        kind = "upgrade",
-        maximum = 5,
-        icon = "Interface\\Icons\\Ability_Creature_Poison_02",
-        color = {0.45, 0.9, 0.3},
-        requires = {"thorns", "deflect"}
-    },
-    {
-        key = "bramble",
-        kind = "upgrade",
-        maximum = 4,
-        icon = "Interface\\Icons\\Spell_Nature_StrangleVines",
-        color = {0.4, 0.65, 0.25},
-        requires = {"thorns"}
-    },
-    {
         key = "siphon",
         kind = "upgrade",
         maximum = 5,
         icon = "Interface\\Icons\\Spell_Shadow_DeathPact",
         color = {0.75, 0.3, 0.55},
         requires = {"thorns", "deflect"}
-    },
-    {
-        key = "bulwark",
-        kind = "upgrade",
-        maximum = 4,
-        icon = "Interface\\Icons\\Ability_Warrior_ShieldWall",
-        color = {0.55, 0.75, 1},
-        requires = {"barrier"}
-    },
-    {
-        key = "retribution",
-        kind = "upgrade",
-        maximum = 4,
-        icon = "Interface\\Icons\\Spell_Holy_AuraOfLight",
-        color = {1, 0.9, 0.45},
-        requires = {"barrier"}
     },
     {
         key = "overgrowth",
@@ -510,7 +477,8 @@ ____exports.Survivor.ITEMS = {
         kind = "passive",
         maximum = 5,
         icon = "Interface\\Icons\\Spell_Nature_Thorns",
-        color = {0.5, 0.8, 0.3}
+        color = {0.5, 0.8, 0.3},
+        paths = {"venom", "bramble"}
     },
     {
         key = "deflect",
@@ -524,7 +492,8 @@ ____exports.Survivor.ITEMS = {
         kind = "passive",
         maximum = 5,
         icon = "Interface\\Icons\\Spell_Holy_PowerWordShield",
-        color = {0.4, 0.7, 1}
+        color = {0.4, 0.7, 1},
+        paths = {"bulwark", "retribution"}
     },
     {
         key = "leech",
@@ -737,6 +706,16 @@ ____exports.Survivor.RANGED = ranged
 ____exports.Survivor.BARRIER_PAUSE = 3
 ____exports.Survivor.BARRIER_REFILL = 20
 ____exports.Survivor.VENOM_SECONDS = 3
+____exports.Survivor.VENOM_THORNS = 0.4
+____exports.Survivor.VENOM_POISON = 3
+____exports.Survivor.VENOM_JUMP = 40
+____exports.Survivor.BRAMBLE_THORNS = 0.6
+____exports.Survivor.BULWARK_SHIELD = 10
+____exports.Survivor.BULWARK_PAUSE = 1.5
+____exports.Survivor.BULWARK_REFILL = 40
+____exports.Survivor.RETRIBUTION_REFLECT = 0.25
+____exports.Survivor.RETRIBUTION_PAUSE = 4.5
+____exports.Survivor.RETRIBUTION_SPARK = 0.25
 ____exports.Survivor.RETRIBUTION_RADIUS = 55
 ____exports.Survivor.REVENGE_THRESHOLD = 30
 ____exports.Survivor.REVENGE_RADIUS = 60
@@ -771,6 +750,18 @@ ____exports.Survivor.FLAMESNAKE_SEGMENT = 12
 ____exports.Survivor.FLAMESNAKE_SEGMENTS = 40
 ____exports.Survivor.FLAMESNAKE_SECONDS = 1
 ____exports.Survivor.FLAMESNAKE_TRAIL_SHARE = 0.2
+____exports.Survivor.IMP_SPEED = 90
+____exports.Survivor.IMP_SHARE = 0.6
+____exports.Survivor.IMP_RADIUS = 25
+____exports.Survivor.IMP_TOUCH = 4
+____exports.Survivor.IMP_SECONDS = 3
+____exports.Survivor.IMP_MAXIMUM = 6
+____exports.Survivor.VOID_KILLS = 10
+____exports.Survivor.VOID_CORE = 25
+____exports.Survivor.VOID_SHARE = 0.5
+____exports.Survivor.VOID_TICK = 0.5
+____exports.Survivor.VOID_COOLDOWN = 1.25
+____exports.Survivor.VOID_PIERCE = 1
 ____exports.Survivor.GROUND_TICK = 0.5
 ____exports.Survivor.NOVA_SLOW_SECONDS = 2
 ____exports.Survivor.NOVA_SLOW_FACTOR = 0.45
@@ -817,6 +808,35 @@ ____exports.Survivor.QUAKE_RADIUS = 25
 ____exports.Survivor.QUAKE_PUSH = 6
 ____exports.Survivor.CHILL_FACTOR = 0.7
 ____exports.Survivor.SLOW_FLOOR = 0.4
+____exports.Survivor.FORCE_RESPONSE_BASE = 24
+____exports.Survivor.FORCE_RESPONSE_MIN = 0.5
+____exports.Survivor.FORCE_RESPONSE_MAX = 1
+____exports.Survivor.FRICTION = 15
+____exports.Survivor.SLIDE_REST = 1
+____exports.Survivor.MAX_FORCE_SPEED = 600
+____exports.Survivor.MAXIMUM_FIELDS = 8
+____exports.Survivor.FORCES = {
+    cleave = {kind = "impulse", pixels = ____exports.Survivor.CLEAVE_KNOCKBACK},
+    quake = {kind = "impulse", pixels = ____exports.Survivor.QUAKE_PUSH},
+    phoenix = {kind = "impulse", pixels = ____exports.Survivor.PHOENIX_PUSH},
+    bramble = {kind = "hold", seconds = ____exports.Survivor.BRAMBLE_ROOT, timer = "root", once = true},
+    nova = {kind = "slow", seconds = ____exports.Survivor.NOVA_SLOW_SECONDS, factor = ____exports.Survivor.NOVA_SLOW_FACTOR, timer = "slow"},
+    icelance = {kind = "slow", seconds = 1, factor = ____exports.Survivor.NOVA_SLOW_FACTOR, timer = "slow"},
+    chill = {kind = "slow", seconds = 1, factor = ____exports.Survivor.CHILL_FACTOR, timer = "chill"},
+    void = {kind = "pull", speed = 60, radius = 90, seconds = 2},
+    shockwave = {kind = "ring", pixels = 20, radius = 1, seconds = 0.3}
+}
+____exports.Survivor.FORCE_KEYS = {
+    "cleave",
+    "quake",
+    "phoenix",
+    "bramble",
+    "nova",
+    "icelance",
+    "chill",
+    "void",
+    "shockwave"
+}
 ____exports.Survivor.ARCANE_HOMING = 3
 ____exports.Survivor.ARCANE_REACH = 1.1
 ____exports.Survivor.FRENZY_FROM = 240
@@ -850,6 +870,239 @@ function ____exports.clamp(value, lowest, highest)
 end
 return ____exports
  end,
+["rules.motion"] = function(...) 
+local ____lualib = require("lualib_bundle")
+local __TS__ArraySplice = ____lualib.__TS__ArraySplice
+local ____exports = {}
+local ____data = require("rules.data")
+local Survivor = ____data.Survivor
+local function timer(enemy, name)
+    return enemy[name] or 0
+end
+local function setTimer(enemy, name, seconds)
+    enemy[name] = seconds
+end
+local function Response(enemy)
+    return math.min(
+        Survivor.FORCE_RESPONSE_MAX,
+        math.max(Survivor.FORCE_RESPONSE_MIN, enemy.speed / Survivor.FORCE_RESPONSE_BASE)
+    )
+end
+local function knock(enemy, x, y, pixels)
+    local dx = enemy.x - x
+    local dy = enemy.y - y
+    local away = math.max(
+        1,
+        math.sqrt(dx * dx + dy * dy)
+    )
+    local keep = math.exp(-Survivor.FRICTION * Survivor.STEP)
+    local speed = pixels * Response(enemy) * (1 - keep) / Survivor.STEP
+    enemy.vx = (enemy.vx or 0) + dx / away * speed
+    enemy.vy = (enemy.vy or 0) + dy / away * speed
+end
+local function place(enemy, x, y)
+    if math.abs(x) > Survivor.HALF_WIDTH and math.abs(x) > math.abs(enemy.x) then
+        x = (x < 0 and -1 or 1) * math.max(
+            Survivor.HALF_WIDTH,
+            math.abs(enemy.x)
+        )
+    end
+    if math.abs(y) > Survivor.HALF_HEIGHT and math.abs(y) > math.abs(enemy.y) then
+        y = (y < 0 and -1 or 1) * math.max(
+            Survivor.HALF_HEIGHT,
+            math.abs(enemy.y)
+        )
+    end
+    local gap = math.sqrt(x * x + y * y)
+    local contact = Survivor.TOWER_RADIUS + enemy.radius
+    if gap < contact then
+        local scale = contact / math.max(gap, 0.001)
+        x = x * scale
+        y = y * scale
+    end
+    enemy.x = x
+    enemy.y = y
+end
+local function Apply(key, enemy, scale)
+    local force = Survivor.FORCES[key]
+    local size = scale or 1
+    if force.kind == "impulse" then
+        knock(enemy, 0, 0, force.pixels * size)
+    elseif force.kind == "hold" then
+        if force.once == true then
+            if enemy.rooted == true then
+                return
+            end
+            enemy.rooted = true
+        end
+        setTimer(enemy, force.timer, force.seconds * size)
+    elseif force.kind == "slow" then
+        local name = force.timer
+        setTimer(
+            enemy,
+            name,
+            math.max(
+                timer(enemy, name),
+                force.seconds * size
+            )
+        )
+    end
+end
+local function closeField(run, field)
+    run.events[#run.events + 1] = {
+        kind = "fieldend",
+        field = field.key,
+        x = field.x,
+        y = field.y,
+        radius = field.radius
+    }
+end
+local function Open(run, key, x, y, scale)
+    local force = Survivor.FORCES[key]
+    local fields = run.fields or ({})
+    run.fields = fields
+    if #fields >= Survivor.MAXIMUM_FIELDS then
+        closeField(run, fields[1])
+        __TS__ArraySplice(fields, 0, 1)
+    end
+    run.nextFieldID = (run.nextFieldID or 0) + 1
+    local field = {
+        id = run.nextFieldID,
+        key = key,
+        kind = force.kind,
+        x = x,
+        y = y,
+        radius = force.radius * (scale or 1),
+        life = force.seconds,
+        seconds = force.seconds,
+        hits = {}
+    }
+    fields[#fields + 1] = field
+    run.events[#run.events + 1] = {
+        kind = "field",
+        field = key,
+        x = x,
+        y = y,
+        radius = field.radius
+    }
+    return field
+end
+local function Age(run, stepSeconds)
+    if run.fields == nil or #run.fields == 0 then
+        return
+    end
+    local kept = {}
+    for ____, field in ipairs(run.fields) do
+        field.life = field.life - stepSeconds
+        if field.life > 1e-9 then
+            kept[#kept + 1] = field
+        else
+            closeField(run, field)
+        end
+    end
+    run.fields = kept
+end
+local function Reach(field)
+    if field.kind ~= "ring" then
+        return field.radius
+    end
+    return field.radius * math.min(1, 1 - field.life / field.seconds)
+end
+local function Fields(run, enemy, stepSeconds)
+    if run.fields == nil or #run.fields == 0 then
+        return
+    end
+    for ____, field in ipairs(run.fields) do
+        local force = Survivor.FORCES[field.key]
+        local dx = enemy.x - field.x
+        local dy = enemy.y - field.y
+        local apart = math.sqrt(dx * dx + dy * dy)
+        if apart <= Reach(field) + enemy.radius then
+            if field.kind == "ring" then
+                if field.hits[enemy.id] ~= true then
+                    field.hits[enemy.id] = true
+                    knock(enemy, field.x, field.y, force.pixels)
+                end
+            elseif apart > 0 then
+                local step = force.speed * Response(enemy) * stepSeconds
+                local along = field.kind == "pull" and -math.min(step, apart) or step
+                place(enemy, enemy.x + dx / apart * along, enemy.y + dy / apart * along)
+            end
+        end
+    end
+end
+local function Clear(run)
+    for ____, field in ipairs(run.fields or ({})) do
+        closeField(run, field)
+    end
+    run.fields = {}
+end
+local function Tick(enemy, stepSeconds)
+    enemy.slow = math.max(0, enemy.slow - stepSeconds)
+    enemy.root = math.max(0, (enemy.root or 0) - stepSeconds)
+    enemy.chill = math.max(0, (enemy.chill or 0) - stepSeconds)
+end
+local function SpeedFactor(enemy, aura)
+    local factor = 1
+    for ____, key in ipairs(Survivor.FORCE_KEYS) do
+        local force = Survivor.FORCES[key]
+        if (force.kind == "hold" or force.kind == "slow") and timer(enemy, force.timer) > 0 then
+            if force.kind == "hold" then
+                return 0
+            end
+            factor = math.min(factor, force.factor)
+        end
+    end
+    if aura > 0 then
+        factor = math.max(Survivor.SLOW_FLOOR, factor * (1 - aura))
+    end
+    return factor
+end
+local function Walk(enemy, gap, contact, factor, stepSeconds)
+    local step = math.min(enemy.speed * stepSeconds * factor, gap - contact)
+    local x = enemy.x - enemy.x / gap * step
+    local y = enemy.y - enemy.y / gap * step
+    enemy.x = x
+    enemy.y = y
+    return step
+end
+local function Slide(enemy, stepSeconds)
+    local vx = enemy.vx or 0
+    local vy = enemy.vy or 0
+    if vx == 0 and vy == 0 then
+        return
+    end
+    local fast = math.sqrt(vx * vx + vy * vy)
+    if fast > Survivor.MAX_FORCE_SPEED then
+        vx = vx / fast * Survivor.MAX_FORCE_SPEED
+        vy = vy / fast * Survivor.MAX_FORCE_SPEED
+    end
+    place(enemy, enemy.x + vx * stepSeconds, enemy.y + vy * stepSeconds)
+    local keep = math.exp(-Survivor.FRICTION * stepSeconds)
+    vx = vx * keep
+    vy = vy * keep
+    if vx * vx + vy * vy < Survivor.SLIDE_REST * Survivor.SLIDE_REST then
+        vx = 0
+        vy = 0
+    end
+    enemy.vx = vx
+    enemy.vy = vy
+end
+____exports.Motion = {
+    Apply = Apply,
+    Open = Open,
+    Age = Age,
+    Reach = Reach,
+    Fields = Fields,
+    Clear = Clear,
+    Tick = Tick,
+    SpeedFactor = SpeedFactor,
+    Walk = Walk,
+    Slide = Slide,
+    Response = Response
+}
+return ____exports
+ end,
 ["rules.rules"] = function(...) 
 local ____lualib = require("lualib_bundle")
 local __TS__ArraySort = ____lualib.__TS__ArraySort
@@ -860,6 +1113,8 @@ local Survivor = ____data.Survivor
 local ____mathx = require("rules.mathx")
 local mod = ____mathx.mod
 local clamp = ____mathx.clamp
+local ____motion = require("rules.motion")
+local Motion = ____motion.Motion
 Survivor.PercentAt = function(time)
     local at = time or 0
     if at < Survivor.PAYOUT_FROM then
@@ -899,30 +1154,51 @@ local function refreshHealth(run)
     end
     run.maxHp = maximum
 end
+local function fillShield(run)
+    local defense = Survivor.DefenseStats(run)
+    run.shield = defense.shield
+    local ____run_1 = run
+    local ____defense_bulwark_0
+    if defense.bulwark then
+        ____defense_bulwark_0 = true
+    else
+        ____defense_bulwark_0 = nil
+    end
+    ____run_1.shieldWhole = ____defense_bulwark_0
+    run.shieldLong = nil
+end
 Survivor.DefenseStats = function(run)
     local items = run.items
-    local bulwark = items.bulwark or 0
-    local shield = (items.barrier or 0) > 0 and 15 * items.barrier + 5 * bulwark or 0
+    local barrier = items.barrier or 0
+    local bulwark = Survivor.PathLevel(run, "bulwark") > 0
+    local retribution = Survivor.PathLevel(run, "retribution") > 0
+    local shield = barrier * (bulwark and Survivor.BULWARK_SHIELD or 15)
     local laststand = items.laststand or 0
     local frost = items.frostaura or 0
     local elements = run.elements or ({})
     local undying = items.undying or 0
     local phoenix = Survivor.PathLevel(run, "phoenix")
     local eternal = Survivor.PathLevel(run, "eternal")
+    local venom = Survivor.PathLevel(run, "venom")
+    local bramble = Survivor.PathLevel(run, "bramble")
+    local thorns = venom > 0 and Survivor.VENOM_THORNS or (bramble > 0 and Survivor.BRAMBLE_THORNS or 1)
     return {
         armor = 0.85 ^ (items.armor or 0),
         deflect = math.min(0.6, 0.1 * (items.deflect or 0)),
         reflect = elements.deflect == "arcane" and 3.5 or 3,
-        thorns = 5 * (items.thorns or 0) * might(run),
+        thorns = 5 * (items.thorns or 0) * thorns * might(run),
         shield = shield,
-        shieldPause = (Survivor.BARRIER_PAUSE - 0.5 * bulwark) * haste(run),
-        shieldRefill = Survivor.BARRIER_REFILL * (1 + 0.25 * bulwark) / haste(run),
+        shieldPause = (bulwark and Survivor.BULWARK_PAUSE or Survivor.BARRIER_PAUSE) * haste(run),
+        shieldRefill = (bulwark and Survivor.BULWARK_REFILL or Survivor.BARRIER_REFILL) / haste(run),
+        shieldBreakPause = (retribution and Survivor.RETRIBUTION_PAUSE or (bulwark and Survivor.BULWARK_PAUSE or Survivor.BARRIER_PAUSE)) * haste(run),
+        bulwark = bulwark and shield > 0,
+        shieldReflect = retribution and Survivor.RETRIBUTION_REFLECT * might(run) or 0,
         leech = 0.6 * (items.leech or 0),
-        venom = 4 * (items.venom or 0) * might(run),
-        bramble = (Survivor.BRAMBLE_STEP * (items.bramble or 0) + Survivor.TOWER_RADIUS) * area(run) - Survivor.TOWER_RADIUS + (elements.thorns == "arcane" and 10 or 0),
-        root = Survivor.BRAMBLE_ROOT * (items.bramble or 0),
+        venom = Survivor.VENOM_POISON * venom * might(run),
+        bramble = (Survivor.BRAMBLE_STEP * bramble + Survivor.TOWER_RADIUS) * area(run) - Survivor.TOWER_RADIUS + (elements.thorns == "arcane" and 10 or 0),
+        root = Survivor.BRAMBLE_ROOT * bramble,
         siphon = 0.04 * (items.siphon or 0),
-        retribution = (items.retribution or 0) > 0 and shield * (0.6 + 0.3 * items.retribution) * might(run) or 0,
+        retribution = retribution and shield * might(run) or 0,
         overgrowth = 0.1 * (items.overgrowth or 0) * run.maxHp,
         revenge = 12 * (items.revenge or 0) * might(run),
         revengeThreshold = (elements.revenge == "arcane" and 24 or Survivor.REVENGE_THRESHOLD) * haste(run),
@@ -968,6 +1244,13 @@ Survivor.WeaponStats = function(run, key)
         stats.count = stats.count + (run.items.volley or 0)
         if ranged.fire == "projectile" then
             stats.pierce = (stats.pierce or 0) + (run.items.pierce or 0)
+        end
+        if key == "shadow" and Survivor.PathLevel(run, "imps") > 0 then
+            stats.pierce = 0
+        end
+        if key == "shadow" and Survivor.PathLevel(run, "void") > 0 then
+            stats.cooldown = stats.cooldown * Survivor.VOID_COOLDOWN
+            stats.pierce = math.max(0, stats.pierce - Survivor.VOID_PIERCE)
         end
         if stats.splash ~= nil then
             stats.splash = stats.splash * area(run)
@@ -1148,6 +1431,28 @@ local function nearest(run)
     )
     return sorted
 end
+local function poisonJump(run, dead)
+    local target
+    local best = Survivor.VENOM_JUMP
+    for ____, enemy in ipairs(run.enemies) do
+        if enemy ~= dead and enemy.hp > 0 then
+            local gap = math.sqrt((enemy.x - dead.x) ^ 2 + (enemy.y - dead.y) ^ 2) - enemy.radius
+            if gap <= best and (target == nil or gap < best or enemy.id < target.id) then
+                target = enemy
+                best = gap
+            end
+        end
+    end
+    if target == nil then
+        return
+    end
+    if (target.poison or 0) <= dead.poison then
+        target.poison = dead.poison
+        target.poisonDps = dead.poisonDps
+        target.jumped = true
+    end
+    emit(run, {kind = "poisonjump", points = {{dead.x, dead.y}, {target.x, target.y}}})
+end
 local function hurtEnemy(run, enemy, damage)
     if enemy.hp <= 0 then
         return
@@ -1164,6 +1469,9 @@ local function hurtEnemy(run, enemy, damage)
         end
         run.xp = run.xp + Survivor.ENEMY_BY_KEY[enemy.kind].xp
         emit(run, {kind = "kill", x = enemy.x, y = enemy.y, enemy = enemy.kind})
+        if (enemy.poison or 0) > 0 and enemy.jumped ~= true then
+            poisonJump(run, enemy)
+        end
     else
         emit(run, {kind = "hit", x = enemy.x, y = enemy.y})
     end
@@ -1390,6 +1698,9 @@ Survivor.Choose = function(run, index)
         if choice.key == "eternal" and run.undyingReady == math.huge then
             run.undyingReady = Survivor.DefenseStats(run).eternal
         end
+        if ability == "barrier" then
+            fillShield(run)
+        end
         emit(run, {kind = "path", weapon = ability, path = choice.key})
         openPrompt(run)
         return true
@@ -1400,8 +1711,8 @@ Survivor.Choose = function(run, index)
         local item = Survivor.ITEM_BY_KEY[choice.key]
         run.items[choice.key] = math.min(item.maximum, (run.items[choice.key] or 0) + 1)
         refreshHealth(run)
-        if choice.key == "barrier" or choice.key == "bulwark" then
-            run.shield = Survivor.DefenseStats(run).shield
+        if choice.key == "barrier" then
+            fillShield(run)
         end
     end
     run.choices = nil
@@ -1416,22 +1727,9 @@ end
 local function length(x, y)
     return math.sqrt(x * x + y * y)
 end
-local function push(enemy, pixels)
-    local away = math.max(
-        1,
-        distance(enemy)
-    )
-    local x = enemy.x + enemy.x / away * pixels
-    local y = enemy.y + enemy.y / away * pixels
-    enemy.x = x
-    enemy.y = y
-end
 local function burn(enemy, dps, seconds)
     enemy.burnDps = (enemy.burn or 0) > 0 and math.max(enemy.burnDps or 0, dps) or dps
     enemy.burn = math.max(enemy.burn or 0, seconds)
-end
-local function chill(enemy, seconds)
-    enemy.chill = math.max(enemy.chill or 0, seconds)
 end
 local function arc(run, from, damage, jump, quiet)
     local target = nil
@@ -1462,7 +1760,7 @@ local function quake(run, x, y, damage, pushes)
         if enemy.hp > 0 and length(enemy.x - x, enemy.y - y) <= radius + enemy.radius then
             hurtEnemy(run, enemy, damage)
             if pushes and enemy.hp > 0 then
-                push(enemy, Survivor.QUAKE_PUSH)
+                Motion.Apply("quake", enemy)
             end
         end
     end
@@ -1482,13 +1780,13 @@ local function applyHit(run, enemy, damage, source, rate)
     local x = enemy.x
     local y = enemy.y
     hurtEnemy(run, enemy, damage)
-    local ____temp_0
+    local ____temp_2
     if source ~= nil and run.elements ~= nil then
-        ____temp_0 = run.elements[source]
+        ____temp_2 = run.elements[source]
     else
-        ____temp_0 = nil
+        ____temp_2 = nil
     end
-    local element = ____temp_0
+    local element = ____temp_2
     if element == nil then
         return dealt
     end
@@ -1502,7 +1800,7 @@ local function applyHit(run, enemy, damage, source, rate)
             burn(enemy, value * damage / Survivor.BURN_SECONDS, Survivor.BURN_SECONDS)
         end
     elseif element == "frost" and enemy.hp > 0 then
-        chill(enemy, value)
+        Motion.Apply("chill", enemy, value)
     elseif element == "storm" and kind ~= "revenge" then
         arc(
             run,
@@ -1717,10 +2015,10 @@ local function fire(run, stepSeconds)
                         if enemy.hp > 0 and reach <= stats.radius then
                             hitAny = true
                             if key == "nova" then
-                                enemy.slow = Survivor.NOVA_SLOW_SECONDS
+                                Motion.Apply("nova", enemy)
                             end
                             if key == "cleave" and enemy.hp > stats.damage then
-                                push(enemy, Survivor.CLEAVE_KNOCKBACK)
+                                Motion.Apply("cleave", enemy)
                             end
                             applyHit(run, enemy, stats.damage, key)
                         end
@@ -1758,6 +2056,112 @@ local function steer(run, projectile, stepSeconds)
     heading = heading + clamp(turn, -maximum, maximum)
     projectile.vx = math.cos(heading) * speed
     projectile.vy = math.sin(heading) * speed
+end
+local function shadowKill(run, enemy, hit)
+    if Survivor.PathLevel(run, "imps") > 0 then
+        if run.imps == nil then
+            run.imps = {}
+        end
+        if #run.imps >= Survivor.IMP_MAXIMUM then
+            takeAt(run.imps, 1)
+        end
+        run.nextImpID = (run.nextImpID or 0) + 1
+        run.imps[#run.imps + 1] = {
+            id = run.nextImpID,
+            x = enemy.x,
+            y = enemy.y,
+            damage = hit * Survivor.IMP_SHARE,
+            radius = Survivor.IMP_RADIUS * area(run),
+            life = Survivor.IMP_SECONDS
+        }
+        emit(run, {kind = "imp", x = enemy.x, y = enemy.y})
+    elseif Survivor.PathLevel(run, "void") > 0 then
+        run.voidKills = math.min(Survivor.VOID_KILLS, (run.voidKills or 0) + 1)
+        for ____, field in ipairs(run.fields or ({})) do
+            if field.key == "void" then
+                return
+            end
+        end
+        if run.voidKills < Survivor.VOID_KILLS then
+            return
+        end
+        run.voidKills = 0
+        local field = Motion.Open(
+            run,
+            "void",
+            enemy.x,
+            enemy.y,
+            area(run)
+        )
+        field.damage = hit * Survivor.VOID_SHARE
+        field.core = Survivor.VOID_CORE * area(run)
+        field.tickIn = Survivor.VOID_TICK
+    end
+end
+local function moveImps(run, stepSeconds)
+    if run.imps == nil or #run.imps == 0 then
+        return
+    end
+    local kept = {}
+    for ____, imp in ipairs(run.imps) do
+        local target = nil
+        local best = math.huge
+        for ____, enemy in ipairs(run.enemies) do
+            if enemy.hp > 0 then
+                local gap = length(enemy.x - imp.x, enemy.y - imp.y)
+                if gap < best then
+                    target = enemy
+                    best = gap
+                end
+            end
+        end
+        local alive = true
+        if target == nil then
+            imp.life = imp.life - stepSeconds
+            alive = imp.life > 1e-9
+        else
+            local touch = target.radius + Survivor.IMP_TOUCH
+            local travel = math.min(
+                Survivor.IMP_SPEED * stepSeconds,
+                math.max(0, best - touch)
+            )
+            if best > 0 then
+                imp.x = imp.x + (target.x - imp.x) / best * travel
+                imp.y = imp.y + (target.y - imp.y) / best * travel
+            end
+            if best - travel <= touch + 1e-9 then
+                blast(
+                    run,
+                    imp.x,
+                    imp.y,
+                    imp.radius,
+                    imp.damage,
+                    "imp",
+                    "shadow"
+                )
+                alive = false
+            end
+        end
+        if alive then
+            kept[#kept + 1] = imp
+        end
+    end
+    run.imps = kept
+end
+local function voidCores(run, stepSeconds)
+    for ____, field in ipairs(run.fields or ({})) do
+        if field.damage ~= nil then
+            field.tickIn = field.tickIn - stepSeconds
+            if field.tickIn <= 1e-9 then
+                field.tickIn = field.tickIn + Survivor.VOID_TICK
+                for ____, enemy in ipairs(run.enemies) do
+                    if enemy.hp > 0 and length(enemy.x - field.x, enemy.y - field.y) <= field.core + enemy.radius then
+                        applyHit(run, enemy, field.damage, "shadow")
+                    end
+                end
+            end
+        end
+    end
 end
 local function addZone(run, zone, cap)
     run.zones[#run.zones + 1] = zone
@@ -1857,7 +2261,7 @@ local function moveProjectiles(run, stepSeconds)
         local alive = true
         for ____, enemy in ipairs(run.enemies) do
             do
-                local __continue247
+                local __continue287
                 repeat
                     if enemy.hp > 0 and not projectile.hits[enemy.id] then
                         local reach = enemy.radius + projectile.radius
@@ -1866,9 +2270,12 @@ local function moveProjectiles(run, stepSeconds)
                         if dx * dx + dy * dy <= reach * reach then
                             projectile.hits[enemy.id] = true
                             if projectile.slow ~= nil then
-                                enemy.slow = math.max(enemy.slow, projectile.slow)
+                                Motion.Apply("icelance", enemy, projectile.slow)
                             end
                             applyHit(run, enemy, projectile.damage, projectile.weapon)
+                            if projectile.weapon == "shadow" and enemy.hp <= 0 then
+                                shadowKill(run, enemy, projectile.damage)
+                            end
                             if projectile.splash ~= nil then
                                 blast(
                                     run,
@@ -1893,7 +2300,7 @@ local function moveProjectiles(run, stepSeconds)
                                 end
                             end
                             if projectile.snake ~= nil then
-                                __continue247 = true
+                                __continue287 = true
                                 break
                             end
                             projectile.pierce = projectile.pierce - 1
@@ -1903,9 +2310,9 @@ local function moveProjectiles(run, stepSeconds)
                             end
                         end
                     end
-                    __continue247 = true
+                    __continue287 = true
                 until true
-                if not __continue247 then
+                if not __continue287 then
                     break
                 end
             end
@@ -1916,7 +2323,7 @@ local function moveProjectiles(run, stepSeconds)
     end
     run.projectiles = kept
 end
-local function strikeBack(run, enemy, damage, defense, poisons, source)
+local function strikeBack(run, enemy, damage, defense, source)
     local dealt = applyHit(
         run,
         enemy,
@@ -1924,12 +2331,37 @@ local function strikeBack(run, enemy, damage, defense, poisons, source)
         source,
         source == "thorns" and defense.thorns or nil
     )
-    if poisons and defense.venom > 0 and enemy.hp > 0 then
+    if source == "thorns" and defense.venom > 0 and enemy.hp > 0 then
         enemy.poison = Survivor.VENOM_SECONDS
         enemy.poisonDps = defense.venom
+        enemy.jumped = nil
     end
     if defense.siphon > 0 then
         heal(run, dealt * defense.siphon, defense)
+    end
+end
+local function reflectShield(run, attackers, dealt, absorbed, defense)
+    local total = 0
+    for ____, amount in ipairs(dealt) do
+        total = total + amount
+    end
+    if total <= 0 then
+        return
+    end
+    local share = absorbed / total
+    do
+        local i = 0
+        while i < #attackers do
+            local enemy = attackers[i + 1]
+            if enemy.hp > 0 then
+                if (enemy.spark or 0) <= run.time then
+                    enemy.spark = run.time + Survivor.RETRIBUTION_SPARK
+                    emit(run, {kind = "shieldspark", points = {{0, 0}, {enemy.x, enemy.y}}})
+                end
+                applyHit(run, enemy, dealt[i + 1] * share * defense.shieldReflect)
+            end
+            i = i + 1
+        end
     end
 end
 local function moveEnemies(run, stepSeconds)
@@ -1937,21 +2369,15 @@ local function moveEnemies(run, stepSeconds)
     local touching = false
     local incoming = 0
     local kept = {}
+    local attackers = {}
+    local dealt = {}
     for ____, enemy in ipairs(run.enemies) do
         if enemy.hp > 0 then
             enemy.flash = math.max(0, enemy.flash - stepSeconds)
-            enemy.slow = math.max(0, enemy.slow - stepSeconds)
-            enemy.root = math.max(0, (enemy.root or 0) - stepSeconds)
-            enemy.chill = math.max(0, (enemy.chill or 0) - stepSeconds)
+            Motion.Tick(enemy, stepSeconds)
             if (enemy.poison or 0) > 0 then
                 enemy.poison = math.max(0, enemy.poison - stepSeconds)
-                strikeBack(
-                    run,
-                    enemy,
-                    enemy.poisonDps * stepSeconds,
-                    defense,
-                    false
-                )
+                strikeBack(run, enemy, enemy.poisonDps * stepSeconds, defense)
             end
             if (enemy.burn or 0) > 0 and enemy.hp > 0 then
                 enemy.burn = math.max(0, enemy.burn - stepSeconds)
@@ -1959,29 +2385,33 @@ local function moveEnemies(run, stepSeconds)
             end
         end
         if enemy.hp > 0 then
+            Motion.Slide(enemy, stepSeconds)
+            Motion.Fields(run, enemy, stepSeconds)
             local gap = distance(enemy)
             local contact = Survivor.TOWER_RADIUS + enemy.radius
             if gap > contact then
-                local factor = enemy.root > 0 and 0 or (enemy.slow > 0 and Survivor.NOVA_SLOW_FACTOR or (enemy.chill > 0 and Survivor.CHILL_FACTOR or 1))
-                if defense.frostSlow > 0 and gap - enemy.radius <= Survivor.TOWER_RADIUS + defense.frostRadius then
-                    factor = factor > 0 and math.max(Survivor.SLOW_FLOOR, factor * (1 - defense.frostSlow)) or 0
-                end
-                local step = math.min(enemy.speed * stepSeconds * factor, gap - contact)
-                local x = enemy.x - enemy.x / gap * step
-                local y = enemy.y - enemy.y / gap * step
-                enemy.x = x
-                enemy.y = y
+                local inAura = defense.frostSlow > 0 and gap - enemy.radius <= Survivor.TOWER_RADIUS + defense.frostRadius
+                local factor = Motion.SpeedFactor(enemy, inAura and defense.frostSlow or 0)
+                local step = Motion.Walk(
+                    enemy,
+                    gap,
+                    contact,
+                    factor,
+                    stepSeconds
+                )
                 if defense.thorns > 0 and defense.bramble > 0 and gap - step - contact <= defense.bramble then
-                    if defense.root > 0 and not enemy.rooted then
-                        enemy.root = defense.root
-                        enemy.rooted = true
+                    if defense.root > 0 then
+                        Motion.Apply(
+                            "bramble",
+                            enemy,
+                            Survivor.PathLevel(run, "bramble")
+                        )
                     end
                     strikeBack(
                         run,
                         enemy,
                         defense.thorns * stepSeconds,
                         defense,
-                        true,
                         "thorns"
                     )
                 end
@@ -1990,13 +2420,16 @@ local function moveEnemies(run, stepSeconds)
                 local damage = enemy.damage * defense.armor * stepSeconds
                 local deflected = damage * defense.deflect
                 incoming = incoming + damage - deflected
+                if defense.shieldReflect > 0 then
+                    attackers[#attackers + 1] = enemy
+                    dealt[#dealt + 1] = damage - deflected
+                end
                 if deflected > 0 then
                     strikeBack(
                         run,
                         enemy,
                         deflected * defense.reflect,
                         defense,
-                        true,
                         "deflect"
                     )
                 end
@@ -2006,7 +2439,6 @@ local function moveEnemies(run, stepSeconds)
                         enemy,
                         defense.thorns * stepSeconds,
                         defense,
-                        true,
                         "thorns"
                     )
                 end
@@ -2026,23 +2458,50 @@ local function moveEnemies(run, stepSeconds)
     local broke = false
     if incoming > 0 then
         local absorbed = math.min(run.shield, incoming)
+        local rest = incoming - absorbed
         if absorbed > 0 and absorbed == run.shield and defense.shield > 0 then
             emit(run, {kind = "shieldbreak"})
             broke = true
+            if run.shieldWhole and rest > 0 then
+                rest = 0
+                emit(run, {kind = "shieldblock"})
+            end
+            run.shieldWhole = nil
         end
         run.shield = run.shield - absorbed
-        local rest = incoming - absorbed
         local green = math.min(run.overgrowth, rest)
         run.overgrowth = run.overgrowth - green
         run.hp = run.hp - (rest - green)
-        run.shieldPause = defense.shieldPause
+        if broke and defense.shieldBreakPause > defense.shieldPause then
+            run.shieldPause = defense.shieldBreakPause
+            run.shieldLong = true
+        elseif run.shieldLong then
+            run.shieldPause = math.max(run.shieldPause, defense.shieldPause)
+        else
+            run.shieldPause = defense.shieldPause
+        end
         if defense.revenge > 0 then
             run.revengeCharge = math.min(defense.revengeThreshold, run.revengeCharge + incoming)
+        end
+        if absorbed > 0 and defense.shieldReflect > 0 then
+            reflectShield(
+                run,
+                attackers,
+                dealt,
+                absorbed,
+                defense
+            )
         end
     else
         run.shieldPause = math.max(0, run.shieldPause - stepSeconds)
         if run.shieldPause == 0 then
+            run.shieldLong = nil
+            local full = run.shield >= defense.shield
             run.shield = math.min(defense.shield, run.shield + defense.shieldRefill * stepSeconds)
+            if defense.bulwark and not full and run.shield >= defense.shield then
+                run.shieldWhole = true
+                emit(run, {kind = "shieldfull"})
+            end
         end
     end
     if broke and defense.retribution > 0 then
@@ -2108,7 +2567,10 @@ local function step(run, stepSeconds)
     fire(run, stepSeconds)
     moveProjectiles(run, stepSeconds)
     burnGround(run, stepSeconds)
+    voidCores(run, stepSeconds)
+    moveImps(run, stepSeconds)
     local wasHp = run.hp
+    Motion.Age(run, stepSeconds)
     if moveEnemies(run, stepSeconds) and math.floor(wasHp / 5) ~= math.floor(run.hp / 5) then
         emit(run, {kind = "hurt"})
     end
@@ -2125,6 +2587,8 @@ local function step(run, stepSeconds)
         end
         emit(run, {kind = "revive"})
         run.zones = {}
+        Motion.Clear(run)
+        run.imps = {}
         if defense.phoenix > 0 then
             local radius = Survivor.PHOENIX_RADIUS * area(run)
             blast(
@@ -2137,7 +2601,7 @@ local function step(run, stepSeconds)
             )
             for ____, enemy in ipairs(run.enemies) do
                 if enemy.hp > 0 and distance(enemy) - enemy.radius <= radius then
-                    push(enemy, Survivor.PHOENIX_PUSH)
+                    Motion.Apply("phoenix", enemy)
                 end
             end
         end
@@ -2181,6 +2645,8 @@ local function step(run, stepSeconds)
     if run.hp <= 0 then
         run.hp = 0
         run.finished = "lost"
+        Motion.Clear(run)
+        run.imps = {}
         emit(run, {kind = "lost"})
     end
 end
@@ -2202,6 +2668,7 @@ Survivor.TakeEvents = function(run)
     run.events = {}
     return events
 end
+Survivor.Motion = Motion
 ____exports.Survivor = Survivor
 return ____exports
  end,
@@ -2259,11 +2726,7 @@ ____exports.ITEM_GLYPHS = {
     volley = "three",
     pierce = "pierce",
     reach = "rings",
-    venom = "drop",
-    bramble = "spikes",
     siphon = "swirl",
-    bulwark = "wall",
-    retribution = "burst",
     overgrowth = "leaf",
     armor = "shield",
     vitality = "heart",
@@ -2691,34 +3154,32 @@ ____exports.FAMILIES = {
         "pierce",
         "reach"
     }},
-    {group = "upgrade", name = "Thorn upgrades", keys = {"venom", "bramble", "siphon"}},
-    {group = "upgrade", name = "Barrier upgrades", keys = {"bulwark", "retribution"}},
+    {group = "upgrade", name = "Thorn upgrade", keys = {"siphon"}},
     {group = "upgrade", name = "Healing upgrade", keys = {"overgrowth"}},
     {group = "passive", name = "Hard skin", keys = {"thorns", "deflect", "armor", "frostaura"}},
-    {group = "passive", name = "Shield", keys = {"barrier"}},
-    {group = "passive", name = "Strike back", keys = {"revenge"}},
+    {group = "passive", name = "Shield and strike back", keys = {"barrier", "revenge"}},
     {group = "passive", name = "Life", keys = {
+        "vitality",
+        "undying",
         "regen",
         "leech",
-        "laststand",
-        "vitality",
-        "undying"
+        "laststand"
     }}
 }
-____exports.SYNERGIES = {
-    {from = "laststand", to = "regen", text = "Below 40% health regeneration heals 50% more per level"},
-    {from = "laststand", to = "leech", text = "Below 40% health leech heals 50% more per level"},
-    {from = "laststand", to = "siphon", text = "Below 40% health siphon heals 50% more per level"},
-    {from = "might", to = "venom", text = "Might also raises venom damage"},
-    {from = "vitality", to = "overgrowth", text = "More maximum health makes a bigger overgrowth shield"}
-}
+____exports.SYNERGIES = {{from = "laststand", to = "regen", text = "Below 40% health regeneration heals 50% more per level"}, {from = "laststand", to = "leech", text = "Below 40% health leech heals 50% more per level"}, {from = "laststand", to = "siphon", text = "Below 40% health siphon heals 50% more per level"}, {from = "vitality", to = "overgrowth", text = "More maximum health makes a bigger overgrowth shield"}}
 ____exports.PATH_LINKS = {
     heartwood = {},
-    colossus = {boosts = {attacks = true, keys = {"thorns", "venom", "revenge", "retribution"}, text = "Works like might: maximum health raises the damage of every attack, thorns, venom, revenge and retribution"}},
+    colossus = {boosts = {attacks = true, keys = {"thorns", "revenge", "barrier"}, text = "Works like might: maximum health raises the damage of every attack, thorns, poison, revenge and the barrier's retribution"}},
     phoenix = {adds = {{key = "might", text = "Might raises the burst damage"}, {key = "reach", text = "Reach widens the burst"}, {key = "vitality", text = "The burst is a share of maximum health"}}},
     eternal = {},
     napalm = {adds = {{key = "reach", text = "Reach also widens the burning ground"}, {key = "might", text = "Might also raises the burning ground's damage"}}},
-    flamesnake = {drops = {{key = "pierce", text = "Not a projectile any more: the flame passes through every monster anyway"}}, adds = {{key = "reach", text = "Reach makes the flame wider (no explosion any more)"}, {key = "volley", text = "Volley sends one more flame"}}}
+    flamesnake = {drops = {{key = "pierce", text = "Not a projectile any more: the flame passes through every monster anyway"}}, adds = {{key = "reach", text = "Reach makes the flame wider (no explosion any more)"}, {key = "volley", text = "Volley sends one more flame"}}},
+    imps = {drops = {{key = "pierce", text = "The bolt stops in the first monster: penetration does nothing"}}, adds = {{key = "reach", text = "Reach widens the imps' blast"}}},
+    void = {adds = {{key = "reach", text = "Reach widens the black hole's pull and core"}}},
+    venom = {adds = {{key = "might", text = "Might also raises the poison's damage"}, {key = "siphon", text = "Siphon also heals from the poison"}}},
+    bramble = {adds = {{key = "reach", text = "Reach widens the root ring"}}},
+    bulwark = {},
+    retribution = {adds = {{key = "might", text = "Might raises the reflected damage and the break blast"}, {key = "reach", text = "Reach widens the break blast"}}}
 }
 ____exports.SIZE = {
     width = 960,
@@ -3006,7 +3467,12 @@ function ____exports.LiveState(graph, items, paths, elements)
     end
     return {nodes = nodes, lit = lit}
 end
+local PATH_CUES = {imp = "imps", void = "void"}
 function ____exports.PingKey(event, paths)
+    local cue = PATH_CUES[event.weapon or event.field or ""]
+    if cue ~= nil then
+        return cue
+    end
     local base = event.weapon or (Survivor.ITEM_BY_KEY[event.kind] ~= nil and event.kind or nil)
     if base == nil then
         return nil

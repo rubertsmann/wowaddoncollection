@@ -1,3 +1,20 @@
+# GuildGames 1.21.0
+
+Survivor's monsters now move by shared physics. A knockback slides them back instead of jumping them away, and slow
+monsters are pushed less than fast ones. Some new paths pull monsters in or hold them for a moment.
+
+Three more abilities get split paths:
+- Shadow bolt: Imps (every kill leaves an imp that runs to the next monster and blows up) or Void (every 10th kill
+  opens a black hole that pulls monsters in).
+- Thorns: Venom (thorns poison, and the poison jumps on when a monster dies) or Bramble (thorns reach a ring around
+  the tower and root monsters for a moment).
+- Barrier: Bulwark (a smaller shield that refills quickly) or Retribution (the shield strikes back at attackers and
+  explodes when it breaks).
+
+The venom, bramble, bulwark and retribution upgrade cards are gone: they are paths now.
+
+A /reload is enough after updating.
+
 # GuildGames 1.20.0
 
 Survivor's pick menus have a new map button at the top right: "Who affects what". It opens a map of every ability over

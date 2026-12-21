@@ -18,13 +18,11 @@ export const FAMILIES: Family[] = [
     { group: "active", name: "Around the tower", keys: ["cleave", "nova"] },
     { group: "active", name: "Chains and strikes", keys: ["lightning", "smite", "starfall"] },
     { group: "upgrade", name: "Weapon upgrades", keys: ["might", "haste", "volley", "pierce", "reach"] },
-    { group: "upgrade", name: "Thorn upgrades", keys: ["venom", "bramble", "siphon"] },
-    { group: "upgrade", name: "Barrier upgrades", keys: ["bulwark", "retribution"] },
+    { group: "upgrade", name: "Thorn upgrade", keys: ["siphon"] },
     { group: "upgrade", name: "Healing upgrade", keys: ["overgrowth"] },
     { group: "passive", name: "Hard skin", keys: ["thorns", "deflect", "armor", "frostaura"] },
-    { group: "passive", name: "Shield", keys: ["barrier"] },
-    { group: "passive", name: "Strike back", keys: ["revenge"] },
-    { group: "passive", name: "Life", keys: ["regen", "leech", "laststand", "vitality", "undying"] },
+    { group: "passive", name: "Shield and strike back", keys: ["barrier", "revenge"] },
+    { group: "passive", name: "Life", keys: ["vitality", "undying", "regen", "leech", "laststand"] },
 ];
 
 // links the requires lists do not show (checked against the rules by hand: keep them true)
@@ -32,7 +30,6 @@ export const SYNERGIES: Synergy[] = [
     { from: "laststand", to: "regen", text: "Below 40% health regeneration heals 50% more per level" },
     { from: "laststand", to: "leech", text: "Below 40% health leech heals 50% more per level" },
     { from: "laststand", to: "siphon", text: "Below 40% health siphon heals 50% more per level" },
-    { from: "might", to: "venom", text: "Might also raises venom damage" },
     { from: "vitality", to: "overgrowth", text: "More maximum health makes a bigger overgrowth shield" },
 ];
 
@@ -41,8 +38,8 @@ export const SYNERGIES: Synergy[] = [
 // only this path; `boosts`: what only this path makes better. Every path has an entry (an empty one when it changes none).
 export const PATH_LINKS: { [path: string]: PathLinks } = {
     heartwood: {},
-    colossus: { boosts: { attacks: true, keys: ["thorns", "venom", "revenge", "retribution"],
-        text: "Works like might: maximum health raises the damage of every attack, thorns, venom, revenge and retribution" } },
+    colossus: { boosts: { attacks: true, keys: ["thorns", "revenge", "barrier"],
+        text: "Works like might: maximum health raises the damage of every attack, thorns, poison, revenge and the barrier's retribution" } },
     phoenix: { adds: [
         { key: "might", text: "Might raises the burst damage" },
         { key: "reach", text: "Reach widens the burst" },
@@ -56,6 +53,18 @@ export const PATH_LINKS: { [path: string]: PathLinks } = {
         adds: [
             { key: "reach", text: "Reach makes the flame wider (no explosion any more)" },
             { key: "volley", text: "Volley sends one more flame" }] },
+    imps: {
+        drops: [{ key: "pierce", text: "The bolt stops in the first monster: penetration does nothing" }],
+        adds: [{ key: "reach", text: "Reach widens the imps' blast" }] },
+    void: { adds: [{ key: "reach", text: "Reach widens the black hole's pull and core" }] },
+    venom: { adds: [
+        { key: "might", text: "Might also raises the poison's damage" },
+        { key: "siphon", text: "Siphon also heals from the poison" }] },
+    bramble: { adds: [{ key: "reach", text: "Reach widens the root ring" }] },
+    bulwark: {},
+    retribution: { adds: [
+        { key: "might", text: "Might raises the reflected damage and the break blast" },
+        { key: "reach", text: "Reach widens the break blast" }] },
 };
 
 export type EdgeKind = "req" | "syn" | "fork" | "drop";
@@ -234,7 +243,13 @@ export function Dropped(upgrade: string, ability: string, path: string | undefin
 }
 
 // the node an event of the run flashes: the striking ability, or its path once it took one (undefined: none)
-export function PingKey(event: { kind: string; weapon?: string }, paths: { [key: string]: string | undefined }): string | undefined {
+// cues that belong to a path, not to an ability: an imp's blast, a black hole opening
+const PATH_CUES: { [cue: string]: string | undefined } = { imp: "imps", void: "void" };
+
+export function PingKey(event: { kind: string; weapon?: string; field?: string },
+    paths: { [key: string]: string | undefined }): string | undefined {
+    const cue = PATH_CUES[event.weapon ?? event.field ?? ""];
+    if (cue !== undefined) return cue;
     const base = event.weapon ?? (Survivor.ITEM_BY_KEY[event.kind] !== undefined ? event.kind : undefined);
     if (base === undefined) return undefined;
     return paths[base] ?? base;
