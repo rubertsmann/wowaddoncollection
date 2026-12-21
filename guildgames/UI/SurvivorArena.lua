@@ -140,6 +140,8 @@ local PATH_TEXT = {
     flamesnake = { name = Text["Flamesnake"], description = Text["No explosion: a wavy flame runs to the arena edge, hits every monster it touches once for 70% and leaves a trail that burns 1 s for 20% every 0.5 s; 20% slower."] },
     imps = { name = Text["Imps"], description = Text["The bolt stops in the first monster. Every monster it kills leaves an imp that runs to the next monster and blows up for 60% of the hit in 25 px; at most 6 imps."] },
     void = { name = Text["Void"], description = Text["Every 10th bolt kill opens a black hole for 2 s: it pulls in monsters within 90 px and hits those in its core for 50% every 0.5 s. 25% slower, passes one monster less."] },
+    prickly = { name = Text["Prickly"], description = Text["Stars hit only their target for 80%, but stick in it for 3 s and prick every monster touching it for 40% of the hit per second, carrying the element like thorns."] },
+    highlight = { name = Text["Highlight"], description = Text["Stars hit for 50%, but mark what they hit for 4 s: a marked monster takes 8% more per starfall level from everything else (more with might)."] },
     venom = { name = Text["Venom"], description = Text["Thorns deal 40%, but poison: 3 damage per second for 3 s. When a poisoned monster dies, the poison jumps once to the nearest monster within 40 px."] },
     bramble = { name = Text["Bramble"], description = Text["Thorns deal 60%, but reach a ring 10 px beyond the tower; a monster entering it is rooted for 0.3 s, once."] },
     bulwark = { name = Text["Bulwark"], description = Text["A smaller barrier (10 a level) that refills after 1.5 s at 40 per second. When full, it blocks the hit that breaks it whole."] },

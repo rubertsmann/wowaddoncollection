@@ -145,3 +145,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Evidence: `luajit tests/run.lua` -> 857 passed, 0 failed; `npm test` -> "the web build stays within tolerance of the addon build", "the web build shows the same menus as the addon build (100 walks)"; `node tools/survivor_skills_page_check.js` -> OK: 31 abilities, 6 elements, 6 split paths; bouts at barrier 5 over 60 s, taken plain/bulwark/retribution (retribution sent back): steady 287/0/287 (244), paced 824/150/824 (319), heavy 2058/2128/2268 (2472), burst 1064/1000/1334 (791), swarm 1427/1452/1427 (469), lone 300/400/300 (375); bot runs over 40 seeds: no survival change (barrier rarely owned at the path menu); deploy -> GuildGames-Dev: 125 files, 0 written (the watcher had copied it), /reload is enough
 - Note: monster damage is continuous (per step), so the "whole hit" Bulwark blocks is one step of contact (about 1/30 s of damage), not a big hit.
 - Next: user QA in the browser and in game (verify.md B1-B6); then T10 Revenge (Wrath / Retaliate)
+
+## 2026-12-21 15:33 | NOTE | checkpoint commit before the break
+- Did: committed the 193 plan, the 189 plan updates and the unfinished Starfall paths (prickly, highlight) as they are; tagged guildgames/plan-193 and pushed
+- Result: offline suite 859 passed, 5 failed (golden runs, recorded menus, 3 Starfall path tests); all from the unfinished Starfall work
+- Evidence: luajit tests/run.lua
+- Next: when the user says build: finish or revert Starfall, then 193 T1-T9 (stop after T9), then the 189 paths on top

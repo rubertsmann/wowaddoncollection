@@ -41,6 +41,7 @@ const HOLD_MS = 350;
 const AREA = new Set(["nova", "cleave"]);
 const SHADOW = "#a64ed9";
 const VENOM = "#6fe24a", VINE = "#8a6a32", HOLY = "#ffd75e";
+const STAR = "#c9b8ff", MARK = "#b06bff";   // starfall paths: the stuck star and its pricks, the highlight orb
 
 const esc = (text: string | number): string => String(text).replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -383,6 +384,8 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
                 burst(event.x!, event.y!, 10, 50);
             } else if (kind === "poisonjump") {   // the poison leaps on: a green drop arcs to the next monster
                 effects.push({ kind: "drop", x: 0, y: 0, radius: 0, color: VENOM, age: 0, life: 0.35, points: event.points });
+            } else if (kind === "prick") {   // prickly: a short pale spark from the stuck star to the pricked monster
+                effects.push({ kind: "zap", x: 0, y: 0, radius: 0, color: STAR, age: 0, life: 0.15, points: event.points });
             } else if (kind === "shieldspark") {   // retribution: a thin gold spark back at the attacker
                 effects.push({ kind: "zap", x: 0, y: 0, radius: 0, color: HOLY, age: 0, life: 0.2, points: event.points });
             } else if (kind === "shieldfull") {   // bulwark: a short blue pulse when the shield is full again
@@ -493,6 +496,23 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
                 ctx.quadraticCurveTo(x + Math.cos(a + 0.6) * (r + 1), y + Math.sin(a + 0.6) * (r + 1), x + Math.cos(a + 1.1) * r * 0.4, y + Math.sin(a + 1.1) * r * 0.4);
             }
             ctx.stroke();
+        }
+        if ((enemy.star ?? 0) > 0) {   // prickly: a small four-point star stuck in the monster
+            const s = Math.max(3, r * 0.7);
+            ctx.fillStyle = STAR; ctx.beginPath();
+            for (let i = 0; i < 8; i++) {
+                const a = i * Math.PI / 4 + run.time * 3, d = i % 2 === 0 ? s : s * 0.35;
+                ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+            }
+            ctx.closePath(); ctx.fill();
+        }
+        if ((enemy.mark ?? 0) > 0) {   // highlight: a glowing violet orb above the monster, fading in its last second
+            const fade = Math.min(1, enemy.mark!), oy = y - r - 11, pulse = 1 + 0.15 * Math.sin(run.time * 8);
+            ctx.globalAlpha = 0.35 * fade; ctx.fillStyle = MARK;
+            ctx.beginPath(); ctx.arc(x, oy, 5 * pulse, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = fade; ctx.fillStyle = "#e6d4ff";
+            ctx.beginPath(); ctx.arc(x, oy, 2.2, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = 1;
         }
         if (enemy.hp < enemy.maxHp) {
             ctx.fillStyle = "#000a"; ctx.fillRect(x - r, y - r - 5, 2 * r, 3);

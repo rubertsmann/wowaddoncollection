@@ -1,5 +1,5 @@
 -- GENERATED from guildgames/survivor (TypeScript): do not edit. Change src/rules/*.ts or src/view/*.ts, then run
--- `npm run build` in guildgames/survivor. checksum 329b8b11 source 793c87d7
+-- `npm run build` in guildgames/survivor. checksum e99c01f2 source 765deb83
 --
 -- Survivor (third game): the whole simulation (rules only), so it runs and is balanced offline, in the addon and in
 -- the web page. UI/SurvivorArena.lua draws a run; Core/Minigames/SurvivorBetting.lua books its stake.
@@ -392,7 +392,8 @@ ____exports.Survivor.ITEMS = {
         kind = "active",
         maximum = 5,
         icon = "Interface\\Icons\\Spell_Arcane_StarFire",
-        color = {0.7, 0.6, 1}
+        color = {0.7, 0.6, 1},
+        paths = {"prickly", "highlight"}
     },
     {
         key = "might",
@@ -762,6 +763,13 @@ ____exports.Survivor.VOID_SHARE = 0.5
 ____exports.Survivor.VOID_TICK = 0.5
 ____exports.Survivor.VOID_COOLDOWN = 1.25
 ____exports.Survivor.VOID_PIERCE = 1
+____exports.Survivor.PRICKLY_HIT = 0.8
+____exports.Survivor.PRICKLY_PRICK = 0.4
+____exports.Survivor.PRICKLY_SECONDS = 3
+____exports.Survivor.PRICKLY_REACH = 15
+____exports.Survivor.HIGHLIGHT_HIT = 0.5
+____exports.Survivor.HIGHLIGHT_MARK = 0.08
+____exports.Survivor.HIGHLIGHT_SECONDS = 4
 ____exports.Survivor.GROUND_TICK = 0.5
 ____exports.Survivor.NOVA_SLOW_SECONDS = 2
 ____exports.Survivor.NOVA_SLOW_FACTOR = 0.45
@@ -1262,6 +1270,14 @@ Survivor.WeaponStats = function(run, key)
             stats.cooldown = stats.cooldown * Survivor.FLAMESNAKE_COOLDOWN
             stats.splash = nil
         end
+        if key == "starfall" and Survivor.PathLevel(run, "prickly") > 0 then
+            stats.prick = stats.damage * Survivor.PRICKLY_PRICK
+            stats.damage = stats.damage * Survivor.PRICKLY_HIT
+            stats.radius = nil
+        elseif key == "starfall" and Survivor.PathLevel(run, "highlight") > 0 then
+            stats.mark = Survivor.HIGHLIGHT_MARK * level * might(run)
+            stats.damage = stats.damage * Survivor.HIGHLIGHT_HIT
+        end
         if stats.radius ~= nil then
             stats.radius = stats.radius * area(run) * focus
         end
@@ -1453,10 +1469,14 @@ local function poisonJump(run, dead)
     end
     emit(run, {kind = "poisonjump", points = {{dead.x, dead.y}, {target.x, target.y}}})
 end
-local function hurtEnemy(run, enemy, damage)
+local function hurtEnemy(run, enemy, damage, source)
     if enemy.hp <= 0 then
-        return
+        return 0
     end
+    if (enemy.mark or 0) > 0 and source ~= "starfall" then
+        damage = damage * (1 + enemy.markBonus)
+    end
+    local dealt = math.min(damage, enemy.hp)
     enemy.hp = enemy.hp - damage
     enemy.flash = 0.12
     if enemy.hp <= 0 then
@@ -1475,6 +1495,7 @@ local function hurtEnemy(run, enemy, damage)
     else
         emit(run, {kind = "hit", x = enemy.x, y = enemy.y})
     end
+    return dealt
 end
 Survivor.Bomb = function(run)
     local killed = 0
@@ -1772,14 +1793,13 @@ local function quake(run, x, y, damage, pushes)
         element = "earth"
     })
 end
-local function applyHit(run, enemy, damage, source, rate)
+local function applyHit(run, enemy, damage, source, rate, as)
     if enemy.hp <= 0 then
         return 0
     end
-    local dealt = math.min(damage, enemy.hp)
     local x = enemy.x
     local y = enemy.y
-    hurtEnemy(run, enemy, damage)
+    local dealt = hurtEnemy(run, enemy, damage, source)
     local ____temp_2
     if source ~= nil and run.elements ~= nil then
         ____temp_2 = run.elements[source]
@@ -1790,7 +1810,7 @@ local function applyHit(run, enemy, damage, source, rate)
     if element == nil then
         return dealt
     end
-    local kind = Survivor.ElementTargetType(source)
+    local kind = as or Survivor.ElementTargetType(source)
     local effects = Survivor.ELEMENT_EFFECTS[element]
     local value = effects ~= nil and effects[kind] or 0
     if element == "fire" and enemy.hp > 0 then
@@ -1977,15 +1997,38 @@ local function fireRanged(run, key, stats, targets)
                     pool,
                     draw(run, #pool)
                 )
-                blast(
-                    run,
-                    enemy.x,
-                    enemy.y,
-                    stats.radius,
-                    stats.damage,
-                    key,
-                    key
-                )
+                if stats.prick ~= nil then
+                    applyHit(run, enemy, stats.damage, key)
+                    emit(run, {
+                        kind = "blast",
+                        x = enemy.x,
+                        y = enemy.y,
+                        radius = enemy.radius,
+                        weapon = key
+                    })
+                    if enemy.hp > 0 then
+                        enemy.starDps = (enemy.star or 0) > 0 and math.max(enemy.starDps or 0, stats.prick) or stats.prick
+                        enemy.star = Survivor.PRICKLY_SECONDS
+                    end
+                else
+                    blast(
+                        run,
+                        enemy.x,
+                        enemy.y,
+                        stats.radius,
+                        stats.damage,
+                        key,
+                        key
+                    )
+                    if stats.mark ~= nil then
+                        for ____, other in ipairs(run.enemies) do
+                            if other.hp > 0 and length(other.x - enemy.x, other.y - enemy.y) <= stats.radius + other.radius then
+                                other.mark = Survivor.HIGHLIGHT_SECONDS
+                                other.markBonus = stats.mark
+                            end
+                        end
+                    end
+                end
                 strike = strike + 1
             end
         end
@@ -2163,6 +2206,41 @@ local function voidCores(run, stepSeconds)
         end
     end
 end
+local function starfallMarks(run, stepSeconds)
+    for ____, enemy in ipairs(run.enemies) do
+        if (enemy.mark or 0) > 0 then
+            enemy.mark = math.max(0, enemy.mark - stepSeconds)
+        end
+    end
+    for ____, carrier in ipairs(run.enemies) do
+        if (carrier.star or 0) > 0 and carrier.hp > 0 then
+            carrier.star = math.max(0, carrier.star - stepSeconds)
+            local drawn = run.time >= (carrier.starAt or 0)
+            local pricked = false
+            for ____, enemy in ipairs(run.enemies) do
+                if enemy ~= carrier and enemy.hp > 0 and length(enemy.x - carrier.x, enemy.y - carrier.y) <= carrier.radius + Survivor.PRICKLY_REACH + enemy.radius then
+                    local x = enemy.x
+                    local y = enemy.y
+                    applyHit(
+                        run,
+                        enemy,
+                        carrier.starDps * stepSeconds,
+                        "starfall",
+                        carrier.starDps,
+                        "thorns"
+                    )
+                    if drawn then
+                        emit(run, {kind = "prick", points = {{carrier.x, carrier.y}, {x, y}}})
+                    end
+                    pricked = true
+                end
+            end
+            if drawn and pricked then
+                carrier.starAt = run.time + 0.25
+            end
+        end
+    end
+end
 local function addZone(run, zone, cap)
     run.zones[#run.zones + 1] = zone
     local alive = 0
@@ -2261,7 +2339,7 @@ local function moveProjectiles(run, stepSeconds)
         local alive = true
         for ____, enemy in ipairs(run.enemies) do
             do
-                local __continue287
+                local __continue309
                 repeat
                     if enemy.hp > 0 and not projectile.hits[enemy.id] then
                         local reach = enemy.radius + projectile.radius
@@ -2300,7 +2378,7 @@ local function moveProjectiles(run, stepSeconds)
                                 end
                             end
                             if projectile.snake ~= nil then
-                                __continue287 = true
+                                __continue309 = true
                                 break
                             end
                             projectile.pierce = projectile.pierce - 1
@@ -2310,9 +2388,9 @@ local function moveProjectiles(run, stepSeconds)
                             end
                         end
                     end
-                    __continue287 = true
+                    __continue309 = true
                 until true
-                if not __continue287 then
+                if not __continue309 then
                     break
                 end
             end
@@ -2569,6 +2647,7 @@ local function step(run, stepSeconds)
     burnGround(run, stepSeconds)
     voidCores(run, stepSeconds)
     moveImps(run, stepSeconds)
+    starfallMarks(run, stepSeconds)
     local wasHp = run.hp
     Motion.Age(run, stepSeconds)
     if moveEnemies(run, stepSeconds) and math.floor(wasHp / 5) ~= math.floor(run.hp / 5) then
@@ -2589,6 +2668,9 @@ local function step(run, stepSeconds)
         run.zones = {}
         Motion.Clear(run)
         run.imps = {}
+        for ____, enemy in ipairs(run.enemies) do
+            enemy.star = nil
+        end
         if defense.phoenix > 0 then
             local radius = Survivor.PHOENIX_RADIUS * area(run)
             blast(
@@ -3176,6 +3258,8 @@ ____exports.PATH_LINKS = {
     flamesnake = {drops = {{key = "pierce", text = "Not a projectile any more: the flame passes through every monster anyway"}}, adds = {{key = "reach", text = "Reach makes the flame wider (no explosion any more)"}, {key = "volley", text = "Volley sends one more flame"}}},
     imps = {drops = {{key = "pierce", text = "The bolt stops in the first monster: penetration does nothing"}}, adds = {{key = "reach", text = "Reach widens the imps' blast"}}},
     void = {adds = {{key = "reach", text = "Reach widens the black hole's pull and core"}}},
+    prickly = {drops = {{key = "reach", text = "No blast any more: the star hits its target only, so reach does nothing"}}, adds = {{key = "volley", text = "Volley sends one more star, so one more monster carries a pricking star"}}},
+    highlight = {boosts = {attacks = true, keys = {"thorns", "deflect", "revenge", "barrier"}, text = "Marked monsters take more damage from every attack, thorns, poison, burns, revenge and the barrier's retribution"}, adds = {{key = "might", text = "Might also raises the mark's bonus damage"}}},
     venom = {adds = {{key = "might", text = "Might also raises the poison's damage"}, {key = "siphon", text = "Siphon also heals from the poison"}}},
     bramble = {adds = {{key = "reach", text = "Reach widens the root ring"}}},
     bulwark = {},

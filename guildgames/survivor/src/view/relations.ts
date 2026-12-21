@@ -57,6 +57,12 @@ export const PATH_LINKS: { [path: string]: PathLinks } = {
         drops: [{ key: "pierce", text: "The bolt stops in the first monster: penetration does nothing" }],
         adds: [{ key: "reach", text: "Reach widens the imps' blast" }] },
     void: { adds: [{ key: "reach", text: "Reach widens the black hole's pull and core" }] },
+    prickly: {
+        drops: [{ key: "reach", text: "No blast any more: the star hits its target only, so reach does nothing" }],
+        adds: [{ key: "volley", text: "Volley sends one more star, so one more monster carries a pricking star" }] },
+    highlight: { boosts: { attacks: true, keys: ["thorns", "deflect", "revenge", "barrier"],
+        text: "Marked monsters take more damage from every attack, thorns, poison, burns, revenge and the barrier's retribution" },
+        adds: [{ key: "might", text: "Might also raises the mark's bonus damage" }] },
     venom: { adds: [
         { key: "might", text: "Might also raises the poison's damage" },
         { key: "siphon", text: "Siphon also heals from the poison" }] },

@@ -130,3 +130,4 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 190 | Survivor shared menus and cards for game and web | verifying | 1.19.0 | - | [190-survivor-shared-menus-and-cards-for-game-and-web](190-survivor-shared-menus-and-cards-for-game-and-web/spec.md) |
 | 191 | Survivor live relation map in game and web | done | 1.20.0 | - | [191-survivor-live-relation-map-in-game-and-web](191-survivor-live-relation-map-in-game-and-web/spec.md) |
 | 192 | Survivor shared physics for monsters | verifying | 1.21.0 | - | [192-survivor-shared-physics-for-monsters](192-survivor-shared-physics-for-monsters/spec.md) |
+| 193 | Survivor shared effect building blocks | planned | - | - | [193-survivor-shared-effect-building-blocks](193-survivor-shared-effect-building-blocks/spec.md) |

@@ -108,6 +108,12 @@ local PATH_SUMMARY = {
         return "hole every " .. Survivor.VOID_KILLS .. " kills: pull " .. Survivor.FORCES.void.radius .. " px, core " ..
             round(s.damage * Survivor.VOID_SHARE, 1) .. " every " .. Survivor.VOID_TICK .. " s, bolt every " ..
             round(s.cooldown, 2) .. " s, passes " .. s.pierce end,
+    prickly = function(l) local s = Survivor.WeaponStats(fake({ starfall = l }, 1, { starfall = "prickly" }), "starfall")
+        return s.count .. " stars of " .. round(s.damage, 1) .. " into their target, stuck " .. Survivor.PRICKLY_SECONDS ..
+            " s, pricking " .. round(s.prick, 1) .. "/s within " .. Survivor.PRICKLY_REACH .. " px" end,
+    highlight = function(l) local s = Survivor.WeaponStats(fake({ starfall = l }, 1, { starfall = "highlight" }), "starfall")
+        return s.count .. " stars of " .. round(s.damage, 1) .. ", marked monsters take +" .. round(100 * s.mark) ..
+            "% from everything else for " .. Survivor.HIGHLIGHT_SECONDS .. " s" end,
     venom = function(l) local d = defense({ thorns = l }, 1, { thorns = "venom" })
         return "thorns " .. round(d.thorns, 1) .. "/s, poison " .. round(d.venom, 1) .. "/s for " .. Survivor.VENOM_SECONDS ..
             " s, jumps once " .. Survivor.VENOM_JUMP .. " px" end,

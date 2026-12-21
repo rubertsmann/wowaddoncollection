@@ -119,6 +119,19 @@ local function barrierBouts(Survivor, path, count, dps, touch, rest)
     return 1e6 - run.hp, dealt
 end
 
+-- the damage starfall at level 3 (`path` or plain) plus `extra` items deals in `seconds` to monsters placed at `spots`
+local function starfallDamage(Survivor, path, extra, spots, seconds)
+    local items = { starfall = 3 }
+    for key, level in pairs(extra or {}) do items[key] = level end
+    local run = standoff(Survivor, items)
+    run.paths.starfall = path; run.xpNext = 1e9
+    for index, spot in ipairs(spots) do run.enemies[index] = dummy(index, spot[1], spot[2]) end
+    play(Survivor, run, seconds)
+    local total = 0
+    for _, enemy in ipairs(run.enemies) do total = total + enemy.maxHp - enemy.hp end
+    return total
+end
+
 return {
     ["survivor paths: element menus at 5, 13, 21, 29 and path menus at 9, 17, 25 take turns"] = function(harness)
         local Survivor = harness.addon({ now = NOW }).Survivor
@@ -760,5 +773,159 @@ return {
             harness.equal(dealt.plain[name], 0); harness.equal(dealt.bulwark[name], 0)
         end
         harness.truthy(plainAll / retributionAll >= 0.85, "retribution survives at least 0.85x of plain: " .. plainAll / retributionAll)
+    end,
+
+    ["survivor paths: starfall prickly: 80% into the target only, a star of 40% per second, every level"] = function(harness)
+        local Survivor = harness.addon({ now = NOW }).Survivor
+        for level = 1, 5 do
+            local plain = Survivor.WeaponStats(standoff(Survivor, { starfall = level }), "starfall")
+            local run = standoff(Survivor, { starfall = level })
+            run.paths.starfall = "prickly"
+            local stats = Survivor.WeaponStats(run, "starfall")
+            near(harness, stats.damage, plain.damage * Survivor.PRICKLY_HIT, "hit at " .. level)
+            near(harness, stats.prick, plain.damage * Survivor.PRICKLY_PRICK, "prick at " .. level)
+            harness.equal(stats.radius, nil, "no blast at " .. level)
+            harness.equal(stats.count, plain.count, "stars at " .. level)
+            harness.equal(stats.mark, nil)
+        end
+    end,
+
+    ["survivor paths: starfall prickly: the star sticks in its target only, refreshed, never added"] = function(harness)
+        local Survivor = harness.addon({ now = NOW }).Survivor
+        local run = standoff(Survivor, { starfall = 1 })
+        run.paths.starfall = "prickly"; run.xpNext = 1e9
+        local target = dummy(1, 0, 80)
+        local beside = dummy(2, 0, 80 + 2 * 6 + Survivor.PRICKLY_REACH + 10)   -- past the prick reach
+        run.enemies = { target, beside }
+        run.cooldowns.starfall = 0
+        Survivor.Advance(run, Survivor.STEP)
+        local hit = Survivor.WeaponStats(run, "starfall").damage
+        -- both monsters are struck (3 stars, 2 monsters), each for the hit only
+        near(harness, target.maxHp - target.hp, hit, "the target takes 80%")
+        near(harness, target.star, Survivor.PRICKLY_SECONDS, "a star stuck in it")
+        near(harness, target.starDps, 6 * Survivor.PRICKLY_PRICK)
+        -- the next volley refreshes the star, it never adds up
+        play(Survivor, run, 2.5)
+        run.cooldowns.starfall = 0
+        Survivor.Advance(run, Survivor.STEP)
+        harness.truthy(target.star <= Survivor.PRICKLY_SECONDS + 1e-9, "refreshed, not added: " .. target.star)
+        near(harness, target.starDps, 6 * Survivor.PRICKLY_PRICK, "the same prick")
+    end,
+
+    ["survivor paths: starfall prickly: the star pricks touching monsters, never its carrier, ends with time, death and undying"] = function(harness)
+        local Survivor = harness.addon({ now = NOW }).Survivor
+        local run = standoff(Survivor, { armor = 1 })
+        run.xpNext = 1e9
+        local carrier, close, far = dummy(1, 0, 80), dummy(2, 0, 80 + 12 + Survivor.PRICKLY_REACH - 1), dummy(3, 0, 80 + 12 + Survivor.PRICKLY_REACH + 2)
+        carrier.star, carrier.starDps = 3, 10
+        run.enemies = { carrier, close, far }
+        local pricks = 0
+        play(Survivor, run, 1, function()
+            for _, event in ipairs(Survivor.TakeEvents(run)) do if event.kind == "prick" then pricks = pricks + 1 end end
+        end)
+        harness.truthy(math.abs((close.maxHp - close.hp) - 10) < 0.2, "10 per second to the touching one: " .. close.maxHp - close.hp)
+        harness.equal(carrier.hp, carrier.maxHp, "never the carrier")
+        harness.equal(far.hp, far.maxHp, "out of reach")
+        harness.truthy(pricks >= 3 and pricks <= 5, "a spark at most every 0.25 s: " .. pricks)
+        play(Survivor, run, 2.5)
+        harness.equal(carrier.star, 0, "the star ran out")
+        local after = close.hp
+        play(Survivor, run, 1)
+        harness.equal(close.hp, after, "no pricks without the star")
+        -- the carrier dies: the star goes with it and never moves on
+        carrier.star, carrier.starDps = 3, 10
+        carrier.hp = 0
+        play(Survivor, run, 0.5)
+        harness.equal(close.star, nil, "the star never moves to another monster")
+        harness.equal(close.hp, after)
+        -- undying clears the stars
+        local fallen = standoff(Survivor, { undying = 1 })
+        local stuck = dummy(1, 0, 80); stuck.star, stuck.starDps = 3, 10
+        fallen.enemies = { stuck }; fallen.hp = 0
+        Survivor.Advance(fallen, Survivor.STEP)
+        harness.equal(stuck.star, nil, "the stuck stars fell out on rising")
+    end,
+
+    ["survivor paths: starfall prickly: the pricks carry starfall's element on the thorns line"] = function(harness)
+        local Survivor = harness.addon({ now = NOW }).Survivor
+        local run = standoff(Survivor, { armor = 1 })
+        run.xpNext = 1e9; run.elements.starfall = "fire"
+        local carrier, close = dummy(1, 0, 80), dummy(2, 0, 95)
+        carrier.star, carrier.starDps = 3, 10
+        run.enemies = { carrier, close }
+        Survivor.Advance(run, Survivor.STEP)
+        near(harness, close.burnDps, 10 * Survivor.ELEMENT_EFFECTS.fire.thorns, "burns like thorns")
+        near(harness, close.burn, Survivor.THORNS_BURN_SECONDS)
+    end,
+
+    ["survivor paths: starfall highlight: 50% hit, a mark of 8% per level times might, every level"] = function(harness)
+        local Survivor = harness.addon({ now = NOW }).Survivor
+        for level = 1, 5 do
+            for might = 0, 2 do
+                local plain = Survivor.WeaponStats(standoff(Survivor, { starfall = level, might = might }), "starfall")
+                local run = standoff(Survivor, { starfall = level, might = might })
+                run.paths.starfall = "highlight"
+                local stats = Survivor.WeaponStats(run, "starfall")
+                near(harness, stats.damage, plain.damage * Survivor.HIGHLIGHT_HIT, "hit at " .. level)
+                near(harness, stats.mark, Survivor.HIGHLIGHT_MARK * level * (1 + 0.2 * might), "mark at " .. level .. ", might " .. might)
+                near(harness, stats.radius, plain.radius, "the blast stays")
+                harness.equal(stats.prick, nil)
+            end
+        end
+    end,
+
+    ["survivor paths: starfall highlight: marked monsters take more from everything but starfall, refreshed, never added"] = function(harness)
+        local Survivor = harness.addon({ now = NOW }).Survivor
+        local run = standoff(Survivor, { starfall = 5 })
+        run.paths.starfall = "highlight"; run.xpNext = 1e9
+        local target = dummy(1, 0, 80)
+        run.enemies = { target }
+        run.cooldowns.starfall = 0
+        Survivor.Advance(run, Survivor.STEP)
+        local stats = Survivor.WeaponStats(run, "starfall")
+        near(harness, target.maxHp - target.hp, stats.damage, "starfall's own hit is not raised by the fresh mark")
+        near(harness, target.mark, Survivor.HIGHLIGHT_SECONDS - Survivor.STEP, "marked")
+        near(harness, target.markBonus, 0.4)
+        -- a second star on the marked monster: still only the plain hit
+        local before = target.hp
+        run.cooldowns.starfall = 0
+        Survivor.Advance(run, Survivor.STEP)
+        near(harness, before - target.hp, stats.damage, "starfall never feeds its own mark")
+        harness.truthy(target.mark <= Survivor.HIGHLIGHT_SECONDS, "refreshed, not added")
+        near(harness, target.markBonus, 0.4, "the bonus is never added")
+        -- another source: a burn deals 40% more while the mark lasts
+        local burnt = standoff(Survivor, { armor = 1 })
+        local marked, plain = dummy(1, 0, 80), dummy(2, 0, -80)
+        marked.mark, marked.markBonus = 4, 0.4
+        marked.burn, marked.burnDps, plain.burn, plain.burnDps = 1, 10, 1, 10
+        burnt.enemies = { marked, plain }
+        play(Survivor, burnt, 1)
+        near(harness, (marked.maxHp - marked.hp) / (plain.maxHp - plain.hp), 1.4, "40% more from the burn")
+        -- the mark runs out
+        play(Survivor, burnt, 3.1)
+        harness.equal(marked.mark, 0)
+    end,
+
+    ["survivor paths: starfall sidegrade: prickly wins on a tight pack, loses on lone monsters; highlight raises the build"] = function(harness)
+        local Survivor = harness.addon({ now = NOW }).Survivor
+        local LAYOUTS = {
+            lone = { { 0, 80 }, { 0, -90 }, { 100, 0 } },
+            pack = { { 0, 80 }, { 13, 85 }, { -13, 85 }, { 0, 95 }, { 10, 100 }, { -10, 100 } },
+        }
+        local result = {}
+        for _, path in ipairs({ "plain", "prickly", "highlight" }) do
+            result[path] = {}
+            for name, spots in pairs(LAYOUTS) do
+                result[path][name] = starfallDamage(Survivor, path ~= "plain" and path or nil, nil, spots, 20)
+            end
+            result[path].build = starfallDamage(Survivor, path ~= "plain" and path or nil, { bolt = 3, knives = 3 }, LAYOUTS.pack, 20)
+        end
+        print(string.format("starfall 20 s (plain / prickly / highlight): lone %d / %d / %d, pack %d / %d / %d, build %d / %d / %d",
+            result.plain.lone, result.prickly.lone, result.highlight.lone, result.plain.pack, result.prickly.pack,
+            result.highlight.pack, result.plain.build, result.prickly.build, result.highlight.build))
+        harness.truthy(result.prickly.lone < result.plain.lone, "prickly loses on lone monsters")
+        harness.truthy(result.prickly.pack > result.plain.pack, "prickly wins on a tight pack")
+        harness.truthy(result.highlight.lone < result.plain.lone, "highlight alone hits less")
+        harness.truthy(result.highlight.build > result.plain.build * 0.85, "highlight with other attacks keeps up")
     end,
 }

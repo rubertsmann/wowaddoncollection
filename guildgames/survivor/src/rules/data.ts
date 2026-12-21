@@ -72,7 +72,8 @@ Survivor.ITEMS = [
     { key: "smite", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Holy_HolySmite", color: [1, 0.95, 0.6] },
     { key: "knives", kind: "active", maximum: 5, icon: "Interface\\Icons\\INV_ThrowingKnife_02", color: [0.8, 0.85, 0.8] },
     { key: "axe", kind: "active", maximum: 5, icon: "Interface\\Icons\\INV_ThrowingAxe_01", color: [0.75, 0.55, 0.35] },
-    { key: "starfall", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Arcane_StarFire", color: [0.7, 0.6, 1] },
+    { key: "starfall", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Arcane_StarFire", color: [0.7, 0.6, 1],
+        paths: ["prickly", "highlight"] },
     { key: "might", kind: "upgrade", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_Strength", color: [1, 0.3, 0.3],
         requires: DAMAGING },
     { key: "haste", kind: "upgrade", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_Invisibilty", color: [1, 1, 0.4],
@@ -249,6 +250,15 @@ Survivor.VOID_SHARE = 0.5                 // of the bolt's hit, every VOID_TICK 
 Survivor.VOID_TICK = 0.5
 Survivor.VOID_COOLDOWN = 1.25
 Survivor.VOID_PIERCE = 1                  // pass-throughs the bolt loses
+// starfall paths: prickly trades the star's blast and a fifth of its hit for a star stuck in the target that pricks the
+// monsters touching it; highlight trades half the hit for a mark that makes the monster take more from everything else
+Survivor.PRICKLY_HIT = 0.8                // share of the star's hit kept (no blast: the star hits its target only)
+Survivor.PRICKLY_PRICK = 0.4              // of the plain hit, per second to every monster touching the carrier
+Survivor.PRICKLY_SECONDS = 3              // a stuck star lasts this long (refreshed, never added)
+Survivor.PRICKLY_REACH = 15               // px from the carrier's edge to the pricked monster's edge
+Survivor.HIGHLIGHT_HIT = 0.5              // share of the star's hit kept
+Survivor.HIGHLIGHT_MARK = 0.08            // more damage taken per starfall level, times might
+Survivor.HIGHLIGHT_SECONDS = 4            // a mark lasts this long (refreshed, never added)
 Survivor.GROUND_TICK = 0.5                // a monster takes burning ground damage at most this often
 
 Survivor.NOVA_SLOW_SECONDS = 2

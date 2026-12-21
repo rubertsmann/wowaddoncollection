@@ -142,6 +142,14 @@ Survivor.WeaponStats = (run, key) => {
             stats.cooldown = stats.cooldown * Survivor.FLAMESNAKE_COOLDOWN;
             stats.splash = undefined;   // no explosion: the flame hits what it touches
         }
+        if (key === "starfall" && Survivor.PathLevel(run, "prickly") > 0) {   // the star sticks in its target, no blast
+            stats.prick = stats.damage * Survivor.PRICKLY_PRICK;
+            stats.damage = stats.damage * Survivor.PRICKLY_HIT;
+            stats.radius = undefined;
+        } else if (key === "starfall" && Survivor.PathLevel(run, "highlight") > 0) {   // the star marks what it hits
+            stats.mark = Survivor.HIGHLIGHT_MARK * level * might(run);
+            stats.damage = stats.damage * Survivor.HIGHLIGHT_HIT;
+        }
         if (stats.radius !== undefined) stats.radius = stats.radius * area(run) * focus;
         stats.shots = stats.count;
         return stats;
@@ -267,8 +275,12 @@ function poisonJump(run: Run, dead: Enemy): void {
     emit(run, { kind: "poisonjump", points: [[dead.x, dead.y], [target.x, target.y]] });
 }
 
-function hurtEnemy(run: Run, enemy: Enemy, damage: number): void {
-    if (enemy.hp <= 0) return;
+// Damage to `enemy` from `source` (undefined: a burn, arc, quake or other follow-up): a highlight mark makes it take more,
+// except from starfall itself. Returns the damage dealt (at most the monster's health).
+function hurtEnemy(run: Run, enemy: Enemy, damage: number, source?: string): number {
+    if (enemy.hp <= 0) return 0;
+    if ((enemy.mark ?? 0) > 0 && source !== "starfall") damage = damage * (1 + enemy.markBonus!);
+    const dealt = Math.min(damage, enemy.hp);
     enemy.hp = enemy.hp - damage;
     enemy.flash = 0.12;
     if (enemy.hp <= 0) {
@@ -280,6 +292,7 @@ function hurtEnemy(run: Run, enemy: Enemy, damage: number): void {
     } else {
         emit(run, { kind: "hit", x: enemy.x, y: enemy.y });
     }
+    return dealt;
 }
 
 // A Survivor Bomb: every living enemy dies at once (kills and experience count). Returns how many it killed.
@@ -562,15 +575,15 @@ function quake(run: Run, x: number, y: number, damage: number, pushes: boolean):
 
 // One hit of an ability on a monster: the damage, then the element the ability carries (run.elements[source]) with the
 // line for its target type. Strike back sources (thorns, deflect, revenge) never push. `rate`: thorns damage per
-// second (thorns hit in small ticks). Returns the damage dealt (at most the monster's health).
-function applyHit(run: Run, enemy: Enemy, damage: number, source?: string, rate?: number): number {
+// second (thorns hit in small ticks). `as`: the target type of the element line when it is not the source's own (the
+// prickly star pricks like thorns). Returns the damage dealt (at most the monster's health).
+function applyHit(run: Run, enemy: Enemy, damage: number, source?: string, rate?: number, as?: string): number {
     if (enemy.hp <= 0) return 0;
-    const dealt = Math.min(damage, enemy.hp);
     const x = enemy.x, y = enemy.y;
-    hurtEnemy(run, enemy, damage);
+    const dealt = hurtEnemy(run, enemy, damage, source);
     const element = source !== undefined && run.elements !== undefined ? run.elements[source] : undefined;
     if (element === undefined) return dealt;
-    const kind = Survivor.ElementTargetType(source!);
+    const kind = as ?? Survivor.ElementTargetType(source!);
     const effects = Survivor.ELEMENT_EFFECTS[element] as { [kind: string]: number } | undefined;
     const value = effects !== undefined ? effects[kind] : 0;
     if (element === "fire" && enemy.hp > 0) {
@@ -662,7 +675,24 @@ function fireRanged(run: Run, key: string, stats: WeaponStats, targets: Enemy[])
         const strikes = Math.min(count, pool.length);
         for (let strike = 1; strike <= strikes; strike++) {
             const enemy = takeAt(pool, draw(run, pool.length));
-            blast(run, enemy.x, enemy.y, stats.radius!, stats.damage, key, key);
+            if (stats.prick !== undefined) {   // prickly: the star hits its target only and sticks in it
+                applyHit(run, enemy, stats.damage, key);
+                emit(run, { kind: "blast", x: enemy.x, y: enemy.y, radius: enemy.radius, weapon: key });
+                if (enemy.hp > 0) {
+                    enemy.starDps = (enemy.star ?? 0) > 0 ? Math.max(enemy.starDps ?? 0, stats.prick) : stats.prick;
+                    enemy.star = Survivor.PRICKLY_SECONDS;   // refreshed, never added
+                }
+            } else {
+                blast(run, enemy.x, enemy.y, stats.radius!, stats.damage, key, key);
+                if (stats.mark !== undefined) {   // highlight: everything the star hit is marked
+                    for (const other of run.enemies) {
+                        if (other.hp > 0 && length(other.x - enemy.x, other.y - enemy.y) <= stats.radius! + other.radius) {
+                            other.mark = Survivor.HIGHLIGHT_SECONDS;
+                            other.markBonus = stats.mark;
+                        }
+                    }
+                }
+            }
         }
     }
     emit(run, { kind: "shot", weapon: key });
@@ -798,6 +828,32 @@ function voidCores(run: Run, stepSeconds: number): void {
                     }
                 }
             }
+        }
+    }
+}
+
+// Starfall paths over time: highlight marks run out; a prickly star pricks every other monster within PRICKLY_REACH of
+// its carrier (edge to edge) like thorns, carrying starfall's element on the thorns line, until it runs out or the
+// carrier dies. A star never moves to another monster.
+function starfallMarks(run: Run, stepSeconds: number): void {
+    for (const enemy of run.enemies) {
+        if ((enemy.mark ?? 0) > 0) enemy.mark = Math.max(0, enemy.mark! - stepSeconds);
+    }
+    for (const carrier of run.enemies) {
+        if ((carrier.star ?? 0) > 0 && carrier.hp > 0) {
+            carrier.star = Math.max(0, carrier.star! - stepSeconds);
+            const drawn = run.time >= (carrier.starAt ?? 0);
+            let pricked = false;
+            for (const enemy of run.enemies) {
+                if (enemy !== carrier && enemy.hp > 0
+                    && length(enemy.x - carrier.x, enemy.y - carrier.y) <= carrier.radius + Survivor.PRICKLY_REACH + enemy.radius) {
+                    const x = enemy.x, y = enemy.y;
+                    applyHit(run, enemy, carrier.starDps! * stepSeconds, "starfall", carrier.starDps, "thorns");
+                    if (drawn) emit(run, { kind: "prick", points: [[carrier.x, carrier.y], [x, y]] });
+                    pricked = true;
+                }
+            }
+            if (drawn && pricked) carrier.starAt = run.time + 0.25;
         }
     }
 }
@@ -1072,6 +1128,7 @@ function step(run: Run, stepSeconds: number): void {
     burnGround(run, stepSeconds);
     voidCores(run, stepSeconds);
     moveImps(run, stepSeconds);
+    starfallMarks(run, stepSeconds);
     const wasHp = run.hp;
     Motion.Age(run, stepSeconds);
     if (moveEnemies(run, stepSeconds) && Math.floor(wasHp / 5) !== Math.floor(run.hp / 5)) emit(run, { kind: "hurt" });
@@ -1088,6 +1145,7 @@ function step(run: Run, stepSeconds: number): void {
         run.zones = [];   // the burning ground goes out
         Motion.Clear(run);   // and every field closes
         run.imps = [];
+        for (const enemy of run.enemies) enemy.star = undefined;   // and the stuck stars fall out
         if (defense.phoenix > 0) {
             const radius = Survivor.PHOENIX_RADIUS * area(run);
             blast(run, 0, 0, radius, defense.phoenix, "phoenix");

@@ -25,6 +25,11 @@ export interface Enemy {
     vy?: number;
     zapAt?: number;
     groundAt?: number;
+    star?: number;          // prickly: seconds left of the star stuck in it
+    starDps?: number;       // prickly: damage per second the star pricks its neighbours with
+    starAt?: number;        // prickly: run time of the next drawn prick spark from it
+    mark?: number;          // highlight: seconds left of the mark
+    markBonus?: number;     // highlight: share of extra damage taken while marked
 }
 
 export interface Projectile {
@@ -214,6 +219,8 @@ export interface WeaponStats {
     pierce?: number;
     splash?: number;
     radius?: number;
+    prick?: number;     // starfall - prickly: damage per second of the stuck star
+    mark?: number;      // starfall - highlight: share of extra damage a marked monster takes
 }
 
 export interface RangedWeapon {
@@ -353,6 +360,13 @@ export interface SurvivorModule {
     IMP_TOUCH: number;
     IMP_SECONDS: number;
     IMP_MAXIMUM: number;
+    PRICKLY_HIT: number;
+    PRICKLY_PRICK: number;
+    PRICKLY_SECONDS: number;
+    PRICKLY_REACH: number;
+    HIGHLIGHT_HIT: number;
+    HIGHLIGHT_MARK: number;
+    HIGHLIGHT_SECONDS: number;
     VOID_KILLS: number;
     VOID_CORE: number;
     VOID_SHARE: number;
