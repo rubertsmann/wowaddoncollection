@@ -8,10 +8,12 @@ import { mount } from "../web/play";
 import { ELEMENT_GLYPHS, ElementIcon, GLYPH_SHAPES, ITEM_GLYPHS, ItemIcon, MissingIcons } from "../view/icons";
 import { BuildMenu, GROUP_COLORS, MENU_KEYS, MenuLayout, PATH_COLOR } from "../view/menus";
 import { Canonical, Fnv, PARITY_STEPS, ParityLines } from "../view/parity";
+import { Relations } from "../view/relations";
+import { mountMap } from "../web/relmap";
 
 export { Survivor };
 export const Bots = { ORDER: BOT_ORDER, PICKS, runSeed, seeded };
 export const Golden = { EVERY, SECONDS, parseLine, samples };
-export const Play = { mount };
+export const Play = { mount, mountMap };
 export const View = { BuildMenu, MenuLayout, MENU_KEYS, ItemIcon, ElementIcon, MissingIcons, GROUP_COLORS, PATH_COLOR, GLYPH_SHAPES,
-    ITEM_GLYPHS, ELEMENT_GLYPHS, Canonical, Fnv, PARITY_STEPS, ParityLines };
+    ITEM_GLYPHS, ELEMENT_GLYPHS, Canonical, Fnv, PARITY_STEPS, ParityLines, Relations };

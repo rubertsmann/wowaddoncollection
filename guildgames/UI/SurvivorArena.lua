@@ -6,7 +6,7 @@ local addonName, addon = ...
 --     shockwave, the nova as a frost ring, blast rings, lightning, death puffs, a red flash when the tower is hurt
 --   HUD: timer with the live payout percent, a line towards the next minute, experience bar, level, the owned items
 --   pick menus (level-up, element, path; the run is paused until one is picked), drawn from Survivor.View like the web
---     Play tab: a title, Back, a text box that reads the card under the mouse, and the cards (the element menu's first
+--     Play tab: a title, Back, the relation map button (UI/SurvivorMap.lua), a text box that reads the card under the mouse, and the cards (the element menu's first
 --     step: orbs); two rows of cards hide the HUD's ability rows
 --   end: survived = burst, ring, glow and the payout floating up; fallen = shake, red text
 -- The stake is booked as pending when the run starts (Survivor.Begin) and settled when it ends (Survivor.Settle).
@@ -659,6 +659,7 @@ local function handleEvent(event)
     local Animate = addon.Animate
     local run = SurvivorArena.state.run
     if run and ATTACK_EVENTS[event.kind] then petAttack(run) end
+    if run then addon.SurvivorMap.Ping(event, run) end
     local Survivor = addon.Survivor
     if event.kind == "blast" then
         local source = Survivor.ITEM_BY_KEY[event.weapon or ""] or Survivor.ELEMENT_BY_KEY[event.element or ""]
@@ -832,6 +833,8 @@ local function hideCards()
     hideOrbs()
     for _, card in ipairs(widgets.cards) do card:Hide() end
     if widgets.backButton then widgets.backButton:Hide() end
+    if widgets.mapButton then widgets.mapButton:Hide() end
+    addon.SurvivorMap.Hide()
     if widgets.textBox then showText(nil); widgets.textBox:Hide() end
     widgets.cardTitle:Hide()
     widgets.menu, widgets.menuLayout, widgets.hudHidden = nil, nil, false
@@ -1069,6 +1072,10 @@ local function showCards(run)
     local back = widgets.backButton
     if layout.back then back:ClearAllPoints(); back:SetPoint("TOPLEFT", widgets.arena, "TOPLEFT", layout.back.left, -layout.back.top) end
     back:SetShown(layout.back ~= nil)
+    widgets.mapButton:ClearAllPoints()
+    widgets.mapButton:SetPoint("TOPLEFT", widgets.arena, "TOPLEFT", layout.map.left, -layout.map.top)
+    widgets.mapButton:Show()
+    if addon.SurvivorMap.IsShown() then addon.SurvivorMap.Refresh(run) end
     placeOnArena(widgets.textBox, layout.text)
     widgets.textBox:Show()
     showText(nil)
@@ -1238,6 +1245,7 @@ function SurvivorArena.Choose(index)
     local picked = menu and menu.kind == "pathAbility" and layout.cards[index] or nil
     if not addon.Survivor.Choose(run, index) then return end
     widgets.pathFrom = picked
+    addon.SurvivorMap.Hide()   -- a pick closes the relation map
     addon.Api.PlaySoundNamed({ "IG_MAINMENU_OPTION_CHECKBOX_ON" })
     addon.Animate.Pulse(widgets.tower, 1.25, 0.3)
     if run.choices then showCards(run) else hideCards() end
@@ -1622,6 +1630,11 @@ function SurvivorArena.Build(panel)
     widgets.backButton = Widgets.CreateIconButton(cardLayer, "back", backRect.right - backRect.left, Text["Back"],
         function() SurvivorArena.Back() end)
     widgets.backButton:Hide()
+    -- the relation map's button (top right of every menu) and the map itself, over the arena
+    widgets.mapButton = Widgets.CreateIconButton(cardLayer, "map", backRect.right - backRect.left, Text["Who affects what"],
+        function() addon.SurvivorMap.Toggle(SurvivorArena.state.run) end)
+    widgets.mapButton:Hide()
+    addon.SurvivorMap.Build(panel, arena)
     widgets.orbLayer = CreateFrame("Frame", nil, cardLayer)
     widgets.orbLayer:SetAllPoints(arena)
     widgets.orbs, widgets.orbCount, widgets.orbAge = {}, 0, 0

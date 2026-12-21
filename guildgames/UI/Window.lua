@@ -88,6 +88,8 @@ local ICON_BUTTON = {
     nextpage = { texture = "Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up", color = { 0.9, 0.9, 0.9 } },
     -- back one step (the Survivor element menu)
     back = { texture = "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Up", color = { 0.9, 0.9, 0.9 } },
+    -- the Survivor relation map ("who affects what") in a pick menu
+    map = { texture = "Interface\\Icons\\INV_Misc_Map_01", color = { 0.9, 0.8, 0.5 }, crop = true },
     -- the innkeeper's rest tab at its dialog
     rest = { texture = "Interface\\Icons\\Spell_Holy_Heal", color = { 0.3, 0.85, 0.3 }, crop = true },
     -- the innkeeper's companion box tab, and the box's own buttons

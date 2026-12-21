@@ -231,7 +231,16 @@ return {
                     assert(addon.SurvivorArena.Start(), "no run")
                     for _ = 1, 400 do
                         addon.SurvivorArena.Update(0.1)
-                        if addon.SurvivorArena.state.run and addon.SurvivorArena.state.run.choices then addon.SurvivorArena.Choose(1) end
+                        local open = addon.SurvivorArena.state.run
+                        if open and open.choices then
+                            -- the relation map opens from the menu, moves its dots, and the pick closes it
+                            assert(addon.SurvivorArena.widgets.mapButton:IsShown(), "the menu shows no map button")
+                            addon.SurvivorMap.Toggle(open)
+                            assert(addon.SurvivorMap.IsShown(), "the relation map did not open")
+                            addon.SurvivorMap.Update(0.1)
+                            addon.SurvivorArena.Choose(1)
+                            assert(not addon.SurvivorMap.IsShown(), "a pick left the relation map open")
+                        end
                     end
                     if addon.SurvivorArena.state.run then addon.SurvivorArena.Start() end   -- give up
                 end)

@@ -2,7 +2,7 @@
 -- how the abilities relate (which upgrade is offered with which ability, and a few hand-written synergies).
 --   luajit tools/survivor_skills_page.lua      (run from the guildgames folder)
 -- The numbers come from Core/Minigames/Survivor.lua, the names and descriptions from UI/SurvivorArena.lua (ITEM_TEXT), so
--- run it again after a Survivor change. The page itself is tools/survivor_skills_page.html with __SURVIVOR_DATA__ in it,
+-- run it again after a Survivor change. The families, synergies and path links come from the bundle too (Survivor.View.Relations). The page itself is tools/survivor_skills_page.html with __SURVIVOR_DATA__ in it,
 -- and __SURVIVOR_GAME__ for the web build of the rules (survivor/build/web/survivor.js: `npm run build` in survivor/ first).
 -- The "Paths & elements" tab shows the split paths (Survivor.PATHS, texts of PATH_TEXT) and the elemental afflictions as
 -- the game has them (Survivor.ELEMENTS and the other element constants, the texts of ELEMENT_TEXT in UI/SurvivorArena.lua).
@@ -32,29 +32,10 @@ for key, name, description in readFile("UI/SurvivorArena.lua"):gmatch(
     TEXT[key] = { name = name, description = description }
 end
 
--- families inside each group (the boxes on the page); every ability must be in exactly one
-local FAMILIES = {
-    { group = "active", name = "Projectiles", keys = { "bolt", "arcane", "shadow", "arrows", "fireball", "icelance", "knives", "axe" } },
-    { group = "active", name = "Around the tower", keys = { "cleave", "nova" } },
-    { group = "active", name = "Chains and strikes", keys = { "lightning", "smite", "starfall" } },
-    { group = "upgrade", name = "Weapon upgrades", keys = { "might", "haste", "volley", "pierce", "reach" } },
-    { group = "upgrade", name = "Thorn upgrades", keys = { "venom", "bramble", "siphon" } },
-    { group = "upgrade", name = "Barrier upgrades", keys = { "bulwark", "retribution" } },
-    { group = "upgrade", name = "Healing upgrade", keys = { "overgrowth" } },
-    { group = "passive", name = "Hard skin", keys = { "thorns", "deflect", "armor", "frostaura" } },
-    { group = "passive", name = "Shield", keys = { "barrier" } },
-    { group = "passive", name = "Strike back", keys = { "revenge" } },
-    { group = "passive", name = "Life", keys = { "regen", "leech", "laststand", "vitality", "undying" } },
-}
-
--- links the requires lists do not show (checked against the code by hand: keep them true)
-local SYNERGIES = {
-    { from = "laststand", to = "regen", text = "Below 40% health regeneration heals 50% more per level" },
-    { from = "laststand", to = "leech", text = "Below 40% health leech heals 50% more per level" },
-    { from = "laststand", to = "siphon", text = "Below 40% health siphon heals 50% more per level" },
-    { from = "might", to = "venom", text = "Might also raises venom damage" },
-    { from = "vitality", to = "overgrowth", text = "More maximum health makes a bigger overgrowth shield" },
-}
+-- families, synergies and how each path changes the links: the relation map's data, shipped with the addon
+-- (survivor/src/view/relations.ts); tests/test_survivor_relations.lua holds them to the rules
+local Relations = Survivor.View.Relations
+local FAMILIES, SYNERGIES, PATH_LINKS = Relations.FAMILIES, Relations.SYNERGIES, Relations.PATH_LINKS
 
 local function round(value, places)
     local factor = 10 ^ (places or 1)
@@ -101,12 +82,7 @@ end
 
 local familyOf = {}
 for index, family in ipairs(FAMILIES) do
-    for _, key in ipairs(family.keys) do
-        assert(not familyOf[key], key .. " is in two families")
-        assert(Survivor.ITEM_BY_KEY[key], key .. " is not a Survivor item")
-        assert(Survivor.ITEM_BY_KEY[key].kind == family.group, key .. " is in a family of another group")
-        familyOf[key] = index
-    end
+    for _, key in ipairs(family.keys) do familyOf[key] = index end
 end
 
 -- one short line per level of the base ability, for each split path
@@ -130,48 +106,6 @@ local PATH_SUMMARY = {
             round(s.damage * Survivor.FLAMESNAKE_TRAIL_SHARE, 1) .. " every " .. Survivor.GROUND_TICK .. " s, every " ..
             round(s.cooldown, 2) .. " s" end,
 }
-
--- how a path changes which upgrades and abilities act on its ability (checked against the code by hand: keep them true).
--- `drops`: upgrades that boost the plain ability but do nothing on this path; `adds`: what boosts only this path;
--- `boosts`: what only this path makes better. The page lists the plain ability's "Boosted by" minus `drops`, plus `adds`.
-local PATH_LINKS = {
-    heartwood = {},
-    colossus = { boosts = { attacks = true, keys = { "thorns", "venom", "revenge", "retribution" },
-        text = "Works like might: maximum health raises the damage of every attack, thorns, venom, revenge and retribution" } },
-    phoenix = { adds = {
-        { key = "might", text = "Might raises the burst damage" },
-        { key = "reach", text = "Reach widens the burst" },
-        { key = "vitality", text = "The burst is a share of maximum health" } } },
-    eternal = {},
-    napalm = { adds = {
-        { key = "reach", text = "Reach also widens the burning ground" },
-        { key = "might", text = "Might also raises the burning ground's damage" } } },
-    flamesnake = {
-        drops = { { key = "pierce", text = "Not a projectile any more: the flame passes through every monster anyway" } },
-        adds = {
-            { key = "reach", text = "Reach makes the flame wider (no explosion any more)" },
-            { key = "volley", text = "Volley sends one more flame" } } },
-}
-
--- the parts of PATH_LINKS the numbers can show are checked here
-do
-    local function damage(items, paths) return Survivor.WeaponStats(fake(items, 1, paths), "fireball") end
-    assert(damage({ fireball = 1, might = 1 }, { fireball = "napalm" }).damage > damage({ fireball = 1 }, { fireball = "napalm" }).damage,
-        "napalm: might no longer raises fireball damage")
-    assert(defense({ undying = 1, might = 1 }, 1, { undying = "phoenix" }).phoenix > defense({ undying = 1 }, 1, { undying = "phoenix" }).phoenix,
-        "phoenix: might no longer raises the burst")
-    local strong = fake({ undying = 1 }, 1, { undying = "phoenix" })
-    strong.maxHp = 2 * strong.maxHp
-    assert(Survivor.DefenseStats(strong).phoenix > defense({ undying = 1 }, 1, { undying = "phoenix" }).phoenix,
-        "phoenix: the burst no longer grows with maximum health")
-    local big = fake({ bolt = 1, vitality = 1 }, 1, { vitality = "colossus" })
-    local small = fake({ bolt = 1, vitality = 1 }, 1, { vitality = "colossus" })
-    big.maxHp, small.maxHp = 300, 100
-    assert(Survivor.WeaponStats(big, "bolt").damage > Survivor.WeaponStats(small, "bolt").damage,
-        "colossus: maximum health no longer raises damage")
-    assert(damage({ fireball = 1, volley = 1 }, { fireball = "flamesnake" }).count > damage({ fireball = 1 }, { fireball = "flamesnake" }).count,
-        "flamesnake: volley no longer adds a flame")
-end
 
 local items = {}
 for _, item in ipairs(Survivor.ITEMS) do
@@ -203,16 +137,7 @@ for _, path in ipairs(Survivor.PATHS) do
     assert(not Survivor.ITEM_BY_KEY[path.key], path.key .. " is a path and an item")
     assert(TEXT[path.key], path.key .. " has no PATH_TEXT entry in UI/SurvivorArena.lua")
     assert(PATH_SUMMARY[path.key], path.key .. " has no PATH_SUMMARY line")
-    local links = PATH_LINKS[path.key]
-    assert(links, path.key .. " has no PATH_LINKS entry (an empty table when it changes no link)")
-    for _, link in ipairs(links.drops or {}) do
-        local upgrade = Survivor.ITEM_BY_KEY[link.key]
-        local boosts = false
-        for _, target in ipairs(upgrade and upgrade.requires or {}) do boosts = boosts or target == path.of end
-        assert(boosts, path.key .. " drops " .. link.key .. ", which does not boost " .. path.of)
-    end
-    for _, link in ipairs(links.adds or {}) do assert(Survivor.ITEM_BY_KEY[link.key], path.key .. " adds unknown " .. link.key) end
-    for _, key in ipairs(links.boosts and links.boosts.keys or {}) do assert(Survivor.ITEM_BY_KEY[key], path.key .. " boosts unknown " .. key) end
+    local links = PATH_LINKS[path.key] or {}
     local entry = { key = path.key, of = path.of, name = TEXT[path.key].name, description = TEXT[path.key].description, levels = {},
         drops = links.drops or {}, adds = links.adds or {}, boosts = links.boosts }
     for level = 1, Survivor.ITEM_BY_KEY[path.of].maximum do entry.levels[level] = PATH_SUMMARY[path.key](level) end

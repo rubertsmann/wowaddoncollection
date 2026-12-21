@@ -1,3 +1,15 @@
+# GuildGames 1.20.0
+
+Survivor's pick menus have a new map button at the top right: "Who affects what". It opens a map of every ability over
+the arena. The abilities you own light up with their level and element, and the links between them show which ability
+boosts which. Little lights run along those links, and an ability flashes when it strikes. Hover an ability to read
+its name and what it does. Paths show the upgrades that work on them, and an upgrade a path takes away is drawn in red.
+Close the map with its X, Escape, the button again, or by picking a card.
+
+The Survivor skills page draws the very same map, and its live map no longer pauses your test run.
+
+This update adds a file: restart the game after updating (a /reload is not enough).
+
 # GuildGames 1.19.0
 
 Survivor's pick menus have a new look. The first pick, level-ups, the element pick and the path menu all show picture

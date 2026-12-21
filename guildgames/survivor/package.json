@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "watch": "node scripts/watch.mjs",
     "test": "node scripts/build.mjs --check && node scripts/golden.mjs"
   },
   "devDependencies": {

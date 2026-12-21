@@ -71,14 +71,17 @@ Every new spawn (shard, bounce, fork, zone, orbit) carries a flag and never spaw
 | **T7 Throwing axe**: dmg 8+4/lv, cd 2·0.92^(lv-1), count 1+⌊(lv-1)/2⌋, pierce all, boomerang | | | |
 | Axe - Whirling | The axes circle the tower instead of flying out. | Orbit radius 55 px for 3 s, evenly spaced; one hit per monster per 0.5 s per axe. Ends with the run or a rising (RF3). | Close-range guard: about 1.5x on monsters at the tower, 0 at range. |
 | Axe - Cleaver | The axe does not come back. Twice the axes. | 2x count at 70% damage; life 1.2 s, no return. | 1.4x outward hits, no return hits (plain hits on the way back too). About 1x. |
-| **T8 Thorns**: 5/lv contact damage per second | | | |
-| Thorns - Despair | Half the thorn damage. Touching monsters are weakened. | 50% thorns; weaken: 20% less damage for 3 s, refreshed and never added (RF2). Venom and siphon still work at 50%. | Damage 0.5x, damage taken about 0.8x while swarmed. A defence path. |
-| Thorns - Ironbark | No damage over time. Each hit taken bursts thorns at the attacker. | 3x thorns-per-second per hit, at most once per attacker per 0.5 s; venom applies on the burst. | 1x against a monster hitting every second, more against a swarm of fast hitters. |
-| **T9 Barrier**: shield 15/lv (+5 bulwark), refills 20/s after 3 s | | | |
-| Barrier - Mirror | A smaller shield. Every hit it absorbs is reflected. | Shield 0.6x; 50% of the absorbed damage hits the attacker (no deflect stacking: it reflects what the shield took). | Less soak, adds damage. |
-| Barrier - Layered | Charges instead of points. Each charge blocks a whole hit. | 2+⌊lv/2⌋ charges (2-4), +1 with bulwark. One charge back every pause (3 s, haste-scaled). Retribution: each broken charge bursts for shield/charges. | Better against big hits (bosses), worse against many small ones. |
+| **T8 Thorns** (confirmed 2026-12-20): max 5; 5/lv contact damage per second x might. Touched by might, siphon, the elements (arcane: +10 px ring). The venom spikes and bramble ring upgrades are removed and become these two paths | | | |
+| Thorns - Venom | Thorn hits poison. When a poisoned monster dies, its poison jumps to the nearest monster within 40 px. | Thorns 40% (2/lv). Poison 3/lv per second x might for 3 s (VENOM_SECONDS), refreshed, never added. The jump carries the rest of the poison once; flag `jumped`: a jumped poison never jumps again. Deflect no longer poisons (thorns only). Siphon heals from the poison too. | Lv 1: 2 + 3 = 5 per second while touching (plain 5); lv 5: 10 + 15 = 25. More on monsters pushed off the tower and on packs (the jump). Target ±15%, measured by the bot runs. |
+| Thorns - Bramble | The thorns reach out to a ring beyond the tower; a monster entering it is rooted once. | Thorns 60% (3/lv). Ring 10/lv px beyond the tower (x reach, +10 with arcane). Root 0.3/lv s (1.5 s at lv 5), once per monster (`rooted`); a root is a root, not a slow (SLOW_FLOOR untouched). | 0.6x damage per second, but hits start earlier and roots keep monsters off the tower. Target: damage or survival within ±15% of plain. |
+| **T9 Barrier** (confirmed 2026-12-20): max 5; shield 15/lv, refills 20/s after 3 s without damage (haste shortens the pause and speeds the refill). The bulwark and retribution upgrades are removed and become these two paths | | | |
+| Barrier - Bulwark | A smaller shield that comes back fast; the hit that breaks it is blocked whole (from Layered). | Shield 10/lv (50 at lv 5). Refill starts after 1.5 s at 40/s (haste-scaled). The breaking hit never spills over to health: at most once per refill (the shield must fill again before it blocks a whole hit again). Picking the path fills the shield. | Less soak per fill, but faster back and no spill-over: better against steady small hits, a little worse against one burst. Target: survival within ±15% of plain. |
+| Barrier - Retribution | The shield hits back: 25% of the damage it absorbs goes to the attacker (from Mirror), and when it breaks it explodes. | Reflect 25% of what the shield took (no deflect stacking). Break: 1x the full shield in 55 px (x reach, x might): 15 at lv 1, 75 at lv 5. After a break the refill waits 4.5 s instead of 3 s. | Adds damage, takes some defence (the long wait). Target: survival at least 0.85x of plain, damage added. |
 | **T10 Revenge**: 12/lv damage around the tower (60 px) per 30 damage taken, at most once a second | | | |
 | Revenge - Wrath | The strike grows while it waits. | +10% per second since the last strike, up to 3x. | Rare strikes hit hard. About 1x when hit steadily, up to 3x after a calm spell. |
+| **T13 Shadow bolt** (confirmed 2026-12-20): max 5; dmg 14+6/lv, cd 2.4·0.9^(lv-1), count 1, pierce 2+⌊lv/2⌋, speed 120, life 2.2, hitbox 9. Touched by might, haste, volley, penetration, shadow and arcane element; reach does nothing to it yet | | | |
+| Shadow bolt - Imps | The bolt stops in the first monster it hits (no pierce; penetration does not act on it). Every monster a shadow bolt kills leaves an imp that runs to the nearest monster and blows up on contact. | Imp: 90 px/s, explodes for 60% of the bolt's hit in 25 px (reach widens it), fades after 3 s without a target. At most 6 imps alive (a new one replaces the oldest). Flag `imp`: an imp's kill never makes an imp. Volley still adds bolts. Ends with the run and on undying. | Lv 1 plain: up to 3 x 14 in a line; Imps: 14 + 8.4 per kill in a 25 px circle. Strong on swarms of weak monsters, weaker on lines and bosses. Target ±15%, measured by the bot runs. |
+| Shadow bolt - Void | Every 10th shadow bolt kill opens a black hole where that monster died. For 2 s it pulls in every monster within 90 px and damages those inside its core. | Pull 60 px/s (bosses half), never past the centre and never into the tower; core 25 px; 50% of the bolt's hit every 0.5 s (up to 4 ticks). Reach widens pull and core. One hole at a time: kills keep counting while it is open, but no new hole opens. Cooldown x1.25, pierce -1. Only shadow bolt kills count. Ends with the run and on undying. The pull is movement, not a slow (SLOW_FLOOR untouched). | 0.8x bolt rate and fewer pass-throughs, in exchange for a hole every ~10 kills that deals up to 2x the hit to everything in its core and gathers monsters for area attacks. Target ±15%, measured. |
 | Revenge - Retaliate | No ring. Homing bolts fly at the monsters that hit the tower. | lv+1 bolts at the last distinct attackers, 1.2x revenge damage each, flag `retaliate` (volley does not add bolts). | Single-target vs area: about 1x against a few hitters, less against a crowd. |
 
 **Cues** (Play tab first, the WoW arena in T11; icons and particles, no text):
@@ -95,10 +98,14 @@ Every new spawn (shard, bounce, fork, zone, orbit) carries a flag and never spaw
 - Meteor: a target marker, then a falling streak.
 - Whirling: axes orbiting.
 - Cleaver: two axes.
-- Weaken: a purple tint.
-- Ironbark: a spike burst.
-- Mirror: a blue bolt back.
-- Layered: charge pips on the tower.
+- Venom: monsters tinted green while poisoned; a green drop arcing to the next monster on the jump.
+- Bramble: the spiky vine ring (the existing dashed ring) and vines on rooted monsters.
+- Imps: a small purple mote with a short trail running across the arena, then a purple burst where it hits.
+- Void: a dark disk with a purple rim at the core and a ring of particles at the 90 px pull edge streaming inward in a
+  spiral the whole 2 s, so the area reads clearly; a collapse burst when it closes. A fill ring on the tower shows the
+  count toward the next hole (no text).
+- Bulwark: the shield ring refills visibly faster, a short blue pulse when full, and a white flash when it blocks a whole hit.
+- Retribution: a thin gold spark back at the attacker per absorbed hit (drawn at most every 0.25 s per monster), and a gold burst ring on break.
 - Wrath: a growing glow on the tower.
 - Retaliate: red homing bolts.
 
@@ -128,10 +135,11 @@ Each ability task is done when all four steps are done: design agreed, rules plu
 - [ ] T5 (M): Chain lightning: Fork / Overload. Verify: lightning path tests (no endless split), forked arcs.
 - [x] T6 (L): Fireball: Napalm / Flamesnake (confirmed; browser built and checked, WoW cue comes with T11). Verify: fireball path tests (napalm patches cap at 3 and end, snake trail cap 40, snake hits each monster once, trail never spawns again), effects.
 - [ ] T7 (L): Throwing axe: Whirling / Cleaver. Verify: axe path tests (orbit ends, no return), effects.
-- [ ] T8 (M): Thorns: Despair / Ironbark. Verify: thorns path tests (weaken stacks once), effects.
-- [ ] T9 (M): Barrier: Mirror / Layered. Verify: barrier path tests (with bulwark/retribution), charge pips.
+- [ ] T8 (M): Thorns: Venom / Bramble (design confirmed 2026-12-20; replaces Despair / Ironbark). Remove the venom and bramble upgrades (data, rules, AREAS, icons, bot lists, `test_survivor`, `test_survivor_abilities`, `test_games_ui`, skills page). Verify: thorns path tests (a jumped poison never jumps again, deflect does not poison, root once per monster, every level 1..5), goldens move from the first level-up (intended: two fewer upgrades in the pool), Play tab green drop and vine ring.
+- [ ] T9 (M): Barrier: Bulwark / Retribution (design confirmed 2026-12-20; replaces Mirror / Layered). Remove the bulwark and retribution upgrades (data, rules incl. the refill on pick, AREAS and DAMAGING lists, icons, bot lists, `test_survivor`, `test_survivor_abilities`, skills page). Verify: barrier path tests (whole-hit block once per refill, reflect 25% of absorbed only, 4.5 s wait after a break, every level 1..5), goldens move from the first level-up (intended), Play tab pulse, flash, sparks and burst.
 - [ ] T10 (M): Revenge: Wrath / Retaliate. Verify: revenge path tests (cap 3x, bolts aim at the attackers).
-- [ ] T11 (L): WoW arena cues for all twenty paths, deploy, and `verify.md` in-game steps. **STOP: user in game.**
+- [ ] T13 (L): Shadow bolt: Imps / Void (design confirmed 2026-12-20; listed here but built before T11, so T11 covers it too). Verify: shadow path tests (an imp kill never makes an imp, at most 6 imps, Imps bolt never pierces; one hole at a time, only shadow bolt kills count, pull never moves a monster past the centre or into the tower, holes and imps end on undying and at run end), Play tab imps and the void's particle spiral.
+- [ ] T11 (L): WoW arena cues for all twenty-two paths, deploy, and `verify.md` in-game steps. **STOP: user in game.**
 - [ ] T12 (S): Docs: README, CHANGELOG, doc.md, and the skills page artifact (with the user's OK, since it is public).
 
 ## Review Focus (failure modes a happy-path test would miss)
@@ -174,6 +182,22 @@ Each ability task is done when all four steps are done: design agreed, rules plu
 - 2026-12-20 (user): T2 Fire bolt confirmed: Ricochet (65% damage, one bounce within 70 px for 65%) and Overcharge (cooldown x1.2, every 4th volley a big bolt: 2.5x, 1.6x size, 24 px explosion). The written numbers were tightened first: old Ricochet was 1.6x at level 1.
 - 2026-12-20 (user): T3 Cleave confirmed: Whirlwind (no push, two hits 0.25 s apart at 55% each) and Shockwave (70% damage, push 20, a push-only ring out to 1.6x radius).
 - 2026-12-20 (user): T6 Fireball confirmed, out of order (the user asked for it): Napalm as written, and Flamesnake (the user's own idea) instead of Meteor, which was too close to Smite and Starfall. Flamesnake: a wavy flame head to the arena edge, 70% once per monster, 1 s burning trail at 20% every 0.5 s (at most 40 segments), cooldown 1.2x.
+
+- 2026-12-20 (user): T13 Shadow bolt added to this feature (it was not one of the ten). Imps: kills by the shadow
+  bolt leave imps that run to the next monster and blow up; the trade-off (Claude's pick, user left it open) is the
+  bolt losing pierce, so the imp is where the bolt "ends". Void: every 10th shadow bolt kill opens a black hole for 2 s;
+  only shadow bolt kills count (user). The pull is an area of 90 px, not the whole map (user), made visible with
+  particles streaming inward over the whole area (user).
+- 2026-12-20 (user): T8 Thorns becomes Venom / Bramble: the venom spikes and bramble ring upgrades are removed and turned into
+  the two thorns paths, each with a cost (Venom: thorns 40%; Bramble: thorns 60%). Despair / Ironbark are dropped.
+  The user left the details to Claude: deflect no longer poisons (the path changes thorns only), and Venom keeps the
+  poison jump on death (40 px, once). A full thorns + venom + bramble build was stronger than either path; that nerf is
+  intended (paths are sidegrades).
+- 2026-12-20 (user): T9 Barrier becomes Bulwark / Retribution: the two barrier upgrades are removed and turned into
+  its paths; Mirror / Layered are replaced, but each path borrows one piece of them (user). Claude's pick of the pieces:
+  Bulwark blocks the breaking hit whole (Layered), Retribution reflects 25% of absorbed damage (Mirror), with its blast
+  lowered to 1x the shield to pay for it. Retribution's cost is the 4.5 s wait after a break (user). Bulwark: shield
+  10/lv, refill after 1.5 s at 40/s.
 
 ## Open questions
 - On hold (user, 2026-12-20): no more design dialogs for now; 188 is finished first. T1-T3 are confirmed; T4-T10 are

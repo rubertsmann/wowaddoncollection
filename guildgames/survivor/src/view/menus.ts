@@ -62,6 +62,7 @@ export interface Rect { left: number; right: number; top: number; bottom: number
 export interface MenuRects {
     title: Rect;
     back?: Rect;
+    map: Rect;              // the button that opens the relation map (WoW; the web page has its own sheet)
     text: Rect;
     cards: Rect[];          // per card, in card order; none in the element step (its orbs have their own layout)
     rows: number[];         // cards per row, top row first
@@ -254,6 +255,7 @@ export function MenuLayout(view: MenuView, width: number, height: number, hudTop
     return {
         title: rect(side, TITLE_TOP, width - 2 * side, TITLE_HEIGHT),
         back: view.back ? rect(MARGIN, TITLE_TOP - 1, BACK_SIZE, BACK_SIZE) : undefined,
+        map: rect(width - MARGIN - BACK_SIZE, TITLE_TOP - 1, BACK_SIZE, BACK_SIZE),
         text: rect(2 * MARGIN, TEXT_TOP, width - 4 * MARGIN, TEXT_HEIGHT),
         cards: cards,
         rows: rows,

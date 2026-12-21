@@ -91,7 +91,7 @@ local function setup(harness, options)
     } }
     addon.AzeCaughtPanel = { Build = function() end, Refresh = function() end }   -- not loaded here (tests/test_load.lua builds it)
     addon.ChallengesView = { Build = function() end, Refresh = function() world.challengeRefreshes = (world.challengeRefreshes or 0) + 1 end }
-    for _, path in ipairs({ "UI/Helpers.lua", "UI/Animate.lua", "UI/GamesTab.lua", "UI/SlotMachine.lua", "UI/ModelView.lua", "UI/SurvivorArena.lua", "UI/RunnerView.lua", "UI/LaneRunnerView.lua" }) do assert(loadfile(path))("GuildGames", addon) end
+    for _, path in ipairs({ "UI/Helpers.lua", "UI/Animate.lua", "UI/GamesTab.lua", "UI/SlotMachine.lua", "UI/ModelView.lua", "UI/SurvivorArena.lua", "UI/SurvivorMap.lua", "UI/RunnerView.lua", "UI/LaneRunnerView.lua" }) do assert(loadfile(path))("GuildGames", addon) end
     world.restore = function() for key, value in pairs(saved) do _G[key] = value end end
     return addon, world
 end

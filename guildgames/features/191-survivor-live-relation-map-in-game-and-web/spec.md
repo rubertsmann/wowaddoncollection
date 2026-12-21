@@ -1,6 +1,6 @@
 # 191 Survivor live relation map in game and web: spec
 
-- Status: planned
+- Status: done
 - Created: 2026-12-20
 - Target version: next GuildGames minor after 190
 - Owner: claude (build), user (decisions, in-game checks)
@@ -41,7 +41,8 @@ The live map exists only on the web (`tools/survivor_skills_page.html`: `layout(
 - Showing the map in WoW outside a pick menu (decided: only while the cards are open).
 - Clicking nodes for details in WoW (the web Relations tab keeps that).
 - Changing which abilities boost which (the rules' `requires` stay the source; `SYNERGIES` must stay true to the code).
-- Sharing the drawing code: WoW draws with lines/textures, the web with SVG; both use the same positions.
+- Sharing the drawing code between WoW and the web: WoW draws with lines/textures, the web with SVG; both use the same
+  positions. On the web itself there is one drawing component (`survivor/src/web/relmap.ts`) for both maps.
 
 ## Design
 - Files touched:
@@ -51,8 +52,10 @@ The live map exists only on the web (`tools/survivor_skills_page.html`: `layout(
   - `UI/SurvivorArena.lua` (changed) or a new `UI/SurvivorMap.lua` (new; TOC after SurvivorArena): the menu button,
     the overlay frame, node textures/labels, edge lines (`CreateLine`), the dot pool and the ping on events.
   - `tools/survivor_skills_page.lua` (changed): `FAMILIES`/`SYNERGIES`/path links removed, read from the bundle.
-  - `tools/survivor_skills_page.html` (changed): live map draws from `Relations.Graph` / `LiveState`; no pause in
-    `setSheet`.
+  - `survivor/src/web/relmap.ts` (new): `mountMap(svg, { paths, interactive, live, ... })`, the one web component the
+    Relations tab (interactive: hover/click/filter/link toggles) and the live map (live: setState/ping) both mount.
+  - `tools/survivor_skills_page.html` (changed): both maps mount `SurvivorGame.Play.mountMap`; its own `layout`,
+    `pathOf`, `liveState`, `liveEvent` are gone; no pause in `setSheet`.
   - `tests/test_survivor_relations.lua` (new): family coverage, synergy keys exist, layout no-overlap, live state cases.
   - `survivor/scripts/golden.mjs` (changed): R7 parity.
   - `Locales/deDE.lua` (changed): the button's tooltip and the overlay title.
@@ -60,16 +63,16 @@ The live map exists only on the web (`tools/survivor_skills_page.html`: `layout(
 - Pure logic lives in: `survivor/src/view/relations.ts`; WoW drawing in the UI file only.
 
 ## Tasks
-- [ ] T1 (M): move families, synergies, path links to `relations.ts`; generator reads them. Verify: generator output
+- [x] T1 (M): move families, synergies, path links to `relations.ts`; generator reads them. Verify: generator output
   unchanged (same ability/family counts line), page check green.
-- [ ] T2 (M): `Graph(width)` = today's `layout(true)` positions; web live map uses it. Verify: page check + browser look.
-- [ ] T3 (M): `LiveState` + `PingKey`; web `liveState`/`liveEvent` use them. Verify: `test_survivor_relations`.
-- [ ] T4 (S): web: opening the sheet no longer pauses. Verify: page check (run time advances while open).
-- [ ] T5 (L): WoW overlay: button in the menu, nodes, edges, labels, close by button/Escape/pick. Verify: offline
+- [x] T2 (M): `Graph(width)` = today's `layout(true)` positions; web live map uses it. Verify: page check + browser look.
+- [x] T3 (M): `LiveState` + `PingKey`; web `liveState`/`liveEvent` use them. Verify: `test_survivor_relations`.
+- [x] T4 (S): web: opening the sheet no longer pauses. Verify: page check (run time advances while open).
+- [x] T5 (L): WoW overlay: button in the menu, nodes, edges, labels, close by button/Escape/pick. Verify: offline
   layout test + in-game checklist.
-- [ ] T6 (M): WoW animation: pooled dots on lit links, node flash on events, stopped while hidden. Verify: in game.
-- [ ] T7 (M): R7 parity Lua vs JS. Verify: `npm test`.
-- [ ] T8 (S): rebuild page, update artifact, deploy, in-game list. Verify: log lines.
+- [x] T6 (M): WoW animation: pooled dots on lit links, node flash on events, stopped while hidden. Verify: in game.
+- [x] T7 (M): R7 parity Lua vs JS. Verify: `npm test`.
+- [x] T8 (S): rebuild page, update artifact, deploy, in-game list. Verify: log lines.
 
 ## Review Focus (failure modes a happy-path test would miss)
 1. RF1: map open, then the player picks a card (menu closes, run resumes) -> map closes with it, no OnUpdate left
@@ -84,16 +87,16 @@ The live map exists only on the web (`tools/survivor_skills_page.html`: `layout(
 - [x] Protocol: n/a, no addon messages.
 - [x] Stored data: n/a (the map state is not saved).
 - [x] Trust model: n/a, no peer data.
-- [ ] Localization: two new strings (button tooltip, overlay title) with deDE lines; family names stay page-only
+- [x] Localization: one new string ("Who affects what", deDE; tooltip and title share it) (button tooltip, overlay title) with deDE lines; family names stay page-only
   unless shown in WoW (then they get keys too).
-- [ ] Load order: if `UI/SurvivorMap.lua` is added, it goes after `UI/SurvivorArena.lua` in both TOCs (needs a game
+- [x] Load order: if `UI/SurvivorMap.lua` is added, it goes after `UI/SurvivorArena.lua` in both TOCs (needs a game
   restart, not /reload).
 - [x] Packaging: no change to `ship`.
-- [ ] UI layout: pure graph layout with an overlap test at the WoW overlay size; the button sits in the menu without
+- [x] UI layout: pure graph layout with an overlap test at the WoW overlay size; the button sits in the menu without
   overlapping cards, text box or Back (190's `MenuLayout` gains a `map` rect).
 - [x] 3D models: n/a.
-- [ ] Tests: `tests/test_survivor_relations.lua`, parity in `golden.mjs`, page check.
-- [ ] Docs: README, CHANGELOG, doc.md, skill `guildgames-survivor-skills-page` (data no longer in the generator),
+- [x] Tests: `tests/test_survivor_relations.lua`, parity in `golden.mjs`, page check.
+- [x] Docs: README, CHANGELOG, doc.md, skill `guildgames-survivor-skills-page` (data no longer in the generator),
   skill `guildgames-survivor-new-path` (path links now in `relations.ts`).
 
 ## Decisions (user answers and design choices, newest last)
@@ -104,5 +107,18 @@ The live map exists only on the web (`tools/survivor_skills_page.html`: `layout(
 - 2026-12-20: Animation the same as the web: moving dots on lit links and a flash per strike (user).
 - 2026-12-20: Families, synergies and path links move into the TypeScript source and ship with the addon (user).
 
+- 2026-12-21: One web component for the Relations tab and the live map, differing only by options; click/hover
+  highlighting is on only for the Relations tab (user).
+- 2026-12-21: The Relations tab shows the path bubbles too (same graph as the live map); clicking a path bubble opens
+  its ability's panel (design, follows from one component).
+- 2026-12-21: Exported names: `BuildGraph(withPaths)` (not `Graph(width)`: the graph has fixed map units, `SIZE`;
+  hosts scale it), `LiveState(graph, items, paths, elements)`, `PingKey(event, paths)`, `CurvePoint`, `LinksOf`,
+  `EdgeColor`, `Dropped` (design).
+
 ## Open questions
 - New file `UI/SurvivorMap.lua` (TOC change, game restart) or inside `UI/SurvivorArena.lua`? (design; default new file)
+- 2026-12-21: WoW map draws no name labels; names and descriptions show in the hover tooltip (no overlap at 480 wide).
+  Levels are small badges at a node's lower right.
+- 2026-12-21: a path's own upgrade links (`adds`) are always drawn into the path bubble, even when the upgrade
+  already boosts the base ability; a dropped upgrade gets its own red dashed `drop` link into the bubble, lit while
+  the upgrade is owned.

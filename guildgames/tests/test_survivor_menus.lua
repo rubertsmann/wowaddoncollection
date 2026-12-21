@@ -190,14 +190,14 @@ return {
         end
     end,
 
-    ["survivor menus: layout: 1..10 cards of every kind keep apart, inside the arena and off the HUD rows and footer"] = function(harness)
+    ["survivor menus: layout: 1..10 cards of every kind, Back and the map button keep apart, inside the arena and off the HUD rows and footer"] = function(harness)
         local View = harness.addon().Survivor.View
         for _, kind in ipairs({ "item", "target", "pathAbility", "path" }) do
             for count = 1, 10 do
                 local label = kind .. " " .. count
                 local layout = View.MenuLayout(viewOf(kind, count), ARENA_WIDTH, ARENA_HEIGHT, HUD_TOP)
                 harness.equal(#layout.cards, count, label)
-                local rects = { layout.title, layout.text }
+                local rects = { layout.title, layout.text, layout.map }
                 if layout.back then rects[#rects + 1] = layout.back end
                 harness.equal(layout.back ~= nil, kind == "target" or kind == "path", label .. ": Back")
                 for _, card in ipairs(layout.cards) do rects[#rects + 1] = card end

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.20.0 (2026-12-21, protocol 2.5, schema 4, LibGuildSync MINOR 12)
+- Survivor: a "Who affects what" map button in every pick menu opens the relation map over the arena: owned abilities
+  lit with level and element, links between them in the source's colour with moving dots, a flash when an ability
+  strikes, names on hover. Path bubbles get the links of the upgrades they add; an upgrade a path drops shows red.
+  Closes with its X, Escape, the button or a pick. New file UI/SurvivorMap.lua: restart the game after updating.
+- Survivor: families, synergies and path links moved into the TypeScript source; the skills page's Relations tab and
+  live map draw the same graph as the game, and the live map no longer pauses the Play tab. The Lua/JS parity walk
+  also compares the map state at every pick.
+
 ## 1.19.0 (2026-12-20, protocol 2.5, schema 4, LibGuildSync MINOR 12)
 - Survivor: every menu (first pick, level-up, element, path) shows the same picture cards in the game and on the
   skills page: name, icon in a group-coloured ring, level pips; the text sits in one box above the cards (hover or

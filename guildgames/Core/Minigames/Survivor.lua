@@ -1,5 +1,5 @@
 -- GENERATED from guildgames/survivor (TypeScript): do not edit. Change src/rules/*.ts or src/view/*.ts, then run
--- `npm run build` in guildgames/survivor. checksum 4bf469a0 source 809cc721
+-- `npm run build` in guildgames/survivor. checksum 19dca8b3 source c203d23c
 --
 -- Survivor (third game): the whole simulation (rules only), so it runs and is balanced offline, in the addon and in
 -- the web page. UI/SurvivorArena.lua draws a run; Core/Minigames/SurvivorBetting.lua books its stake.
@@ -2635,6 +2635,7 @@ function ____exports.MenuLayout(view, width, height, hudTop)
     return {
         title = rect(side, ____exports.TITLE_TOP, width - 2 * side, ____exports.TITLE_HEIGHT),
         back = view.back and rect(____exports.MARGIN, ____exports.TITLE_TOP - 1, ____exports.BACK_SIZE, ____exports.BACK_SIZE) or nil,
+        map = rect(width - ____exports.MARGIN - ____exports.BACK_SIZE, ____exports.TITLE_TOP - 1, ____exports.BACK_SIZE, ____exports.BACK_SIZE),
         text = rect(2 * ____exports.MARGIN, ____exports.TEXT_TOP, width - 4 * ____exports.MARGIN, ____exports.TEXT_HEIGHT),
         cards = cards,
         rows = rows,
@@ -2651,6 +2652,405 @@ function ____exports.MenuLayout(view, width, height, hudTop)
         }
     }
 end
+return ____exports
+ end,
+["view.relations"] = function(...) 
+local ____exports = {}
+local ____rules = require("rules.rules")
+local Survivor = ____rules.Survivor
+function ____exports.Dropped(upgrade, ability, path)
+    if path == nil or Survivor.PATH_BY_KEY[path] == nil or Survivor.PATH_BY_KEY[path].of ~= ability then
+        return false
+    end
+    local ____opt_2 = ____exports.PATH_LINKS[path]
+    for ____, link in ipairs(____opt_2 and ____opt_2.drops or ({})) do
+        if link.key == upgrade then
+            return true
+        end
+    end
+    return false
+end
+____exports.GROUP_ORDER = {"active", "upgrade", "passive"}
+____exports.FAMILIES = {
+    {group = "active", name = "Projectiles", keys = {
+        "bolt",
+        "arcane",
+        "shadow",
+        "arrows",
+        "fireball",
+        "icelance",
+        "knives",
+        "axe"
+    }},
+    {group = "active", name = "Around the tower", keys = {"cleave", "nova"}},
+    {group = "active", name = "Chains and strikes", keys = {"lightning", "smite", "starfall"}},
+    {group = "upgrade", name = "Weapon upgrades", keys = {
+        "might",
+        "haste",
+        "volley",
+        "pierce",
+        "reach"
+    }},
+    {group = "upgrade", name = "Thorn upgrades", keys = {"venom", "bramble", "siphon"}},
+    {group = "upgrade", name = "Barrier upgrades", keys = {"bulwark", "retribution"}},
+    {group = "upgrade", name = "Healing upgrade", keys = {"overgrowth"}},
+    {group = "passive", name = "Hard skin", keys = {"thorns", "deflect", "armor", "frostaura"}},
+    {group = "passive", name = "Shield", keys = {"barrier"}},
+    {group = "passive", name = "Strike back", keys = {"revenge"}},
+    {group = "passive", name = "Life", keys = {
+        "regen",
+        "leech",
+        "laststand",
+        "vitality",
+        "undying"
+    }}
+}
+____exports.SYNERGIES = {
+    {from = "laststand", to = "regen", text = "Below 40% health regeneration heals 50% more per level"},
+    {from = "laststand", to = "leech", text = "Below 40% health leech heals 50% more per level"},
+    {from = "laststand", to = "siphon", text = "Below 40% health siphon heals 50% more per level"},
+    {from = "might", to = "venom", text = "Might also raises venom damage"},
+    {from = "vitality", to = "overgrowth", text = "More maximum health makes a bigger overgrowth shield"}
+}
+____exports.PATH_LINKS = {
+    heartwood = {},
+    colossus = {boosts = {attacks = true, keys = {"thorns", "venom", "revenge", "retribution"}, text = "Works like might: maximum health raises the damage of every attack, thorns, venom, revenge and retribution"}},
+    phoenix = {adds = {{key = "might", text = "Might raises the burst damage"}, {key = "reach", text = "Reach widens the burst"}, {key = "vitality", text = "The burst is a share of maximum health"}}},
+    eternal = {},
+    napalm = {adds = {{key = "reach", text = "Reach also widens the burning ground"}, {key = "might", text = "Might also raises the burning ground's damage"}}},
+    flamesnake = {drops = {{key = "pierce", text = "Not a projectile any more: the flame passes through every monster anyway"}}, adds = {{key = "reach", text = "Reach makes the flame wider (no explosion any more)"}, {key = "volley", text = "Volley sends one more flame"}}}
+}
+____exports.SIZE = {
+    width = 960,
+    column = 276,
+    row = 86,
+    head = 34,
+    top = 64,
+    radius = 21,
+    pathRadius = 16,
+    pathRow = 66,
+    pathGap = 38,
+    bow = 90,
+    boxGap = 14
+}
+local function itemOf(key)
+    local path = Survivor.PATH_BY_KEY[key]
+    return path ~= nil and path.of or key
+end
+local function groupOf(key)
+    return Survivor.ITEM_BY_KEY[itemOf(key)].kind
+end
+local function buildEdges(withPaths)
+    local edges = {}
+    for ____, item in ipairs(Survivor.ITEMS) do
+        for ____, target in ipairs(item.requires or ({})) do
+            edges[#edges + 1] = {from = item.key, to = target, kind = "req", curve = {}}
+        end
+    end
+    for ____, synergy in ipairs(____exports.SYNERGIES) do
+        edges[#edges + 1] = {
+            from = synergy.from,
+            to = synergy.to,
+            kind = "syn",
+            text = synergy.text,
+            curve = {}
+        }
+    end
+    if not withPaths then
+        return edges
+    end
+    for ____, path in ipairs(Survivor.PATHS) do
+        edges[#edges + 1] = {
+            from = path.of,
+            to = path.key,
+            kind = "fork",
+            path = path.key,
+            curve = {}
+        }
+        local links = ____exports.PATH_LINKS[path.key] or ({})
+        for ____, add in ipairs(links.adds or ({})) do
+            edges[#edges + 1] = {
+                from = add.key,
+                to = path.key,
+                kind = "req",
+                path = path.key,
+                text = add.text,
+                curve = {}
+            }
+        end
+        for ____, drop in ipairs(links.drops or ({})) do
+            edges[#edges + 1] = {
+                from = drop.key,
+                to = path.key,
+                kind = "drop",
+                path = path.key,
+                text = drop.text,
+                curve = {}
+            }
+        end
+        local ____opt_0 = links.boosts
+        for ____, key in ipairs(____opt_0 and ____opt_0.keys or ({})) do
+            edges[#edges + 1] = {
+                from = path.key,
+                to = key,
+                kind = "req",
+                path = path.key,
+                text = links.boosts.text,
+                curve = {}
+            }
+        end
+    end
+    return edges
+end
+local function curveOf(edge, at)
+    local a = at[edge.from]
+    local b = at[edge.to]
+    if edge.kind == "fork" then
+        return {
+            a.x,
+            a.y + a.r,
+            a.x,
+            a.y + a.r + 26,
+            b.x,
+            b.y - b.r - 26,
+            b.x,
+            b.y - b.r
+        }
+    end
+    local ga = groupOf(edge.from)
+    local gb = groupOf(edge.to)
+    if ga == gb then
+        local side = ga == "active" and -1 or 1
+        local cx = side > 0 and math.max(a.x, b.x) + ____exports.SIZE.bow or math.min(a.x, b.x) - ____exports.SIZE.bow
+        return {
+            a.x + side * a.r,
+            a.y,
+            cx,
+            a.y,
+            cx,
+            b.y,
+            b.x + side * b.r,
+            b.y
+        }
+    end
+    local dir = b.x > a.x and 1 or -1
+    local x0 = a.x + dir * a.r
+    local x1 = b.x - dir * b.r
+    local m = (x1 - x0) / 2
+    return {
+        x0,
+        a.y,
+        x0 + m,
+        a.y,
+        x1 - m,
+        b.y,
+        x1,
+        b.y
+    }
+end
+function ____exports.BuildGraph(withPaths)
+    local width = ____exports.SIZE.width
+    local gap = (width - 3 * ____exports.SIZE.column) / 4
+    local columns = {}
+    local boxes = {}
+    local nodes = {}
+    local byKey = {}
+    local height = 0
+    local function add(node)
+        nodes[#nodes + 1] = node
+        byKey[node.key] = node
+    end
+    do
+        local ci = 0
+        while ci < #____exports.GROUP_ORDER do
+            local group = ____exports.GROUP_ORDER[ci + 1]
+            local x = gap + ci * (____exports.SIZE.column + gap)
+            columns[#columns + 1] = {group = group, x = x, w = ____exports.SIZE.column}
+            local y = ____exports.SIZE.top
+            do
+                local fi = 0
+                while fi < #____exports.FAMILIES do
+                    do
+                        local __continue28
+                        repeat
+                            local family = ____exports.FAMILIES[fi + 1]
+                            if family.group ~= group then
+                                __continue28 = true
+                                break
+                            end
+                            local keys = family.keys
+                            local count = #keys
+                            local rowY = y + ____exports.SIZE.head
+                            do
+                                local first = 0
+                                while first < count do
+                                    local forked = false
+                                    do
+                                        local i = first
+                                        while i < first + 2 and i < count do
+                                            local key = keys[i + 1]
+                                            local lone = i == count - 1 and first == count - 1
+                                            local nx = x + (lone and ____exports.SIZE.column / 2 or (i == first and ____exports.SIZE.column * 0.25 or ____exports.SIZE.column * 0.75))
+                                            add({
+                                                key = key,
+                                                item = key,
+                                                path = false,
+                                                group = group,
+                                                x = nx,
+                                                y = rowY + 24,
+                                                r = ____exports.SIZE.radius
+                                            })
+                                            local paths = withPaths and (Survivor.ITEM_BY_KEY[key].paths or ({})) or ({})
+                                            do
+                                                local n = 0
+                                                while n < #paths do
+                                                    add({
+                                                        key = paths[n + 1],
+                                                        item = key,
+                                                        path = true,
+                                                        group = group,
+                                                        x = nx + (n - (#paths - 1) / 2) * 2 * ____exports.SIZE.pathGap,
+                                                        y = rowY + 24 + ____exports.SIZE.pathRow,
+                                                        r = ____exports.SIZE.pathRadius
+                                                    })
+                                                    forked = true
+                                                    n = n + 1
+                                                end
+                                            end
+                                            i = i + 1
+                                        end
+                                    end
+                                    rowY = rowY + (____exports.SIZE.row + (forked and ____exports.SIZE.pathRow or 0))
+                                    first = first + 2
+                                end
+                            end
+                            local h = rowY - y
+                            boxes[#boxes + 1] = {
+                                x = x,
+                                y = y,
+                                w = ____exports.SIZE.column,
+                                h = h,
+                                group = group,
+                                family = fi + 1
+                            }
+                            y = y + (h + ____exports.SIZE.boxGap)
+                            __continue28 = true
+                        until true
+                        if not __continue28 then
+                            break
+                        end
+                    end
+                    fi = fi + 1
+                end
+            end
+            height = math.max(height, y)
+            ci = ci + 1
+        end
+    end
+    local edges = buildEdges(withPaths)
+    for ____, edge in ipairs(edges) do
+        edge.curve = curveOf(edge, byKey)
+    end
+    return {
+        width = width,
+        height = height,
+        columns = columns,
+        boxes = boxes,
+        nodes = nodes,
+        edges = edges,
+        byKey = byKey
+    }
+end
+function ____exports.CurvePoint(curve, t)
+    local u = 1 - t
+    local a = u * u * u
+    local b = 3 * u * u * t
+    local c = 3 * u * t * t
+    local d = t * t * t
+    return {a * curve[1] + b * curve[3] + c * curve[5] + d * curve[7], a * curve[2] + b * curve[4] + c * curve[6] + d * curve[8]}
+end
+function ____exports.LiveState(graph, items, paths, elements)
+    local function has(key)
+        local path = Survivor.PATH_BY_KEY[key]
+        if path ~= nil then
+            return (items[path.of] or 0) > 0 and paths[path.of] == key
+        end
+        return (items[key] or 0) > 0
+    end
+    local nodes = {}
+    for ____, node in ipairs(graph.nodes) do
+        local owned = has(node.key)
+        if node.path then
+            local base = (items[node.item] or 0) > 0
+            nodes[node.key] = {on = owned or base and paths[node.item] == nil, open = not owned, level = 0}
+        else
+            nodes[node.key] = {on = owned, open = false, level = items[node.key] or 0, element = elements[node.key]}
+        end
+    end
+    local lit = {}
+    do
+        local i = 0
+        while i < #graph.edges do
+            local edge = graph.edges[i + 1]
+            local on
+            if edge.kind == "fork" then
+                on = (items[edge.from] or 0) > 0 and (paths[edge.from] == nil or paths[edge.from] == edge.to)
+            elseif edge.kind == "drop" then
+                on = has(edge.from) and has(edge.to)
+            else
+                on = has(edge.from) and has(edge.to) and not ____exports.Dropped(edge.from, edge.to, paths[edge.to])
+            end
+            lit[i + 1] = on
+            i = i + 1
+        end
+    end
+    return {nodes = nodes, lit = lit}
+end
+function ____exports.PingKey(event, paths)
+    local base = event.weapon or (Survivor.ITEM_BY_KEY[event.kind] ~= nil and event.kind or nil)
+    if base == nil then
+        return nil
+    end
+    return paths[base] or base
+end
+function ____exports.LinksOf(graph, key)
+    local found = {}
+    do
+        local i = 0
+        while i < #graph.edges do
+            local edge = graph.edges[i + 1]
+            if edge.from == key or edge.to == key then
+                found[#found + 1] = i
+            end
+            i = i + 1
+        end
+    end
+    return found
+end
+____exports.SYNERGY_COLOR = {0.435, 0.827, 1}
+____exports.DROP_COLOR = {1, 0.35, 0.29}
+function ____exports.EdgeColor(edge)
+    if edge.kind == "drop" then
+        return ____exports.DROP_COLOR
+    end
+    return edge.kind == "syn" and ____exports.SYNERGY_COLOR or Survivor.ITEM_BY_KEY[itemOf(edge.from)].color
+end
+____exports.Relations = {
+    FAMILIES = ____exports.FAMILIES,
+    SYNERGIES = ____exports.SYNERGIES,
+    PATH_LINKS = ____exports.PATH_LINKS,
+    GROUP_ORDER = ____exports.GROUP_ORDER,
+    SIZE = ____exports.SIZE,
+    SYNERGY_COLOR = ____exports.SYNERGY_COLOR,
+    DROP_COLOR = ____exports.DROP_COLOR,
+    BuildGraph = ____exports.BuildGraph,
+    CurvePoint = ____exports.CurvePoint,
+    LiveState = ____exports.LiveState,
+    Dropped = ____exports.Dropped,
+    PingKey = ____exports.PingKey,
+    LinksOf = ____exports.LinksOf,
+    EdgeColor = ____exports.EdgeColor
+}
 return ____exports
  end,
 ["view.parity"] = function(...) 
@@ -2670,6 +3070,9 @@ local mod = ____mathx.mod
 local ____menus = require("view.menus")
 local BuildMenu = ____menus.BuildMenu
 local MenuLayout = ____menus.MenuLayout
+local ____relations = require("view.relations")
+local BuildGraph = ____relations.BuildGraph
+local LiveState = ____relations.LiveState
 function xorByte(a, b)
     local result = 0
     local ____bit = 1
@@ -2777,6 +3180,7 @@ function ____exports.ParityLines(pick, seed)
         0,
         seeded(seed * 7919 + 13)
     )
+    local graph = BuildGraph(true)
     local lines = {}
     do
         local step = 1
@@ -2785,7 +3189,7 @@ function ____exports.ParityLines(pick, seed)
                 run.choices = Survivor.Offer(run)
             end
             local view = BuildMenu(run)
-            lines[#lines + 1] = (((tostring(step) .. " ") .. ____exports.Canonical(view)) .. " ") .. ____exports.Canonical(MenuLayout(view, 290, 200, 141))
+            lines[#lines + 1] = (((((tostring(step) .. " ") .. ____exports.Canonical(view)) .. " ") .. ____exports.Canonical(MenuLayout(view, 290, 200, 141))) .. " ") .. ____exports.Canonical(LiveState(graph, run.items, run.paths, run.elements))
             if view.kind == "target" and step % 4 == 0 then
                 Survivor.ElementBack(run)
             elseif view.kind == "path" and step % 4 == 1 then
@@ -2828,6 +3232,8 @@ local Canonical = ____parity.Canonical
 local Fnv = ____parity.Fnv
 local PARITY_STEPS = ____parity.PARITY_STEPS
 local ParityLines = ____parity.ParityLines
+local ____relations = require("view.relations")
+local Relations = ____relations.Relations
 Survivor.View = {
     BuildMenu = BuildMenu,
     MenuLayout = MenuLayout,
@@ -2840,7 +3246,8 @@ Survivor.View = {
     Canonical = Canonical,
     Fnv = Fnv,
     PARITY_STEPS = PARITY_STEPS,
-    ParityLines = ParityLines
+    ParityLines = ParityLines,
+    Relations = Relations
 }
 addon.Survivor = Survivor
 return ____exports

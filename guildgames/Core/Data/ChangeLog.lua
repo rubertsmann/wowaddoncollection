@@ -15,6 +15,12 @@ addon.ChangeLog = ChangeLog
 
 ---@type ChangeLogEntry[]
 ChangeLog.ENTRIES = {
+    { version = "1.20.0", date = "2026-12-21", lines = {
+        "Survivor: a map button in every pick menu shows which of your abilities boost which.",
+        "Survivor: links light up and carry moving dots; an ability flashes when it strikes.",
+        "Survivor: paths show the upgrades they use; an upgrade a path drops is drawn in red.",
+        "Restart the game after updating: this version adds a file.",
+    } },
     { version = "1.19.0", date = "2026-12-20", lines = {
         "Survivor: every pick menu shows picture cards with a name, an icon and level pips.",
         "Survivor: hover a card to read it in the text box above the cards.",

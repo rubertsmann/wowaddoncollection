@@ -46,6 +46,7 @@ main{max-width:1400px;margin:0 auto}
 .colh2{fill:var(--mute);font:400 12.5px Inter,sans-serif}
 .edge{fill:none;stroke-width:1.5;opacity:.22;stroke-dasharray:5 7;animation:flow 1.1s linear infinite;transition:opacity .25s,stroke-width .25s}
 .edge.syn{stroke:var(--syn);stroke-dasharray:2 5}
+.edge.drop{stroke:#ff594a;stroke-dasharray:3 4}
 @keyframes flow{to{stroke-dashoffset:-12}}
 .node{cursor:pointer;transition:opacity .25s}
 .node .in,.node .lift,.node .sw{transform-box:view-box;transform-origin:0 0}
@@ -357,8 +358,8 @@ body.gm{height:100dvh;overflow:hidden}
 </main>
 <footer id="foot"></footer>
 
-<script>const DATA = {"elements":{"bank":1,"every":8,"first":5,"list":[{"color":"#ff5929","key":"fire","modifier":"Burn: hits keep burning for a while.","name":"Fire","natives":["fireball"],"on":{"attack":"Hits burn for 30% of the hit over 3 s.","deflect":"The attacker burns for 50% of what is sent back over 3 s.","revenge":"Every monster in the shockwave burns for 30% of it over 3 s.","thorns":"Monsters on the thorns burn for 2 s."}},{"color":"#7dc7ff","key":"frost","modifier":"Chill: slows what it hits (never on top of the frost nova).","name":"Frost","natives":["icelance"],"on":{"attack":"Hits slow the monster for 1 s.","deflect":"The attacker is slowed for 1 s.","revenge":"The shockwave slows every monster it hits for 1.5 s.","thorns":"Monsters in the thorns are slowed while inside."}},{"color":"#a88cff","key":"storm","modifier":"Arc: part of every hit jumps to another monster.","name":"Storm","natives":["lightning"],"on":{"attack":"Each hit jumps to 1 monster within 50 px for 40%.","deflect":"What is sent back jumps to 1 monster within 50 px for 40%.","revenge":"The shockwave chains to 2 monsters outside it for 40%.","thorns":"Thorns damage jumps to 1 monster within 60 px for 40%."}},{"color":"#b04fd9","key":"shadow","modifier":"Drain: the tower heals from the damage.","name":"Shadow","natives":[],"on":{"attack":"Kills heal the tower by 0.5% of its maximum health.","deflect":"The tower heals 5% of what is sent back.","revenge":"The tower heals 5% of the shockwave damage.","thorns":"The tower heals 3% of the thorns damage."}},{"color":"#ba8a52","key":"earth","modifier":"Quake: kills shake the ground around them.","name":"Earth","natives":[],"on":{"attack":"Kills deal 25% of the hit around the corpse and push monsters back.","deflect":"Kills deal 25% of the hit around the corpse.","revenge":"The shockwave reaches 25% further.","thorns":"Kills deal one second of thorns damage around the corpse."}},{"color":"#ff7ad9","key":"arcane","modifier":"Focus: more reach and precision.","name":"Arcane","natives":[],"on":{"attack":"Projectiles home in; other attacks reach 10% further.","deflect":"Sends back 3.5x instead of 3x.","revenge":"A shockwave every 24 damage taken instead of 30.","thorns":"Thorns reach 10 px further out."}}],"offer":3,"passives":["thorns","deflect","revenge"],"slots":8,"targetKeys":["bolt","cleave","nova","arcane","shadow","arrows","lightning","fireball","icelance","smite","knives","axe","starfall","thorns","deflect","revenge"],"targets":["attack","thorns","deflect","revenge"]},"families":[{"group":"active","keys":["bolt","arcane","shadow","arrows","fireball","icelance","knives","axe"],"name":"Projectiles"},{"group":"active","keys":["cleave","nova"],"name":"Around the tower"},{"group":"active","keys":["lightning","smite","starfall"],"name":"Chains and strikes"},{"group":"upgrade","keys":["might","haste","volley","pierce","reach"],"name":"Weapon upgrades"},{"group":"upgrade","keys":["venom","bramble","siphon"],"name":"Thorn upgrades"},{"group":"upgrade","keys":["bulwark","retribution"],"name":"Barrier upgrades"},{"group":"upgrade","keys":["overgrowth"],"name":"Healing upgrade"},{"group":"passive","keys":["thorns","deflect","armor","frostaura"],"name":"Hard skin"},{"group":"passive","keys":["barrier"],"name":"Shield"},{"group":"passive","keys":["revenge"],"name":"Strike back"},{"group":"passive","keys":["regen","leech","laststand","vitality","undying"],"name":"Life"}],"heal":25,"items":[{"color":"#ff9933","description":"Shoots the nearest monster. Levels add damage, speed and more bolts.","family":1,"fire":{"aim":"nearest","fire":"projectile","speed":240},"icon":"Spell_Fire_FireBolt02","key":"bolt","kind":"active","levels":[{"area":0,"cooldown":0.8,"count":1,"damage":10,"dps":12.5},{"area":0,"cooldown":0.72,"count":2,"damage":13,"dps":36.1},{"area":0,"cooldown":0.65,"count":2,"damage":16,"dps":49.4},{"area":0,"cooldown":0.58,"count":3,"damage":19,"dps":97.7},{"area":0,"cooldown":0.52,"count":3,"damage":22,"dps":125.7}],"maximum":5,"name":"Fire bolt","paths":[],"requires":[]},{"color":"#cccce6","description":"Hits every monster next to the tower and pushes it back.","family":2,"fire":{"fire":"cleave"},"icon":"Ability_Warrior_Cleave","key":"cleave","kind":"active","levels":[{"area":41,"cooldown":1.5,"damage":9,"dps":6},{"area":46,"cooldown":1.35,"damage":14,"dps":10.4},{"area":51,"cooldown":1.22,"damage":19,"dps":15.6},{"area":56,"cooldown":1.09,"damage":24,"dps":21.9},{"area":61,"cooldown":0.98,"damage":29,"dps":29.5}],"maximum":5,"name":"Cleave","paths":[],"requires":[]},{"color":"#66b3ff","description":"Damages and slows every monster around the tower.","family":2,"fire":{"fire":"nova"},"icon":"Spell_Frost_FrostNova","key":"nova","kind":"active","levels":[{"area":80,"cooldown":4.5,"damage":5,"dps":1.1},{"area":90,"cooldown":4.05,"damage":9,"dps":2.2},{"area":100,"cooldown":3.65,"damage":13,"dps":3.6},{"area":110,"cooldown":3.28,"damage":17,"dps":5.2}],"maximum":4,"name":"Frost nova","paths":[],"requires":[]},{"color":"#d973ff","description":"Focus: more reach and precision.\u0022],\u000a        attack = Text[\u0022Projectiles home in; other attacks reach 10% further.\u0022],\u000a        thorns = Text[\u0022Thorns reach 10 px further out.\u0022],\u000a        deflect = Text[\u0022Sends back 3.5x instead of 3x.\u0022],\u000a        revenge = Text[\u0022A shockwave every 24 damage taken instead of 30.","family":1,"fire":{"aim":"spread","fire":"projectile","homing":6,"speed":150},"icon":"Spell_Nature_StarFall","key":"arcane","kind":"active","levels":[{"area":0,"cooldown":1.6,"count":2,"damage":4,"dps":5},{"area":0,"cooldown":1.47,"count":3,"damage":6,"dps":12.2},{"area":0,"cooldown":1.35,"count":3,"damage":8,"dps":17.7},{"area":0,"cooldown":1.25,"count":4,"damage":10,"dps":32.1},{"area":0,"cooldown":1.15,"count":4,"damage":12,"dps":41.9}],"maximum":5,"name":"Arcane","paths":[],"requires":[]},{"color":"#9940d9","description":"Drain: the tower heals from the damage.\u0022],\u000a        attack = Text[\u0022Kills heal the tower by 0.5% of its maximum health.\u0022],\u000a        thorns = Text[\u0022The tower heals 3% of the thorns damage.\u0022],\u000a        deflect = Text[\u0022The tower heals 5% of what is sent back.\u0022],\u000a        revenge = Text[\u0022The tower heals 5% of the shockwave damage.","family":1,"fire":{"aim":"nearest","fire":"projectile","speed":120},"icon":"Spell_Shadow_ShadowBolt","key":"shadow","kind":"active","levels":[{"area":0,"cooldown":2.4,"count":1,"damage":14,"dps":5.8,"pierce":2},{"area":0,"cooldown":2.16,"count":1,"damage":20,"dps":9.3,"pierce":3},{"area":0,"cooldown":1.94,"count":1,"damage":26,"dps":13.4,"pierce":3},{"area":0,"cooldown":1.75,"count":1,"damage":32,"dps":18.3,"pierce":4},{"area":0,"cooldown":1.57,"count":1,"damage":38,"dps":24.1,"pierce":4}],"maximum":5,"name":"Shadow","paths":[],"requires":[]},{"color":"#d9cc8c","description":"A volley of arrows in a fan. Levels add arrows.","family":1,"fire":{"aim":"spread","fire":"projectile","speed":280},"icon":"Ability_UpgradeMoonGlaive","key":"arrows","kind":"active","levels":[{"area":0,"cooldown":1.3,"count":3,"damage":5,"dps":11.5},{"area":0,"cooldown":1.2,"count":4,"damage":7,"dps":23.4},{"area":0,"cooldown":1.1,"count":5,"damage":9,"dps":40.9},{"area":0,"cooldown":1.01,"count":6,"damage":11,"dps":65.2},{"area":0,"cooldown":0.93,"count":7,"damage":13,"dps":97.7}],"maximum":5,"name":"Multi-shot","paths":[],"requires":[]},{"color":"#8cccff","description":"Strikes the nearest monster and jumps to the next ones.","family":3,"fire":{"fire":"chain"},"icon":"Spell_Nature_ChainLightning","key":"lightning","kind":"active","levels":[{"area":0,"cooldown":2,"count":3,"damage":7,"dps":10.5},{"area":0,"cooldown":1.84,"count":4,"damage":10,"dps":21.7},{"area":0,"cooldown":1.69,"count":5,"damage":13,"dps":38.4},{"area":0,"cooldown":1.56,"count":6,"damage":16,"dps":61.6},{"area":0,"cooldown":1.43,"count":7,"damage":19,"dps":92.8}],"maximum":5,"name":"Chain lightning","paths":[],"requires":[]},{"color":"#ff661a","description":"Explodes on impact and burns everything nearby.","family":1,"fire":{"aim":"nearest","fire":"projectile","speed":170},"icon":"Spell_Fire_FlameBolt","key":"fireball","kind":"active","levels":[{"area":34,"cooldown":2.2,"count":1,"damage":8,"dps":3.6},{"area":38,"cooldown":1.98,"count":1,"damage":12,"dps":6.1},{"area":42,"cooldown":1.78,"count":2,"damage":16,"dps":18},{"area":46,"cooldown":1.6,"count":2,"damage":20,"dps":24.9},{"area":50,"cooldown":1.44,"count":3,"damage":24,"dps":49.9}],"maximum":5,"name":"Fireball","paths":["napalm","flamesnake"],"requires":[]},{"color":"#99e6ff","description":"A fast lance that pierces and slows.","family":1,"fire":{"aim":"nearest","fire":"projectile","slow":1.5,"speed":260},"icon":"Spell_Frost_FrostBolt02","key":"icelance","kind":"active","levels":[{"area":0,"cooldown":1.4,"count":1,"damage":6,"dps":4.3,"pierce":1},{"area":0,"cooldown":1.29,"count":1,"damage":9,"dps":7,"pierce":2},{"area":0,"cooldown":1.18,"count":2,"damage":12,"dps":20.3,"pierce":2},{"area":0,"cooldown":1.09,"count":2,"damage":15,"dps":27.5,"pierce":3},{"area":0,"cooldown":1,"count":2,"damage":18,"dps":35.9,"pierce":3}],"maximum":5,"name":"Ice lance","paths":[],"requires":[]},{"color":"#fff299","description":"Holy light strikes random monsters from above.","family":3,"fire":{"fire":"strike"},"icon":"Spell_Holy_HolySmite","key":"smite","kind":"active","levels":[{"area":25,"cooldown":2,"count":1,"damage":10,"dps":5},{"area":28,"cooldown":1.84,"count":2,"damage":15,"dps":16.3},{"area":31,"cooldown":1.69,"count":2,"damage":20,"dps":23.6},{"area":34,"cooldown":1.56,"count":3,"damage":25,"dps":48.2},{"area":37,"cooldown":1.43,"count":3,"damage":30,"dps":62.8}],"maximum":5,"name":"Smite","paths":[],"requires":[]},{"color":"#ccd9cc","description":"Knives fly out in a turning spiral, very fast.","family":1,"fire":{"aim":"spiral","fire":"projectile","speed":230},"icon":"INV_ThrowingKnife_02","key":"knives","kind":"active","levels":[{"area":0,"cooldown":0.5,"count":1,"damage":5,"dps":10},{"area":0,"cooldown":0.46,"count":2,"damage":7,"dps":30.4},{"area":0,"cooldown":0.42,"count":2,"damage":9,"dps":42.5},{"area":0,"cooldown":0.39,"count":3,"damage":11,"dps":84.8},{"area":0,"cooldown":0.36,"count":3,"damage":13,"dps":108.9}],"maximum":5,"name":"Throwing knives","paths":[],"requires":[]},{"color":"#bf8c59","description":"Flies out, hits everything in its way and comes back.","family":1,"fire":{"aim":"nearest","boomerang":260,"fire":"projectile","speed":210},"icon":"INV_ThrowingAxe_01","key":"axe","kind":"active","levels":[{"area":0,"cooldown":2,"count":1,"damage":8,"dps":4,"pierce":"all"},{"area":0,"cooldown":1.84,"count":1,"damage":12,"dps":6.5,"pierce":"all"},{"area":0,"cooldown":1.69,"count":2,"damage":16,"dps":18.9,"pierce":"all"},{"area":0,"cooldown":1.56,"count":2,"damage":20,"dps":25.7,"pierce":"all"},{"area":0,"cooldown":1.43,"count":3,"damage":24,"dps":50.3,"pierce":"all"}],"maximum":5,"name":"Throwing axe","paths":[],"requires":[]},{"color":"#b399ff","description":"Stars rain down on many monsters at once.","family":3,"fire":{"fire":"strike"},"icon":"Spell_Arcane_StarFire","key":"starfall","kind":"active","levels":[{"area":18,"cooldown":3.2,"count":3,"damage":6,"dps":5.6},{"area":18,"cooldown":2.94,"count":4,"damage":9,"dps":12.2},{"area":18,"cooldown":2.71,"count":5,"damage":12,"dps":22.2},{"area":18,"cooldown":2.49,"count":6,"damage":15,"dps":36.1},{"area":18,"cooldown":2.29,"count":7,"damage":18,"dps":55}],"maximum":5,"name":"Starfall","paths":[],"requires":[]},{"color":"#ff4d4d","description":"+20% damage for every weapon.","family":4,"icon":"Spell_Nature_Strength","key":"might","kind":"upgrade","levels":["damage x1.2","damage x1.4","damage x1.6","damage x1.8","damage x2"],"maximum":5,"name":"Might","paths":[],"requires":["thorns","deflect","revenge","retribution","bolt","cleave","nova","arcane","shadow","arrows","lightning","fireball","icelance","smite","knives","axe","starfall"]},{"color":"#ffff66","description":"Weapons and the barrier recharge 12% faster; revenge needs 12% less damage.","family":4,"icon":"Spell_Nature_Invisibilty","key":"haste","kind":"upgrade","levels":["cooldowns x0.88","cooldowns x0.77","cooldowns x0.68","cooldowns x0.6","cooldowns x0.53"],"maximum":5,"name":"Haste","paths":[],"requires":["barrier","revenge","bolt","cleave","nova","arcane","shadow","arrows","lightning","fireball","icelance","smite","knives","axe","starfall"]},{"color":"#ffd966","description":"Every ranged attack hits once more: one more missile, chain jump or strike.","family":4,"icon":"Ability_Marksmanship","key":"volley","kind":"upgrade","levels":["+1 projectile per volley","+2 projectile per volley"],"maximum":2,"name":"Volley","paths":[],"requires":["lightning","smite","starfall","bolt","arcane","shadow","arrows","fireball","icelance","knives","axe"]},{"color":"#d9d9ff","description":"Projectiles pass through one more monster.","family":4,"icon":"Ability_ImpalingBolt","key":"pierce","kind":"upgrade","levels":["+1 monster passed through","+2 monster passed through","+3 monster passed through"],"maximum":3,"name":"Penetration","paths":[],"requires":["bolt","arcane","shadow","arrows","fireball","icelance","knives","axe"]},{"color":"#9999ff","description":"+15% area for cleave, nova, explosions, strikes and thorns.","family":4,"icon":"Spell_Nature_WispSplode","key":"reach","kind":"upgrade","levels":["areas x1.15","areas x1.3","areas x1.45","areas x1.6"],"maximum":4,"name":"Reach","paths":[],"requires":["cleave","nova","fireball","smite","starfall","thorns","bramble","frostaura","revenge","retribution"]},{"color":"#73e64d","description":"Thorns poison attackers: 4 damage per second for 3 s.","family":5,"icon":"Ability_Creature_Poison_02","key":"venom","kind":"upgrade","levels":["4 poison damage per second for 3 s","8 poison damage per second for 3 s","12 poison damage per second for 3 s","16 poison damage per second for 3 s","20 poison damage per second for 3 s"],"maximum":5,"name":"Venom spikes","paths":[],"requires":["thorns","deflect"]},{"color":"#66a640","description":"Thorns reach 10 px further out; a monster entering the ring is rooted for 0.3 s, once.","family":5,"icon":"Spell_Nature_StrangleVines","key":"bramble","kind":"upgrade","levels":["thorns reach 10 px further, root 0.3 s once","thorns reach 20 px further, root 0.6 s once","thorns reach 30 px further, root 0.9 s once","thorns reach 40 px further, root 1.2 s once"],"maximum":4,"name":"Bramble ring","paths":[],"requires":["thorns"]},{"color":"#bf4d8c","description":"Heals 4% of the damage thorns, deflect and venom deal.","family":5,"icon":"Spell_Shadow_DeathPact","key":"siphon","kind":"upgrade","levels":["heals 4% of thorn, deflect and venom damage","heals 8% of thorn, deflect and venom damage","heals 12% of thorn, deflect and venom damage","heals 16% of thorn, deflect and venom damage","heals 20% of thorn, deflect and venom damage"],"maximum":5,"name":"Siphon","paths":[],"requires":["thorns","deflect"]},{"color":"#8cbfff","description":"Barrier +5, refills sooner and faster.","family":6,"icon":"Ability_Warrior_ShieldWall","key":"bulwark","kind":"upgrade","levels":["shield +5, refills 25/s after 2.5 s","shield +10, refills 30/s after 2 s","shield +15, refills 35/s after 1.5 s","shield +20, refills 40/s after 1 s"],"maximum":4,"name":"Bulwark","paths":[],"requires":["barrier"]},{"color":"#ffe673","description":"A breaking barrier explodes for its strength.","family":6,"icon":"Spell_Holy_AuraOfLight","key":"retribution","kind":"upgrade","levels":["blast of 90% of the shield (67.5 with barrier 5)","blast of 120% of the shield (90 with barrier 5)","blast of 150% of the shield (112.5 with barrier 5)","blast of 180% of the shield (135 with barrier 5)"],"maximum":4,"name":"Retribution","paths":[],"requires":["barrier"]},{"color":"#59f273","description":"Healing at full health becomes a shield of up to 10% of maximum health.","family":7,"icon":"Spell_Nature_Tranquility","key":"overgrowth","kind":"upgrade","levels":["overflow healing becomes a shield of up to 10% of max health (10 at 100)","overflow healing becomes a shield of up to 20% of max health (20 at 100)","overflow healing becomes a shield of up to 30% of max health (30 at 100)","overflow healing becomes a shield of up to 40% of max health (40 at 100)"],"maximum":4,"name":"Overgrowth","paths":[],"requires":["regen","leech","siphon","undying"]},{"color":"#b3b3b3","description":"The tower takes 15% less damage.","family":8,"icon":"INV_Shield_06","key":"armor","kind":"passive","levels":["takes 85% contact damage","takes 72.2% contact damage","takes 61.4% contact damage","takes 52.2% contact damage","takes 44.4% contact damage"],"maximum":5,"name":"Armor","paths":[],"requires":[]},{"color":"#4dff66","description":"+25 maximum health, and 1 more for every tower level reached.","family":11,"icon":"Spell_Holy_Heal","key":"vitality","kind":"passive","levels":["max health 125 at tower level 1, +1 every tower level","max health 150 at tower level 1, +2 every tower level","max health 175 at tower level 1, +3 every tower level","max health 200 at tower level 1, +4 every tower level","max health 225 at tower level 1, +5 every tower level"],"maximum":5,"name":"Vitality","paths":["heartwood","colossus"],"requires":[]},{"color":"#4de699","description":"The tower heals 0.8 health per second.","family":11,"icon":"Spell_Nature_Rejuvenation","key":"regen","kind":"passive","levels":["heals 0.8 health per second","heals 1.6 health per second","heals 2.4 health per second","heals 3.2 health per second","heals 4 health per second"],"maximum":5,"name":"Regeneration","paths":[],"requires":[]},{"color":"#80cc4d","description":"Monsters touching the tower take 5 damage per second.","family":8,"icon":"Spell_Nature_Thorns","key":"thorns","kind":"passive","levels":["5 damage per second to touching monsters","10 damage per second to touching monsters","15 damage per second to touching monsters","20 damage per second to touching monsters","25 damage per second to touching monsters"],"maximum":5,"name":"Thorns","paths":[],"requires":[]},{"color":"#e6e699","description":"Turns 10% of the damage away and hits the attacker with 3x of it.","family":8,"icon":"Ability_Parry","key":"deflect","kind":"passive","levels":["10% turned away, 3x sent back","20% turned away, 3x sent back","30% turned away, 3x sent back","40% turned away, 3x sent back","50% turned away, 3x sent back"],"maximum":5,"name":"Deflect","paths":[],"requires":[]},{"color":"#66b3ff","description":"A shield of 15 that takes hits first and refills after 3 seconds.","family":9,"icon":"Spell_Holy_PowerWordShield","key":"barrier","kind":"passive","levels":["shield 15, refills 20/s after 3 s","shield 30, refills 20/s after 3 s","shield 45, refills 20/s after 3 s","shield 60, refills 20/s after 3 s","shield 75, refills 20/s after 3 s"],"maximum":5,"name":"Barrier","paths":[],"requires":[]},{"color":"#cc334d","description":"Every kill heals the tower by 0.6.","family":11,"icon":"Spell_Shadow_LifeDrain02","key":"leech","kind":"passive","levels":["0.6 health per kill","1.2 health per kill","1.8 health per kill","2.4 health per kill","3 health per kill"],"maximum":5,"name":"Leech","paths":[],"requires":[]},{"color":"#ff734d","description":"Every 30 damage taken strikes back around the tower.","family":10,"icon":"Ability_Warrior_Revenge","key":"revenge","kind":"passive","levels":["12 damage around the tower every 30 damage taken","24 damage around the tower every 30 damage taken","36 damage around the tower every 30 damage taken","48 damage around the tower every 30 damage taken","60 damage around the tower every 30 damage taken"],"maximum":5,"name":"Revenge","paths":[],"requires":[]},{"color":"#ffb359","description":"Below 40% health: 10% less damage, heal 50% more.","family":11,"icon":"Spell_Holy_AshesToAshes","key":"laststand","kind":"passive","levels":["below 40%: takes 90%, heals 150%","below 40%: takes 80%, heals 200%","below 40%: takes 70%, heals 250%"],"maximum":3,"name":"Last stand","paths":[],"requires":[]},{"color":"#99d9ff","description":"Monsters near the tower move 8% slower.","family":8,"icon":"Spell_Frost_FrostArmor02","key":"frostaura","kind":"passive","levels":["50 px aura, monsters 8% slower","55 px aura, monsters 16% slower","60 px aura, monsters 24% slower","65 px aura, monsters 32% slower"],"maximum":4,"name":"Frost aura","paths":[],"requires":[]},{"color":"#ffd94d","description":"Once per run the tower rises again with 20% health, 2 s without damage and a full overgrowth shield.","family":11,"icon":"Spell_Holy_Resurrection","key":"undying","kind":"passive","levels":["rises once with 20% health, 2 s safe, overgrowth full","rises once with 35% health, 2.5 s safe, overgrowth full","rises once with 50% health, 3 s safe, overgrowth full"],"maximum":3,"name":"Undying","paths":["phoenix","eternal"],"requires":[]}],"maximum":{"active":5,"passive":5,"upgrade":5},"offer":5,"pathLevels":{"every":8,"first":9},"paths":[{"adds":[{"key":"reach","text":"Reach also widens the burning ground"},{"key":"might","text":"Might also raises the burning ground's damage"}],"description":"The explosion is 40% smaller, but leaves burning ground as big for 3 s: 30% of the hit every 0.5 s to monsters inside, at most 3 patches.","drops":[],"key":"napalm","levels":["explosion 20.4 px, ground 2.4 every 0.5 s for 3 s","explosion 22.8 px, ground 3.6 every 0.5 s for 3 s","explosion 25.2 px, ground 4.8 every 0.5 s for 3 s","explosion 27.6 px, ground 6 every 0.5 s for 3 s","explosion 30 px, ground 7.2 every 0.5 s for 3 s"],"name":"Napalm","of":"fireball"},{"adds":[{"key":"reach","text":"Reach makes the flame wider (no explosion any more)"},{"key":"volley","text":"Volley sends one more flame"}],"description":"No explosion: a wavy flame runs to the arena edge, hits every monster it touches once for 70% and leaves a trail that burns 1 s for 20% every 0.5 s; 20% slower.","drops":[{"key":"pierce","text":"Not a projectile any more: the flame passes through every monster anyway"}],"key":"flamesnake","levels":["flame 5.6, trail 1.6 every 0.5 s, every 2.64 s","flame 8.4, trail 2.4 every 0.5 s, every 2.38 s","flame 11.2, trail 3.2 every 0.5 s, every 2.14 s","flame 14, trail 4 every 0.5 s, every 1.92 s","flame 16.8, trail 4.8 every 0.5 s, every 1.73 s"],"name":"Flamesnake","of":"fireball"},{"adds":[],"description":"Vitality gives no fixed health, but 1.5 for every tower level reached instead of 25 plus 1: it pays off in long runs.","drops":[],"key":"heartwood","levels":["max health 100 at tower level 1, 158.5 at 40 (plain: 164)","max health 100 at tower level 1, 217 at 40 (plain: 228)","max health 100 at tower level 1, 275.5 at 40 (plain: 292)","max health 100 at tower level 1, 334 at 40 (plain: 356)","max health 100 at tower level 1, 392.5 at 40 (plain: 420)"],"name":"Heartwood","of":"vitality"},{"adds":[],"boosts":{"attacks":true,"keys":["thorns","venom","revenge","retribution"],"text":"Works like might: maximum health raises the damage of every attack, thorns, venom, revenge and retribution"},"description":"Vitality gives half its health; +10% damage for every 100 maximum health.","drops":[],"key":"colossus","levels":["max health 112.5, damage x1.11 at tower level 1","max health 125, damage x1.13 at tower level 1","max health 137.5, damage x1.14 at tower level 1","max health 150, damage x1.15 at tower level 1","max health 162.5, damage x1.16 at tower level 1"],"name":"Colossus","of":"vitality"},{"adds":[{"key":"might","text":"Might raises the burst damage"},{"key":"reach","text":"Reach widens the burst"},{"key":"vitality","text":"The burst is a share of maximum health"}],"description":"Rising bursts for 40% of maximum health per level and pushes monsters back, but gives no seconds without damage.","drops":[],"key":"phoenix","levels":["rising burst of 40% of max health, pushes 40 px, no safe seconds","rising burst of 80% of max health, pushes 40 px, no safe seconds","rising burst of 120% of max health, pushes 40 px, no safe seconds"],"name":"Phoenix","of":"undying"},{"adds":[],"description":"Undying is ready again 180 s after rising, 30 s sooner per level, but rises with half the health.","drops":[],"key":"eternal","levels":["rises with 10% health, ready again after 180 s","rises with 17.5% health, ready again after 150 s","rises with 25% health, ready again after 120 s"],"name":"Eternal","of":"undying"}],"synergies":[{"from":"laststand","text":"Below 40% health regeneration heals 50% more per level","to":"regen"},{"from":"laststand","text":"Below 40% health leech heals 50% more per level","to":"leech"},{"from":"laststand","text":"Below 40% health siphon heals 50% more per level","to":"siphon"},{"from":"might","text":"Might also raises venom damage","to":"venom"},{"from":"vitality","text":"More maximum health makes a bigger overgrowth shield","to":"overgrowth"}],"version":"1.18.0"};</script>
-<script>// GENERATED from guildgames/survivor (TypeScript): source 809cc721
+<script>const DATA = {"elements":{"bank":1,"every":8,"first":5,"list":[{"color":"#ff5929","key":"fire","modifier":"Burn: hits keep burning for a while.","name":"Fire","natives":["fireball"],"on":{"attack":"Hits burn for 30% of the hit over 3 s.","deflect":"The attacker burns for 50% of what is sent back over 3 s.","revenge":"Every monster in the shockwave burns for 30% of it over 3 s.","thorns":"Monsters on the thorns burn for 2 s."}},{"color":"#7dc7ff","key":"frost","modifier":"Chill: slows what it hits (never on top of the frost nova).","name":"Frost","natives":["icelance"],"on":{"attack":"Hits slow the monster for 1 s.","deflect":"The attacker is slowed for 1 s.","revenge":"The shockwave slows every monster it hits for 1.5 s.","thorns":"Monsters in the thorns are slowed while inside."}},{"color":"#a88cff","key":"storm","modifier":"Arc: part of every hit jumps to another monster.","name":"Storm","natives":["lightning"],"on":{"attack":"Each hit jumps to 1 monster within 50 px for 40%.","deflect":"What is sent back jumps to 1 monster within 50 px for 40%.","revenge":"The shockwave chains to 2 monsters outside it for 40%.","thorns":"Thorns damage jumps to 1 monster within 60 px for 40%."}},{"color":"#b04fd9","key":"shadow","modifier":"Drain: the tower heals from the damage.","name":"Shadow","natives":[],"on":{"attack":"Kills heal the tower by 0.5% of its maximum health.","deflect":"The tower heals 5% of what is sent back.","revenge":"The tower heals 5% of the shockwave damage.","thorns":"The tower heals 3% of the thorns damage."}},{"color":"#ba8a52","key":"earth","modifier":"Quake: kills shake the ground around them.","name":"Earth","natives":[],"on":{"attack":"Kills deal 25% of the hit around the corpse and push monsters back.","deflect":"Kills deal 25% of the hit around the corpse.","revenge":"The shockwave reaches 25% further.","thorns":"Kills deal one second of thorns damage around the corpse."}},{"color":"#ff7ad9","key":"arcane","modifier":"Focus: more reach and precision.","name":"Arcane","natives":[],"on":{"attack":"Projectiles home in; other attacks reach 10% further.","deflect":"Sends back 3.5x instead of 3x.","revenge":"A shockwave every 24 damage taken instead of 30.","thorns":"Thorns reach 10 px further out."}}],"offer":3,"passives":["thorns","deflect","revenge"],"slots":8,"targetKeys":["bolt","cleave","nova","arcane","shadow","arrows","lightning","fireball","icelance","smite","knives","axe","starfall","thorns","deflect","revenge"],"targets":["attack","thorns","deflect","revenge"]},"families":[{"group":"active","keys":["bolt","arcane","shadow","arrows","fireball","icelance","knives","axe"],"name":"Projectiles"},{"group":"active","keys":["cleave","nova"],"name":"Around the tower"},{"group":"active","keys":["lightning","smite","starfall"],"name":"Chains and strikes"},{"group":"upgrade","keys":["might","haste","volley","pierce","reach"],"name":"Weapon upgrades"},{"group":"upgrade","keys":["venom","bramble","siphon"],"name":"Thorn upgrades"},{"group":"upgrade","keys":["bulwark","retribution"],"name":"Barrier upgrades"},{"group":"upgrade","keys":["overgrowth"],"name":"Healing upgrade"},{"group":"passive","keys":["thorns","deflect","armor","frostaura"],"name":"Hard skin"},{"group":"passive","keys":["barrier"],"name":"Shield"},{"group":"passive","keys":["revenge"],"name":"Strike back"},{"group":"passive","keys":["regen","leech","laststand","vitality","undying"],"name":"Life"}],"heal":25,"items":[{"color":"#ff9933","description":"Shoots the nearest monster. Levels add damage, speed and more bolts.","family":1,"fire":{"aim":"nearest","fire":"projectile","speed":240},"icon":"Spell_Fire_FireBolt02","key":"bolt","kind":"active","levels":[{"area":0,"cooldown":0.8,"count":1,"damage":10,"dps":12.5},{"area":0,"cooldown":0.72,"count":2,"damage":13,"dps":36.1},{"area":0,"cooldown":0.65,"count":2,"damage":16,"dps":49.4},{"area":0,"cooldown":0.58,"count":3,"damage":19,"dps":97.7},{"area":0,"cooldown":0.52,"count":3,"damage":22,"dps":125.7}],"maximum":5,"name":"Fire bolt","paths":[],"requires":[]},{"color":"#cccce6","description":"Hits every monster next to the tower and pushes it back.","family":2,"fire":{"fire":"cleave"},"icon":"Ability_Warrior_Cleave","key":"cleave","kind":"active","levels":[{"area":41,"cooldown":1.5,"damage":9,"dps":6},{"area":46,"cooldown":1.35,"damage":14,"dps":10.4},{"area":51,"cooldown":1.22,"damage":19,"dps":15.6},{"area":56,"cooldown":1.09,"damage":24,"dps":21.9},{"area":61,"cooldown":0.98,"damage":29,"dps":29.5}],"maximum":5,"name":"Cleave","paths":[],"requires":[]},{"color":"#66b3ff","description":"Damages and slows every monster around the tower.","family":2,"fire":{"fire":"nova"},"icon":"Spell_Frost_FrostNova","key":"nova","kind":"active","levels":[{"area":80,"cooldown":4.5,"damage":5,"dps":1.1},{"area":90,"cooldown":4.05,"damage":9,"dps":2.2},{"area":100,"cooldown":3.65,"damage":13,"dps":3.6},{"area":110,"cooldown":3.28,"damage":17,"dps":5.2}],"maximum":4,"name":"Frost nova","paths":[],"requires":[]},{"color":"#d973ff","description":"Focus: more reach and precision.\u0022],\u000a        attack = Text[\u0022Projectiles home in; other attacks reach 10% further.\u0022],\u000a        thorns = Text[\u0022Thorns reach 10 px further out.\u0022],\u000a        deflect = Text[\u0022Sends back 3.5x instead of 3x.\u0022],\u000a        revenge = Text[\u0022A shockwave every 24 damage taken instead of 30.","family":1,"fire":{"aim":"spread","fire":"projectile","homing":6,"speed":150},"icon":"Spell_Nature_StarFall","key":"arcane","kind":"active","levels":[{"area":0,"cooldown":1.6,"count":2,"damage":4,"dps":5},{"area":0,"cooldown":1.47,"count":3,"damage":6,"dps":12.2},{"area":0,"cooldown":1.35,"count":3,"damage":8,"dps":17.7},{"area":0,"cooldown":1.25,"count":4,"damage":10,"dps":32.1},{"area":0,"cooldown":1.15,"count":4,"damage":12,"dps":41.9}],"maximum":5,"name":"Arcane","paths":[],"requires":[]},{"color":"#9940d9","description":"Drain: the tower heals from the damage.\u0022],\u000a        attack = Text[\u0022Kills heal the tower by 0.5% of its maximum health.\u0022],\u000a        thorns = Text[\u0022The tower heals 3% of the thorns damage.\u0022],\u000a        deflect = Text[\u0022The tower heals 5% of what is sent back.\u0022],\u000a        revenge = Text[\u0022The tower heals 5% of the shockwave damage.","family":1,"fire":{"aim":"nearest","fire":"projectile","speed":120},"icon":"Spell_Shadow_ShadowBolt","key":"shadow","kind":"active","levels":[{"area":0,"cooldown":2.4,"count":1,"damage":14,"dps":5.8,"pierce":2},{"area":0,"cooldown":2.16,"count":1,"damage":20,"dps":9.3,"pierce":3},{"area":0,"cooldown":1.94,"count":1,"damage":26,"dps":13.4,"pierce":3},{"area":0,"cooldown":1.75,"count":1,"damage":32,"dps":18.3,"pierce":4},{"area":0,"cooldown":1.57,"count":1,"damage":38,"dps":24.1,"pierce":4}],"maximum":5,"name":"Shadow","paths":[],"requires":[]},{"color":"#d9cc8c","description":"A volley of arrows in a fan. Levels add arrows.","family":1,"fire":{"aim":"spread","fire":"projectile","speed":280},"icon":"Ability_UpgradeMoonGlaive","key":"arrows","kind":"active","levels":[{"area":0,"cooldown":1.3,"count":3,"damage":5,"dps":11.5},{"area":0,"cooldown":1.2,"count":4,"damage":7,"dps":23.4},{"area":0,"cooldown":1.1,"count":5,"damage":9,"dps":40.9},{"area":0,"cooldown":1.01,"count":6,"damage":11,"dps":65.2},{"area":0,"cooldown":0.93,"count":7,"damage":13,"dps":97.7}],"maximum":5,"name":"Multi-shot","paths":[],"requires":[]},{"color":"#8cccff","description":"Strikes the nearest monster and jumps to the next ones.","family":3,"fire":{"fire":"chain"},"icon":"Spell_Nature_ChainLightning","key":"lightning","kind":"active","levels":[{"area":0,"cooldown":2,"count":3,"damage":7,"dps":10.5},{"area":0,"cooldown":1.84,"count":4,"damage":10,"dps":21.7},{"area":0,"cooldown":1.69,"count":5,"damage":13,"dps":38.4},{"area":0,"cooldown":1.56,"count":6,"damage":16,"dps":61.6},{"area":0,"cooldown":1.43,"count":7,"damage":19,"dps":92.8}],"maximum":5,"name":"Chain lightning","paths":[],"requires":[]},{"color":"#ff661a","description":"Explodes on impact and burns everything nearby.","family":1,"fire":{"aim":"nearest","fire":"projectile","speed":170},"icon":"Spell_Fire_FlameBolt","key":"fireball","kind":"active","levels":[{"area":34,"cooldown":2.2,"count":1,"damage":8,"dps":3.6},{"area":38,"cooldown":1.98,"count":1,"damage":12,"dps":6.1},{"area":42,"cooldown":1.78,"count":2,"damage":16,"dps":18},{"area":46,"cooldown":1.6,"count":2,"damage":20,"dps":24.9},{"area":50,"cooldown":1.44,"count":3,"damage":24,"dps":49.9}],"maximum":5,"name":"Fireball","paths":["napalm","flamesnake"],"requires":[]},{"color":"#99e6ff","description":"A fast lance that pierces and slows.","family":1,"fire":{"aim":"nearest","fire":"projectile","slow":1.5,"speed":260},"icon":"Spell_Frost_FrostBolt02","key":"icelance","kind":"active","levels":[{"area":0,"cooldown":1.4,"count":1,"damage":6,"dps":4.3,"pierce":1},{"area":0,"cooldown":1.29,"count":1,"damage":9,"dps":7,"pierce":2},{"area":0,"cooldown":1.18,"count":2,"damage":12,"dps":20.3,"pierce":2},{"area":0,"cooldown":1.09,"count":2,"damage":15,"dps":27.5,"pierce":3},{"area":0,"cooldown":1,"count":2,"damage":18,"dps":35.9,"pierce":3}],"maximum":5,"name":"Ice lance","paths":[],"requires":[]},{"color":"#fff299","description":"Holy light strikes random monsters from above.","family":3,"fire":{"fire":"strike"},"icon":"Spell_Holy_HolySmite","key":"smite","kind":"active","levels":[{"area":25,"cooldown":2,"count":1,"damage":10,"dps":5},{"area":28,"cooldown":1.84,"count":2,"damage":15,"dps":16.3},{"area":31,"cooldown":1.69,"count":2,"damage":20,"dps":23.6},{"area":34,"cooldown":1.56,"count":3,"damage":25,"dps":48.2},{"area":37,"cooldown":1.43,"count":3,"damage":30,"dps":62.8}],"maximum":5,"name":"Smite","paths":[],"requires":[]},{"color":"#ccd9cc","description":"Knives fly out in a turning spiral, very fast.","family":1,"fire":{"aim":"spiral","fire":"projectile","speed":230},"icon":"INV_ThrowingKnife_02","key":"knives","kind":"active","levels":[{"area":0,"cooldown":0.5,"count":1,"damage":5,"dps":10},{"area":0,"cooldown":0.46,"count":2,"damage":7,"dps":30.4},{"area":0,"cooldown":0.42,"count":2,"damage":9,"dps":42.5},{"area":0,"cooldown":0.39,"count":3,"damage":11,"dps":84.8},{"area":0,"cooldown":0.36,"count":3,"damage":13,"dps":108.9}],"maximum":5,"name":"Throwing knives","paths":[],"requires":[]},{"color":"#bf8c59","description":"Flies out, hits everything in its way and comes back.","family":1,"fire":{"aim":"nearest","boomerang":260,"fire":"projectile","speed":210},"icon":"INV_ThrowingAxe_01","key":"axe","kind":"active","levels":[{"area":0,"cooldown":2,"count":1,"damage":8,"dps":4,"pierce":"all"},{"area":0,"cooldown":1.84,"count":1,"damage":12,"dps":6.5,"pierce":"all"},{"area":0,"cooldown":1.69,"count":2,"damage":16,"dps":18.9,"pierce":"all"},{"area":0,"cooldown":1.56,"count":2,"damage":20,"dps":25.7,"pierce":"all"},{"area":0,"cooldown":1.43,"count":3,"damage":24,"dps":50.3,"pierce":"all"}],"maximum":5,"name":"Throwing axe","paths":[],"requires":[]},{"color":"#b399ff","description":"Stars rain down on many monsters at once.","family":3,"fire":{"fire":"strike"},"icon":"Spell_Arcane_StarFire","key":"starfall","kind":"active","levels":[{"area":18,"cooldown":3.2,"count":3,"damage":6,"dps":5.6},{"area":18,"cooldown":2.94,"count":4,"damage":9,"dps":12.2},{"area":18,"cooldown":2.71,"count":5,"damage":12,"dps":22.2},{"area":18,"cooldown":2.49,"count":6,"damage":15,"dps":36.1},{"area":18,"cooldown":2.29,"count":7,"damage":18,"dps":55}],"maximum":5,"name":"Starfall","paths":[],"requires":[]},{"color":"#ff4d4d","description":"+20% damage for every weapon.","family":4,"icon":"Spell_Nature_Strength","key":"might","kind":"upgrade","levels":["damage x1.2","damage x1.4","damage x1.6","damage x1.8","damage x2"],"maximum":5,"name":"Might","paths":[],"requires":["thorns","deflect","revenge","retribution","bolt","cleave","nova","arcane","shadow","arrows","lightning","fireball","icelance","smite","knives","axe","starfall"]},{"color":"#ffff66","description":"Weapons and the barrier recharge 12% faster; revenge needs 12% less damage.","family":4,"icon":"Spell_Nature_Invisibilty","key":"haste","kind":"upgrade","levels":["cooldowns x0.88","cooldowns x0.77","cooldowns x0.68","cooldowns x0.6","cooldowns x0.53"],"maximum":5,"name":"Haste","paths":[],"requires":["barrier","revenge","bolt","cleave","nova","arcane","shadow","arrows","lightning","fireball","icelance","smite","knives","axe","starfall"]},{"color":"#ffd966","description":"Every ranged attack hits once more: one more missile, chain jump or strike.","family":4,"icon":"Ability_Marksmanship","key":"volley","kind":"upgrade","levels":["+1 projectile per volley","+2 projectile per volley"],"maximum":2,"name":"Volley","paths":[],"requires":["lightning","smite","starfall","bolt","arcane","shadow","arrows","fireball","icelance","knives","axe"]},{"color":"#d9d9ff","description":"Projectiles pass through one more monster.","family":4,"icon":"Ability_ImpalingBolt","key":"pierce","kind":"upgrade","levels":["+1 monster passed through","+2 monster passed through","+3 monster passed through"],"maximum":3,"name":"Penetration","paths":[],"requires":["bolt","arcane","shadow","arrows","fireball","icelance","knives","axe"]},{"color":"#9999ff","description":"+15% area for cleave, nova, explosions, strikes and thorns.","family":4,"icon":"Spell_Nature_WispSplode","key":"reach","kind":"upgrade","levels":["areas x1.15","areas x1.3","areas x1.45","areas x1.6"],"maximum":4,"name":"Reach","paths":[],"requires":["cleave","nova","fireball","smite","starfall","thorns","bramble","frostaura","revenge","retribution"]},{"color":"#73e64d","description":"Thorns poison attackers: 4 damage per second for 3 s.","family":5,"icon":"Ability_Creature_Poison_02","key":"venom","kind":"upgrade","levels":["4 poison damage per second for 3 s","8 poison damage per second for 3 s","12 poison damage per second for 3 s","16 poison damage per second for 3 s","20 poison damage per second for 3 s"],"maximum":5,"name":"Venom spikes","paths":[],"requires":["thorns","deflect"]},{"color":"#66a640","description":"Thorns reach 10 px further out; a monster entering the ring is rooted for 0.3 s, once.","family":5,"icon":"Spell_Nature_StrangleVines","key":"bramble","kind":"upgrade","levels":["thorns reach 10 px further, root 0.3 s once","thorns reach 20 px further, root 0.6 s once","thorns reach 30 px further, root 0.9 s once","thorns reach 40 px further, root 1.2 s once"],"maximum":4,"name":"Bramble ring","paths":[],"requires":["thorns"]},{"color":"#bf4d8c","description":"Heals 4% of the damage thorns, deflect and venom deal.","family":5,"icon":"Spell_Shadow_DeathPact","key":"siphon","kind":"upgrade","levels":["heals 4% of thorn, deflect and venom damage","heals 8% of thorn, deflect and venom damage","heals 12% of thorn, deflect and venom damage","heals 16% of thorn, deflect and venom damage","heals 20% of thorn, deflect and venom damage"],"maximum":5,"name":"Siphon","paths":[],"requires":["thorns","deflect"]},{"color":"#8cbfff","description":"Barrier +5, refills sooner and faster.","family":6,"icon":"Ability_Warrior_ShieldWall","key":"bulwark","kind":"upgrade","levels":["shield +5, refills 25/s after 2.5 s","shield +10, refills 30/s after 2 s","shield +15, refills 35/s after 1.5 s","shield +20, refills 40/s after 1 s"],"maximum":4,"name":"Bulwark","paths":[],"requires":["barrier"]},{"color":"#ffe673","description":"A breaking barrier explodes for its strength.","family":6,"icon":"Spell_Holy_AuraOfLight","key":"retribution","kind":"upgrade","levels":["blast of 90% of the shield (67.5 with barrier 5)","blast of 120% of the shield (90 with barrier 5)","blast of 150% of the shield (112.5 with barrier 5)","blast of 180% of the shield (135 with barrier 5)"],"maximum":4,"name":"Retribution","paths":[],"requires":["barrier"]},{"color":"#59f273","description":"Healing at full health becomes a shield of up to 10% of maximum health.","family":7,"icon":"Spell_Nature_Tranquility","key":"overgrowth","kind":"upgrade","levels":["overflow healing becomes a shield of up to 10% of max health (10 at 100)","overflow healing becomes a shield of up to 20% of max health (20 at 100)","overflow healing becomes a shield of up to 30% of max health (30 at 100)","overflow healing becomes a shield of up to 40% of max health (40 at 100)"],"maximum":4,"name":"Overgrowth","paths":[],"requires":["regen","leech","siphon","undying"]},{"color":"#b3b3b3","description":"The tower takes 15% less damage.","family":8,"icon":"INV_Shield_06","key":"armor","kind":"passive","levels":["takes 85% contact damage","takes 72.2% contact damage","takes 61.4% contact damage","takes 52.2% contact damage","takes 44.4% contact damage"],"maximum":5,"name":"Armor","paths":[],"requires":[]},{"color":"#4dff66","description":"+25 maximum health, and 1 more for every tower level reached.","family":11,"icon":"Spell_Holy_Heal","key":"vitality","kind":"passive","levels":["max health 125 at tower level 1, +1 every tower level","max health 150 at tower level 1, +2 every tower level","max health 175 at tower level 1, +3 every tower level","max health 200 at tower level 1, +4 every tower level","max health 225 at tower level 1, +5 every tower level"],"maximum":5,"name":"Vitality","paths":["heartwood","colossus"],"requires":[]},{"color":"#4de699","description":"The tower heals 0.8 health per second.","family":11,"icon":"Spell_Nature_Rejuvenation","key":"regen","kind":"passive","levels":["heals 0.8 health per second","heals 1.6 health per second","heals 2.4 health per second","heals 3.2 health per second","heals 4 health per second"],"maximum":5,"name":"Regeneration","paths":[],"requires":[]},{"color":"#80cc4d","description":"Monsters touching the tower take 5 damage per second.","family":8,"icon":"Spell_Nature_Thorns","key":"thorns","kind":"passive","levels":["5 damage per second to touching monsters","10 damage per second to touching monsters","15 damage per second to touching monsters","20 damage per second to touching monsters","25 damage per second to touching monsters"],"maximum":5,"name":"Thorns","paths":[],"requires":[]},{"color":"#e6e699","description":"Turns 10% of the damage away and hits the attacker with 3x of it.","family":8,"icon":"Ability_Parry","key":"deflect","kind":"passive","levels":["10% turned away, 3x sent back","20% turned away, 3x sent back","30% turned away, 3x sent back","40% turned away, 3x sent back","50% turned away, 3x sent back"],"maximum":5,"name":"Deflect","paths":[],"requires":[]},{"color":"#66b3ff","description":"A shield of 15 that takes hits first and refills after 3 seconds.","family":9,"icon":"Spell_Holy_PowerWordShield","key":"barrier","kind":"passive","levels":["shield 15, refills 20/s after 3 s","shield 30, refills 20/s after 3 s","shield 45, refills 20/s after 3 s","shield 60, refills 20/s after 3 s","shield 75, refills 20/s after 3 s"],"maximum":5,"name":"Barrier","paths":[],"requires":[]},{"color":"#cc334d","description":"Every kill heals the tower by 0.6.","family":11,"icon":"Spell_Shadow_LifeDrain02","key":"leech","kind":"passive","levels":["0.6 health per kill","1.2 health per kill","1.8 health per kill","2.4 health per kill","3 health per kill"],"maximum":5,"name":"Leech","paths":[],"requires":[]},{"color":"#ff734d","description":"Every 30 damage taken strikes back around the tower.","family":10,"icon":"Ability_Warrior_Revenge","key":"revenge","kind":"passive","levels":["12 damage around the tower every 30 damage taken","24 damage around the tower every 30 damage taken","36 damage around the tower every 30 damage taken","48 damage around the tower every 30 damage taken","60 damage around the tower every 30 damage taken"],"maximum":5,"name":"Revenge","paths":[],"requires":[]},{"color":"#ffb359","description":"Below 40% health: 10% less damage, heal 50% more.","family":11,"icon":"Spell_Holy_AshesToAshes","key":"laststand","kind":"passive","levels":["below 40%: takes 90%, heals 150%","below 40%: takes 80%, heals 200%","below 40%: takes 70%, heals 250%"],"maximum":3,"name":"Last stand","paths":[],"requires":[]},{"color":"#99d9ff","description":"Monsters near the tower move 8% slower.","family":8,"icon":"Spell_Frost_FrostArmor02","key":"frostaura","kind":"passive","levels":["50 px aura, monsters 8% slower","55 px aura, monsters 16% slower","60 px aura, monsters 24% slower","65 px aura, monsters 32% slower"],"maximum":4,"name":"Frost aura","paths":[],"requires":[]},{"color":"#ffd94d","description":"Once per run the tower rises again with 20% health, 2 s without damage and a full overgrowth shield.","family":11,"icon":"Spell_Holy_Resurrection","key":"undying","kind":"passive","levels":["rises once with 20% health, 2 s safe, overgrowth full","rises once with 35% health, 2.5 s safe, overgrowth full","rises once with 50% health, 3 s safe, overgrowth full"],"maximum":3,"name":"Undying","paths":["phoenix","eternal"],"requires":[]}],"maximum":{"active":5,"passive":5,"upgrade":5},"offer":5,"pathLevels":{"every":8,"first":9},"paths":[{"adds":[{"key":"reach","text":"Reach also widens the burning ground"},{"key":"might","text":"Might also raises the burning ground's damage"}],"description":"The explosion is 40% smaller, but leaves burning ground as big for 3 s: 30% of the hit every 0.5 s to monsters inside, at most 3 patches.","drops":[],"key":"napalm","levels":["explosion 20.4 px, ground 2.4 every 0.5 s for 3 s","explosion 22.8 px, ground 3.6 every 0.5 s for 3 s","explosion 25.2 px, ground 4.8 every 0.5 s for 3 s","explosion 27.6 px, ground 6 every 0.5 s for 3 s","explosion 30 px, ground 7.2 every 0.5 s for 3 s"],"name":"Napalm","of":"fireball"},{"adds":[{"key":"reach","text":"Reach makes the flame wider (no explosion any more)"},{"key":"volley","text":"Volley sends one more flame"}],"description":"No explosion: a wavy flame runs to the arena edge, hits every monster it touches once for 70% and leaves a trail that burns 1 s for 20% every 0.5 s; 20% slower.","drops":[{"key":"pierce","text":"Not a projectile any more: the flame passes through every monster anyway"}],"key":"flamesnake","levels":["flame 5.6, trail 1.6 every 0.5 s, every 2.64 s","flame 8.4, trail 2.4 every 0.5 s, every 2.38 s","flame 11.2, trail 3.2 every 0.5 s, every 2.14 s","flame 14, trail 4 every 0.5 s, every 1.92 s","flame 16.8, trail 4.8 every 0.5 s, every 1.73 s"],"name":"Flamesnake","of":"fireball"},{"adds":[],"description":"Vitality gives no fixed health, but 1.5 for every tower level reached instead of 25 plus 1: it pays off in long runs.","drops":[],"key":"heartwood","levels":["max health 100 at tower level 1, 158.5 at 40 (plain: 164)","max health 100 at tower level 1, 217 at 40 (plain: 228)","max health 100 at tower level 1, 275.5 at 40 (plain: 292)","max health 100 at tower level 1, 334 at 40 (plain: 356)","max health 100 at tower level 1, 392.5 at 40 (plain: 420)"],"name":"Heartwood","of":"vitality"},{"adds":[],"boosts":{"attacks":true,"keys":["thorns","venom","revenge","retribution"],"text":"Works like might: maximum health raises the damage of every attack, thorns, venom, revenge and retribution"},"description":"Vitality gives half its health; +10% damage for every 100 maximum health.","drops":[],"key":"colossus","levels":["max health 112.5, damage x1.11 at tower level 1","max health 125, damage x1.13 at tower level 1","max health 137.5, damage x1.14 at tower level 1","max health 150, damage x1.15 at tower level 1","max health 162.5, damage x1.16 at tower level 1"],"name":"Colossus","of":"vitality"},{"adds":[{"key":"might","text":"Might raises the burst damage"},{"key":"reach","text":"Reach widens the burst"},{"key":"vitality","text":"The burst is a share of maximum health"}],"description":"Rising bursts for 40% of maximum health per level and pushes monsters back, but gives no seconds without damage.","drops":[],"key":"phoenix","levels":["rising burst of 40% of max health, pushes 40 px, no safe seconds","rising burst of 80% of max health, pushes 40 px, no safe seconds","rising burst of 120% of max health, pushes 40 px, no safe seconds"],"name":"Phoenix","of":"undying"},{"adds":[],"description":"Undying is ready again 180 s after rising, 30 s sooner per level, but rises with half the health.","drops":[],"key":"eternal","levels":["rises with 10% health, ready again after 180 s","rises with 17.5% health, ready again after 150 s","rises with 25% health, ready again after 120 s"],"name":"Eternal","of":"undying"}],"synergies":[{"from":"laststand","text":"Below 40% health regeneration heals 50% more per level","to":"regen"},{"from":"laststand","text":"Below 40% health leech heals 50% more per level","to":"leech"},{"from":"laststand","text":"Below 40% health siphon heals 50% more per level","to":"siphon"},{"from":"might","text":"Might also raises venom damage","to":"venom"},{"from":"vitality","text":"More maximum health makes a bigger overgrowth shield","to":"overgrowth"}],"version":"1.19.0"};</script>
+<script>// GENERATED from guildgames/survivor (TypeScript): source c203d23c
 var $multi = (...values) => values;
 "use strict";
 var SurvivorGame = (() => {
@@ -2437,6 +2438,7 @@ var SurvivorGame = (() => {
     return {
       title: rect(side, TITLE_TOP, width - 2 * side, TITLE_HEIGHT),
       back: view.back ? rect(MARGIN, TITLE_TOP - 1, BACK_SIZE, BACK_SIZE) : void 0,
+      map: rect(width - MARGIN - BACK_SIZE, TITLE_TOP - 1, BACK_SIZE, BACK_SIZE),
       text: rect(2 * MARGIN, TEXT_TOP, width - 4 * MARGIN, TEXT_HEIGHT),
       cards,
       rows,
@@ -3283,6 +3285,236 @@ var SurvivorGame = (() => {
     return { start, setSpeed, setPaused, frame, step: stepOnce, choose, run: () => run, lines: () => lines, rows: () => rows };
   }
 
+  // src/view/relations.ts
+  var GROUP_ORDER = ["active", "upgrade", "passive"];
+  var FAMILIES = [
+    { group: "active", name: "Projectiles", keys: ["bolt", "arcane", "shadow", "arrows", "fireball", "icelance", "knives", "axe"] },
+    { group: "active", name: "Around the tower", keys: ["cleave", "nova"] },
+    { group: "active", name: "Chains and strikes", keys: ["lightning", "smite", "starfall"] },
+    { group: "upgrade", name: "Weapon upgrades", keys: ["might", "haste", "volley", "pierce", "reach"] },
+    { group: "upgrade", name: "Thorn upgrades", keys: ["venom", "bramble", "siphon"] },
+    { group: "upgrade", name: "Barrier upgrades", keys: ["bulwark", "retribution"] },
+    { group: "upgrade", name: "Healing upgrade", keys: ["overgrowth"] },
+    { group: "passive", name: "Hard skin", keys: ["thorns", "deflect", "armor", "frostaura"] },
+    { group: "passive", name: "Shield", keys: ["barrier"] },
+    { group: "passive", name: "Strike back", keys: ["revenge"] },
+    { group: "passive", name: "Life", keys: ["regen", "leech", "laststand", "vitality", "undying"] }
+  ];
+  var SYNERGIES = [
+    { from: "laststand", to: "regen", text: "Below 40% health regeneration heals 50% more per level" },
+    { from: "laststand", to: "leech", text: "Below 40% health leech heals 50% more per level" },
+    { from: "laststand", to: "siphon", text: "Below 40% health siphon heals 50% more per level" },
+    { from: "might", to: "venom", text: "Might also raises venom damage" },
+    { from: "vitality", to: "overgrowth", text: "More maximum health makes a bigger overgrowth shield" }
+  ];
+  var PATH_LINKS = {
+    heartwood: {},
+    colossus: { boosts: {
+      attacks: true,
+      keys: ["thorns", "venom", "revenge", "retribution"],
+      text: "Works like might: maximum health raises the damage of every attack, thorns, venom, revenge and retribution"
+    } },
+    phoenix: { adds: [
+      { key: "might", text: "Might raises the burst damage" },
+      { key: "reach", text: "Reach widens the burst" },
+      { key: "vitality", text: "The burst is a share of maximum health" }
+    ] },
+    eternal: {},
+    napalm: { adds: [
+      { key: "reach", text: "Reach also widens the burning ground" },
+      { key: "might", text: "Might also raises the burning ground's damage" }
+    ] },
+    flamesnake: {
+      drops: [{ key: "pierce", text: "Not a projectile any more: the flame passes through every monster anyway" }],
+      adds: [
+        { key: "reach", text: "Reach makes the flame wider (no explosion any more)" },
+        { key: "volley", text: "Volley sends one more flame" }
+      ]
+    }
+  };
+  var SIZE = {
+    width: 960,
+    column: 276,
+    row: 86,
+    head: 34,
+    top: 64,
+    radius: 21,
+    pathRadius: 16,
+    pathRow: 66,
+    pathGap: 38,
+    bow: 90,
+    boxGap: 14
+  };
+  function itemOf(key) {
+    const path = Survivor.PATH_BY_KEY[key];
+    return path !== void 0 ? path.of : key;
+  }
+  function groupOf(key) {
+    return Survivor.ITEM_BY_KEY[itemOf(key)].kind;
+  }
+  function buildEdges(withPaths) {
+    const edges = [];
+    for (const item of Survivor.ITEMS) {
+      for (const target of item.requires ?? []) edges[edges.length] = { from: item.key, to: target, kind: "req", curve: [] };
+    }
+    for (const synergy of SYNERGIES) {
+      edges[edges.length] = { from: synergy.from, to: synergy.to, kind: "syn", text: synergy.text, curve: [] };
+    }
+    if (!withPaths) return edges;
+    for (const path of Survivor.PATHS) {
+      edges[edges.length] = { from: path.of, to: path.key, kind: "fork", path: path.key, curve: [] };
+      const links = PATH_LINKS[path.key] ?? {};
+      for (const add of links.adds ?? []) {
+        edges[edges.length] = { from: add.key, to: path.key, kind: "req", path: path.key, text: add.text, curve: [] };
+      }
+      for (const drop of links.drops ?? []) {
+        edges[edges.length] = { from: drop.key, to: path.key, kind: "drop", path: path.key, text: drop.text, curve: [] };
+      }
+      for (const key of links.boosts?.keys ?? []) {
+        edges[edges.length] = { from: path.key, to: key, kind: "req", path: path.key, text: links.boosts.text, curve: [] };
+      }
+    }
+    return edges;
+  }
+  function curveOf(edge, at) {
+    const a = at[edge.from], b = at[edge.to];
+    if (edge.kind === "fork") {
+      return [a.x, a.y + a.r, a.x, a.y + a.r + 26, b.x, b.y - b.r - 26, b.x, b.y - b.r];
+    }
+    const ga = groupOf(edge.from), gb = groupOf(edge.to);
+    if (ga === gb) {
+      const side = ga === "active" ? -1 : 1;
+      const cx = side > 0 ? Math.max(a.x, b.x) + SIZE.bow : Math.min(a.x, b.x) - SIZE.bow;
+      return [a.x + side * a.r, a.y, cx, a.y, cx, b.y, b.x + side * b.r, b.y];
+    }
+    const dir = b.x > a.x ? 1 : -1, x0 = a.x + dir * a.r, x1 = b.x - dir * b.r, m = (x1 - x0) / 2;
+    return [x0, a.y, x0 + m, a.y, x1 - m, b.y, x1, b.y];
+  }
+  function BuildGraph(withPaths) {
+    const width = SIZE.width, gap = (width - 3 * SIZE.column) / 4;
+    const columns = [], boxes = [], nodes = [], byKey = {};
+    let height = 0;
+    const add = (node) => {
+      nodes[nodes.length] = node;
+      byKey[node.key] = node;
+    };
+    for (let ci = 0; ci < GROUP_ORDER.length; ci++) {
+      const group = GROUP_ORDER[ci], x = gap + ci * (SIZE.column + gap);
+      columns[columns.length] = { group, x, w: SIZE.column };
+      let y = SIZE.top;
+      for (let fi = 0; fi < FAMILIES.length; fi++) {
+        const family = FAMILIES[fi];
+        if (family.group !== group) continue;
+        const keys = family.keys, count = keys.length;
+        let rowY = y + SIZE.head;
+        for (let first = 0; first < count; first += 2) {
+          let forked = false;
+          for (let i = first; i < first + 2 && i < count; i++) {
+            const key = keys[i], lone = i === count - 1 && first === count - 1;
+            const nx = x + (lone ? SIZE.column / 2 : i === first ? SIZE.column * 0.25 : SIZE.column * 0.75);
+            add({ key, item: key, path: false, group, x: nx, y: rowY + 24, r: SIZE.radius });
+            const paths = withPaths ? Survivor.ITEM_BY_KEY[key].paths ?? [] : [];
+            for (let n = 0; n < paths.length; n++) {
+              add({
+                key: paths[n],
+                item: key,
+                path: true,
+                group,
+                x: nx + (n - (paths.length - 1) / 2) * 2 * SIZE.pathGap,
+                y: rowY + 24 + SIZE.pathRow,
+                r: SIZE.pathRadius
+              });
+              forked = true;
+            }
+          }
+          rowY += SIZE.row + (forked ? SIZE.pathRow : 0);
+        }
+        const h = rowY - y;
+        boxes[boxes.length] = { x, y, w: SIZE.column, h, group, family: fi + 1 };
+        y += h + SIZE.boxGap;
+      }
+      height = Math.max(height, y);
+    }
+    const edges = buildEdges(withPaths);
+    for (const edge of edges) edge.curve = curveOf(edge, byKey);
+    return { width, height, columns, boxes, nodes, edges, byKey };
+  }
+  function CurvePoint(curve, t) {
+    const u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d2 = t * t * t;
+    return [a * curve[0] + b * curve[2] + c * curve[4] + d2 * curve[6], a * curve[1] + b * curve[3] + c * curve[5] + d2 * curve[7]];
+  }
+  function LiveState(graph, items, paths, elements) {
+    const has = (key) => {
+      const path = Survivor.PATH_BY_KEY[key];
+      if (path !== void 0) return (items[path.of] ?? 0) > 0 && paths[path.of] === key;
+      return (items[key] ?? 0) > 0;
+    };
+    const nodes = {};
+    for (const node of graph.nodes) {
+      const owned2 = has(node.key);
+      if (node.path) {
+        const base = (items[node.item] ?? 0) > 0;
+        nodes[node.key] = { on: owned2 || base && paths[node.item] === void 0, open: !owned2, level: 0 };
+      } else {
+        nodes[node.key] = { on: owned2, open: false, level: items[node.key] ?? 0, element: elements[node.key] };
+      }
+    }
+    const lit = [];
+    for (let i = 0; i < graph.edges.length; i++) {
+      const edge = graph.edges[i];
+      let on;
+      if (edge.kind === "fork") {
+        on = (items[edge.from] ?? 0) > 0 && (paths[edge.from] === void 0 || paths[edge.from] === edge.to);
+      } else if (edge.kind === "drop") {
+        on = has(edge.from) && has(edge.to);
+      } else {
+        on = has(edge.from) && has(edge.to) && !Dropped(edge.from, edge.to, paths[edge.to]);
+      }
+      lit[i] = on;
+    }
+    return { nodes, lit };
+  }
+  function Dropped(upgrade, ability, path) {
+    if (path === void 0 || Survivor.PATH_BY_KEY[path] === void 0 || Survivor.PATH_BY_KEY[path].of !== ability) return false;
+    for (const link of PATH_LINKS[path]?.drops ?? []) if (link.key === upgrade) return true;
+    return false;
+  }
+  function PingKey(event, paths) {
+    const base = event.weapon ?? (Survivor.ITEM_BY_KEY[event.kind] !== void 0 ? event.kind : void 0);
+    if (base === void 0) return void 0;
+    return paths[base] ?? base;
+  }
+  function LinksOf(graph, key) {
+    const found = [];
+    for (let i = 0; i < graph.edges.length; i++) {
+      const edge = graph.edges[i];
+      if (edge.from === key || edge.to === key) found[found.length] = i;
+    }
+    return found;
+  }
+  var SYNERGY_COLOR = [0.435, 0.827, 1];
+  var DROP_COLOR = [1, 0.35, 0.29];
+  function EdgeColor(edge) {
+    if (edge.kind === "drop") return DROP_COLOR;
+    return edge.kind === "syn" ? SYNERGY_COLOR : Survivor.ITEM_BY_KEY[itemOf(edge.from)].color;
+  }
+  var Relations = {
+    FAMILIES,
+    SYNERGIES,
+    PATH_LINKS,
+    GROUP_ORDER,
+    SIZE,
+    SYNERGY_COLOR,
+    DROP_COLOR,
+    BuildGraph,
+    CurvePoint,
+    LiveState,
+    Dropped,
+    PingKey,
+    LinksOf,
+    EdgeColor
+  };
+
   // src/view/parity.ts
   var PARITY_STEPS = 40;
   function numberText(value) {
@@ -3341,13 +3573,14 @@ var SurvivorGame = (() => {
   }
   function ParityLines(pick, seed) {
     const run = Survivor.NewRun("Bot", 0, seeded2(seed * 7919 + 13));
+    const graph = BuildGraph(true);
     const lines = [];
     for (let step2 = 1; step2 <= PARITY_STEPS; step2++) {
       if (run.choices === void 0) {
         run.choices = Survivor.Offer(run);
       }
       const view = BuildMenu(run);
-      lines[lines.length] = step2 + " " + Canonical(view) + " " + Canonical(MenuLayout(view, 290, 200, 141));
+      lines[lines.length] = step2 + " " + Canonical(view) + " " + Canonical(MenuLayout(view, 290, 200, 141)) + " " + Canonical(LiveState(graph, run.items, run.paths, run.elements));
       if (view.kind === "target" && step2 % 4 === 0) {
         Survivor.ElementBack(run);
       } else if (view.kind === "path" && step2 % 4 === 1) {
@@ -3361,10 +3594,170 @@ var SurvivorGame = (() => {
     return lines;
   }
 
+  // src/web/relmap.ts
+  var MAX_DOTS = 60;
+  var PING_MS = 300;
+  var esc2 = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  var hex = (c) => "#" + c.slice(0, 3).map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
+  var d = (c) => `M${c[0]},${c[1]} C${c[2]},${c[3]} ${c[4]},${c[5]} ${c[6]},${c[7]}`;
+  function mountMap(svg, options) {
+    const graph = BuildGraph(options.paths);
+    const still = options.still === true;
+    const colorOf = (key) => hex(Survivor.ITEM_BY_KEY[graph.byKey[key].item].color);
+    const glyph = (key, r) => {
+      const item = graph.byKey[key].item;
+      return `<circle class="body" r="${r}" fill="${colorOf(key)}"/><circle class="ring" r="${r}" stroke="${hex(GROUP_COLORS[graph.byKey[key].group])}"/><path transform="translate(${-r * 0.62},${-r * 0.62}) scale(${r * 1.24 / 24})" d="${GLYPH_SHAPES[ITEM_GLYPHS[item]] ?? GLYPH_SHAPES.star}"/>`;
+    };
+    const W = graph.width, H = graph.height;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const frame = graph.columns.map((col) => {
+      const [title, sub] = options.head(col.group);
+      return `<text class="colh" x="${col.x + col.w / 2}" y="26" text-anchor="middle" fill="${hex(GROUP_COLORS[col.group])}">${esc2(title)}</text><text class="colh2" x="${col.x + col.w / 2}" y="45" text-anchor="middle">${esc2(sub)}</text>`;
+    }).join("") + graph.boxes.map((b) => `<g class="box"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="12"/><text x="${b.x + 12}" y="${b.y + 21}">${esc2(options.family(b.family))}</text></g>`).join("");
+    const edgeSvg = graph.edges.map((e) => `<path class="edge ${e.kind}" d="${d(e.curve)}" stroke="${e.kind === "syn" || e.kind === "drop" ? "" : colorOf(e.from)}"/>`).join("");
+    const nodeSvg = graph.nodes.map((n, i) => {
+      const act = options.interactive ? ` tabindex="0" role="button"` : "";
+      const entry = options.interactive ? `--vx:${W / 2 - n.x}px;--vy:${H / 2 - n.y}px;` : "";
+      return `<g class="node${n.path ? " pnode" : ""}"${act} aria-label="${esc2(options.name(n.key))}" data-k="${n.key}" transform="translate(${n.x},${n.y})" style="--c:${colorOf(n.key)};${entry}"><g class="in" style="--d:${still || !options.interactive ? 0 : i * 28}ms"><g class="lift"><g class="sw"><circle class="halo" r="${n.r + 2}"/>${glyph(n.key, n.r)}<text y="${n.r + 17}">${esc2(options.name(n.key))}</text><text class="lv" y="${n.r + 31}"></text></g></g></g></g>`;
+    }).join("");
+    svg.innerHTML = frame + `<g class="edges">${edgeSvg}</g><g class="pts"></g>` + nodeSvg;
+    const nodeEls = {};
+    svg.querySelectorAll(".node").forEach((n) => {
+      nodeEls[n.dataset.k] = n;
+    });
+    const edgeEls = [...svg.querySelectorAll(".edge")];
+    const pts = svg.querySelector(".pts");
+    const dots = (lit) => {
+      pts.innerHTML = still ? "" : lit.slice(0, MAX_DOTS).map((i, n) => {
+        const e = graph.edges[i];
+        return `<circle r="3.4" fill="${hex(EdgeColor(e))}"><animateMotion dur="1.7s" begin="${n % 6 * 0.28}s" repeatCount="indefinite" path="${d(e.curve)}"/></circle>`;
+      }).join("");
+    };
+    let selected = null, hover = null, filter = "all";
+    const show = { req: true, syn: true, fork: true, drop: true };
+    const apply = () => {
+      const key = hover ?? selected, on = /* @__PURE__ */ new Set(), lit = [];
+      const touch = (indices) => indices.forEach((i) => {
+        const e = graph.edges[i];
+        if (show[e.kind]) {
+          lit.push(i);
+          on.add(e.from);
+          on.add(e.to);
+        }
+      });
+      if (key) {
+        on.add(key);
+        touch(LinksOf(graph, key));
+      } else if (filter !== "all") {
+        graph.nodes.forEach((n) => {
+          if (n.group === filter) on.add(n.key);
+        });
+        touch(graph.edges.map((e, i) => i).filter((i) => graph.byKey[graph.edges[i].from].group === filter || graph.byKey[graph.edges[i].to].group === filter));
+      }
+      svg.classList.toggle("focus", on.size > 0);
+      Object.entries(nodeEls).forEach(([k, n]) => {
+        n.classList.toggle("on", on.has(k));
+        n.classList.toggle("sel", k === selected);
+      });
+      const litSet = new Set(lit);
+      edgeEls.forEach((p, i) => {
+        p.classList.toggle("on", litSet.has(i));
+        p.style.display = show[graph.edges[i].kind] ? "" : "none";
+      });
+      dots(lit);
+    };
+    const select = (key) => {
+      selected = key;
+      hover = null;
+      apply();
+      options.onSelect?.(key);
+    };
+    if (options.interactive) {
+      const nodeAt = (e) => {
+        const n = e.target.closest(".node");
+        return n ? n.dataset.k : null;
+      };
+      svg.addEventListener("click", (e) => {
+        const k = nodeAt(e);
+        if (k) select(k);
+      });
+      svg.addEventListener("keydown", (e) => {
+        const k = nodeAt(e);
+        if (k && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          select(k);
+        }
+      });
+      svg.addEventListener("mouseover", (e) => {
+        const k = nodeAt(e);
+        if (k !== hover) {
+          hover = k;
+          apply();
+        }
+      });
+      svg.addEventListener("mouseleave", () => {
+        hover = null;
+        apply();
+      });
+    }
+    let taken = {};
+    const pinged = {};
+    const elementColor = {};
+    Survivor.ELEMENTS.forEach((e) => {
+      elementColor[e.key] = hex(e.color);
+    });
+    const setState = (items, elements, paths) => {
+      taken = paths;
+      const view = LiveState(graph, items, paths, elements);
+      Object.entries(nodeEls).forEach(([k, n]) => {
+        const s = view.nodes[k];
+        n.classList.toggle("on", s.on);
+        n.classList.toggle("open", graph.byKey[k].path && s.open);
+        n.querySelector("text.lv").textContent = s.level > 0 ? `level ${s.level}` : "";
+        const ring = n.querySelector("circle.ring"), color = s.element ? elementColor[s.element] : void 0;
+        ring.style.stroke = color ?? "";
+        ring.style.strokeWidth = color ? "5" : "";
+      });
+      const lit = [];
+      edgeEls.forEach((p, i) => {
+        p.classList.toggle("on", view.lit[i]);
+        if (view.lit[i] && graph.edges[i].kind !== "fork") lit.push(i);
+      });
+      dots(lit);
+    };
+    const ping = (event) => {
+      const key = PingKey(event, taken), n = key !== void 0 ? nodeEls[key] : void 0;
+      if (!n || still || performance.now() - (pinged[key] ?? 0) < PING_MS) return;
+      pinged[key] = performance.now();
+      n.classList.remove("ping");
+      void n.getBBox();
+      n.classList.add("ping");
+      setTimeout(() => n.classList.remove("ping"), 260);
+    };
+    if (options.interactive) apply();
+    return {
+      graph,
+      select,
+      setState,
+      ping,
+      apply,
+      selected: () => selected,
+      setFilter: (group) => {
+        filter = group;
+        selected = null;
+        apply();
+      },
+      setShow: (kind, on) => {
+        show[kind] = on;
+        apply();
+      }
+    };
+  }
+
   // src/host/web-entry.ts
   var Bots = { ORDER: BOT_ORDER, PICKS, runSeed, seeded };
   var Golden = { EVERY, SECONDS, parseLine, samples };
-  var Play = { mount };
+  var Play = { mount, mountMap };
   var View = {
     BuildMenu,
     MenuLayout,
@@ -3380,7 +3773,8 @@ var SurvivorGame = (() => {
     Canonical,
     Fnv,
     PARITY_STEPS,
-    ParityLines
+    ParityLines,
+    Relations
   };
   return __toCommonJS(web_entry_exports);
 })();
@@ -3425,103 +3819,26 @@ document.getElementById('foot').textContent = `Numbers from Core/Minigames/Survi
   `When no ability can level, the level-up offers a heal of ${D.heal}.`;
 
 // ---------------------------------------------------------------- relation map
-const svg = document.getElementById('g');
-const W = 960, COLW = 276, GAP = (W - 3 * COLW) / 4, ROW = 86, HEAD = 34, TOP = 64;
-const colX = i => GAP + i * (COLW + GAP);
-const R = 21, PR = 16, PROW = 66, PDX = 38;
-// where every bubble sits; withPaths leaves a row under an ability with paths for its path bubbles
-function layout(withPaths) {
-  const pos = {}, boxes = [];
-  let H = 0;
-  ORDER.forEach((g, ci) => {
-    let y = TOP;
-    const x = colX(ci);
-    D.families.forEach(f => {
-      if (f.group !== g) return;
-      let rowY = y + HEAD;
-      for (let r = 0; r * 2 < f.keys.length; r++) {
-        const row = f.keys.slice(r * 2, r * 2 + 2);
-        let forked = false;
-        row.forEach((k, j) => {
-          const i = r * 2 + j, lone = f.keys.length % 2 === 1 && i === f.keys.length - 1;
-          pos[k] = { x: x + (lone ? COLW / 2 : i % 2 ? COLW * 0.75 : COLW * 0.25), y: rowY + 24 };
-          const ps = withPaths ? BY[k].paths || [] : [];
-          ps.forEach((pk, n) => { pos[pk] = { x: pos[k].x + (n - (ps.length - 1) / 2) * 2 * PDX, y: rowY + 24 + PROW }; });
-          forked = forked || ps.length > 0;
-        });
-        rowY += ROW + (forked ? PROW : 0);
-      }
-      const h = rowY - y;
-      boxes.push({ x, y, h, name: f.name });
-      y += h + 14;
-    });
-    H = Math.max(H, y);
-  });
-  return { pos, boxes, H };
-}
-const { pos, boxes, H } = layout(false);
-const kindOf = k => (BY[k] || BY[PATHS[k].of]).kind;
-function pathOf(e, P = pos) {
-  const a = P[e.from], b = P[e.to], ga = kindOf(e.from), gb = kindOf(e.to);
-  if (ga === gb) {   // inside one column: bow out to the side
-    const side = ga === 'active' ? -1 : 1;
-    const cx = side > 0 ? Math.max(a.x, b.x) + 90 : Math.min(a.x, b.x) - 90;
-    return `M${a.x + side * R},${a.y} C${cx},${a.y} ${cx},${b.y} ${b.x + side * R},${b.y}`;
-  }
-  const dir = b.x > a.x ? 1 : -1, x0 = a.x + dir * R, x1 = b.x - dir * R, m = (x1 - x0) / 2;
-  return `M${x0},${a.y} C${x0 + m},${a.y} ${x1 - m},${b.y} ${x1},${b.y}`;
-}
-const paths = edges.map(e => pathOf(e));
-svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-const frame = bs => ORDER.map((g, ci) => `<text class="colh" x="${colX(ci) + COLW / 2}" y="26" text-anchor="middle" fill="${GROUPS[g].color}">${GROUPS[g].name}</text>` +
-    `<text class="colh2" x="${colX(ci) + COLW / 2}" y="45" text-anchor="middle">${count(g)} skills, the tower holds ${D.maximum[g]}</text>`).join('') +
-  bs.map(b => `<g class="box"><rect x="${b.x}" y="${b.y}" width="${COLW}" height="${b.h}" rx="12"/><text x="${b.x + 12}" y="${b.y + 21}">${esc(b.name)}</text></g>`).join('');
-svg.innerHTML = frame(boxes) +
-  `<g id="edges">${edges.map((e, i) => `<path class="edge ${e.kind}" d="${paths[i]}" stroke="${e.kind === 'req' ? BY[e.from].color : ''}"/>`).join('')}</g>` +
-  `<g id="pts"></g>` +
-  D.items.map((it, i) => `<g class="node" tabindex="0" role="button" aria-label="${esc(it.name)}" data-k="${it.key}" transform="translate(${pos[it.key].x},${pos[it.key].y})"` +
-    ` style="--c:${it.color};--vx:${W / 2 - pos[it.key].x}px;--vy:${H / 2 - pos[it.key].y}px">` +
-    `<g class="in" style="--d:${still ? 0 : i * 28}ms"><g class="lift"><g class="sw"><circle class="halo" r="${R + 2}"/>${glyph(it, R)}` +
-    `<text y="${R + 17}">${esc(it.name)}</text></g></g></g></g>`).join('');
-const nodeEls = [...svg.querySelectorAll('.node')], edgeEls = [...svg.querySelectorAll('.edge')], pts = svg.querySelector('#pts');
-
-let filter = 'all', sel = 'bolt', hover = null;
-const show = { req: true, syn: true };
-function apply() {
-  const k = hover || sel, on = new Set(), lit = [];
-  const touch = test => edges.forEach((e, i) => { if (show[e.kind] && test(e)) { lit.push(i); on.add(e.from); on.add(e.to); } });
-  if (k) { on.add(k); touch(e => e.from === k || e.to === k); }
-  else if (filter !== 'all') { D.items.forEach(i => { if (i.kind === filter) on.add(i.key); }); touch(e => BY[e.from].kind === filter || BY[e.to].kind === filter); }
-  svg.classList.toggle('focus', on.size > 0);
-  nodeEls.forEach(n => { n.classList.toggle('on', on.has(n.dataset.k)); n.classList.toggle('sel', n.dataset.k === sel); });
-  const litSet = new Set(lit);
-  edgeEls.forEach((p, i) => { p.classList.toggle('on', litSet.has(i)); p.style.display = show[edges[i].kind] ? '' : 'none'; });
-  pts.innerHTML = still ? '' : lit.slice(0, 60).map((i, n) => {
-    const c = edges[i].kind === 'syn' ? '#6fd3ff' : BY[edges[i].from].color;
-    return `<circle r="3.4" fill="${c}"><animateMotion dur="1.7s" begin="${(n % 6) * 0.28}s" repeatCount="indefinite" path="${paths[i]}"/></circle>`;
-  }).join('');
-}
-function select(k) {
-  sel = k;
-  hover = null;
-  apply();
-  renderPanel();
-}
-svg.addEventListener('click', e => { const n = e.target.closest('.node'); if (n) select(n.dataset.k); });
-svg.addEventListener('keydown', e => { const n = e.target.closest('.node'); if (n && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(n.dataset.k); } });
-svg.addEventListener('mouseover', e => { const n = e.target.closest('.node'); const k = n ? n.dataset.k : null; if (k !== hover) { hover = k; apply(); } });
-svg.addEventListener('mouseleave', () => { hover = null; apply(); });
+// one component (survivor/src/web/relmap.ts) draws this map and the live map of the Play tab, from the graph the WoW
+// overlay draws too; here hover and click light a skill's links
+const nameOf = k => PATHS[k] ? `${BY[PATHS[k].of].name} - ${PATHS[k].name}` : BY[k].name;
+const head = g => [GROUPS[g].name, `${count(g)} skills, the tower holds ${D.maximum[g]}`];
+const mapOptions = { paths: true, still, name: nameOf, family: i => D.families[i - 1].name, head };
+let filter = 'all', sel = 'bolt';
+const relMap = SurvivorGame.Play.mountMap(document.getElementById('g'), { ...mapOptions, interactive: true, live: false,
+  onSelect: k => { sel = k; renderPanel(); } });
+const select = k => relMap.select(k);
 document.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => {
   filter = b.dataset.f;
   document.querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b));
   sel = null;
-  apply();
+  relMap.setFilter(filter);
   renderPanel();
 }));
 document.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', () => {
-  show[b.dataset.s] = !show[b.dataset.s];
-  b.setAttribute('aria-pressed', show[b.dataset.s]);
-  apply();
+  const on = b.getAttribute('aria-pressed') !== 'true';
+  b.setAttribute('aria-pressed', on);
+  relMap.setShow(b.dataset.s, on);
 }));
 document.getElementById('q').addEventListener('input', e => {
   const q = e.target.value.trim().toLowerCase();
@@ -3561,7 +3878,7 @@ function renderPanel() {
     preview(null);
     return;
   }
-  const it = BY[sel], g = GROUPS[it.kind];
+  const it = BY[PATHS[sel] ? PATHS[sel].of : sel], g = GROUPS[it.kind];
   panel.innerHTML = `<div class="ph">${badge(it, 24)}<div><h3>${esc(it.name)}</h3>` +
     `<span class="pill" style="background:${g.color}">${g.one}</span> <small>${esc(D.families[it.family - 1].name)}</small>` +
     `<div class="dots" title="Highest level ${it.maximum}">${'<i></i>'.repeat(it.maximum)}</div></div></div>` +
@@ -3879,83 +4196,20 @@ document.getElementById('v-elements').innerHTML =
   elementsBlock();
 
 // ---------------------------------------------------------------- play (the rules the addon runs, built from survivor/)
-// the live map: every ability, and under an ability with paths its path bubbles joined to it by a fork
-const liveSvg = document.getElementById('lg');
-const LL = layout(true), LP = LL.pos;
-const forkD = (a, b) => `M${a.x},${a.y + R} C${a.x},${a.y + R + 26} ${b.x},${b.y - PR - 26} ${b.x},${b.y - PR}`;
-const ledges = edges.map(e => ({ ...e }));
-D.paths.forEach(p => {
-  ledges.push({ from: p.of, to: p.key, kind: 'fork', path: p.key });
-  const base = new Set(boostedBy(p.of));
-  list(p.adds).filter(l => !base.has(l.key)).forEach(l => ledges.push({ from: l.key, to: p.key, kind: 'req', path: p.key }));
-  list(p.boosts && p.boosts.keys).forEach(k => ledges.push({ from: p.key, to: k, kind: 'req', path: p.key }));
-});
-// a path's dropped upgrades no longer act on its ability once the path is taken
-const droppedBy = {}; D.paths.forEach(p => list(p.drops).forEach(d => { droppedBy[d.key + '>' + p.of + '>' + p.key] = true; }));
-const lpaths = ledges.map(e => e.kind === 'fork' ? forkD(LP[e.from], LP[e.to]) : pathOf(e, LP));
-const colorOf = k => (BY[k] || BY[PATHS[k].of]).color;
-const liveNode = (k, it, r, name, x, y) => `<g class="node${it === BY[k] ? '' : ' pnode'}" aria-label="${esc(name)}" data-k="${k}" transform="translate(${x},${y})"` +
-  ` style="--c:${it.color}"><g class="in"><g class="lift"><g class="sw"><circle class="halo" r="${r + 2}"/>${glyph(it, r)}` +
-  `<text y="${r + 17}">${esc(name)}</text><text class="lv" y="${r + 31}"></text></g></g></g></g>`;
-liveSvg.setAttribute('viewBox', `0 0 ${W} ${LL.H}`);
-liveSvg.innerHTML = frame(LL.boxes) +
-  `<g class="edges">${ledges.map((e, i) => `<path class="edge ${e.kind}" d="${lpaths[i]}" stroke="${e.kind === 'syn' ? '' : colorOf(e.from)}"/>`).join('')}</g><g class="pts"></g>` +
-  D.items.map(it => liveNode(it.key, it, R, it.name, LP[it.key].x, LP[it.key].y)).join('') +
-  D.paths.map(p => liveNode(p.key, BY[p.of], PR, `${BY[p.of].name} - ${p.name}`, LP[p.key].x, LP[p.key].y)).join('');
-const liveNodes = {}, liveEdges = [...liveSvg.querySelectorAll('.edge')], livePts = liveSvg.querySelector('.pts'), pinged = {};
-liveSvg.querySelectorAll('.node').forEach(n => { liveNodes[n.dataset.k] = n; });
-let liveTaken = {};
-function liveState(items, elements, taken) {
-  liveTaken = taken || {};
-  // a path bubble counts as owned once its path is taken
-  const has = k => PATHS[k] ? liveTaken[PATHS[k].of] === k && !!items[PATHS[k].of] : !!items[k];
-  Object.entries(liveNodes).forEach(([k, n]) => {
-    const path = PATHS[k];
-    n.classList.toggle('on', has(k) || (!!path && !!items[path.of] && !liveTaken[path.of]));
-    n.classList.toggle('open', !!path && !has(k));
-    n.querySelector('text.lv').textContent = !path && items[k] ? `level ${items[k]}` : '';
-    const el = !path && D.elements.list.find(e => e.key === elements[k]), ring = n.querySelector('circle.ring');
-    ring.style.stroke = el ? el.color : '';
-    ring.style.strokeWidth = el ? '5' : '';
-  });
-  const lit = [];
-  ledges.forEach((e, i) => {
-    let on;
-    if (e.kind === 'fork') on = !!items[e.from] && (!liveTaken[e.from] || liveTaken[e.from] === e.to);
-    else on = has(e.from) && has(e.to) && !droppedBy[e.from + '>' + e.to + '>' + liveTaken[e.to]];
-    liveEdges[i]?.classList.toggle('on', on);
-    if (on && e.kind !== 'fork') lit.push(i);
-  });
-  livePts.innerHTML = still ? '' : lit.slice(0, 60).map((i, n) => {
-    const c = ledges[i].kind === 'syn' ? '#6fd3ff' : colorOf(ledges[i].from);
-    return `<circle r="3.4" fill="${c}"><animateMotion dur="1.7s" begin="${(n % 6) * 0.28}s" repeatCount="indefinite" path="${lpaths[i]}"/></circle>`;
-  }).join('');
-}
-function liveEvent(e) {
-  const base = e.weapon || (BY[e.kind] && e.kind);
-  const k = base && liveTaken[base] ? liveTaken[base] : base;
-  const n = k && liveNodes[k];
-  if (!n || still || performance.now() - (pinged[k] || 0) < 300) return;
-  pinged[k] = performance.now();
-  n.classList.remove('ping');
-  void n.getBBox?.();
-  n.classList.add('ping');
-  setTimeout(() => n.classList.remove('ping'), 260);
-}
-const game = SurvivorGame.Play.mount(document.getElementById('play'), D, { onState: liveState, onEvent: liveEvent });
+// the live map: the same component as the Relations tab, lit by the run instead of the mouse
+const liveMap = SurvivorGame.Play.mountMap(document.getElementById('lg'), { ...mapOptions, interactive: false, live: true });
+const game = SurvivorGame.Play.mount(document.getElementById('play'), D, { onState: (items, elements, paths) => liveMap.setState(items, elements, paths), onEvent: e => liveMap.ping(e) });
 
 // ---------------------------------------------------------------- game only (#game): the arena alone, the live map as a bottom card
 const sheet = document.getElementById('sheet'), sheetH = document.getElementById('sheet-h'), scrim = document.getElementById('scrim');
-let gameMode = false, sheetPaused = false;
+let gameMode = false;
+// the map never pauses the run: a pick menu already waits, and a running run goes on behind it
 function setSheet(open) {
   if (!gameMode) open = false;
   if (sheet.classList.contains('open') === open) return;
   sheet.classList.toggle('open', open);
   scrim.classList.toggle('on', open);
   sheetH.setAttribute('aria-expanded', String(open));
-  // the run waits while the tree is open, unless it was already waiting for a pick
-  if (open) { sheetPaused = game.run().choices === undefined && game.run().finished === undefined; if (sheetPaused) game.setPaused(true); }
-  else if (sheetPaused) { sheetPaused = false; game.setPaused(false); }
 }
 function enterGame(on) {
   if (on === gameMode) return;
@@ -3995,8 +4249,7 @@ function route() {
 }
 addEventListener('hashchange', route);
 route();
-apply();
-renderPanel();
+relMap.select(sel);
 const ro = new ResizeObserver(() => { if (pv && still) draw(); });
 ro.observe(panel);
 }

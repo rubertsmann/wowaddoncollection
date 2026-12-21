@@ -333,6 +333,7 @@ addon.Locale.Register("deDE", {
         ["Pick an ability for {element}"] = "Wähle eine Fähigkeit für {element}",
         ["Choose a path"] = "Wähle einen Pfad",
         ["No abilities with a path left"] = "Keine Fähigkeit mit freiem Pfad übrig",
+        ["Who affects what"] = "Wer beeinflusst was",
         ["{ability}: choose its path"] = "{ability}: wähle den Pfad",
         ["Burn: hits keep burning for a while."] = "Brand: Treffer brennen eine Weile nach.",
         ["Hits burn for 30% of the hit over 3 s."] = "Treffer brennen 3 s lang für 30 % des Treffers.",

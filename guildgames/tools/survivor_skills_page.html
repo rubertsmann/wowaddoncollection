@@ -46,6 +46,7 @@ main{max-width:1400px;margin:0 auto}
 .colh2{fill:var(--mute);font:400 12.5px Inter,sans-serif}
 .edge{fill:none;stroke-width:1.5;opacity:.22;stroke-dasharray:5 7;animation:flow 1.1s linear infinite;transition:opacity .25s,stroke-width .25s}
 .edge.syn{stroke:var(--syn);stroke-dasharray:2 5}
+.edge.drop{stroke:#ff594a;stroke-dasharray:3 4}
 @keyframes flow{to{stroke-dashoffset:-12}}
 .node{cursor:pointer;transition:opacity .25s}
 .node .in,.node .lift,.node .sw{transform-box:view-box;transform-origin:0 0}
@@ -399,103 +400,26 @@ document.getElementById('foot').textContent = `Numbers from Core/Minigames/Survi
   `When no ability can level, the level-up offers a heal of ${D.heal}.`;
 
 // ---------------------------------------------------------------- relation map
-const svg = document.getElementById('g');
-const W = 960, COLW = 276, GAP = (W - 3 * COLW) / 4, ROW = 86, HEAD = 34, TOP = 64;
-const colX = i => GAP + i * (COLW + GAP);
-const R = 21, PR = 16, PROW = 66, PDX = 38;
-// where every bubble sits; withPaths leaves a row under an ability with paths for its path bubbles
-function layout(withPaths) {
-  const pos = {}, boxes = [];
-  let H = 0;
-  ORDER.forEach((g, ci) => {
-    let y = TOP;
-    const x = colX(ci);
-    D.families.forEach(f => {
-      if (f.group !== g) return;
-      let rowY = y + HEAD;
-      for (let r = 0; r * 2 < f.keys.length; r++) {
-        const row = f.keys.slice(r * 2, r * 2 + 2);
-        let forked = false;
-        row.forEach((k, j) => {
-          const i = r * 2 + j, lone = f.keys.length % 2 === 1 && i === f.keys.length - 1;
-          pos[k] = { x: x + (lone ? COLW / 2 : i % 2 ? COLW * 0.75 : COLW * 0.25), y: rowY + 24 };
-          const ps = withPaths ? BY[k].paths || [] : [];
-          ps.forEach((pk, n) => { pos[pk] = { x: pos[k].x + (n - (ps.length - 1) / 2) * 2 * PDX, y: rowY + 24 + PROW }; });
-          forked = forked || ps.length > 0;
-        });
-        rowY += ROW + (forked ? PROW : 0);
-      }
-      const h = rowY - y;
-      boxes.push({ x, y, h, name: f.name });
-      y += h + 14;
-    });
-    H = Math.max(H, y);
-  });
-  return { pos, boxes, H };
-}
-const { pos, boxes, H } = layout(false);
-const kindOf = k => (BY[k] || BY[PATHS[k].of]).kind;
-function pathOf(e, P = pos) {
-  const a = P[e.from], b = P[e.to], ga = kindOf(e.from), gb = kindOf(e.to);
-  if (ga === gb) {   // inside one column: bow out to the side
-    const side = ga === 'active' ? -1 : 1;
-    const cx = side > 0 ? Math.max(a.x, b.x) + 90 : Math.min(a.x, b.x) - 90;
-    return `M${a.x + side * R},${a.y} C${cx},${a.y} ${cx},${b.y} ${b.x + side * R},${b.y}`;
-  }
-  const dir = b.x > a.x ? 1 : -1, x0 = a.x + dir * R, x1 = b.x - dir * R, m = (x1 - x0) / 2;
-  return `M${x0},${a.y} C${x0 + m},${a.y} ${x1 - m},${b.y} ${x1},${b.y}`;
-}
-const paths = edges.map(e => pathOf(e));
-svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-const frame = bs => ORDER.map((g, ci) => `<text class="colh" x="${colX(ci) + COLW / 2}" y="26" text-anchor="middle" fill="${GROUPS[g].color}">${GROUPS[g].name}</text>` +
-    `<text class="colh2" x="${colX(ci) + COLW / 2}" y="45" text-anchor="middle">${count(g)} skills, the tower holds ${D.maximum[g]}</text>`).join('') +
-  bs.map(b => `<g class="box"><rect x="${b.x}" y="${b.y}" width="${COLW}" height="${b.h}" rx="12"/><text x="${b.x + 12}" y="${b.y + 21}">${esc(b.name)}</text></g>`).join('');
-svg.innerHTML = frame(boxes) +
-  `<g id="edges">${edges.map((e, i) => `<path class="edge ${e.kind}" d="${paths[i]}" stroke="${e.kind === 'req' ? BY[e.from].color : ''}"/>`).join('')}</g>` +
-  `<g id="pts"></g>` +
-  D.items.map((it, i) => `<g class="node" tabindex="0" role="button" aria-label="${esc(it.name)}" data-k="${it.key}" transform="translate(${pos[it.key].x},${pos[it.key].y})"` +
-    ` style="--c:${it.color};--vx:${W / 2 - pos[it.key].x}px;--vy:${H / 2 - pos[it.key].y}px">` +
-    `<g class="in" style="--d:${still ? 0 : i * 28}ms"><g class="lift"><g class="sw"><circle class="halo" r="${R + 2}"/>${glyph(it, R)}` +
-    `<text y="${R + 17}">${esc(it.name)}</text></g></g></g></g>`).join('');
-const nodeEls = [...svg.querySelectorAll('.node')], edgeEls = [...svg.querySelectorAll('.edge')], pts = svg.querySelector('#pts');
-
-let filter = 'all', sel = 'bolt', hover = null;
-const show = { req: true, syn: true };
-function apply() {
-  const k = hover || sel, on = new Set(), lit = [];
-  const touch = test => edges.forEach((e, i) => { if (show[e.kind] && test(e)) { lit.push(i); on.add(e.from); on.add(e.to); } });
-  if (k) { on.add(k); touch(e => e.from === k || e.to === k); }
-  else if (filter !== 'all') { D.items.forEach(i => { if (i.kind === filter) on.add(i.key); }); touch(e => BY[e.from].kind === filter || BY[e.to].kind === filter); }
-  svg.classList.toggle('focus', on.size > 0);
-  nodeEls.forEach(n => { n.classList.toggle('on', on.has(n.dataset.k)); n.classList.toggle('sel', n.dataset.k === sel); });
-  const litSet = new Set(lit);
-  edgeEls.forEach((p, i) => { p.classList.toggle('on', litSet.has(i)); p.style.display = show[edges[i].kind] ? '' : 'none'; });
-  pts.innerHTML = still ? '' : lit.slice(0, 60).map((i, n) => {
-    const c = edges[i].kind === 'syn' ? '#6fd3ff' : BY[edges[i].from].color;
-    return `<circle r="3.4" fill="${c}"><animateMotion dur="1.7s" begin="${(n % 6) * 0.28}s" repeatCount="indefinite" path="${paths[i]}"/></circle>`;
-  }).join('');
-}
-function select(k) {
-  sel = k;
-  hover = null;
-  apply();
-  renderPanel();
-}
-svg.addEventListener('click', e => { const n = e.target.closest('.node'); if (n) select(n.dataset.k); });
-svg.addEventListener('keydown', e => { const n = e.target.closest('.node'); if (n && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(n.dataset.k); } });
-svg.addEventListener('mouseover', e => { const n = e.target.closest('.node'); const k = n ? n.dataset.k : null; if (k !== hover) { hover = k; apply(); } });
-svg.addEventListener('mouseleave', () => { hover = null; apply(); });
+// one component (survivor/src/web/relmap.ts) draws this map and the live map of the Play tab, from the graph the WoW
+// overlay draws too; here hover and click light a skill's links
+const nameOf = k => PATHS[k] ? `${BY[PATHS[k].of].name} - ${PATHS[k].name}` : BY[k].name;
+const head = g => [GROUPS[g].name, `${count(g)} skills, the tower holds ${D.maximum[g]}`];
+const mapOptions = { paths: true, still, name: nameOf, family: i => D.families[i - 1].name, head };
+let filter = 'all', sel = 'bolt';
+const relMap = SurvivorGame.Play.mountMap(document.getElementById('g'), { ...mapOptions, interactive: true, live: false,
+  onSelect: k => { sel = k; renderPanel(); } });
+const select = k => relMap.select(k);
 document.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => {
   filter = b.dataset.f;
   document.querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b));
   sel = null;
-  apply();
+  relMap.setFilter(filter);
   renderPanel();
 }));
 document.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', () => {
-  show[b.dataset.s] = !show[b.dataset.s];
-  b.setAttribute('aria-pressed', show[b.dataset.s]);
-  apply();
+  const on = b.getAttribute('aria-pressed') !== 'true';
+  b.setAttribute('aria-pressed', on);
+  relMap.setShow(b.dataset.s, on);
 }));
 document.getElementById('q').addEventListener('input', e => {
   const q = e.target.value.trim().toLowerCase();
@@ -535,7 +459,7 @@ function renderPanel() {
     preview(null);
     return;
   }
-  const it = BY[sel], g = GROUPS[it.kind];
+  const it = BY[PATHS[sel] ? PATHS[sel].of : sel], g = GROUPS[it.kind];
   panel.innerHTML = `<div class="ph">${badge(it, 24)}<div><h3>${esc(it.name)}</h3>` +
     `<span class="pill" style="background:${g.color}">${g.one}</span> <small>${esc(D.families[it.family - 1].name)}</small>` +
     `<div class="dots" title="Highest level ${it.maximum}">${'<i></i>'.repeat(it.maximum)}</div></div></div>` +
@@ -853,83 +777,20 @@ document.getElementById('v-elements').innerHTML =
   elementsBlock();
 
 // ---------------------------------------------------------------- play (the rules the addon runs, built from survivor/)
-// the live map: every ability, and under an ability with paths its path bubbles joined to it by a fork
-const liveSvg = document.getElementById('lg');
-const LL = layout(true), LP = LL.pos;
-const forkD = (a, b) => `M${a.x},${a.y + R} C${a.x},${a.y + R + 26} ${b.x},${b.y - PR - 26} ${b.x},${b.y - PR}`;
-const ledges = edges.map(e => ({ ...e }));
-D.paths.forEach(p => {
-  ledges.push({ from: p.of, to: p.key, kind: 'fork', path: p.key });
-  const base = new Set(boostedBy(p.of));
-  list(p.adds).filter(l => !base.has(l.key)).forEach(l => ledges.push({ from: l.key, to: p.key, kind: 'req', path: p.key }));
-  list(p.boosts && p.boosts.keys).forEach(k => ledges.push({ from: p.key, to: k, kind: 'req', path: p.key }));
-});
-// a path's dropped upgrades no longer act on its ability once the path is taken
-const droppedBy = {}; D.paths.forEach(p => list(p.drops).forEach(d => { droppedBy[d.key + '>' + p.of + '>' + p.key] = true; }));
-const lpaths = ledges.map(e => e.kind === 'fork' ? forkD(LP[e.from], LP[e.to]) : pathOf(e, LP));
-const colorOf = k => (BY[k] || BY[PATHS[k].of]).color;
-const liveNode = (k, it, r, name, x, y) => `<g class="node${it === BY[k] ? '' : ' pnode'}" aria-label="${esc(name)}" data-k="${k}" transform="translate(${x},${y})"` +
-  ` style="--c:${it.color}"><g class="in"><g class="lift"><g class="sw"><circle class="halo" r="${r + 2}"/>${glyph(it, r)}` +
-  `<text y="${r + 17}">${esc(name)}</text><text class="lv" y="${r + 31}"></text></g></g></g></g>`;
-liveSvg.setAttribute('viewBox', `0 0 ${W} ${LL.H}`);
-liveSvg.innerHTML = frame(LL.boxes) +
-  `<g class="edges">${ledges.map((e, i) => `<path class="edge ${e.kind}" d="${lpaths[i]}" stroke="${e.kind === 'syn' ? '' : colorOf(e.from)}"/>`).join('')}</g><g class="pts"></g>` +
-  D.items.map(it => liveNode(it.key, it, R, it.name, LP[it.key].x, LP[it.key].y)).join('') +
-  D.paths.map(p => liveNode(p.key, BY[p.of], PR, `${BY[p.of].name} - ${p.name}`, LP[p.key].x, LP[p.key].y)).join('');
-const liveNodes = {}, liveEdges = [...liveSvg.querySelectorAll('.edge')], livePts = liveSvg.querySelector('.pts'), pinged = {};
-liveSvg.querySelectorAll('.node').forEach(n => { liveNodes[n.dataset.k] = n; });
-let liveTaken = {};
-function liveState(items, elements, taken) {
-  liveTaken = taken || {};
-  // a path bubble counts as owned once its path is taken
-  const has = k => PATHS[k] ? liveTaken[PATHS[k].of] === k && !!items[PATHS[k].of] : !!items[k];
-  Object.entries(liveNodes).forEach(([k, n]) => {
-    const path = PATHS[k];
-    n.classList.toggle('on', has(k) || (!!path && !!items[path.of] && !liveTaken[path.of]));
-    n.classList.toggle('open', !!path && !has(k));
-    n.querySelector('text.lv').textContent = !path && items[k] ? `level ${items[k]}` : '';
-    const el = !path && D.elements.list.find(e => e.key === elements[k]), ring = n.querySelector('circle.ring');
-    ring.style.stroke = el ? el.color : '';
-    ring.style.strokeWidth = el ? '5' : '';
-  });
-  const lit = [];
-  ledges.forEach((e, i) => {
-    let on;
-    if (e.kind === 'fork') on = !!items[e.from] && (!liveTaken[e.from] || liveTaken[e.from] === e.to);
-    else on = has(e.from) && has(e.to) && !droppedBy[e.from + '>' + e.to + '>' + liveTaken[e.to]];
-    liveEdges[i]?.classList.toggle('on', on);
-    if (on && e.kind !== 'fork') lit.push(i);
-  });
-  livePts.innerHTML = still ? '' : lit.slice(0, 60).map((i, n) => {
-    const c = ledges[i].kind === 'syn' ? '#6fd3ff' : colorOf(ledges[i].from);
-    return `<circle r="3.4" fill="${c}"><animateMotion dur="1.7s" begin="${(n % 6) * 0.28}s" repeatCount="indefinite" path="${lpaths[i]}"/></circle>`;
-  }).join('');
-}
-function liveEvent(e) {
-  const base = e.weapon || (BY[e.kind] && e.kind);
-  const k = base && liveTaken[base] ? liveTaken[base] : base;
-  const n = k && liveNodes[k];
-  if (!n || still || performance.now() - (pinged[k] || 0) < 300) return;
-  pinged[k] = performance.now();
-  n.classList.remove('ping');
-  void n.getBBox?.();
-  n.classList.add('ping');
-  setTimeout(() => n.classList.remove('ping'), 260);
-}
-const game = SurvivorGame.Play.mount(document.getElementById('play'), D, { onState: liveState, onEvent: liveEvent });
+// the live map: the same component as the Relations tab, lit by the run instead of the mouse
+const liveMap = SurvivorGame.Play.mountMap(document.getElementById('lg'), { ...mapOptions, interactive: false, live: true });
+const game = SurvivorGame.Play.mount(document.getElementById('play'), D, { onState: (items, elements, paths) => liveMap.setState(items, elements, paths), onEvent: e => liveMap.ping(e) });
 
 // ---------------------------------------------------------------- game only (#game): the arena alone, the live map as a bottom card
 const sheet = document.getElementById('sheet'), sheetH = document.getElementById('sheet-h'), scrim = document.getElementById('scrim');
-let gameMode = false, sheetPaused = false;
+let gameMode = false;
+// the map never pauses the run: a pick menu already waits, and a running run goes on behind it
 function setSheet(open) {
   if (!gameMode) open = false;
   if (sheet.classList.contains('open') === open) return;
   sheet.classList.toggle('open', open);
   scrim.classList.toggle('on', open);
   sheetH.setAttribute('aria-expanded', String(open));
-  // the run waits while the tree is open, unless it was already waiting for a pick
-  if (open) { sheetPaused = game.run().choices === undefined && game.run().finished === undefined; if (sheetPaused) game.setPaused(true); }
-  else if (sheetPaused) { sheetPaused = false; game.setPaused(false); }
 }
 function enterGame(on) {
   if (on === gameMode) return;
@@ -969,8 +830,7 @@ function route() {
 }
 addEventListener('hashchange', route);
 route();
-apply();
-renderPanel();
+relMap.select(sel);
 const ro = new ResizeObserver(() => { if (pv && still) draw(); });
 ro.observe(panel);
 }

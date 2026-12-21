@@ -6,6 +6,7 @@ import { Survivor } from "../rules/rules";
 import type { Run } from "../rules/types";
 import { mod } from "../rules/mathx";
 import { BuildMenu, MenuLayout } from "./menus";
+import { BuildGraph, LiveState } from "./relations";
 
 export const PARITY_STEPS = 40;
 
@@ -73,16 +74,19 @@ function seeded(seed: number): () => number {
     };
 }
 
-// The menu texts of one walk: per step the menu view and its layout in the WoW arena (290 x 200, HUD rows from 141).
+// The menu texts of one walk: per step the menu view, its layout in the WoW arena (290 x 200, HUD rows from 141) and
+// the relation map of the run (which nodes are owned, open or levelled, which links are lit).
 export function ParityLines(pick: (this: void, run: Run) => number, seed: number): string[] {
     const run = Survivor.NewRun("Bot", 0, seeded(seed * 7919 + 13));
+    const graph = BuildGraph(true);
     const lines: string[] = [];
     for (let step = 1; step <= PARITY_STEPS; step++) {
         if (run.choices === undefined) {
             run.choices = Survivor.Offer(run);
         }
         const view = BuildMenu(run)!;
-        lines[lines.length] = step + " " + Canonical(view) + " " + Canonical(MenuLayout(view, 290, 200, 141));
+        lines[lines.length] = step + " " + Canonical(view) + " " + Canonical(MenuLayout(view, 290, 200, 141)) + " "
+            + Canonical(LiveState(graph, run.items, run.paths, run.elements));
         if (view.kind === "target" && step % 4 === 0) {
             Survivor.ElementBack(run);
         } else if (view.kind === "path" && step % 4 === 1) {
