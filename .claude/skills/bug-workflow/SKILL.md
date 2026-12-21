@@ -75,7 +75,8 @@ Fill the **Verification** table with the same levels as features: `OFFLINE` (tes
 `IN-GAME` / `MULTI-CLIENT` (only with evidence from the user or from disk), `READ-ONLY`, `NOT-VERIFIED`.
 - `fixed` needs the regression test OFFLINE **and** the reported symptom gone at the level it was seen (an in-game
   report needs an in-game confirmation), or the user explicitly accepts the gap (who, when, quote).
-- Set `Fixed in` (version) when it ships; the release skill turns the CHANGELOG line into the player notes.
+- Set `Fixed in` (version) when it ships; the release skill turns the CHANGELOG line into the player notes
+  (and, for ProfessionShare, a line of the in-game change log, `Core/Data/ChangeLog.lua`).
 - `wontfix` / `cannot-reproduce` / `duplicate` need one line of reason in bug.md and the log.
 
 ## Log format (`log.md`, append only, newest at the bottom)

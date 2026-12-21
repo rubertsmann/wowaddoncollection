@@ -46,7 +46,7 @@ has not answered is a proposal, not a design. Then go on to the build steps for 
 | Text | `UI/SurvivorArena.lua` `PATH_TEXT` | `a = { name = Text["A"], description = Text["..."] },` on ONE line (the page generator parses it) |
 | German | `Locales/deDE.lua` | the name and the description |
 | Page line | `tools/survivor_skills_page.lua` `PATH_SUMMARY` | `a = function(l) ... end`: the path's numbers at level l, computed from Survivor (never typed) |
-| Page links | `tools/survivor_skills_page.lua` `PATH_LINKS` | which upgrades the path drops (no longer act on it), adds (act on it in a new way) and what it boosts, read off the rules by hand; `{}` when none; an assert for any link the numbers can show (skill `guildgames-survivor-skills-page`, "Path trees") |
+| Map links | `survivor/src/view/relations.ts` `PATH_LINKS` (drawn in the WoW map and on the page; `adds` run into the bubble, `drops` show red) | which upgrades the path drops (no longer act on it), adds (act on it in a new way) and what it boosts, read off the rules by hand; `{}` when none; an assert for any link the numbers can show (skill `guildgames-survivor-skills-page`, "Path trees") |
 | Web cue | `survivor/src/web/play.ts` | the effect for the new event kind in `drainEvents` and `draw` |
 | Tests | `tests/test_survivor_paths.lua` | per path: the effect happens, the trade-off holds (what it takes), every level 1..max, the spawn cap; one sidegrade test with both numbers |
 

@@ -49,6 +49,9 @@ Then, in the same change:
 **Rotation:** `WeekSet` takes `WEEKLY_COUNT` tasks in series from the live pool, starting at
 `weekIndex * WEEKLY_COUNT % #live`, and the active run `weekIndex % #live`. A week is frozen once a client has seen it,
 but appending or retiring changes the set of every week NOT yet seen. So:
+- give a new WEEKLY/ACTIVE entry a start `from` (a Monday 00:00 UTC): it joins the rotation only from that week, so
+  earlier weeks keep their sets. Until the release Monday is chosen use `from = Challenges.UNSCHEDULED` (changes no
+  week, so the entry can ship with unrelated releases); `/ggd ch add <id>` still tries it in the dev database;
 - ship a pool change only in a release, never as a hotfix in the middle of a week; land it so it takes effect at a
   Monday (00:00 UTC);
 - during the release week, members on the old and new version can see different sets for a new week. Records are

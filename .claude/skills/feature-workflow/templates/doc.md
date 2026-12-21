@@ -22,3 +22,4 @@ Status: draft | Since version: <x.y.z> | Spec: [spec](spec.md) | Verification: [
 
 ## Changelog line
 - <one line for CHANGELOG.md>
+- Player line (ProfessionShare in-game change log, English, <= 90 characters, no `|` codes): <line>

@@ -74,7 +74,7 @@ Things that need the user (ask once, with exact steps, then log it as `BLOCKED`)
 
 ## Phase 4: Document (`doc.md` + shared docs)
 - `doc.md`: what the feature does for the player, how to use it (commands/UI), how it works (data shape, messages), limits and known issues, localization notes, how it was verified (link `verify.md`).
-- Update, in the same step: `README.md` (user-visible behaviour), `CHANGELOG.md` (create it if missing; one line per feature under the version), `docs/status.md` (verification state), `docs/api-findings.md` if a client API fact was learned. Bump `## Version:` in the TOC only when releasing, and then also check `.pkgmeta`.
+- Update, in the same step: `README.md` (user-visible behaviour), `CHANGELOG.md` (create it if missing; one line per feature under the version), `docs/status.md` (verification state), `docs/api-findings.md` if a client API fact was learned. ProfessionShare also shows a player change log in game (`Core/Data/ChangeLog.lua`): it is written at release time by the `release` skill, not per feature, so leave it alone here and put a suggested player line in doc.md "Changelog line". Bump `## Version:` in the TOC only when releasing, and then also check `.pkgmeta`.
 - Set status `done` in INDEX.md and spec.md, with the commit hash(es) in INDEX.md.
 
 ## Log format (`log.md`, append only; never edit or delete old entries, add a correction entry instead)

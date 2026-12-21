@@ -12,7 +12,7 @@ only what is in the game: the Proposed tab was removed on 2026-12-20 (user reque
 
 | File | Role | Edit it? |
 |---|---|---|
-| `guildgames/tools/survivor_skills_page.lua` | generator: loads Survivor.lua, families, synergies, level lines, checks, writes the page | yes |
+| `guildgames/tools/survivor_skills_page.lua` | generator: loads Survivor.lua (families, synergies and path links come from `Survivor.View.Relations`), level lines, checks, writes the page | yes |
 | `guildgames/tools/survivor_skills_page.html` | template (CSS + JS); `__SURVIVOR_DATA__` is replaced by the data JSON | yes |
 | (removed) `guildgames/tools/survivor_proposed_items.lua` | old store of ideas, deleted after c49fb0a; `git show c49fb0a:guildgames/tools/survivor_proposed_items.lua` | - |
 | `guildgames/tools/survivor_skills_page_check.js` | browser-free check of the generated page | yes, when a view is added |
@@ -31,14 +31,14 @@ An ability with paths shows as a tree: the ability on top, a fork drawn down out
 one after another (the look of the Play tab's path menu). The tree is at the bottom of the Relations detail panel and,
 one per ability, in the Paths & elements tab. A path can change which upgrades act on its ability (Fireball -
 Flamesnake is no projectile any more, so Penetration does nothing), so every card lists its own links from
-`PATH_LINKS` in the generator, one entry per path (an empty table when it changes no link):
+`PATH_LINKS` in `survivor/src/view/relations.ts` (shipped in the addon and the web bundle, drawn by the WoW map and both page maps), one entry per path (an empty table when it changes no link):
 | Field | Meaning | Shown as |
 |---|---|---|
 | `drops = {{key, text}}` | an upgrade that boosts the plain ability but does nothing on this path | "No longer boosted by", struck through, red note |
 | `adds = {{key, text}}` | an upgrade that acts on this path in a new way (also when it already boosted the plain ability) | green-rimmed chip in "Boosted by", green note |
 | `boosts = {attacks, keys, text}` | what only this path makes stronger (`attacks = true`: every attack) | "Boosts" chips, green note |
 "Boosted by" on a card is the plain ability's "Boosted by" minus `drops`, plus `adds`. Every entry is read off the
-code by hand (rules.ts: WeaponStats, launch, the projectile loop, DefenseStats), like `SYNERGIES`. The generator
+code by hand (rules.ts: WeaponStats, launch, the projectile loop, DefenseStats), like `SYNERGIES`. tests/test_survivor_relations.lua
 refuses a path without an entry, a drop the plain ability is not boosted by, and an unknown key; where the numbers can
 show a link (might on the phoenix burst, maximum health on colossus damage, volley on flamesnake) it asserts it too, so
 add such an assert with each new entry. The check counts one card per path and each `drops` note.
@@ -70,11 +70,11 @@ is for one update, not the next). After a rebuild, a passing check and that yes:
 On a conflict, someone changed it: `read_artifact`, then ask before overwriting.
 
 ## A Survivor change ships
-1. A new ability: put it in exactly one of `FAMILIES` in the generator; a non-attack needs a `SUMMARY[key]` line built
+1. A new ability: put it in exactly one of `FAMILIES` in `survivor/src/view/relations.ts` (tests/test_survivor_relations.lua fails otherwise); a non-attack needs a `SUMMARY[key]` line built
    from `DefenseStats` / `WeaponStats`, never a typed number; give it a glyph in `ICON` (names in `GLYPH`).
 2. If the template has no preview for it, add a case in `specOf` (attacks map to a projectile / chain / strike /
    cleave / nova mode; passives and upgrades set an `fx` flag drawn in `step`/`draw`).
-3. A link the `requires` lists do not show goes into `SYNERGIES` only when the code really does it (check by reading).
+3. A link the `requires` lists do not show goes into `SYNERGIES` (`survivor/src/view/relations.ts`) only when the code really does it (check by reading).
 4. A new element or target type: nothing to type here; `ELEMENT_TEXT` must have every line.
 5. Rebuild, check, update the artifact; log it in the feature folder of the change.
 
