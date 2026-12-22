@@ -266,6 +266,10 @@ return {
                 harness.truthy(addon.SlashCommands.cd, "/ps cd missing")
                 local okC, errC = pcall(addon.SlashCommands.cd, "scan")
                 harness.truthy(okC, "/ps cd failed: " .. tostring(errC))
+                for _, action in ipairs({ "", "send", "clear" }) do
+                    local okBooks, booksError = pcall(addon.SlashCommands.books, action)
+                    harness.truthy(okBooks, "/ps books " .. action .. " failed: " .. tostring(booksError))
+                end
                 harness.truthy(addon.SlashCommands.rep, "/ps rep missing")
                 local okR, errR = pcall(addon.SlashCommands.rep, "")
                 harness.truthy(okR, "/ps rep failed: " .. tostring(errR))

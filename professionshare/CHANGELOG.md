@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.16.4 (2026-12-22, protocol 3.5, schema 14, LibGuildSync MINOR 12)
+- Fixed: looking at another player's professions (chat link, guild member) no longer stores their recipes as yours. Professions
+  added that way are removed from the saved data and ignored when guild members on older versions send them; if your own
+  recipe list was replaced, open that profession once (B024).
+- Your own recipe lists are emptied once per character after this update, because a list replaced by another player's
+  cannot be told from a real one. Open each of your professions once; a chat line names the ones still missing (B024).
+- New: `/ps books` lists your own profession books as the guild sees them; `/ps books clear` empties your recipe lists for
+  you and the guild so you can read them again, `/ps books send` sends them again.
+
 ## 2.16.3 (2026-12-20, protocol 3.5, schema 14, LibGuildSync MINOR 12)
 - Fixed: in combat in a dungeon or raid, guild sync messages now wait and go out after the fight instead of being
   refused and logged as errors; recipe drop alerts older than 15 minutes are dropped instead of sent late (B022,

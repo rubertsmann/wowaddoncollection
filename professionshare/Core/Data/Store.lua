@@ -113,6 +113,8 @@ local function withAllTables(savedVariables)
     end
     -- instance id -> name this client showed at a loot (Core/Data/ItemSources.lua)
     if type(savedVariables.lootNames) ~= "table" then savedVariables.lootNames = {} end
+    -- [my character] = the professions still to be read after the one-time reset (Scanner.ResetBooksOnce)
+    if type(savedVariables.booksReset) ~= "table" then savedVariables.booksReset = {} end
     -- network trace ring (Core/Debug/Trace.lua)
     if type(savedVariables.trace) ~= "table" then savedVariables.trace = {} end
     -- [clientLocale][skillLineID] = profession name the viewer's own client reported
@@ -249,6 +251,20 @@ function Store.ResetPeerData(myName)
     return removed
 end
 
+-- A stored character record on load. When another player's professions were removed the record gets the next revision:
+-- it may be my own, and guild members only fetch a record that is newer than what they hold.
+---@param characterRecord any
+---@return CharacterRecord|nil
+local function sanitizeStoredCharacter(characterRecord)
+    local clean, _, foreignCount = Store.SanitizeCharacter(characterRecord)
+    if clean and (foreignCount or 0) > 0 then
+        clean.rev = clean.rev + 1
+        addon.Log.Information("store.load", "removed professions that belong to another player",
+            { character = clean.name, count = foreignCount })
+    end
+    return clean
+end
+
 -- Re-validates every persisted peer record by allow-list copy and drops what fails. Returns the number dropped.
 -- SavedVariables are untrusted on load: older/newer builds, hand edits and corruption all end up here.
 ---@param savedVariables table
@@ -256,7 +272,7 @@ end
 function Store.SanitizePersisted(savedVariables)
     local Utility = addon.Utility
     local droppedCount, droppedHere = 0, 0
-    savedVariables.chars, droppedHere = Utility.SanitizeMap(savedVariables.chars, Store.SanitizeCharacter,
+    savedVariables.chars, droppedHere = Utility.SanitizeMap(savedVariables.chars, sanitizeStoredCharacter,
         function(playerName, clean) return clean.name == playerName end)
     droppedCount = droppedCount + droppedHere
     savedVariables.catalog, droppedHere = Utility.SanitizeMap(savedVariables.catalog, Store.SanitizeCatalogEntry,
@@ -712,6 +728,22 @@ end
 
 local MAXIMUM_PROFESSIONS, MAXIMUM_RECIPES = 16, 2000
 
+-- Removes professions that are not the character's own. Older versions stored another player's open profession window in
+-- the viewer's record; such an entry has no skill line id, because the id comes from the character's own profession
+-- list. A record where no profession has an id gives nothing to compare with and stays as it is.
+---@param professions table<string, table>
+---@return integer removedCount
+local function removeForeignProfessions(professions)
+    local hasSkillLineID = false
+    for _, profession in pairs(professions) do hasSkillLineID = hasSkillLineID or profession.id ~= nil end
+    if not hasSkillLineID then return 0 end
+    local removedCount = 0
+    for professionKey, profession in pairs(professions) do
+        if profession.id == nil then professions[professionKey] = nil; removedCount = removedCount + 1 end
+    end
+    return removedCount
+end
+
 -- Returns a CLEAN COPY of a character record (only known fields, bounded, finite, UTF-8, no control characters) or nil,
 -- and how many entries were cut. `rev` must not lie in the future (it decides which snapshot wins; +inf or a far-future
 -- value would freeze a record). Over a limit the record is cut, the same way on every client: the professions with the
@@ -719,6 +751,7 @@ local MAXIMUM_PROFESSIONS, MAXIMUM_RECIPES = 16, 2000
 ---@param characterRecord any
 ---@return CharacterRecord|nil
 ---@return integer skippedCount
+---@return integer|nil foreignCount how many of the skipped entries were another player's professions
 function Store.SanitizeCharacter(characterRecord)
     local Utility = addon.Utility
     if type(characterRecord) ~= "table" then return nil, 0 end
@@ -756,6 +789,7 @@ function Store.SanitizeCharacter(characterRecord)
                 recipes = recipes }
         end)
     if not professions then return nil, 0 end
+    local foreignCount = removeForeignProfessions(professions)
     local recipeBudget = MAXIMUM_RECIPES
     for _, professionKey in ipairs(Utility.SortedKeys(professions)) do
         local recipes = professions[professionKey].recipes
@@ -765,7 +799,7 @@ function Store.SanitizeCharacter(characterRecord)
         end
     end
     clean.professions = professions
-    return clean, professionsCut + recipesCut
+    return clean, professionsCut + recipesCut + foreignCount, foreignCount
 end
 
 ---@param characterRecord any

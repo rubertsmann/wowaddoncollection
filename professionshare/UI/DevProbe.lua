@@ -225,6 +225,50 @@ local function probeTradeSkill()
     return tradeSkillRecord
 end
 
+------------------------------------------------------------------ whose profession window is open (/psd owner)
+
+local OWNERSHIP_FUNCTIONS = { "C_TradeSkillUI.IsTradeSkillLinked", "C_TradeSkillUI.IsTradeSkillGuild",
+    "C_TradeSkillUI.IsTradeSkillGuildMember", "C_TradeSkillUI.IsNPCCrafting", "IsTradeSkillLinked", "IsTradeSkillGuild" }
+
+-- "Leatherworking 250/300, 72 recipes" from my stored record
+---@param professionName string
+---@return string
+local function storedProfession(professionName)
+    local myRecord = addon.Store.GetCharacter(addon.Store.db.me or "")
+    local profession = myRecord and myRecord.professions[professionName]
+    if not profession then return "not in my record" end
+    return ("%d/%d, %d recipes"):format(profession.rank or 0, profession.max or 0, addon.Utility.Count(profession.recipes))
+end
+
+-- Prints and logs what the client says about the owner of the open profession window, then scans and shows whether my
+-- stored record changed. Run it with my own window open, then with another player's.
+function DevProbe.WindowOwner()
+    local function report(line) addon.Print(line); addon.Log.Information("dev.windowOwner", line) end
+    local professionName = addon.Api.OpenProfessionName()
+    if not professionName then
+        report("owner test: no profession window open; open one and run this again")
+        return
+    end
+    report("owner test: window shows " .. professionName)
+    for _, path in ipairs(OWNERSHIP_FUNCTIONS) do
+        local func = functionAtPath(path)
+        report(("  %s = %s"):format(path, func and describeCall(func) or "missing"))
+    end
+    local isForeign = addon.Api.OpenWindowIsForeign()
+    local openProfession = addon.Api.GetOpenProfession()
+    local before = storedProfession(professionName)
+    local changed = addon.Scanner.Refresh(addon.Utility.Now())
+    report("  stored before: " .. before)
+    report("  stored after: " .. storedProfession(professionName) .. (changed and " (my record changed)" or " (unchanged)"))
+    if isForeign then
+        report("  RESULT: someone else's window, ignored")
+    elseif openProfession then
+        report(("  RESULT: treated as MINE, %d recipes read. Wrong if this is another player's window"):format(#openProfession.recipes))
+    else
+        report("  RESULT: ignored, but not because of the owner: I do not have this profession, or its list is not loaded")
+    end
+end
+
 ------------------------------------------------------------------ run
 
 local probeRunning = false
@@ -1775,6 +1819,7 @@ if addon.IS_DEVELOPMENT_BUILD then
     addon.SlashCommands.itemprobe = function(arguments) DevProbe.Run(numbersIn(arguments)) end
     addon.SlashCommands.keyprobe = function(arguments) DevProbe.KeyProbe(numbersIn(arguments)) end
     addon.SlashCommands.keyscan = function(arguments) DevProbe.KeyScan(numbersIn(arguments)[1]) end
+    addon.SlashCommands.owner = function() DevProbe.WindowOwner() end
     addon.SlashCommands.discovery = function() DevProbe.DiscoveryReport() end
     -- older names of the same entries
     addon.SlashCommands.fakerequest = function() DevProbe.RunEntry("request") end

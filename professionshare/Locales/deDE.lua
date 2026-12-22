@@ -561,6 +561,7 @@ addon.Locale.Register("deDE", {
         ["empty when all sources agree"] = "leer, wenn alle Quellen gleich schreiben",
         ["every listed spelling counts as my realm"] = "jede aufgeführte Schreibweise gilt als mein Realm",
         ["realm in player names"] = "Realm in Spielernamen",
+        ["a bug could mix other players' recipes into yours, so your recipe lists were reset once. Please open each of these professions: %s"] = "Durch einen Fehler konnten Rezepte anderer Spieler in deine geraten, deshalb wurden deine Rezeptlisten einmalig zurückgesetzt. Bitte öffne jeden dieser Berufe: %s",
         ["version %s: guild data is fetched again (your own recipes and orders are kept)"] = "Version %s: Gildendaten werden neu abgerufen (deine eigenen Rezepte und Bestellungen bleiben erhalten)",
         ["ignored"] = "ignoriert",
         ["compared"] = "verglichen",

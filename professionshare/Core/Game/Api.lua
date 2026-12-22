@@ -175,6 +175,17 @@ end
 ---@field max integer
 ---@field recipes OpenRecipe[]
 
+-- Does the open profession window show someone else's profession: another player's (chat link, guild member), the
+-- guild's recipe list, or an NPC's? Its recipes read as "learned" too, but they are not mine.
+---@return boolean
+function Api.OpenWindowIsForeign()
+    local tradeSkill = C_TradeSkillUI or {}
+    for _, functionName in ipairs({ "IsTradeSkillLinked", "IsTradeSkillGuild", "IsTradeSkillGuildMember", "IsNPCCrafting" }) do
+        if tryCall("C_TradeSkillUI." .. functionName, tradeSkill[functionName]) then return true end
+    end
+    return (tryCall("IsTradeSkillLinked", IsTradeSkillLinked) or tryCall("IsTradeSkillGuild", IsTradeSkillGuild)) and true or false
+end
+
 -- the open profession through C_TradeSkillUI (throws on unexpected API shapes; GetOpenProfession catches and logs)
 ---@return OpenProfession|nil
 local function readOpenProfessionModern()
@@ -265,32 +276,40 @@ function Api.InCombat()
     return (InCombatLockdown and InCombatLockdown()) and true or false
 end
 
--- The window reports the profession's name; its skill line id is looked up among my own professions by that name
--- (same client, same language, so the names are identical).
+-- The window reports the profession's name; it is looked up among my own professions by that name (same client, same
+-- language, so the names are identical) for its skill line id. A profession I do not have is not mine: nil.
 ---@param openProfession OpenProfession|nil
 ---@return OpenProfession|nil
-local function withSkillLineID(openProfession)
-    if openProfession and not openProfession.id then
-        for _, playerProfession in ipairs(Api.GetPlayerProfessions() or {}) do
-            if playerProfession.name == openProfession.name then openProfession.id = playerProfession.id break end
+local function asMyProfession(openProfession)
+    local playerProfessions = openProfession and Api.GetPlayerProfessions()
+    if not playerProfessions then return openProfession end   -- no window, or the client cannot list my professions
+    for _, playerProfession in ipairs(playerProfessions) do
+        if playerProfession.name == openProfession.name then
+            openProfession.id = openProfession.id or playerProfession.id
+            return openProfession
         end
     end
-    return openProfession
+    addon.Log.Debug("api.openProfession", "the open window shows a profession I do not have; ignored", { profession = openProfession.name })
+    return nil
 end
 
--- The profession whose window is open, or nil.
+-- MY profession whose window is open; nil when none is open or the window shows someone else's profession.
 ---@return OpenProfession|nil
 function Api.GetOpenProfession()
+    if Api.OpenWindowIsForeign() then
+        addon.Log.Debug("api.openProfession", "the open window shows someone else's profession; ignored")
+        return nil
+    end
     if C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs then
         local ok, openProfession = pcall(readOpenProfessionModern)
-        if ok and openProfession then return withSkillLineID(openProfession) end
+        if ok and openProfession then return asMyProfession(openProfession) end
         if not ok then
             addon.Log.Exception("api.openProfession", "reading the open profession window (C_TradeSkillUI) failed", openProfession)
         end
     end
     if GetNumTradeSkills and GetTradeSkillLine then
         local ok, openProfession = pcall(readOpenProfessionLegacy)
-        if ok then return withSkillLineID(openProfession) end
+        if ok then return asMyProfession(openProfession) end
         addon.Log.Exception("api.openProfession", "reading the open profession window (GetTradeSkill*) failed", openProfession)
     end
     return nil
@@ -1216,7 +1235,7 @@ end
 ---@param recipeID integer
 ---@return number|nil
 local function tradeSkillSecondsLeft(recipeID)
-    if not Api.open.tradeskill then return nil end
+    if not Api.open.tradeskill or Api.OpenWindowIsForeign() then return nil end
     if C_TradeSkillUI and C_TradeSkillUI.GetRecipeCooldown then
         local information = C_TradeSkillUI.GetRecipeInfo and tryCall("C_TradeSkillUI.GetRecipeInfo", C_TradeSkillUI.GetRecipeInfo, recipeID)
         if type(information) ~= "table" or not information.learned then return nil end
@@ -1309,7 +1328,7 @@ end
 ---@return CooldownRecipeProbe[]
 function Api.OpenWindowCooldownRecipes()
     local found = {}
-    if not Api.open.tradeskill then return found end
+    if not Api.open.tradeskill or Api.OpenWindowIsForeign() then return found end
     if C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs and C_TradeSkillUI.GetRecipeCooldown then
         for _, recipeID in ipairs(tryCall("C_TradeSkillUI.GetAllRecipeIDs", C_TradeSkillUI.GetAllRecipeIDs) or {}) do
             local information = tryCall("C_TradeSkillUI.GetRecipeInfo", C_TradeSkillUI.GetRecipeInfo, recipeID)
@@ -1545,7 +1564,7 @@ function Api.CraftRecipe(recipeID, quantity)
     return ok, errorMessage
 end
 
--- Is a profession window open that lists recipeID? (the window's own recipe list, so no name compare is needed)
+-- Is a profession window of mine open that lists recipeID? (the window's own recipe list, so no name compare is needed)
 -- The open flag comes from TRADE_SKILL_SHOW/CLOSE; the default frames are also checked (window open before a /reload).
 ---@param recipeID integer
 ---@return boolean
@@ -1555,7 +1574,7 @@ function Api.OpenWindowHasRecipe(recipeID)
         local professionFrame = _G[frameName]
         if professionFrame and professionFrame.IsShown and professionFrame:IsShown() then windowShown = true end
     end
-    if not windowShown or not (C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs) then return false end
+    if not windowShown or not (C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs) or Api.OpenWindowIsForeign() then return false end
     local recipeIDs = tryCall("C_TradeSkillUI.GetAllRecipeIDs", C_TradeSkillUI.GetAllRecipeIDs)
     if type(recipeIDs) ~= "table" then return false end
     for _, listedRecipeID in ipairs(recipeIDs) do if listedRecipeID == recipeID then return true end end

@@ -1,3 +1,21 @@
+# ProfessionShare 2.16.4
+
+**Please open each of your professions once after this update, on every character.**
+
+A fix: looking at another player's professions (from a chat link, for example) stored their recipes as yours and showed
+them to the guild. ProfessionShare now only reads your own profession windows. Professions that were added by mistake
+disappear on their own.
+
+A recipe list that was overwritten this way looks just like a real one, so your own recipe lists are emptied once per
+character. Until you open a profession again, the guild does not see you as a crafter for it and you may miss order
+alerts for its recipes. A chat line at login names the professions still missing. Your orders, skill levels and settings
+stay as they are.
+
+New: `/ps books` shows your professions as the guild sees them. `/ps books clear` empties your recipe lists so you can
+read them again, and `/ps books send` sends them again.
+
+Everyone should update: players on older versions can still send wrong recipes to the guild. It works together with 2.16.x.
+
 # ProfessionShare 2.16.3
 
 A fix: in combat in a dungeon or raid the game refuses addon messages, and ProfessionShare logged each refusal as an

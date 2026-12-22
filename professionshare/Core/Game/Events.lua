@@ -260,7 +260,16 @@ function onGameEvent.PLAYER_LOGIN()
             addon.Communication.canonicalNameVersion = nil
             addon.Communication.CanonicalizeStoredNames()
         end
-        local changed = addon.Scanner.Refresh(addon.Utility.Now())
+        local booksReset = addon.Scanner.ResetBooksOnce(addon.Utility.Now())
+        local changed = addon.Scanner.Refresh(addon.Utility.Now()) or booksReset
+        local unreadBooks = addon.Scanner.UnreadBooks()
+        if #unreadBooks > 0 then   -- at every login until each one was opened
+            addon.Print((addon.Text["a bug could mix other players' recipes into yours, so your recipe lists were reset once. Please open each of these professions: %s"]):format(
+                table.concat(unreadBooks, ", ")))
+        end
+        if booksReset then
+            addon.Log.Information("events.booksReset", "my recipe lists were reset once", { unread = table.concat(unreadBooks, ", ") })
+        end
         addon.Communication.Start()
         scheduleItemScan(0.5)
         scheduleReputationScan(1.0)
@@ -474,6 +483,39 @@ addon.SlashCommands.spellids = function()
         addon.Print(("  %s (skill line %d): spell %d, %d members, %s"):format(addon.Names.Profession(row.skillLine),
             row.skillLine, row.spellID, row.reporters, verdicts[row.static]))
     end
+end
+
+-- /ps books [send|clear]: my own profession books as the guild sees them. send = guild members fetch them again;
+-- clear = my recipe lists are emptied for me and the guild, then read again from each profession window I open.
+-- Only the current character's record is touched.
+addon.SlashCommands.books = function(arguments)
+    local command = addon.SLASH_COMMANDS[1] .. " books"
+    local action = (arguments or ""):match("^%s*(%S*)"):lower()
+    if action == "send" or action == "clear" then
+        if not addon.Scanner.RenewMyRecord(addon.Utility.Now(), action == "clear") then
+            addon.Print("no professions stored for this character yet")
+            return
+        end
+        addon.Log.Information("events.books", "my profession books were renewed", { action = action })
+        Events.Fire("LOCAL_CHANGED")
+        Events.Fire("DATA_CHANGED", "chars")
+        if action == "clear" then
+            addon.Print("your recipe lists are cleared, for the guild too. Now open each of your profession windows once to read them again.")
+            scheduleProfessionScan(0.5)   -- a window of mine that is open right now is read at once
+        else
+            addon.Print("your profession books are sent to the guild again")
+        end
+        return
+    end
+    local myRecord = addon.Store.GetCharacter(addon.Store.db.me or "")
+    if not myRecord then addon.Print("no professions stored for this character yet") return end
+    addon.Print("your profession books as the guild sees them:")
+    for _, professionKey in ipairs(addon.Utility.SortedKeys(myRecord.professions)) do
+        local profession = myRecord.professions[professionKey]
+        addon.Print(("  %s %d/%d, %d recipes"):format(professionKey, profession.rank or 0, profession.max or 0,
+            addon.Utility.Count(profession.recipes)))
+    end
+    addon.Print(("wrong recipes? %s clear empties them, then open each profession once. %s send sends them again."):format(command, command))
 end
 
 -- /ps offers [scan]: what the item scan can see on this client and what my offers record holds (also the in-game probe)

@@ -15,6 +15,11 @@ addon.ChangeLog = ChangeLog
 
 ---@type ChangeLogEntry[]
 ChangeLog.ENTRIES = {
+    { version = "2.16.4", date = "2026-12-22", lines = {
+        "Fixed: looking at another player's professions no longer adds their recipes to yours.",
+        "Your recipe lists were reset once: please open each of your professions.",
+        "New: /ps books shows what the guild sees of your professions; clear or send them again.",
+    } },
     { version = "2.16.3", date = "2026-12-20", lines = {
         "Fixed: in combat in dungeons and raids, guild sync waits for the fight to end.",
     } },

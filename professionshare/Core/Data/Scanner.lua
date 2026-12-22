@@ -122,6 +122,61 @@ function Scanner.Refresh(now)
     return true
 end
 
+-- Gives my own character record a new revision, so guild members fetch it again. clearRecipes also empties the recipe
+-- list of each profession (ranks stay); a list is read again when I open that profession's window.
+---@param now integer server time
+---@param clearRecipes boolean
+---@return boolean changed false when I have no record yet
+function Scanner.RenewMyRecord(now, clearRecipes)
+    local Store = addon.Store
+    local storedRecord = Store.GetCharacter(Store.db.me or "")
+    if not storedRecord then return false end
+    local characterRecord = addon.Utility.DeepCopy(storedRecord)
+    if clearRecipes then
+        for _, profession in pairs(characterRecord.professions) do profession.recipes = {} end
+    end
+    characterRecord.rev = math.max(now, (storedRecord.rev or 0) + 1)
+    return Store.PutCharacter(characterRecord)
+end
+
+-- Once per character: empties my recipe lists. Older versions could replace them with another player's list, and nothing
+-- in the stored data tells such a list from a real one. The emptied record goes to the guild like any other change.
+---@param now integer server time
+---@return boolean changed
+function Scanner.ResetBooksOnce(now)
+    local Store = addon.Store
+    local myName = Store.db.me
+    if not myName or Store.db.readonly or Store.db.booksReset[myName] then return false end
+    local unreadBooks = {}
+    local myRecord = Store.GetCharacter(myName)
+    for professionKey, profession in pairs(myRecord and myRecord.professions or {}) do
+        if next(profession.recipes) then unreadBooks[profession.id or professionKey] = true end
+    end
+    Store.db.booksReset[myName] = unreadBooks
+    if not next(unreadBooks) then return false end
+    return Scanner.RenewMyRecord(now, true)
+end
+
+-- The professions emptied by the reset that I have not opened since, by name. One that was read or dropped is forgotten.
+---@return string[]
+function Scanner.UnreadBooks()
+    local Store = addon.Store
+    local unreadBooks = Store.db.booksReset[Store.db.me or ""]
+    if type(unreadBooks) ~= "table" then return {} end
+    local myRecord = Store.GetCharacter(Store.db.me)
+    local names, stillUnread = {}, {}
+    for professionKey, profession in pairs(myRecord and myRecord.professions or {}) do
+        local bookKey = profession.id or professionKey
+        if unreadBooks[bookKey] and not next(profession.recipes) then
+            names[#names + 1] = professionKey
+            stillUnread[bookKey] = true
+        end
+    end
+    Store.db.booksReset[Store.db.me] = stillUnread
+    table.sort(names)
+    return names
+end
+
 addon.SlashCommands.scan = function()
     local changed = Scanner.Refresh(addon.Utility.Now())
     local myRecord = addon.Store.GetCharacter(addon.Store.db.me or "")
