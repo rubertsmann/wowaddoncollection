@@ -90,7 +90,7 @@ local PATH_SUMMARY = {
         local run = fake({ bolt = 1, vitality = l }, 1, { vitality = "colossus" })
         return "max health " .. round(run.maxHp) .. ", damage x" .. round(Survivor.WeaponStats(run, "bolt").damage /
             Survivor.WeaponStats(fake({ bolt = 1, vitality = l }), "bolt").damage, 2) .. " at tower level 1" end,
-    phoenix = function(l) return "rising burst of " .. round(100 * Survivor.PHOENIX_SHARE * l) .. "% of max health, pushes " ..
+    phoenix = function(l) return "rising burst of " .. round(100 * Survivor.PHOENIX_SHARE * Survivor.PATH_DAMAGE * l) .. "% of max health, pushes " ..
         Survivor.PHOENIX_PUSH .. " px, no safe seconds" end,
     eternal = function(l) local d = defense({ undying = l }, 1, { undying = "eternal" })
         return "rises with " .. round(100 * d.undying) .. "% health, ready again after " .. d.eternal .. " s" end,
@@ -114,6 +114,65 @@ local PATH_SUMMARY = {
     highlight = function(l) local s = Survivor.WeaponStats(fake({ starfall = l }, 1, { starfall = "highlight" }), "starfall")
         return s.count .. " stars of " .. round(s.damage, 1) .. ", marked monsters take +" .. round(100 * s.mark) ..
             "% from everything else for " .. Survivor.HIGHLIGHT_SECONDS .. " s" end,
+    volcano = function(l) local s = Survivor.WeaponStats(fake({ bolt = l }, 1, { bolt = "volcano" }), "bolt")
+        return "bolt " .. round(s.damage, 1) .. ", volcano every " .. Survivor.VOLCANO_KILLS .. " kills: fireball " ..
+            round(s.damage * Survivor.VOLCANO_SHARE, 1) .. " every " .. Survivor.VOLCANO_EVERY .. " s for " ..
+            Survivor.VOLCANO_SECONDS .. " s, at most " .. Survivor.VOLCANO_MAXIMUM end,
+    ring = function(l) local s = Survivor.WeaponStats(fake({ bolt = l }, 1, { bolt = "ring" }), "bolt")
+        return s.count .. " bolts of " .. round(s.damage, 1) .. " circling at " .. Survivor.RING_RADIUS .. " px, one more every " ..
+            round(s.cooldown, 2) .. " s" end,
+    infinite = function(l) local s = Survivor.WeaponStats(fake({ cleave = l }, 1, { cleave = "infinite" }), "cleave")
+        return round(Survivor.INFINITE_SHARE * s.damage / s.cooldown, 1) .. "/s along an 8 of " ..
+            round(s.radius * Survivor.INFINITE_LOBE) .. " px, nudge every " .. Survivor.INFINITE_PUSH_EVERY .. " s" end,
+    knockout = function(l) local s = Survivor.WeaponStats(fake({ cleave = l }, 1, { cleave = "knockout" }), "cleave")
+        return s.count .. " blocks of " .. round(s.damage * Survivor.KNOCKOUT_SHARE, 1) .. " in " .. round(s.radius) ..
+            " px, every " .. round(s.cooldown, 2) .. " s" end,
+    zero = function(l) local s = Survivor.WeaponStats(fake({ nova = l }, 1, { nova = "zero" }), "nova")
+        return round(Survivor.ZERO_SHARE * s.damage / s.cooldown, 1) .. "/s in " .. round(s.radius) ..
+            " px, speed down to " .. round(100 * Survivor.SLOW_FLOOR) .. "% at the tower" end,
+    iced = function(l) local s = Survivor.WeaponStats(fake({ nova = l }, 1, { nova = "iced" }), "nova")
+        return "pulse " .. round(s.damage, 1) .. " in " .. round(s.radius) .. " px every " .. round(s.cooldown, 2) ..
+            " s, iced " .. Survivor.ICED_SECONDS .. " s" end,
+    blast = function(l) local s = Survivor.WeaponStats(fake({ arcane = l }, 1, { arcane = "blast" }), "arcane")
+        return "ring of " .. round(s.damage * s.count * Survivor.BLAST_SHARE, 1) .. " in " ..
+            (Survivor.BLAST_RADIUS + Survivor.BLAST_STEP * l) .. " px every " .. round(s.cooldown, 2) .. " s" end,
+    beam = function(l) local s = Survivor.WeaponStats(fake({ arcane = l }, 1, { arcane = "beam" }), "arcane")
+        return "beam " .. round(Survivor.BEAM_SHARE * s.count * s.damage / s.cooldown, 1) .. "/s to the farthest monster" end,
+    rapid = function(l) local s = Survivor.WeaponStats(fake({ arrows = l }, 1, { arrows = "rapid" }), "arrows")
+        return s.count .. " arrows of " .. round(s.damage, 1) .. " every " .. round(s.cooldown, 2) .. " s" end,
+    needle = function(l) local s = Survivor.WeaponStats(fake({ arrows = l }, 1, { arrows = "needle" }), "arrows")
+        return s.count .. " arrows of " .. round(s.damage, 1) .. ", bleed " .. round(s.bleed, 1) .. "/s per stack for " ..
+            Survivor.NEEDLE_SECONDS .. " s" end,
+    tesla = function(l) local s = Survivor.WeaponStats(fake({ lightning = l }, 1, { lightning = "tesla" }), "lightning")
+        return round(Survivor.TESLA_SHARE * s.damage, 1) .. "/s within " .. Survivor.TESLA_FIELD .. " px, jumps " ..
+            Survivor.TESLA_DEPTH .. " x " .. Survivor.TESLA_JUMP .. " px" end,
+    surge = function(l) local s = Survivor.WeaponStats(fake({ lightning = l }, 1, { lightning = "surge" }), "lightning")
+        return "every monster for " .. round(s.damage, 1) .. " every " .. round(s.cooldown, 2) .. " s" end,
+    glacier = function(l) local s = Survivor.WeaponStats(fake({ icelance = l }, 1, { icelance = "glacier" }), "icelance")
+        return "lance " .. round(s.damage, 1) .. ", ice block " .. round(s.plain * Survivor.GLACIER_SHARE, 1) .. " in " ..
+            Survivor.GLACIER_RADIUS .. " px" end,
+    bite = function(l) local s = Survivor.WeaponStats(fake({ icelance = l }, 1, { icelance = "bite" }), "icelance")
+        return "lance " .. round(s.damage, 1) .. ", frost " .. round(s.plain * Survivor.BITE_SHARE, 1) .. " through up to " ..
+            (Survivor.BITE_FIRST + Survivor.BITE_STEP * l) .. " monsters" end,
+    banish = function(l) local s = Survivor.WeaponStats(fake({ smite = l }, 1, { smite = "banish" }), "smite")
+        return s.count .. " toughest monster(s) killed every " .. round(s.cooldown, 2) .. " s" end,
+    scorch = function(l) local s = Survivor.WeaponStats(fake({ smite = l }, 1, { smite = "scorch" }), "smite")
+        return s.count .. " strikes of " .. round(s.damage, 1) .. ", scorch " .. round(s.plain * Survivor.SCORCH_SHARE, 1) .. "/s" end,
+    big = function(l) local s = Survivor.WeaponStats(fake({ knives = l }, 1, { knives = "big" }), "knives")
+        return s.count .. " knife of " .. round(s.damage, 1) .. " every " .. round(s.cooldown, 2) .. " s, passes " .. s.pierce .. ", stuns" end,
+    wind = function(l) local s = Survivor.WeaponStats(fake({ knives = l }, 1, { knives = "wind" }), "knives")
+        return s.count .. " knives of " .. round(s.damage, 1) .. ", whirlwinds of " .. Survivor.FORCES.wind.radius .. " px, at most " ..
+            Survivor.WIND_MAXIMUM end,
+    dog = function(l) local s = Survivor.WeaponStats(fake({ axe = l }, 1, { axe = "dog" }), "axe")
+        return s.count .. " dog(s) of " .. round(s.damage, 1) .. " every " .. round(s.cooldown, 2) .. " s" end,
+    bouncy = function(l) local s = Survivor.WeaponStats(fake({ axe = l }, 1, { axe = "bouncy" }), "axe")
+        return s.count .. " axe(s) of " .. round(s.damage, 1) .. ", up to " .. Survivor.BOUNCY_HOPS .. " bounces in " ..
+            Survivor.BOUNCY_RANGE .. " px" end,
+    wrath = function(l) local d = defense({ revenge = l }, 1, { revenge = "wrath" })
+        return "shockwave " .. round(d.revenge) .. " to " .. round(d.revenge * Survivor.WRATH_MAXIMUM) .. ", +" ..
+            round(100 * Survivor.WRATH_GROWTH) .. "% a second" end,
+    retaliate = function(l) local d = defense({ revenge = l }, 1, { revenge = "retaliate" })
+        return (l + 1) .. " bolts of " .. round(d.revenge * Survivor.RETALIATE_SHARE) .. " at the last attackers" end,
     venom = function(l) local d = defense({ thorns = l }, 1, { thorns = "venom" })
         return "thorns " .. round(d.thorns, 1) .. "/s, poison " .. round(d.venom, 1) .. "/s for " .. Survivor.VENOM_SECONDS ..
             " s, jumps once " .. Survivor.VENOM_JUMP .. " px" end,

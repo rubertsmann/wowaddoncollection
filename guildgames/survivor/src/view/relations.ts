@@ -63,6 +63,42 @@ export const PATH_LINKS: { [path: string]: PathLinks } = {
     highlight: { boosts: { attacks: true, keys: ["thorns", "deflect", "revenge", "barrier"],
         text: "Marked monsters take more damage from every attack, thorns, poison, burns, revenge and the barrier's retribution" },
         adds: [{ key: "might", text: "Might also raises the mark's bonus damage" }] },
+    volcano: { adds: [{ key: "volley", text: "More bolts make more kills, so volcanoes come sooner" }] },
+    ring: {
+        drops: [{ key: "haste", text: "Haste only fills the ring faster: a full ring does not grow" }],
+        adds: [{ key: "reach", text: "Reach widens the ring" }] },
+    infinite: { adds: [{ key: "haste", text: "Haste raises the blade's damage per second" }] },
+    knockout: { adds: [{ key: "volley", text: "Volley adds one more block" }] },
+    zero: { adds: [{ key: "haste", text: "Haste raises the disc's damage per second" }] },
+    iced: { boosts: { attacks: true, keys: [], text: "Every hit on an iced monster shoves it along the hit" } },
+    blast: {
+        drops: [{ key: "pierce", text: "No missiles any more: penetration does nothing" }],
+        adds: [{ key: "reach", text: "Reach widens the ring of force" }] },
+    beam: {
+        drops: [{ key: "pierce", text: "No missiles any more: the beam hits everything along it anyway" }],
+        adds: [{ key: "volley", text: "Volley adds one more beam" }, { key: "reach", text: "Reach makes the beam wider" }] },
+    rapid: {},
+    needle: { adds: [{ key: "might", text: "Might also raises the bleeding" }] },
+    tesla: {
+        adds: [
+            { key: "volley", text: "Volley lets the charge jump to one more monster" },
+            { key: "reach", text: "Reach widens the field and the jumps" }] },
+    surge: { drops: [{ key: "volley", text: "Every monster is hit anyway: volley does nothing" }] },
+    glacier: { adds: [{ key: "reach", text: "Reach makes the ice block bigger" }] },
+    bite: { drops: [{ key: "pierce", text: "The lance stops in the first monster: penetration does nothing" }] },
+    banish: {
+        drops: [{ key: "might", text: "The strike kills outright: might does nothing to it" },
+            { key: "reach", text: "No blast any more: reach does nothing" }],
+        adds: [{ key: "volley", text: "Volley banishes one more monster" }] },
+    scorch: { drops: [{ key: "reach", text: "No blast any more: reach does nothing" }] },
+    big: { adds: [{ key: "pierce", text: "Penetration lets the big knife pass more monsters" }] },
+    wind: { adds: [{ key: "reach", text: "Reach widens the whirlwinds" }] },
+    dog: { drops: [{ key: "pierce", text: "The dog runs through everything anyway" }] },
+    bouncy: {
+        drops: [{ key: "pierce", text: "The axe bounces instead of passing through" }],
+        adds: [{ key: "reach", text: "Reach lengthens the bounces" }] },
+    wrath: {},
+    retaliate: { drops: [{ key: "reach", text: "No shockwave any more: reach does nothing" }] },
     venom: { adds: [
         { key: "might", text: "Might also raises the poison's damage" },
         { key: "siphon", text: "Siphon also heals from the poison" }] },

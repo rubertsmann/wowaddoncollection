@@ -151,3 +151,63 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: offline suite 859 passed, 5 failed (golden runs, recorded menus, 3 Starfall path tests); all from the unfinished Starfall work
 - Evidence: luajit tests/run.lua
 - Next: when the user says build: finish or revert Starfall, then 193 T1-T9 (stop after T9), then the 189 paths on top
+
+## 2026-12-21 15:39 | BUILD | T14 Starfall finished
+- Did: tests/test_survivor_paths.lua: two expectations count the one step a star/burn ticks in its own step; the Highlight sidegrade build widened (bolt, knives, arrows, lightning 3); goldens and menu fixtures re-recorded (tools/survivor_golden.lua, tools/survivor_menus.lua)
+- Result: survivor_paths 33 passed, 0 failed; golden diff only from tower level 9 on (path menu now offers Starfall) in two runs
+- Evidence: GG_TEST=survivor_paths luajit tests/run.lua -> 33 passed, 0 failed; build 4716 / 4810 / 4056 (plain / prickly / highlight)
+- Next: full suite, npm test, skills page check deferred to the end (user: skip testing until the end); 193 T1
+
+## 2026-12-21 18:57 | BUILD | all planned paths
+- Did: Volcano/Ring, Infinite/Knockout, Zero/Iced, Blast/Beam, Rapid/Needle, Tesla/Surge, Glacier/Bite, Banish/Scorch, Big/Wind, Dog/Bouncy, Wrath/Retaliate on the 193 blocks; PATH_TEXT, deDE, PATH_SUMMARY, PATH_LINKS, web and WoW cues
+- Result: every attack has two paths
+- Evidence: npm run build -> wrote Core/Minigames/Survivor.lua
+- Next: balance and tests
+
+## 2026-12-21 18:57 | DEVIATION | balance numbers
+- Did: knockout guard 2 s, push 40; infinite share 1.6, push 10; iced friction 9, guard 2 s; big stun 0.25 s, guard 8 s, share 1.2; wind spin 2.5, guard 2 s; steadiness from 900 s over 240 s (193 log); crowd-control bot widened to every holding path (tests/survivor_bots.lua CROWD_CONTROL); the crowd-control test counts any holding path; relations overlay bound raised to 700 px (the UI is at least 768 px; scaling down made nodes too small); Infinite text corrected to 160% (was 80%, INFINITE_SHARE is 1.6)
+- Result: weapon-first holds and frenzy/cap holds no longer last forever; texts match the constants
+- Evidence: test_survivor_motion crowd-control: 11 of 20 runs took a holding path, longest 149 s
+- Next: goldens
+
+## 2026-12-21 18:57 | TEST | goldens, menus, full suite
+- Did: goldens and menu fixtures re-recorded (first difference at sample 39, tower level 9: the plain game did not move); general path tests (every attack path at every level; undying clears); the path test compares the end state (damage, places, weighted timers, events), since Iced and Rapid deal the same damage as plain against monsters that never die
+- Result: green
+- Evidence: luajit tests/run.lua -> 880 passed, 0 failed; survivor_paths 35 passed; npm test within tolerance, same menus (100 walks); skills page OK, 18 split paths, 27 menus
+- Next: browser check, deploy
+
+## 2026-12-21 18:57 | VERIFY | Play tab in Chrome
+- Did: local copy of docs/survivor-skills.html; weapon-first bot reached level 9 and took Frost nova - Zero
+- Result: tower list and log read "Frost nova - Zero", the zero disc is drawn, no console errors (READ-ONLY: seen by Claude, not the user)
+- Evidence: verify.md R-play
+- Next: deploy, in-game checklist P1-P10
+
+## 2026-12-21 18:57 | DOC | doc.md, README, CHANGELOG
+- Did: doc.md written; README paths paragraph and steadiness line; CHANGELOG "Unreleased"; verify.md P1-P10
+- Result: T12 done; public skills page artifact not republished (needs the user's yes)
+- Evidence: files
+- Next: user in game with verify.md P1-P10
+
+## 2026-12-21 18:57 | BUILD | T11 deployed
+- Did: python tools/pipeline/deploy.py guildgames (from the repo root)
+- Result: deployed; no TOC change, /reload is enough
+- Evidence: "prebuild ok: npm test (survivor)"; "GuildGames-Dev: 125 files, 4 written, 0 removed"
+- Next: user runs verify.md P1-P10 in game (and the open G1-G8, B1-B6)
+
+## 2026-12-23 23:45 | BUILD | paths 10% stronger, displacement stronger, Ring faster
+- Did: user request after playing. `PATH_DAMAGE` 1.1 on every path's damage (colossus 0.11, highlight mark 0.088); pushes, pulls, drags and throws up about 30% (`FORCES`: cleave 13, quake 8, phoenix 52, knockout 52, dog 52, infinite 13, slip 20, shockwave 26, void 80 px/s, wind 52 px/s and throw 65, drag friction 5.2); Fire bolt - Ring filled on the pick, `RING_COOLDOWN` 0.5; path texts EN/DE, page summaries
+- Result: the best build then lasted 979-1079 s (limit 16 min), so `STEADY_FROM` went from 900 to 720 s: 809-915 s over seeds 1-5
+- Evidence: 1 new test for the bonus, 1 for the ring; goldens and menus re-recorded (plain cleave and quake pushes changed, so the plain game moved on purpose); 83 test files, one process each: 881 passed, 0 failed; npm test within tolerance, same menus
+- Next: user in game, verify.md P1-P10
+
+## 2026-12-23 23:45 | DEVIATION | cap test without knockback
+- Did: `test_survivor_cap.lua` sets the dog's push to 0 for its "no slow, no knockback" build: that build takes the axe's dog path, which pushes
+- Result: 408-426 s over seeds 1-3 without the push (limit 480 s); with it 549-615 s, before today's change 472-547 s
+- Evidence: seeded runs of the same build
+- Next: none
+
+## 2026-12-24 00:10 | NOTE | released in GuildGames 1.22.0
+- Did: release on the user's request; status verifying
+- Result: in-game checks still open
+- Evidence: tag guildgames/v1.22.0
+- Next: user runs 189 verify.md P1-P10 in game

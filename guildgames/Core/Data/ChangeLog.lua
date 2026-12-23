@@ -15,6 +15,13 @@ addon.ChangeLog = ChangeLog
 
 ---@type ChangeLogEntry[]
 ChangeLog.ENTRIES = {
+    { version = "1.22.0", date = "2026-12-24", lines = {
+        "Survivor: every attack now has two split paths, and so does Revenge.",
+        "Survivor: every path that deals damage deals 10% more.",
+        "Survivor: pushes, pulls and throws are about 30% stronger.",
+        "Survivor: Fire bolt's Ring starts with all its bolts and refills twice as fast.",
+        "Survivor: monsters arriving after 12:00 are harder to push and hold.",
+    } },
     { version = "1.21.0", date = "2026-12-21", lines = {
         "Survivor: knockbacks slide monsters back; slow monsters are pushed less.",
         "Survivor: Shadow bolt paths: Imps that blow up, or a Void that pulls monsters in.",

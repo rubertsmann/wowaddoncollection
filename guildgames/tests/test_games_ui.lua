@@ -509,7 +509,7 @@ return {
             local widgets = Arena.widgets
             widgets.stake.Write(0)
             local run = assert(Arena.Start())
-            run.items, run.choices = { bolt = 1, vitality = 2, undying = 1 }, nil
+            run.items, run.choices = { armor = 1, vitality = 2, undying = 1 }, nil
             run.elementDue, run.elementBank, run.pathDue = 0, 0, 1
             run.choices = { { key = "might", level = 1 } }
             Arena.Choose(1)

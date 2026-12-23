@@ -42,6 +42,7 @@ const AREA = new Set(["nova", "cleave"]);
 const SHADOW = "#a64ed9";
 const VENOM = "#6fe24a", VINE = "#8a6a32", HOLY = "#ffd75e";
 const STAR = "#c9b8ff", MARK = "#b06bff";   // starfall paths: the stuck star and its pricks, the highlight orb
+const ICE = "#9fe6ff", BLOOD = "#d23a3a", EMBER = "#ff7a2a", STORM = "#8fb8ff", ARCANE = "#d98cff";   // the paths' own colours
 
 const esc = (text: string | number): string => String(text).replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -393,6 +394,27 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
             } else if (kind === "shieldblock") {   // bulwark: the breaking hit is blocked whole
                 effects.push({ kind: "ring", x: 0, y: 0, radius: Survivor.TOWER_RADIUS + 6, color: "#ffffff", age: 0, life: 0.35 });
                 note("tower", "Bulwark blocked a whole hit");
+            } else if (kind === "tesla" || kind === "bite" || kind === "drag") {   // segments: [x1, y1, x2, y2] each
+                effects.push({ kind: "segs", x: 0, y: 0, radius: 0, color: kind === "tesla" ? STORM : kind === "bite" ? ICE : "#d9d9d9",
+                    age: 0, life: kind === "drag" ? 0.4 : 0.2, points: event.points });
+            } else if (kind === "surge") {   // every monster struck at once: a spoke from the tower to each
+                effects.push({ kind: "segs", x: 0, y: 0, radius: 0, color: STORM, age: 0, life: 0.3,
+                    points: (event.points ?? []).map((p) => [0, 0, p[0], p[1]]) });
+            } else if (kind === "glacier") {
+                effects.push({ kind: "ring", x: event.x!, y: event.y!, radius: event.radius!, color: ICE, age: 0, life: 0.3 });
+            } else if (kind === "wind") {
+                effects.push({ kind: "collapse", x: event.x!, y: event.y!, radius: Survivor.FORCES.wind.radius!, color: "#cfe9e0", age: 0, life: 0.5 });
+            } else if (kind === "volcano") {
+                effects.push({ kind: "ring", x: event.x!, y: event.y!, radius: 18, color: EMBER, age: 0, life: 0.5 });
+                burst(event.x!, event.y!, 14, 60);
+            } else if (kind === "knockout") {
+                effects.push({ kind: "sweep", x: 0, y: 0, radius: event.radius!, color: ITEM.cleave.color, age: 0, life: Survivor.KNOCKOUT_LAP });
+            } else if (kind === "arcaneblast") {
+                effects.push({ kind: "ring", x: 0, y: 0, radius: event.radius!, color: ARCANE, age: 0, life: 0.4 });
+            } else if (kind === "banish") {
+                effects.push({ kind: "collapse", x: event.x!, y: event.y!, radius: event.radius! + 10, color: HOLY, age: 0, life: 0.45 });
+            } else if (kind === "retaliate") {
+                effects.push({ kind: "ring", x: 0, y: 0, radius: Survivor.TOWER_RADIUS + 14, color: BLOOD, age: 0, life: 0.3 });
             } else if (kind === "blast") {
                 effects.push({ kind: "ring", x: event.x!, y: event.y!, radius: event.radius!,
                     color: event.weapon === "retribution" ? HOLY : color, age: 0, life: 0.35 });
@@ -514,6 +536,18 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
             ctx.beginPath(); ctx.arc(x, oy, 2.2, 0, Math.PI * 2); ctx.fill();
             ctx.globalAlpha = 1;
         }
+        if ((enemy.iced ?? 0) > 0) ring(x, y, r + 1.5, ICE, 2);   // iced: a pale blue rim
+        if ((enemy.scorch ?? 0) > 0 && Math.random() < 0.3) {   // scorch: embers rise
+            sparks.push({ x: enemy.x + (Math.random() - 0.5) * enemy.radius, y: enemy.y, vx: 0, vy: 25, age: 0, life: 0.5, size: 2 });
+        }
+        if ((enemy.bleed ?? 0) > 0) {   // bleed: a red drop per stack under the monster
+            ctx.fillStyle = BLOOD;
+            for (let i = 0; i < Math.min(5, enemy.bleedStacks ?? 0); i++) ctx.fillRect(x - 6 + i * 3, y + r + 2, 2, 3);
+        }
+        if ((enemy.stun ?? 0) > 0) {   // stun: three small stars circling over the head
+            ctx.fillStyle = "#fff2a0";
+            for (let i = 0; i < 3; i++) { const a = run.time * 6 + i * 2.1; ctx.fillRect(x + Math.cos(a) * r - 1, y - r - 6 + Math.sin(a) * 2 - 1, 2.5, 2.5); }
+        }
         if (enemy.hp < enemy.maxHp) {
             ctx.fillStyle = "#000a"; ctx.fillRect(x - r, y - r - 5, 2 * r, 3);
             ctx.fillStyle = "#ff5a4a"; ctx.fillRect(x - r, y - r - 5, 2 * r * Math.max(0, enemy.hp / enemy.maxHp), 3);
@@ -547,6 +581,62 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
         ctx.fill();
     }
     // a flamesnake: a tapered, glowing body through the head's last places and a bright head that sheds sparks
+    // the split paths' own shapes: fields (zero disc, ice blocks, whirlwinds), the endless 8, the beams, the units
+    function drawPaths(scale: number, now: number): void {
+        for (const field of run.fields ?? []) {
+            const x = field.x * scale, y = -field.y * scale, radius = Survivor.Motion.Reach(field) * scale;
+            if (field.key === "zero") {   // colder towards the tower
+                const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+                glow.addColorStop(0, "rgba(160,230,255,0.28)"); glow.addColorStop(1, "rgba(160,230,255,0.04)");
+                ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill();
+                ring(0, 0, radius, "rgba(160,230,255,0.5)", 1, [3, 4]);
+            } else if (field.key === "glacier") {   // a block of ice that shrinks as it melts
+                ctx.fillStyle = "rgba(170,230,255,0.55)"; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+                ring(x, y, radius, ICE, 1.5);
+            } else if (field.key === "wind") {   // a whirl of three arcs turning
+                ctx.strokeStyle = "rgba(210,240,230,0.7)"; ctx.lineWidth = 1.5;
+                for (let i = 0; i < 3; i++) {
+                    const a = now * 9 + i * 2.1;
+                    ctx.beginPath(); ctx.arc(x, y, radius * (0.4 + 0.2 * i), a, a + 1.6); ctx.stroke();
+                }
+            }
+        }
+        if (run.paths.cleave === "infinite" && run.blade !== undefined) {   // the 8 faintly, the blade running along it
+            ctx.beginPath();
+            for (let i = 0; i <= 48; i++) {
+                const t = i / 48 * Math.PI * 2, d = 1 + Math.sin(t) ** 2;
+                const px = run.blade.lobe * Math.cos(t) / d, py = run.blade.lobe * Math.sin(t) * Math.cos(t) / d;
+                if (i === 0) ctx.moveTo(px * scale, -py * scale); else ctx.lineTo(px * scale, -py * scale);
+            }
+            ctx.strokeStyle = "rgba(220,220,230,0.2)"; ctx.lineWidth = run.blade.width * scale; ctx.stroke();
+            for (let i = 0; i < 6; i++) {
+                const t = run.blade.phase - i * 0.07, d = 1 + Math.sin(t) ** 2;
+                const px = run.blade.lobe * Math.cos(t) / d, py = run.blade.lobe * Math.sin(t) * Math.cos(t) / d;
+                ctx.globalAlpha = 1 - i / 6; ctx.fillStyle = ITEM.cleave.color;
+                ctx.beginPath(); ctx.arc(px * scale, -py * scale, Math.max(2, 4 * scale), 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+        }
+        for (const beam of run.beams ?? []) {   // a flickering violet line to the farthest monster
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(beam.x * scale, -beam.y * scale);
+            ctx.strokeStyle = ARCANE; ctx.lineWidth = Math.max(1.5, Survivor.BEAM_WIDTH * scale * (0.4 + 0.2 * Math.sin(now * 30)));
+            ctx.stroke();
+        }
+        for (const unit of run.units ?? []) {
+            const x = unit.x * scale, y = -unit.y * scale;
+            if (unit.kind === "volcano") {   // a dark cone with a glowing mouth
+                ctx.fillStyle = "#5a2a1a"; ctx.beginPath(); ctx.moveTo(x - 9 * scale, y + 5 * scale); ctx.lineTo(x, y - 7 * scale);
+                ctx.lineTo(x + 9 * scale, y + 5 * scale); ctx.fill();
+                ctx.fillStyle = EMBER; ctx.beginPath(); ctx.arc(x, y - 6 * scale, Math.max(1.5, 2.5 * scale), 0, Math.PI * 2); ctx.fill();
+            } else if (unit.kind === "ringbolt") {
+                ctx.fillStyle = ITEM.bolt.color; ctx.beginPath(); ctx.arc(x, y, Math.max(2, 4 * scale), 0, Math.PI * 2); ctx.fill();
+            } else {   // a knockout block
+                ctx.save(); ctx.translate(x, y); ctx.rotate(-unit.angle);
+                ctx.fillStyle = ITEM.cleave.color; ctx.fillRect(-4 * scale, -7 * scale, 8 * scale, 14 * scale);
+                ctx.restore();
+            }
+        }
+    }
     function drawSnake(shot: Run["projectiles"][number], scale: number, now: number, dt: number): void {
         let tail = tails.get(shot);
         if (!tail) { tail = []; tails.set(shot, tail); }
@@ -692,6 +782,7 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
             ctx.fillRect(px * scale - size / 2, -py * scale - size / 2, size, size);
         }
         ctx.globalCompositeOperation = "source-over";
+        drawPaths(scale, now);
         for (const enemy of run.enemies) if (enemy.hp > 0) drawEnemy(enemy, scale);
         // tower
         ctx.beginPath(); ctx.arc(0, 0, tower, 0, Math.PI * 2);
@@ -709,6 +800,15 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
         // projectiles
         for (const shot of run.projectiles) {
             if (shot.snake) { drawSnake(shot, scale, now, dt); continue; }
+            if (shot.delay !== undefined && shot.delay > 0) continue;   // the dog still waits at the tower
+            if (shot.look === "bone" || shot.look === "dog" || shot.look === "fireball" || shot.look === "retaliate") {
+                const lx = shot.x * scale, ly = -shot.y * scale, lr = Math.max(2, shot.radius * scale);
+                ctx.fillStyle = shot.look === "bone" ? "#f2ead8" : shot.look === "dog" ? "#a0703a" : shot.look === "fireball" ? EMBER : BLOOD;
+                if (shot.look === "bone") { ctx.fillRect(lx - lr, ly - lr / 3, 2 * lr, lr * 2 / 3); }
+                else { ctx.beginPath(); ctx.arc(lx, ly, lr, 0, Math.PI * 2); ctx.fill(); }
+                if (shot.look === "dog") { ctx.fillStyle = "#3a2410"; ctx.fillRect(lx + lr * 0.3, ly - lr, lr * 0.5, lr * 0.6); }
+                continue;
+            }
             const it = ITEM[shot.weapon], x = shot.x * scale, y = -shot.y * scale, r = Math.max(1.5, shot.radius * scale);
             const element = run.elements[shot.weapon];
             ctx.fillStyle = it ? it.color : "#fff";
@@ -763,6 +863,11 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
             else if (e.kind === "collapse") ring(e.x * scale, -e.y * scale, e.radius * scale * (1 - k), e.color, 2.5);
             else if (e.kind === "sweep") { ctx.beginPath(); ctx.arc(0, 0, e.radius * scale, k * Math.PI * 2 - 1, k * Math.PI * 2); ctx.strokeStyle = e.color; ctx.lineWidth = 5; ctx.stroke(); }
             else if (e.kind === "pop") { ctx.fillStyle = e.color; for (let i = 0; i < 6; i++) { const a = i * 1.05; ctx.fillRect(e.x * scale + Math.cos(a) * k * 10, -e.y * scale + Math.sin(a) * k * 10, 2, 2); } }
+            else if (e.kind === "segs" && e.points) {
+                ctx.beginPath();
+                for (const p of e.points) { ctx.moveTo(p[0] * scale, -p[1] * scale); ctx.lineTo(p[2] * scale, -p[3] * scale); }
+                ctx.strokeStyle = e.color; ctx.lineWidth = 2; ctx.stroke();
+            }
             else if (e.kind === "zap" && e.points) { ctx.beginPath(); e.points.forEach((p, i) => i ? ctx.lineTo(p[0] * scale, -p[1] * scale) : ctx.moveTo(p[0] * scale, -p[1] * scale)); ctx.strokeStyle = e.color; ctx.lineWidth = 2; ctx.stroke(); }
             ctx.globalAlpha = 1;
         }

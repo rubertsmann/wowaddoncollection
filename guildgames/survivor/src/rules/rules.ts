@@ -4,7 +4,13 @@
 import { Survivor } from "./data";
 import { mod, clamp } from "./mathx";
 import { Motion } from "./motion";
-import type { Run, Enemy, Imp, Projectile, Zone, SurvivorEvent, Choice, DefenseStats, WeaponStats, RangedWeapon } from "./types";
+import { Status } from "./status";
+import { Areas } from "./areas";
+import { Chain } from "./chain";
+import { Target } from "./target";
+import { Units } from "./units";
+import type { Run, Enemy, Imp, Projectile, Zone, SurvivorEvent, Choice, DefenseStats, WeaponStats, RangedWeapon, Hit,
+    Unit } from "./types";
 
 // The payout after `time` seconds, in percent of the stake: 0 before 1:00, then 105 rising by PAYOUT_STEP per minute,
 // floored to a whole percent (a new percent every 12 s), capped at MAXIMUM_PERCENT from MAXIMUM_SECONDS on.
@@ -27,6 +33,11 @@ Survivor.PathLevel = (run, key) => {
 function might(run: Run): number {
     const colossus = Survivor.PathLevel(run, "colossus") > 0 ? Survivor.COLOSSUS_DAMAGE * run.maxHp / 100 : 0;
     return 1 + 0.2 * (run.items.might ?? 0) + colossus;
+}
+
+// damage multiplier of an ability that took one of its paths
+function pathDamage(run: Run, key: string): number {
+    return run.paths !== undefined && run.paths[key] !== undefined ? Survivor.PATH_DAMAGE : 1;
 }
 
 // cooldown multiplier of "haste"
@@ -64,6 +75,29 @@ function fillShield(run: Run): void {
     run.shieldLong = undefined;
 }
 
+// One more bolt circles the tower; moveUnits spaces the ring evenly.
+function addRingBolt(run: Run, stats: WeaponStats): void {
+    Units.Add(run, { id: 0, kind: "ringbolt", x: 0, y: 0, angle: 0, radius: Survivor.RING_SIZE,
+        damage: stats.damage, life: Infinity, timer: 0, hits: {}, left: stats.pierce ?? 0 });
+}
+
+// Puts every bolt of the ring in place at once (on picking the path, while the run is paused: so already spaced).
+function fillRing(run: Run): void {
+    const stats = Survivor.WeaponStats(run, "bolt")!;
+    for (let bolt = Units.Count(run, "ringbolt") + 1; bolt <= stats.count!; bolt++) addRingBolt(run, stats);
+    const count = Units.Count(run, "ringbolt");
+    let ring = 0;
+    for (const unit of run.units ?? []) {
+        if (unit.kind === "ringbolt") {
+            unit.angle = (run.ringPhase ?? 0) + 2 * Math.PI * ring / count;
+            unit.x = Math.cos(unit.angle) * Survivor.RING_RADIUS * area(run);
+            unit.y = Math.sin(unit.angle) * Survivor.RING_RADIUS * area(run);
+            ring = ring + 1;
+        }
+    }
+    run.cooldowns.bolt = stats.cooldown;
+}
+
 // The tower's defensive numbers from its items (one place, also shown in the UI).
 Survivor.DefenseStats = (run) => {
     const items = run.items;
@@ -82,25 +116,25 @@ Survivor.DefenseStats = (run) => {
     const thorns = venom > 0 ? Survivor.VENOM_THORNS : bramble > 0 ? Survivor.BRAMBLE_THORNS : 1;
     return { armor: 0.85 ** (items.armor ?? 0), deflect: Math.min(0.6, 0.1 * (items.deflect ?? 0)),
         reflect: elements.deflect === "arcane" ? 3.5 : 3,
-        thorns: 5 * (items.thorns ?? 0) * thorns * might(run), shield: shield,
+        thorns: 5 * (items.thorns ?? 0) * thorns * might(run) * pathDamage(run, "thorns"), shield: shield,
         shieldPause: (bulwark ? Survivor.BULWARK_PAUSE : Survivor.BARRIER_PAUSE) * haste(run),
         shieldRefill: (bulwark ? Survivor.BULWARK_REFILL : Survivor.BARRIER_REFILL) / haste(run),
         shieldBreakPause: (retribution ? Survivor.RETRIBUTION_PAUSE : bulwark ? Survivor.BULWARK_PAUSE
             : Survivor.BARRIER_PAUSE) * haste(run),
-        bulwark: bulwark && shield > 0, shieldReflect: retribution ? Survivor.RETRIBUTION_REFLECT * might(run) : 0,
-        leech: 0.6 * (items.leech ?? 0), venom: Survivor.VENOM_POISON * venom * might(run),
+        bulwark: bulwark && shield > 0, shieldReflect: retribution ? Survivor.RETRIBUTION_REFLECT * might(run) * pathDamage(run, "barrier") : 0,
+        leech: 0.6 * (items.leech ?? 0), venom: Survivor.VENOM_POISON * venom * might(run) * pathDamage(run, "thorns"),
         bramble: (Survivor.BRAMBLE_STEP * bramble + Survivor.TOWER_RADIUS) * area(run) - Survivor.TOWER_RADIUS
             + (elements.thorns === "arcane" ? 10 : 0),
         root: Survivor.BRAMBLE_ROOT * bramble,
         siphon: 0.04 * (items.siphon ?? 0),
-        retribution: retribution ? shield * might(run) : 0,
-        overgrowth: 0.1 * (items.overgrowth ?? 0) * run.maxHp, revenge: 12 * (items.revenge ?? 0) * might(run),
+        retribution: retribution ? shield * might(run) * pathDamage(run, "barrier") : 0,
+        overgrowth: 0.1 * (items.overgrowth ?? 0) * run.maxHp, revenge: 12 * (items.revenge ?? 0) * might(run) * pathDamage(run, "revenge"),
         revengeThreshold: (elements.revenge === "arcane" ? 24 : Survivor.REVENGE_THRESHOLD) * haste(run),
         laststandTaken: 1 - 0.1 * laststand, laststandHealing: 1 + 0.5 * laststand,
         frostRadius: frost > 0 ? (45 + 5 * frost) * area(run) : 0, frostSlow: 0.08 * frost,
         undying: (Survivor.UNDYING_HEALTH[undying - 1] ?? 0) * (eternal > 0 ? Survivor.ETERNAL_HEALTH : 1),
         undyingSafe: phoenix > 0 ? 0 : Survivor.UNDYING_SECONDS[undying - 1] ?? 0,
-        phoenix: Survivor.PHOENIX_SHARE * phoenix * run.maxHp * might(run),
+        phoenix: Survivor.PHOENIX_SHARE * phoenix * run.maxHp * might(run) * pathDamage(run, "undying"),
         eternal: Survivor.ETERNAL_SECONDS[eternal - 1] ?? 0 };
 };
 
@@ -125,7 +159,7 @@ Survivor.WeaponStats = (run, key) => {
     const focus = (run.elements !== undefined && run.elements[key] === "arcane") ? Survivor.ARCANE_REACH : 1;
     if (ranged !== undefined) {
         const stats = ranged.stats(level);
-        stats.damage = stats.damage * might(run);
+        stats.damage = stats.damage * might(run) * pathDamage(run, key);
         stats.cooldown = stats.cooldown * haste(run);
         stats.count = stats.count! + (run.items.volley ?? 0);   // volley: +1 missile, chain jump or strike
         if (ranged.fire === "projectile") {
@@ -150,14 +184,62 @@ Survivor.WeaponStats = (run, key) => {
             stats.mark = Survivor.HIGHLIGHT_MARK * level * might(run);
             stats.damage = stats.damage * Survivor.HIGHLIGHT_HIT;
         }
+        const volley = run.items.volley ?? 0;
+        if (key === "arrows" && Survivor.PathLevel(run, "rapid") > 0) {   // twice the volleys, half the hit
+            stats.cooldown = stats.cooldown * Survivor.RAPID_COOLDOWN;
+            stats.damage = stats.damage * Survivor.RAPID_HIT;
+        } else if (key === "arrows" && Survivor.PathLevel(run, "needle") > 0) {   // half the hit, a bleed stack per hit
+            stats.plain = stats.damage;
+            stats.bleed = stats.damage * Survivor.NEEDLE_BLEED;
+            stats.damage = stats.damage * Survivor.NEEDLE_HIT;
+        } else if (key === "bolt" && Survivor.PathLevel(run, "volcano") > 0) {
+            stats.plain = stats.damage;
+            stats.damage = stats.damage * Survivor.VOLCANO_HIT;
+        } else if (key === "bolt" && Survivor.PathLevel(run, "ring") > 0) {
+            stats.cooldown = stats.cooldown * Survivor.RING_COOLDOWN;
+        } else if (key === "lightning" && Survivor.PathLevel(run, "surge") > 0) {   // every monster, slowly
+            stats.cooldown = stats.cooldown * Survivor.SURGE_COOLDOWN;
+            stats.plain = stats.damage;
+            stats.damage = stats.damage * Survivor.SURGE_SHARE;
+        } else if (key === "axe" && Survivor.PathLevel(run, "bouncy") > 0) {
+            stats.plain = stats.damage;
+            stats.damage = stats.damage * Survivor.BOUNCY_SHARE;
+        } else if (key === "smite" && Survivor.PathLevel(run, "banish") > 0) {   // one strike plus volley, no blast
+            stats.cooldown = stats.cooldown * Survivor.BANISH_COOLDOWN;
+            stats.count = 1 + volley;
+            stats.radius = undefined;
+        } else if (key === "smite" && Survivor.PathLevel(run, "scorch") > 0) {   // a weak strike that scorches, no blast
+            stats.plain = stats.damage;
+            stats.damage = stats.damage * Survivor.SCORCH_HIT;
+            stats.radius = undefined;
+        } else if (key === "icelance" && Survivor.PathLevel(run, "glacier") > 0) {
+            stats.plain = stats.damage;
+            stats.damage = stats.damage * Survivor.GLACIER_HIT;
+        } else if (key === "icelance" && Survivor.PathLevel(run, "bite") > 0) {   // stops in the first monster
+            stats.plain = stats.damage;
+            stats.damage = stats.damage * Survivor.BITE_HIT;
+            stats.pierce = 0;
+        } else if (key === "knives" && Survivor.PathLevel(run, "big") > 0) {   // the level's knives in one, plus volley
+            stats.plain = stats.damage;
+            stats.damage = stats.damage * (stats.count! - volley) * Survivor.BIG_SHARE;
+            stats.cooldown = stats.cooldown * Survivor.BIG_COOLDOWN;
+            stats.count = 1 + volley;
+            stats.pierce = Survivor.BIG_PIERCE + (run.items.pierce ?? 0);
+        } else if (key === "knives" && Survivor.PathLevel(run, "wind") > 0) {
+            stats.plain = stats.damage;
+            stats.damage = stats.damage * Survivor.WIND_HIT;
+        }
         if (stats.radius !== undefined) stats.radius = stats.radius * area(run) * focus;
         stats.shots = stats.count;
         return stats;
     } else if (key === "cleave") {
-        return { damage: (9 + 5 * (level - 1)) * might(run), cooldown: 1.5 * 0.9 ** (level - 1) * haste(run),
-            radius: (36 + 5 * level) * area(run) * focus };
+        const knockout = Survivor.PathLevel(run, "knockout") > 0;
+        return { damage: (9 + 5 * (level - 1)) * might(run) * pathDamage(run, key),
+            cooldown: 1.5 * 0.9 ** (level - 1) * haste(run) * (knockout ? Survivor.KNOCKOUT_COOLDOWN : 1),
+            radius: (36 + 5 * level) * area(run) * focus,
+            count: knockout ? Survivor.KNOCKOUT_BLOCKS + (run.items.volley ?? 0) : undefined };
     }
-    return { damage: (5 + 4 * (level - 1)) * might(run), cooldown: 4.5 * 0.9 ** (level - 1) * haste(run),
+    return { damage: (5 + 4 * (level - 1)) * might(run) * pathDamage(run, key), cooldown: 4.5 * 0.9 ** (level - 1) * haste(run),
         radius: (70 + 10 * level) * area(run) * focus };
 };
 
@@ -207,6 +289,11 @@ Survivor.Difficulty = (time) =>
     $multi(Math.max(0.16, 1.05 - time * 0.0065), (1 + time / 50 + (time / 70) ** 2.1) * Survivor.Frenzy(time));
 
 // The health factor of a monster spawning now: the time curve, capped while the tower is young.
+// The share of every shove, pull and hold a monster spawned at `time` takes (1 until STEADY_FROM).
+Survivor.Steadiness = (time) => {
+    return time <= Survivor.STEADY_FROM ? 1 : 1 / (1 + (time - Survivor.STEADY_FROM) / Survivor.STEADY_SPAN);
+};
+
 Survivor.HealthFactor = (run) => {
     const [, healthFactor] = Survivor.Difficulty(run.time);
     const level = Math.max(1, run.level ?? 1);
@@ -242,6 +329,8 @@ function spawn(run: Run): void {
     run.enemies[run.enemies.length] = { id: run.nextID, kind: chosen.key, x: x, y: y, hp: hp, maxHp: hp,
         radius: chosen.radius, speed: chosen.speed * (0.9 + 0.2 * random()),
         damage: chosen.damage * (1 + run.time / 90) * Survivor.Frenzy(run.time), slow: 0, flash: 0 };
+    const steady = Survivor.Steadiness(run.time);
+    if (steady < 1) run.enemies[run.enemies.length - 1].steady = steady;
 }
 
 function distance(enemy: Enemy): number { return Math.sqrt(enemy.x * enemy.x + enemy.y * enemy.y); }
@@ -510,6 +599,7 @@ Survivor.Choose = (run, index) => {
         // eternal taken after the tower already rose: the recharge starts now
         if (choice.key === "eternal" && run.undyingReady === Infinity) run.undyingReady = Survivor.DefenseStats(run).eternal;
         if (ability === "barrier") fillShield(run);
+        if (choice.key === "ring") fillRing(run);
         emit(run, { kind: "path", weapon: ability, path: choice.key });
         openPrompt(run);
         return true;
@@ -536,10 +626,7 @@ function length(x: number, y: number): number { return Math.sqrt(x * x + y * y);
 
 // Burns a monster for `dps` damage per second for `seconds` (fire element): refreshed, not stacked (the stronger burn
 // and the longer time win). Burn ticks beside the poison.
-function burn(enemy: Enemy, dps: number, seconds: number): void {
-    enemy.burnDps = (enemy.burn ?? 0) > 0 ? Math.max(enemy.burnDps ?? 0, dps) : dps;
-    enemy.burn = Math.max(enemy.burn ?? 0, seconds);
-}
+function burn(enemy: Enemy, dps: number, seconds: number): void { Status.Apply(enemy, "burn", seconds, dps); }
 
 // The storm element: `damage` jumps from `from` to the nearest other living monster within `jump` (a zap line when
 // `quiet` is not set; thorns arc every tick and draw at most every 0.25 s per monster).
@@ -573,16 +660,24 @@ function quake(run: Run, x: number, y: number, damage: number, pushes: boolean):
     emit(run, { kind: "blast", x: x, y: y, radius: radius, element: "earth" });
 }
 
-// One hit of an ability on a monster: the damage, then the element the ability carries (run.elements[source]) with the
-// line for its target type. Strike back sources (thorns, deflect, revenge) never push. `rate`: thorns damage per
-// second (thorns hit in small ticks). `as`: the target type of the element line when it is not the source's own (the
-// prickly star pricks like thorns). Returns the damage dealt (at most the monster's health).
-function applyHit(run: Run, enemy: Enemy, damage: number, source?: string, rate?: number, as?: string): number {
+// One hit of an ability on a monster (the Hit context, see types.ts): the damage, then the element the ability carries
+// (run.elements[hit.source]) with the line for its target type. Strike back sources (thorns, deflect, revenge) never
+// push. `hit.rate`: thorns damage per second (thorns hit in small ticks). `hit.as`: the target type of the element
+// line when it is not the source's own (the prickly star pricks like thorns). A hit with a direction (a projectile's
+// flight) shoves an iced monster along it. Returns the damage dealt (at most the monster's health).
+function applyHit(run: Run, enemy: Enemy, damage: number, hit?: Hit): number {
     if (enemy.hp <= 0) return 0;
+    const source = hit !== undefined ? hit.source : undefined;
+    const rate = hit !== undefined ? hit.rate : undefined;
+    const as = hit !== undefined ? hit.as : undefined;
     const x = enemy.x, y = enemy.y;
     const dealt = hurtEnemy(run, enemy, damage, source);
+    if (hit !== undefined && hit.dx !== undefined && enemy.hp > 0 && (enemy.iced ?? 0) > 0) {
+        Motion.Apply("slip", enemy, 1, hit.dx, hit.dy);
+    }
     const element = source !== undefined && run.elements !== undefined ? run.elements[source] : undefined;
     if (element === undefined) return dealt;
+    if (hit !== undefined && hit.size !== undefined) damage = hit.size;
     const kind = as ?? Survivor.ElementTargetType(source!);
     const effects = Survivor.ELEMENT_EFFECTS[element] as { [kind: string]: number } | undefined;
     const value = effects !== undefined ? effects[kind] : 0;
@@ -604,8 +699,9 @@ function applyHit(run: Run, enemy: Enemy, damage: number, source?: string, rate?
 // Damages every monster within `radius` of (x, y) (an explosion or a strike from the sky). `source`: the ability whose
 // element the hits carry (undefined: none).
 function blast(run: Run, x: number, y: number, radius: number, damage: number, weapon: string, source?: string): void {
+    const hit: Hit | undefined = source !== undefined ? { source: source } : undefined;
     for (const enemy of run.enemies) {
-        if (enemy.hp > 0 && length(enemy.x - x, enemy.y - y) <= radius + enemy.radius) applyHit(run, enemy, damage, source);
+        if (enemy.hp > 0 && length(enemy.x - x, enemy.y - y) <= radius + enemy.radius) applyHit(run, enemy, damage, hit);
     }
     emit(run, { kind: "blast", x: x, y: y, radius: radius, weapon: weapon });
 }
@@ -619,10 +715,44 @@ function launch(run: Run, key: string, spec: RangedWeapon, stats: WeaponStats, a
             snake: { angle: angle, travelled: 0, segment: 0, trail: stats.damage * Survivor.FLAMESNAKE_TRAIL_SHARE } };
         return;
     }
-    run.projectiles[run.projectiles.length] = { weapon: key, x: 0, y: 0, vx: Math.cos(angle) * spec.speed!,
+    const projectile: Projectile = { weapon: key, x: 0, y: 0, vx: Math.cos(angle) * spec.speed!,
         vy: Math.sin(angle) * spec.speed!, life: spec.life!, maxLife: spec.life!, damage: stats.damage, radius: spec.radius!,
         pierce: stats.pierce ?? 0, hits: {}, splash: stats.splash, slow: spec.slow,
         homing: spec.homing ?? (run.elements[key] === "arcane" ? Survivor.ARCANE_HOMING : undefined), boomerang: spec.boomerang };
+    run.projectiles[run.projectiles.length] = projectile;
+    if (key === "arrows" && stats.bleed !== undefined) {
+        projectile.bleed = stats.bleed;
+        projectile.look = "needle";
+    } else if (key === "arrows" && Survivor.PathLevel(run, "rapid") > 0) {
+        projectile.look = "rapid";
+    } else if (key === "icelance" && Survivor.PathLevel(run, "glacier") > 0) {
+        projectile.slow = undefined;
+        projectile.glacier = stats.plain! * Survivor.GLACIER_SHARE;
+    } else if (key === "icelance" && Survivor.PathLevel(run, "bite") > 0) {
+        projectile.bite = stats.plain! * Survivor.BITE_SHARE;
+        projectile.biteCap = Survivor.BITE_FIRST + Survivor.BITE_STEP * (run.items.icelance ?? 1);
+    } else if (key === "knives" && Survivor.PathLevel(run, "big") > 0) {
+        projectile.radius = spec.radius! * Survivor.BIG_SIZE;
+        projectile.stun = true;
+        projectile.look = "big";
+    } else if (key === "knives" && Survivor.PathLevel(run, "wind") > 0) {
+        projectile.wind = true;
+    } else if (key === "axe" && Survivor.PathLevel(run, "dog") > 0) {
+        // the axe is a harmless bone; a dog runs the same flight a moment behind it and knocks what it touches
+        projectile.harmless = true;
+        projectile.look = "bone";
+        run.projectiles[run.projectiles.length] = { weapon: key, x: 0, y: 0, vx: projectile.vx, vy: projectile.vy,
+            life: spec.life!, maxLife: spec.life!, damage: stats.damage, radius: Survivor.DOG_SIZE, pierce: Infinity, hits: {},
+            homing: projectile.homing, boomerang: spec.boomerang, delay: Survivor.DOG_DELAY, look: "dog", knock: "dog" };
+    }
+}
+
+// A bouncy axe: flies at `target`, then hops from monster to monster (Bouncy, moveProjectiles).
+function launchBouncy(run: Run, stats: WeaponStats, target: Enemy): void {
+    const away = Math.max(1, distance(target));
+    run.projectiles[run.projectiles.length] = { weapon: "axe", x: 0, y: 0, vx: target.x / away * Survivor.BOUNCY_SPEED,
+        vy: target.y / away * Survivor.BOUNCY_SPEED, life: 10, maxLife: 10, damage: stats.damage, radius: 8, pierce: Infinity,
+        hits: {}, look: "bouncy", bounce: { target: target.id, hops: 0, chain: [], back: false } };
 }
 
 function angleTo(enemy: Enemy): number { return Math.atan2(enemy.y, enemy.x); }
@@ -632,12 +762,15 @@ function fireRanged(run: Run, key: string, stats: WeaponStats, targets: Enemy[])
     const spec = Survivor.RANGED[key]!;
     if (targets.length === 0) return false;
     const count = stats.count!;
-    if (spec.fire === "projectile") {
-        if (spec.aim === "spiral") {
+    if (key === "axe" && Survivor.PathLevel(run, "bouncy") > 0) {
+        for (let index = 1; index <= count; index++) launchBouncy(run, stats, targets[(index - 1) % targets.length]);   // non-negative
+    } else if (spec.fire === "projectile") {
+        const aim = key === "knives" && Survivor.PathLevel(run, "big") > 0 ? "nearest" : spec.aim;
+        if (aim === "spiral") {
             const base = run.spirals[key] ?? 0;
             for (let index = 1; index <= count; index++) launch(run, key, spec, stats, base + (index - 1) * 2 * Math.PI / count);
             run.spirals[key] = base + spec.step!;
-        } else if (spec.aim === "spread") {
+        } else if (aim === "spread") {
             const centre = angleTo(targets[0]);
             for (let index = 1; index <= count; index++) {
                 const offset = count === 1 ? 0 : ((index - 1) / (count - 1) - 0.5) * spec.spread!;
@@ -649,6 +782,15 @@ function fireRanged(run: Run, key: string, stats: WeaponStats, targets: Enemy[])
                 launch(run, key, spec, stats, angleTo(targets[(index - 1) % targets.length]) + round * 0.25);   // non-negative
             }
         }
+    } else if (spec.fire === "chain" && Survivor.PathLevel(run, "surge") > 0) {   // every monster in the arena, once
+        const points: number[][] = [];
+        for (const enemy of targets) {
+            if (enemy.hp > 0) {
+                points[points.length] = [enemy.x, enemy.y];
+                applyHit(run, enemy, stats.damage, { source: key, followup: true });
+            }
+        }
+        emit(run, { kind: "surge", points: points, weapon: key });
     } else if (spec.fire === "chain") {
         let current = targets[0];
         const points: number[][] = [[0, 0]];
@@ -656,7 +798,7 @@ function fireRanged(run: Run, key: string, stats: WeaponStats, targets: Enemy[])
         for (let jump = 1; jump <= count; jump++) {
             struck[current.id] = true;
             points[points.length] = [current.x, current.y];
-            applyHit(run, current, stats.damage, key);
+            applyHit(run, current, stats.damage, { source: key });
             let nextEnemy: Enemy | undefined = undefined;
             let best = spec.jump! * (run.elements[key] === "arcane" ? Survivor.ARCANE_REACH : 1);
             for (const enemy of run.enemies) {
@@ -669,26 +811,37 @@ function fireRanged(run: Run, key: string, stats: WeaponStats, targets: Enemy[])
             current = nextEnemy;
         }
         emit(run, { kind: "zap", points: points, weapon: key });
+    } else if (key === "smite" && Survivor.PathLevel(run, "banish") > 0) {   // the toughest monsters die outright
+        const toughest = Target.Toughest(run);
+        const plain = Survivor.RANGED.smite!.stats(run.items.smite!).damage * might(run) * pathDamage(run, key);
+        for (let strike = 1; strike <= Math.min(count, toughest.length); strike++) {
+            const enemy = toughest[strike - 1];
+            emit(run, { kind: "banish", x: enemy.x, y: enemy.y, radius: enemy.radius, weapon: key });
+            applyHit(run, enemy, enemy.hp, { source: key, size: plain });
+        }
     } else {   // strike: random monsters anywhere in the arena
         const pool: Enemy[] = [];
-        for (const enemy of targets) pool[pool.length] = enemy;
-        const strikes = Math.min(count, pool.length);
+        const scorch = key === "smite" && Survivor.PathLevel(run, "scorch") > 0;
+        for (const enemy of targets) if (!scorch || (enemy.scorch ?? 0) <= 0) pool[pool.length] = enemy;
+        const scorched: Enemy[] = [];   // scorch: strikes prefer monsters not yet scorching
+        if (scorch) for (const enemy of targets) if ((enemy.scorch ?? 0) > 0) scorched[scorched.length] = enemy;
+        const strikes = Math.min(count, pool.length + scorched.length);
         for (let strike = 1; strike <= strikes; strike++) {
-            const enemy = takeAt(pool, draw(run, pool.length));
+            const enemy = pool.length > 0 ? takeAt(pool, draw(run, pool.length)) : takeAt(scorched, draw(run, scorched.length));
             if (stats.prick !== undefined) {   // prickly: the star hits its target only and sticks in it
-                applyHit(run, enemy, stats.damage, key);
+                applyHit(run, enemy, stats.damage, { source: key });
                 emit(run, { kind: "blast", x: enemy.x, y: enemy.y, radius: enemy.radius, weapon: key });
-                if (enemy.hp > 0) {
-                    enemy.starDps = (enemy.star ?? 0) > 0 ? Math.max(enemy.starDps ?? 0, stats.prick) : stats.prick;
-                    enemy.star = Survivor.PRICKLY_SECONDS;   // refreshed, never added
-                }
+                if (enemy.hp > 0) Status.Apply(enemy, "star", Survivor.PRICKLY_SECONDS, stats.prick);
+            } else if (scorch) {   // scorch: the struck monster scorches until it dies
+                applyHit(run, enemy, stats.damage, { source: key });
+                emit(run, { kind: "blast", x: enemy.x, y: enemy.y, radius: enemy.radius, weapon: key });
+                if (enemy.hp > 0) Status.Apply(enemy, "scorch", Infinity, stats.plain! * Survivor.SCORCH_SHARE);
             } else {
                 blast(run, enemy.x, enemy.y, stats.radius!, stats.damage, key, key);
                 if (stats.mark !== undefined) {   // highlight: everything the star hit is marked
                     for (const other of run.enemies) {
                         if (other.hp > 0 && length(other.x - enemy.x, other.y - enemy.y) <= stats.radius! + other.radius) {
-                            other.mark = Survivor.HIGHLIGHT_SECONDS;
-                            other.markBonus = stats.mark;
+                            Status.Apply(other, "mark", Survivor.HIGHLIGHT_SECONDS, stats.mark);
                         }
                     }
                 }
@@ -699,15 +852,45 @@ function fireRanged(run: Run, key: string, stats: WeaponStats, targets: Enemy[])
     return true;
 }
 
+// Paths that never cast: their ability works every step instead (pathAuras).
+function steady(run: Run, key: string): boolean {
+    return (key === "cleave" && Survivor.PathLevel(run, "infinite") > 0) || (key === "nova" && Survivor.PathLevel(run, "zero") > 0)
+        || (key === "lightning" && Survivor.PathLevel(run, "tesla") > 0) || (key === "arcane" && Survivor.PathLevel(run, "beam") > 0);
+}
+
 function fire(run: Run, stepSeconds: number): void {
     let targets: Enemy[] | undefined = undefined;
     for (const key of Survivor.WEAPON_KEYS) {
         const stats = Survivor.WeaponStats(run, key);
-        if (stats !== undefined) {
+        if (stats !== undefined && !steady(run, key)) {
             run.cooldowns[key] = (run.cooldowns[key] ?? 0) - stepSeconds;
             if (run.cooldowns[key]! <= 0) {
                 if (targets === undefined) targets = nearest(run);
-                if (Survivor.RANGED[key] !== undefined) {
+                if (key === "bolt" && Survivor.PathLevel(run, "ring") > 0) {   // one more bolt joins the ring, up to count
+                    if (Units.Count(run, "ringbolt") < stats.count!) {
+                        addRingBolt(run, stats);
+                        emit(run, { kind: "shot", weapon: key });
+                    }
+                    run.cooldowns[key] = stats.cooldown;
+                } else if (key === "arcane" && Survivor.PathLevel(run, "blast") > 0) {   // a ring of force around the tower
+                    const radius = (Survivor.BLAST_RADIUS + Survivor.BLAST_STEP * (run.items.arcane ?? 1)) * area(run);
+                    emit(run, { kind: "arcaneblast", radius: radius, weapon: key });
+                    blast(run, 0, 0, radius, stats.damage * (stats.count ?? 1) * Survivor.BLAST_SHARE, key, key);
+                    run.cooldowns[key] = stats.cooldown;
+                    targets = undefined;
+                } else if (key === "cleave" && Survivor.PathLevel(run, "knockout") > 0) {   // blocks sweep the circle
+                    let inReach = false;
+                    for (const enemy of targets) if (enemy.hp > 0 && distance(enemy) - enemy.radius <= stats.radius!) inReach = true;
+                    if (inReach) {
+                        for (let block = 1; block <= stats.count!; block++) {
+                            Units.Add(run, { id: 0, kind: "block", x: 0, y: 0, angle: 2 * Math.PI * (block - 1) / stats.count!,
+                                radius: stats.radius!, damage: stats.damage * Survivor.KNOCKOUT_SHARE, life: Survivor.KNOCKOUT_LAP,
+                                timer: 0, hits: {}, left: 0, slot: block });
+                        }
+                        emit(run, { kind: "knockout", radius: stats.radius, weapon: key });
+                        run.cooldowns[key] = stats.cooldown;
+                    }
+                } else if (Survivor.RANGED[key] !== undefined) {
                     if (fireRanged(run, key, stats, targets)) {
                         run.cooldowns[key] = stats.cooldown;
                         targets = undefined;   // monsters may have died
@@ -718,11 +901,15 @@ function fire(run: Run, stepSeconds: number): void {
                         const reach = distance(enemy) - enemy.radius;
                         if (enemy.hp > 0 && reach <= stats.radius!) {
                             hitAny = true;
-                            if (key === "nova") Motion.Apply("nova", enemy);
+                            if (key === "nova" && Survivor.PathLevel(run, "iced") > 0) {   // iced instead of slowed
+                                Status.Apply(enemy, "iced", Survivor.ICED_SECONDS);
+                            } else if (key === "nova") {
+                                Motion.Apply("nova", enemy);
+                            }
                             if (key === "cleave" && enemy.hp > stats.damage) {   // survivors are pushed back
                                 Motion.Apply("cleave", enemy);
                             }
-                            applyHit(run, enemy, stats.damage, key);
+                            applyHit(run, enemy, stats.damage, { source: key });
                         }
                     }
                     // only swing when something is in reach; the nova always pulses on cooldown
@@ -824,7 +1011,7 @@ function voidCores(run: Run, stepSeconds: number): void {
                 field.tickIn = field.tickIn + Survivor.VOID_TICK;
                 for (const enemy of run.enemies) {
                     if (enemy.hp > 0 && length(enemy.x - field.x, enemy.y - field.y) <= field.core! + enemy.radius) {
-                        applyHit(run, enemy, field.damage, "shadow");
+                        applyHit(run, enemy, field.damage, { source: "shadow" });
                     }
                 }
             }
@@ -837,18 +1024,18 @@ function voidCores(run: Run, stepSeconds: number): void {
 // carrier dies. A star never moves to another monster.
 function starfallMarks(run: Run, stepSeconds: number): void {
     for (const enemy of run.enemies) {
-        if ((enemy.mark ?? 0) > 0) enemy.mark = Math.max(0, enemy.mark! - stepSeconds);
+        if ((enemy.mark ?? 0) > 0) Status.Tick(enemy, "mark", stepSeconds);
     }
     for (const carrier of run.enemies) {
         if ((carrier.star ?? 0) > 0 && carrier.hp > 0) {
-            carrier.star = Math.max(0, carrier.star! - stepSeconds);
+            Status.Tick(carrier, "star", stepSeconds);
             const drawn = run.time >= (carrier.starAt ?? 0);
             let pricked = false;
             for (const enemy of run.enemies) {
                 if (enemy !== carrier && enemy.hp > 0
                     && length(enemy.x - carrier.x, enemy.y - carrier.y) <= carrier.radius + Survivor.PRICKLY_REACH + enemy.radius) {
                     const x = enemy.x, y = enemy.y;
-                    applyHit(run, enemy, carrier.starDps! * stepSeconds, "starfall", carrier.starDps, "thorns");
+                    applyHit(run, enemy, carrier.starDps! * stepSeconds, { source: "starfall", rate: carrier.starDps, as: "thorns" });
                     if (drawn) emit(run, { kind: "prick", points: [[carrier.x, carrier.y], [x, y]] });
                     pricked = true;
                 }
@@ -902,7 +1089,7 @@ function burnGround(run: Run, stepSeconds: number): void {
             for (const zone of kept) {
                 if (length(enemy.x - zone.x, enemy.y - zone.y) <= zone.radius + enemy.radius) {
                     enemy.groundAt = run.time + Survivor.GROUND_TICK;
-                    applyHit(run, enemy, zone.damage, zone.weapon);
+                    applyHit(run, enemy, zone.damage, { source: zone.weapon });
                     break;
                 }
             }
@@ -910,9 +1097,118 @@ function burnGround(run: Run, stepSeconds: number): void {
     }
 }
 
+// Counts a bolt kill on the volcano path; every VOLCANO_KILLS-th raises a volcano where the monster fell (at most
+// VOLCANO_MAXIMUM stand; their own fireballs count nothing).
+function volcanoKill(run: Run, enemy: Enemy, projectile: Projectile): void {
+    run.volcanoKills = (run.volcanoKills ?? 0) + 1;
+    if (run.volcanoKills < Survivor.VOLCANO_KILLS) return;
+    run.volcanoKills = 0;
+    if (Units.Count(run, "volcano") >= Survivor.VOLCANO_MAXIMUM) return;
+    Units.Add(run, { id: 0, kind: "volcano", x: enemy.x, y: enemy.y, angle: Math.atan2(-enemy.y, -enemy.x), radius: 0,
+        damage: projectile.damage * Survivor.VOLCANO_SHARE, life: Survivor.VOLCANO_SECONDS, timer: 0, hits: {}, left: 0 });
+    emit(run, { kind: "volcano", x: enemy.x, y: enemy.y });
+}
+
+// What a projectile's path adds to its hit on `enemy` (after the damage): bleed, stun, a dog's shove, the glacier at
+// the first hit, the bite's frost chain, the whirlwind.
+function pathHit(run: Run, projectile: Projectile, enemy: Enemy, x: number, y: number): void {
+    if (projectile.bleed !== undefined && enemy.hp > 0) Status.Apply(enemy, "bleed", Survivor.NEEDLE_SECONDS, projectile.bleed);
+    if (projectile.stun === true && enemy.hp > 0) Motion.Apply("stun", enemy);
+    if (projectile.knock !== undefined && enemy.hp > 0) Motion.Apply(projectile.knock, enemy, 1, projectile.vx, projectile.vy);
+    if (projectile.glacier !== undefined) {   // a block of ice rises between the monster and the tower
+        const away = Math.max(1, length(x, y));
+        const offset = Math.min(away, Survivor.GLACIER_OFFSET * area(run));
+        const field = Motion.Open(run, "glacier", x - x / away * offset, y - y / away * offset, area(run));
+        for (const other of run.enemies) {
+            if (other.hp > 0 && Areas.Circle(other, field.x, field.y, field.radius)) {
+                applyHit(run, other, projectile.glacier, { source: projectile.weapon, followup: true });
+            }
+        }
+        emit(run, { kind: "glacier", x: field.x, y: field.y, radius: field.radius });
+        projectile.glacier = undefined;
+    }
+    if (projectile.bite !== undefined && enemy.hp > 0) {   // frost runs through every monster touching the bitten one
+        const [reached, links] = Chain.Walk(run, enemy, { range: Survivor.BITE_TOUCH, edge: true, cap: projectile.biteCap });
+        const points: number[][] = [];
+        for (const link of links) points[points.length] = [link[0].x, link[0].y, link[1].x, link[1].y];
+        for (let index = 2; index <= reached.length; index++) {
+            const other = reached[index - 1];
+            Motion.Apply("icelance", other, Survivor.RANGED.icelance!.slow);
+            applyHit(run, other, projectile.bite, { source: projectile.weapon, followup: true });
+        }
+        if (links.length > 0) emit(run, { kind: "bite", points: points });
+    }
+    if (projectile.wind === true && projectile.followup !== true && Motion.Count(run, "wind") < Survivor.WIND_MAXIMUM) {
+        Motion.Open(run, "wind", x, y, area(run));
+        emit(run, { kind: "wind", x: x, y: y });
+    }
+}
+
+// A bouncy axe: straight at its target, then on to the nearest monster it has not hit within BOUNCY_RANGE, up to
+// BOUNCY_HOPS hits; turning back it drags every monster it hit to the last one, and is caught at the tower.
+// Returns whether it still flies.
+function moveBouncy(run: Run, projectile: Projectile, stepSeconds: number): boolean {
+    const bounce = projectile.bounce!;
+    let target = bounce.back ? undefined : Target.ByID(run, bounce.target);
+    if (!bounce.back && target === undefined) {
+        target = Target.Nearest(run, projectile.x, projectile.y, Survivor.BOUNCY_RANGE * area(run), projectile.hits);
+        if (target === undefined) turnBack(run, projectile); else bounce.target = target.id;
+    }
+    const tx = target !== undefined ? target.x : 0, ty = target !== undefined ? target.y : 0;
+    const gap = length(tx - projectile.x, ty - projectile.y);
+    const travel = Survivor.BOUNCY_SPEED * stepSeconds;
+    if (gap > 0) {
+        projectile.vx = (tx - projectile.x) / gap * Survivor.BOUNCY_SPEED;
+        projectile.vy = (ty - projectile.y) / gap * Survivor.BOUNCY_SPEED;
+    }
+    const move = Math.min(travel, gap);
+    if (gap > 0) {
+        projectile.x = projectile.x + (tx - projectile.x) / gap * move;
+        projectile.y = projectile.y + (ty - projectile.y) / gap * move;
+    }
+    projectile.life = projectile.life - stepSeconds;
+    if (target === undefined) return projectile.life > 0 && length(projectile.x, projectile.y) > Survivor.TOWER_RADIUS;
+    if (length(target.x - projectile.x, target.y - projectile.y) <= target.radius + projectile.radius) {
+        projectile.hits[target.id] = true;
+        bounce.chain[bounce.chain.length] = target.id;
+        bounce.hops = bounce.hops + 1;
+        applyHit(run, target, projectile.damage, { source: "axe", dx: projectile.vx, dy: projectile.vy });
+        const next = bounce.hops < Survivor.BOUNCY_HOPS
+            ? Target.Nearest(run, projectile.x, projectile.y, Survivor.BOUNCY_RANGE * area(run), projectile.hits) : undefined;
+        if (next === undefined) turnBack(run, projectile); else bounce.target = next.id;
+    }
+    return projectile.life > 0;
+}
+
+function turnBack(run: Run, projectile: Projectile): void {
+    const bounce = projectile.bounce!;
+    bounce.back = true;
+    bounce.target = undefined;
+    const last = Target.ByID(run, bounce.chain[bounce.chain.length - 1]);
+    if (last === undefined) return;
+    const points: number[][] = [];
+    for (const id of bounce.chain) {
+        const enemy = Target.ByID(run, id);
+        if (enemy !== undefined && enemy !== last) {
+            points[points.length] = [enemy.x, enemy.y, last.x, last.y];
+            Motion.Toward("drag", enemy, last.x, last.y);
+        }
+    }
+    if (points.length > 0) emit(run, { kind: "drag", points: points });
+}
+
 function moveProjectiles(run: Run, stepSeconds: number): void {
     const kept: Projectile[] = [];
     for (const projectile of run.projectiles) {
+        if ((projectile.delay ?? 0) > 0) {   // waits at the tower
+            projectile.delay = Math.max(0, projectile.delay! - stepSeconds);
+            kept[kept.length] = projectile;
+            continue;
+        }
+        if (projectile.bounce !== undefined) {
+            if (moveBouncy(run, projectile, stepSeconds)) kept[kept.length] = projectile;
+            continue;
+        }
         if (projectile.homing !== undefined) steer(run, projectile, stepSeconds);
         if (projectile.boomerang !== undefined) {   // pulled back to the tower: flies out, slows, returns; caught there
             const away = length(projectile.x, projectile.y);
@@ -931,14 +1227,20 @@ function moveProjectiles(run: Run, stepSeconds: number): void {
         projectile.life = projectile.life - stepSeconds;
         let alive = true;
         for (const enemy of run.enemies) {
+            if (projectile.harmless === true) break;
             if (enemy.hp > 0 && !projectile.hits[enemy.id]) {
                 const reach = enemy.radius + projectile.radius;
                 const dx = enemy.x - projectile.x, dy = enemy.y - projectile.y;
                 if (dx * dx + dy * dy <= reach * reach) {
                     projectile.hits[enemy.id] = true;
                     if (projectile.slow !== undefined) Motion.Apply("icelance", enemy, projectile.slow);
-                    applyHit(run, enemy, projectile.damage, projectile.weapon);
+                    const x = enemy.x, y = enemy.y;
+                    applyHit(run, enemy, projectile.damage, { source: projectile.weapon, dx: projectile.vx, dy: projectile.vy,
+                        followup: projectile.followup });
+                    pathHit(run, projectile, enemy, x, y);
                     if (projectile.weapon === "shadow" && enemy.hp <= 0) shadowKill(run, enemy, projectile.damage);
+                    if (projectile.weapon === "bolt" && projectile.followup !== true && enemy.hp <= 0
+                        && Survivor.PathLevel(run, "volcano") > 0) volcanoKill(run, enemy, projectile);
                     if (projectile.splash !== undefined) {
                         blast(run, projectile.x, projectile.y, projectile.splash, projectile.damage * 0.6, projectile.weapon,
                             projectile.weapon);
@@ -962,9 +1264,11 @@ function moveProjectiles(run: Run, stepSeconds: number): void {
 // Thorns, deflect and the poison hit `enemy` for `damage`: a thorn hit poisons it on the venom path (refreshed, never
 // added), siphon heals a share of what was dealt. `source`: whose element the hit carries (undefined: the poison tick).
 function strikeBack(run: Run, enemy: Enemy, damage: number, defense: DefenseStats, source?: string): void {
-    const dealt = applyHit(run, enemy, damage, source, source === "thorns" ? defense.thorns : undefined);
+    const dealt = applyHit(run, enemy, damage, source !== undefined
+        ? { source: source, rate: source === "thorns" ? defense.thorns : undefined } : undefined);
     if (source === "thorns" && defense.venom > 0 && enemy.hp > 0) {
-        enemy.poison = Survivor.VENOM_SECONDS; enemy.poisonDps = defense.venom; enemy.jumped = undefined;
+        Status.Apply(enemy, "poison", Survivor.VENOM_SECONDS, defense.venom);
+        enemy.jumped = undefined;
     }
     if (defense.siphon > 0) heal(run, dealt * defense.siphon, defense);
 }
@@ -988,6 +1292,38 @@ function reflectShield(run: Run, attackers: Enemy[], dealt: number[], absorbed: 
     }
 }
 
+// Retaliate: the monsters that hit the tower last, each once, newest last (at most RETALIATE_KEEP).
+function remember(run: Run, enemy: Enemy): void {
+    const list: number[] = [];
+    for (const id of run.attackers ?? []) if (id !== enemy.id) list[list.length] = id;
+    list[list.length] = enemy.id;
+    while (list.length > Survivor.RETALIATE_KEEP) takeAt(list, 1);
+    run.attackers = list;
+}
+
+// Retaliate: revenge's level plus one homing bolts fly at the monsters that hit the tower last (newest first; the
+// nearest monsters when too few are left).
+function retaliate(run: Run, strength: number): void {
+    const targets: Enemy[] = [];
+    const list = run.attackers ?? [];
+    for (let index = list.length; index >= 1; index--) {
+        const enemy = Target.ByID(run, list[index - 1]);
+        if (enemy !== undefined) targets[targets.length] = enemy;
+    }
+    if (targets.length === 0) for (const enemy of nearest(run)) targets[targets.length] = enemy;
+    if (targets.length === 0) return;
+    const bolts = (run.items.revenge ?? 0) + 1;
+    for (let bolt = 1; bolt <= bolts; bolt++) {
+        const enemy = targets[(bolt - 1) % targets.length];   // non-negative
+        const angle = Math.atan2(enemy.y, enemy.x);
+        run.projectiles[run.projectiles.length] = { weapon: "revenge", x: 0, y: 0,
+            vx: Math.cos(angle) * Survivor.RETALIATE_SPEED, vy: Math.sin(angle) * Survivor.RETALIATE_SPEED,
+            life: Survivor.RETALIATE_LIFE, maxLife: Survivor.RETALIATE_LIFE, damage: strength * Survivor.RETALIATE_SHARE,
+            radius: 6, pierce: 0, hits: {}, homing: Survivor.RETALIATE_HOMING, look: "retaliate" };
+    }
+    emit(run, { kind: "retaliate" });
+}
+
 function moveEnemies(run: Run, stepSeconds: number): boolean {
     const defense = Survivor.DefenseStats(run);
     let touching = false, incoming = 0;
@@ -998,13 +1334,22 @@ function moveEnemies(run: Run, stepSeconds: number): boolean {
             enemy.flash = Math.max(0, enemy.flash - stepSeconds);
             Motion.Tick(enemy, stepSeconds);
             if ((enemy.poison ?? 0) > 0) {   // poison ticks
-                enemy.poison = Math.max(0, enemy.poison! - stepSeconds);
+                Status.Tick(enemy, "poison", stepSeconds);
                 strikeBack(run, enemy, enemy.poisonDps! * stepSeconds, defense);
             }
             if ((enemy.burn ?? 0) > 0 && enemy.hp > 0) {   // burn ticks beside the poison
-                enemy.burn = Math.max(0, enemy.burn! - stepSeconds);
+                Status.Tick(enemy, "burn", stepSeconds);
                 hurtEnemy(run, enemy, enemy.burnDps! * stepSeconds);
             }
+            if ((enemy.bleed ?? 0) > 0 && enemy.hp > 0) {   // bleed: every stack bleeds
+                const bleeding = Status.Get(enemy, "bleed");
+                Status.Tick(enemy, "bleed", stepSeconds);
+                hurtEnemy(run, enemy, bleeding * stepSeconds);
+            }
+            if ((enemy.scorch ?? 0) > 0 && enemy.hp > 0) {   // scorch: smite's hit in small ticks until it dies
+                applyHit(run, enemy, enemy.scorchDps! * stepSeconds, { source: "smite", rate: enemy.scorchDps, as: "thorns" });
+            }
+            if ((enemy.iced ?? 0) > 0) Status.Tick(enemy, "iced", stepSeconds);
         }
         if (enemy.hp > 0) {
             Motion.Slide(enemy, stepSeconds);
@@ -1015,6 +1360,7 @@ function moveEnemies(run: Run, stepSeconds: number): boolean {
                 const inAura = defense.frostSlow > 0 && gap - enemy.radius <= Survivor.TOWER_RADIUS + defense.frostRadius;
                 const factor = Motion.SpeedFactor(enemy, inAura ? defense.frostSlow : 0);
                 const step = Motion.Walk(enemy, gap, contact, factor, stepSeconds);
+                Motion.Fence(run, enemy);
                 // bramble: thorns reach monsters before they touch; a monster entering the ring is rooted once
                 if (defense.thorns > 0 && defense.bramble > 0 && gap - step - contact <= defense.bramble) {
                     if (defense.root > 0) Motion.Apply("bramble", enemy, Survivor.PathLevel(run, "bramble"));
@@ -1022,6 +1368,7 @@ function moveEnemies(run: Run, stepSeconds: number): boolean {
                 }
             } else {
                 touching = true;
+                if (Survivor.PathLevel(run, "retaliate") > 0) remember(run, enemy);
                 const damage = enemy.damage * defense.armor * stepSeconds;
                 const deflected = damage * defense.deflect;
                 incoming = incoming + damage - deflected;
@@ -1088,21 +1435,190 @@ function moveEnemies(run: Run, stepSeconds: number): boolean {
         run.revengeCooldown = Survivor.REVENGE_COOLDOWN;
         const element = run.elements.revenge;
         const radius = Survivor.REVENGE_RADIUS * area(run) * (element === "earth" ? Survivor.ELEMENT_EFFECTS.earth!.revenge : 1);
-        blast(run, 0, 0, radius, defense.revenge, "revenge", "revenge");
-        if (element === "storm") {   // chains to the nearest monsters outside the shockwave
+        let strength = defense.revenge;
+        if (Survivor.PathLevel(run, "wrath") > 0) {   // the longer since the last strike, the harder
+            strength = strength * Math.min(Survivor.WRATH_MAXIMUM, 1 + Survivor.WRATH_GROWTH * (run.time - (run.revengeAt ?? 0)));
+        }
+        run.revengeAt = run.time;
+        if (Survivor.PathLevel(run, "retaliate") > 0) {
+            retaliate(run, strength);
+        } else {
+            blast(run, 0, 0, radius, strength, "revenge", "revenge");
+        }
+        if (element === "storm" && Survivor.PathLevel(run, "retaliate") <= 0) {   // chains to the nearest monsters outside the shockwave
             let chained = 0;
             for (const enemy of nearest(run)) {
                 if (chained >= Survivor.ARC_REVENGE) break;
                 if (distance(enemy) - enemy.radius > radius) {
                     chained = chained + 1;
                     const x = enemy.x, y = enemy.y;
-                    hurtEnemy(run, enemy, defense.revenge * Survivor.ELEMENT_EFFECTS.storm!.revenge);
+                    hurtEnemy(run, enemy, strength * Survivor.ELEMENT_EFFECTS.storm!.revenge);
                     emit(run, { kind: "zap", points: [[0, 0], [x, y]], element: "storm" });
                 }
             }
         }
     }
     return touching;
+}
+
+// The units the tower left in the arena, one step: volcanoes spit fireballs, the ring's bolts circle the tower, the
+// knockout blocks sweep their circle once. A unit never makes a unit; what its own shots kill counts nothing.
+function moveUnits(run: Run, stepSeconds: number): void {
+    if (run.units === undefined || run.units.length === 0) return;
+    const reach = area(run);
+    let rings = 0;
+    for (const unit of run.units) if (unit.kind === "ringbolt") rings = rings + 1;
+    run.ringPhase = (run.ringPhase ?? 0) + 2 * Math.PI / Survivor.RING_LAP * stepSeconds;
+    const kept: Unit[] = [];
+    let ring = 0;
+    for (const unit of run.units) {
+        let alive = true;
+        if (unit.kind === "volcano") {
+            unit.timer = unit.timer - stepSeconds;
+            if (unit.timer <= 1e-9) {
+                unit.timer = unit.timer + Survivor.VOLCANO_EVERY;
+                unit.angle = unit.angle - Survivor.VOLCANO_TURN;
+                const life = Survivor.VOLCANO_RANGE / Survivor.VOLCANO_SPEED;
+                run.projectiles[run.projectiles.length] = { weapon: "bolt", x: unit.x, y: unit.y,
+                    vx: Math.cos(unit.angle) * Survivor.VOLCANO_SPEED, vy: Math.sin(unit.angle) * Survivor.VOLCANO_SPEED,
+                    life: life, maxLife: life, damage: unit.damage, radius: 6, pierce: 0, hits: {}, followup: true,
+                    look: "fireball" };
+            }
+            unit.life = unit.life - stepSeconds;
+            alive = unit.life > 1e-9;
+        } else if (unit.kind === "ringbolt") {
+            ring = ring + 1;
+            unit.angle = run.ringPhase + 2 * Math.PI * (ring - 1) / rings;
+            unit.x = Math.cos(unit.angle) * Survivor.RING_RADIUS * reach;
+            unit.y = Math.sin(unit.angle) * Survivor.RING_RADIUS * reach;
+            for (const enemy of run.enemies) {
+                if (enemy.hp > 0 && unit.hits[enemy.id] !== true && Areas.Circle(enemy, unit.x, unit.y, unit.radius)) {
+                    unit.hits[enemy.id] = true;
+                    applyHit(run, enemy, unit.damage, { source: "bolt", dx: -unit.y, dy: unit.x });
+                    unit.left = unit.left - 1;
+                    if (unit.left < 0) { alive = false; break; }
+                }
+            }
+        } else {   // block: sweeps from its angle a full circle in KNOCKOUT_LAP
+            const sweep = 2 * Math.PI / Survivor.KNOCKOUT_LAP * Math.min(stepSeconds, unit.life);
+            for (const enemy of run.enemies) {
+                if (enemy.hp > 0 && unit.hits[enemy.id] !== true && distance(enemy) - enemy.radius <= unit.radius) {
+                    const behind = mod(Math.atan2(enemy.y, enemy.x) - unit.angle, 2 * Math.PI);   // non-negative
+                    if (behind <= sweep) {
+                        unit.hits[enemy.id] = true;
+                        applyHit(run, enemy, unit.damage, { source: "cleave" });
+                        if (enemy.hp > 0) Motion.Apply("knockout", enemy);   // guarded: the blocks cannot hold the pack
+                    }
+                }
+            }
+            unit.angle = unit.angle + sweep;
+            unit.x = Math.cos(unit.angle) * unit.radius;
+            unit.y = Math.sin(unit.angle) * unit.radius;
+            unit.life = unit.life - stepSeconds;
+            alive = unit.life > 1e-9;
+        }
+        if (alive) kept[kept.length] = unit;
+    }
+    run.units = kept;
+}
+
+// Paths that work every step instead of casting: the endless 8 of cleave, the zero disc of the nova, the tesla field
+// of chain lightning, the beams of arcane missiles. Each hits like thorns (small ticks at a steady rate).
+function pathAuras(run: Run, stepSeconds: number): void {
+    const volley = run.items.volley ?? 0;
+    if (Survivor.PathLevel(run, "infinite") > 0) {
+        const stats = Survivor.WeaponStats(run, "cleave")!;
+        const lobe = stats.radius! * Survivor.INFINITE_LOBE, width = Survivor.INFINITE_WIDTH * area(run);
+        const blade = run.blade ?? { lobe: lobe, width: width, phase: 0 };
+        blade.lobe = lobe;
+        blade.width = width;
+        blade.phase = blade.phase + 2 * Math.PI / Survivor.INFINITE_LAP * stepSeconds;
+        run.blade = blade;
+        const points = Areas.Eight(lobe);
+        const rate = Survivor.INFINITE_SHARE * stats.damage / stats.cooldown;
+        for (const enemy of run.enemies) {
+            if (enemy.hp > 0 && Areas.Band(enemy, points, width)) {
+                applyHit(run, enemy, rate * stepSeconds, { source: "cleave", rate: rate, as: "thorns" });
+                if (enemy.hp > 0 && run.time >= (enemy.pushAt ?? 0)) {
+                    enemy.pushAt = run.time + Survivor.INFINITE_PUSH_EVERY;
+                    Motion.Apply("infinite", enemy);
+                }
+            }
+        }
+    }
+    if (Survivor.PathLevel(run, "zero") > 0) {
+        const stats = Survivor.WeaponStats(run, "nova")!;
+        let disc = undefined;
+        for (const field of run.fields ?? []) if (field.key === "zero") disc = field;
+        if (disc === undefined) disc = Motion.Open(run, "zero", 0, 0, stats.radius);
+        disc.radius = stats.radius!;
+        const [left, ticked] = Areas.Pulse(run.zeroTick, stepSeconds, Survivor.ZERO_TICK);
+        run.zeroTick = left;
+        if (ticked) {
+            const rate = Survivor.ZERO_SHARE * stats.damage / stats.cooldown;
+            for (const enemy of run.enemies) {
+                if (enemy.hp > 0 && distance(enemy) - enemy.radius <= stats.radius!) {
+                    applyHit(run, enemy, rate * Survivor.ZERO_TICK, { source: "nova", rate: rate, as: "thorns" });
+                }
+            }
+        }
+    }
+    if (Survivor.PathLevel(run, "tesla") > 0) {
+        const stats = Survivor.WeaponStats(run, "lightning")!;
+        const period = Survivor.TESLA_TICK * haste(run);
+        const [left, ticked] = Areas.Pulse(run.teslaTick, stepSeconds, period);
+        run.teslaTick = left;
+        if (ticked) {
+            const rate = Survivor.TESLA_SHARE * stats.damage;
+            const seen: { [id: number]: boolean | undefined } = {};
+            const points: number[][] = [];
+            const hit: Enemy[] = [];
+            for (const start of nearest(run)) {
+                if (start.hp > 0 && seen[start.id] !== true
+                    && distance(start) - start.radius <= Survivor.TOWER_RADIUS + Survivor.TESLA_FIELD * area(run)) {
+                    const [reached, links] = Chain.Walk(run, start, { range: Survivor.TESLA_JUMP * area(run),
+                        fanout: 1 + volley, depth: Survivor.TESLA_DEPTH, seen: seen });
+                    points[points.length] = [0, 0, start.x, start.y];
+                    for (const link of links) points[points.length] = [link[0].x, link[0].y, link[1].x, link[1].y];
+                    for (const enemy of reached) hit[hit.length] = enemy;
+                }
+            }
+            for (const enemy of hit) applyHit(run, enemy, rate * period, { source: "lightning", rate: rate, as: "thorns" });
+            if (points.length > 0) emit(run, { kind: "tesla", points: points });
+        }
+    }
+    if (Survivor.PathLevel(run, "beam") > 0) {
+        const stats = Survivor.WeaponStats(run, "arcane")!;
+        const [aimLeft, retarget] = Areas.Pulse(run.beamAim, stepSeconds, Survivor.BEAM_RETARGET);
+        run.beamAim = aimLeft;
+        let beams = run.beams ?? [];
+        let lost = false;
+        for (const beam of beams) {
+            const enemy = Target.ByID(run, beam.target);
+            if (enemy === undefined) lost = true; else { beam.x = enemy.x; beam.y = enemy.y; }
+        }
+        if (retarget || lost) {
+            beams = [];
+            const farthest = Target.Farthest(run);
+            for (let index = 1; index <= Math.min(1 + volley, farthest.length); index++) {
+                const enemy = farthest[index - 1];
+                beams[beams.length] = { target: enemy.id, x: enemy.x, y: enemy.y };
+            }
+        }
+        run.beams = beams;
+        const period = Survivor.BEAM_TICK * haste(run);
+        const [left, ticked] = Areas.Pulse(run.beamTick, stepSeconds, period);
+        run.beamTick = left;
+        if (ticked && beams.length > 0) {
+            const rate = Survivor.BEAM_SHARE * (stats.count ?? 1) * stats.damage / stats.cooldown;
+            const width = Survivor.BEAM_WIDTH * area(run);
+            for (const enemy of run.enemies) {
+                let touched = false;
+                for (const beam of beams) if (Areas.Segment(enemy, 0, 0, beam.x, beam.y, width)) touched = true;
+                if (enemy.hp > 0 && touched) applyHit(run, enemy, rate * period, { source: "arcane", rate: rate, as: "thorns" });
+            }
+        }
+    }
 }
 
 function step(run: Run, stepSeconds: number): void {
@@ -1129,6 +1645,8 @@ function step(run: Run, stepSeconds: number): void {
     voidCores(run, stepSeconds);
     moveImps(run, stepSeconds);
     starfallMarks(run, stepSeconds);
+    moveUnits(run, stepSeconds);
+    pathAuras(run, stepSeconds);
     const wasHp = run.hp;
     Motion.Age(run, stepSeconds);
     if (moveEnemies(run, stepSeconds) && Math.floor(wasHp / 5) !== Math.floor(run.hp / 5)) emit(run, { kind: "hurt" });
@@ -1145,7 +1663,8 @@ function step(run: Run, stepSeconds: number): void {
         run.zones = [];   // the burning ground goes out
         Motion.Clear(run);   // and every field closes
         run.imps = [];
-        for (const enemy of run.enemies) enemy.star = undefined;   // and the stuck stars fall out
+        Units.Clear(run);   // the units go
+        Status.Undying(run.enemies);   // and the stuck stars, the ice and the bleeding end
         if (defense.phoenix > 0) {
             const radius = Survivor.PHOENIX_RADIUS * area(run);
             blast(run, 0, 0, radius, defense.phoenix, "phoenix");
@@ -1187,6 +1706,7 @@ function step(run: Run, stepSeconds: number): void {
         run.finished = "lost";
         Motion.Clear(run);
         run.imps = [];
+        Units.Clear(run);
         emit(run, { kind: "lost" });
     }
 }
@@ -1209,5 +1729,7 @@ Survivor.TakeEvents = (run) => {
 };
 
 Survivor.Motion = Motion;
+// the shared building blocks, for the offline tests
+Survivor.Blocks = { Status: Status, Areas: Areas, Chain: Chain, Target: Target, Units: Units };
 
 export { Survivor };

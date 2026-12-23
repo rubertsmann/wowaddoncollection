@@ -126,8 +126,8 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 186 | Survivor TypeScript single source with web and addon export | in-progress | 1.17.0 (partial) | - | [186-survivor-typescript-single-source-with-web-and-addon-export](186-survivor-typescript-single-source-with-web-and-addon-export/spec.md) |
 | 187 | Vortex element orbs (game + skills page) | done | 1.17.0 | - | [187-skills-page-vortex-icons](187-skills-page-vortex-icons/spec.md) |
 | 188 | Survivor path menu for every ability | done | 1.18.0 | - | [188-survivor-path-menu-for-every-ability](188-survivor-path-menu-for-every-ability/spec.md) |
-| 189 | Survivor paths for ten abilities | in-progress | 1.18.0, 1.21.0 (partial) | - | [189-survivor-paths-for-ten-abilities](189-survivor-paths-for-ten-abilities/spec.md) |
+| 189 | Survivor paths for ten abilities | verifying | 1.18.0, 1.21.0, 1.22.0 | - | [189-survivor-paths-for-ten-abilities](189-survivor-paths-for-ten-abilities/spec.md) |
 | 190 | Survivor shared menus and cards for game and web | verifying | 1.19.0 | - | [190-survivor-shared-menus-and-cards-for-game-and-web](190-survivor-shared-menus-and-cards-for-game-and-web/spec.md) |
 | 191 | Survivor live relation map in game and web | done | 1.20.0 | - | [191-survivor-live-relation-map-in-game-and-web](191-survivor-live-relation-map-in-game-and-web/spec.md) |
 | 192 | Survivor shared physics for monsters | verifying | 1.21.0 | - | [192-survivor-shared-physics-for-monsters](192-survivor-shared-physics-for-monsters/spec.md) |
-| 193 | Survivor shared effect building blocks | planned | - | - | [193-survivor-shared-effect-building-blocks](193-survivor-shared-effect-building-blocks/spec.md) |
+| 193 | Survivor shared effect building blocks | verifying | 1.22.0 | - | [193-survivor-shared-effect-building-blocks](193-survivor-shared-effect-building-blocks/spec.md) |

@@ -1,3 +1,26 @@
+# GuildGames 1.22.0
+
+Every attack in Survivor now has two split paths to pick from:
+- Fire bolt: Volcano (every 10th kill raises a volcano that spits fire) or Ring (the bolts circle your tower).
+- Cleave: Infinite (a blade runs a lying 8 around the tower) or Knockout (heavy blocks knock monsters far back).
+- Frost nova: Zero (a cold disc that never goes away) or Iced (monsters slide when they are hit).
+- Arcane missiles: Blast (a ring of force) or Beam (a beam to the farthest monster).
+- Multi-shot: Rapid (twice the volleys) or Needle (hits make monsters bleed).
+- Chain lightning: Tesla (a charged field around the tower) or Surge (hits every monster at once).
+- Ice lance: Glacier (raises a block of ice) or Bite (frost runs through monsters that touch).
+- Smite: Banish (kills the toughest monster outright) or Scorch (burns a monster until it dies).
+- Throwing knives: Big (one heavy knife that stuns) or Wind (whirlwinds that fling monsters out).
+- Throwing axe: Dog (a dog runs after a bone and shoves what it meets) or Bouncy (the axe bounces between monsters).
+- Starfall: Prickly (stars stick and prick monsters nearby) or Highlight (marked monsters take more damage).
+
+Revenge gets paths too: Wrath (grows the longer it waits) or Retaliate (homing bolts at whoever hit the tower).
+
+Paths that deal damage now deal 10% more, the older ones included, and everything that pushes, pulls or throws
+monsters is about 30% stronger. To keep long runs from going on forever, monsters that arrive after 12 minutes are
+harder to push and hold.
+
+A /reload is enough after updating.
+
 # GuildGames 1.21.0
 
 Survivor's monsters now move by shared physics. A knockback slides them back instead of jumping them away, and slow

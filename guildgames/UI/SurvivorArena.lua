@@ -53,6 +53,11 @@ local NAPALM_COLOR, TRAIL_COLOR, SNAKE_TAIL = { 1, 0.42, 0.08 }, { 1, 0.62, 0.16
 local SHADOW_COLOR, SPIRAL_SECONDS = { 0.65, 0.31, 0.85 }, 0.7
 local HOLY_COLOR = { 1, 0.84, 0.37 }   -- retribution: sparks back at the attackers and the break blast
 local THORNS_COLORS = { plain = { 0.5, 0.85, 0.3 }, venom = { 0.45, 1, 0.3 }, bramble = { 0.7, 0.5, 0.22 } }
+-- the split paths' own colours
+local ICE_COLOR, BLOOD_COLOR, EMBER_COLOR = { 0.62, 0.9, 1 }, { 0.82, 0.23, 0.23 }, { 1, 0.48, 0.16 }
+local STORM_COLOR, ARCANE_COLOR, WIND_COLOR = { 0.56, 0.72, 1 }, { 0.85, 0.55, 1 }, { 0.8, 0.94, 0.88 }
+local LOOK_COLORS = { bone = { 0.95, 0.92, 0.85 }, dog = { 0.63, 0.44, 0.23 }, fireball = EMBER_COLOR, retaliate = BLOOD_COLOR,
+    needle = { 0.9, 0.9, 0.95 }, big = { 1, 1, 1 }, bouncy = { 1, 0.8, 0.3 }, rapid = { 1, 0.95, 0.7 } }
 -- the element menu's first step: round element orbs that spiral out of the tower into one row, swing and glow when they
 -- land, lift on hover and only then show their name
 local ORB_SIZE, ORB_GAP, ORB_TOP, ORB_LABEL_HEIGHT = 40, 26, 84, 12
@@ -134,18 +139,40 @@ local ITEM_TEXT = {
 ---@type table<string, { name: string, description: string }>
 local PATH_TEXT = {
     heartwood = { name = Text["Heartwood"], description = Text["Vitality gives no fixed health, but 1.5 for every tower level reached instead of 25 plus 1: it pays off in long runs."] },
-    colossus = { name = Text["Colossus"], description = Text["Vitality gives half its health; +10% damage for every 100 maximum health."] },
-    phoenix = { name = Text["Phoenix"], description = Text["Rising bursts for 40% of maximum health per level and pushes monsters back, but gives no seconds without damage."] },
-    napalm = { name = Text["Napalm"], description = Text["The explosion is 40% smaller, but leaves burning ground as big for 3 s: 30% of the hit every 0.5 s to monsters inside, at most 3 patches."] },
-    flamesnake = { name = Text["Flamesnake"], description = Text["No explosion: a wavy flame runs to the arena edge, hits every monster it touches once for 70% and leaves a trail that burns 1 s for 20% every 0.5 s; 20% slower."] },
-    imps = { name = Text["Imps"], description = Text["The bolt stops in the first monster. Every monster it kills leaves an imp that runs to the next monster and blows up for 60% of the hit in 25 px; at most 6 imps."] },
-    void = { name = Text["Void"], description = Text["Every 10th bolt kill opens a black hole for 2 s: it pulls in monsters within 90 px and hits those in its core for 50% every 0.5 s. 25% slower, passes one monster less."] },
-    prickly = { name = Text["Prickly"], description = Text["Stars hit only their target for 80%, but stick in it for 3 s and prick every monster touching it for 40% of the hit per second, carrying the element like thorns."] },
-    highlight = { name = Text["Highlight"], description = Text["Stars hit for 50%, but mark what they hit for 4 s: a marked monster takes 8% more per starfall level from everything else (more with might)."] },
-    venom = { name = Text["Venom"], description = Text["Thorns deal 40%, but poison: 3 damage per second for 3 s. When a poisoned monster dies, the poison jumps once to the nearest monster within 40 px."] },
-    bramble = { name = Text["Bramble"], description = Text["Thorns deal 60%, but reach a ring 10 px beyond the tower; a monster entering it is rooted for 0.3 s, once."] },
+    colossus = { name = Text["Colossus"], description = Text["Vitality gives half its health; +11% damage for every 100 maximum health."] },
+    phoenix = { name = Text["Phoenix"], description = Text["Rising bursts for 40% of maximum health per level and pushes monsters back, but gives no seconds without damage. +10% damage."] },
+    napalm = { name = Text["Napalm"], description = Text["The explosion is 40% smaller, but leaves burning ground as big for 3 s: 30% of the hit every 0.5 s to monsters inside, at most 3 patches. +10% damage."] },
+    flamesnake = { name = Text["Flamesnake"], description = Text["No explosion: a wavy flame runs to the arena edge, hits every monster it touches once for 70% and leaves a trail that burns 1 s for 20% every 0.5 s; 20% slower. +10% damage."] },
+    imps = { name = Text["Imps"], description = Text["The bolt stops in the first monster. Every monster it kills leaves an imp that runs to the next monster and blows up for 60% of the hit in 25 px; at most 6 imps. +10% damage."] },
+    void = { name = Text["Void"], description = Text["Every 10th bolt kill opens a black hole for 2 s: it pulls in monsters within 90 px and hits those in its core for 50% every 0.5 s. 25% slower, passes one monster less. +10% damage."] },
+    prickly = { name = Text["Prickly"], description = Text["Stars hit only their target for 80%, but stick in it for 3 s and prick every monster touching it for 40% of the hit per second, carrying the element like thorns. +10% damage."] },
+    highlight = { name = Text["Highlight"], description = Text["Stars hit for 50%, but mark what they hit for 4 s: a marked monster takes 8.8% more per starfall level from everything else (more with might). +10% damage."] },
+    volcano = { name = Text["Volcano"], description = Text["Bolts hit for 75%. Every 10th bolt kill raises a volcano there for 4 s: it spits a fireball every 0.4 s, turning as it goes, for 50% of the hit; at most 2 volcanoes. +10% damage."] },
+    ring = { name = Text["Ring"], description = Text["No shots: as many bolts as it would fire circle the tower at 90 px at once, and spent ones come back twice as fast, one per cooldown; each bolt hits what it touches until it has passed its monsters. +10% damage."] },
+    infinite = { name = Text["Infinite"], description = Text["No swing: a blade runs along a lying 8 around the tower and hurts every monster on it for 160% of the hit per cooldown, like thorns, nudging it every 0.5 s. +10% damage."] },
+    knockout = { name = Text["Knockout"], description = Text["Swings 50% slower: 2 blocks (plus volley) sweep the circle once, hitting each monster for 50% and knocking it far back (once every 2 s). +10% damage."] },
+    zero = { name = Text["Zero"], description = Text["No pulse: a cold disc stays around the tower, slowing monsters more the nearer they get and hurting them for 50% of the hit per cooldown, every 0.5 s. +10% damage."] },
+    iced = { name = Text["Iced"], description = Text["The pulse ices instead of slowing: for 2 s an iced monster slides along a hit it takes (once every 2 s). +10% damage."] },
+    blast = { name = Text["Blast"], description = Text["No missiles: every cooldown a ring of force bursts around the tower (50 px plus 6 per level) for half the damage of all its missiles. +10% damage."] },
+    beam = { name = Text["Beam"], description = Text["No missiles: a beam (plus one per volley) burns from the tower to the farthest monster, hurting all along it for 70% of the missiles' damage per cooldown, like thorns. +10% damage."] },
+    rapid = { name = Text["Rapid"], description = Text["Twice as many volleys, each arrow for half the damage. +10% damage."] },
+    needle = { name = Text["Needle"], description = Text["Arrows hit for 50%, but every hit adds a bleed stack for 3 s: 10% of the plain hit per second per stack, and the time starts again with each stack. +10% damage."] },
+    tesla = { name = Text["Tesla"], description = Text["No casts: every 0.5 s a charge hits monsters within 40 px of the tower and jumps on to the next ones (one more per volley, 2 jumps of 30 px) for 40% of the hit per second, like thorns. +10% damage."] },
+    surge = { name = Text["Surge"], description = Text["Three times slower, but every monster in the arena is hit once for 50%, element included. +10% damage."] },
+    glacier = { name = Text["Glacier"], description = Text["Lances hit for 70% and no longer slow; the first hit raises a block of ice between the monster and the tower that hits what it covers for 50% and keeps monsters out while it melts (1.5 s, at most 4). +10% damage."] },
+    bite = { name = Text["Bite"], description = Text["The lance stops in the first monster and hits for 70%; frost runs through every monster touching it (6 plus 2 per level), slowing each and hitting it for 20%. +10% damage."] },
+    banish = { name = Text["Banish"], description = Text["Three times slower and no blast: strikes the toughest monster (plus one per volley) and kills it outright."] },
+    scorch = { name = Text["Scorch"], description = Text["Strikes hit for 40% without a blast, but the monster scorches until it dies: 25% of the hit per second, like thorns. Strikes prefer monsters not yet scorching. +10% damage."] },
+    big = { name = Text["Big"], description = Text["One big knife (plus volley) holds all the level's knives at 1.2 times their damage and flies 2.5 times slower; it passes 3 monsters (plus penetration) and stuns what it hits for 0.25 s (once every 8 s). +10% damage."] },
+    wind = { name = Text["Wind"], description = Text["Knives hit for 70%; a hit opens a whirlwind for 0.5 s that swirls monsters in and flings them out (once every 2 s); at most 3. +10% damage."] },
+    dog = { name = Text["Dog"], description = Text["The axe is a harmless bone; a dog runs after it, hits everything on its way once and shoves it along. +10% damage."] },
+    bouncy = { name = Text["Bouncy"], description = Text["The axe hits for 50% but bounces to the nearest monster within 70 px, up to 10 times; flying back it drags every monster it hit to the last one. +10% damage."] },
+    wrath = { name = Text["Wrath"], description = Text["Revenge grows 10% for every second since its last strike, up to 3 times. +10% damage."] },
+    retaliate = { name = Text["Retaliate"], description = Text["No shockwave: revenge's level plus one homing bolts fly at the monsters that hit the tower last, each for 120%. +10% damage."] },
+    venom = { name = Text["Venom"], description = Text["Thorns deal 40%, but poison: 3 damage per second for 3 s. When a poisoned monster dies, the poison jumps once to the nearest monster within 40 px. +10% damage."] },
+    bramble = { name = Text["Bramble"], description = Text["Thorns deal 60%, but reach a ring 10 px beyond the tower; a monster entering it is rooted for 0.3 s, once. +10% damage."] },
     bulwark = { name = Text["Bulwark"], description = Text["A smaller barrier (10 a level) that refills after 1.5 s at 40 per second. When full, it blocks the hit that breaks it whole."] },
-    retribution = { name = Text["Retribution"], description = Text["The barrier sends 25% of the damage it absorbs back to the attackers and explodes for its strength when it breaks, but refills only 4.5 s after a break."] },
+    retribution = { name = Text["Retribution"], description = Text["The barrier sends 25% of the damage it absorbs back to the attackers and explodes for its strength when it breaks, but refills only 4.5 s after a break. +10% damage."] },
     eternal = { name = Text["Eternal"], description = Text["Undying is ready again 180 s after rising, 30 s sooner per level, but rises with half the health."] },
 }
 SurvivorArena.PATH_TEXT = PATH_TEXT
@@ -256,7 +283,11 @@ local function drawEnemies(run)
         end
         place(texture, enemy.x, enemy.y, enemy.radius * 2 + 4)
         if enemy.flash > 0 then texture:SetVertexColor(1, 0.4, 0.4)
+        elseif (enemy.stun or 0) > 0 then texture:SetVertexColor(1, 0.95, 0.55)
+        elseif (enemy.iced or 0) > 0 then texture:SetVertexColor(0.7, 0.92, 1)
         elseif (enemy.root or 0) > 0 then texture:SetVertexColor(0.75, 0.6, 0.35)
+        elseif (enemy.bleed or 0) > 0 then texture:SetVertexColor(1, 0.45, 0.45)
+        elseif (enemy.scorch or 0) > 0 then texture:SetVertexColor(1, 0.7, 0.45)
         elseif (enemy.burn or 0) > 0 then texture:SetVertexColor(1, 0.6, 0.3)
         elseif (enemy.poison or 0) > 0 then texture:SetVertexColor(0.55, 1, 0.45)
         elseif enemy.slow > 0 or (enemy.chill or 0) > 0 then texture:SetVertexColor(0.55, 0.8, 1)
@@ -347,10 +378,21 @@ local function drawProjectiles(run)
         else
             local spec = addon.Survivor.RANGED[projectile.weapon] or {}
             local size, style = spec.size or 12, ICON_PROJECTILES[projectile.weapon]
-            for ghost = 0, style and 0 or 1 do   -- sparks leave one fainter ghost behind
+            local look = LOOK_COLORS[projectile.look or ""]
+            if look then style = nil; size = math.max(size, projectile.radius * 2.4) end
+            for ghost = 0, ((projectile.delay or 0) > 0 and -1) or (style and 0) or 1 do   -- sparks leave one fainter ghost behind
                 drawn = drawn + 1
                 local texture = pooled(widgets.boltPool, widgets.actors, drawn, false)
-                styleProjectile(texture, projectile.weapon)
+                if look then   -- a path's own projectile: a spark in the path's colour
+                    if texture.weapon ~= "look" then
+                        texture.weapon = "look"
+                        texture:SetTexture(addon.Animate.SPARKLE_TEXTURE); texture:SetTexCoord(0, 1, 0, 1)
+                        pcall(texture.SetBlendMode, texture, "ADD"); pcall(texture.SetRotation, texture, 0)
+                    end
+                    texture:SetVertexColor(look[1], look[2], look[3])
+                else
+                    styleProjectile(texture, projectile.weapon)
+                end
                 local back = ghost * 0.035
                 place(texture, projectile.x - projectile.vx * back, projectile.y - projectile.vy * back, ghost == 0 and size or size * 0.65)
                 if style == "spin" then
@@ -569,6 +611,78 @@ local function drawShadow(run)
     end
 end
 
+-- a pooled glow or sparkle for the split paths' own shapes
+---@param index integer
+---@param sparkle boolean
+---@param color number[]
+---@param x number
+---@param y number
+---@param size number
+---@param alpha number
+local function pathMark(index, sparkle, color, x, y, size, alpha)
+    local texture = widgets.pathPool[index]
+    if not texture then
+        texture = widgets.actors:CreateTexture(nil, "BORDER", nil, 3)
+        pcall(texture.SetBlendMode, texture, "ADD")
+        widgets.pathPool[index] = texture
+    end
+    if texture.sparkle ~= sparkle then
+        texture.sparkle = sparkle
+        texture:SetTexture(sparkle and addon.Animate.SPARKLE_TEXTURE or addon.GamesTab.GLOW_TEXTURE)
+    end
+    texture:SetVertexColor(color[1], color[2], color[3])
+    place(texture, x, y, size)
+    texture:SetAlpha(alpha)
+    texture:Show()
+    return texture
+end
+
+-- fields of the split paths (zero, ice blocks, whirlwinds), the endless 8, the beams and the friendly units
+---@param run SurvivorRun
+local function drawPaths(run)
+    local Survivor, used, clock = addon.Survivor, 0, run.time or 0
+    for _, field in ipairs(run.fields or {}) do
+        local reach = Survivor.Motion.Reach(field)
+        if field.key == "zero" then
+            used = used + 1; pathMark(used, false, ICE_COLOR, 0, 0, reach * 2.2, 0.35)
+        elseif field.key == "glacier" then
+            used = used + 1; pathMark(used, false, ICE_COLOR, field.x, field.y, reach * 2.4, 0.8)
+        elseif field.key == "wind" then
+            used = used + 1
+            local whirl = pathMark(used, true, WIND_COLOR, field.x, field.y, reach * 2, 0.7)
+            pcall(whirl.SetRotation, whirl, clock * 9)
+        end
+    end
+    if run.paths and run.paths.cleave == "infinite" and run.blade then   -- the blade running along the 8, a fading trail
+        for trail = 0, 4 do
+            local t = run.blade.phase - trail * 0.08
+            local d = 1 + math.sin(t) ^ 2
+            used = used + 1
+            pathMark(used, true, { 0.85, 0.85, 0.95 }, run.blade.lobe * math.cos(t) / d, run.blade.lobe * math.sin(t) * math.cos(t) / d,
+                run.blade.width * (1.6 - trail * 0.2), 1 - trail * 0.2)
+        end
+    end
+    for _, beam in ipairs(run.beams or {}) do   -- a row of violet glows from the tower to the farthest monster
+        for step = 1, 6 do
+            used = used + 1
+            pathMark(used, false, ARCANE_COLOR, beam.x * step / 6, beam.y * step / 6, Survivor.BEAM_WIDTH * 2.2,
+                0.55 + 0.3 * math.sin(clock * 30 + step))
+        end
+    end
+    for _, unit in ipairs(run.units or {}) do
+        used = used + 1
+        if unit.kind == "volcano" then
+            pathMark(used, false, EMBER_COLOR, unit.x, unit.y, 22 * (0.9 + 0.1 * math.sin(clock * 8)), 0.9)
+        elseif unit.kind == "ringbolt" then
+            pathMark(used, true, Survivor.ITEM_BY_KEY.bolt.color, unit.x, unit.y, 12, 1)
+        else
+            local block = pathMark(used, true, Survivor.ITEM_BY_KEY.cleave.color, unit.x, unit.y, 18, 1)
+            pcall(block.SetRotation, block, unit.angle)
+        end
+    end
+    hideFrom(widgets.pathPool, used + 1)
+end
+
 -- an expanding ring where a fireball exploded or a strike landed
 ---@param x number
 ---@param y number
@@ -776,6 +890,24 @@ local function handleEvent(event)
     elseif event.kind == "fieldend" and event.field == "void" then   -- the black hole collapses
         blastRing(event.x, event.y, event.radius * 0.5, SHADOW_COLOR)
         puff(event.x, event.y, SHADOW_COLOR)
+    elseif event.kind == "tesla" or event.kind == "bite" or event.kind == "drag" then   -- segments: { x1, y1, x2, y2 } each
+        local color = event.kind == "tesla" and STORM_COLOR or event.kind == "bite" and ICE_COLOR or WIND_COLOR
+        for _, segment in ipairs(event.points or {}) do zap({ { segment[1], segment[2] }, { segment[3], segment[4] } }, color) end
+    elseif event.kind == "surge" then   -- every monster struck at once: a spark on each
+        for _, point in ipairs(event.points or {}) do puff(point[1], point[2], STORM_COLOR) end
+        Animate.Ring("survivorSurge", widgets.effects, widgets.towerAnchor, 20, 160, STORM_COLOR, 0.35)
+    elseif event.kind == "glacier" then
+        blastRing(event.x, event.y, event.radius, ICE_COLOR)
+    elseif event.kind == "wind" or event.kind == "banish" then
+        puff(event.x, event.y, event.kind == "wind" and WIND_COLOR or HOLY_COLOR)
+    elseif event.kind == "volcano" then
+        blastRing(event.x, event.y, 18, EMBER_COLOR); puff(event.x, event.y, EMBER_COLOR)
+    elseif event.kind == "knockout" then
+        cleaveSwing(event.radius)
+    elseif event.kind == "arcaneblast" then
+        Animate.Ring("survivorArcaneBlast", widgets.effects, widgets.towerAnchor, 20, event.radius * 2.6, ARCANE_COLOR, 0.4)
+    elseif event.kind == "retaliate" then
+        Animate.Ring("survivorRetaliate", widgets.effects, widgets.towerAnchor, TOWER_SIZE * 1.6, TOWER_SIZE * 2.6, BLOOD_COLOR, 0.3)
     elseif event.kind == "zap" then
         local source = Survivor.ITEM_BY_KEY[event.weapon or ""] or Survivor.ELEMENT_BY_KEY[event.element or ""]
         zap(event.points, source and source.color or { 0.6, 0.8, 1 })
@@ -1330,7 +1462,7 @@ function SurvivorArena.Update(elapsedSeconds)
         widgets.skipHold = math.max(0, hold - elapsedSeconds * addon.Animate.speed)
         if hold <= 0 then addon.Survivor.Advance(run, elapsedSeconds * addon.Animate.speed) end
         for _, event in ipairs(addon.Survivor.TakeEvents(run)) do handleEvent(event) end
-        drawZones(run); drawShadow(run); drawEnemies(run); drawProjectiles(run); drawHud(run)
+        drawZones(run); drawShadow(run); drawPaths(run); drawEnemies(run); drawProjectiles(run); drawHud(run)
         if run.finished then
             finish(run)
         elseif run.choices and not hadChoices then
@@ -1659,6 +1791,7 @@ function SurvivorArena.Build(panel)
     widgets.enemyPool, widgets.boltPool, widgets.zonePool, widgets.flamePool = {}, {}, {}, {}
     widgets.vinePool = {}
     widgets.holePool, widgets.impPool = {}, {}
+    widgets.pathPool = {}
     widgets.puffs, widgets.puffIndex = {}, 0
     widgets.blasts, widgets.blastIndex = {}, 0
     for index = 1, BLAST_COUNT do

@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.22.0 (2026-12-24, protocol 2.5, schema 4, LibGuildSync MINOR 12)
+- Survivor: every attack now has two paths. Fire bolt: Volcano / Ring. Cleave: Infinite / Knockout. Frost nova:
+  Zero / Iced. Arcane missiles: Blast / Beam. Multi-shot: Rapid / Needle. Chain lightning: Tesla / Surge. Ice lance:
+  Glacier / Bite. Smite: Banish / Scorch. Throwing knives: Big / Wind. Throwing axe: Dog / Bouncy. Starfall: Prickly /
+  Highlight. Revenge gets Wrath / Retaliate.
+- Survivor: shared building blocks behind the paths: statuses on monsters (burn, poison, star, mark, bleed, scorch,
+  iced), damage shapes with a steady pulse, chains from monster to monster, target picks in a fixed order and friendly
+  units in the arena. New monster motion kinds: a drag to a point, walls, whirlwinds and a slowing disc; stuns, slips
+  and whirlwind catches take the same monster again only after a guard of a few seconds.
+- Survivor: every split path deals 10% more damage (colossus: 11% per 100 health, highlight: 8.8% per level).
+- Survivor: stronger displacement, about 30% more: cleave and its paths, earth quakes, phoenix, the void's pull, iced
+  slips, the dog, whirlwinds and the bouncy axe's drag.
+- Survivor: Fire bolt - Ring starts with all its bolts circling, and spent bolts come back twice as fast.
+- Survivor: monsters that spawn after 12:00 are steadier: forces move them less, holds last shorter and walls are
+  smaller for them, so builds that hold the pack off for good still end.
+
 ## 1.21.0 (2026-12-21, protocol 2.5, schema 4, LibGuildSync MINOR 12)
 - Survivor: shared monster physics. Every push, pull, root and slow goes through one motion module with named force
   presets: knockbacks now slide (slow monsters are pushed less), fields pull or push for a while and end on undying

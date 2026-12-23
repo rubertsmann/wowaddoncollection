@@ -91,8 +91,8 @@ return {
         local giant = standoff(Survivor, { bolt = 1, vitality = 4 }, {})
         giant.paths.vitality = "colossus"; giant.maxHp = Survivor.MaxHealth(giant)
         harness.equal(Survivor.MaxHealth(giant), 150, "half of vitality's 100")
-        near(harness, Survivor.WeaponStats(giant, "bolt").damage / Survivor.WeaponStats(plain, "bolt").damage, 1 + 0.1 * 1.5, 1e-9,
-            "+10% per 100 health at 150 health")
+        near(harness, Survivor.WeaponStats(giant, "bolt").damage / Survivor.WeaponStats(plain, "bolt").damage, 1 + 0.11 * 1.5, 1e-9,
+            "+11% per 100 health at 150 health")
         near(harness, Survivor.DefenseStats(giant).thorns, 0, 1e-9, "no thorns owned")
         local green = standoff(Survivor, { regen = 5, overgrowth = 2, vitality = 4 }, {})
         harness.equal(Survivor.DefenseStats(green).overgrowth, 0.2 * 200)
@@ -111,14 +111,14 @@ return {
         harness.equal(run.finished, nil); near(harness, run.hp, 35, 1e-6, "35% health")
         harness.equal(run.overgrowth, 20, "the green shield is full")
         harness.equal(run.invulnerable, 2.5)
-        -- phoenix: a burst of 40% maximum health per undying level, monsters pushed 40 px out, no safe seconds
+        -- phoenix: a burst of 44% maximum health per undying level (40% and the path bonus), monsters pushed out, no safe seconds
         local burning = standoff(Survivor, { undying = 2 }, { { x = TOUCHING, damage = 1e5 }, { x = -60, hp = 50 } })
         burning.paths.undying = "phoenix"
         Survivor.Advance(burning, Survivor.STEP)
         local seen = kinds(Survivor, burning)
         harness.equal(seen.revive, 1)
         harness.equal(burning.invulnerable or 0, 0, "phoenix rises without safe seconds")
-        near(harness, 1e6 - burning.enemies[1].hp, 0.8 * Survivor.BASE_HP, 1e-6, "burst of 80% of 100 health")
+        near(harness, 1e6 - burning.enemies[1].hp, 0.88 * Survivor.BASE_HP, 1e-6, "burst of 88% of 100 health")
         local pushed = burning.enemies[1]
         for _ = 1, 60 do Survivor.Motion.Slide(pushed, Survivor.STEP) end   -- the knockback slides out
         near(harness, pushed.x, TOUCHING + Survivor.PHOENIX_PUSH * Survivor.Motion.Response(pushed), 0.1, "pushed back")
@@ -368,7 +368,7 @@ return {
         enemy.x = 200
         local before = enemy.hp
         advance(Survivor, run, 1)
-        near(harness, before - enemy.hp, 3 + 0.5 * 2, 0.3, "poison 3/s and burn 1/s (half of thorns 2/s) tick together")
+        near(harness, before - enemy.hp, 3.3 + 0.5 * 2.2, 0.3, "poison 3.3/s and burn 1.1/s (half of thorns 2.2/s) tick together")
         -- the frost element alone: 70% speed; with the nova slow only the nova's 45%
         local function moved(chill, slow)
             local walker = standoff(Survivor, {}, { { x = 120, speed = 10 } })

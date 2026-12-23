@@ -31,7 +31,8 @@ local PASSIVE_FIRST = { "thorns", "barrier", "deflect", "armor", "regen", "reven
 for _, key in ipairs(ATTACKS) do PASSIVE_FIRST[#PASSIVE_FIRST + 1] = key end
 
 -- the strongest crowd control first: what pulls, pushes, slows or hurts on touch (a path menu offers the path keys)
-local CROWD_CONTROL = { "shadow", "void", "cleave", "nova" }
+local CROWD_CONTROL = { "shadow", "void", "cleave", "knockout", "nova", "iced", "icelance", "glacier", "knives", "big",
+    "wind", "axe", "bouncy" }
 for _, key in ipairs(ATTACKS) do CROWD_CONTROL[#CROWD_CONTROL + 1] = key end
 for _, key in ipairs({ "frostaura", "thorns", "reach", "haste", "might", "barrier", "armor", "regen" }) do
     CROWD_CONTROL[#CROWD_CONTROL + 1] = key

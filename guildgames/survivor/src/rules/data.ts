@@ -58,20 +58,30 @@ for (const key of ATTACKS) HASTENED[HASTENED.length] = key;
 
 // names and descriptions: the hosts' text tables
 Survivor.ITEMS = [
-    { key: "bolt", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Fire_FireBolt02", color: [1, 0.6, 0.2] },
-    { key: "cleave", kind: "active", maximum: 5, icon: "Interface\\Icons\\Ability_Warrior_Cleave", color: [0.8, 0.8, 0.9] },
-    { key: "nova", kind: "active", maximum: 4, icon: "Interface\\Icons\\Spell_Frost_FrostNova", color: [0.4, 0.7, 1] },
-    { key: "arcane", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_StarFall", color: [0.85, 0.45, 1] },
+    { key: "bolt", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Fire_FireBolt02", color: [1, 0.6, 0.2],
+        paths: ["volcano", "ring"] },
+    { key: "cleave", kind: "active", maximum: 5, icon: "Interface\\Icons\\Ability_Warrior_Cleave", color: [0.8, 0.8, 0.9],
+        paths: ["infinite", "knockout"] },
+    { key: "nova", kind: "active", maximum: 4, icon: "Interface\\Icons\\Spell_Frost_FrostNova", color: [0.4, 0.7, 1],
+        paths: ["zero", "iced"] },
+    { key: "arcane", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_StarFall", color: [0.85, 0.45, 1],
+        paths: ["blast", "beam"] },
     { key: "shadow", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Shadow_ShadowBolt", color: [0.6, 0.25, 0.85],
         paths: ["imps", "void"] },
-    { key: "arrows", kind: "active", maximum: 5, icon: "Interface\\Icons\\Ability_UpgradeMoonGlaive", color: [0.85, 0.8, 0.55] },
-    { key: "lightning", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_ChainLightning", color: [0.55, 0.8, 1] },
+    { key: "arrows", kind: "active", maximum: 5, icon: "Interface\\Icons\\Ability_UpgradeMoonGlaive", color: [0.85, 0.8, 0.55],
+        paths: ["rapid", "needle"] },
+    { key: "lightning", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_ChainLightning", color: [0.55, 0.8, 1],
+        paths: ["tesla", "surge"] },
     { key: "fireball", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Fire_FlameBolt", color: [1, 0.4, 0.1],
         paths: ["napalm", "flamesnake"] },
-    { key: "icelance", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Frost_FrostBolt02", color: [0.6, 0.9, 1] },
-    { key: "smite", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Holy_HolySmite", color: [1, 0.95, 0.6] },
-    { key: "knives", kind: "active", maximum: 5, icon: "Interface\\Icons\\INV_ThrowingKnife_02", color: [0.8, 0.85, 0.8] },
-    { key: "axe", kind: "active", maximum: 5, icon: "Interface\\Icons\\INV_ThrowingAxe_01", color: [0.75, 0.55, 0.35] },
+    { key: "icelance", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Frost_FrostBolt02", color: [0.6, 0.9, 1],
+        paths: ["glacier", "bite"] },
+    { key: "smite", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Holy_HolySmite", color: [1, 0.95, 0.6],
+        paths: ["banish", "scorch"] },
+    { key: "knives", kind: "active", maximum: 5, icon: "Interface\\Icons\\INV_ThrowingKnife_02", color: [0.8, 0.85, 0.8],
+        paths: ["big", "wind"] },
+    { key: "axe", kind: "active", maximum: 5, icon: "Interface\\Icons\\INV_ThrowingAxe_01", color: [0.75, 0.55, 0.35],
+        paths: ["dog", "bouncy"] },
     { key: "starfall", kind: "active", maximum: 5, icon: "Interface\\Icons\\Spell_Arcane_StarFire", color: [0.7, 0.6, 1],
         paths: ["prickly", "highlight"] },
     { key: "might", kind: "upgrade", maximum: 5, icon: "Interface\\Icons\\Spell_Nature_Strength", color: [1, 0.3, 0.3],
@@ -98,7 +108,8 @@ Survivor.ITEMS = [
     { key: "barrier", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Spell_Holy_PowerWordShield", color: [0.4, 0.7, 1],
         paths: ["bulwark", "retribution"] },
     { key: "leech", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Spell_Shadow_LifeDrain02", color: [0.8, 0.2, 0.3] },
-    { key: "revenge", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Ability_Warrior_Revenge", color: [1, 0.45, 0.3] },
+    { key: "revenge", kind: "passive", maximum: 5, icon: "Interface\\Icons\\Ability_Warrior_Revenge", color: [1, 0.45, 0.3],
+        paths: ["wrath", "retaliate"] },
     { key: "laststand", kind: "passive", maximum: 3, icon: "Interface\\Icons\\Spell_Holy_AshesToAshes", color: [1, 0.7, 0.35] },
     { key: "frostaura", kind: "passive", maximum: 4, icon: "Interface\\Icons\\Spell_Frost_FrostArmor02", color: [0.6, 0.85, 1] },
     { key: "undying", kind: "passive", maximum: 3, icon: "Interface\\Icons\\Spell_Holy_Resurrection", color: [1, 0.85, 0.3],
@@ -179,6 +190,8 @@ const ranged: { [key: string]: RangedWeapon } = {
 };
 Survivor.RANGED = ranged;
 
+// every split path deals this much more than its shares say: it multiplies the ability's hit (or the passive's damage)
+Survivor.PATH_DAMAGE = 1.1
 Survivor.BARRIER_PAUSE = 3      // seconds without damage, then refill per second
 Survivor.BARRIER_REFILL = 20
 Survivor.VENOM_SECONDS = 3
@@ -211,11 +224,11 @@ Survivor.VITALITY_GROWTH = 1
 Survivor.HEARTWOOD_HP = 0                 // per vitality level, instead of VITALITY_HP
 Survivor.HEARTWOOD_GROWTH = 1.5            // per vitality level and tower level reached, instead of VITALITY_GROWTH
 Survivor.COLOSSUS_HEALTH = 0.5            // share of vitality's health kept
-Survivor.COLOSSUS_DAMAGE = 0.1            // damage share per 100 maximum health
+Survivor.COLOSSUS_DAMAGE = 0.11            // damage share per 100 maximum health
 Survivor.BRAMBLE_STEP = 10                // px of bramble ring per thorns level
 Survivor.BRAMBLE_ROOT = 0.3               // seconds of root per thorns level
 Survivor.PHOENIX_RADIUS = 70
-Survivor.PHOENIX_PUSH = 40
+Survivor.PHOENIX_PUSH = 52
 // undying paths: phoenix rises without the safe seconds but bursts and pushes; eternal rises weaker but recharges
 Survivor.PHOENIX_SHARE = 0.4              // burst damage per undying level, in maximum health
 Survivor.ETERNAL_SECONDS = [180, 150, 120]   // undying ready again after this long, by undying level
@@ -257,13 +270,131 @@ Survivor.PRICKLY_PRICK = 0.4              // of the plain hit, per second to eve
 Survivor.PRICKLY_SECONDS = 3              // a stuck star lasts this long (refreshed, never added)
 Survivor.PRICKLY_REACH = 15               // px from the carrier's edge to the pricked monster's edge
 Survivor.HIGHLIGHT_HIT = 0.5              // share of the star's hit kept
-Survivor.HIGHLIGHT_MARK = 0.08            // more damage taken per starfall level, times might
+Survivor.HIGHLIGHT_MARK = 0.088            // more damage taken per starfall level, times might
 Survivor.HIGHLIGHT_SECONDS = 4            // a mark lasts this long (refreshed, never added)
 Survivor.GROUND_TICK = 0.5                // a monster takes burning ground damage at most this often
+// multi-shot paths: rapid trades half of each arrow's hit for twice the volleys; needle trades half the hit for a bleed
+// that stacks without a cap and ends all at once when the monster goes unhit
+Survivor.RAPID_COOLDOWN = 0.5
+Survivor.RAPID_HIT = 0.5
+Survivor.NEEDLE_HIT = 0.5
+Survivor.NEEDLE_BLEED = 0.1               // of the plain arrow hit, per second per stack
+Survivor.NEEDLE_SECONDS = 3               // after the last hit, then every stack ends
+// fire bolt paths: volcano trades a quarter of the bolt for a volcano every few bolt kills that spits fireballs in a
+// turning ring; ring trades the flight for bolts circling the tower: all there at once, then back one per short cooldown
+Survivor.VOLCANO_HIT = 0.75
+Survivor.VOLCANO_KILLS = 10               // fire bolt kills per volcano (volcano kills do not count)
+Survivor.VOLCANO_SECONDS = 4
+Survivor.VOLCANO_EVERY = 0.4              // seconds between two fireballs
+Survivor.VOLCANO_TURN = Math.PI / 6       // radians clockwise between two fireballs
+Survivor.VOLCANO_RANGE = 45               // px a fireball flies
+Survivor.VOLCANO_SPEED = 150
+Survivor.VOLCANO_SHARE = 0.5              // of the bolt hit
+Survivor.VOLCANO_MAXIMUM = 2              // standing at most: a further 10th kill only resets the count
+Survivor.RING_RADIUS = 90                 // px from the tower (reach widens it)
+Survivor.RING_COOLDOWN = 0.5             // x the bolt's cooldown: spent bolts come back twice as fast
+Survivor.RING_LAP = 1.2                   // seconds per lap
+Survivor.RING_SIZE = 6                    // px hitbox of a ring bolt
+// cleave paths: infinite trades the swing and the push for a band along a lying 8 that hurts like thorns; knockout
+// trades the rate for blocks that sweep a circle and knock monsters far on low friction
+Survivor.INFINITE_LOBE = 1.4              // x the cleave radius, to each side
+Survivor.INFINITE_WIDTH = 12              // px band (reach widens it)
+Survivor.INFINITE_SHARE = 1.6             // of the plain hit per cooldown, per second
+Survivor.INFINITE_PUSH_EVERY = 0.5        // a monster is pushed by the band at most this often
+Survivor.INFINITE_LAP = 2                 // seconds per lap of the drawn blade
+Survivor.KNOCKOUT_BLOCKS = 2              // per cast, volley adds one each
+Survivor.KNOCKOUT_SHARE = 0.5             // of the hit, by each block
+Survivor.KNOCKOUT_COOLDOWN = 1.5
+Survivor.KNOCKOUT_LAP = 0.6               // seconds for the blocks' one circle
+Survivor.KNOCKOUT_PUSH = 52               // px of glide per knock
+Survivor.KNOCKOUT_GUARD = 2               // seconds a knocked monster cannot be knocked again: it walks back and hits
+// frost nova paths: zero trades the pulse for a cold disc whose slow grows towards the tower; iced trades the slow
+// for an ice coat that lets projectile hits shove monsters
+Survivor.ZERO_EDGE = 0.85                 // share of speed kept at the edge (SLOW_FLOOR at the tower)
+Survivor.ZERO_SHARE = 0.5                 // of the plain damage per second
+Survivor.ZERO_TICK = 0.5
+Survivor.ICED_SECONDS = 2
+Survivor.ICED_FRICTION = 9                // slides of iced monsters slow down at most this fast
+Survivor.ICED_GUARD = 2                   // seconds before a hit shoves the same iced monster again
+// chain lightning paths: tesla trades range for a field around the tower whose zaps jump on; surge trades rate and
+// volley for one hit on every monster in the arena
+Survivor.TESLA_FIELD = 40                 // px around the tower (reach widens it)
+Survivor.TESLA_TICK = 0.5                 // seconds between pulses (haste shortens it)
+Survivor.TESLA_SHARE = 0.4                // of the hit per second, per zap
+Survivor.TESLA_JUMP = 30
+Survivor.TESLA_DEPTH = 2                  // jumps and sub-jumps
+Survivor.SURGE_COOLDOWN = 3
+Survivor.SURGE_SHARE = 0.5
+// throwing axe paths: dog trades the axe's hits for a dog behind a harmless bone that knocks what it touches; bouncy
+// trades the line for hops from monster to monster, then drags them together
+Survivor.DOG_DELAY = 0.2                  // seconds behind the bone
+Survivor.DOG_SIZE = 6                     // px half width
+Survivor.BOUNCY_SHARE = 0.5
+Survivor.BOUNCY_HOPS = 10
+Survivor.BOUNCY_RANGE = 70                // px (reach widens it)
+Survivor.BOUNCY_SPEED = 400
+// revenge paths: wrath trades steady strikes for strikes that grow while they wait; retaliate trades the ring for
+// homing bolts at the monsters that hit the tower
+Survivor.WRATH_GROWTH = 0.1               // per second since the last strike
+Survivor.WRATH_MAXIMUM = 3
+Survivor.RETALIATE_SHARE = 1.2            // of the revenge damage, per bolt
+Survivor.RETALIATE_SPEED = 220
+Survivor.RETALIATE_LIFE = 1.5
+Survivor.RETALIATE_HOMING = 8
+Survivor.RETALIATE_KEEP = 8               // attackers remembered
+// smite paths: banish trades rate and area for one strike that kills the toughest monster; scorch trades the blast for
+// a weak strike that leaves its target scorching until it dies
+Survivor.BANISH_COOLDOWN = 3
+Survivor.SCORCH_HIT = 0.4
+Survivor.SCORCH_SHARE = 0.25              // of the plain hit, per second
+// ice lance paths: glacier trades the slow and a third of the hit for a short ice wall in front of the first monster
+// hit; bite trades the pass-throughs for a slow that spreads to touching monsters
+Survivor.GLACIER_HIT = 0.7
+Survivor.GLACIER_RADIUS = 14              // px (reach widens it)
+Survivor.GLACIER_OFFSET = 18              // px towards the tower from the monster hit
+Survivor.GLACIER_SHARE = 0.5              // of the plain lance hit, once to every monster inside when it forms
+Survivor.BITE_HIT = 0.7
+Survivor.BITE_TOUCH = 4                   // px edge to edge
+Survivor.BITE_FIRST = 6                   // monsters per chain at level 1 ...
+Survivor.BITE_STEP = 2                    // ... and this many more per level
+Survivor.BITE_SHARE = 0.2                 // of the plain lance hit
+// throwing knives paths: big trades the spiral for one heavy knife that passes through and stuns; wind trades a third of
+// the hit for whirlwinds that swirl monsters and throw them
+Survivor.BIG_SHARE = 1.2                  // x the knives the level throws, x the hit
+Survivor.BIG_STUN = 0.25                  // seconds
+Survivor.BIG_GUARD = 8                    // seconds before the same monster is stunned again
+Survivor.BIG_COOLDOWN = 2.5
+Survivor.BIG_SIZE = 3
+Survivor.BIG_PIERCE = 3
+Survivor.WIND_HIT = 0.7
+Survivor.WIND_MAXIMUM = 3                 // open at most: a hit beyond only does damage
+Survivor.WIND_GUARD = 2                   // seconds before a whirlwind catches the same monster again
+// arcane missiles paths: blast trades range and homing for a pulse at the tower; beam trades the missiles for lines to
+// the farthest monsters that never stop hurting
+Survivor.BLAST_SHARE = 0.5                // of hit x missiles, to each monster in the pulse
+Survivor.BLAST_RADIUS = 50
+Survivor.BLAST_STEP = 6                   // px more per level
+Survivor.BEAM_SHARE = 0.7                 // of the plain damage per second
+Survivor.BEAM_TICK = 0.2                  // seconds between ticks (haste shortens it)
+Survivor.BEAM_WIDTH = 8                   // px (reach widens it)
+Survivor.BEAM_RETARGET = 0.5
+
+// Statuses on a monster (rules/status.ts), each kept in the monster's own fields; STATUS_ORDER is the order every loop
+// takes them in (never `pairs`, so Lua and JavaScript agree).
+Survivor.STATUSES = {
+    burn: { time: "burn", power: "burnDps", rule: "strongest" },       // fire element
+    poison: { time: "poison", power: "poisonDps", rule: "replace" },   // thorns - venom (jumps once on death)
+    star: { time: "star", power: "starDps", rule: "strongest", undying: true },   // starfall - prickly
+    mark: { time: "mark", power: "markBonus", rule: "replace" },       // starfall - highlight
+    bleed: { time: "bleed", power: "bleedDps", stacks: "bleedStacks", rule: "stack", undying: true },   // multi-shot - needle
+    scorch: { time: "scorch", power: "scorchDps", rule: "strongest" },   // smite - scorch (until death)
+    iced: { time: "iced", rule: "refresh", undying: true },            // frost nova - iced
+};
+Survivor.STATUS_ORDER = ["burn", "poison", "star", "mark", "bleed", "scorch", "iced"];
 
 Survivor.NOVA_SLOW_SECONDS = 2
 Survivor.NOVA_SLOW_FACTOR = 0.45
-Survivor.CLEAVE_KNOCKBACK = 10
+Survivor.CLEAVE_KNOCKBACK = 13
 
 // Prompts: from tower level PROMPT_FIRST, every PROMPT_EVERY levels, the run pauses for a menu after the level-up cards;
 // the menus take turns in PROMPT_ORDER (element 5, path 9, element 13, path 17, ...).
@@ -314,7 +445,7 @@ Survivor.ARC_JUMP = 50
 Survivor.THORNS_ARC_JUMP = 60
 Survivor.ARC_REVENGE = 2
 Survivor.QUAKE_RADIUS = 25
-Survivor.QUAKE_PUSH = 6
+Survivor.QUAKE_PUSH = 8
 Survivor.CHILL_FACTOR = 0.7   // frost element: share of speed kept
 Survivor.SLOW_FLOOR = 0.4     // slows stack (nova or chill times the frost aura) but never below this share of speed
 
@@ -324,6 +455,10 @@ Survivor.SLOW_FLOOR = 0.4     // slows stack (nova or chill times the frost aura
 Survivor.FORCE_RESPONSE_BASE = 24
 Survivor.FORCE_RESPONSE_MIN = 0.5
 Survivor.FORCE_RESPONSE_MAX = 1
+// late monsters shrug crowd control off: from STEADY_FROM on, a new monster takes 1 / (1 + minutes past / STEADY_SPAN
+// minutes) of every shove, pull and hold, so no stack of forces holds the pack for good
+Survivor.STEADY_FROM = 720
+Survivor.STEADY_SPAN = 240
 Survivor.FRICTION = 15
 Survivor.SLIDE_REST = 1          // px/s: a slower slide stops
 Survivor.MAX_FORCE_SPEED = 600   // px/s
@@ -338,10 +473,20 @@ Survivor.FORCES = {
     nova: { kind: "slow", seconds: Survivor.NOVA_SLOW_SECONDS, factor: Survivor.NOVA_SLOW_FACTOR, timer: "slow" },
     icelance: { kind: "slow", seconds: 1, factor: Survivor.NOVA_SLOW_FACTOR, timer: "slow" },   // x the lance's slow
     chill: { kind: "slow", seconds: 1, factor: Survivor.CHILL_FACTOR, timer: "chill" },        // x the frost seconds
-    void: { kind: "pull", speed: 60, radius: 90, seconds: 2 },          // shadow bolt's black hole
-    shockwave: { kind: "ring", pixels: 20, radius: 1, seconds: 0.3 },   // x the cleave radius
+    void: { kind: "pull", speed: 80, radius: 90, seconds: 2 },          // shadow bolt's black hole
+    shockwave: { kind: "ring", pixels: 26, radius: 1, seconds: 0.3 },   // x the cleave radius
+    knockout: { kind: "impulse", pixels: Survivor.KNOCKOUT_PUSH, friction: 3, guard: Survivor.KNOCKOUT_GUARD },   // cleave - knockout: a long glide
+    slip: { kind: "impulse", pixels: 20, friction: Survivor.ICED_FRICTION, guard: Survivor.ICED_GUARD },   // a projectile hit on an iced monster, along it
+    dog: { kind: "impulse", pixels: 52 },                              // throwing axe - dog
+    infinite: { kind: "impulse", pixels: 13 },                         // cleave - infinite's band
+    drag: { kind: "toward", friction: 5.2 },                             // throwing axe - bouncy: to the last monster hit
+    stun: { kind: "hold", seconds: Survivor.BIG_STUN, timer: "stun", guard: Survivor.BIG_GUARD },   // throwing knives - big
+    glacier: { kind: "wall", radius: Survivor.GLACIER_RADIUS, seconds: 1.5, cap: 4 },   // ice lance - glacier
+    wind: { kind: "vortex", radius: 50, seconds: 0.5, speed: 52, spin: 2.5, throw: 65, friction: 5, guard: Survivor.WIND_GUARD },   // knives - wind
+    zero: { kind: "gradient", radius: 1, seconds: Infinity, edge: Survivor.ZERO_EDGE },   // frost nova - zero (x radius)
 };
-Survivor.FORCE_KEYS = ["cleave", "quake", "phoenix", "bramble", "nova", "icelance", "chill", "void", "shockwave"];
+Survivor.FORCE_KEYS = ["cleave", "quake", "phoenix", "bramble", "nova", "icelance", "chill", "void", "shockwave",
+    "knockout", "slip", "dog", "infinite", "drag", "stun", "glacier", "wind", "zero"];
 Survivor.ARCANE_HOMING = 3
 Survivor.ARCANE_REACH = 1.1
 

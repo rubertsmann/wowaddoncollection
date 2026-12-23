@@ -155,7 +155,8 @@ return {
         end
         local function apart(a, b) return a.right <= b.left or b.right <= a.left or a.bottom <= b.top or b.bottom <= a.top end
         local function circle(node) return { left = node.x - node.r, top = node.y - node.r, right = node.x + node.r, bottom = node.y + node.r } end
-        harness.truthy(layout.width <= 520 and layout.height <= 560, "the overlay fits a small screen: " .. layout.width .. "x" .. layout.height)
+        -- the UI is at least 768 px tall: with every attack's path row the overlay stays under 700
+        harness.truthy(layout.width <= 520 and layout.height <= 700, "the overlay fits a small screen: " .. layout.width .. "x" .. layout.height)
         harness.truthy(apart(layout.title, layout.close), "title and close")
         local fixed = { layout.title, layout.close }
         for _, head in ipairs(layout.heads) do fixed[#fixed + 1] = head end

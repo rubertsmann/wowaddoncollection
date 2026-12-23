@@ -111,6 +111,7 @@ return {
         local plain = {}
         for key, level in pairs(FULL) do plain[key] = level end
         plain.nova, plain.cleave, plain.fireball, plain.axe = nil, nil, 5, 5
+        Survivor.FORCES.dog.pixels = 0   -- the axe takes the dog path, whose shove is a knockback too
         local seconds = survive(Survivor, plain, 1)
         harness.truthy(seconds < 8 * 60, "no slow, no knockback: " .. seconds .. " s")
     end,

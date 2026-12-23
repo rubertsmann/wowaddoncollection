@@ -1,8 +1,8 @@
 # 193 Survivor shared effect building blocks: spec
 
-- Status: planned
+- Status: verifying
 - Created: 2026-12-21
-- Target version: <x.y.z> (before the 189 paths that are still plans)
+- Target version: 1.22.0 (with the 189 paths)
 - Owner: claude, plan reviewed by the user
 - Links: [log](log.md) | [verify](verify.md) | [doc](doc.md) | serves [189](../189-survivor-paths-for-ten-abilities/spec.md) | builds on [192](../192-survivor-shared-physics-for-monsters/spec.md)
 
@@ -117,30 +117,30 @@ Only then are the new pieces added (new statuses, shapes, movers, motion kinds),
 The 189 tasks then use them.
 
 ## Tasks
-- [ ] T1 (M): Hit context: `applyHit(run, enemy, damage, hit)` with `Hit = { source, rate, as, direction, followup }`;
+- [x] T1 (M): Hit context: `applyHit(run, enemy, damage, hit)` with `Hit = { source, rate, as, direction, followup }`;
   every caller switched; follow-up hits flagged (arcs, quakes, poison ticks, burn ticks). Verify: `luajit tests/run.lua`
   green with goldens unchanged, `npm test` in tolerance, a test that a follow-up hit never counts a kill toward a spawn.
-- [ ] T2 (M): `status.ts` with burn, poison (incl. the jump) and mark moved onto it; the `bleed`, `scorch` and `iced`
+- [x] T2 (M): `status.ts` with burn, poison (incl. the jump) and mark moved onto it; the `bleed`, `scorch` and `iced`
   rows added unused. Verify: goldens unchanged, `tests/test_survivor_status.lua` (each stacking rule: strongest, refresh, stack + refresh all, until-death; ends
   on death and undying; the jump happens once).
-- [ ] T3 (M): `areas.ts` with napalm, trail and the Prickly star moved onto it; `blast`/nova onto `Pulse`. Verify:
+- [x] T3 (M): `areas.ts` with napalm, trail and the Prickly star moved onto it; `blast`/nova onto `Pulse`. Verify:
   goldens unchanged, `tests/test_survivor_areas.lua` (each shape's inside test incl. `segment` and `band8`, the per-monster
   tick, cap drops the oldest, cleared on undying, element on the thorns line).
-- [ ] T4 (S): `chain.ts` with storm arc and poison jump moved onto it. Verify: goldens unchanged,
+- [x] T4 (S): `chain.ts` with storm arc and poison jump moved onto it. Verify: goldens unchanged,
   `tests/test_survivor_chain.lua` (each monster once, depth and branches, total cap, edge gap vs centre gap, nothing in
   range ends the chain).
-- [ ] T5 (M): `units.ts` with imps moved onto it; the `orbit`, `path` and `fixed` movers and the `hit`/`knock` contact
+- [x] T5 (M): `units.ts` with imps moved onto it; the `orbit`, `path` and `fixed` movers and the `hit`/`knock` contact
   rules added unused. Verify: goldens unchanged, `tests/test_survivor_units.lua` (caps, once per monster per lap,
   cleared at run end and on undying, a unit's kill is a follow-up).
-- [ ] T6 (S): `target.ts` with the existing aims moved onto it; `farthest`, `toughest`, `prefer-without`,
+- [x] T6 (S): `target.ts` with the existing aims moved onto it; `farthest`, `toughest`, `prefer-without`,
   `nearest-unhit` added. Verify: goldens unchanged, target tests (ties break by id, dead monsters skipped).
-- [ ] T7 (L): `motion.ts`: impulse direction, `toward` with stop, per-preset friction, low friction while `iced`, `wall`,
+- [x] T7 (L): `motion.ts`: impulse direction, `toward` with stop, per-preset friction, low friction while `iced`, `wall`,
   `vortex`, `gradient`, hold `stun`. Verify: `tests/test_survivor_motion.lua` per kind, every existing preset unchanged
   (goldens), SLOW_FLOOR holds with `gradient` + chill + nova.
 - [ ] T8 (M): Play tab cue table keyed by status / area / unit / chain kind; existing cues (burn tint, poison drop,
   napalm, imps, prick sparks, marks) drawn from it. Verify: browser check that every existing cue still shows,
   `npm test`.
-- [ ] T9 (S): Update the 189 spec: each planned path names the blocks it uses (e.g. Needle = `bleed` status, Tesla =
+- [x] T9 (S): Update the 189 spec: each planned path names the blocks it uses (e.g. Needle = `bleed` status, Tesla =
   `tower` circle area + `Chain.Walk` depth 2), and the new-path skill gets a "use the shared blocks" row. Docs: `docs/survivor-motion.md`
   and a short `docs/survivor-blocks.md`. **STOP: user review before the 189 builds start.**
 
@@ -167,8 +167,8 @@ The 189 tasks then use them.
 - [x] Packaging: n/a. `survivor/` and `features/` stay out of the zip.
 - [x] UI layout: n/a until 189 T11 (WoW cues).
 - [x] 3D models: n/a.
-- [ ] Tests: new `test_survivor_status/areas/chain/units.lua`, extended `test_survivor_motion.lua`, goldens unchanged.
-- [ ] Docs: `docs/survivor-blocks.md`, `docs/survivor-motion.md`, the new-path skill (T9).
+- [x] Tests: one `tests/test_survivor_blocks.lua` for status, areas, chain, target and units (instead of four files), extended `test_survivor_motion.lua` (guard, vortex guard, toward, steadiness); goldens moved only from the first path menu (tower level 9) on.
+- [x] Docs: `docs/survivor-blocks.md`, `docs/survivor-motion.md`, the new-path skill (T9).
 
 ## Decisions (user answers and design choices, newest last)
 - 2026-12-21 (user): Before the remaining 189 paths are built, find what they share (physics, how jumps apply,

@@ -68,13 +68,17 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   Between them, at levels 9, 17, 25, ..., the path menu: "Choose a path" shows a card for every owned ability that
   has paths and none taken yet (any level); a card shows that ability's two paths, Back returns to the abilities. A path
   is a sidegrade that changes how the ability plays, kept for the rest of the run; from then on the ability is named
-  "Ability - Path" (hover text, HUD icon). Paths today: vitality - heartwood (1.5 health per tower level instead of
-  the fixed health) or vitality - colossus (half the health, +10% damage per 100 maximum health); undying - phoenix
-  (rising bursts and pushes monsters back) or undying - eternal (rises again after a recharge, with half the health).
+  "Ability - Path" (hover text, HUD icon). Every attack has two paths, and so do vitality, thorns, barrier, revenge and
+  undying; the path's hover text gives its numbers, and the skills page lists them all per level. Examples: fire bolt -
+  volcano (bolt kills raise volcanoes that spit fireballs) or fire bolt - ring (the bolts circle the tower instead of
+  flying); cleave - infinite (a blade runs a lying 8 round the tower) or cleave - knockout (blocks sweep the circle and
+  knock monsters far back); vitality - heartwood or colossus; undying - phoenix or eternal.
   A path level with no such ability shows "No abilities with a path left" over a red X and goes on by itself.
   When nothing can level any more, the card is a plain heal (+25 health).
   While the tower is young the monsters are frail: through tower level 5 a spider has about half its health, so most
   level-1 attacks kill it with one hit; from level 6 they quickly catch up with the time.
+  From 12:00 every new monster is steadier: knockback, pulls, roots, stuns and walls move or hold it less and less, so
+  a build that holds the pack off still ends in the long run.
   From 4:00 the monsters grow much stronger every minute (x2.5); from 6:00 only x1.05 a minute, so long runs still tell
   players apart on the guild board, and every run still ends (the best builds last about 13 minutes). At most 120
   monsters are alive at once, and every one of them is drawn; more wait at the edge until a place frees up.

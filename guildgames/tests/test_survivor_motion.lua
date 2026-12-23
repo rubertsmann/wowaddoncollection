@@ -8,7 +8,8 @@ local function enemy(x, y, speed)
     return { id = nextID, x = x, y = y, speed = speed or 24, radius = 7, hp = 10, slow = 0, root = 0, chill = 0 }
 end
 
-local KINDS = { impulse = "monster", hold = "monster", slow = "monster", pull = "field", push = "field", ring = "field" }
+local KINDS = { impulse = "monster", hold = "monster", slow = "monster", toward = "monster", pull = "field",
+    push = "field", ring = "field", wall = "field", vortex = "field", gradient = "field" }
 
 -- a run with no monsters but `monsters`, for field tests
 local function fieldRun(monsters)
@@ -88,6 +89,84 @@ return {
         Survivor.Motion.Apply("phoenix", outward)
         for _ = 1, 60 do Survivor.Motion.Slide(outward, Survivor.STEP) end
         harness.truthy(outward.x <= Survivor.HALF_WIDTH, "stays inside the arena")
+    end,
+
+    ["survivor motion: a guarded preset takes a monster again only after its guard ran out"] = function(harness)
+        local Survivor = harness.addon().Survivor
+        local monster = enemy(50, 0)
+        local guard = Survivor.FORCES.stun.guard
+        harness.truthy(guard and guard > 0, "the stun preset has a guard")
+        Survivor.Motion.Apply("stun", monster)
+        harness.equal(Survivor.Motion.SpeedFactor(monster, 0), 0)
+        Survivor.Motion.Tick(monster, Survivor.FORCES.stun.seconds + 0.01)
+        harness.equal(Survivor.Motion.SpeedFactor(monster, 0), 1)
+        Survivor.Motion.Apply("stun", monster)
+        harness.equal(Survivor.Motion.SpeedFactor(monster, 0), 1, "guarded: no second stun")
+        Survivor.Motion.Tick(monster, guard)
+        Survivor.Motion.Apply("stun", monster)
+        harness.equal(Survivor.Motion.SpeedFactor(monster, 0), 0, "the guard ran out: stunned again")
+        -- a guard belongs to its preset: another guarded preset still takes the monster
+        local other = enemy(50, 0)
+        Survivor.Motion.Apply("stun", other)
+        Survivor.Motion.Apply("slip", other)
+        harness.truthy(other.vx ~= 0 or other.vy ~= 0, "the slip still shoves a stunned monster")
+    end,
+
+    ["survivor motion: a vortex catches a monster, then lets it be for its guard"] = function(harness)
+        local Survivor = harness.addon().Survivor
+        local monster = enemy(110, 0)
+        local run = fieldRun({ monster })
+        local field = Survivor.Motion.Open(run, "wind", 100, 0)
+        Survivor.Motion.Fields(run, monster, Survivor.STEP)
+        harness.equal(monster.caught, field.id)
+        harness.truthy(monster.y ~= 0, "a caught monster swirls")
+        monster.caught, monster.thrown = nil, nil
+        monster.x, monster.y = 110, 0
+        Survivor.Motion.Fields(run, monster, Survivor.STEP)
+        harness.equal(monster.caught, nil, "guarded: not caught again at once")
+        Survivor.Motion.Tick(monster, Survivor.FORCES.wind.guard + 0.01)
+        Survivor.Motion.Fields(run, monster, Survivor.STEP)
+        harness.equal(monster.caught, field.id, "the guard ran out: caught again")
+    end,
+
+    ["survivor motion: a toward preset drags the monster to the point and stops there"] = function(harness)
+        local Survivor = harness.addon().Survivor
+        local monster = enemy(100, 0)
+        Survivor.Motion.Toward("drag", monster, 100, 60)
+        local steps = 0
+        while (monster.vx ~= 0 or monster.vy ~= 0) and steps < 300 do
+            Survivor.Motion.Slide(monster, Survivor.STEP)
+            steps = steps + 1
+        end
+        harness.truthy(steps < 300, "the drag stops")
+        harness.truthy(math.abs(monster.x - 100) < 0.5 and math.abs(monster.y - 60) < 0.5,
+            "stopped on the point: " .. monster.x .. "," .. monster.y)
+        local still = enemy(40, 40)
+        Survivor.Motion.Toward("drag", still, 40.5, 40)
+        harness.equal(still.vx or 0, 0, "a point under the monster moves nothing")
+    end,
+
+    ["survivor motion: late monsters are steadier: weaker forces, shorter holds, smaller walls"] = function(harness)
+        local Survivor = harness.addon().Survivor
+        harness.equal(Survivor.Steadiness(0), 1)
+        harness.equal(Survivor.Steadiness(Survivor.STEADY_FROM), 1)
+        harness.truthy(math.abs(Survivor.Steadiness(Survivor.STEADY_FROM + Survivor.STEADY_SPAN) - 0.5) < 1e-9)
+        harness.truthy(Survivor.Steadiness(Survivor.STEADY_FROM + 10 * Survivor.STEADY_SPAN) > 0, "never zero")
+        local early, late = enemy(50, 0), enemy(50, 0)
+        late.steady = 0.5
+        harness.truthy(math.abs(Survivor.Motion.Response(late) - 0.5 * Survivor.Motion.Response(early)) < 1e-9)
+        Survivor.Motion.Apply("bramble", early, 2)
+        Survivor.Motion.Apply("bramble", late, 2)
+        harness.truthy(math.abs(late.root - 0.5 * early.root) < 1e-9, "half the hold")
+        local wallEarly, wallLate = enemy(105, 0), enemy(105, 0, nil)
+        wallLate.steady = 0.5
+        local run = fieldRun({ wallEarly, wallLate })
+        local field = Survivor.Motion.Open(run, "glacier", 100, 0)
+        local reach = Survivor.Motion.Reach(field)
+        Survivor.Motion.Fence(run, wallEarly)
+        Survivor.Motion.Fence(run, wallLate)
+        harness.truthy(math.abs(wallEarly.x - (100 + reach + wallEarly.radius)) < 1e-6, "on the wall's edge")
+        harness.truthy(math.abs(wallLate.x - (100 + 0.5 * reach + wallLate.radius)) < 1e-6, "on the smaller wall's edge")
     end,
 
     ["survivor motion: a hold stops walking and takes each monster once"] = function(harness)
@@ -224,6 +303,8 @@ return {
         local text = readSource("rules.ts")
         for key in text:gmatch('Motion%.Apply%("([%w_]+)"') do used[key] = true end
         for key in text:gmatch('Motion%.Open%([%w_]+, "([%w_]+)"') do used[key] = true end
+        for key in text:gmatch('Motion%.Toward%("([%w_]+)"') do used[key] = true end
+        for key in text:gmatch('knock: "([%w_]+)"') do used[key] = true end   -- a projectile's knock, applied on its hit
         for key in pairs(used) do harness.truthy(Survivor.FORCES[key], "rules.ts names an unknown preset: " .. key) end
         for key, force in pairs(Survivor.FORCES) do
             if KINDS[force.kind] == "monster" then harness.truthy(used[key], key .. " is never applied: remove it or use it") end
@@ -233,14 +314,17 @@ return {
     ["survivor motion: a crowd-control bot never holds the monsters off for good"] = function(harness)
         local Survivor = harness.addon({ now = 1794873600 }).Survivor
         local bots = assert(loadfile("tests/survivor_bots.lua"))()
+        local HOLDS = { void = true, knockout = true, iced = true, glacier = true, big = true, wind = true, bouncy = true }
         local longest, holes = 0, 0
         for seed = 1, 20 do
             local run = bots.Play(Survivor, "crowd-control", seed)
             longest = math.max(longest, run.time)
-            if run.paths and run.paths.shadow == "void" then holes = holes + 1 end
+            local held = false
+            for _, path in pairs(run.paths or {}) do held = held or HOLDS[path] == true end
+            if held then holes = holes + 1 end
         end
-        harness.truthy(holes > 0, "some runs took the void path")
+        harness.truthy(holes > 0, "some runs took a path that holds monsters")
         harness.truthy(longest < bots.LIMIT, "a crowd-control run lasted " .. longest .. " s")
-        print(string.format("    crowd-control bot: longest run %.0f s, void path in %d of 20 runs", longest, holes))
+        print(string.format("    crowd-control bot: longest run %.0f s, a holding path in %d of 20 runs", longest, holes))
     end,
 }
