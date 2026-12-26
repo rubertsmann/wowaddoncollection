@@ -7,6 +7,9 @@ description: Plan, document and verify a new feature for any addon in the wowadd
 
 **Monorepo:** git root is `wowaddons/`; every addon folder has its own `features/` (paths below are relative to the addon folder). Feature ids are unique across all addons (the scaffold script scans every `<addon>/features`). Run the script from the root with `-Root <addon>`. The project quick reference at the bottom is ProfessionShare's; for GuildGames read `guildgames/README.md` (tests `luajit tests/run.lua`, `/gg`, `/ggd`), `guildgames/docs/protocol.md` and `guildgames/docs/coding-conventions.md` (one helper per job; a feature that shows a 3D creature uses `UI/ModelView.lua` views, never its own model frame: `tests/test_model_view.lua` fails otherwise).
 
+Companion Survivor changes of GuildGames go into `guildgames/survivor/src` (TypeScript), not into the generated Lua: skill
+`guildgames-survivor-ts`.
+
 A whole new addon is not a feature folder of another addon: create it with the `addon-pipeline` skill (scaffold,
 build, deploy), then plan its functionality here in its own `<addon>/features/`.
 
@@ -64,6 +67,9 @@ One row per requirement `R*` and per Review Focus item. Each row has exactly one
 | `NOT-VERIFIED` | not checked | say what is needed and from whom |
 
 Rules: never write `IN-GAME` for something only the offline suite covered. Unknown stays `NOT-VERIFIED`. A feature may only become `done` when every requirement is `OFFLINE`, `IN-GAME` or `MULTI-CLIENT`, or the user explicitly accepts the remaining `NOT-VERIFIED` rows (record who accepted and when). Run `review-professionshare` on the change before `done` if it touches the network, the store or the display of peer text.
+
+GuildGames: every open check and every `NOT-VERIFIED` row needs a line in `guildgames/tools/test_commands.txt` that prepares
+it; then run `python tools/test_commands.py` there. The suite fails otherwise. Hand over the `/ggd test<word>` commands.
 
 Deploy before every in-game check: the game runs a copy of the addon, so code that is only in the repo is not in the
 game. Run `python tools/pipeline/deploy.py <addon>` from the repo root yourself after the offline suite is green and

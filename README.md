@@ -8,7 +8,7 @@ into the game), `upload-curseforge.ps1`, and `new_addon.py` (a new addon already
 | Folder | Addon | Latest release (tag) |
 |---|---|---|
 | [`professionshare/`](professionshare/README.md) | ProfessionShare (until 0.7.3: TalentShare): guild professions, recipes and crafting order board | `talentshare/v0.7.3` (new tags: `professionshare/v*`) |
-| [`guildgames/`](guildgames/README.md) | GuildGames: coin flip, slot machine and Survivor with guild leaderboards | `guildgames/v0.1.0` |
+| [`guildgames/`](guildgames/README.md) | AzeCaught (folder and saved data: GuildGames): catch and raise companions, duels, minigames and guild leaderboards | `guildgames/v0.1.0` |
 | [`libguildsync/`](libguildsync/README.md) | LibGuildSync-1.0: shared guild sync library, embedded by ProfessionShare and GuildGames | `libguildsync/minor-1` |
 | [`fpvcigarette/`](fpvcigarette/README.md) | FPV Cigarette: first-person cigarette overlay, dancer window | `fpvcigarette/v0.2.0` |
 | [`foreverbetteruiplus/`](foreverbetteruiplus/README.md) | ForeverBetterUIPlus | not released yet |

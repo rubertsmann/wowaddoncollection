@@ -1,6 +1,6 @@
 ---
 name: release
-description: Release an addon of the wowaddons monorepo (ProfessionShare, GuildGames, ...): version bump, notes, tests, commit, tag, push, zip, CurseForge upload. Use when the user asks to release, ship, publish or "create a new version" of an addon, or to upload one to CurseForge.
+description: Release an addon of the wowaddons monorepo (ProfessionShare, GuildGames (AzeCaught), ...): version bump, notes, tests, commit, tag, push, zip, CurseForge upload. Use when the user asks to release, ship, publish or "create a new version" of an addon, or to upload one to CurseForge.
 ---
 
 # Releasing an addon
@@ -39,10 +39,10 @@ else (unrelated working-tree changes) goes into it unless the user says so.
    at the TOP of `<addon>/Core/Data/ChangeLog.lua` (1-5 English lines for players, each <= 90 characters, no
    `|` codes). `tests/test_change_log.lua` fails until every CHANGELOG.md version has its entry, the newest is the TOC
    version and (GuildGames) each date matches its CHANGELOG.md heading.
-4. **Tests:** `export PATH="$PATH:$(cygpath "$LOCALAPPDATA")/Programs/LuaJIT/bin"`, then `luajit tests/run.lua` in the
+4. **Tests:** (GuildGames first: `npm run build` and `npm test` in `guildgames/survivor`) `export PATH="$PATH:$(cygpath "$LOCALAPPDATA")/Programs/LuaJIT/bin"`, then `luajit tests/run.lua` in the
    addon folder AND in `libguildsync` when it changed. Quote the "N passed, 0 failed" line. A failure stops the release.
 5. **Commit** only the release files plus the reviewed changes: `release(<addon>): X.Y.Z (<short summary>)`, trailer
-   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Stage paths explicitly (never `git add -A`).
+   `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`. Stage paths explicitly (never `git add -A`).
 6. **Tag** (lightweight, prefixed): `git tag <addon>/vX.Y.Z`, then `git push origin master <addon>/vX.Y.Z`.
 7. **Zip:** `python tools/pipeline/build.py <addon>` on the release commit -> `<addon>/dist/<Name>-X.Y.Z.zip`
    (reproducible; it refuses uncommitted shipped files and checks TOC/XML file lists, no dev TOC, live SavedVariables,

@@ -52,11 +52,15 @@ committed after that release may differ). Then delete the old scripts and update
   unless the user asked for that release to be rebuilt.
 - The game runs a COPY. After an edit: deploy again (or `--watch`), then `/reload`. A TOC change (file added or
   removed, version bump) needs deploy plus a game restart. "My change does nothing in game" -> the copy is stale.
+- `prebuild` in an addon's pipeline.json runs before deploy and build and stops them when it fails. GuildGames runs
+  `npm test` in `survivor/` (is the generated Survivor.lua fresh; needs node and `npm ci` once): skill `guildgames-survivor-ts`.
 - Never edit files inside the AddOns folder: the next deploy overwrites them.
 - A new file must be in `ship` (directly or under a shipped folder) and listed in the TOC. Deploy takes untracked
   files; the release build takes only committed ones.
 - `dev` in pipeline.json only for code that reads `## X-Build: dev` (own SavedVariables/slash/prefix). Without it the
   dev copy would share the live SavedVariables.
+- `dev.only` in pipeline.json lists files only the dev copy gets (unchecked data): the release build and `deploy.py --live`
+  leave out the file and its TOC line. The other code must work without them.
 - `deploy.py` replaces a folder it did not create (CurseForge install, no `.wowpipe-deploy`) only with `--force`.
   Ask before using `--force` on the user's live addon.
 - A change to `tools/pipeline/*.py` needs the pipeline's tests green, plus `build.py <addon> --check` for an addon with a
