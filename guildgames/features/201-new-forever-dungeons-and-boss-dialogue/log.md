@@ -93,3 +93,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: all test files pass; nothing checked in the game
 - Evidence: 96 test files, test_load once red on the outdated generated check list, then "43 passed, 0 failed"; full duel balance 20 of 20 parts PASS; libguildsync "60 passed, 0 failed"
 - Next: user: `/ggd testforever 22` to `24`; replace the remaining stand-ins from the client cache
+
+## 2026-12-27 00:10 | NOTE | released as 1.25.0
+- Did: commit 2e217e7, tag `guildgames/v1.25.0`, zip built and uploaded to CurseForge
+- Result: CurseForge file id 10636933, in review there
+- Evidence: `build.py --check` "reproducible", sha256 f3d4fe10352f3fc76d63d2c3d228bb81404aadadecb53586ff2dfc1ac6c60836
+- Next: user: `/ggd testforever 22` to `24`; replace the remaining stand-ins from the client cache
