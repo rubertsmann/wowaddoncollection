@@ -233,7 +233,7 @@ return {
             Window.Receive()
             harness.equal(Window.Stage(), "received")
             harness.equal(addon.Animate.orbits["dungeonCatch:aura"], nil, "the aura stops")
-            harness.truthy(printed[beforeReceive + 1]:find("^You received .*Oggleflint's Onslaught.*%.$"), printed[beforeReceive + 1])
+            harness.truthy(printed[beforeReceive + 1]:find("^You received .*Follow%-through.*%.$"), printed[beforeReceive + 1])
             runTweens()
             harness.equal(Window.Shown(), nil, "closes by itself after the big text")
             harness.equal(#printed, beforeReceive + 1, "the chat line once")

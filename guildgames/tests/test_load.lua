@@ -1224,7 +1224,7 @@ return {
                 do
                     local shownPaths = {}
                     local picture = stub(); rawset(picture, "SetTexture", function(_, path) shownPaths[#shownPaths + 1] = path return true end)
-                    local button = { border = stub(), glow = stub(), arrow = stub(), arrowGlow = stub(), iconSize = 26, texture = picture,
+                    local button = { border = stub(), glow = stub(), arrow = stub(), arrowGlow = stub(), arrowLabel = stub(), iconSize = 26, texture = picture,
                         SetAlpha = function(self, alpha) self.alpha = alpha end }
                     local pings, savedPlay = 0, addon.Api.PlaySoundNamed
                     addon.Api.PlaySoundNamed = function() pings = pings + 1 end
@@ -1653,6 +1653,10 @@ return {
                 return copies
             end
             local duel = addon.SlashCommands.duel
+            duel("outside")
+            harness.truthy(table.concat(lines, "\n"):find("other guilds: off (not asked yet), hidden channel not joined", 1, true), table.concat(lines, "\n"))
+            harness.equal(sent, 0, "the report sends nothing")
+            duel("outside send"); harness.truthy(sent >= 2, "say and yell"); sent = 0
             duel("both")
             harness.truthy(addon.Duels.Busy(), "both started: " .. table.concat(lines, " | "))
             duel("pick 1 2"); duel("pick 3")
@@ -2777,6 +2781,284 @@ return {
             DuelView.Refresh()
             harness.equal(itemsButton.enabled, false); harness.equal(itemsButton.reason, addon.Text["No battle items left this fight."])
             Duels.End("abort")
+        end)
+    end,
+
+    ["load: the tour leads a new player through every step and back, waits when it must, then gives the tips once"] = function(harness)
+        withStubs(function()
+            local addon = {}
+            for _, file in ipairs(tocFiles("GuildGames.toc")) do
+                if not file:match("^Libs/") or isMinimapLibrary(file) then assert(loadfile(file), file)("GuildGames", addon) end
+            end
+            addon.Store.Init({}); addon.Store.BindCharacter("Bob-R")
+            local TourArrow, Tour, UI, PetView, GamesTab, Panel = addon.TourArrow, addon.Tour, addon.UI, addon.PetView, addon.GamesTab, addon.AzeCaughtPanel
+            local Api = addon.Api
+            Api.InCombat = function() return false end
+            Api.InInstance = function() return "none" end
+            local widgets = TourArrow.widgets
+            -- the stubs know no places: a frame is on the screen while `shows` says so
+            local function put(frame, shows)
+                harness.truthy(frame, "a frame the tour points at is gone")
+                frame.IsVisible = shows
+                for method, value in pairs({ GetLeft = 400, GetRight = 420, GetBottom = 300, GetTop = 320 }) do frame[method] = function() return value end end
+            end
+            UIParent.GetWidth, UIParent.GetHeight = function() return 1366 end, function() return 768 end
+            UI.SetMode("full"); UI.SetMode("minimal")
+            local isFull = function() return UI.parts.window:IsShown() end
+            local isPet = function() return PetView.IsShown() end
+            for _, name in ipairs({ "header", "sidebarButton", "changeLogButton", "grip", "switchButton" }) do put(UI.parts[name], isFull) end
+            put(GamesTab.widgets.balanceHover, isFull)
+            for _, button in pairs(GamesTab.widgets.gameButtons) do put(button, isFull) end
+            for _, button in pairs(Panel.widgets.viewButtons) do put(button, function() return isFull() and GamesTab.state.game == "caught" end) end
+            put(Panel.widgets.dungeonsButton, function() return isFull() and Panel.state.view == "collection" end)
+            put(PetView.widgets.pet, isPet); put(PetView.widgets.switch, isPet)
+            local never = function() return false end
+            for _, key in ipairs({ "trainButton", "next" }) do put(PetView.widgets[key], never) end
+            put(PetView.widgets.gauges.feed, never)
+
+            -- the note's text as the client measures it: a set height cuts what does not fit, and is all it reports then
+            local createFontString = UI.Widgets.CreateFontString
+            UI.Widgets.CreateFontString = function(...)
+                local fontString, width, height = stub(), 0, 0
+                fontString.SetWidth = function(_, value) width = value end
+                fontString.SetHeight = function(_, value) height = value end
+                fontString.SetSize = function(_, newWidth, newHeight) width, height = newWidth, newHeight end
+                fontString.Needed = function() return 12 * math.max(1, math.ceil(#fontString:GetText() * 6 / math.max(width, 1))) end
+                fontString.GetStringHeight = function() return height > 0 and math.min(fontString.Needed(), height) or fontString.Needed() end
+                fontString.IsTruncated = function() return height > 0 and fontString.Needed() > height end
+                return fontString
+            end
+
+            harness.truthy(not TourArrow.HasPlayed(), "a new account")
+            TourArrow.Look()
+            harness.equal(TourArrow.state.pointer.key, "pet"); harness.truthy(widgets.frame:IsShown() and widgets.arrow:IsShown())
+            harness.truthy(TourArrow.IsTouring())
+            UI.Widgets.CreateFontString = createFontString
+            -- waits in combat, in a dungeon and while a game runs
+            Api.InCombat = function() return true end
+            TourArrow.Look(); harness.truthy(not widgets.frame:IsShown() and not widgets.arrow:IsShown(), "hidden in combat")
+            Api.InCombat = function() return false end
+            Api.InInstance = function() return "party" end
+            TourArrow.Look(); harness.equal(TourArrow.state.pointer, nil, "hidden in a dungeon")
+            Api.InInstance = function() return "none" end
+            GamesTab.state.flipping = true
+            TourArrow.Look(); harness.equal(TourArrow.state.pointer, nil, "hidden while the coin flies")
+            GamesTab.state.flipping = false
+            -- every step has a target after Next, and opens its own place
+            TourArrow.Look()
+            for index, step in ipairs(Tour.STEPS) do
+                local pointer = TourArrow.state.pointer
+                harness.truthy(pointer, "nothing to point at for " .. step.key)
+                harness.equal(pointer.key, step.key); harness.truthy(not pointer.isReturn, step.key .. " points at itself")
+                harness.equal(widgets.counter:GetText() ~= nil, true)
+                harness.truthy(not widgets.text:IsTruncated(), "the note cuts the text of " .. step.key)
+                if step.place == "full" then harness.truthy(isFull(), step.key .. " opens the window") end
+                if step.game then harness.equal(GamesTab.state.game, step.game) end
+                if step.view and not Panel.ViewLocked(step.view) then harness.equal(Panel.state.view, step.view) end
+                if index == 9 then
+                    -- the player looks elsewhere: the arrow shows the way back, Next goes there
+                    harness.truthy(pointer.text:find("Catch a companion first", 1, true), "the shop is locked without a companion")
+                    GamesTab.SelectGame("coin"); TourArrow.Look()
+                    harness.truthy(TourArrow.state.pointer.isReturn); harness.equal(TourArrow.state.pointer.target, GamesTab.widgets.gameButtons.caught)
+                    UI.SetMode("minimal"); TourArrow.Look()
+                    harness.truthy(TourArrow.state.pointer.isReturn); harness.equal(TourArrow.state.pointer.target, PetView.widgets.switch)
+                    TourArrow.Go(1)
+                    harness.equal(TourArrow.state.pointer.key, "shop"); harness.truthy(not TourArrow.state.pointer.isReturn)
+                    -- back opens the step before
+                    TourArrow.Go(-1); harness.equal(TourArrow.state.pointer.key, "arena"); TourArrow.Go(1)
+                end
+                TourArrow.Go(1)
+            end
+            harness.equal(addon.db.ui.tour.step, "done"); harness.equal(TourArrow.state.pointer, nil); harness.truthy(not widgets.frame:IsShown())
+            -- a tip: seen after some seconds once its target is gone, the next one by its tick, the rest by the cross
+            local gaugeShows, trainShows = true, false
+            put(PetView.widgets.gauges.feed, function() return gaugeShows end); put(PetView.widgets.trainButton, function() return trainShows end)
+            TourArrow.Look(); harness.equal(TourArrow.state.pointer.key, "care"); harness.truthy(not TourArrow.IsTouring())
+            harness.truthy(not widgets.back:IsShown(), "a tip has only its tick and the cross")
+            gaugeShows = false
+            TourArrow.Look(); harness.truthy(not Tour.IsTipSeen(addon.db.ui, "care"), "too short to be read")
+            gaugeShows = true
+            TourArrow.Look()
+            for _ = 1, 45 do TourArrow.Tick(0.2) end
+            gaugeShows, trainShows = false, true
+            TourArrow.Look(); harness.truthy(Tour.IsTipSeen(addon.db.ui, "care")); harness.equal(TourArrow.state.pointer.key, "train")
+            Api.InCombat = function() return true end
+            TourArrow.Look(); harness.equal(TourArrow.state.pointer, nil, "no tip about the pet view in combat")
+            Api.InCombat = function() return false end
+            TourArrow.Look(); TourArrow.Go(1); harness.truthy(Tour.IsTipSeen(addon.db.ui, "train"))
+            gaugeShows = true; addon.db.ui.tour.tips.care = nil
+            TourArrow.Look(); TourArrow.Close(); harness.truthy(not Tour.HasTips(addon.db.ui), "no more tips")
+            -- a client that hides a frame's place or its visibility: nothing is shown, nothing fails
+            addon.SlashCommands.tour(""); harness.equal(TourArrow.state.pointer.key, "pet"); harness.truthy(Tour.HasTips(addon.db.ui))
+            PetView.widgets.pet.GetLeft = function() error("hidden") end
+            TourArrow.Look(); harness.truthy(not widgets.frame:IsShown())
+            PetView.widgets.pet.IsVisible = function() error("hidden") end
+            TourArrow.Look(); harness.equal(TourArrow.state.pointer, nil)
+            addon.SlashCommands.tour("off"); harness.equal(addon.db.ui.tour.step, "done"); harness.truthy(not Tour.HasTips(addon.db.ui))
+            -- who already played is left alone
+            addon.db.ui.tour = nil
+            addon.AzeCaught.State().roster = { ["1"] = { uid = "1", npc = 100 } }
+            harness.truthy(TourArrow.HasPlayed()); TourArrow.Look()
+            harness.equal(addon.db.ui.tour.step, "done"); harness.truthy(not Tour.HasTips(addon.db.ui))
+        end)
+    end,
+
+    -- the dev self tests (UI/SelfTest.lua): one word each, an invented player invites over the real receiving path
+    ["load: /ggd testinvite, testall and testclean run with an invented player, nothing is sent to it"] = function(harness)
+        separateRegions = true
+        local names, savedNames = LibStub("LibGuildSync-1.0").Utility, {}
+        for _, key in ipairs({ "MyRealm", "RealmFree", "IsMyRealm" }) do savedNames[key] = names[key] end
+        local ok, problem = pcall(withStubs, function()
+            local addon, sent, timers, now = {}, {}, {}, 1700000000
+            for _, file in ipairs(tocFiles("GuildGames.toc")) do
+                if not file:match("^Libs/") or isMinimapLibrary(file) then assert(loadfile(file), file)("GuildGames-Dev", addon) end
+            end
+            -- names as on a client without realms: a first name and a surname, any "-Realm" is cut off
+            names.MyRealm, names.RealmFree, names.IsMyRealm = function() return "" end, function() return true end, function() return true end
+            addon.Store.Init({}); addon.Store.BindCharacter("Bob Builder")
+            local lines = {}
+            addon.Print = function(text) lines[#lines + 1] = tostring(text) end
+            C_ChatInfo.SendAddonMessage = function(prefix, _, chatType, target) sent[#sent + 1] = tostring(prefix) .. " " .. tostring(chatType) .. " " .. tostring(target) return 0 end
+            C_Timer.After = function(_, callback) timers[#timers + 1] = callback end
+            addon.Duels.outsideEndpoint.environment.now = function() return now end
+            addon.Utility.Now = function() return now end
+            addon.Utility.Me = function() return "Bob Builder" end
+            addon.Api.InCombat = function() return false end
+            addon.Api.InInstance = function() return "none" end
+            local commands, SelfTest, OutsideDuels, Duels, DuelPrompt = addon.SlashCommands, addon.SelfTest, addon.OutsideDuels, addon.Duels, addon.DuelPrompt
+            Duels.Occupied = function() return Duels.Busy() end
+            Duels.MyFighters = function()
+                return { { npc = 101, n = "Wolf", cls = "normal", disp = 1, ty = 0, al = 1, ab = "strike", atk = 100, def = 100, spd = 101, vit = 100 } }
+            end
+            local function all() return table.concat(lines, "\n") end
+            commands.testinvite("")
+            harness.truthy(all():find("SKIP", 1, true) and not Duels.Busy(), "off: no invite. " .. all())
+            OutsideDuels.SetOn(true)
+            commands.testinvite("")
+            harness.equal(Duels.OutsideOpponent(), SelfTest.RIVAL, all())
+            harness.truthy(DuelPrompt.widgets.frame:IsShown())
+            Duels.chatPick = true   -- this test's player has no party
+            DuelPrompt.Answer(true)
+            for _ = 1, 5 do now = now + 1; SelfTest.Flush() end
+            harness.equal(Duels.session.phase, "picking", "accepted on both sides")
+            harness.equal(SelfTest.rival.session.phase, "picking")
+            commands.testclean(""); harness.truthy(not Duels.Busy() and not SelfTest.rival)
+            -- everything at once: the timers run by hand
+            lines = {}
+            commands.testall("")
+            for _ = 1, 300 do
+                local callback = table.remove(timers, 1)
+                if not callback then break end
+                now = now + 2
+                callback()
+                SelfTest.Flush()
+            end
+            harness.truthy(SelfTest.last, "testall ended: " .. all())
+            for _, text in ipairs({ "invite: the window of the invented player opened", "invite: it shows the guild", "decline: the window closed",
+                "decline: the next invite is not shown for a while", "block: the player is on the block list",
+                "block: a blocked player's invite is not shown" }) do
+                harness.truthy(all():find("PASS|r " .. text, 1, true), text .. " is missing in " .. all())
+            end
+            harness.truthy(all():find("tour: step 22", 1, true), "every tour step is looked at: " .. all())
+            harness.truthy(not OutsideDuels.IsBlocked(SelfTest.RIVAL), "the invented player does not stay blocked")
+            for _, entry in ipairs(sent) do harness.truthy(not entry:find("Testrival", 1, true), "sent to the invented player: " .. entry) end
+        end)
+        separateRegions = false
+        for key, value in pairs(savedNames) do names[key] = value end
+        if not ok then error(problem, 0) end
+    end,
+
+    ["load: a player of another guild: the button asks, invites and pays; the prompt shows the guild and blocks; the question answers once"] = function(harness)
+        withStubs(function()
+            local addon = {}
+            for _, file in ipairs(tocFiles("GuildGames.toc")) do
+                if not file:match("^Libs/") or isMinimapLibrary(file) then assert(loadfile(file), file)("GuildGames", addon) end
+            end
+            addon.Store.Init({}); addon.Store.BindCharacter("Bob-R")
+            addon.AzeCaught.State().roster = { ["1"] = { uid = "1", npc = 100 } }
+            local Duels, OutsideDuels, DuelInvite, DuelPrompt, Question =
+                addon.Duels, addon.OutsideDuels, addon.DuelInvite, addon.DuelPrompt, addon.OutsideDuelsPrompt
+            -- the layouts: nothing touches, everything inside
+            for _, layout in ipairs({ DuelPrompt.Layout(true), Question.Layout(10), Question.Layout(140) }) do
+                for index, rect in ipairs(layout.rects) do
+                    harness.truthy(rect.left >= 4 and rect.top >= 4 and rect.right <= layout.width - 4 and rect.bottom <= layout.height - 4, rect.name .. " inside")
+                    for other = index + 1, #layout.rects do
+                        local second = layout.rects[other]
+                        harness.truthy(rect.right + 2 <= second.left or second.right + 2 <= rect.left or rect.bottom + 2 <= second.top
+                            or second.bottom + 2 <= rect.top, rect.name .. " touches " .. second.name)
+                    end
+                end
+            end
+            -- the question: shown once in a quiet moment, hiding the interface is no answer, closing is No
+            local switched = {}
+            local setOn = addon.OutsideChannel.SetOn
+            addon.OutsideChannel.SetOn = function(isOn) switched[#switched + 1] = isOn; OutsideDuels.SetOn(isOn) end
+            local isQuiet = Question.IsQuiet
+            Question.IsQuiet = function() return false end
+            Question.Look(); harness.equal(Question.widgets.frame, nil, "not while busy")
+            Question.IsQuiet = function() return true end
+            Question.Look(); harness.truthy(Question.widgets.frame:IsShown())
+            Question.Answer(true); Question.Answer(false)
+            harness.equal(#switched, 1, "one answer"); harness.equal(switched[1], true)
+            harness.truthy(not Question.widgets.frame:IsShown()); harness.truthy(not OutsideDuels.IsUnasked())
+            Question.Look(); harness.truthy(not Question.widgets.frame:IsShown(), "never asked again")
+            Question.IsQuiet, addon.OutsideChannel.SetOn = isQuiet, setOn
+            -- who is an outsider
+            local savedGuild = addon.Api.GuildName
+            addon.Api.GuildName = function() return "Mine" end
+            harness.truthy(DuelInvite.IsOutsider({ exactName = "Cid-S", name = "Cid-S", guild = "Theirs" }))
+            harness.truthy(DuelInvite.IsOutsider({ exactName = "Cid-S", name = "Cid-S", guild = "", inMyGuild = false }), "no guild")
+            harness.truthy(not DuelInvite.IsOutsider({ exactName = "Cid-S", name = "Cid-S", guild = "" }), "not known yet")
+            harness.truthy(not DuelInvite.IsOutsider({ exactName = "Cid-S", name = "Cid-S", guild = "Mine" }))
+            harness.truthy(not DuelInvite.IsOutsider({ exactName = "Cid-S", name = "Cid-S", guild = "Theirs", inMyGuild = true }))
+            -- the button: unknown = hidden and asked once, known = ready, blocked = hidden
+            local asked, invited = {}, nil
+            local Api = addon.Api
+            local savedApi = { PlayerFacts = Api.PlayerFacts, InCombat = Api.InCombat, InInstance = Api.InInstance, NamePlateFor = Api.NamePlateFor,
+                IsIgnored = Api.IsIgnored }
+            local savedAsk, savedInvite, savedNpc = addon.OutsideChannel.Ask, Duels.InviteOutside, addon.NpcDuelButton.Facts
+            Api.PlayerFacts = function() return { isPlayer = true, name = "Cid-S", exactName = "Cid-S", guild = "Theirs", friendly = true, inCombat = false,
+                connected = true, inRange = true, isMe = false } end
+            Api.InCombat = function() return false end
+            Api.InInstance = function() return "none" end
+            Api.IsIgnored = function() return false end
+            Api.NamePlateFor = function() return CreateFrame("Frame") end
+            addon.OutsideChannel.Ask = function(name) asked[#asked + 1] = name end
+            addon.NpcDuelButton.Facts = function() return {} end
+            Duels.InviteOutside = function(name, guild) invited = name .. "/" .. guild return { id = "Bob-R#9", phase = "invite" } end
+            DuelInvite.Refresh()
+            harness.truthy(not DuelInvite.widgets.button:IsShown()); harness.equal(asked[1], "Cid-S")
+            OutsideDuels.NoteSeen("Cid-S", addon.VERSION, 1, addon.Utility.Now())
+            DuelInvite.Refresh()
+            harness.truthy(DuelInvite.widgets.button:IsShown()); harness.equal(DuelInvite.widgets.button.state, "ready")
+            DuelInvite.widgets.button.npc = false   -- a stub frame answers every unset field with a function
+            DuelInvite.Click(DuelInvite.widgets.button)
+            harness.equal(invited, "Cid-S/Theirs")
+            DuelInvite.pending = nil
+            OutsideDuels.NoteSeen("Cid-S", "0.0.1", 1, addon.Utility.Now())
+            DuelInvite.Refresh(); harness.equal(DuelInvite.widgets.button.reason, "version")
+            OutsideDuels.Block("Cid-S", addon.Utility.Now())
+            DuelInvite.Refresh(); harness.truthy(not DuelInvite.widgets.button:IsShown(), "blocked: no button")
+            OutsideDuels.Unblock("Cid-S")
+            for key, value in pairs(savedApi) do Api[key] = value end
+            addon.OutsideChannel.Ask, Duels.InviteOutside, addon.NpcDuelButton.Facts = savedAsk, savedInvite, savedNpc
+            Api.GuildName = savedGuild
+            -- the prompt: guild line and Block; blocking declines and is listed in the options
+            local remote = { kind = "remote", remote = true, opponent = "Dan-S", side = "a", endpoint = { SendState = function() end } }
+            local session = Duels.Start({ id = "Dan-S#1", outside = { name = "Dan-S", guild = "Theirs" },
+                seats = { a = remote, b = Duels.localSeatFor("b", "Dan-S") }, mySides = { b = true } })
+            harness.truthy(DuelPrompt.widgets.frame:IsShown()); harness.truthy(DuelPrompt.widgets.block:IsShown())
+            DuelPrompt.Block()
+            harness.equal(session.phase, "ended"); harness.truthy(OutsideDuels.IsBlocked("Dan-S"))
+            harness.truthy(not DuelPrompt.widgets.frame:IsShown())
+            harness.equal(OutsideDuels.Blocks()[1], "Dan-S")
+            -- the duel list shows the player
+            OutsideDuels.NoteDuel("Dan-S", "Theirs", true, { mine = { { npc = 100, n = "Wolf" } }, theirs = { { npc = 100, n = "Wolf", nk = "Rex" } } }, {}, addon.Utility.Now())
+            local found
+            for _, row in ipairs(addon.AzeCaughtPanel.DuelRows()) do if row.player and row.npc == "player:Dan-S" then found = row end end
+            harness.truthy(found, "the opponent is in the duel list")
+            local last = addon.AzeCaughtPanel.LastTeamsOf(found)
+            harness.truthy(last and last.a[1] and last.b[1], "both teams of the last duel")
         end)
     end,
 

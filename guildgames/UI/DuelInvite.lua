@@ -71,6 +71,13 @@ local function showTooltip(button)
     if not button.targetName then return end
     GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
     GameTooltip:SetText(Format(Text["Challenge {name} to a companion duel"], { name = addon.Utility.Escape(button.targetName) }))
+    if button.isOutsider then
+        GameTooltip:AddLine(button.guild ~= "" and "<" .. addon.Utility.Escape(button.guild) .. ">" or Text["No guild"], 0.6, 0.8, 1)
+        if addon.OutsideDuels.IsRewardOpen(addon.Utility.Now()) then
+            GameTooltip:AddLine(Format(Text["The first win of the day against another guild pays {coins}."],
+                { coins = addon.Model.MoneyText(addon.OutsideDuels.REWARD) }), 0.4, 1, 0.4, true)
+        end
+    end
     local lines = {
         offline = Text["They are offline."],
         combat = Text["Not while either of you is in combat."],
@@ -117,9 +124,38 @@ local function build()
     return button
 end
 
--- The facts about my target for DuelSession.CanInvite, and the target's canonical name.
+-- Whether the targeted player surely belongs to another guild (or none): a guild name the client has not loaded yet is
+-- no proof.
+---@param player table Api.PlayerFacts
+---@return boolean
+function DuelInvite.IsOutsider(player)
+    if player.inMyGuild or (player.guild ~= "" and addon.Duels.IsSameGuild(player.exactName, player.guild)) then return false end
+    if addon.Duels.IsSameGuild(player.exactName, nil) or (addon.Communication.roster or {})[player.name] then return false end
+    return player.guild ~= "" or player.inMyGuild == false or not addon.Api.GuildName("player")
+end
+
+-- The facts about a player outside my guild; asks them whether they take duels when I do not know it yet.
+---@param facts DuelInviteFacts
+---@param player table Api.PlayerFacts
+---@return string|nil name nil: no duel button for them
+local function outsiderFacts(facts, player)
+    local OutsideDuels, name = addon.OutsideDuels, player.exactName
+    if not OutsideDuels.IsOn() or not name or not DuelInvite.IsOutsider(player) then return nil end
+    if not facts.friendly or OutsideDuels.IsBlocked(name) or addon.Api.IsIgnored(name) then return nil end
+    local seen = OutsideDuels.Seen(name, addon.Utility.Now())
+    if not seen then
+        if not facts.meInCombat and not facts.targetInCombat then addon.OutsideChannel.Ask(name) end
+        return nil
+    end
+    facts.isOutsider, facts.online = true, player.connected ~= false
+    facts.sameVersion, facts.theirCompanions = seen.ver == addon.VERSION, seen.c
+    return name
+end
+
+-- The facts about my target for DuelSession.CanInvite, and the target's name (canonical; exact for an outsider).
 ---@return DuelInviteFacts facts
 ---@return string|nil name
+---@return string|nil guild an outsider's guild name, "" without one
 function DuelInvite.Facts()
     local Api = addon.Api
     local meInCombat = Api.InCombat()
@@ -138,6 +174,10 @@ function DuelInvite.Facts()
         local gameRecord = records[name]
         local caught = type(gameRecord) == "table" and gameRecord.caught
         facts.theirCompanions = type(caught) == "table" and tonumber(caught.rc) or nil
+        if not facts.isGuildMember then
+            local outsider = outsiderFacts(facts, player)
+            if outsider then return facts, outsider, player.guild end
+        end
     end
     return facts, name
 end
@@ -190,7 +230,8 @@ function DuelInvite.Refresh()
     if not addon.db then return end
     local button = build()
     if refreshNpc(button) then return end
-    local facts, name = DuelInvite.Facts()
+    local facts, name, guild = DuelInvite.Facts()
+    button.isOutsider, button.guild = facts.isOutsider == true, guild or ""
     local pending = DuelInvite.pending
     local pendingHere = pending ~= nil and name == pending.name and addon.Duels.Busy()
     local state, reason = addon.DuelSession.CanInvite(facts)
@@ -223,7 +264,12 @@ function DuelInvite.Click(button)
         return
     end
     if button.state ~= "ready" or not button.targetName then return end
-    local session, reason = addon.Duels.Invite(button.targetName, addon.Duels.LocalSeat())
+    local session, reason
+    if button.isOutsider then
+        session, reason = addon.Duels.InviteOutside(button.targetName, button.guild, addon.Duels.LocalSeat())
+    else
+        session, reason = addon.Duels.Invite(button.targetName, addon.Duels.LocalSeat())
+    end
     if not session then
         addon.Print(Format(Text["{name} is busy."], { name = addon.Utility.Escape(button.targetName) }))
         addon.Log.Information("duel.invite", "a duel invite could not start", { reason = tostring(reason) })
@@ -260,6 +306,7 @@ function DuelInvite.OnDuelChanged(session)
 end
 
 addon.Events.On("DUEL_CHANGED", function(session) DuelInvite.OnDuelChanged(session) end)
+addon.Events.On("OUTSIDE_SEEN", function() addon.Log.Protected("duel.invite.refresh", "the duel button failed", DuelInvite.Refresh) end)
 
 -- refreshed on target, plate and combat changes and every 0.5 s while I have a target (range, the roster, records)
 local eventFrame = CreateFrame("Frame")

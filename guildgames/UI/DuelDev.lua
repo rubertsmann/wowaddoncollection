@@ -15,6 +15,10 @@ local addonName, addon = ...
 --   icons   checks that every ability, element, status and Abilities view icon exists in this client
 --   probe on|off   sends one guild addon message (own prefix: no member's addon reads it) when I enter combat and 3 s
 --           later, and prints and journals what the client answered (can a paused duel tell the opponent in combat?)
+--   outside        prints the state of the duels with other guilds: hidden channel, who is known, what the client says
+--           about my target (both name parts, guild)
+--   outside send   sends one test message on the hidden channel, by whisper to my target, SAY and YELL (own prefix) and
+--           prints each result code; every dev client in reach prints what arrives, with its chat type and raw sender
 -- /ggd books [+n | -n | 0 | legendary]  previews the spellbook shop n days ahead (the Shop shows that day; 0 back to
 --   today; legendary: the next legendary day) and lists its offers; a buy then counts for the previewed day
 -- The bot seat gives each of its companions 4 random abilities its type may learn.
@@ -32,7 +36,7 @@ local Duels, Duel, DuelMoves, DuelBot, DuelSession = addon.Duels, addon.Duel, ad
 
 local USAGE = "usage: duel bot | both | watch | loop [in] | stop | status | accept | decline | pick [n ...] | <move> | switch <slot>"
     .. " | replace <slot> | forfeit | win | moves | learn <n> <slot> <ability> | learn <n> random | book <ability> | book random | book all | icons"
-    .. " | probe on|off"
+    .. " | probe on|off | outside [send]"
 local LOOP_NAME = "Bot-Loop"   -- the loop bot's name (no guild member has a name with this realm)
 local SIDE_NAMES = { a = "A", b = "B" }
 
@@ -169,6 +173,8 @@ local function askedSide()
     for _, side in ipairs({ "a", "b" }) do if Duels.mySides[side] and needs[side] then return side end end
     return nil
 end
+
+DuelDev.BotSeat = botSeat   -- for the self tests
 
 ---@param mode string
 local function start(mode)
@@ -430,6 +436,70 @@ function commands.probe(rest)
         pcall(probeFrame.UnregisterEvent, probeFrame, "PLAYER_REGEN_DISABLED")
     end
     say("probe " .. word)
+end
+
+------------------------------------------------------------------ duels with other guilds: what this client can do
+
+-- Text of any client value; a secret one is only named.
+---@param value any
+---@return string
+local function rawText(value)
+    if value ~= nil and addon.Api.NotSecret(value) == nil then return "<secret>" end
+    return type(value) == "string" and ('"' .. addon.Utility.Escape(value) .. '"') or tostring(value)
+end
+
+---@param reader function|nil
+---@param ... any
+---@return string
+local function rawRead(reader, ...)
+    if not reader then return "<no such function>" end
+    local results = { pcall(reader, ...) }
+    if not results[1] then return "<error>" end
+    return rawText(results[2]) .. ", " .. rawText(results[3])
+end
+
+local outsideListener
+local function listenOutside()
+    if outsideListener then return end
+    addon.Api.RegisterAddonPrefix(PROBE_PREFIX)
+    outsideListener = CreateFrame("Frame")
+    pcall(outsideListener.RegisterEvent, outsideListener, "CHAT_MSG_ADDON")
+    outsideListener:SetScript("OnEvent", function(_, _, prefix, text, chatType, sender)
+        if addon.Api.NotSecret(prefix) ~= PROBE_PREFIX then return end
+        say(("arrived by %s from %s: %s"):format(rawText(chatType), rawText(sender), rawText(text)))
+    end)
+end
+listenOutside()
+
+---@param chatType string
+---@param target string|number|nil
+local function sendOutsideProbe(chatType, target)
+    say(("send %s: %s"):format(chatType, rawRead(C_ChatInfo.SendAddonMessage, PROBE_PREFIX, "outside " .. chatType, chatType, target)))
+end
+
+function commands.outside(rest)
+    local OutsideChannel, OutsideDuels, Api = addon.OutsideChannel, addon.OutsideDuels, addon.Api
+    local now = addon.Utility.Now()
+    local number = Api.ChannelNumber(OutsideChannel.CHAT_CHANNEL)
+    local facts = Api.PlayerFacts("target", Api.InCombat())
+    say(("other guilds: %s%s, hidden channel %s, own message came back: %s, deaf: %s"):format(OutsideDuels.IsOn() and "on" or "off",
+        OutsideDuels.IsUnasked() and " (not asked yet)" or "", number and ("no. " .. number) or "not joined",
+        tostring(OutsideChannel.hasEcho), tostring(OutsideChannel.isDeaf)))
+    if facts.isPlayer then
+        say(("target: UnitName %s | GetGuildInfo %s | read as %s"):format(rawRead(UnitName, "target"), rawRead(GetGuildInfo, "target"),
+            tostring(facts.exactName)))
+        local seen = facts.exactName and OutsideDuels.Seen(facts.exactName, now)
+        say(("target takes duels: %s, blocked: %s"):format(seen and "yes" or "not known",
+            tostring(facts.exactName ~= nil and OutsideDuels.IsBlocked(facts.exactName))))
+    end
+    if tostring(rest or ""):match("^send") then
+        if number then sendOutsideProbe("CHANNEL", number) else say("send CHANNEL: not joined") end
+        if facts.exactName then
+            sendOutsideProbe("WHISPER", addon.Utility.WhisperTarget(facts.exactName) or facts.exactName)
+        else say("send WHISPER: target a player first") end
+        sendOutsideProbe("SAY")
+        sendOutsideProbe("YELL")
+    end
 end
 
 addon.SlashCommands.duel = function(arguments)

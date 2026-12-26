@@ -23,6 +23,33 @@ local EFFECT_VALUES = {
     condition = set({ "selfBelow", "targetAsleep" }),
 }
 local PERCENT_FIELDS = set({ "chance", "pct", "share", "below" })
+local NEEDS_POWER = set({ "multiHit", "lifesteal", "recoil", "execute", "pierce", "charge", "sacrifice", "bonusVsStatus", "splash", "throw" })
+
+-- One effect list: vocabulary, exactly its fields, values in bounds; the lists inside a `when` too.
+local function checkEffects(harness, addon, entry, effects)
+    local catalog, label = addon.DuelAbilities, entry.id
+    for _, effect in ipairs(effects) do
+        local fields = catalog.EFFECTS[effect.type]
+        harness.truthy(fields, label .. " unknown effect " .. tostring(effect.type))
+        local allowed = set(fields)
+        for key, value in pairs(effect) do
+            if key ~= "type" then
+                harness.truthy(allowed[key], label .. " " .. effect.type .. " has an unknown field " .. key)
+                if key == "condition" and effect.type == "when" then
+                    harness.truthy(addon.DuelEffects.CONDITIONS[value], label .. " condition " .. tostring(value))
+                elseif EFFECT_VALUES[key] then harness.truthy(EFFECT_VALUES[key][value], label .. " " .. key .. " = " .. tostring(value)) end
+                if PERCENT_FIELDS[key] then harness.truthy(value >= 0 and value <= 100, label .. " " .. key) end
+                if key == "element" then harness.truthy(set(catalog.ELEMENTS)[value], label .. " field element") end
+                if key == "turns" then harness.truthy(value >= 1 and value <= 5, label .. " turns") end
+                if key == "stages" then harness.truthy(value ~= 0 and math.abs(value) <= 2, label .. " stages") end
+                if key == "power" then harness.truthy(value > 0 and value <= 150, label .. " power of " .. effect.type) end
+                if key == "per" then harness.truthy(addon.DuelEffects.COUNTS[value], label .. " counts " .. tostring(value)) end
+                if key == "effects" or key == "instead" then checkEffects(harness, addon, entry, value) end
+            end
+        end
+        if NEEDS_POWER[effect.type] then harness.truthy(entry.power > 0, label .. " " .. effect.type .. " needs power") end
+    end
+end
 
 return {
     ["duel catalog: 100 abilities with unique ids and names, counts per rarity"] = function(harness)
@@ -107,23 +134,7 @@ return {
             harness.truthy(entry.cooldown >= rarity.cooldown[1] and entry.cooldown <= rarity.cooldown[2], label .. " cooldown")
             harness.truthy(type(entry.description) == "string" and #entry.description >= 10 and #entry.description <= 160, label .. " description")
             harness.truthy(entry.power > 0 or #entry.effects > 0, label .. " does nothing")
-            for _, effect in ipairs(entry.effects) do
-                local fields = catalog.EFFECTS[effect.type]
-                harness.truthy(fields, label .. " unknown effect " .. tostring(effect.type))
-                local allowed = set(fields)
-                for key, value in pairs(effect) do
-                    if key ~= "type" then
-                        harness.truthy(allowed[key], label .. " " .. effect.type .. " has an unknown field " .. key)
-                        if EFFECT_VALUES[key] then harness.truthy(EFFECT_VALUES[key][value], label .. " " .. key .. " = " .. tostring(value)) end
-                        if PERCENT_FIELDS[key] then harness.truthy(value >= 0 and value <= 100, label .. " " .. key) end
-                        if key == "element" then harness.truthy(set(catalog.ELEMENTS)[value], label .. " field element") end
-                        if key == "turns" then harness.truthy(value >= 1 and value <= 5, label .. " turns") end
-                        if key == "stages" then harness.truthy(value ~= 0 and math.abs(value) <= 2, label .. " stages") end
-                    end
-                end
-                local needsDamage = set({ "multiHit", "lifesteal", "recoil", "execute", "pierce", "charge", "sacrifice", "bonusVsStatus" })
-                if needsDamage[effect.type] then harness.truthy(entry.power > 0, label .. " " .. effect.type .. " needs power") end
-            end
+            checkEffects(harness, harness.addon(), entry, entry.effects)
         end
     end,
 
@@ -158,7 +169,7 @@ return {
         for typeID = 0, 15 do
             for _, entry in ipairs(catalog.LearnableBy(typeID)) do harness.truthy(not entry.boss, entry.id .. " learnable at random") end
         end
-        harness.equal(catalog.BossMove(11517).name, "Oggleflint's Onslaught")
+        harness.equal(catalog.BossMove(11517).name, "Follow-through")
         harness.equal(catalog.BossMove(1), nil)
     end,
 }

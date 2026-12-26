@@ -264,6 +264,23 @@ function Model.DuelEventText(event, state, players)
         return Format(Text["{name} is blown into the fight!"], { name = nameOf(state, event.t, event.slot) })
     elseif kind == "resetCooldowns" then
         return Format(Text["{name}'s moves are all ready again."], { name = nameOf(state, side) })
+    elseif kind == "burst" then
+        return Format(Text["The affliction bursts: {name} loses {amount} health."], { name = nameOf(state, event.t), amount = event.d or 0 })
+    elseif kind == "shatter" then
+        return Format(Text["The shield shatters: {name} loses {amount} health."], { name = nameOf(state, event.t), amount = event.d or 0 })
+    elseif kind == "cashIn" then
+        return Format(Text["The stored healing strikes: {name} loses {amount} health."], { name = nameOf(state, event.t), amount = event.d or 0 })
+    elseif kind == "splash" then
+        return Format(Text["{name} is caught in it and loses {amount} health."], { name = nameOf(state, event.t, event.slot), amount = event.d or 0 })
+    elseif kind == "feast" then
+        return Format(Text["{name} feeds on the affliction."], { name = nameOf(state, side) })
+    elseif kind == "passOn" then
+        return Format(Text["{name} passes its afflictions to {target}."], { name = nameOf(state, side), target = nameOf(state, event.t) })
+    elseif kind == "steal" then
+        return Format(Text["{name} steals the raised stats of {target}."], { name = nameOf(state, side), target = nameOf(state, event.t) })
+    elseif kind == "jam" then
+        return Format(Text["{name} can't use {move} for {turns} more turns."], { name = nameOf(state, event.t),
+            move = entryName(event.mv, DuelMoves.MOVES), turns = event.turns or 0 })
     elseif kind == "sacrifice" then
         return Format(Text["{name} gives everything."], { name = nameOf(state, side) })
     elseif kind == "block" then
@@ -381,8 +398,8 @@ Model.DUEL_PARTICLE_BUDGET = 80        -- live particles in the battle view at m
 local TIMING = { cast = 0.3, travel = 0.3, impact = 0.6 }
 local LEGENDARY_TIMING = { cast = 0.2, travel = 0.5, impact = 0.5 }
 
--- particle steps the "reduced" option drops (poses, numbers and icons stay)
-Model.DUEL_PARTICLE_STEPS = { burst = true, ring = true, projectile = true, flash = true, edge = true, trail = true }
+-- particle steps (and the spin) the "reduced" option drops (poses, numbers and icons stay)
+Model.DUEL_PARTICLE_STEPS = { burst = true, ring = true, projectile = true, flash = true, edge = true, trail = true, spin = true }
 
 -- statuses (and the dot kinds): their particles while they tick or start
 Model.DUEL_STATUS_EFFECTS = {
@@ -407,7 +424,7 @@ Model.DUEL_STATUS_EFFECTS = {
 
 ---@class DuelPlanStep
 ---@field at number seconds from the start of the event
----@field kind string pose, burst, ring, projectile, lunge, shake, number, flash, glow, icon, float, stars, die, revive, slideOut, slideIn, health, stages, edge, trail, team
+---@field kind string pose, spin, burst, ring, projectile, lunge, shake, number, flash, glow, icon, float, stars, die, revive, slideOut, slideIn, health, stages, edge, trail, team
 ---@field who? "user"|"target"|"scene"
 
 ---@class DuelPlan
@@ -474,6 +491,7 @@ function PLANS.hit(event, context)
     local scale = legendary and 2 or 1
     local critical = not event.blocked and (event.d or 0) >= 0.3 * math.max(1, context.mhp or event.d or 1)
     add(steps, { at = 0, kind = "health", who = "target", hp = event.hp })
+    if context.entry and context.entry.show == "spin" then add(steps, { at = 0, kind = "spin", who = "user", duration = impact }) end
     if event.blocked then
         add(steps, { at = 0, kind = "clash", who = "target" })
         add(steps, { at = 0, kind = "ring", who = "target", color = BLUE, from = 20, to = 90 })
@@ -704,8 +722,55 @@ function PLANS.resetCooldowns(event, context)
         { at = 0, kind = "ring", who = "user", color = GOLD, from = 80, to = 20 } } }
 end
 
--- catalog effects that change a hit or a rule and have no event of their own (their hits and refusals have plans)
-Model.DUEL_EFFECT_MODIFIERS = { requires = true, noRepeat = true, bonusVsStatus = true, multiHit = true }
+-- a payoff that deals damage of its own: something breaks off the target
+---@param color number[]
+local function payoffPlan(color)
+    return function(event, context)
+        return { duration = 0.7, steps = {
+            { at = 0, kind = "ring", who = "target", color = color, from = 90, to = 20 },
+            { at = 0.15, kind = "burst", who = "target", color = color, count = 18, speed = 170 },
+            { at = 0.15, kind = "pose", who = "target", pose = "hurt" },
+            { at = 0.15, kind = "health", who = "target", hp = event.hp },
+            { at = 0.15, kind = "number", who = "target", text = "-" .. (event.d or 0), color = RED },
+            { at = 0.3, kind = "stages", who = "target" }, { at = 0.3, kind = "stages", who = "user" },
+        } }
+    end
+end
+PLANS.burst = payoffPlan(GOLD)
+PLANS.shatter = payoffPlan({ 0.5, 0.8, 1 })
+PLANS.cashIn = payoffPlan(GREEN)
+
+-- a hit on a companion that waits: only its bar changes, the ring shows where it came from
+function PLANS.splash(event, context)
+    return { duration = 0.4, steps = { { at = 0, kind = "ring", who = "target", color = RED, from = 60, to = 140 },
+        { at = 0.1, kind = "health", who = "target", hp = event.hp, slot = event.slot } } }
+end
+
+-- something moves from the target to the user (or back for passOn)
+---@param from "user"|"target"
+---@param color number[]
+local function handOverPlan(from, color)
+    local to = from == "user" and "target" or "user"
+    return function(event, context)
+        return { duration = 0.7, steps = {
+            { at = 0, kind = "projectile", who = from, color = color, size = 14, duration = 0.3 },
+            { at = 0.3, kind = "glow", who = to, color = color },
+            { at = 0.35, kind = "stages", who = "user" }, { at = 0.35, kind = "stages", who = "target" },
+        } }
+    end
+end
+PLANS.feast = handOverPlan("target", GREEN)
+PLANS.passOn = handOverPlan("user", PURPLE)
+PLANS.steal = handOverPlan("target", GOLD)
+
+function PLANS.jam(event, context)
+    return { duration = 0.6, steps = { { at = 0, kind = "ring", who = "target", color = GREY, from = 90, to = 20 },
+        { at = 0.2, kind = "stages", who = "target" } } }
+end
+
+-- catalog effects that change a hit or a rule and have no event of their own (their hits, statuses and refusals have plans)
+Model.DUEL_EFFECT_MODIFIERS = { requires = true, noRepeat = true, bonusVsStatus = true, multiHit = true, when = true, scale = true,
+    bolts = true, strike = true, throw = true, rekindle = true }
 
 Model.DUEL_PLANS = PLANS
 

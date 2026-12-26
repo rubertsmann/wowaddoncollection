@@ -100,6 +100,9 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   /reload loses the stake (wins count against the daily win limit). The start / give up icon sits on the stake line;
   below it your best distance and your places on today's and this week's board, on two lines. Everybody runs the same course on a server day.
   The guild board shows the best distances and the recent runs. Needs an active companion.
+- **First steps tour:** a red arrow leads new players through every part of the addon with a short note at each stop. Next
+  and Back open the places, the cross ends it. Later, things that show up for the first time get one tip each. Start it
+  again with `/gg tour` or in Options > AddOns > GuildGames AZEcaught ("Show the tour"); `/gg tour off` ends it.
 - **AZEcaught:** catch NPCs and raise one as a companion.
   - Every hostile NPC you fight lands in your **collection**. When one is below 35% health, a rope icon shows on its
     nameplate. Throw the rope (click the icon, bind "AZEcaught: throw rope" in the key bindings, or `/gg catch` in a
@@ -221,6 +224,10 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   without a winner). The inviter's choice counts for both (a pause icon on the invite); against NPCs your own does.
   Options > AddOns > GuildGames AZEcaught > Companion duels: invites on/off, battle effects full or reduced, in combat
   pause or end the duel.
+- **Duels with other guilds:** optional, asked once after the login (options: Companion duels). The crossed swords then
+  also appear at nearby players of another guild, or without one, who said yes too. Same rules as guild duels. The
+  invite shows their guild and has a Block button; blocked players are listed in the options. The first win of the day
+  pays 20 AzeCoin (a surrender does not). The Arena view keeps a list of these opponents. Everything else stays in the guild.
 - **Duel level ("DLvl"):** every fight context (duel plate, NPC duel icon, team picker, Abilities tab, roster row,
   a creature's info panel) shows one level for a fighter's strength: the level of an untrained normal creature with
   the same attack and defense, so rarity, training, arena level, hearts and buffs are all in it. Rarity adds only a
@@ -280,7 +287,7 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   character, it never resets); a first win pays the boss coins and its trophy, a loss can be retried at once. The first win also **catches the boss**: a window
   shows it with a glowing rope, a click throws it and the boss joins your companions (closed without a click, the
   ring shows the boss with a rope until you catch it). Every boss has its own legendary **boss move** named after it
-  ("Oggleflint's Onslaught"), learnable by companions of the boss's creature type; the boss fights with it. The catch
+  ("Jergosh's Curse"); 20 famous bosses have a signature move (Herod's "Whirlwind") and 27 a combo move whose card turns gold at its moment ("Butcher's Cut" on a bleeding target); learnable by companions of the boss's creature type; the boss fights with it. The catch
   gives the boss's **book**: after the catch animation the book grows out of the rope in a holy aura, a click takes it
   with a big "You received" (it is in your bags from the catch on, also when you close the window early; a full stack
   keeps the catch but not the book). On a legendary shop day the second legendary slot sells a boss book. Their tooltips
@@ -345,6 +352,7 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   corner (or the header) to move the window; drag the grip in the bottom-right corner to scale it, double-click it to
   reset the size. Position and size are saved. The gold **?** left of the grip opens the change log (every version,
   newest first).
+- `/gg tour [off]`: the first steps tour
 - `/gg version | comm | hello | debug [n] | trace [n] [problems] | clean [confirm] | locale [code|auto]`
 - AZEcaught diagnostics: `/gg caught state | log [n] [filter] | wallet | chance | collection | dump [unit] | verbose on|off |
   notify on|off | export | probe | model` (`model`: the companion model's animations and camera, shown for 15 s). Every catch logs everything the client tells about the NPC (`/gg caught log 1 catch.dump`). The journal keeps the last 400 AZEcaught steps (throws, rolls with every factor, care, hearts, money).
@@ -360,6 +368,9 @@ self-reported, so the guild has to trust its members.
 The comms layer is **LibGuildSync-1.0** (embedded under `Libs/LibGuildSync`, shared with ProfessionShare): chunking, one
 send budget for every addon that embeds it, the guild-only gate, record pulls with retries. Protocol:
 [docs/protocol.md](docs/protocol.md).
+
+Duels with other guilds use a second, separate channel (prefix `GGDuel`), only after the player said yes: a hidden chat
+channel says who takes duels, the duel itself goes by addon whisper. No records travel there.
 
 ## Development
 - Tests: `luajit tests/run.lua` (needs `Libs/LibGuildSync`, created by deploy; `--repo-only` makes just that link).
@@ -395,6 +406,8 @@ send budget for every addon that embeds it, the guild-only gate, record pulls wi
   `reset [key] [catch]` (forget wins and catches, or only the catches), `moves [key]` (each boss's move),
   `book [key] [n]` (a boss move's book into the bags), `models [key]` (which boss models draw);
   `[key]` defaults to the dungeon you are in, else ragefire. `/ggd duel win` wins the running duel at once.
+- Self tests with one player (dev build, `UI/SelfTest.lua`): `/ggd testoutside`, `/ggd testinvite`, `/ggd testtour`,
+  `/ggd testall`, `/ggd testclean`. Results go to the chat and, after `/reload`, to the saved journal ("selftest").
 - Dev only: `/ggd anim` (animation probe), `/ggd anim speed 0.25`, `/ggd game sim <n>` (fake leaderboard players that are
   never stored or sent), `/ggd wounds [set <n> <pct> | random | heal]` (sets the roster's health to try the views), `/ggd innheal [wound]` (the innkeeper's healing dialogue without an innkeeper; `wound` wounds the roster first), `/ggd innprobe [label]` (what the client tells about an NPC dialog: options, tooltip, resting,
   home inn, dialog frame; to chat and the journal). Offline: `luajit tools/coinflip.lua [H|T] [flips]`.

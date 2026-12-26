@@ -1249,7 +1249,7 @@ local function ledgerFormat(kind)
         arena = Text["Arena win: {name}"], bet = Text["Arena bet"], betwin = Text["Arena bet won"],
         cap = Text["Daily win limit: {name}"], coins = Text["Cut to whole AzeCoin"], dev = Text["Dev: {name}"],
         runner = Text["Companion Dash"], lanes = Text["Survivor Dash coins"], payout = Text["Weekly TLevel payout"],
-        npcduel = Text["NPC duel won: {name}"] })[kind]
+        npcduel = Text["NPC duel won: {name}"], outsideduel = Text["Duel won against {name}"] })[kind]
 end
 
 -- the casino games my record keeps plays of, with their history line

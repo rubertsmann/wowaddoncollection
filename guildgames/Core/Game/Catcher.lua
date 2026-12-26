@@ -553,6 +553,10 @@ local function iconFor(unit)
     arrowGlow:SetPoint("CENTER", arrow, "CENTER")
     arrow:Hide(); arrowGlow:Hide()
     button.arrow, button.arrowGlow = arrow, arrowGlow
+    -- the words above the arrow; the room for its swing stays free
+    local arrowLabel = addon.HelperArrow.CreateLabel(button)
+    arrowLabel:SetPoint("BOTTOM", button, "TOP", 0, ARROW_SIZE + 14); arrowLabel:Hide()
+    button.arrowLabel = arrowLabel
     button.animationTime = 0
     button:SetScript("OnUpdate", function(self, elapsedSeconds)
         if self.armedAt then
@@ -871,7 +875,9 @@ function Catcher.StyleIcon(button, snapshot)
     local hinting = (Catcher.forceHint or AzeCaught.NeedsThrowHint()) and not armed
     button.hinting = hinting
     button.arrow:SetShown(hinting); button.arrowGlow:SetShown(hinting)
+    button.arrowLabel:SetShown(hinting)
     if hinting then
+        button.arrowLabel:SetLabel(Text["Weaken it, then click the rope to catch it."])
         button.arrow:ClearAllPoints(); button.arrow:SetPoint("BOTTOM", button, "TOP", 0, 4)
         if not Catcher.hintPrinted then
             Catcher.hintPrinted = true

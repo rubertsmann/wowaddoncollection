@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+- First steps tour: a red arrow leads new players through the companion, every tab, every game and the window, with a
+  short note at each stop. Later, new things get one tip each. Everyone can start it with `/gg tour` or in the options
+  ("Show the tour"). The arrows for the first rope throw and the first arena fight now say what to do.
+- Companion duels with players of other guilds, or without one: optional, asked once after the login. The crossed swords
+  appear at players nearby who said yes too. Block list, an option to hide other players' creature nicknames, a list
+  of past opponents, and 20 AzeCoin for the first win of the day. Boards and tasks stay in the guild. (LibGuildSync
+  MINOR 13, own protocol 1.0; the guild protocol is unchanged.)
+- Companion duels: 20 dungeon bosses teach a signature move of their own, such as Herod's Whirlwind (the companion spins),
+  Whitemane's Resurrection (brings a fainted companion back once per duel) or Arugal's Worgen Curse. 26 other boss moves
+  now fit their boss better. Books and learned moves of these bosses stay and turn into the new move.
+- Companion duels: 27 more boss moves are combo moves that pay off at the right moment, such as Butcher's Cut (all the
+  bleeding at once) or Follow-through (swings again right after a hit). At its moment a move's card turns gold.
+
 ## 1.22.0 (2026-12-24, protocol 2.5, schema 4, LibGuildSync MINOR 12)
 - Survivor: every attack now has two paths. Fire bolt: Volcano / Ring. Cleave: Infinite / Knockout. Frost nova:
   Zero / Iced. Arcane missiles: Blast / Beam. Multi-shot: Rapid / Needle. Chain lightning: Tesla / Surge. Ice lance:

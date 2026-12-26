@@ -439,6 +439,7 @@ end
 ---@class NpcDuelFighter one creature of a team kept from the last duel
 ---@field npc integer
 ---@field n string its name (my companion: its nickname when it has one)
+---@field nk? string its nickname, only where the two are kept apart (duels with other guilds)
 ---@field l integer TLevel (kept for old entries, not shown)
 ---@field dl? integer duel level at the end of the fight (missing in entries kept before it existed)
 ---@field ty integer creature type id
@@ -447,19 +448,21 @@ end
 
 ---@param fighter table a fighter snapshot of the duel session
 ---@param duelist table|nil the engine's duelist of it (hp at the end)
+---@param apart? boolean keep the nickname apart from the name
 ---@return NpcDuelFighter|nil
-local function keptFighter(fighter, duelist)
+local function keptFighter(fighter, duelist, apart)
     if type(fighter) ~= "table" then return nil end
     local moves = {}
     for _, id in ipairs(type(fighter.mv) == "table" and fighter.mv or {}) do
         if #moves < 4 and addon.DuelAbilities.Get(id) then moves[#moves + 1] = id end
     end
     local npc = addon.Utility.SafeInteger(fighter.npc, 1, addon.AzeCaught.MAXIMUM_ID)
-    local name = addon.Utility.CleanString(fighter.nk, addon.AzeCaught.MAXIMUM_NAME_BYTES) or addon.Utility.CleanString(fighter.n, addon.AzeCaught.MAXIMUM_NAME_BYTES)
+    local name = addon.Utility.CleanString(fighter.n, addon.AzeCaught.MAXIMUM_NAME_BYTES)
+    if not apart then name = addon.Utility.CleanString(fighter.nk, addon.AzeCaught.MAXIMUM_NAME_BYTES) or name end
     if not (npc and name) then return nil end
     local duelLevel = addon.Utility.SafeInteger(fighter.dl, 1, addon.Arena.MAXIMUM_STAT)
     if not duelLevel and fighter.atk ~= nil and fighter.def ~= nil then duelLevel = addon.Arena.DuelLevel(fighter) end
-    return { npc = npc, n = name, l = addon.Utility.SafeInteger(fighter.tl or fighter.l, -10, 200) or 1, dl = duelLevel,
+    return { npc = npc, n = name, nk = apart and addon.AzeCaught.CleanNickname(fighter.nk) or nil, l = addon.Utility.SafeInteger(fighter.tl or fighter.l, -10, 200) or 1, dl = duelLevel,
         ty = addon.Utility.SafeInteger(fighter.ty, 0, 100) or 0, mv = moves,
         ko = (type(duelist) == "table" and tonumber(duelist.hp) and duelist.hp <= 0 or fighter.ko == true) and true or nil }
 end
@@ -467,16 +470,18 @@ end
 -- A clean kept team (1..TEAM_LIMIT fighters), or nil.
 ---@param raw any
 ---@param sideState? table the engine's side ({ team = duelists })
+---@param apart? boolean keep nicknames apart from the names
 ---@return NpcDuelFighter[]|nil
-local function keptTeam(raw, sideState)
+local function keptTeam(raw, sideState, apart)
     if type(raw) ~= "table" or #raw < 1 or #raw > addon.Duel.TEAM_LIMIT then return nil end
     local team = {}
     for index = 1, #raw do
-        local fighter = keptFighter(raw[index], sideState and type(sideState.team) == "table" and sideState.team[index] or nil)
+        local fighter = keptFighter(raw[index], sideState and type(sideState.team) == "table" and sideState.team[index] or nil, apart)
         if fighter then team[#team + 1] = fighter end
     end
     return #team > 0 and team or nil
 end
+NpcDuels.KeptTeam = keptTeam
 
 -- Keeps both teams of a finished NPC duel in the NPC's library entry (the last duel replaces the one before):
 -- `teams.a` mine, `teams.b` the NPC's, `sides` the engine's end state for who was knocked out.
@@ -505,10 +510,11 @@ end
 
 -- A clean kept last duel (CreatureLibrary.SanitizePersisted), or nil.
 ---@param raw any
+---@param apart? boolean its teams keep nicknames apart from the names
 ---@return table|nil
-function NpcDuels.SanitizeLast(raw)
+function NpcDuels.SanitizeLast(raw, apart)
     if type(raw) ~= "table" or (raw.r ~= "w" and raw.r ~= "l") then return nil end
-    local mine, theirs = keptTeam(raw.a), keptTeam(raw.b)
+    local mine, theirs = keptTeam(raw.a, nil, apart), keptTeam(raw.b, nil, apart)
     if not (mine and theirs) then return nil end
     return { r = raw.r, t = addon.Utility.SafeInteger(raw.t, 1, 4000000000), a = mine, b = theirs }
 end

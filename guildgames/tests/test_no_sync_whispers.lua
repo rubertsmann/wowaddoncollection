@@ -7,6 +7,13 @@ local FORBIDDEN = { '"WHISPER"', "RecipientOffline", "DropWhispersTo", "RecordUn
 -- Words that describe the sync as whispering (comments and locale strings); the player's own chat whispers do not use them.
 local SYNC_WHISPER_PHRASES = { "via=", "sync whisper", "addon whisper", "by whisper", "over whisper", "via whisper",
     "whispered answer", "whisper answer", "whispers the answer", "whisper fallback", "asked name", "realm copy" }
+
+-- Duels with players outside the guild have their own channel, which does use addon whispers: only these files may name
+-- them. The guild channel stays as it is (the tests below).
+local OUTSIDE_FILES = { ["Core/Net/OutsideChannel.lua"] = true, ["UI/DuelDev.lua"] = true,
+    ["UI/SelfTest.lua"] = true }   -- the last two: dev probes
+local WHISPER_TARGET_FILES = { ["Core/Net/OutsideChannel.lua"] = true, ["Core/Game/Api.lua"] = true, ["UI/DuelDev.lua"] = true,
+    ["UI/SelfTest.lua"] = true }
 ---@return string[]
 local function addonFiles()
     local files = {}
@@ -29,7 +36,7 @@ return {
             local handle = assert(io.open(path, "rb"))
             local source = handle:read("*a"); handle:close()
             for _, word in ipairs(FORBIDDEN) do
-                if source:find(word, 1, true) then findings[#findings + 1] = path .. ": " .. word end
+                if source:find(word, 1, true) and not (word == '"WHISPER"' and OUTSIDE_FILES[path]) then findings[#findings + 1] = path .. ": " .. word end
             end
         end
         harness.equal(#findings, 0, table.concat(findings, "; "))
@@ -40,7 +47,7 @@ return {
         for _, path in ipairs(addonFiles()) do
             local handle = assert(io.open(path, "rb"))
             local source = handle:read("*a"); handle:close()
-            if source:find("Utility.WhisperTarget", 1, true) then findings[#findings + 1] = path .. ": Utility.WhisperTarget" end
+            if source:find("Utility.WhisperTarget", 1, true) and not WHISPER_TARGET_FILES[path] then findings[#findings + 1] = path .. ": Utility.WhisperTarget" end
             local texts = {}
             for line in source:gmatch("[^\n]+") do texts[#texts + 1] = line:match("%-%-(.*)$") end
             if path:match("^Locales/") then
@@ -49,7 +56,7 @@ return {
             for _, text in ipairs(texts) do
                 local lower = text:lower()
                 for _, phrase in ipairs(SYNC_WHISPER_PHRASES) do
-                    if lower:find(phrase, 1, true) then findings[#findings + 1] = path .. ": " .. phrase end
+                    if lower:find(phrase, 1, true) and not (OUTSIDE_FILES[path] and (phrase == "addon whisper" or phrase == "by whisper")) then findings[#findings + 1] = path .. ": " .. phrase end
                 end
             end
         end

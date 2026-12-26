@@ -252,6 +252,30 @@ protocol, so ProfessionShare and GuildGames never read each other's messages.
 - Nothing is stored and nothing is paid: a duel changes no record, wallet or companion.
 - Budget: one message per action; a 6-fighter `team` stays under 2 KB encoded (tests/test_duel_remote.lua).
 
+## Duels with other guilds (own protocol 1.0, prefix `GGDuel`, feature 198)
+A second LibGuildSync channel (open mode, MINOR 13), separate from `GGames`: no roster, HELLO or records. Nothing is
+joined, sent or read until the player said yes. Dev build: prefix `GGDuelDev`, chat channel `GGDuelsDev`.
+Players are named by `Utility.ExactName` ("First Surname", never completed from the roster).
+
+| message | sent on | fields | meaning |
+|---|---|---|---|
+| `HI` | chat channel `GGDuels` | `ver`, `c` 0 \| 1 (has a companion) | I take duels; on joining and every 10 to 12 min |
+| `ASK` | chat channel | `to` | do you take duels? answered with `HI`, at most once a minute |
+| `BYE` | chat channel | - | I no longer do |
+| `INVITE` | whisper | as `DUEL` `inv` plus `g` (guild name, <= 96 bytes) | invite; dropped after 20 s in the queue |
+| `DUEL` | whisper | as in the guild, every other `k` | the duel |
+
+- Without a working chat channel (`ECHO_WAIT` 60 s without my own `HI`, or not joined) `ASK` and `HI` go by whisper; a
+  whispered `HI` counts only from a player I asked. A duel message on the chat channel is dropped.
+- The hidden channel and whispers are counted apart (4000 and 300 messages a minute from all strangers together), so a
+  full channel leaves room for invites; an answer to my own question always counts. `tests/test_outside_crowd.lua`
+  simulates up to 5000 players.
+- Not heard: guild members (they use GUILD), blocked, ignored and muted players. 40 messages a minute from one player
+  mute them for 15 minutes, locally and in memory; my opponent has a limit of 120, above it the duel ends.
+- Invites: 5 minutes of silence after a decline or an expiry, one window per 2 minutes over all strangers, one automatic
+  refusal per player per 5 minutes.
+- A creature's name `n` is replaced by the receiver's library name; `nk` is cleaned and can be hidden by an option.
+
 ## Creature library collection (protocol 2.4, feature 102, additive)
 - **`CREQ {id, lib}`** on GUILD: the maintainer (`Model.IsBuildViewer`, a name hash; the sender name is the server's)
   asks for creature knowledge. `id` = its server time, `lib` = the asker's shipped data version. At most once a minute.

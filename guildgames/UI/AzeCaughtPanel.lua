@@ -957,8 +957,10 @@ local function fillCollectionRow(row, entry)
     if entry.duelRow then   -- an NPC I fought: name in its rarity colour, won (green) / lost (red)
         row.active:SetShown(false)
         row.selected:SetShown(entry.npc == Panel.state.selectedNpc)
-        addon.UI.Widgets.FitText(row.name, (entry.trophy and (inlineIcon("trophy", 11) .. " ") or "") .. "|cff"
-            .. (RARITY_COLOR[entry.cls] or "ffffff") .. addon.Utility.Escape(entry.name) .. "|r", 0.85)
+        if entry.player then   -- a player of another guild
+            addon.UI.Widgets.FitText(row.name, "|cff99ccff" .. addon.Utility.Escape(entry.name) .. "|r", 0.85)
+        else addon.UI.Widgets.FitText(row.name, (entry.trophy and (inlineIcon("trophy", 11) .. " ") or "") .. "|cff"
+            .. (RARITY_COLOR[entry.cls] or "ffffff") .. addon.Utility.Escape(entry.name) .. "|r", 0.85) end
         row.info:SetText(("|cff66ff66%d|r |cffaaaaaa:|r |cffff6060%d|r"):format(entry.won, entry.lost))
         row.health:Hide()
         return
@@ -1037,10 +1039,35 @@ Panel.TEAMS_TOP = -46   -- where the list starts: under the section buttons
 Panel.TEAMS_HEADER = 40   -- title and "when"
 Panel.TEAMS_BOX_WIDTH = 292
 
+-- The Duels rows: players of other guilds I fought (newest first), then the NPCs. A player's row has its own kind of key
+-- instead of an npc id, and the creature that led their last team as its look.
+---@return table[]
+function Panel.DuelRows()
+    local rows = {}
+    for _, item in ipairs(addon.OutsideDuels.Opponents()) do
+        local lead = item.last and item.last.b[1]
+        rows[#rows + 1] = { npc = "player:" .. item.name, player = true, name = item.name, guild = item.guild, won = item.won, lost = item.lost,
+            at = item.at, last = item.last, look = lead and lead.npc or nil, duelRow = true }
+    end
+    for _, item in ipairs(addon.NpcDuels.Fought(addon.CreatureLibrary.clientLocale)) do
+        item.duelRow = true
+        rows[#rows + 1] = item
+    end
+    return rows
+end
+
+-- Both teams of the last duel against a Duels row, or nil.
+---@param row table
+---@return table|nil
+function Panel.LastTeamsOf(row)
+    if row.player then return row.last end
+    return addon.NpcDuels.LastTeams(row.npc)
+end
+
 -- The selected Duels row (or nil).
 ---@return table|nil
 function Panel.SelectedDuelRow()
-    for _, item in ipairs(addon.NpcDuels.Fought(addon.CreatureLibrary.clientLocale)) do
+    for _, item in ipairs(Panel.DuelRows()) do
         if item.npc == Panel.state.selectedNpc then return item end
     end
     return nil
@@ -1076,14 +1103,16 @@ end
 
 ---@param row table
 ---@param fighter NpcDuelFighter|nil
-local function fillTeamRow(row, fighter)
+---@param isForeign? boolean another player's creature: its nickname follows the option
+local function fillTeamRow(row, fighter, isForeign)
     row:SetShown(fighter ~= nil)
     if not fighter then return end
     local DuelAbilities = addon.DuelAbilities
     local typeKey = DuelAbilities.TypeName(fighter.ty)
     local color = fighter.ko and "888888" or "ffffff"
     local level = fighter.dl and Format(Text["DLvl {n}"], { n = fighter.dl }) or ""
-    addon.UI.Widgets.FitText(row.name, ("|cff%s%s|r |cffffd060%s|r |cffaaaaaa%s|r%s"):format(color, addon.Utility.Escape(fighter.n), level,
+    addon.UI.Widgets.FitText(row.name, ("|cff%s%s|r |cffffd060%s|r |cffaaaaaa%s|r%s"):format(color,
+        addon.Utility.Escape(AzeCaught.ShownName({ n = fighter.n, nk = fighter.nk, isForeign = isForeign })), level,
         typeKey and DuelAbilities.TYPE_TEXTS[typeKey] or "", fighter.ko and (" |cffff6060" .. Text["out"] .. "|r") or ""), 0.8)
     for index, slot in ipairs(row.moves) do
         local ability = DuelAbilities.Get(fighter.mv[index])
@@ -1099,14 +1128,14 @@ end
 -- Opens the teams dialog for the selected Duels row: its team and mine from the last duel.
 function Panel.ShowSelectedTeams()
     local row = Panel.SelectedDuelRow()
-    local last = row and addon.NpcDuels.LastTeams(row.npc)
+    local last = row and Panel.LastTeamsOf(row)
     if not last then addon.Print(Text["No team kept yet: fight this NPC once more."]) return end
     local dialog = widgets.teamsDialog
     local name = addon.Utility.Escape(row.name)
     dialog.title:SetText(Format(last.r == "w" and Text["Last duel against {name}: won"] or Text["Last duel against {name}: lost"], { name = name }))
     dialog.when:SetText(last.t and Format(Text["Last duel {ago}"], { ago = addon.UI.Widgets.TimeAgo(last.t) }) or "")
     dialog.theirHeader:SetText(Format(Text["Team of {name}"], { name = name }))
-    for index, teamRow in ipairs(dialog.theirRows) do fillTeamRow(teamRow, last.b[index]) end
+    for index, teamRow in ipairs(dialog.theirRows) do fillTeamRow(teamRow, last.b[index], row.player) end
     for index, teamRow in ipairs(dialog.myRows) do fillTeamRow(teamRow, last.a[index]) end
     if widgets.shelfDialog then widgets.shelfDialog:Hide() end
     dialog:Show()
@@ -1317,6 +1346,13 @@ end
 function Panel.ShowDuelRowTooltip(owner, row)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     GameTooltip:SetText(addon.Utility.Escape(row.name), 1, 0.82, 0)
+    if row.player then
+        GameTooltip:AddLine(row.guild ~= "" and "<" .. addon.Utility.Escape(row.guild) .. ">" or Text["No guild"], 0.6, 0.8, 1)
+        GameTooltip:AddLine(Format(Text["Won {won}, lost {lost}"], { won = row.won, lost = row.lost }), 1, 1, 1)
+        GameTooltip:AddLine(Format(Text["Last duel {ago}"], { ago = addon.UI.Widgets.TimeAgo(row.at) }), 0.7, 0.7, 0.7)
+        GameTooltip:Show()
+        return
+    end
     GameTooltip:AddLine(Format(Text["Met {found} times, won {won}, lost {lost}"], { found = row.found, won = row.won, lost = row.lost }), 1, 1, 1)
     if row.at then GameTooltip:AddLine(Format(Text["Last duel {ago}"], { ago = addon.UI.Widgets.TimeAgo(row.at) }), 0.7, 0.7, 0.7) end
     local place = Panel.DuelRowPlace(row)
@@ -1595,8 +1631,6 @@ end
 -- Like the first-throw arrow: a bobbing red arrow shows the way to the first fight, once: the Arena tab, then the
 -- fight request on the Fights page. Each step ends when it is done; after the first request was sent it never shows
 -- again (settings().arenaGuide = "done"). Only with a companion (no fight without one).
-local GUIDE_ARROW = "Interface\\Buttons\\UI-MicroStream-Red"   -- points down
-local GUIDE_FALLBACK = { 1, 0.15, 0.1, 1 }
 local GUIDE_NEXT = { arena = "request", request = "done" }
 
 -- The current guide step, or nil (done or no companion). The older steps "pet" and "fight" (the Guild view's fight
@@ -1619,22 +1653,12 @@ end
 
 ---@param panel table
 local function buildGuideArrow(panel)
-    local holder = CreateFrame("Frame", nil, panel)
-    holder:SetSize(26, 26); holder:SetFrameLevel(panel:GetFrameLevel() + 60); holder:Hide()
-    holder.glow = holder:CreateTexture(nil, "OVERLAY", nil, 1)
-    holder.glow:SetPoint("CENTER"); holder.glow:SetSize(42, 42)
-    addon.UIHelpers.SetTextureOr(holder.glow, GUIDE_ARROW, GUIDE_FALLBACK)
-    pcall(holder.glow.SetBlendMode, holder.glow, "ADD")
-    holder.glow:SetVertexColor(1, 0.2, 0.1, 0.6)
-    holder.arrow = holder:CreateTexture(nil, "OVERLAY", nil, 2)
-    holder.arrow:SetAllPoints()
-    addon.UIHelpers.SetTextureOr(holder.arrow, GUIDE_ARROW, GUIDE_FALLBACK)
-    holder.time = 0
+    local holder = addon.HelperArrow.Create(panel)
+    holder:SetFrameLevel(panel:GetFrameLevel() + 60)
+    holder.label = addon.HelperArrow.CreateLabel(holder)
     holder:SetScript("OnUpdate", function(self, elapsedSeconds)
         if not self.target then return end
-        self.time = self.time + (tonumber(elapsedSeconds) or 0)
-        local wave = 0.5 + 0.5 * math.sin(self.time * 6)
-        local push = 3 + 6 * wave
+        local push = 3 + 6 * addon.HelperArrow.Wave(self, elapsedSeconds)
         self:ClearAllPoints()
         if self.side == "left" then       -- left of the target, pointing right
             self:SetPoint("RIGHT", self.target, "LEFT", -push, 0)
@@ -1643,23 +1667,24 @@ local function buildGuideArrow(panel)
         else                              -- above the target, pointing down
             self:SetPoint("BOTTOM", self.target, "TOP", 0, push)
         end
-        self.glow:SetAlpha(0.3 + 0.6 * wave)
     end)
     widgets.guideArrow = holder
 end
 
--- Where the arrow points now: the frame and the side it sits on, or nil.
+-- Where the arrow points now: the frame, the side it sits on and a few words about it, or nil (also while the first
+-- steps tour points at something).
 ---@return table|nil target
 ---@return "above"|"left"|"right"|nil side
+---@return string|nil text
 function Panel.GuideTarget()
     local step = Panel.GuideStep()
-    if not step or not widgets.panel or not widgets.panel:IsVisible() then return nil end
-    if Panel.state.view ~= "arena" then return widgets.viewButtons.arena, "above" end
+    if not step or not widgets.panel or not widgets.panel:IsVisible() or addon.TourArrow.IsTouring() then return nil end
+    if Panel.state.view ~= "arena" then return widgets.viewButtons.arena, "above", Text["Your first fight starts here."] end
     local ArenaView = addon.ArenaView
-    if ArenaView.state.page ~= "fights" then return ArenaView.widgets.pageButtons.fights, "above" end
+    if ArenaView.state.page ~= "fights" then return ArenaView.widgets.pageButtons.fights, "above", Text["Here you ask for a fight."] end
     -- the member dropdown of the fight request
     local dropdown = ArenaView.widgets.memberDropdown
-    if dropdown and dropdown:IsShown() then return dropdown, "right" end
+    if dropdown and dropdown:IsShown() then return dropdown, "right", Text["Pick a guild member, then press Fight!"] end
     return nil
 end
 
@@ -1667,13 +1692,15 @@ end
 function Panel.UpdateGuide()
     local holder = widgets.guideArrow
     if not holder then return end
-    local target, side = Panel.GuideTarget()
+    local target, side, text = Panel.GuideTarget()
     holder.target, holder.side = target, side
     if not target then holder:Hide() return end
-    local turn = side == "left" and math.pi / 2 or side == "right" and -math.pi / 2 or 0
-    for _, texture in ipairs({ holder.arrow, holder.glow }) do
-        if texture.SetRotation then pcall(texture.SetRotation, texture, turn) end
-    end
+    addon.HelperArrow.Turn(holder, side)
+    holder.label:SetLabel(text)
+    holder.label:ClearAllPoints()
+    if side == "left" then holder.label:SetPoint("RIGHT", holder, "LEFT", -4, 0)
+    elseif side == "right" then holder.label:SetPoint("LEFT", holder, "RIGHT", 4, 0)
+    else holder.label:SetPoint("BOTTOM", holder, "TOP", 0, 4) end
     holder:Show()
 end
 
@@ -1962,17 +1989,23 @@ end
 function Panel.RefreshPreview()
     if Panel.state.section == "duels" then   -- an NPC I fought: its look from the library, name, level, record
         local row
-        for _, item in ipairs(addon.NpcDuels.Fought(addon.CreatureLibrary.clientLocale)) do
+        for _, item in ipairs(Panel.DuelRows()) do
             if item.npc == Panel.state.previewNpc then row = item end
         end
         Panel.ShowHistoryBadges(nil, nil)
         if not row then widgets.previewView.Show(nil) widgets.previewText:SetText("") return end
-        widgets.previewView.Show({ npc = row.npc, disp = row.disp })
-        widgets.previewText:SetText(("%s\n%s %d · |cff66ff66%d|r : |cffff6060%d|r"):format(addon.Utility.Escape(addon.Utility.ShortText(row.name, 20)),
-            Text["Level"], row.lvl, row.won, row.lost))
+        if row.player then
+            widgets.previewView.Show(row.look and { npc = row.look } or nil)
+            widgets.previewText:SetText(("%s\n|cff66ff66%d|r : |cffff6060%d|r"):format(addon.Utility.Escape(addon.Utility.ShortText(row.name, 20)),
+                row.won, row.lost))
+        else
+            widgets.previewView.Show({ npc = row.npc, disp = row.disp })
+            widgets.previewText:SetText(("%s\n%s %d · |cff66ff66%d|r : |cffff6060%d|r"):format(addon.Utility.Escape(addon.Utility.ShortText(row.name, 20)),
+                Text["Level"], row.lvl, row.won, row.lost))
+        end
         if widgets.mapButton then widgets.mapButton:SetEnabled(row.npc == Panel.state.selectedNpc and row.map ~= nil) end
         if widgets.teamsButton then
-            widgets.teamsButton:SetEnabled(row.npc == Panel.state.selectedNpc and addon.NpcDuels.LastTeams(row.npc) ~= nil)
+            widgets.teamsButton:SetEnabled(row.npc == Panel.state.selectedNpc and Panel.LastTeamsOf(row) ~= nil)
         end
         return
     end
@@ -2047,8 +2080,7 @@ function Panel.RefreshView()
         sections.caught = addon.Model.BuildRosterRows(AzeCaught.Roster(), caught.collection)
         widgets.sectionButtons.caught:SetLabel(Format(Text["Caught ({n})"], { n = #sections.caught }))
         widgets.sectionButtons.seen:SetLabel(Format(Text["Seen {n}"], { n = #sections.seen }))
-        sections.duels = addon.NpcDuels.Fought(addon.CreatureLibrary.clientLocale)
-        for _, row in ipairs(sections.duels) do row.duelRow = true end
+        sections.duels = Panel.DuelRows()
         widgets.sectionButtons.duels:SetLabel(Format(Text["Duels {n}"], { n = #sections.duels }))
         -- only the Duels section has actions here ("Show on map", the last teams); Caught is read-only (the box at an
         -- innkeeper changes the party), Seen too

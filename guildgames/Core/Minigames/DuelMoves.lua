@@ -143,7 +143,7 @@ end
 
 ------------------------------------------------------------------ statuses
 
--- A duelist's statuses are one ordered list (`duelist.status`) of `{ kind, turns?, pct?, hp?, share?, move? }`: at most
+-- A duelist's statuses are one ordered list (`duelist.status`) of `{ kind, turns?, pct?, full?, hp?, share?, move? }`: at most
 -- one entry per kind. Kinds: the dot kinds, hot, shield, guard, counter, charge, stun, sleep, silence, taunt.
 
 -- The status of `kind` (and its index), or nil.
@@ -177,11 +177,12 @@ function DuelMoves.ClearStatus(duelist, kind)
     if index then table.remove(duelist.status, index) end
 end
 
--- A duelist leaves the field (a switch, a forced one): stages, block, last move and LEAVE_ENDS end; damage and heal
+-- A duelist leaves the field (a switch, a forced one): stages, block, last move, what it did (`past`) and LEAVE_ENDS end; damage and heal
 -- over time, sleep, silence, taunt and cooldowns stay with it.
 ---@param duelist Duelist
 function DuelMoves.Leave(duelist)
     duelist.stages, duelist.lastMove, duelist.block = { atk = 0, def = 0 }, nil, false
+    duelist.past = addon.DuelEffects.NewPast()
     for _, kind in ipairs(DuelMoves.LEAVE_ENDS) do DuelMoves.ClearStatus(duelist, kind) end
 end
 

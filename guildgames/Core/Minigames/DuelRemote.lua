@@ -20,6 +20,7 @@ DuelRemote.ACTIONS = { move = true, switch = true, item = true }
 DuelRemote.ENDS = { forfeit = true, timeout = true, left = true, desync = true, abort = true, combat = true }
 DuelRemote.KINDS = { inv = true, acc = true, dec = true, cnt = true, team = true, act = true, rep = true, ["end"] = true,
     pz = true, rs = true }
+DuelRemote.STATE_REPLY_EVERY = 3   -- seconds between two corrections of the opponent's view of my pause
 DuelRemote.STATE_REPEAT = 10   -- seconds between the repeats of my pause state while the duel is paused
 
 local ID_PATTERN = "^[a-z][%w]*$"
@@ -28,8 +29,9 @@ local MAXIMUM_ID_BYTES = 24
 local function other(side) return side == "a" and "b" or "a" end
 
 ---@param name any
+---@param nameOf? fun(name: string): string|nil how names become keys (default: Utility.CanonicalName)
 ---@return string|nil
-local function canonical(name) return type(name) == "string" and addon.Utility.CanonicalName(name) or nil end
+local function canonical(name, nameOf) return type(name) == "string" and (nameOf or addon.Utility.CanonicalName)(name) or nil end
 
 -- A clean move list of a fighter (`mv`): exactly MAXIMUM_MOVES distinct known moves its creature type `typeID` may
 -- know, or nil (the fighter is bad then).
@@ -76,11 +78,13 @@ local function checksumOf(value) return addon.Utility.SafeInteger(value, 0, 2147
 -- comes back as { k = "team", bad = true } (the duel ends as desync).
 ---@param message any
 ---@param myName string
+---@param nameOf? fun(name: string): string|nil
 ---@return table|nil clean
 ---@return string|nil reason
-function DuelRemote.Parse(message, myName)
+function DuelRemote.Parse(message, myName, nameOf)
     if type(message) ~= "table" then return nil, "message" end
-    if not canonical(message.to) or canonical(message.to) ~= canonical(myName) then return nil, "not for me" end
+    local target = canonical(message.to, nameOf)
+    if not target or target ~= canonical(myName, nameOf) then return nil, "not for me" end
     if not addon.Arena.ParseID(message.id) then return nil, "id" end
     local kind = message.k
     if type(kind) ~= "string" or not DuelRemote.KINDS[kind] then return nil, "kind" end
@@ -92,6 +96,7 @@ function DuelRemote.Parse(message, myName)
             if message.pz ~= 0 and message.pz ~= 1 then return nil, "pz" end
             clean.pz = message.pz
         end
+        clean.g = addon.OutsideDuels.CleanGuild(message.g)   -- only shown: a bad one is dropped alone
     elseif kind == "pz" or kind == "rs" then
         if message.o ~= nil then
             if message.o ~= 0 and message.o ~= 1 then return nil, "o" end
@@ -185,7 +190,9 @@ function DuelRemote.Controller(endpoint, opponent, side)
     -- the remote player is asked through its own client: only the invite itself is a message
     function controller:Prompt(session, _, need)
         if need == "accept" then
-            self.endpoint:Send(session, self.opponent, { k = "inv", ver = self.endpoint.environment.version, pz = session.pause and 1 or nil })
+            local environment = self.endpoint.environment
+            self.endpoint:Send(session, self.opponent, { k = "inv", ver = environment.version, pz = session.pause and 1 or nil,
+                g = environment.guildName and environment.guildName() or nil })
         end
     end
     function controller:Observe(session, side, action)
@@ -214,6 +221,9 @@ function DuelRemote.Controller(endpoint, opponent, side)
             return session:Submit(self.side, { k = "count", c = clean.c }, self) and "ok" or "ignored"
         elseif kind == "team" then
             if clean.bad then self:Desync(session, "team") return "ok" end
+            local ownNames = self.endpoint.environment.ownNames
+            if ownNames then ownNames(clean.f) end
+            for _, fighter in ipairs(clean.f) do fighter.isForeign = true end   -- only here: for the nickname option
             local ok, reason = session:Submit(self.side, { k = "team", f = clean.f }, self)
             if not ok then self:Desync(session, "team " .. tostring(reason)) end
             return "ok"
@@ -222,7 +232,11 @@ function DuelRemote.Controller(endpoint, opponent, side)
             if kind == "pz" then session:Pause(self.side, now) else session:Resume(self.side, now) end
             -- the opponent's view of my pause is wrong (a lost message): tell my state again at once
             local mine = session.paused[other(self.side)] and 1 or 0
-            if (clean.o or 0) ~= mine and session.phase ~= "ended" then self.endpoint:SendState(session) end
+            local isDue = now - (self.stateRepliedAt or -math.huge) >= DuelRemote.STATE_REPLY_EVERY   -- a flood gets no echo
+            if (clean.o or 0) ~= mine and session.phase ~= "ended" and isDue then
+                self.stateRepliedAt = now
+                self.endpoint:SendState(session)
+            end
             return "ok"
         elseif kind == "end" then
             if clean.why == "forfeit" and session.phase == "fighting" then
@@ -270,11 +284,20 @@ end
 ---@field isOnline? fun(name: string): boolean|nil false = the roster shows the member offline or gone
 ---@field pauseOnCombat? fun(): boolean my option: combat pauses the duels I invite to (else it ends them)
 ---@field log? table addon.Log
+---@field nameOf? fun(name: string): string|nil how names become keys (default: Utility.CanonicalName)
+---@field isOutside? boolean the door for players outside my guild
+---@field guildName? fun(): string|nil my guild name, sent with my invites
+---@field ownNames? fun(team: table[]) replaces the creature names of a received team
+---@field mayReply? fun(name: string): boolean whether this player still gets an automatic refusal
 
 ---@param environment DuelEndpointEnvironment
 ---@return table endpoint
 function DuelRemote.Endpoint(environment)
     local endpoint = { environment = environment }
+
+    ---@param name any
+    ---@return string|nil
+    local function keyOf(name) return canonical(name, environment.nameOf) end
 
     function endpoint:Log(area, text, details)
         if environment.log then environment.log.Information(area, text, details) end
@@ -292,17 +315,30 @@ function DuelRemote.Endpoint(environment)
     -- Invites `opponent`; `seat` plays my side (a). Returns the session, or nil and why not.
     ---@param opponent string
     ---@param seat DuelController
+    ---@param guild? string the opponent's guild name, for the duel's display
     ---@return DuelSessionObject|nil
     ---@return string|nil reason
-    function endpoint:Invite(opponent, seat)
-        local myName, target = environment.me(), canonical(opponent)
+    function endpoint:Invite(opponent, seat, guild)
+        local myName, target = environment.me(), keyOf(opponent)
         if not (myName and target) or not addon.Utility.IsSafeName(target) then return nil, "name" end
-        if target == canonical(myName) then return nil, "self" end
+        if target == keyOf(myName) then return nil, "self" end
         if environment.busy() then return nil, "busy" end
-        local id = canonical(myName) .. "#" .. math.floor(environment.now())
+        local id = keyOf(myName) .. "#" .. math.floor(environment.now())
         local pause = environment.pauseOnCombat and environment.pauseOnCombat() or false
         return environment.start({ id = id, seats = { a = seat, b = DuelRemote.Controller(self, target, "b") },
-            mySides = { a = true }, pause = pause })
+            mySides = { a = true }, pause = pause, opponent = target, guild = guild })
+    end
+
+    -- Refuses an invite, unless this player got enough answers already.
+    ---@param clean table
+    ---@param sender string
+    ---@param why string
+    ---@return string status
+    ---@return string|nil reason
+    function endpoint:_refuse(clean, sender, why)
+        if environment.mayReply and not environment.mayReply(sender) then return "dropped", why .. ", no more answers" end
+        self:Send(clean, sender, { k = "dec", why = why })
+        return "ok", why
     end
 
     ---@param clean table
@@ -311,7 +347,7 @@ function DuelRemote.Endpoint(environment)
     ---@return string|nil reason
     function endpoint:_onInvite(clean, sender)
         local inviter, at = addon.Arena.ParseID(clean.id)
-        if canonical(inviter) ~= sender then return "dropped", "inviter" end
+        if keyOf(inviter) ~= sender then return "dropped", "inviter" end
         if math.abs(environment.now() - at) > addon.DuelSession.TIMERS.accept then return "dropped", "stale" end
         local current = environment.current()
         if current and current.phase ~= "ended" then
@@ -320,18 +356,20 @@ function DuelRemote.Endpoint(environment)
             if current.phase == "invite" and remote and remote.side == "b" and remote.opponent == sender then
                 if not DuelRemote.InviteBefore(clean.id, current.id) then return "ignored", "crossed, mine first" end
                 current:Submit("a", { k = "end", why = "abort" }, current.seats.a)
+            elseif current.phase == "invite" and remote and remote.side == "a" and remote.endpoint.environment.isOutside
+                and not environment.isOutside then
+                current:Submit("b", { k = "decline", why = "busy" }, current.seats.b)   -- a guild member goes first
             else
-                self:Send(clean, sender, { k = "dec", why = "busy" })
-                return "ok", "busy"
+                return self:_refuse(clean, sender, "busy")
             end
         end
-        if environment.busy() then self:Send(clean, sender, { k = "dec", why = "busy" }) return "ok", "busy" end
-        if clean.ver ~= environment.version then self:Send(clean, sender, { k = "dec", why = "version" }) return "ok", "version" end
+        if environment.busy() then return self:_refuse(clean, sender, "busy") end
+        if clean.ver ~= environment.version then return self:_refuse(clean, sender, "version") end
         local seat = environment.localSeat("b", sender)
-        if not seat then self:Send(clean, sender, { k = "dec", why = "declined" }) return "ok", "no seat" end
+        if not seat then return self:_refuse(clean, sender, "declined") end
         local session, reason = environment.start({ id = clean.id, seats = { a = DuelRemote.Controller(self, sender, "a"), b = seat },
-            mySides = { b = true }, pause = clean.pz == 1 })
-        if not session then self:Send(clean, sender, { k = "dec", why = "busy" }) return "ok", reason end
+            mySides = { b = true }, pause = clean.pz == 1, opponent = sender, guild = clean.g })
+        if not session then self:_refuse(clean, sender, "busy") return "ok", reason end
         self:Log("duel.invited", "a duel invite came in", { id = clean.id })
         return "ok"
     end
@@ -344,15 +382,16 @@ function DuelRemote.Endpoint(environment)
     function endpoint:OnMessage(message, sender)
         local myName = environment.me()
         if not myName then return "dropped", "no name yet" end
-        local clean, reason = DuelRemote.Parse(message, myName)
+        local clean, reason = DuelRemote.Parse(message, myName, environment.nameOf)
         if not clean then return "dropped", reason end
-        sender = canonical(sender)
+        sender = keyOf(sender)
         if not sender then return "dropped", "sender" end
         if clean.k == "inv" then return self:_onInvite(clean, sender) end
         local current = environment.current()
         if not current or current.id ~= clean.id then return "dropped", "no such duel" end
         local remote = DuelRemote.RemoteSeat(current)
         if not remote or remote.opponent ~= sender then return "dropped", "not my opponent" end
+        if remote.endpoint ~= self then return "dropped", "the other door" end
         if current.phase == "ended" then return "ignored", "ended" end
         return remote:Receive(current, clean)
     end
@@ -378,8 +417,9 @@ function DuelRemote.Endpoint(environment)
         if current:IsPaused() and environment.now() - (door.stateSentAt or 0) >= DuelRemote.STATE_REPEAT then
             door:SendState(current)
         end
-        if not environment.isOnline then return end
-        if environment.isOnline(remote.opponent) == false then
+        -- the roster of the door the opponent came through: my guild's says nothing about a player outside it
+        local isOnline = door.environment and door.environment.isOnline
+        if isOnline and isOnline(remote.opponent) == false then
             current:Submit(remote.side, { k = "end", why = "left" }, remote)
             self:Log("duel.left", "the duel opponent went offline", { id = current.id })
         end

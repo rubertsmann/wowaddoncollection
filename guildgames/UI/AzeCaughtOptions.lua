@@ -196,6 +196,8 @@ function Options.BuildPetView(frame, y)
     widgets.neverCloseButton:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     local show = Widgets.CreateButton(frame, Text["Show minimal view"], 200, 24, function() addon.UI.SetMode("minimal") end)
     show:SetPoint("TOPLEFT", 20, y - 192)
+    local tour = Widgets.CreateButton(frame, Text["Show the tour"], 160, 24, function() addon.TourArrow.Start() end)
+    tour:SetPoint("TOPLEFT", 230, y - 192)
 end
 
 -- Turns one challenge announcement on or off (db.ui.challenges through Challenges.Settings).
@@ -228,6 +230,55 @@ function Options.RefreshChallenges()
     buttons.chat:SetLabel(settings.chat and Text["Guild chat line: on"] or Text["Guild chat line: off"])
     buttons.banner:SetLabel(settings.banner and Text["Banner: on"] or Text["Banner: off"])
     buttons.sound:SetLabel(settings.sound and Text["Sound: on"] or Text["Sound: off"])
+end
+
+-- The section for duels with other guilds: on or off, other players' creature nicknames, and the blocked players, each
+-- with an icon that takes the block back.
+---@param frame table
+---@param y number
+function Options.BuildOutsideDuels(frame, y)
+    local Widgets, OutsideDuels = addon.UI.Widgets, addon.OutsideDuels
+    local title = Widgets.CreateFontString(frame, "GameFontNormalLarge", "LEFT")
+    title:SetPoint("TOPLEFT", 16, y); title:SetText(Text["Duels with other guilds"])
+    local function hover(button, text)
+        button:HookScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(type(text) == "function" and text() or text, 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        button:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    end
+    widgets.outsideButton = Widgets.CreateButton(frame, "", 200, 24, function()
+        addon.OutsideChannel.SetOn(not OutsideDuels.IsOn())
+        Options.RefreshDuels()
+    end)
+    widgets.outsideButton:SetPoint("TOPLEFT", 20, y - 30)
+    hover(widgets.outsideButton, function() return addon.OutsideDuelsPrompt.Body() end)   -- that file loads after this one
+    widgets.nicknamesButton = Widgets.CreateButton(frame, "", 200, 24, function()
+        OutsideDuels.SetShowsNicknames(not OutsideDuels.ShowsNicknames())
+        Options.RefreshDuels()
+    end)
+    widgets.nicknamesButton:SetPoint("TOPLEFT", 230, y - 30)
+    hover(widgets.nicknamesButton, Text["Players can name their creatures as they like. Off: you see the creature's own name instead, in your guild too."])
+    widgets.blockedTitle = Widgets.CreateFontString(frame, "GameFontHighlight", "LEFT")
+    widgets.blockedTitle:SetPoint("TOPLEFT", 20, y - 66); widgets.blockedTitle:SetWidth(410)
+    widgets.blockedList = Widgets.CreateScrollList(frame, 410, Widgets.ROW_HEIGHT * Options.BLOCKED_ROWS, function(list)
+        local row = CreateFrame("Frame", nil, list)
+        row.unblock = Widgets.CreateIconButton(row, "decline", 16, Text["Unblock"], function()
+            if not row.entry then return end
+            OutsideDuels.Unblock(row.entry)
+            Options.RefreshDuels()
+        end)
+        row.unblock:SetPoint("RIGHT", -4, 0)
+        row.name = Widgets.CreateFontString(row, "GameFontHighlightSmall", "LEFT")
+        row.name:SetPoint("LEFT", 4, 0); row.name:SetWidth(360)
+        return row
+    end, function(row, name)
+        row.entry = name
+        row.name:SetText(addon.Utility.Escape(name))
+    end)
+    widgets.blockedList:SetPoint("TOPLEFT", 20, y - 84)
 end
 
 -- The companion duel section: whether guild members' duel invites reach me (off: they are declined, no prompt), and
@@ -307,12 +358,23 @@ end
 function Options.ToggleDuelInvites()
     local settings = addon.Duels.Settings()
     settings.allow = not settings.allow
+    addon.OutsideChannel.OnInvitesAllowed(settings.allow)
     AzeCaught.Journal("INFORMATION", "options.duels", "duel invites were turned " .. (settings.allow and "on" or "off"))
     Options.RefreshDuels()
 end
 
 function Options.RefreshDuels()
-    if not widgets.duelAllowButton then return end
+    if not widgets.duelAllowButton or not addon.db then return end
+    if widgets.outsideButton then
+        local OutsideDuels = addon.OutsideDuels
+        local blocked = OutsideDuels.Blocks()
+        widgets.outsideButton:SetLabel(OutsideDuels.IsOn() and Text["Other guilds: on"] or Text["Other guilds: off"])
+        widgets.nicknamesButton:SetLabel(OutsideDuels.ShowsNicknames() and Text["Others' nicknames: on"] or Text["Others' nicknames: off"])
+        widgets.blockedTitle:SetText(#blocked == 0 and Text["No player is blocked."]
+            or Format(Text["Blocked players: {n}"], { n = #blocked }))
+        widgets.blockedList:SetShown(#blocked > 0)
+        widgets.blockedList:SetData(blocked)
+    end
     widgets.duelAllowButton:SetLabel(addon.Duels.Settings().allow and Text["Duel invites: on"] or Text["Duel invites: off"])
     if widgets.duelCombatButton then
         widgets.duelCombatButton:SetLabel(addon.Duels.Settings().combat == "end" and Text["In combat: end duel"]
@@ -401,11 +463,13 @@ end
 
 -- The page's sections from the top: each build gets the page and its top y; height is the room it takes, the gap
 -- to the next section included. A new option goes into a section here and the page grows with it.
+Options.BLOCKED_ROWS = 5
 Options.SECTIONS = {
     { key = "icon", height = 244, build = function(frame, y) Options.BuildIcon(frame, y) end },
     { key = "petView", height = 236, build = function(frame, y) Options.BuildPetView(frame, y) end },
     { key = "challenges", height = 70, build = function(frame, y) Options.BuildChallenges(frame, y) end },
     { key = "duels", height = 130, build = function(frame, y) Options.BuildDuels(frame, y) end },
+    { key = "outside", height = 200, build = function(frame, y) Options.BuildOutsideDuels(frame, y) end },
 }
 Options.TOP = 16
 Options.CONTENT_WIDTH = 600

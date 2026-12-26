@@ -608,7 +608,11 @@ function CompanionBox.OnHidden()
 end
 
 addon.Events.On("CAUGHT_CHANGED", function() addon.Log.Protected("box.refresh", "the box refresh failed", CompanionBox.Refresh) end)
-addon.Events.On("DUEL_CHANGED", function() if addon.Duels.Busy() then CompanionBox.Close("duel") end end)
+addon.Events.On("DUEL_CHANGED", function(session)
+    -- a stranger's invite does not close the box, accepting it does
+    local isStrangersInvite = session and session.outside and session.phase == "invite" and addon.Duels.mySides.b
+    if addon.Duels.Busy() and not isStrangersInvite then CompanionBox.Close("duel") end
+end)
 
 local events = CreateFrame("Frame")
 CompanionBox.events = events

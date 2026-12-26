@@ -1487,10 +1487,12 @@ function AzeCaught.CleanInfo(raw)
     return clean
 end
 
--- The nickname a companion (`info.nick`) or a peer's companion or fighter (`nk`) carries, or nil.
+-- The nickname a companion (`info.nick`) or a peer's companion or fighter (`nk`) carries, or nil. A creature of another
+-- player (`isForeign`) has none while the option hides those.
 ---@param companion table
 ---@return string|nil
 local function nicknameOf(companion)
+    if companion.isForeign and not addon.OutsideDuels.ShowsNicknames() then return nil end
     local nick = type(companion.info) == "table" and companion.info.nick or companion.nk
     return type(nick) == "string" and nick ~= "" and nick or nil
 end
@@ -2637,6 +2639,7 @@ function AzeCaught.SanitizePersisted(holder, me)
     if addon.Items.SanitizePersisted(caught) then dropped = dropped + 1 end
     if addon.BookShop.SanitizePersisted(caught) then dropped = dropped + 1 end
     addon.NpcDuels.SanitizePersisted(caught)
+    addon.OutsideDuels.SanitizePersisted(caught)
     if addon.DungeonRun.SanitizePersisted(caught) then dropped = dropped + 1 end
     return dropped
 end
@@ -2790,6 +2793,7 @@ function AzeCaught.Reset(withWallet)
         caught.ledger, caught.items, caught.boosts, caught.equipped, caught.trinket, caught.arenaBuffs = nil, nil, nil, nil, nil, nil
         caught.bookShop = nil
         caught.npcDuels, caught.trophies = nil, nil
+        caught.outsideDuels, caught.outsidePaid = nil, nil
     end
     AzeCaught.throws, AzeCaught.rolled, AzeCaught.thrown, AzeCaught.again = {}, {}, {}, {}
     AzeCaught.counted, AzeCaught.countedCount, AzeCaught.killed, AzeCaught.killedCount = {}, 0, {}, 0

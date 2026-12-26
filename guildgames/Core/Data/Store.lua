@@ -125,6 +125,7 @@ function Store.SanitizePersisted(savedVariables)
     local droppedCount = addon.Games.SanitizePersisted(savedVariables)
     addon.Trace.SanitizePersisted(savedVariables)
     droppedCount = droppedCount + addon.CreatureLibrary.SanitizePersisted(savedVariables)
+    addon.OutsideDuels.SanitizeBlocks(savedVariables)
     local characters = {}
     for name, entry in pairs(savedVariables.characters) do
         if addon.Utility.IsSafeName(name) and type(entry) == "table" then characters[name] = entry else droppedCount = droppedCount + 1 end

@@ -13,6 +13,21 @@ end
 -- knock out a fighter at full health on both sides, as in every duel
 local HEAVY_POWER = 85
 
+-- The most power a move brings in one use: every hit, and what a prepared move adds at its moment.
+local function fullPower(move)
+    local power, hits, strikes = move.power or 0, 1, 0
+    for _, effect in ipairs(move.effects or {}) do
+        if effect.type == "multiHit" then hits = effect.maximum end
+        if effect.type == "scale" then strikes = strikes + effect.add * effect.most end
+        if effect.type == "bolts" then strikes = strikes + effect.power * effect.most end
+        if effect.type == "when" then
+            power = math.max(power, effect.power or 0)
+            for _, inner in ipairs(effect.effects or {}) do if inner.type == "strike" then strikes = strikes + inner.power end end
+        end
+    end
+    return power * hits + strikes
+end
+
 local function boss(addon, key, index) return addon.Dungeons.DialogNpc(key, index, "enUS") end
 
 return {
@@ -147,9 +162,7 @@ return {
                 for _, event in ipairs(events or {}) do
                     local target = event.k == "hit" and before[event.t]
                     local move = event.mv and addon.DuelAbilities.Get(event.mv)
-                    local hits = 1
-                    for _, effect in ipairs(move and move.effects or {}) do if effect.type == "multiHit" then hits = effect.maximum end end
-                    local heavy = move and (move.power or 0) * hits >= HEAVY_POWER
+                    local heavy = move and fullPower(move) >= HEAVY_POWER
                     if target and target.hp == target.mhp and (event.hp or 1) <= 0 and not heavy then oneShots = oneShots + 1 end
                 end
                 state = after

@@ -11,6 +11,9 @@ DuelBot.FINISH_SHARE = 0.35   -- the target is this low: the bot takes the move 
 DuelBot.SWITCH_SHARE = 0.20   -- my active one is this low and a healthier one waits: the bot switches
 DuelBot.HIT_WEIGHT = 4        -- otherwise a random usable move, one that deals damage this many times as likely
 DuelBot.IDLE_WEIGHT = 0.05    -- a move that would change nothing now (a heal at full health, a status it already has)
+DuelBot.READY_FACTOR = 3      -- a prepared move whose moment is now is this many times as likely
+DuelBot.EARLY_FACTOR = 0.25   -- and this many times before its moment
+DuelBot.SETUP_FACTOR = 2      -- a move after which a prepared move finds its moment
 
 ---@param duelist Duelist
 ---@return number
@@ -44,6 +47,7 @@ end
 ---@param id string
 ---@return integer damage
 ---@return boolean changes
+---@return DuelState|nil after
 local function tryMove(state, side, id)
     local after, events = addon.Duel.Apply(state, side, { k = "move", id = id })
     if not after then return 0, false end
@@ -58,7 +62,31 @@ local function tryMove(state, side, id)
     for _, event in ipairs(events) do
         if event.k == "heal" and event.s == side or event.k == "charge" or event.k == "miss" then changes = true end
     end
-    return damage, changes
+    return damage, changes, after
+end
+
+-- How much more likely a move is for what it prepares or finishes: its own moment, and whether after it a prepared
+-- move of the same duelist that waits now would find its moment.
+---@param state DuelState
+---@param after DuelState|nil the state after the move
+---@param side "a"|"b"
+---@param id string
+---@return number
+local function timing(state, after, side, id)
+    local DuelEffects, MOVES = addon.DuelEffects, addon.DuelMoves.MOVES
+    local ready = DuelEffects.Ready(MOVES[id], state, side)
+    local factor = ready == true and DuelBot.READY_FACTOR or ready == false and DuelBot.EARLY_FACTOR or 1
+    local team = state.sides[side]
+    if not after or after.phase ~= "turn" or after.sides[side].active ~= team.active then return factor end
+    local cooldowns = after.sides[side].team[team.active].cd
+    for _, other in ipairs(team.team[team.active].moves) do
+        if (cooldowns[other] or 0) <= 1 and DuelEffects.Ready(MOVES[other], state, side) == false
+            and DuelEffects.Ready(MOVES[other], after, side) == true then
+            -- a move that sets itself up is not early
+            return other == id and DuelBot.SETUP_FACTOR or factor * DuelBot.SETUP_FACTOR
+        end
+    end
+    return factor
 end
 
 -- The slot of the healthiest living duelist of `side` other than the active one, or nil.
@@ -104,9 +132,10 @@ function DuelBot.Choose(state, side, random)
     local finishing = share(Duel.Active(state, other)) <= DuelBot.FINISH_SHARE
     local best, bestDamage, totalWeight, weights = nil, 0, 0, {}
     for index, action in ipairs(usable) do
-        local damage, changes = tryMove(state, side, action.id)
+        local damage, changes, after = tryMove(state, side, action.id)
         if damage > bestDamage then best, bestDamage = action, damage end
         weights[index] = damage > 0 and DuelBot.HIT_WEIGHT or changes and 1 or DuelBot.IDLE_WEIGHT
+        weights[index] = weights[index] * timing(state, after, side, action.id)
         totalWeight = totalWeight + weights[index]
     end
     if finishing and best then return best end

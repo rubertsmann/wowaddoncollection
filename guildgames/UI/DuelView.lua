@@ -298,8 +298,10 @@ local function buildActor(position)
     local rect = DuelView.Layout().byName[position == "top" and "modelTop" or "modelBottom"]
     local width, height = rect.right - rect.left, rect.bottom - rect.top
     actor.container:SetSize(width, height)
+    local facing = position == "top" and ModelView.FACING.camera or ModelView.FACING.behind
+    actor.facing = facing
     actor.view = ModelView.New(actor.container, { preset = "actor", width = width, height = height, area = "duel",
-        facing = position == "top" and ModelView.FACING.camera or ModelView.FACING.behind, idle = "ready",
+        facing = facing, idle = "ready",
         fallback = { icon = ModelView.PAW_ICON, size = 56, y = 8 } })
     actor.view.frame:SetPoint("CENTER", 0, 0)
     -- the glow behind the creature (block, stages) and the move icon that pops above it
@@ -377,7 +379,7 @@ local function buildMenu()
             local entry = card.moveID and addon.DuelMoves.MOVES[card.moveID]
             if not entry then return nil end
             return entry.name, entry.description, DuelView.MoveStatsText(entry),
-                card.refusal and Model.DuelRefusalText(card.refusal) or nil,
+                card.refusal and Model.DuelRefusalText(card.refusal) or card.ready and Text["Now is its moment."] or nil,
                 addon.DuelAbilities.Flavor(entry, addon.CreatureLibrary.clientLocale)
         end)
         widgets.cards[index] = card
@@ -797,6 +799,9 @@ local function refreshCards()
             local left = duelist.cd and duelist.cd[id]
             card.cooldown:SetShown(left ~= nil and left > 0)
             card.cooldown.value:SetText(left and tostring(left) or "")
+            -- a prepared move whose moment is now: a gold card
+            card.ready = card.refusal == nil and addon.DuelEffects.Ready(entry, state.session.state, turn.side) == true
+            if card.ready then card.plate:SetColorTexture(0.55, 0.4, 0.05, 0.75) else card.plate:SetColorTexture(0, 0, 0, 0.5) end
             card.icon:SetAlpha(card.refusal and 0.35 or 1)
             pcall(card.icon.SetDesaturated, card.icon, card.refusal ~= nil)
         end
@@ -1174,6 +1179,7 @@ local function syncActors()
         if actor.slot ~= state.shown.sides[side].active then showActive(side) end
         offsetActor(actor, 0, 0)
         actor.container:SetAlpha(1)
+        if not Animate.IsTweening("duelSpin" .. actor.position) then actor.view.Face(actor.facing) end
     end
 end
 
@@ -1225,6 +1231,11 @@ function DuelView.RunStep(step, event, item, now)
         return   -- a heal or revive of a companion that waits: only its numbers change (above)
     elseif kind == "pose" then
         actor.view.Play(step.pose, { restart = true, back = 0.9 })
+    elseif kind == "spin" then
+        local duration = step.duration or 0.35
+        Animate.Tween("duelSpin" .. actor.position, duration, function(elapsed)
+            actor.view.Face(actor.facing + 2 * math.pi * math.min(1, elapsed / duration))
+        end, function() actor.view.Face(actor.facing) end)
     elseif kind == "icon" then
         addon.UIHelpers.SetTextureOr(actor.popup.icon, step.icon, { 0.6, 0.6, 0.6 })
         pcall(actor.popup.icon.SetTexCoord, actor.popup.icon, 0.08, 0.92, 0.08, 0.92)

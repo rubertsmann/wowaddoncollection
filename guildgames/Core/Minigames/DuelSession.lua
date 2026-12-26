@@ -401,7 +401,7 @@ end
 function DuelSession.CanInvite(facts)
     if not facts.isPlayer then return "hidden", "player" end
     if facts.isMe then return "hidden", "me" end
-    if not facts.isGuildMember then return "hidden", "guild" end
+    if not facts.isGuildMember and not facts.isOutsider then return "hidden", "guild" end
     if not facts.friendly then return "hidden", "enemy" end
     local instance = facts.instance
     local inDungeon = instance == "party"

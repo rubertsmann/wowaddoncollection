@@ -6,6 +6,11 @@ local function fighter(level)
     return { npc = 100, n = "Wolf", cls = "normal", disp = 1, ty = 0, al = 1, atk = level, def = level, spd = level, vit = level }
 end
 
+-- the common or rare move a boss move is prepared with, beside it in both teams' lists (none: "rake")
+local PARTNERS = { boss3886 = "rendingBite", boss4830 = "rendingBite", boss4543 = "rendingBite", boss4278 = "guard", boss4832 = "sporeCloud",
+    boss8567 = "venomFang", boss5720 = "venomFang", boss6910 = "toxicCloud", boss10507 = "toxicCloud", boss7795 = "mendingLight",
+    boss9041 = "manaShield", boss10430 = "immolate", boss10811 = "immolate" }
+
 local FULL = os.getenv("DUEL_BALANCE") == "full"
 
 -- Mirror fights of one rarity: every ability against every other of the same rarity (both sides each way), on equal
@@ -77,15 +82,18 @@ return {
         local legendaries, byKind = {}, {}
         for _, entry in ipairs(catalog.LIST) do
             if entry.rarity == "legendary" and not entry.boss then legendaries[#legendaries + 1] = entry.id end
-            if entry.boss and not byKind[entry.kind] then byKind[entry.kind] = entry.id end
+            -- every signature move on its own, one move of each shared kind
+            local key = entry.kind == "signature" and entry.id or entry.kind
+            if entry.boss and not byKind[key] then byKind[key] = entry.id end
         end
         local damaging, faints = 0, 0
         for _, kind in ipairs(addon.Utility.SortedKeys(byKind)) do
             local id, wins, games = byKind[kind], 0, 0
             for index, other in ipairs(legendaries) do
-                for round = 1, (FULL and 4 or 2) do
+                for round = 1, (FULL and 20 or 4) do
                     local level = 60 + ((index * 41 + round * 13) % 300)
-                    local mine, theirs = { id, "rake", "headbutt", "block" }, { other, "rake", "headbutt", "block" }   -- learned filler, as a real boss
+                    local partner = PARTNERS[id] or "rake"
+                    local mine, theirs = { id, partner, "headbutt", "block" }, { other, partner, "headbutt", "block" }   -- learned filler, as a real boss
                     local a, b = mine, theirs
                     if round % 2 == 0 then a, b = theirs, mine end
                     local state, counts = DuelBot.Simulate({ fighter(level), fighter(level) }, { fighter(level), fighter(level) },
@@ -97,9 +105,41 @@ return {
                 end
             end
             local share = wins / games
-            if FULL then print(("boss move %-8s (%s): %.0f%% of %d against the legendaries"):format(kind, id, share * 100, games)) end
-            harness.truthy(share >= 0.25 and share <= 0.75, ("boss move kind %s wins %.0f%%"):format(kind, share * 100))
+            if FULL then print(("boss move %-9s (%s): %.0f%% of %d against the legendaries"):format(kind, id, share * 100, games)) end
+            harness.truthy(share >= 0.25 and share <= 0.75, ("boss move %s (%s) wins %.0f%%"):format(kind, catalog.Get(id).name, share * 100))
         end
         harness.truthy(damaging / faints >= 3, ("boss moves: %.2f damaging turns per faint"):format(damaging / faints))
+    end,
+
+    ["duel balance: a prepared boss move together with any other legendary is no runaway"] = function(harness)
+        local addon = harness.addon()
+        local DuelBot, catalog = addon.DuelBot, addon.DuelAbilities
+        local empty = addon.Duel.New({ fighter(60) }, { fighter(60) }, "pairs")
+        local legendaries, others, prepared = {}, {}, {}
+        for _, entry in ipairs(catalog.LIST) do
+            if entry.rarity == "legendary" and not entry.boss then legendaries[#legendaries + 1] = entry.id end
+            if entry.rarity == "legendary" and (not entry.boss or entry.kind == "signature") then others[#others + 1] = entry.id end
+            if entry.boss and addon.DuelEffects.Ready(entry, empty, "a") ~= nil then prepared[#prepared + 1] = entry.id end
+        end
+        harness.truthy(#prepared >= 20, "prepared boss moves: " .. #prepared)
+        for _, id in ipairs(prepared) do
+            local wins, games = 0, 0
+            for index, second in ipairs(others) do
+                for round = 1, (second ~= id) and (FULL and 20 or 2) or 0 do
+                    local level = 60 + ((index * 41 + round * 13) % 300)
+                    local first = (index + round * 3) % #legendaries
+                    local mine = { id, second, "rake", "block" }
+                    local theirs = { legendaries[first + 1], legendaries[(first + 4) % #legendaries + 1], "rake", "block" }
+                    local a, b = mine, theirs
+                    if round % 2 == 0 then a, b = theirs, mine end
+                    local state = DuelBot.Simulate({ fighter(level), fighter(level) }, { fighter(level), fighter(level) },
+                        ("pair#%s#%s#%d"):format(id, second, round), { a = { a, a }, b = { b, b } })
+                    games = games + 1
+                    if state.winner == (round % 2 == 0 and "b" or "a") then wins = wins + 1 elseif state.winner == "draw" then wins = wins + 0.5 end
+                end
+            end
+            if FULL then print(("pairs of %-10s %.0f%% of %d"):format(id, wins / games * 100, games)) end
+            harness.truthy(wins / games <= 0.75, ("%s with another legendary wins %.0f%%"):format(catalog.Get(id).name, wins / games * 100))
+        end
     end,
 }

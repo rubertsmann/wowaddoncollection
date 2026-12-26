@@ -131,3 +131,8 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 191 | Survivor live relation map in game and web | done | 1.20.0 | - | [191-survivor-live-relation-map-in-game-and-web](191-survivor-live-relation-map-in-game-and-web/spec.md) |
 | 192 | Survivor shared physics for monsters | verifying | 1.21.0 | - | [192-survivor-shared-physics-for-monsters](192-survivor-shared-physics-for-monsters/spec.md) |
 | 193 | Survivor shared effect building blocks | verifying | 1.22.0 | - | [193-survivor-shared-effect-building-blocks](193-survivor-shared-effect-building-blocks/spec.md) |
+| 195 | Boss signature moves | verifying | - | - | [195-boss-signature-moves](195-boss-signature-moves/spec.md) |
+| 196 | Duel rounds by speed | planned | - | - | [196-duel-rounds-by-speed](196-duel-rounds-by-speed/spec.md) |
+| 197 | Boss moves that prepare and combine | in-progress | - | - | [197-boss-moves-that-prepare-and-combine](197-boss-moves-that-prepare-and-combine/spec.md) |
+| 198 | Duels with other guilds | verifying | - | - | [198-duels-with-other-guilds](198-duels-with-other-guilds/spec.md) |
+| 199 | First steps tour with the helper arrow | verifying | - | - | [199-first-steps-tour-with-the-helper-arrow](199-first-steps-tour-with-the-helper-arrow/spec.md) |

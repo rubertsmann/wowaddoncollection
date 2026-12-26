@@ -16,6 +16,7 @@ local RECHECK_SECONDS = 1   -- after a loading screen the instance facts can lag
 
 ---@type { frame?: table, glows?: table[], key?: string, dismissed?: string }
 local widgets = {}
+DungeonBubble.widgets = widgets
 
 local function saved()
     local ui = addon.UIHelpers.Settings()

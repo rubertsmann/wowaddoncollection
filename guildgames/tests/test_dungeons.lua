@@ -182,7 +182,7 @@ return {
             printed = {}
             addon.SlashCommands.dungeon("reveal ragefire 2")
             harness.equal(opened[3], "preview ragefire 2", "a preview of any boss, caught or not")
-            harness.truthy(printed[1]:find("catch preview for 2 Taragaman the Hungerer (book: Taragaman's Cataclysm): true", 1, true), printed[1])
+            harness.truthy(printed[1]:find("catch preview for 2 Taragaman the Hungerer (book: Infernal Uppercut): true", 1, true), printed[1])
             addon.SlashCommands.dungeon("reveal ragefire 9")
             harness.truthy(printed[2]:find("no boss 9", 1, true), printed[2])
             printed = {}
@@ -198,10 +198,10 @@ return {
             printed = {}
             addon.SlashCommands.dungeon("moves ragefire")
             harness.equal(#printed, 4)
-            harness.truthy(printed[1]:find("ragefire 1 Oggleflint: Oggleflint's Onslaught (flurry, physical, power 40", 1, true), printed[1])
+            harness.truthy(printed[1]:find("ragefire 1 Oggleflint: Follow-through (signature, physical, power 65", 1, true), printed[1])
             printed = {}
             addon.SlashCommands.dungeon("book ragefire 2")
-            harness.truthy(printed[1]:find("the book of Taragaman's Cataclysm: now 1 in the bags", 1, true), printed[1])
+            harness.truthy(printed[1]:find("the book of Infernal Uppercut: now 1 in the bags", 1, true), printed[1])
             harness.equal(addon.Items.Count("tomeBoss11520"), 1, "the win (beat) gives none, the catch would")
         end)
         for key in pairs(globals) do rawset(_G, key, saved[key]) end

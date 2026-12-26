@@ -12,6 +12,7 @@ local DuelAbilities = {}
 addon.DuelAbilities = DuelAbilities
 local Text = addon.Text
 local DuelMoves = addon.DuelMoves
+local DuelEffects = addon.DuelEffects
 
 local ICONS = "Interface\\Icons\\"
 
@@ -99,6 +100,23 @@ DuelAbilities.EFFECTS = {
     requires = { "condition", "value" },                 -- only usable when: selfBelow (health %), targetAsleep
     resetCooldowns = {},                                 -- all the user's other cooldowns are ready again
     noRepeat = {},                                       -- not twice in a row
+    revive = { "pct" },                                  -- the first fainted team member returns with pct health, once per duel and side
+    -- the moment decides (conditions and counts: DuelEffects.CONDITIONS, DuelEffects.COUNTS)
+    when = { "condition", "value", "power", "effects", "instead", "keepSleep" },   -- holds: power replaces the ability's, effects join; else instead joins
+    scale = { "per", "add", "most" },                    -- + add power per count, at most `most` times
+    bolts = { "per", "power", "most" },                  -- one more hit of power per count, at most `most`
+    strike = { "power" },                                -- one more hit of power
+    splash = { "pct" },                                  -- a waiting enemy takes pct of the damage dealt (never faints from it)
+    -- what lies on the field is used up, moved or renewed
+    burst = { "kind", "factor" },                        -- the rest of the target's damage over time (kind, or all) x factor at once
+    feast = { "pct" },                                   -- every damage over time on both fighters ends; each heals the user pct
+    passOn = {},                                         -- the user's damage over time, silence, taunt, lowered stages go to the target
+    steal = {},                                          -- the target's raised stages go to the user
+    throw = { "kind" },                                  -- the target is replaced; its damage over time kind jumps to the new one
+    rekindle = { "kind" },                               -- the target's damage over time kind starts over
+    shatter = { "factor" },                              -- the user's shield breaks and hits the target for its points x factor
+    jam = { "turns" },                                   -- the running cooldown of the target's last move lasts longer
+    cashIn = {},                                         -- the rest of the user's heal over time at once, and as much damage
 }
 
 local function ability(fields) return fields end
@@ -111,6 +129,7 @@ local function ability(fields) return fields end
 ---@field cooldown integer own turns
 ---@field effects table[]
 ---@field learners string[]|nil creature type names
+---@field show? "spin" how the battle view plays its hits
 ---@field retired? true kept for saved data, never taught anew
 
 ---@type DuelAbility[]
@@ -436,7 +455,7 @@ DuelAbilities.LIST = {
 ------------------------------------------------------------------ boss moves
 
 -- One legendary move per shipped dungeon boss (Core/Data/BossMoveData.lua): a kind below with the boss's element,
--- bound to the boss's creature type, called after the boss ("Oggleflint's Hammer"). They carry `boss` (npc id) and
+-- bound to the boss's creature type, called after the boss ("Oggleflint's Hammer"), or a signature move. They carry `boss` (npc id) and
 -- `dungeon` (key); the rarity pools (the shop, rewards) and the random loadouts leave them out, a boss fights with its
 -- own. The kinds follow the tested legendary and epic designs above.
 local DOT_KIND = { fire = "burn", nature = "poison", shadow = "decay", physical = "bleed" }
@@ -498,30 +517,36 @@ DuelAbilities.BOSS_KINDS = {
         description = Text["Huge damage, and the target's raised stats and shield are gone."] },
 }
 
+-- The signature moves by npc id (Core/Minigames/DuelBossMoves.lua).
+DuelAbilities.BOSS_SIGNATURES = addon.DuelBossMoves.SIGNATURES
+
 -- The boss move of one BossMoveData entry, as a catalog entry.
----@param data { npc: integer, dungeon: string, ty: integer, kind: string, element: string, s: table<string, string> }
+---@param data { npc: integer, dungeon: string, ty: integer, kind: string, element?: string, s: table<string, string> }
 ---@return DuelAbility
 local function bossMove(data)
-    local kind = assert(DuelAbilities.BOSS_KINDS[data.kind], "unknown boss move kind: " .. tostring(data.kind))
+    local signature = data.kind == "signature" and DuelAbilities.BOSS_SIGNATURES[data.npc] or nil
+    local kind = assert(signature or DuelAbilities.BOSS_KINDS[data.kind], "unknown boss move kind: " .. tostring(data.kind))
+    local element = signature and signature.element or data.element
     local typeName
     for name, typeID in pairs(DuelAbilities.CREATURE_TYPES) do
         if typeID == data.ty then typeName = name end
     end
-    local dotKind = DOT_KIND[data.element] or "decay"
+    local dotKind = DOT_KIND[element] or "decay"
     local look = kind.byDot and kind.byDot[dotKind] or kind
     local effects = {}
     for index, effect in ipairs(kind.effects) do
         local copy = {}
         for field, value in pairs(effect) do copy[field] = value end
-        if copy.type == "dot" then copy.kind = dotKind end
-        if copy.type == "field" then copy.element = data.element end
+        if copy.type == "dot" then copy.kind = copy.kind or dotKind end
+        if copy.type == "field" then copy.element = copy.element or element end
         effects[index] = copy
     end
     local short = data.s[addon.Locale.code] or data.s.enUS
     return { id = "boss" .. data.npc, boss = data.npc, dungeon = data.dungeon, kind = data.kind, shortName = short,
-        name = addon.Locale.Format(Text["{boss}'s {move}"], { boss = short, move = look.noun }),
-        icon = look.icon and (ICONS .. look.icon) or DuelAbilities.ELEMENT_INFO[data.element].icon,
-        element = data.element, rarity = "legendary", power = kind.power, accuracy = kind.accuracy, cooldown = kind.cooldown,
+        name = signature and signature.name or addon.Locale.Format(Text["{boss}'s {move}"], { boss = short, move = look.noun }),
+        show = signature and signature.show or nil,
+        icon = look.icon and (ICONS .. look.icon) or DuelAbilities.ELEMENT_INFO[element].icon,
+        element = element, rarity = "legendary", power = kind.power, accuracy = kind.accuracy, cooldown = kind.cooldown,
         learners = typeName and { typeName } or nil, effects = effects, description = look.description }
 end
 
@@ -792,16 +817,17 @@ end
 DuelAbilities.HasStatus = hasStatus
 
 -- effects resolved on the target after the hits (rolled once per hit landed when they have a chance)
-local TARGET_EFFECTS = { dot = true, stun = true, sleep = true, silence = true, taunt = true, forceSwitch = true }
+local TARGET_EFFECTS = { dot = true, stun = true, sleep = true, silence = true, taunt = true, forceSwitch = true,
+    burst = true, passOn = true, steal = true, throw = true, rekindle = true, shatter = true, jam = true }
 -- effects that shape the hit itself or the usable check, not applied afterwards
 local HIT_EFFECTS = { multiHit = true, execute = true, pierce = true, charge = true, bonusVsStatus = true, dispel = true,
-    requires = true, noRepeat = true, lifesteal = true, recoil = true }
+    requires = true, noRepeat = true, lifesteal = true, recoil = true, strike = true, bolts = true, splash = true }
 
 -- One helper per effect type applied after the hit (target and self effects): helper(context, effect, dealt).
 local APPLY = {}
 
 function APPLY.dot(context, effect)
-    DuelMoves.SetStatus(context.target, effect.kind, { turns = effect.turns, pct = effect.pct })
+    DuelMoves.SetStatus(context.target, effect.kind, { turns = effect.turns, pct = effect.pct, full = effect.turns })
     context.Event("dot", { t = context.other, kind = effect.kind, turns = effect.turns })
 end
 
@@ -827,8 +853,7 @@ end
 
 function APPLY.forceSwitch(context)
     local team = context.state.sides[context.other]
-    local living = {}
-    for slot, duelist in ipairs(team.team) do if slot ~= team.active and duelist.hp > 0 then living[#living + 1] = slot end end
+    local living = DuelEffects.Waiting(team)
     if #living == 0 then return end
     local slot = living[math.min(#living, 1 + math.floor(context.Random() * #living))]
     DuelMoves.Leave(team.team[team.active])
@@ -887,6 +912,14 @@ function APPLY.selfStun(context)
     context.Event("stun", { t = context.side })
 end
 
+function APPLY.revive(context, effect)
+    local team = context.state.sides[context.side]
+    local slot = not team.revived and DuelMoves.FaintedSlots(team)[1]
+    if not slot then return end
+    team.revived = true
+    context.Revive(slot, effect.pct / 100)
+end
+
 function APPLY.resetCooldowns(context)
     context.user.cd = {}
     context.Event("resetCooldowns")
@@ -909,21 +942,22 @@ function APPLY.dispel(context)
     context.Event("dispel", { t = context.other })
 end
 
+for kind, helper in pairs(DuelEffects.APPLY) do APPLY[kind] = helper end
 DuelAbilities.APPLY = APPLY
 
 -- the first effect of each type of an ability
----@param entry DuelAbility
+---@param effects table[]
 ---@return table<string, table>
-local function effectsByType(entry)
+local function effectsByType(effects)
     local byType = {}
-    for _, effect in ipairs(entry.effects) do byType[effect.type] = byType[effect.type] or effect end
+    for _, effect in ipairs(effects) do byType[effect.type] = byType[effect.type] or effect end
     return byType
 end
 
 -- Why an ability can't be used now (requires, noRepeat), or true.
 ---@param entry DuelAbility
 local function usableFor(entry)
-    local byType = effectsByType(entry)
+    local byType = effectsByType(entry.effects)
     if not (byType.requires or byType.noRepeat) then return nil end
     return function(duelist, team, state)
         if byType.noRepeat and duelist.lastMove == entry.id then return nil, "repeat" end
@@ -942,12 +976,17 @@ end
 
 -- The generic resolve of an ability: charge, accuracy, dispel, the hits (multi hit, execute, bonuses), the target
 -- effects (a chance rolled once per hit landed), lifesteal and recoil, then the user's effects in list order.
+-- An ability that depends on the moment (DuelEffects.Depends) gets its power and effect list first, after the
+-- accuracy roll. Extra hits (strike, bolts) come after the hits and give no further chance rolls.
 ---@param entry DuelAbility
 ---@return fun(context: DuelContext)
 local function resolveFor(entry)
-    local byType = effectsByType(entry)
-    local keepSleep = byType.requires ~= nil and byType.requires.condition == "targetAsleep"
+    local fixedByType, depends = effectsByType(entry.effects), DuelEffects.Depends(entry)
+    local requires = fixedByType.requires
+    local fixed = { power = entry.power, effects = entry.effects,
+        keepSleep = requires ~= nil and requires.condition == "targetAsleep" }
     return function(context)
+        local plan, byType = fixed, fixedByType
         if byType.charge and not context.charged then
             DuelMoves.SetStatus(context.user, "charge", { move = entry.id })
             context.Event("charge", { mv = entry.id })
@@ -958,9 +997,13 @@ local function resolveFor(entry)
             context.Event("miss", { t = context.other, mv = entry.id })
             return
         end
+        if depends then
+            plan = DuelEffects.Plan(entry, DuelEffects.Look(context.state, context.side, entry.id))
+            byType = effectsByType(plan.effects)
+        end
         if byType.dispel then APPLY.dispel(context) end
         local dealt, hits = 0, 0
-        if entry.power > 0 then
+        if plan.power > 0 then
             local count = 1
             if byType.multiHit then
                 local low, high = byType.multiHit.minimum, byType.multiHit.maximum
@@ -978,16 +1021,21 @@ local function resolveFor(entry)
                     bonus = bonus + (execute.bonus or 0)
                 end
             end
-            for _ = 1, count do
-                if context.target.hp <= 0 or context.user.hp <= 0 then break end
-                dealt = dealt + context.Damage(entry.power, { element = entry.element, pierce = byType.pierce ~= nil,
-                    bonus = bonus, keepSleep = keepSleep })
-                hits = hits + 1
+            local function strike(power)
+                if context.target.hp <= 0 or context.user.hp <= 0 then return 0 end
+                dealt = dealt + context.Damage(power, { element = entry.element, pierce = byType.pierce ~= nil,
+                    bonus = bonus, keepSleep = plan.keepSleep })
+                return 1
             end
+            local bolts = byType.bolts and DuelEffects.Counted(byType.bolts, DuelEffects.Look(context.state, context.side, entry.id)) or 0
+            for _ = 1, count do hits = hits + strike(plan.power) end
+            if byType.strike then strike(byType.strike.power) end
+            for _ = 1, bolts do strike(byType.bolts.power) end
+            if byType.splash then APPLY.splash(context, byType.splash, dealt) end
         else
             hits = 1
         end
-        for _, effect in ipairs(entry.effects) do
+        for _, effect in ipairs(plan.effects) do
             local apply = APPLY[effect.type]
             local onTarget = TARGET_EFFECTS[effect.type] or (effect.type == "stage" and effect.who == "target")
             if apply and onTarget and not HIT_EFFECTS[effect.type] and context.target.hp > 0 then
@@ -996,7 +1044,7 @@ local function resolveFor(entry)
                     if landed then break end
                     landed = context.Random() * 100 < effect.chance
                 end
-                if landed then apply(context, effect) end
+                if landed then apply(context, effect, dealt) end
             end
         end
         if dealt > 0 and byType.lifesteal and context.user.hp > 0 then
@@ -1009,12 +1057,28 @@ local function resolveFor(entry)
             user.hp = user.hp - amount
             context.Event("recoil", { d = amount, hp = user.hp })
         end
-        for _, effect in ipairs(entry.effects) do
+        for _, effect in ipairs(plan.effects) do
             local apply = APPLY[effect.type]
             local onTarget = TARGET_EFFECTS[effect.type] or (effect.type == "stage" and effect.who == "target")
             if apply and not onTarget and not HIT_EFFECTS[effect.type] and (context.user.hp > 0 or effect.type == "teamHeal") then
-                apply(context, effect)
+                apply(context, effect, dealt)
             end
+        end
+    end
+end
+
+-- Every effect of a list is in the vocabulary, the lists inside a `when` too.
+---@param id string
+---@param effects table[]
+local function checkEffects(id, effects)
+    for _, effect in ipairs(effects) do
+        assert(DuelAbilities.EFFECTS[effect.type], "ability with an unknown effect: " .. id .. " " .. tostring(effect.type))
+        if effect.type == "when" then
+            assert(DuelEffects.CONDITIONS[effect.condition], "ability with an unknown condition: " .. id .. " " .. tostring(effect.condition))
+            checkEffects(id, effect.effects)
+            checkEffects(id, effect.instead or {})
+        elseif effect.per then
+            assert(DuelEffects.COUNTS[effect.per], "ability with an unknown count: " .. id .. " " .. tostring(effect.per))
         end
     end
 end
@@ -1025,9 +1089,7 @@ for index, entry in ipairs(DuelAbilities.LIST) do
     assert(not BY_ID[entry.id], "ability id twice: " .. entry.id)
     assert(DuelAbilities.ELEMENT_INFO[entry.element], "ability with an unknown element: " .. entry.id)
     assert(DuelAbilities.RARITIES[entry.rarity], "ability with an unknown rarity: " .. entry.id)
-    for _, effect in ipairs(entry.effects) do
-        assert(DuelAbilities.EFFECTS[effect.type], "ability with an unknown effect: " .. entry.id .. " " .. tostring(effect.type))
-    end
+    checkEffects(entry.id, entry.effects)
     if entry.learners then
         entry.learnerIDs = {}
         for _, name in ipairs(entry.learners) do

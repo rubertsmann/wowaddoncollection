@@ -42,6 +42,8 @@ Core\Minigames\Wounds.lua
 Core\Minigames\Items.lua
 Core\Minigames\Arena.lua
 Core\Minigames\DuelMoves.lua
+Core\Minigames\DuelEffects.lua
+Core\Minigames\DuelBossMoves.lua
 Core\Data\BossMoveData.lua
 Core\Minigames\DuelAbilities.lua
 Core\Minigames\BookShop.lua
@@ -59,10 +61,13 @@ Core\Minigames\Duel.lua
 Core\Minigames\DuelBot.lua
 Core\Minigames\DuelSession.lua
 Core\Minigames\DuelRemote.lua
+Core\Minigames\OutsideDuels.lua
 Core\View\Model.lua
 Core\View\DuelModel.lua
+Core\View\Tour.lua
 Core\Net\Sync.lua
 Core\Net\Communication.lua
+Core\Net\OutsideChannel.lua
 Core\Game\Catcher.lua
 Core\Game\ChallengeTracker.lua
 Core\Game\Duels.lua
@@ -70,6 +75,7 @@ Core\Game\CreatureShare.lua
 Core\Game\Events.lua
 
 UI\Helpers.lua
+UI\HelperArrow.lua
 UI\Animate.lua
 UI\ModelView.lua
 UI\Window.lua
@@ -94,6 +100,7 @@ UI\AzeCaughtOptions.lua
 UI\ChallengeBanner.lua
 UI\DuelInvite.lua
 UI\DuelPrompt.lua
+UI\OutsideDuelsPrompt.lua
 UI\DuelPick.lua
 UI\DuelView.lua
 UI\NpcDuelButton.lua
@@ -105,7 +112,9 @@ UI\CompanionBox.lua
 UI\DungeonDialogue.lua
 UI\DungeonCatch.lua
 UI\DungeonBrowser.lua
+UI\TourArrow.lua
 UI\DevProbe.lua
 UI\ChallengeDev.lua
 UI\DuelDev.lua
 UI\DungeonDev.lua
+UI\SelfTest.lua

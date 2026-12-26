@@ -34,11 +34,13 @@ local MODULUS, MULTIPLIER = 2147483647, 48271   -- Park-Miller, as in Arena: exa
 ---@field moves string[]
 ---@field cd table<string, integer> move id -> own turns it still waits
 ---@field status table[] statuses in order (DuelMoves.Status)
+---@field past DuelPast what it did since it entered (DuelEffects.Record)
 
 ---@class DuelSide
 ---@field team Duelist[]
 ---@field active integer
 ---@field items integer battle items used this fight
+---@field revived boolean|nil the side's one revive by an ability is used
 ---@field lastItem string|nil the battle item of the side's last action (nil: its last action was no item)
 
 ---@class DuelState
@@ -104,7 +106,7 @@ end
 function Duel.Duelist(fighter)
     local health = Duel.MaximumHealth(fighter)
     return { f = copy(fighter), hp = health, mhp = health, stages = { atk = 0, def = 0 }, block = false,
-        moves = addon.DuelMoves.MovesetFor(fighter), cd = {}, status = {} }
+        moves = addon.DuelMoves.MovesetFor(fighter), cd = {}, status = {}, past = addon.DuelEffects.NewPast() }
 end
 
 ---@param team table[]
@@ -173,7 +175,7 @@ local function settle(state, events)
         local side = state.sides[key]
         local duelist = side.team[side.active]
         if duelist.hp <= 0 and not duelist.fainted then
-            duelist.fainted, duelist.block, duelist.status = true, false, {}
+            duelist.fainted, duelist.block, duelist.status, duelist.past = true, false, {}, addon.DuelEffects.NewPast()
             events[#events + 1] = { k = "faint", s = key, slot = side.active }
         end
         alive[key] = anyAlive(side)
@@ -256,9 +258,13 @@ end
 ---@return string|nil reason
 local function runMove(state, side, entry, action, events)
     events[#events + 1] = { k = "move", s = side, mv = entry.id, charged = action.charged }
+    local first = #events
     local context, reason = resolve(state, side, entry, action, events)
     if not context then return nil, reason end
     context.user.lastMove = entry.id
+    if not context.noCooldown and context.user.hp > 0 then
+        addon.DuelEffects.Record(context.user, side, state.sides[side].active, entry, events, first)
+    end
     if (entry.cooldown or 0) > 0 and not context.noCooldown then return { id = entry.id, cooldown = entry.cooldown } end
     return false
 end
@@ -313,12 +319,14 @@ beginTurn = function(state, events)
     if DuelMoves.Status(duelist, "stun") then
         DuelMoves.ClearStatus(duelist, "stun")
         events[#events + 1] = { k = "skip", s = side, t = side, why = "stun" }
+        addon.DuelEffects.Pause(duelist, true)
         return endTurn(state, side, events, duelist, nil)
     end
     local sleep = DuelMoves.Status(duelist, "sleep")
     if sleep then
         sleep.turns = sleep.turns - 1
         events[#events + 1] = { k = "skip", s = side, t = side, why = "sleep" }
+        addon.DuelEffects.Pause(duelist, true)
         if sleep.turns <= 0 then
             DuelMoves.ClearStatus(duelist, "sleep")
             events[#events + 1] = { k = "wake", s = side, t = side }
@@ -428,6 +436,7 @@ function Duel.Apply(state, side, action)
         if not context then return nil, reason end
         team.items = team.items + 1
         actor.lastMove = nil
+        addon.DuelEffects.Pause(actor)
     end
     endTurn(result, side, events, actor, used or nil)
     return result, events
@@ -442,19 +451,21 @@ function Duel.Checksum(state)
         local side = state.sides[key]
         parts[#parts + 1] = side.active
         parts[#parts + 1] = side.items
+        parts[#parts + 1] = side.revived and 1 or 0
         for _, duelist in ipairs(side.team) do
             parts[#parts + 1] = duelist.hp
             parts[#parts + 1] = duelist.stages.atk
             parts[#parts + 1] = duelist.stages.def
             parts[#parts + 1] = duelist.block and 1 or 0
             parts[#parts + 1] = duelist.lastMove or "-"
+            parts[#parts + 1] = addon.DuelEffects.PastKey(duelist.past)
             local ids = {}
             for id in pairs(duelist.cd or {}) do ids[#ids + 1] = id end
             table.sort(ids)
             for _, id in ipairs(ids) do parts[#parts + 1] = id .. "=" .. duelist.cd[id] end
             for _, status in ipairs(duelist.status or {}) do
                 parts[#parts + 1] = table.concat({ status.kind, status.turns or "", status.pct or "", status.hp or "",
-                    status.share or "", status.move or "" }, ":")
+                    status.share or "", status.move or "", status.full or "" }, ":")
             end
         end
     end

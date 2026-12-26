@@ -196,3 +196,7 @@ drop on the first win and their own shop slot.
 
 ## Verified
 See [verify.md](verify.md).
+
+> Changed by 195: 20 bosses have a signature move and 26 a corrected kind, so the table above is out of date for them
+> (features/195-boss-signature-moves/doc.md). 197 turns the others into combination moves in stages; 27 are done
+> (features/197-boss-moves-that-prepare-and-combine/doc.md).

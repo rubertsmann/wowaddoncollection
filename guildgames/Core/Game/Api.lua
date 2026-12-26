@@ -412,7 +412,8 @@ end
 -- (CheckInteractDistance, ~28 yd) is only made when `meInCombat` is false: in combat the client blocks it.
 ---@param unit string
 ---@param meInCombat boolean
----@return table facts
+---@return table facts `exactName`: the same player as an outsider's key (Utility.ExactName), `guild`: their guild name ("" = none
+--- or not known yet), `inMyGuild`: the client's own word for it (nil: it does not say)
 function Api.PlayerFacts(unit, meInCombat)
     local facts = { isPlayer = read(UnitIsPlayer, unit) and true or false }
     if not facts.isPlayer then return facts end
@@ -424,7 +425,11 @@ function Api.PlayerFacts(unit, meInCombat)
     if type(name) == "string" and name ~= "" then
         local full = (type(realm) == "string" and realm ~= "") and (name .. "-" .. realm) or name
         facts.name = addon.Utility.CanonicalName(full)
+        facts.exactName = Api.ExactUnitName(name, realm)
     end
+    facts.guild = Api.GuildName(unit) or ""
+    local inMyGuild = read(UnitIsInMyGuild, unit)
+    if inMyGuild ~= nil then facts.inMyGuild = inMyGuild and true or false end
     facts.isMe = read(UnitIsUnit, unit, "player") and true or false
     facts.friendly = read(UnitIsFriend, "player", unit) and true or false
     facts.inCombat = read(UnitAffectingCombat, unit) and true or false
@@ -440,8 +445,9 @@ end
 -- Whether group member `name` (canonical "Name-Realm") is in combat: true or false, nil when they are not in my party
 -- or raid or the client hides it.
 ---@param name string
+---@param isExact? boolean `name` is an outsider's key (Utility.ExactName)
 ---@return boolean|nil
-function Api.GroupMemberInCombat(name)
+function Api.GroupMemberInCombat(name, isExact)
     if type(name) ~= "string" then return nil end
     local count = tonumber(read(GetNumGroupMembers)) or 0
     if count <= 0 then return nil end
@@ -450,7 +456,7 @@ function Api.GroupMemberInCombat(name)
     for index = 1, last do
         local unit = prefix .. index
         local facts = Api.PlayerFacts(unit, true)
-        if facts.name == name then
+        if (isExact and facts.exactName or not isExact and facts.name) == name then
             local inCombat = read(UnitAffectingCombat, unit)
             if inCombat == nil then return nil end
             return inCombat and true or false
@@ -881,4 +887,120 @@ function Api.InCombat() return flag("InCombatLockdown") ~= false end
 function Api.SendGuildChat(text)
     if Api.InCombat() or not SendChatMessage then return false end
     return (pcall(SendChatMessage, text, "GUILD"))
+end
+------------------------------------------------------------------ players outside my guild, the hidden chat channel
+
+-- The key of a player from both values of UnitName: on this client the second value is the surname, unless it is a
+-- spelling of my realm. Never completed from the guild roster (a stranger may share a member's first name).
+---@param firstName string
+---@param second any
+---@return string|nil
+function Api.ExactUnitName(firstName, second)
+    if type(second) == "string" and second ~= "" and not addon.Utility.IsRealmSpelling(second) then
+        return addon.Utility.ExactName(firstName .. " " .. second)
+    end
+    return addon.Utility.ExactName(firstName)
+end
+
+-- The guild name of a unit ("player" for mine), or nil without one, or while the client does not know it.
+---@param unit string
+---@return string|nil
+function Api.GuildName(unit)
+    local name = read(GetGuildInfo, unit)
+    return type(name) == "string" and name ~= "" and name or nil
+end
+
+-- The guild name of a player I can see right now (target, mouseover, group, nameplates), or nil.
+---@param exactName string
+---@return string|nil
+function Api.GuildOfPlayer(exactName)
+    local function guildIf(unit)
+        if read(UnitExists, unit) ~= true or read(UnitIsPlayer, unit) ~= true then return nil end
+        local firstName, second = UnitName(unit)
+        firstName, second = NotSecret(firstName), NotSecret(second)
+        if type(firstName) ~= "string" or Api.ExactUnitName(firstName, second) ~= exactName then return nil end
+        return Api.GuildName(unit)
+    end
+    for _, unit in ipairs({ "target", "mouseover", "party1", "party2", "party3", "party4" }) do
+        local guild = guildIf(unit)
+        if guild then return guild end
+    end
+    for index = 1, 40 do
+        local guild = guildIf("nameplate" .. index)
+        if guild then return guild end
+    end
+    return nil
+end
+
+-- Whether `name` is on my ignore list.
+---@param name string
+---@return boolean
+function Api.IsIgnored(name)
+    local list = rawget(_G, "C_FriendList")
+    local check = type(list) == "table" and list.IsIgnored or rawget(_G, "IsIgnored")
+    return read(check, addon.Utility.WhisperTarget(name) or name) == true
+end
+
+---@param prefix string
+function Api.RegisterAddonPrefix(prefix)
+    if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, prefix) end
+end
+
+-- The number of a joined chat channel, or nil.
+---@param name string
+---@return integer|nil
+function Api.ChannelNumber(name)
+    local number = read(GetChannelName, name)
+    return type(number) == "number" and number > 0 and number or nil
+end
+
+---@param name string
+---@param password string
+function Api.JoinChannel(name, password)
+    local join = rawget(_G, "JoinTemporaryChannel") or rawget(_G, "JoinChannelByName")
+    if join then pcall(join, name, password) end
+end
+
+---@param name string
+function Api.LeaveChannel(name)
+    if Api.ChannelNumber(name) and LeaveChannelByName then pcall(LeaveChannelByName, name) end
+end
+
+-- Takes a joined channel out of every chat window, so its joins and leaves are not shown.
+---@param name string
+function Api.HideChannel(name)
+    local remove = rawget(_G, "ChatFrame_RemoveChannel")
+    for index = 1, tonumber(rawget(_G, "NUM_CHAT_WINDOWS")) or 10 do
+        local frame = _G["ChatFrame" .. index]
+        if type(frame) == "table" then
+            if remove then pcall(remove, frame, name)
+            elseif type(frame.RemoveChannel) == "function" then pcall(frame.RemoveChannel, frame, name) end
+        end
+    end
+end
+
+local systemLineHandler, isFilterAdded
+
+-- `handler(line)` sees every system line of the chat and returns true to hide it; nil ends that. A line the client
+-- keeps secret is never looked at.
+---@param handler (fun(line: string): boolean)|nil
+function Api.FilterSystemLines(handler)
+    systemLineHandler = handler
+    local add = rawget(_G, "ChatFrame_AddMessageEventFilter")
+    if not handler or isFilterAdded or not add then return end
+    isFilterAdded = pcall(add, "CHAT_MSG_SYSTEM", function(_, _, line)
+        line = NotSecret(line)
+        if not systemLineHandler or type(line) ~= "string" then return false end
+        local ok, isHidden = pcall(systemLineHandler, line)
+        return ok and isHidden == true
+    end)
+end
+
+-- Whether `line` is the client's "no player named ..." answer about `name`.
+---@param line string
+---@param name string
+---@return boolean
+function Api.IsPlayerNotFoundLine(line, name)
+    local pattern = rawget(_G, "ERR_CHAT_PLAYER_NOT_FOUND_S")
+    return type(pattern) == "string" and line == (pattern:gsub("%%s", function() return name end))
 end

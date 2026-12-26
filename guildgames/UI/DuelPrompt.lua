@@ -1,6 +1,7 @@
 local addonName, addon = ...
 
--- The duel invite prompt: a small fixed frame at the top centre when a guild member invites me. The duel icon with a
+-- The duel invite prompt: a small fixed frame at the top centre when a guild member (or, when I allow it, a player of
+-- another guild: then with their guild name and a Block icon) invites me. The duel icon with a
 -- 30 s ring, the inviter's name (one line, truncated), Accept and Decline as icons; the sentence is the tooltip. A
 -- pause icon next to the seconds says that combat pauses this duel (the inviter's choice).
 -- Escape (or closing it any other way) declines. It closes by itself when the invite ends (the inviter cancelled or went
@@ -15,11 +16,26 @@ DuelPrompt.WIDTH, DuelPrompt.HEIGHT = 220, 64
 DuelPrompt.TOP_OFFSET = -120
 DuelPrompt.ACCEPT_ICON = "Interface\\RaidFrame\\ReadyCheck-Ready"
 DuelPrompt.DECLINE_ICON = "Interface\\RaidFrame\\ReadyCheck-NotReady"
+DuelPrompt.OUTSIDE_WIDTH, DuelPrompt.OUTSIDE_HEIGHT = 252, 72
+DuelPrompt.BLOCK_ICON = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
 DuelPrompt.PAUSE_ICON = "Interface\\TimeManager\\PauseButton"
 
 -- The prompt's rectangles (pixels from its top left, y down).
+---@param isOutside? boolean the invite of a player outside my guild: a guild line and the Block icon
 ---@return { width: number, height: number, rects: table[] }
-function DuelPrompt.Layout()
+function DuelPrompt.Layout(isOutside)
+    if isOutside then
+        return { width = DuelPrompt.OUTSIDE_WIDTH, height = DuelPrompt.OUTSIDE_HEIGHT, rects = {
+            { name = "icon", layer = "panel", left = 8, right = 48, top = 16, bottom = 56 },
+            { name = "name", layer = "panel", left = 56, right = 160, top = 8, bottom = 24 },
+            { name = "guild", layer = "panel", left = 56, right = 160, top = 28, bottom = 42 },
+            { name = "seconds", layer = "panel", left = 56, right = 136, top = 46, bottom = 62 },
+            { name = "pause", layer = "panel", left = 142, right = 158, top = 46, bottom = 62 },
+            { name = "accept", layer = "panel", left = 164, right = 188, top = 24, bottom = 48 },
+            { name = "decline", layer = "panel", left = 192, right = 216, top = 24, bottom = 48 },
+            { name = "block", layer = "panel", left = 222, right = 244, top = 25, bottom = 47 },
+        } }
+    end
     return { width = DuelPrompt.WIDTH, height = DuelPrompt.HEIGHT, rects = {
         { name = "icon", layer = "panel", left = 8, right = 48, top = 12, bottom = 52 },
         { name = "name", layer = "panel", left = 56, right = 160, top = 14, bottom = 30 },
@@ -127,6 +143,17 @@ local function build()
     frame:SetScript("OnHide", function()
         addon.Log.Protected("duel.prompt.hide", "declining the duel failed", DuelPrompt.Answer, false)
     end)
+    -- a player outside my guild: their guild and the Block icon
+    local guild = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    guild:SetJustifyH("LEFT"); pcall(guild.SetWordWrap, guild, false); guild:SetTextColor(0.6, 0.8, 1)
+    local block = CreateFrame("Button", nil, frame)
+    local blockTexture = block:CreateTexture(nil, "ARTWORK")
+    blockTexture:SetAllPoints()
+    addon.UIHelpers.SetTextureOr(blockTexture, DuelPrompt.BLOCK_ICON, { 0.9, 0.3, 0.2 })
+    block:SetScript("OnClick", function() addon.Log.Protected("duel.prompt.block", "blocking failed", DuelPrompt.Block) end)
+    tooltip(block, function() return Text["Block player"] end,
+        function() return Text["This player can never challenge you again. You can undo it in the AZEcaught options."] end)
+    widgets.guild, widgets.block, widgets.icon, widgets.iconArea = guild, block, icon, iconArea
     frame:SetScript("OnUpdate", function()
         local current = DuelPrompt.current
         if not current then return end
@@ -134,6 +161,29 @@ local function build()
         seconds:SetText(left and Format(Text["{seconds} s"], { seconds = math.ceil(left) }) or "")
     end)
     return frame
+end
+
+-- Blocks the inviter; that declines the invite, and the prompt closes with it.
+function DuelPrompt.Block()
+    local current = DuelPrompt.current
+    if current and not current.answered and current.session.outside then addon.Duels.Block(current.session.outside.name) end
+end
+
+-- Moves everything to its place for this kind of invite.
+---@param outside { name: string, guild?: string }|nil
+local function arrange(outside)
+    local layout = DuelPrompt.Layout(outside ~= nil)
+    widgets.frame:SetSize(layout.width, layout.height)
+    for _, rect in ipairs(layout.rects) do
+        if widgets[rect.name] then place(widgets[rect.name], rect) end
+        if rect.name == "icon" then
+            place(widgets.iconArea, rect)
+            if widgets.ring then place(widgets.ring, rect) end
+        end
+    end
+    widgets.guild:SetShown(outside ~= nil); widgets.block:SetShown(outside ~= nil)
+    local guild = outside and outside.guild or ""
+    widgets.guild:SetText(guild ~= "" and "<" .. addon.Utility.Escape(guild) .. ">" or Text["No guild"])
 end
 
 -- Shows the prompt for an invite my seat must answer (the "accept" prompt of Duels.LocalSeat).
@@ -144,6 +194,7 @@ function DuelPrompt.Show(session, side)
     local inviter = remote and remote.opponent or "?"
     local frame = build()
     DuelPrompt.current = { session = session, side = side, name = addon.Utility.Escape(inviter), answered = false }
+    arrange(session.outside)
     widgets.name:SetText(DuelPrompt.current.name)
     widgets.pause:SetShown(session.pause == true)
     if widgets.ring then pcall(widgets.ring.SetCooldown, widgets.ring, GetTime and GetTime() or 0, addon.DuelSession.TIMERS.accept) end

@@ -12,7 +12,7 @@ addon.Events = Events
 do
     local missingModules = {}
     for _, moduleName in ipairs({ "Utility", "Log", "Trace", "Locale", "Codec", "Guard", "Store", "Api", "Games", "CoinFlip", "Slots",
-        "Survivor", "Runner", "LaneRunner", "Wallet", "Challenges", "AzeCaught", "Model", "Sync", "Communication", "Catcher", "ChallengeTracker" }) do
+        "Survivor", "Runner", "LaneRunner", "Wallet", "Challenges", "AzeCaught", "Model", "Sync", "Communication", "OutsideDuels", "OutsideChannel", "Catcher", "ChallengeTracker" }) do
         if not addon[moduleName] then missingModules[#missingModules + 1] = moduleName end
     end
     if #missingModules > 0 then
@@ -97,12 +97,17 @@ function onGameEvent.PLAYER_LOGIN()
             addon.Communication.CanonicalizeStoredNames()
         end
         addon.Communication.Start()
+        addon.Log.Protected("outside.start", "starting the duels with other guilds failed", function()
+            addon.OutsideChannel.Start(addon.Utility.Now())
+            C_Timer.NewTicker(1, function() addon.OutsideChannel.Tick(addon.Utility.Now()) end)
+        end)
         addon.Communication.RequestHello(true, true)   -- isLogin: online members answer with their own HELLO
     end)
 end
 
 function onGameEvent.CHAT_MSG_ADDON(prefix, text, channel, sender)
     addon.Communication.OnAddonMessage(prefix, text, channel, sender)
+    addon.OutsideChannel.OnAddonMessage(prefix, text, channel, sender)
 end
 
 function onGameEvent.GUILD_ROSTER_UPDATE()
