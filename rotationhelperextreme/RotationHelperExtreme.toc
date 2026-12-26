@@ -1,0 +1,32 @@
+## Interface: 16001
+## Title: Rotation Helper Extreme
+## Notes: Shows the next spell to cast from your own configurable, per-profile rule list.
+## Version: 0.1.0
+## SavedVariables: RotationHelperExtremeDB
+## IconTexture: Interface\Icons\INV_Misc_QuestionMark
+
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
+
+Core\Base\Init.lua
+Core\Probe\Tally.lua
+Core\Game\Api.lua
+Core\Probe\Probe.lua
+Core\Data\Store.lua
+Core\Data\Templates.lua
+Core\Data\Keys.lua
+Core\Engine\Tracker.lua
+Core\Data\Catalog.lua
+Core\Engine\Rules.lua
+Core\Engine\Journal.lua
+Core\Game\State.lua
+Core\UI\Widgets.lua
+Core\UI\Display.lua
+Core\UI\Validation.lua
+Core\UI\Picker.lua
+Core\UI\Editor.lua
+Core\UI\Minimap.lua
+Core\Main.lua
+Core\Commands.lua

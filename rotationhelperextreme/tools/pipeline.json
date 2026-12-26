@@ -1,0 +1,13 @@
+{
+    "name": "RotationHelperExtreme",
+    "ship": [
+        "RotationHelperExtreme.toc",
+        "Core",
+        "Libs",
+        "README.md"
+    ],
+    "savedVariables": "RotationHelperExtremeDB",
+    "dev": {
+        "savedVariables": "RotationHelperExtremeDevDB"
+    }
+}
