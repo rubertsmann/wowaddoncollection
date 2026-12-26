@@ -52,6 +52,7 @@ local addonName, addon = ...
 ---@field windowSpells? fun(): string|nil my HELLO.wsp
 ---@field onWindowSpells? fun(sender: string, decoded: table) a peer's HELLO.wsp, decoded
 ---@field shares? fun(kindName: string): boolean whether a kind of my data may go out (Privacy.Shares); absent = all
+---@field tracks? fun(kindName: string): boolean whether records of a kind are kept up to date here (Privacy.Tracks); absent = all
 
 ---@class SyncModule
 local Sync = {}
@@ -144,6 +145,14 @@ Sync.CanonicalBoxJob = canonicalBoxJob
 ---@return boolean
 local function shared(environment, kindName)
     return environment.shares == nil or environment.shares(kindName) == true
+end
+
+-- Whether records of `kindName` are kept up to date on this client (the player's tracking switch).
+---@param environment ProfessionShareSyncEnvironment
+---@param kindName string
+---@return boolean
+local function tracked(environment, kindName)
+    return environment.tracks == nil or environment.tracks(kindName) == true
 end
 
 -- the kind of my data each outgoing message carries (Privacy.Shares); a type not listed carries none of mine (HELLO,
@@ -451,12 +460,13 @@ local function questItemsKind(environment)
         requestType = "WANTQ", answerType = "QITEMS", recordField = "qitems",
         noneNote = "asked for my quest item record but I have none",
         heldRevision = function(playerName)
+            if not tracked(environment, "qitems") then return math.huge end   -- never behind: nothing is asked for
             local record = QuestItems.Get(playerName)
             return record and record.rev or 0
         end,
         myRecord = function(myName) return shared(environment, "qitems") and QuestItems.Get(myName) or nil end,
         sanitize = notingSkips("qitems", QuestItems.Sanitize),
-        store = function(_, record) return QuestItems.Put(record) end,
+        store = function(_, record) return tracked(environment, "qitems") and QuestItems.Put(record) end,
     }
 end
 
@@ -471,12 +481,13 @@ local function lootKind(environment)
         requestType = "WANTL", answerType = "LOOTP", recordField = "lootp",
         noneNote = "asked for my loot record but I have none",
         heldRevision = function(playerName)
+            if not tracked(environment, "lootp") then return math.huge end   -- never behind: nothing is asked for
             local record = ItemSources.Get(playerName)
             return record and record.rev or 0
         end,
         myRecord = function(myName) return shared(environment, "lootp") and ItemSources.Get(myName) or nil end,
         sanitize = notingSkips("lootp", ItemSources.Sanitize),
-        store = function(_, record) return ItemSources.Put(record) end,
+        store = function(_, record) return tracked(environment, "lootp") and ItemSources.Put(record) end,
     }
 end
 

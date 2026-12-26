@@ -289,6 +289,16 @@ function Alerts.SetPrivacy(settingKey, value)
     if addon.db and addon.Privacy.Set(addon.db.ui, settingKey, value) then announcePrivacyChange() end
 end
 
+-- Switches the tracking of loot places and quest records. On: my bags are read again soon; the records of guild members
+-- arrive with their next HELLO.
+---@param value boolean
+function Alerts.SetTracking(value)
+    if not addon.db or not addon.Privacy.SetTracking(addon.db.ui, value) then return end
+    addon.Log.Information("privacy.tracking", "the tracking switch was set", { tracking = value })
+    if value then addon.Events.ScanItems(0.5) end
+    announcePrivacyChange()
+end
+
 local function defineSharingDialogs()
     if type(StaticPopupDialogs) ~= "table" or StaticPopupDialogs[SHARE_QUESTION] then return end
     StaticPopupDialogs[SHARE_QUESTION] = {
@@ -411,6 +421,12 @@ local function buildOptionsPanel()
     addCheck(Text["Show the minimap button"], function() return addon.UI.MinimapButtonShown() end,
         function(shown) addon.UI.SetMinimapButtonShown(shown) end, Text["Hidden: open the window with the slash command."])
 
+    ------------------------------------------------ Loot and quest tracking (off by default)
+    addSection(Text["Loot and quest tracking"], Text["Where you loot rare items, which quest line items you hold and what quest screens show. Off by default."])
+    local function tracking() return addon.Privacy.Tracking(interfaceSettings()) end
+    addCheck(Text["Track loot places and quest items"], tracking, function(value) Alerts.SetTracking(value) end,
+        Text["Off (the default): nothing of this is read, saved, sent or requested from guild members. What was collected before is kept. On: the switches under Privacy decide what you share."])
+
     ------------------------------------------------ Privacy
     addSection(Text["Privacy"], Text["What of yours ProfessionShare sends to your guild. Data you have shared stays with the guild mates who received it: it cannot be deleted later."])
     local function sharing() return addon.Privacy.Sharing(addon.db and addon.db.ui) end
@@ -420,11 +436,12 @@ local function buildOptionsPanel()
     ---@param settingKey string
     ---@param label string
     ---@param tooltipText? string
-    local function addPrivacyCheck(settingKey, label, tooltipText)
+    ---@param available? fun(): boolean a further condition besides sharing
+    local function addPrivacyCheck(settingKey, label, tooltipText, available)
         local checkButton = addCheck(label, function() return addon.Privacy.Get(addon.db and addon.db.ui, settingKey) end,
             function(value) Alerts.SetPrivacy(settingKey, value) end, tooltipText)
         checkButton:SetPoint("TOPLEFT", 36, nextTop + 28)
-        refreshers[#refreshers + 1] = function() checkButton:SetEnabled(sharing()) end
+        refreshers[#refreshers + 1] = function() checkButton:SetEnabled(sharing() and (available == nil or available())) end
         return checkButton
     end
     addPrivacyCheck("rep", Text["Share my reputation standings"])
@@ -438,9 +455,9 @@ local function buildOptionsPanel()
     dropShareCheck:SetPoint("TOPLEFT", 36, nextTop + 28)
     refreshers[#refreshers + 1] = function() dropShareCheck:SetEnabled(sharing()) end
     addPrivacyCheck("qitems", Text["Share how many quest line items I hold"],
-        Text["Off by default. Your counts of the items the quest lines in the Quests tab ask for, in bags and bank."])
+        Text["Off by default. Your counts of the items the quest lines in the Quests tab ask for, in bags and bank."], tracking)
     addPrivacyCheck("lootp", Text["Share where I loot rare items"],
-        Text["Which items of rare quality or better you looted, and in which dungeon or map area. Only ids and counts are sent."])
+        Text["Which items of rare quality or better you looted, and in which dungeon or map area. Only ids and counts are sent."], tracking)
     addPrivacyCheck("diagnostics", Text["Send diagnostics to the addon developer"],
         Text["Which spells opened your profession windows. It helps the developer recognise professions; only the developer's client keeps it."])
 
@@ -526,8 +543,9 @@ local function buildOptionsPanel()
     end
     addDropCheck("chat", Text["Chat message for a recipe drop"])
     addDropCheck("icon", Text["Minimap button shows a letter when a recipe I can learn drops"])
-    addDropCheck("sources", Text["Item tooltips show where the guild looted rare items"],
+    local sourcesCheck = addDropCheck("sources", Text["Item tooltips show where the guild looted rare items"],
         Text["One line, Drops in: the place where guild members looted the item most often."])
+    refreshers[#refreshers + 1] = function() sourcesCheck:SetEnabled(tracking()) end
     local bagScanButton = newButton(260, 24); bagScanButton:SetPoint("TOPLEFT", 20, nextTop - 4)
     bagScanButton:SetText(Text["Announce the recipes in my bags now"])
     bagScanButton:SetScript("OnClick", function() addon.Drops.AnnounceBags() end)

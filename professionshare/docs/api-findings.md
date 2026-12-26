@@ -75,7 +75,8 @@ Leatherworking window open, `devChecks.recipeList` in the Dev SavedVariables:
   "used", icon, ...), `GetTrainerServiceSkillReq` (skill name, rank, met), `GetTrainerServiceLevelReq`,
   `GetTrainerServiceCost` (copper), `GetTrainerServiceItemLink` (the crafted item, when there is one),
   `GetTrainerServiceSkillLine`, `Get/SetTrainerServiceTypeFilter`, `IsTradeskillTrainer`; plus `C_Trainer.GetTrainerType`
-  and `C_TooltipInfo.GetTrainerService`.
+  and `C_TooltipInfo.GetTrainerService`. `SetTrainerServiceTypeFilter(name, 1)` or `0` raises "Missing on/off parameter"
+  (live journal, 2026-12-25): pass true / false.
 * The tooltip spell of a service IS the recipe id: hidden tooltip `SetTrainerService(i)` + `GetSpell()` and
   `C_TooltipInfo.GetTrainerService(i).id` both gave 1229745 (Fischglas, skill line 2943) and 7731 (the Fishing rank).
   So a trainer gives recipe id, skill to learn (20 for Fischglas), cost and the trainer's npc id (`UnitGUID("npc")`).

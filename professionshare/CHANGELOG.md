@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+- **Loot and quest tracking is now an option, off by default** (Options > Loot and quest tracking). While off, loot
+  places, quest line item counts and quest screens are not read, saved, sent or requested from the guild, and item
+  tooltips get no "Drops in" line. Data collected before is kept. Recipe drop alerts are not affected (feature 194).
+- Fixed: trainers' recipe lists are read completely, also when a filter in the trainer window is switched off (B025).
+- Fixed: opening a quest window in a dungeon no longer shows a Lua error when the game hides who gives the quest; the
+  rest of the quest screen is still recorded (B026).
+
 ## 2.16.4 (2026-12-22, protocol 3.5, schema 14, LibGuildSync MINOR 12)
 - Fixed: looking at another player's professions (chat link, guild member) no longer stores their recipes as yours. Professions
   added that way are removed from the saved data and ignored when guild members on older versions send them; if your own

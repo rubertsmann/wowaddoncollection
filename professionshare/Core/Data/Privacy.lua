@@ -9,7 +9,9 @@ local addonName, addon = ...
 -- While sharing, single kinds of data can be held back (reputation, keys and attunements, craft cooldowns, found places,
 -- developer diagnostics, where I looted rare items). Counts of quest line items are the one kind that stays held back
 -- until the player turns its switch on. Messages the player writes to the developer are always sent: the player asks for that.
--- Stored in db.ui.privacy (this account, local only). Pure: no WoW calls.
+-- Two of the kinds (quest line items, looted rare items) also need the tracking switch: off until the player turns it on.
+-- While it is off nothing of them is read from the game, stored, sent or asked for; records already stored are kept.
+-- Stored in db.ui.privacy and db.ui.tracking (this account, local only). Pure: no WoW calls.
 
 ---@class PrivacyModule
 local Privacy = {}
@@ -23,6 +25,10 @@ Privacy.DEFAULTS = { rep = true, access = true, cds = true, found = true, diagno
 ---@type table<string, string>
 Privacy.KIND_SWITCH = { rep = "rep", access = "access", cds = "cds", found = "found", diagnostics = "diagnostics",
     qitems = "qitems", lootp = "lootp" }
+
+-- the record kinds that exist only while tracking is on
+---@type table<string, boolean>
+Privacy.TRACKED_KINDS = { qitems = true, lootp = true }
 
 ---@param settings table|nil db.ui
 ---@return table|nil
@@ -70,6 +76,28 @@ function Privacy.Set(settings, settingKey, value)
     return true
 end
 
+-- Whether loot places, quest line item counts and quest screens are tracked at all (off by default).
+---@param settings table|nil
+---@return boolean
+function Privacy.Tracking(settings) return type(settings) == "table" and settings.tracking == true end
+
+---@param settings table|nil
+---@param value boolean
+---@return boolean changed
+function Privacy.SetTracking(settings, value)
+    if type(settings) ~= "table" or type(value) ~= "boolean" then return false end
+    settings.tracking = value or nil
+    return true
+end
+
+-- Whether records of this kind are kept up to date on this client (mine and those of the guild).
+---@param settings table|nil
+---@param kindName string
+---@return boolean
+function Privacy.Tracks(settings, kindName)
+    return not Privacy.TRACKED_KINDS[kindName] or Privacy.Tracking(settings)
+end
+
 -- Whether a kind of my data may go out: "char", "offers", "rep", "access", "cds", "qitems", "lootp", "found",
 -- "feedback", "diagnostics".
 ---@param settings table|nil
@@ -77,7 +105,7 @@ end
 ---@return boolean
 function Privacy.Shares(settings, kindName)
     if kindName == "feedback" then return true end
-    if not Privacy.Sharing(settings) then return false end
+    if not Privacy.Sharing(settings) or not Privacy.Tracks(settings, kindName) then return false end
     local switch = Privacy.KIND_SWITCH[kindName]
     if not switch then return true end
     return Privacy.Get(settings, switch)

@@ -53,6 +53,7 @@ local Communication = library.Channel.New({
                 return addon.ProfessionSpells.Encode(addon.db and addon.db.windowSpells)
             end,
             shares = function(kindName) return addon.Privacy.Shares(addon.db and addon.db.ui, kindName) end,
+            tracks = function(kindName) return addon.Privacy.Tracks(addon.db and addon.db.ui, kindName) end,
             onWindowSpells = function(sender, decoded)
                 if not (addon.db and addon.Feedback.IsReader(me())) then return end
                 if addon.ProfessionSpells.AddReport(addon.db.windowSpellReports, decoded, sender, addon.Utility.Now()) then

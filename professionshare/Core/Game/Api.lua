@@ -1817,13 +1817,13 @@ local function questFrameItems(listName, countFunction, withCounts)
 end
 
 -- Who the open quest frame belongs to: { npc = id } or { object = id } from the quest unit's GUID; nil for a quest
--- offered by an item (the unit is the player then, or missing).
+-- offered by an item (the unit is the player then, or missing) and for a GUID the client hides.
 ---@return table|nil
 local function questGiverUnit()
     if not UnitGUID then return nil end
     for _, unit in ipairs({ "questnpc", "npc" }) do
         local guid = UnitGUID(unit)
-        if type(guid) == "string" then
+        if readable(guid) then
             local kind, unitID = guid:match("^(%a+)%-[^-]+%-[^-]+%-[^-]+%-[^-]+%-(%d+)")
             if kind == "Creature" or kind == "Vehicle" then return { npc = tonumber(unitID) } end
             if kind == "GameObject" then return { object = tonumber(unitID) } end
@@ -1874,7 +1874,7 @@ function Api.ReadTrainerRecipes()
         for _, filterName in ipairs(filterNames) do
             local state = tryCall("GetTrainerServiceTypeFilter", GetTrainerServiceTypeFilter, filterName)
             filterWas[filterName] = state == true or state == 1
-            if not filterWas[filterName] then tryCall("SetTrainerServiceTypeFilter", SetTrainerServiceTypeFilter, filterName, 1) end
+            if not filterWas[filterName] then tryCall("SetTrainerServiceTypeFilter", SetTrainerServiceTypeFilter, filterName, true) end
         end
     end
     local recipes = {}
@@ -1888,7 +1888,7 @@ function Api.ReadTrainerRecipes()
     end
     if canFilter then
         for _, filterName in ipairs(filterNames) do
-            if not filterWas[filterName] then tryCall("SetTrainerServiceTypeFilter", SetTrainerServiceTypeFilter, filterName, 0) end
+            if not filterWas[filterName] then tryCall("SetTrainerServiceTypeFilter", SetTrainerServiceTypeFilter, filterName, false) end
         end
     end
     return recipes

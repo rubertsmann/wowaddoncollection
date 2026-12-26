@@ -455,6 +455,9 @@ leaves out `qrev`, so it neither asks for nor answers quest item records; everyt
   The record is rejected whole only for a bad owner, rev or item map. The owner must be the sender.
 - Privacy: switch `qitems`, **off by default** even with sharing on. While off, HELLO carries no `qrev` and WANTQ for
   me stays unanswered; records of others are still read and shown.
+- Tracking switch (`db.ui.tracking`, off by default, feature 194): while off this record is not updated from the game,
+  HELLO carries no `qrev`, WANTQ for me stays unanswered, no WANTQ is sent and a received QITEMS is not stored. To peers it
+  looks like a member without a record, so no protocol change.
 - Stored: schema 11 adds an empty `qitems` (migration 10 -> 11); re-validated on every load.
 - Tests: `tests/test_quest_items.lua`, `tests/test_quest_lines.lua`, `tests/test_quest_line_dataset.lua`.
 
@@ -474,6 +477,9 @@ leaves out `lrev`, so it neither asks for nor answers loot records; everything e
   must be the sender.
 - Privacy: switch `lootp`, **on by default** while sharing is on. While off (or with sharing off), HELLO carries no
   `lrev` and WANTL for me stays unanswered; records of others are still read and shown.
+- Tracking switch (`db.ui.tracking`, off by default, feature 194): while off this record is not updated from the game,
+  HELLO carries no `lrev`, WANTL for me stays unanswered, no WANTL is sent and a received LOOTP is not stored. To peers it
+  looks like a member without a record, so no protocol change.
 - Stored: schema 12 adds an empty `lootp` and the local-only `lootNames` (instance id -> name this client showed at a
   loot; never sent). Migration 11 -> 12; both re-validated on every load.
 - Tests: `tests/test_item_sources.lua`.

@@ -69,3 +69,4 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 176 | Quest data check against the game | verifying | 2.14.0 (schema 13 additive, protocol unchanged; real quest screens open) | 2059823 | [176-quest-data-check-against-the-game](176-quest-data-check-against-the-game/spec.md) |
 | 177 | Quest places on the map and manual done tick | verifying | 2.15.0 | b03c2fd | [177-quest-places-on-the-map-and-manual-done-tick](177-quest-places-on-the-map-and-manual-done-tick/spec.md) |
 | 178 | Quest item loot places on the map | verifying | 2.16.0 | fee0888 | [178-quest-item-loot-places-on-the-map](178-quest-item-loot-places-on-the-map/spec.md) |
+| 194 | Tracking switch for loot and quest records | verifying | unreleased (protocol and schema unchanged) | - | [194-tracking-switch-for-loot-and-quest-records](194-tracking-switch-for-loot-and-quest-records/spec.md) |

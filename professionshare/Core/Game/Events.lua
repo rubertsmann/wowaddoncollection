@@ -96,7 +96,8 @@ local function scheduleItemScan(delaySeconds)
             Events.Fire("ACCESS_CHANGED")
             Events.Fire("DATA_CHANGED", "access-local")
         end
-        -- quest line items as well: the record only gets a new rev when a count changed, so looting stays quiet
+        -- quest line items as well (tracking switch): the record only gets a new rev when a count changed, so looting stays quiet
+        if not addon.Privacy.Tracking(addon.db and addon.db.ui) then return end
         local questItemsScanned, questItemScan = addon.Log.Protected("events.questItemScan", "the quest item scan failed",
             addon.Api.ScanQuestItems)
         if questItemsScanned and addon.QuestItems.Update(myName, questItemScan, addon.Utility.Now()) then
@@ -353,7 +354,7 @@ function onGameEvent.QUEST_LOG_UPDATE() Events.Fire("QUESTS_CHANGED") end
 -- a quest frame page of a quest line quest: what the game shows is recorded for the check against the data
 ---@param kind "detail"|"progress"|"complete"
 local function recordQuestScreen(kind)
-    if not addon.db or addon.db.readonly then return end
+    if not addon.db or addon.db.readonly or not addon.Privacy.Tracking(addon.db.ui) then return end
     local screen = addon.Api.QuestScreen(kind)
     if screen and addon.QuestCheck.Record(screen, addon.Utility.Now()) then
         addon.Log.Debug("events.questScreen", "a quest screen was recorded", { questID = screen.questID, kind = kind })
@@ -608,8 +609,9 @@ addon.SlashCommands.lootp = function()
     local myName = addon.Utility.Me()
     local myRecord = myName and ItemSources.Get(myName)
     local recordCount, itemCount = ItemSources.Counts()
-    addon.Print(("my record rev %s with %d items; %d records (%d items) held; sharing: %s"):format(
+    addon.Print(("my record rev %s with %d items; %d records (%d items) held; tracking: %s, sharing: %s"):format(
         tostring(myRecord and myRecord.rev), myRecord and addon.Utility.Count(myRecord.items) or 0, recordCount, itemCount,
+        addon.Privacy.Tracking(addon.db and addon.db.ui) and "on" or "off",
         addon.Privacy.Shares(addon.db and addon.db.ui, "lootp") and "on" or "off"))
     for itemID, places in pairs(myRecord and myRecord.items or {}) do
         local placeTexts = {}
@@ -626,15 +628,17 @@ addon.SlashCommands.qitems = function(arguments)
     local myName = addon.Utility.Me()
     local ok, scan = addon.Log.Protected("events.questItemsCommand", "the quest item scan failed", Api.ScanQuestItems)
     if not ok then addon.Print("scan failed: " .. tostring(scan)) return end
-    if (arguments or ""):match("^%s*scan") and myName then
+    local tracking = addon.Privacy.Tracking(addon.db and addon.db.ui)
+    if (arguments or ""):match("^%s*scan") and myName and tracking then
         local changed = QuestItems.Update(myName, scan, addon.Utility.Now())
         if changed then Events.Fire("QUEST_ITEMS_CHANGED") end
         Events.Fire("DATA_CHANGED", "qitems-local")
         addon.Print("scan: " .. (changed and "updated" or "unchanged"))
     end
     local statistics = Api.questItemStatistics
-    addon.Print(("%d items tracked, %d held in the read places (bank read: %s); sharing: %s"):format(statistics.tracked,
+    addon.Print(("%d items tracked, %d held in the read places (bank read: %s); tracking: %s, sharing: %s"):format(statistics.tracked,
         statistics.held, statistics.bank and "yes" or "no (open the bank)",
+        tracking and "on" or "off",
         addon.Privacy.Shares(addon.db and addon.db.ui, "qitems") and "on" or "off"))
     for _, location in ipairs(QuestItems.LOCATION_ORDER) do
         local itemTexts = {}

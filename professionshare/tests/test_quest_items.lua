@@ -57,8 +57,8 @@ local function sent(bus, messageType, from)
     return found
 end
 
-local SHARING = { privacy = { share = true, qitems = true } }
-local NOT_QITEMS = { privacy = { share = true } }
+local SHARING = { tracking = true, privacy = { share = true, qitems = true } }
+local NOT_QITEMS = { tracking = true, privacy = { share = true } }
 
 return {
     ["quest items: the shipped lines track the sample items and not linen"] = function(harness)
@@ -163,7 +163,7 @@ return {
 
     ["quest items: privacy switch qitems is off by default, also while sharing"] = function(harness)
         local Privacy = fresh(harness).Privacy
-        local settings = {}
+        local settings = { tracking = true }
         harness.equal(Privacy.Get(settings, "qitems"), false)
         harness.equal(Privacy.Shares(settings, "qitems"), false)
         Privacy.Set(settings, "share", true)

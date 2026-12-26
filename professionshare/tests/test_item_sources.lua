@@ -58,8 +58,8 @@ local function sent(bus, messageType, from)
     return found
 end
 
-local SHARING = { privacy = { share = true } }
-local NOT_LOOTP = { privacy = { share = true, lootp = false } }
+local SHARING = { tracking = true, privacy = { share = true } }
+local NOT_LOOTP = { tracking = true, privacy = { share = true, lootp = false } }
 
 local function itemName(itemID) return ({ [SWORD] = "Sword", [RING] = "Ring", [CLOAK] = "Cloak" })[itemID] end
 local LOOKUPS = {
@@ -183,7 +183,7 @@ return {
 
     ["item sources: privacy switch lootp is on by default, off with the main switch"] = function(harness)
         local Privacy = fresh(harness).Privacy
-        local settings = {}
+        local settings = { tracking = true }
         harness.equal(Privacy.Get(settings, "lootp"), true)
         harness.equal(Privacy.Shares(settings, "lootp"), false, "nothing goes out before the sharing question")
         Privacy.Set(settings, "share", true)

@@ -790,6 +790,9 @@ local function miscDetailText(mode, selectedRow)
         return Format(Text["{name}: {list}"], { name = selectedRow.name, list = table.concat(sourceLines, "; ") })
     end
     if mode == "drops" then
+        if not selectedRow and not addon.Privacy.Tracking(addon.db and addon.db.ui) then
+            return Text["Loot and quest tracking is off (Options): nothing new is collected."]
+        end
         if not selectedRow then return Text["Select an item to see every place where the guild looted it."] end
         local placeTexts = {}
         for index, placeRow in ipairs(selectedRow.places) do
@@ -3239,6 +3242,10 @@ local function buildQuestsTab(questsTab)
     mainFrame.questsEmptyText = createFontString(questsTab, "GameFontDisable")
     mainFrame.questsEmptyText:SetPoint("CENTER", 0, 0); mainFrame.questsEmptyText:SetText(Text["No quest line matches the search."])
     questsTab:SetScript("OnShow", function()
+        if not addon.Privacy.Tracking(addon.db and addon.db.ui) then
+            privacyHint:SetText(Text["Loot and quest tracking is off (Options): nothing new is collected."])
+            return
+        end
         local sharing = addon.Privacy.Shares(addon.db and addon.db.ui, "qitems")
         privacyHint:SetText(sharing and "" or Text["Your item counts are not shared (Options, Privacy)."])
     end)

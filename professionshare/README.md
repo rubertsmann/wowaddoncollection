@@ -86,6 +86,7 @@ shared crafting-order board.
     for, whatever its quality), with where it drops (dungeon or raid,
     or map area; the creature when the client tells it), how often it was seen and who looted it. Only your own loot
     line counts; loot from lockboxes or clams opened in the bags does not. Select a row for every place with its count.
+    Only collected while Options > Loot and quest tracking is on (off by default).
     Shared with the switch "Share where I loot rare items" (Options > Privacy, on by default); item tooltips get one
     "Drops in:" line (Options > Recipe drops). `/ps lootp` shows what the client tells about the loot place and your record.
   * **Attunements** – who is attuned to Molten Core, Onyxia, Blackwing Lair, Naxxramas and Upper Blackrock Spire, and who
@@ -128,7 +129,7 @@ shared crafting-order board.
   have their own switch (settings, Privacy). Data you already shared stays with the members who received it: it cannot
   be deleted, turning sharing off only stops new data.
 * **Settings** – Interface -> AddOns -> ProfessionShare (or `/ps options`): every switch grouped by feature (General,
-  Privacy, Sync, Order notifications, Recipe drops, Recipe list).
+  Loot and quest tracking, Privacy, Sync, Order notifications, Recipe drops, Recipe list).
 * **Feedback tab** – send feedback, a feature request or a bug report to the addon developer (choose the type, a short
   template appears; bug reports attach version, sync state and recent log lines unless unticked). Only the developer's
   client fetches the messages; you get no status in the addon. The tab appears only in the developer's guild.
@@ -174,8 +175,8 @@ then Create mail (the boxes back to the sender), then Send. You open the unlocke
 pick. A line opens a window that walks its quests in order: state, where each starts and ends, the items it needs,
 your count, guild crafters and (if they share it) who holds them. Left-click an item for its recipe, right-click to
 create an order or add it (or its reagents) to the Auctionator buy list. Sharing your own counts is off by default
-(Options > Privacy). `/ps qitems [scan]` shows your record. The data comes from `tools/questlines/` (skill
-`update-quest-lines`). When you open a quest of a line at an NPC, the addon notes what the game shows (who, where, items,
+(Options > Privacy) and needs Options > Loot and quest tracking, which is off by default too. `/ps qitems [scan]` shows your record. The data comes from `tools/questlines/` (skill
+`update-quest-lines`). With that tracking on, when you open a quest of a line at an NPC, the addon notes what the game shows (who, where, items,
 money, rewards; kept on your client only). A red question mark on a quest means the data differs; click it to see the
 data next to what the game showed. Missing data is filled from what the game showed, marked "(seen in game)". The map
 icon on a place (or on the quest row, for the next place to go) opens the world map with a map pin there. The tick box

@@ -252,6 +252,23 @@ return {
                     local okM, errM = pcall(addon.UI.Refresh)
                     harness.truthy(okM, "refreshing the " .. mode .. " mode failed: " .. tostring(errM))
                 end
+                -- the tracking switch: off on a fresh install, the drops table and the quests tab draw in both states
+                harness.equal(addon.Privacy.Tracking(addon.db.ui), false, "tracking is off until switched on")
+                for _, value in ipairs({ true, false }) do
+                    local okT, errT = pcall(addon.Alerts.SetTracking, value)
+                    harness.truthy(okT, "switching the tracking failed: " .. tostring(errT))
+                    harness.equal(addon.Privacy.Tracking(addon.db.ui), value)
+                    addon.MiscTables.SetMode(addon.db.ui, "drops")
+                    for _, tab in ipairs({ "quests", "available" }) do
+                        local okD, errD = pcall(addon.UI.SelectTab, tab)
+                        harness.truthy(okD, "the " .. tab .. " tab failed: " .. tostring(errD))
+                    end
+                    for _, command in ipairs({ "lootp", "qitems" }) do
+                        local okP, errP = pcall(addon.SlashCommands[command], "scan")
+                        harness.truthy(okP, "/ps " .. command .. " failed: " .. tostring(errP))
+                    end
+                    addon.MiscTables.SetMode(addon.db.ui, "offers")
+                end
                 harness.truthy(addon.SlashCommands.access, "/ps access missing")
                 harness.truthy(pcall(addon.SlashCommands.access, ""), "/ps access failed")
                 addon.MiscTables.SetMode(addon.db.ui, "cooldowns")
@@ -436,7 +453,11 @@ return {
                             GetNumTrainerServices = function() return 2 end,
                             GetTrainerServiceSkillReq = function() return "Leatherworking", 100, true end,
                             GetTrainerServiceTypeFilter = function(name) return filterState[name] end,
-                            SetTrainerServiceTypeFilter = function(name, on) filterCalls[#filterCalls + 1] = name .. "=" .. on end,
+                            SetTrainerServiceTypeFilter = function(name, on)
+                                -- the client takes only true / false here
+                                if type(on) ~= "boolean" then error("Missing on/off parameter in SetTrainerServiceTypeFilter") end
+                                filterCalls[#filterCalls + 1] = name .. "=" .. tostring(on)
+                            end,
                             UnitGUID = function() return "Creature-0-1-2-3-3365-0000" end,
                         }
                         for name, value in pairs(fakeGlobals) do savedGlobals[name] = _G[name]; _G[name] = value end
@@ -460,7 +481,7 @@ return {
                         harness.equal(readEntry.o, 500); harness.equal(readEntry.g[1], 600); harness.equal(readEntry.s, 165)
                         harness.equal(notRecipe, nil, "no skill line: no recipe")
                         harness.truthy(okReader and okAgain, tostring(readerError))
-                        harness.equal(table.concat(filterCalls, " "), "unavailable=1 used=1 unavailable=0 used=0",
+                        harness.equal(table.concat(filterCalls, " "), "unavailable=true used=true unavailable=false used=false",
                             "read once (the second visit is skipped), filters set back")
                         local foundRecord = addon.Discovery.Get(addon.Store.db.me)
                         harness.truthy(foundRecord and foundRecord.f["12:t:3365"], "the trainer reader recorded recipe 12 at npc 3365")

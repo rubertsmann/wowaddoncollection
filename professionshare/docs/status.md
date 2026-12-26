@@ -87,3 +87,6 @@ in game by the user; bag/bank scan with real items, the right-click menu and two
 Misc Items "Drops" mode, tooltip line, `/ps lootp`, shared right-click item menu, "More info" panel with D/F badges
 and mismatch flags, `tools/item-sources.lua`, `scrape.py items`): offline suite green (716) and scraper tests OK
 (46); the T1 probe, the in-game and two-member checks and the first real scrape are open (its verify.md).
+
+**Unreleased:** 194 loot and quest tracking behind one option, off by default (no protocol or schema change): offline
+suite green (770); the in-game check is open (its verify.md).

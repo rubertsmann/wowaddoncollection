@@ -6,7 +6,8 @@ local addonName, addon = ...
 --   * a member's drop: my own tooltip decides (RecipeCheck): I can learn it -> I answer "g" and get an alert (chat line,
 --     minimap icon); my skill is too low -> I answer "r"; otherwise silence.
 -- Everything is read from this client's own tooltips; nothing but ids, a status letter and a skill number is sent.
--- Also counts where I loot items of rare quality or better and quest line items (observed drops, Core/Data/ItemSources.lua).
+-- Also counts where I loot items of rare quality or better and quest line items (observed drops, Core/Data/ItemSources.lua),
+-- only while the tracking switch is on (Privacy.Tracking).
 ---@class DropsModule
 local Drops = {}
 addon.Drops = Drops
@@ -28,6 +29,8 @@ local function setting(settingKey)
     if settingKey == "share" and not addon.Privacy.Sharing(interfaceSettings()) then return false end
     return RecipeDrops.Get(interfaceSettings(), settingKey)
 end
+---@return boolean
+local function tracking() return addon.Privacy.Tracking(interfaceSettings()) end
 ---@return number
 local function now() return addon.Utility.Now() end
 
@@ -261,7 +264,7 @@ Drops.placeLookups = {
 ---@param tooltip table
 ---@param itemID integer
 function Drops.AddSourceLine(tooltip, itemID)
-    if not RecipeDrops.Get(interfaceSettings(), "sources") or not addon.Store.db then return end
+    if not tracking() or not RecipeDrops.Get(interfaceSettings(), "sources") or not addon.Store.db then return end
     local line = addon.ItemSources.TooltipLine(itemID, Drops.placeLookups)
     if not line then return end
     tooltip:AddLine(line, 0.6, 0.8, 1, true)
@@ -322,6 +325,7 @@ local function clientClock() return GetTime and GetTime() or 0 end
 
 -- LOOT_OPENED: notes the window's rare or better slots with the place where the player stands.
 function Drops.OnLootOpened()
+    if not tracking() then return end
     local place = addon.Api.LootPlace()
     addon.ItemSources.NoteSlots(Drops.openedSlots, addon.Api.LootSlots(), place, clientClock())
 end
@@ -331,6 +335,7 @@ end
 ---@param message any
 ---@return string|nil placeKey
 function Drops.RecordLoot(message)
+    if not tracking() then return nil end
     local myName = addon.Store.db and addon.Store.db.me
     if not myName or (addon.db and addon.db.readonly) then return nil end
     local loot = RecipeCheck.ParseLoot(message, addon.Api.RecipeCheckStrings().loot)
