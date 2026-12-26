@@ -172,7 +172,7 @@ def dev_toc(addon, text):
     out = []
     for line in text.replace("\r\n", "\n").split("\n"):
         if line.startswith("## Title:"):
-            out.append("## Title: %s (dev)" % addon.name)
+            out.append("## Title: %s (dev)" % line[len("## Title:"):].strip())
         elif line.startswith("## Notes:"):
             out.append("## Notes: [DEV BUILD] " + line[len("## Notes:"):].strip())
         elif re.match(r"^## Version:", line):
@@ -195,6 +195,27 @@ def dev_toc(addon, text):
     if live and re.search(r"\b%s\b" % re.escape(live), result):
         raise PipelineError("dev TOC still mentions the live %s" % live)
     return result
+
+
+def live_files(addon, files):
+    """The collected files without the ones only the dev build gets ("dev" > "only" in tools/pipeline.json): neither
+    the file nor its TOC line is in the live build."""
+    only = list((addon.dev or {}).get("only", []))
+    if not only:
+        return files
+    out = dict(files)
+    live_toc = addon.name + ".toc"
+    lines = out[live_toc].decode("utf-8-sig").replace("\r\n", "\n").split("\n")
+    for name in only:
+        if name not in out:
+            raise PipelineError("dev.only names %s, which is not in the repo" % name)
+        del out[name]
+        kept = [line for line in lines if line.strip().replace("\\", "/") != name]
+        if len(kept) == len(lines):
+            raise PipelineError("dev.only names %s, which %s does not list" % (name, live_toc))
+        lines = kept
+    out[live_toc] = "\n".join(lines).encode("utf-8")
+    return out
 
 
 def dev_files(addon, files):

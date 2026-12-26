@@ -7,6 +7,8 @@
   incomplete messages are bounded per sender (3), in total (30) and in length (24 chunks). Sends on CHANNEL ask
   `channelNumber()` each time; a chat channel throttle is retried 3 times; `onSendFailed` reports the rest. The gate of
   guild channels is unchanged.
+- `Addon.Setup` option `title`: the name players see (title and long slash command) when it differs from `name`. Saved
+  data, prefix, frames and the slash key still come from `name`.
 - `Utility.ExactName`: the canonical name without completing a bare first name from the roster (for strangers).
 
 ## MINOR 12 (shipped, GuildGames 1.16.0)

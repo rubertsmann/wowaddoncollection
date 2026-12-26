@@ -51,6 +51,31 @@ return {
         end)
     end,
 
+    ["addon: a title changes what players see, never the identity"] = function(harness)
+        local options = { name = "GuildGames", title = "AzeCaught", prefix = "GGames", command = "gg", fallbackVersion = "0.1.0", color = "ffcc33" }
+        local printed = withClient(harness, { SavedVariables = "GuildGamesDB" }, function(lib)
+            local addon = {}
+            lib.Addon.Setup(addon, "GuildGames", options)
+            harness.equal(addon.TITLE, "AzeCaught")
+            harness.equal(addon.SLASH_COMMANDS[1], "/gg"); harness.equal(addon.SLASH_COMMANDS[2], "/azecaught")
+            harness.equal(addon.PREFIX, "GGames"); harness.equal(addon.SAVED_VARIABLES_NAME, "GuildGamesDB")
+            harness.equal(addon.FRAME_PREFIX, "GuildGames"); harness.truthy(SlashCmdList.GUILDGAMES, "the slash key stays")
+            addon.Print("hi")
+        end)
+        harness.equal(#printed, 1, "the saved global still matches"); harness.equal(printed[1], "|cffffcc33AzeCaught|r: hi")
+        withClient(harness, { ["X-Build"] = "dev" }, function(lib)
+            local addon = {}
+            lib.Addon.Setup(addon, "GuildGames-Dev", options)
+            harness.equal(addon.TITLE, "AzeCaught (dev)"); harness.equal(addon.SLASH_COMMANDS[2], "/azecaughtdev")
+            harness.equal(addon.SAVED_VARIABLES_NAME, "GuildGamesDevDB"); harness.equal(addon.PREFIX, "GGamesDev")
+        end)
+        withClient(harness, {}, function(lib)
+            local addon = {}
+            lib.Addon.Setup(addon, "X", { name = "X", title = "Two Words", prefix = "X", command = "x", fallbackVersion = "1", color = "ffffff" })
+            harness.equal(addon.SLASH_COMMANDS[2], "/twowords", "a slash command has no spaces")
+        end)
+    end,
+
     ["addon: a TOC that saves another global is reported; Print uses the title"] = function(harness)
         local printed = withClient(harness, { SavedVariables = "ProfessionShareDB" }, function(lib)
             lib.Addon.Setup({}, "ProfessionShare-Dev", OPTIONS)

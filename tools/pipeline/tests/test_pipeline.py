@@ -158,14 +158,32 @@ class DevBuildTest(Repo):
         toc = files["TestAddon-Dev.toc"].decode()
         self.assertIn("## Version: 0.1.0-dev", toc)
         self.assertIn("## SavedVariables: TestAddonDevDB\n## X-Build: dev", toc)
-        self.assertIn("## Title: TestAddon (dev)", toc)
+        self.assertIn("## Title: Test Addon (dev)", toc)
         self.assertNotIn("TestAddonDB", toc)
         wowpipe.validate(self.addon, files, "TestAddon-Dev.toc", "dev")
+
+    def test_dev_title_follows_the_live_title(self):
+        toc = wowpipe.dev_toc(self.addon, "## Interface: 1\n## Title: Shown Name\n## Version: 1.0.0\n## SavedVariables: TestAddonDB\n")
+        self.assertIn("## Title: Shown Name (dev)\n", toc)
+        self.assertNotIn("TestAddonDB", toc)
 
     def test_dev_replace_fails_loudly_when_the_text_is_gone(self):
         self.addon.dev = dict(self.addon.dev, replace={"README.md": [["NOT THERE", "x"]]})
         with self.assertRaisesRegex(wowpipe.PipelineError, "NOT THERE"):
             wowpipe.dev_files(self.addon, build.build(self.addon)[0])
+
+    def test_dev_only_files_stay_out_of_the_live_build(self):
+        name = "Core/Commands.lua"
+        self.addon.dev = dict(self.addon.dev, only=[name])
+        live = build.build(self.addon)[0]
+        self.assertNotIn(name, live)
+        self.assertNotIn(name, wowpipe.toc_files(live["TestAddon.toc"].decode()))
+        dev = wowpipe.dev_files(self.addon, wowpipe.collect(self.addon))
+        self.assertIn(name, dev)
+        self.assertIn(name, wowpipe.toc_files(dev["TestAddon-Dev.toc"].decode()))
+        self.addon.dev = dict(self.addon.dev, only=["Core/Gone.lua"])
+        with self.assertRaisesRegex(wowpipe.PipelineError, "Core/Gone.lua"):
+            build.build(self.addon)
 
     def test_live_toc_with_build_flag_is_refused(self):
         files = build.build(self.addon)[0]

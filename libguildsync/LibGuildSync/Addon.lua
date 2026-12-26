@@ -5,6 +5,8 @@
 --   name "ProfessionShare", prefix "PShare", command "ps"  ->
 --   live: title "ProfessionShare", prefix "PShare", SavedVariables "ProfessionShareDB", frames "ProfessionShare", /ps /professionshare
 --   dev:  title "ProfessionShare (dev)", prefix "PShareDev", "ProfessionShareDevDB", frames "ProfessionShareDev", /psd /professionsharedev
+-- An addon whose shown name differs from `name` passes `title`: it feeds TITLE and the long slash command only, so the
+-- saved data and frame names stay what they were.
 local lib = LibStub("LibGuildSync-1.0")
 local Addon = lib:Module("Addon", 13)
 if not Addon then return end
@@ -33,6 +35,7 @@ end
 
 ---@class AddonIdentityOptions
 ---@field name string the live addon's name ("ProfessionShare"): title, SavedVariables and frame names, long slash command
+---@field title? string the name players see, when it differs from `name`: title and long slash command
 ---@field prefix string the live build's addon-message prefix ("PShare"), at most 13 bytes ("Dev" is appended)
 ---@field command string the live build's short slash command without "/" ("ps")
 ---@field fallbackVersion string version when the client cannot read the TOC (only the offline tests)
@@ -47,7 +50,9 @@ end
 ---@param options AddonIdentityOptions
 function Addon.Setup(addon, addonName, options)
     local isDevelopment = Addon.IsDevelopmentBuild(addonName)
-    local name, lowerName = options.name, options.name:lower()
+    local name = options.name
+    local title = options.title or name
+    local longCommand = "/" .. title:lower():gsub("%s+", "")
     ---@type "dev"|"live"
     addon.BUILD = isDevelopment and "dev" or "live"
     addon.IS_DEVELOPMENT_BUILD = isDevelopment
@@ -55,12 +60,12 @@ function Addon.Setup(addon, addonName, options)
     addon.BASE_VERSION = Addon.TableOfContentsField(addonName, "Version") or options.fallbackVersion
     addon.VERSION = addon.BASE_VERSION
         .. ((isDevelopment and not addon.BASE_VERSION:find("-dev", 1, true)) and "-dev" or "")
-    addon.TITLE = isDevelopment and (name .. " (dev)") or name
+    addon.TITLE = isDevelopment and (title .. " (dev)") or title
     addon.PREFIX = isDevelopment and (options.prefix .. "Dev") or options.prefix
     addon.SAVED_VARIABLES_NAME = isDevelopment and (name .. "DevDB") or (name .. "DB")
     addon.FRAME_PREFIX = isDevelopment and (name .. "Dev") or name
-    addon.SLASH_COMMANDS = isDevelopment and { "/" .. options.command .. "d", "/" .. lowerName .. "dev" }
-        or { "/" .. options.command, "/" .. lowerName }
+    addon.SLASH_COMMANDS = isDevelopment and { "/" .. options.command .. "d", longCommand .. "dev" }
+        or { "/" .. options.command, longCommand }
     ---@type table<string, fun(arguments: string|nil)> handlers of "/<command> <word> <arguments>", by word
     addon.SlashCommands = addon.SlashCommands or {}
 

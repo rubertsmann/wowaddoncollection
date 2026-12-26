@@ -49,7 +49,7 @@ keep `--watch` running), then `/reload`. A TOC change needs a game restart. An o
 - `savedVariables` (optional): the live TOC must declare exactly this.
 - `embeds` (optional): folders from elsewhere in the monorepo, copied in as real files. In the repo, `deploy.py` makes the
   target a git-ignored junction so the offline tests can load it.
-- `dev` (optional): `deploy.py` installs `<Name>-Dev` with a generated `<Name>-Dev.toc` (title `<Name> (dev)`, version
+- `dev` (optional): `deploy.py` installs `<Name>-Dev` with a generated `<Name>-Dev.toc` (title: the live title + ` (dev)`, version
   `-dev`, these SavedVariables, `## X-Build: dev`) next to the live addon. Only for code that reads the build flag (see
   `Core/Base/Init.lua`); without `dev`, deploy installs the working copy under the live name. `replace`: text swaps per
   file for the dev copy; a swap whose text is gone stops the deploy.

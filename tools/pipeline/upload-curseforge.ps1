@@ -61,6 +61,8 @@ if (-not (Test-Path $addonDir)) { throw "no addon folder $addonDir" }
 $toc = Get-ChildItem $addonDir -Filter *.toc | Where-Object { $_.Name -notlike "*-Dev.toc" } | Select-Object -First 1
 if (-not $toc) { throw "no live .toc in $addonDir" }
 $name = $toc.BaseName
+# what players read (the TOC title); the zip and the notes heading keep the TOC's file name
+$title = (Select-String -Path $toc.FullName -Pattern '^## Title:\s*(.+)$').Matches[0].Groups[1].Value.Trim()
 $version = (Select-String -Path $toc.FullName -Pattern '^## Version:\s*(.+)$').Matches[0].Groups[1].Value.Trim()
 $zip = Join-Path $addonDir "dist\$name-$version.zip"
 if (-not (Test-Path $zip)) { throw "missing ${zip}: run python tools/pipeline/build.py $Addon first" }
@@ -101,6 +103,7 @@ $relations = @(foreach ($relation in @($settings.relations | Where-Object { $_ }
 })
 
 Write-Host "project:   $($settings.projectId) ($name)"
+Write-Host "shown as:  $title $version"
 Write-Host "file:      $zip ($([math]::Round((Get-Item $zip).Length / 1KB)) KB)"
 Write-Host "type:      $ReleaseType"
 Write-Host "game:      $($versionNames -join ', ')"
@@ -122,7 +125,7 @@ $gameVersionIds = foreach ($versionName in $versionNames) {
 $metadataFields = @{
     changelog     = $changelog
     changelogType = "markdown"
-    displayName   = "$name $version"
+    displayName   = "$title $version"
     gameVersions  = @($gameVersionIds)
     releaseType   = $ReleaseType
 }
