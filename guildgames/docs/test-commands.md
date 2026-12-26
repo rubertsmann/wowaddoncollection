@@ -20,7 +20,7 @@ A command prepares what it can. What it cannot do for you, such as standing at a
 Not in the list: checks of finished features whose gaps were accepted when they were closed, and rows marked `READ-ONLY`
 that only reason about code.
 
-**349 checks in 82 groups.**
+**352 checks in 82 groups.**
 
 ## 200 The new names: `/ggd testrename`
 
@@ -80,7 +80,7 @@ that only reason about code.
 | Command | What to look at | You need |
 |---|---|---|
 | `/ggd testforever 1` | In each new Forever dungeon: /ggd dungeon record on, walk through it and point at or target every boss, then /reload. Expected: /ggd dungeon record list names each boss with id, level and display id. | be in a dungeon |
-| `/ggd testforever 2` | The dungeon browser with 28 dungeons: no icon, name or count touches another one, also when you drag the map to every edge. The nine new dungeons are listed by level. |  |
+| `/ggd testforever 2` | The dungeon browser with 28 dungeons and Onyxia's Lair: no icon, name or count touches another one, also when you drag the map to every edge. The nine new dungeons are listed by level. |  |
 | `/ggd testforever 3` | Hall of Thanes, anywhere: the ring shows 4 bosses with a fitting model (Magmatus is still a stand-in and may look wrong or miss), the chat names a move for each. Run the command again for every boss's own lines. |  |
 | `/ggd testforever 4` | Ruins of Lordaeron, anywhere: the ring shows 7 bosses with a fitting model (the Lordaeron Captain is still a stand-in and may look wrong or miss), the chat names a move for each. Run the command again for every boss's own lines. |  |
 | `/ggd testforever 5` | Excavation Site: Wetlands, anywhere: the ring shows 4 bosses with a fitting model (the Highland Horror is still a stand-in and may look wrong or miss), the chat names a move for each. Run the command again for every boss's own lines. |  |
@@ -89,7 +89,7 @@ that only reason about code.
 | `/ggd testforever 8` | Krol'dok Stronghold, anywhere: the ring shows 7 bosses with a fitting model, the chat names a move for each. Run the command again for every boss's own lines. |  |
 | `/ggd testforever 9` | Alcaz Prison, anywhere: the ring shows 5 bosses with a fitting model, the chat names a move for each. Run the command again for every boss's own lines. |  |
 | `/ggd testforever 10` | Blackmaw Hold, anywhere: the ring shows 12 bosses with a fitting model, the chat names a move for each. Run the command again for every boss's own lines. |  |
-| `/ggd testforever 11` | The Shaper's Terrace, anywhere: the ring shows 11 bosses with a fitting model (Tor'Rel is still a stand-in and may look wrong or miss), the chat names a move for each. Run the command again for every boss's own lines. |  |
+| `/ggd testforever 11` | The Shaper's Terrace, anywhere: the ring shows 11 bosses with a fitting model, the chat names a move for each. Run the command again for every boss's own lines. |  |
 | `/ggd testforever 12` | Hall of Thanes, inside: the bubble appears and its ring has the dungeon's bosses in the order you meet them. Target every boss, then /reload. | be inside Hall of Thanes |
 | `/ggd testforever 13` | Ruins of Lordaeron, inside: the bubble appears and its ring has the dungeon's bosses in the order you meet them. Target every boss, then /reload. A boss that is not there in this run (Viktor is summoned, the Captain is rare) can still be challenged from the ring. | be inside Ruins of Lordaeron |
 | `/ggd testforever 14` | Excavation Site: Wetlands, inside: the bubble appears and its ring has the dungeon's bosses in the order you meet them. Target every boss, then /reload. | be inside Excavation Site: Wetlands |
@@ -100,6 +100,9 @@ that only reason about code.
 | `/ggd testforever 19` | Blackmaw Hold, inside: the bubble appears and its ring has the dungeon's bosses in the order you meet them. Target every boss, then /reload. | be inside Blackmaw Hold |
 | `/ggd testforever 20` | The Shaper's Terrace, inside: the bubble appears and its ring has the dungeon's bosses in the order you meet them. Target every boss, then /reload. Tor'Rel fights beside Izha'Rel there: only Tor'Rel is in the ring, and Izha'Rel opens no second boss duel. | be inside The Shaper's Terrace |
 | `/ggd testforever 21` | Catching a new boss: the first boss gives the book of its common skill, the last one the book of its own move (run the command again). |  |
+| `/ggd testforever 22` | Onyxia's Lair, anywhere: it is open in the dungeon browser (the other raids are locked), its ring shows Onyxia with her model, the chat names Deep Breath. Run the command again for her lines. |  |
+| `/ggd testforever 23` | Onyxia's Lair, inside: the bubble appears with Onyxia in its ring. Fight her: four dragonkin come first, she comes last. | be inside Onyxia's Lair |
+| `/ggd testforever 24` | A boss duel in any new Forever dungeon: five fitting creatures of that dungeon come first, the boss comes last. No model is missing or far too large. Target the creatures you meet, then /reload. | be inside one of the nine new Forever dungeons |
 
 ## 199 The tour with the arrow: `/ggd testarrow`
 

@@ -1,4 +1,4 @@
--- The dungeons WoW Forever added (Core/Data/ForeverDungeonData.lua): every boss can field, has its lines and exactly one move.
+-- The dungeons WoW Forever added and Onyxia's Lair (Core/Data/ForeverDungeonData.lua): every boss can field, has its lines and exactly one move.
 local DEVELOPMENT = { development = true }
 
 local function planned(addon)
@@ -6,7 +6,7 @@ local function planned(addon)
 end
 
 return {
-    ["forever dungeons: a release and the dev build both have all nine"] = function(harness)
+    ["forever dungeons: a release and the dev build both have all nine and Onyxia's Lair"] = function(harness)
         for _, addon in ipairs({ harness.addon(), harness.addon(DEVELOPMENT) }) do
             local bosses = 0
             for _, dungeon in ipairs(planned(addon)) do
@@ -14,8 +14,8 @@ return {
                 harness.truthy(addon.Dungeons.Info(dungeon.key), dungeon.key)
                 harness.equal(addon.Dungeons.INSTANCES[dungeon.instance], dungeon.key)
             end
-            harness.equal(#addon.DungeonData.DUNGEONS, 19 + 9)
-            harness.equal(bosses, 67)
+            harness.equal(#addon.DungeonData.DUNGEONS, 19 + 9 + 1)
+            harness.equal(bosses, 67 + 1)
         end
     end,
 
@@ -26,10 +26,12 @@ return {
         harness.equal(settings:find("ForeverDungeonData", 1, true), nil, "tools/pipeline.json, dev > only")
     end,
 
-    ["forever dungeons: a checked dungeon holds no guessed boss"] = function(harness)
+    ["forever dungeons: a checked dungeon holds no guessed creature"] = function(harness)
         for _, dungeon in ipairs(planned(harness.addon(DEVELOPMENT))) do
-            for _, boss in ipairs(dungeon.bosses) do
-                harness.truthy(not (dungeon.checked and boss.guess), dungeon.key .. ": " .. boss.n.enUS .. " is a stand-in")
+            for _, list in ipairs({ dungeon.bosses, dungeon.trash }) do
+                for _, creature in ipairs(list) do
+                    harness.truthy(not (dungeon.checked and creature.guess), dungeon.key .. ": " .. creature.n.enUS .. " is a stand-in")
+                end
             end
         end
     end,
@@ -73,7 +75,7 @@ return {
                     skills[boss.skill] = true
                 end
             end
-            harness.equal(own, 2, dungeon.key .. ": own moves")
+            harness.equal(own, math.min(2, #dungeon.bosses), dungeon.key .. ": own moves")
         end
         local names = {}
         for _, ability in ipairs(catalog.LIST) do
@@ -110,7 +112,7 @@ return {
         end
     end,
 
-    ["forever dungeons: the browser map keeps all 28 dungeons apart, the largest ring fits"] = function(harness)
+    ["forever dungeons: the browser map keeps every dungeon apart, the largest ring fits"] = function(harness)
         local Model = harness.addon(DEVELOPMENT).Model
         for _, locale in ipairs({ "enUS", "deDE" }) do
             local entries = Model.DungeonBrowserEntries(locale)
@@ -132,15 +134,36 @@ return {
         end
     end,
 
-    ["forever dungeons: a boss duel works in every one of them: without known trash the boss fights alone"] = function(harness)
+    ["forever dungeons: every boss leads a team of its dungeon's creatures, a full one in all nine new dungeons"] = function(harness)
         local addon = harness.addon(DEVELOPMENT)
         for _, dungeon in ipairs(planned(addon)) do
+            local size = dungeon.key == "onyxia" and #dungeon.trash + 1 or addon.Duel.TEAM_LIMIT
+            local own = {}
+            for _, creature in ipairs(dungeon.trash) do own[creature.npc] = true end
             for index, boss in ipairs(dungeon.bosses) do
                 local npc = addon.Dungeons.DialogNpc(dungeon.key, index)
                 local team = addon.DungeonRun.Team(npc)
-                harness.equal(#team, 1, dungeon.key .. " boss " .. index)
-                harness.equal(team[1].npc, boss.npc)
+                harness.equal(#team, size, dungeon.key .. " boss " .. index)
+                harness.equal(team[size].npc, boss.npc)
+                for place = 1, size - 1 do harness.truthy(own[team[place].npc], dungeon.key .. ": " .. team[place].n) end
             end
         end
+    end,
+
+    ["forever dungeons: Onyxia's Lair is open in the browser and recognised inside, the other raids stay locked"] = function(harness)
+        local addon = harness.addon()
+        local Dungeons = addon.Dungeons
+        harness.equal(Dungeons.BubbleDungeon({ instance = { kind = "raid", id = 249 } }), "onyxia")
+        harness.equal(Dungeons.BubbleDungeon({ instance = { kind = "raid", id = 409 } }), nil)
+        local found = 0
+        for _, entry in ipairs(addon.Model.DungeonBrowserEntries("enUS")) do
+            if entry.key == "onyxia" then
+                found = found + 1
+                harness.equal(entry.raid, nil); harness.equal(entry.total, 1); harness.equal(entry.name, "Onyxia's Lair")
+            end
+        end
+        harness.equal(found, 1)
+        harness.equal(Dungeons.Creature(10184).cls, "worldboss")
+        harness.equal(addon.DungeonRun.Refusal("onyxia", 1), nil)
     end,
 }

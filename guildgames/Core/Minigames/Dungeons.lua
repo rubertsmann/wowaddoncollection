@@ -25,11 +25,10 @@ end
 -- The instance ids read in game so far (the others are the Classic map ids above, not yet checked by a visit).
 Dungeons.CONFIRMED = { [389] = true, [229] = true }
 
--- The raids, which have an instance id but no shipped bosses yet: key, names per client language, level range.
+-- The raids without shipped bosses (Onyxia's Lair has them, see ForeverDungeonData): key, names per client language, level range.
 Dungeons.RAIDS = {
     { key = "zulgurub", n = { enUS = "Zul'Gurub", deDE = "Zul'Gurub" }, lo = 60, hi = 60 },
     { key = "moltencore", n = { enUS = "Molten Core", deDE = "Geschmolzener Kern" }, lo = 60, hi = 60 },
-    { key = "onyxia", n = { enUS = "Onyxia's Lair", deDE = "Onyxias Hort" }, lo = 60, hi = 60 },
     { key = "blackwing", n = { enUS = "Blackwing Lair", deDE = "Pechschwingenhort" }, lo = 60, hi = 60 },
     { key = "aq20", n = { enUS = "Ruins of Ahn'Qiraj", deDE = "Ruinen von Ahn'Qiraj" }, lo = 60, hi = 60 },
     { key = "aq40", n = { enUS = "Temple of Ahn'Qiraj", deDE = "Tempel von Ahn'Qiraj" }, lo = 60, hi = 60 },

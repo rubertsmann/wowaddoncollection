@@ -29,7 +29,7 @@ return {
                 if not added[dungeon.key] then harness.truthy(move, boss.npc .. " has a move of its own") end
                 if move then harness.equal(move.replaced, not skill.boss or nil, boss.npc .. " own move replaced") end
             end
-            harness.equal(own, 2, dungeon.key .. ": two bosses with an own move")
+            harness.equal(own, math.min(2, #dungeon.bosses), dungeon.key .. ": the last two bosses have an own move")
         end
     end,
 
@@ -84,7 +84,9 @@ return {
     ["boss skill: a replaced own move: the shop never offers it, a book of it still teaches, a companion keeps it"] = function(harness)
         local addon = harness.addon()
         local catalog = addon.DuelAbilities
-        harness.equal(#catalog.BossMoves(), 2 * #addon.DungeonData.DUNGEONS)
+        local own = 0
+        for _, dungeon in ipairs(addon.DungeonData.DUNGEONS) do own = own + math.min(2, #dungeon.bosses) end
+        harness.equal(#catalog.BossMoves(), own)
         for _, entry in ipairs(catalog.BossMoves()) do harness.truthy(not entry.replaced, entry.id) end
         harness.truthy(catalog.Get("boss11517").replaced)
         local companion = { st = { type = 7 } }

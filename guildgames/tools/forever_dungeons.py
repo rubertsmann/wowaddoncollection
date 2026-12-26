@@ -1,11 +1,11 @@
-"""Compares the bosses of Core/Data/ForeverDungeonData.lua with what the game client has cached about them.
+"""Compares the bosses and other creatures of Core/Data/ForeverDungeonData.lua with what the game client has cached about them.
 
     python tools/forever_dungeons.py "<game folder>/_forever_/Cache/WDB"      (run from the guildgames folder)
 
 The client writes a creature to its cache the first time it asks the server for it, and saves the file when it closes:
-visit the dungeon, target the boss, log out, then run this. Per boss it prints "ok", "not cached yet" or every fact
+visit the dungeon, target the creature, log out, then run this. Per creature it prints "ok", "not cached yet" or every fact
 that differs (type, model, classification, name per client language). It only reads; edit the data file by hand, then
-drop the boss's `guess` field. Exit code 1 while anything differs or is still a guess.
+drop the creature's `guess` field. Exit code 1 while anything differs or is still a guess.
 """
 import os
 import re
@@ -58,9 +58,9 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8")
     caches = {locale: read_cache(sys.argv[1], locale) for locale in ("deDE", "enUS")}
     with open(DATA, encoding="utf-8") as handle:
-        bosses = LINE.findall(handle.read())
+        creatures = LINE.findall(handle.read())
     open_points = missing = 0
-    for npc, ty, disp, cls, guess, german, english in bosses:
+    for npc, ty, disp, cls, guess, german, english in creatures:
         planned = {"deDE": german.replace('\\"', '"'), "enUS": english.replace('\\"', '"')}
         notes, seen = [], False
         for locale, records in caches.items():
@@ -87,7 +87,7 @@ def main():
         if guess or (seen and notes):
             open_points += 1
         print("%-7s %-28s %s" % (npc, planned["enUS"], "; ".join(dict.fromkeys(notes)) or "ok"))
-    print("%d bosses, %d not cached yet, %d with open points" % (len(bosses), missing, open_points))
+    print("%d creatures, %d not cached yet, %d with open points" % (len(creatures), missing, open_points))
     return 1 if open_points else 0
 
 

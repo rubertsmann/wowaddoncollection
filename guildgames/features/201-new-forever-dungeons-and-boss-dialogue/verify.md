@@ -14,6 +14,8 @@ Result after work:    `luajit tests/run.lua` -> 993 passed, 1 failed (an unknown
 | R4 | catch gives the right book | `test_forever_dungeons` (each move has its book), `test_boss_skill` (the catch gives it) | OFFLINE | 9 passed, 0 failed; 5 passed, 0 failed | pass | 2026-12-26 |
 | R5 | own lines | `test_forever_dungeons` "every boss has its own lines"; the 25 outdoor bosses: `test_boss_skill`, `test_npc_dialogue` | OFFLINE | 9 passed, 0 failed | pass | 2026-12-26 |
 | R6 | shipped bosses follow the rule (rows in 197) | `test_boss_skill` | OFFLINE | 5 passed, 0 failed | pass | 2026-12-26 |
+| R7 | full teams of the dungeon's own creatures | `test_forever_dungeons` "every boss leads a team"; fitting models in the game: check 24 | NOT-VERIFIED | team size and origin pass offline; most models are stand-ins |  |  |
+| R8 | Onyxia's Lair | `test_forever_dungeons` "Onyxia's Lair is open"; in the game: checks 22 and 23 | NOT-VERIFIED | listed, recognised and playable offline |  |  |
 | RF1 | boss without any move | `test_boss_skill` | OFFLINE | suite | pass | 2026-12-26 |
 | RF2 | full book stack | `test_boss_skill` "a full stack of it keeps the catch" | OFFLINE | 5 passed, 0 failed | pass | 2026-12-26 |
 | RF3 | Tor'Rel and Izha'Rel | Tor'Rel is the only one of the two in the data; how Izha'Rel behaves: check 20 | NOT-VERIFIED |  |  |  |
@@ -22,7 +24,7 @@ Result after work:    `luajit tests/run.lua` -> 993 passed, 1 failed (an unknown
 
 ## In-game checklist (things only the user can do)
 - [ ] In each new Forever dungeon: `/ggd dungeon record on`, walk through it and point at or target every boss, then `/reload`. Expected: `/ggd dungeon record list` names each boss with id, level and display id.
-- [ ] The dungeon browser with 28 dungeons: no icon, name or count touches another one, also when you drag the map to every edge. The nine new dungeons are listed by level.
+- [ ] The dungeon browser with 28 dungeons and Onyxia's Lair: no icon, name or count touches another one, also when you drag the map to every edge. The nine new dungeons are listed by level.
 - [ ] Hall of Thanes, anywhere: the ring shows 4 bosses with a fitting model (Magmatus is still a stand-in and may look wrong or miss), the chat names a move for each. Run the command again for every boss's own lines.
 - [ ] Ruins of Lordaeron, anywhere: the ring shows 7 bosses with a fitting model (the Lordaeron Captain is still a stand-in and may look wrong or miss), the chat names a move for each. Run the command again for every boss's own lines.
 - [ ] Excavation Site: Wetlands, anywhere: the ring shows 4 bosses with a fitting model (the Highland Horror is still a stand-in and may look wrong or miss), the chat names a move for each. Run the command again for every boss's own lines.
@@ -31,7 +33,7 @@ Result after work:    `luajit tests/run.lua` -> 993 passed, 1 failed (an unknown
 - [ ] Krol'dok Stronghold, anywhere: the ring shows 7 bosses with a fitting model, the chat names a move for each. Run the command again for every boss's own lines.
 - [ ] Alcaz Prison, anywhere: the ring shows 5 bosses with a fitting model, the chat names a move for each. Run the command again for every boss's own lines.
 - [ ] Blackmaw Hold, anywhere: the ring shows 12 bosses with a fitting model, the chat names a move for each. Run the command again for every boss's own lines.
-- [ ] The Shaper's Terrace, anywhere: the ring shows 11 bosses with a fitting model (Tor'Rel is still a stand-in and may look wrong or miss), the chat names a move for each. Run the command again for every boss's own lines.
+- [ ] The Shaper's Terrace, anywhere: the ring shows 11 bosses with a fitting model, the chat names a move for each. Run the command again for every boss's own lines.
 - [ ] Hall of Thanes, inside: the bubble appears and its ring has the dungeon's bosses in the order you meet them. Target every boss, then `/reload`.
 - [ ] Ruins of Lordaeron, inside: the bubble appears and its ring has the dungeon's bosses in the order you meet them. Target every boss, then `/reload`. A boss that is not there in this run (Viktor is summoned, the Captain is rare) can still be challenged from the ring.
 - [ ] Excavation Site: Wetlands, inside: the bubble appears and its ring has the dungeon's bosses in the order you meet them. Target every boss, then `/reload`.
@@ -42,6 +44,9 @@ Result after work:    `luajit tests/run.lua` -> 993 passed, 1 failed (an unknown
 - [ ] Blackmaw Hold, inside: the bubble appears and its ring has the dungeon's bosses in the order you meet them. Target every boss, then `/reload`.
 - [ ] The Shaper's Terrace, inside: the bubble appears and its ring has the dungeon's bosses in the order you meet them. Target every boss, then `/reload`. Tor'Rel fights beside Izha'Rel there: only Tor'Rel is in the ring, and Izha'Rel opens no second boss duel.
 - [ ] Catching a new boss: the first boss gives the book of its common skill, the last one the book of its own move (run the command again).
+- [ ] Onyxia's Lair, anywhere: it is open in the dungeon browser (the other raids are locked), its ring shows Onyxia with her model, the chat names Deep Breath. Run the command again for her lines.
+- [ ] Onyxia's Lair, inside: the bubble appears with Onyxia in its ring. Fight her: four dragonkin come first, she comes last.
+- [ ] A boss duel in any new Forever dungeon: five fitting creatures of that dungeon come first, the boss comes last. No model is missing or far too large. Target the creatures you meet, then `/reload`.
 
 ## Accepted gaps
 - R1, RF3, RF5 (and the stand-in models): the user had 1.24.0 released on 2026-12-26 knowing that they were not checked in

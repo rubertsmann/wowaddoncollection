@@ -1,22 +1,36 @@
 local addonName, addon = ...
 
--- The dungeons WoW Forever added to the Classic ones: their bosses in fighting order, creature facts, names, moves and
--- lines, and at the end the code that adds them to the tables the older dungeons live in (DungeonData, BossMoveData,
+-- The dungeons WoW Forever added to the Classic ones, and Onyxia's Lair: their bosses in fighting order, the creatures
+-- that fight beside them, creature facts, names, moves and lines, and at the end the code that adds them to the tables the older dungeons live in (DungeonData, BossMoveData,
 -- BossSkillData, DuelBossMoves, NpcDialogueData). Edit by hand; loaded after those tables and before DuelAbilities.
 --
 -- `checked = true`: the boss list, order, levels and instance id were seen in the game. An unchecked dungeon ships too;
 -- those facts come from guides, and a wrong instance id only means that the dungeon is not recognised inside.
--- `guess = true` marks a boss whose type and model are a stand-in (and whose German name is the English one):
--- tools/forever_dungeons.py reports what the game client knows about each boss. No checked dungeon may hold a guess.
+-- `guess = true` marks a creature whose type and model are a stand-in, taken from a similar creature; its German name is
+-- the English one unless an older creature has the same name. tools/forever_dungeons.py reports what the game client
+-- knows about each creature. No checked dungeon may hold a guess.
 --
 -- Per boss: npc id, n = names, ty = creature type id, disp = model display id, cls = classification (default "elite"),
 -- then either `skill` (an ability id of the duel catalog) or `move` (its own move, the last two main bosses only), and
 -- its lines as in NpcDialogueData.NPCS.
+--
+-- `trash`: normal creatures of the dungeon with the same facts. A boss team draws up to five of them, so a dungeon needs
+-- at least five for a full team; no bosses, quest givers or critters.
 local Text = addon.Text
 
 local DUNGEONS = {
     { key = "hallofthanes", instance = 3065, checked = false, lo = 13, hi = 18,
         n = { deDE = "Die Halle der Thanen", enUS = "Hall of Thanes" },
+        trash = {
+            { npc = 263389, ty = 6, disp = 10702, guess = true, n = { deDE = "Enraged Apparition", enUS = "Enraged Apparition" } },
+            { npc = 263390, ty = 6, disp = 985, guess = true, n = { deDE = "Tormented Soul", enUS = "Tormented Soul" } },
+            { npc = 263396, ty = 7, disp = 7793, guess = true, n = { deDE = "Dark Iron Looter", enUS = "Dark Iron Looter" } },
+            { npc = 263397, ty = 7, disp = 3487, guess = true, n = { deDE = "Dark Iron Engineer", enUS = "Dark Iron Engineer" } },
+            { npc = 263438, ty = 7, disp = 3970, guess = true, n = { deDE = "Dark Iron Summoner", enUS = "Dark Iron Summoner" } },
+            { npc = 263466, ty = 4, disp = 10804, guess = true, n = { deDE = "Lesser Stone Golem", enUS = "Lesser Stone Golem" } },
+            { npc = 263470, ty = 3, disp = 7890, cls = "normal", guess = true, n = { deDE = "Bloodhound Runt", enUS = "Bloodhound Runt" } },
+            { npc = 265002, ty = 6, disp = 10478, guess = true, n = { deDE = "Ghostly Attendant", enUS = "Ghostly Attendant" } },
+        },
         bosses = {
             { npc = 261306, ty = 6, disp = 142826, n = { deDE = "Faldrim Anvilmar", enUS = "Faldrim Anvilmar" },
                 skill = "hex",
@@ -66,6 +80,23 @@ local DUNGEONS = {
         } },
     { key = "ruinsoflordaeron", instance = 2999, checked = false, lo = 15, hi = 22,
         n = { deDE = "Ruinen von Lordaeron", enUS = "Ruins of Lordaeron" },
+        trash = {
+            { npc = 250488, ty = 1, disp = 1087, guess = true, n = { deDE = "Tarantula", enUS = "Tarantula" } },
+            { npc = 250619, ty = 1, disp = 2424, guess = true, n = { deDE = "Broodwidow", enUS = "Broodwidow" } },
+            { npc = 250735, ty = 1, disp = 827, guess = true, n = { deDE = "Venom Lurker", enUS = "Venom Lurker" } },
+            { npc = 250620, ty = 6, disp = 10728, guess = true, n = { deDE = "Kreischende Banshee", enUS = "Shrieking Banshee" } },
+            { npc = 250650, ty = 6, disp = 8782, guess = true, n = { deDE = "Heulende Banshee", enUS = "Wailing Banshee" } },
+            { npc = 250622, ty = 6, disp = 829, guess = true, n = { deDE = "Ragged Ghoul", enUS = "Ragged Ghoul" } },
+            { npc = 250623, ty = 6, disp = 10972, n = { deDE = "Mangled Cadaver", enUS = "Mangled Cadaver" } },
+            { npc = 250627, ty = 6, disp = 1065, n = { deDE = "Ghul", enUS = "Ghoul" } },
+            { npc = 250630, ty = 6, disp = 559, n = { deDE = "Plague Ghoul", enUS = "Plague Ghoul" } },
+            { npc = 250624, ty = 6, disp = 9786, guess = true, n = { deDE = "Skeletal Mage", enUS = "Skeletal Mage" } },
+            { npc = 250626, ty = 6, disp = 9789, guess = true, n = { deDE = "Skeletal Soldier", enUS = "Skeletal Soldier" } },
+            { npc = 250656, ty = 6, disp = 9784, guess = true, n = { deDE = "Fallen Berserker", enUS = "Fallen Berserker" } },
+            { npc = 255964, ty = 6, disp = 1245, guess = true, n = { deDE = "Fallen Necromancer", enUS = "Fallen Necromancer" } },
+            { npc = 255109, ty = 6, disp = 1693, guess = true, n = { deDE = "Flesh Golem", enUS = "Flesh Golem" } },
+            { npc = 250629, ty = 4, disp = 7533, guess = true, n = { deDE = "Stone Watcher", enUS = "Stone Watcher" } },
+        },
         bosses = {
             { npc = 250483, ty = 1, disp = 144189, n = { deDE = "Welkzahn", enUS = "Witherfang" },
                 skill = "sappingRoots",
@@ -143,6 +174,20 @@ local DUNGEONS = {
         } },
     { key = "excavationsite", instance = 2998, checked = false, lo = 24, hi = 29,
         n = { deDE = "Ausgrabungsstätte: Sumpfland", enUS = "Excavation Site: Wetlands" },
+        trash = {
+            { npc = 260796, ty = 1, disp = 1036, cls = "normal", guess = true, n = { deDE = "Marsh Crocolisk", enUS = "Marsh Crocolisk" } },
+            { npc = 260797, ty = 1, disp = 1250, guess = true, n = { deDE = "Elder Crocolisk", enUS = "Elder Crocolisk" } },
+            { npc = 260800, ty = 1, disp = 138620, guess = true, n = { deDE = "Thicket Lurker", enUS = "Thicket Lurker" } },
+            { npc = 260801, ty = 1, disp = 138621, guess = true, n = { deDE = "Thicket Hunter", enUS = "Thicket Hunter" } },
+            { npc = 260802, ty = 1, disp = 649, guess = true, n = { deDE = "Thicket Matriarch", enUS = "Thicket Matriarch" } },
+            { npc = 260804, ty = 1, disp = 545, n = { deDE = "Highland Lurker", enUS = "Highland Lurker" } },
+            { npc = 260810, ty = 1, disp = 1244, guess = true, n = { deDE = "Highland Snapper", enUS = "Highland Snapper" } },
+            { npc = 271749, ty = 10, disp = 767, guess = true, n = { deDE = "Oil Slime", enUS = "Oil Slime" } },
+            { npc = 271750, ty = 10, disp = 360, guess = true, n = { deDE = "Tar Ooze", enUS = "Tar Ooze" } },
+            { npc = 275044, ty = 7, disp = 4919, guess = true, n = { deDE = "Dragonmaw Warder", enUS = "Dragonmaw Warder" } },
+            { npc = 275045, ty = 7, disp = 146631, guess = true, n = { deDE = "Dragonmaw Saboteur", enUS = "Dragonmaw Saboteur" } },
+            { npc = 275046, ty = 7, disp = 4918, guess = true, n = { deDE = "Dragonmaw Thaumaturgist", enUS = "Dragonmaw Thaumaturgist" } },
+        },
         bosses = {
             { npc = 260322, ty = 1, disp = 144209, n = { deDE = "Salzrücken", enUS = "Saltspine" },
                 skill = "hamstring",
@@ -190,6 +235,22 @@ local DUNGEONS = {
         } },
     { key = "dalaran", instance = 2959, checked = false, lo = 28, hi = 33,
         n = { deDE = "Dalaran", enUS = "City of Dalaran" },
+        trash = {
+            { npc = 246600, ty = 4, disp = 14272, guess = true, n = { deDE = "Mana Echo", enUS = "Mana Echo" } },
+            { npc = 246602, ty = 4, disp = 14273, cls = "normal", guess = true, n = { deDE = "Mana Fiend", enUS = "Mana Fiend" } },
+            { npc = 246664, ty = 4, disp = 14253, guess = true, n = { deDE = "Fragmented Sentry", enUS = "Fragmented Sentry" } },
+            { npc = 246805, ty = 7, disp = 3585, cls = "normal", guess = true, n = { deDE = "Kirin Tor Wizard", enUS = "Kirin Tor Wizard" } },
+            { npc = 246888, ty = 4, disp = 10315, guess = true, n = { deDE = "Arcane Elemental", enUS = "Arcane Elemental" } },
+            { npc = 246990, ty = 4, disp = 110, guess = true, n = { deDE = "Phantasm", enUS = "Phantasm" } },
+            { npc = 246993, ty = 4, disp = 14252, guess = true, n = { deDE = "Mana Stalker", enUS = "Mana Stalker" } },
+            { npc = 247016, ty = 4, disp = 864, guess = true, n = { deDE = "Suffused Treant", enUS = "Suffused Treant" } },
+            { npc = 255065, ty = 6, disp = 414, guess = true, n = { deDE = "Risen Terror", enUS = "Risen Terror" } },
+            { npc = 255066, ty = 6, disp = 9786, guess = true, n = { deDE = "Fallen Mage", enUS = "Fallen Mage" } },
+            { npc = 255069, ty = 6, disp = 775, guess = true, n = { deDE = "Fallen Warrior", enUS = "Fallen Warrior" } },
+            { npc = 255070, ty = 6, disp = 9789, guess = true, n = { deDE = "Skeletal Warder", enUS = "Skeletal Warder" } },
+            { npc = 255072, ty = 7, disp = 10631, guess = true, n = { deDE = "Dark Caster", enUS = "Dark Caster" } },
+            { npc = 269134, ty = 7, disp = 11163, guess = true, n = { deDE = "Kirin Tor Necromancer", enUS = "Kirin Tor Necromancer" } },
+        },
         bosses = {
             { npc = 247126, ty = 7, disp = 145787, n = { deDE = "Atrexis der Grabritter", enUS = "Atrexis the Grave Knight" },
                 skill = "lifeTap",
@@ -278,6 +339,22 @@ local DUNGEONS = {
         } },
     { key = "drownedcity", instance = 2970, checked = false, lo = 35, hi = 40,
         n = { deDE = "Die Versunkene Stadt", enUS = "The Drowned City" },
+        trash = {
+            { npc = 250187, ty = 1, disp = 705, guess = true, n = { deDE = "Bladetooth Frenzy", enUS = "Bladetooth Frenzy" } },
+            { npc = 258792, ty = 6, disp = 9789, guess = true, n = { deDE = "Risen Sentry", enUS = "Risen Sentry" } },
+            { npc = 258797, ty = 7, disp = 9135, guess = true, n = { deDE = "Champion of the Deep", enUS = "Champion of the Deep" } },
+            { npc = 258799, ty = 7, disp = 4982, guess = true, n = { deDE = "Brinescale Explorer", enUS = "Brinescale Explorer" } },
+            { npc = 258804, ty = 7, disp = 11266, guess = true, n = { deDE = "Brinescale Sorceress", enUS = "Brinescale Sorceress" } },
+            { npc = 258818, ty = 1, disp = 9566, guess = true, n = { deDE = "Chasm Crawler", enUS = "Chasm Crawler" } },
+            { npc = 258897, ty = 7, disp = 1248, guess = true, n = { deDE = "Makrura Snapper", enUS = "Makrura Snapper" } },
+            { npc = 259979, ty = 7, disp = 6411, guess = true, n = { deDE = "Saltseer Murderer", enUS = "Saltseer Murderer" } },
+            { npc = 259981, ty = 7, disp = 6425, guess = true, n = { deDE = "Saltseer Cultist", enUS = "Saltseer Cultist" } },
+            { npc = 259987, ty = 7, disp = 6423, guess = true, n = { deDE = "Saltseer Manhunter", enUS = "Saltseer Manhunter" } },
+            { npc = 260353, ty = 7, disp = 6440, guess = true, n = { deDE = "Saltseer Coroner", enUS = "Saltseer Coroner" } },
+            { npc = 263196, ty = 7, disp = 10539, guess = true, n = { deDE = "Profane Necromancer", enUS = "Profane Necromancer" } },
+            { npc = 263899, ty = 6, disp = 1065, guess = true, n = { deDE = "Undying Offering", enUS = "Undying Offering" } },
+            { npc = 268321, ty = 4, disp = 525, guess = true, n = { deDE = "Bound Elemental", enUS = "Bound Elemental" } },
+        },
         bosses = {
             { npc = 258905, ty = 6, disp = 144475, n = { deDE = "Zul'Alai", enUS = "Zul'Alai" },
                 skill = "finishingBlow",
@@ -369,6 +446,18 @@ local DUNGEONS = {
         } },
     { key = "kroldok", instance = 3039, checked = false, lo = 40, hi = 45,
         n = { deDE = "Feste Krol'dok", enUS = "Krol'dok Stronghold" },
+        trash = {
+            { npc = 257885, ty = 7, disp = 11549, guess = true, n = { deDE = "Krol'dok Centurion", enUS = "Krol'dok Centurion" } },
+            { npc = 257888, ty = 7, disp = 11546, guess = true, n = { deDE = "Krol'dok Shaman", enUS = "Krol'dok Shaman" } },
+            { npc = 258687, ty = 7, disp = 11567, guess = true, n = { deDE = "Krol'dok Brute", enUS = "Krol'dok Brute" } },
+            { npc = 258038, ty = 7, disp = 662, guess = true, n = { deDE = "Shadowhide Bully", enUS = "Shadowhide Bully" } },
+            { npc = 258040, ty = 7, disp = 491, guess = true, n = { deDE = "Shadowhide Curseweaver", enUS = "Shadowhide Curseweaver" } },
+            { npc = 258042, ty = 7, disp = 6033, guess = true, n = { deDE = "Twilight Grunt", enUS = "Twilight Grunt" } },
+            { npc = 258100, ty = 7, disp = 6048, guess = true, n = { deDE = "Twilight Warlock", enUS = "Twilight Warlock" } },
+            { npc = 258102, ty = 7, disp = 9802, guess = true, n = { deDE = "Twilight Outrider", enUS = "Twilight Outrider" } },
+            { npc = 258104, ty = 7, disp = 6046, guess = true, n = { deDE = "Twilight Lieutenant", enUS = "Twilight Lieutenant" } },
+            { npc = 262065, ty = 1, disp = 207, guess = true, n = { deDE = "Reitwolf", enUS = "Riding Wolf" } },
+        },
         bosses = {
             { npc = 258966, ty = 7, disp = 141217, n = { deDE = "Sklavenbrecher Grox", enUS = "Slavecrusher Grox" },
                 skill = "headbutt",
@@ -446,6 +535,17 @@ local DUNGEONS = {
         } },
     { key = "alcazprison", instance = 2994, checked = false, lo = 48, hi = 53,
         n = { deDE = "Gefängnis von Alcaz", enUS = "Alcaz Prison" },
+        trash = {
+            { npc = 255262, ty = 7, disp = 10508, guess = true, n = { deDE = "Alcaz Chaplain", enUS = "Alcaz Chaplain" } },
+            { npc = 255267, ty = 3, disp = 8180, guess = true, n = { deDE = "Slavering Hound", enUS = "Slavering Hound" } },
+            { npc = 255271, ty = 7, disp = 2316, guess = true, n = { deDE = "Defias Truthfinder", enUS = "Defias Truthfinder" } },
+            { npc = 255276, ty = 7, disp = 2314, guess = true, n = { deDE = "Defias Mercenary", enUS = "Defias Mercenary" } },
+            { npc = 255309, ty = 7, disp = 2440, guess = true, n = { deDE = "Defias Bounty Hunter", enUS = "Defias Bounty Hunter" } },
+            { npc = 255364, ty = 7, disp = 2447, guess = true, n = { deDE = "Renegade Conjurer", enUS = "Renegade Conjurer" } },
+            { npc = 255373, ty = 7, disp = 11266, guess = true, n = { deDE = "Strashaz Enchantress", enUS = "Strashaz Enchantress" } },
+            { npc = 255377, ty = 7, disp = 8758, guess = true, n = { deDE = "Alcaz Jailer", enUS = "Alcaz Jailer" } },
+            { npc = 255995, ty = 7, disp = 9135, guess = true, n = { deDE = "Strashaz Soldier", enUS = "Strashaz Soldier" } },
+        },
         bosses = {
             { npc = 255391, ty = 7, disp = 7914, n = { deDE = "Aufseher Wrex", enUS = "Overseer Wrex" },
                 skill = "sunderArmor",
@@ -505,6 +605,22 @@ local DUNGEONS = {
         } },
     { key = "blackmawhold", instance = 2974, checked = false, lo = 55, hi = 60,
         n = { deDE = "Die Schwarzschlundfeste", enUS = "Blackmaw Hold" },
+        trash = {
+            { npc = 247235, ty = 3, disp = 2011, n = { deDE = "Legashi Subjugator", enUS = "Legashi Subjugator" } },
+            { npc = 247237, ty = 7, disp = 5851, n = { deDE = "Berserker des Schwarzschlunds", enUS = "Blackmaw Berserker" } },
+            { npc = 247248, ty = 3, disp = 2018, guess = true, n = { deDE = "Legashi Summoner", enUS = "Legashi Summoner" } },
+            { npc = 247249, ty = 3, disp = 4449, guess = true, n = { deDE = "Felfire Imp", enUS = "Felfire Imp" } },
+            { npc = 250027, ty = 7, disp = 6800, guess = true, n = { deDE = "Blackmaw Headhunter", enUS = "Blackmaw Headhunter" } },
+            { npc = 255347, ty = 3, disp = 2019, guess = true, n = { deDE = "Legashi Slayer", enUS = "Legashi Slayer" } },
+            { npc = 255394, ty = 7, disp = 1010, guess = true, n = { deDE = "Blackmaw Champion", enUS = "Blackmaw Champion" } },
+            { npc = 258152, ty = 7, disp = 936, guess = true, n = { deDE = "Blackmaw Spearfisher", enUS = "Blackmaw Spearfisher" } },
+            { npc = 258264, ty = 7, disp = 12236, guess = true, n = { deDE = "Depraved Owlbeast", enUS = "Depraved Owlbeast" } },
+            { npc = 258329, ty = 1, disp = 1082, guess = true, n = { deDE = "Bloated Grizzly", enUS = "Bloated Grizzly" } },
+            { npc = 258508, ty = 7, disp = 2000, guess = true, n = { deDE = "Blackmaw Shaman", enUS = "Blackmaw Shaman" } },
+            { npc = 258516, ty = 7, disp = 1996, guess = true, n = { deDE = "Blackmaw Druid", enUS = "Blackmaw Druid" } },
+            { npc = 258668, ty = 3, disp = 11336, guess = true, n = { deDE = "Legashi Ritualist", enUS = "Legashi Ritualist" } },
+            { npc = 268864, ty = 3, disp = 11345, guess = true, n = { deDE = "Legashi Plaguebringer", enUS = "Legashi Plaguebringer" } },
+        },
         bosses = {
             { npc = 247195, ty = 1, disp = 140708, n = { deDE = "Welkschlund", enUS = "Withermaw" },
                 skill = "toxicCloud",
@@ -624,6 +740,23 @@ local DUNGEONS = {
         } },
     { key = "shapersterrace", instance = 3001, checked = false, lo = 58, hi = 60,
         n = { deDE = "Die Terrasse des Formers", enUS = "Shaper's Terrace" },
+        trash = {
+            { npc = 253214, ty = 1, disp = 4442, n = { deDE = "Ravasaurusjäger", enUS = "Ravasaur Hunter" } },
+            { npc = 253215, ty = 1, disp = 143340, n = { deDE = "Ravasaurus-Matriarchin", enUS = "Ravasaur Matriarch" } },
+            { npc = 261749, ty = 1, disp = 144495, n = { deDE = "Teufelssaurier", enUS = "Devilsaur" } },
+            { npc = 261770, ty = 4, disp = 13172, n = { deDE = "Azurepetal Trapper", enUS = "Azurepetal Trapper" } },
+            { npc = 261774, ty = 4, disp = 13172, n = { deDE = "Azurepetal Flayer", enUS = "Azurepetal Flayer" } },
+            { npc = 261771, ty = 1, disp = 8512, n = { deDE = "Dimetrodon", enUS = "Diemetradon" } },
+            { npc = 261773, ty = 4, disp = 9010, n = { deDE = "Teerlauerer", enUS = "Tar Lurker" } },
+            { npc = 261781, ty = 4, disp = 3018, n = { deDE = "Tar Crawler", enUS = "Tar Crawler" } },
+            { npc = 261783, ty = 1, disp = 5241, guess = true, n = { deDE = "Donnerstampferstegodon", enUS = "Thunderstomp Stegodon" } },
+            { npc = 261784, ty = 1, disp = 5288, guess = true, n = { deDE = "Stachelstegodon", enUS = "Spiked Stegodon" } },
+            { npc = 261785, ty = 1, disp = 5287, guess = true, n = { deDE = "Plattenpanzerstegodon", enUS = "Plated Stegodon" } },
+            { npc = 262299, ty = 1, disp = 844, guess = true, n = { deDE = "Eastgrotto Gorilla", enUS = "Eastgrotto Gorilla" } },
+            { npc = 262682, ty = 10, disp = 14350, guess = true, n = { deDE = "Creeping Sludge", enUS = "Creeping Sludge" } },
+            { npc = 272318, ty = 4, disp = 5488, n = { deDE = "Lebendiges Feuer", enUS = "Living Blaze" } },
+            { npc = 272319, ty = 4, disp = 1070, n = { deDE = "Versengender Elementar", enUS = "Scorching Elemental" } },
+        },
         bosses = {
             { npc = 253201, ty = 1, disp = 142989, n = { deDE = "Titanosaurus", enUS = "Titanosaur" },
                 skill = "bodySlam",
@@ -633,7 +766,7 @@ local DUNGEONS = {
                 },
                 fight = "Wide apart, everyone!", leave = "Let the hill sleep.",
                 won = { "*It did not notice that there was a fight.*" }, lost = { "*The hill lies down again, facing the other way.*" } },
-            { npc = 261811, ty = 1, disp = 143040, guess = true, n = { deDE = "Tor'Rel", enUS = "Tor'Rel" },
+            { npc = 261811, ty = 1, disp = 143039, n = { deDE = "Tor'Rel", enUS = "Tor'Rel" },
                 skill = "frostbite",
                 dialogues = {
                     { "Izha'Rel, look. It came up the stairs by itself. I told you the bait would work.",
@@ -737,6 +870,29 @@ local DUNGEONS = {
                 fight = "We like our shape.", leave = "We are fine as we are.",
                 won = { "Taken back. We shall try again in an age." }, lost = { "You... were not in the design. How... wonderful." } },
         } },
+    { key = "onyxia", instance = 249, checked = false, lo = 60, hi = 60,
+        n = { deDE = "Onyxias Hort", enUS = "Onyxia's Lair" },
+        trash = {
+            { npc = 11262, ty = 2, disp = 397, cls = "normal", n = { deDE = "Onyxiawelpe", enUS = "Onyxian Whelp" } },
+            { npc = 12129, ty = 2, disp = 8711, n = { deDE = "Onyxias Wärter", enUS = "Onyxian Warder" } },
+            { npc = 12260, ty = 2, disp = 6369, n = { deDE = "Drache von Onyxia", enUS = "Onyxian Drake" } },
+            { npc = 267197, ty = 2, disp = 2554, guess = true, n = { deDE = "Onyxian Lair Guard", enUS = "Onyxian Lair Guard" } },
+        },
+        bosses = {
+            { npc = 10184, ty = 2, disp = 8570, cls = "worldboss", n = { deDE = "Onyxia", enUS = "Onyxia" },
+                move = { name = Text["Deep Breath"], icon = "INV_Misc_Head_Dragon_01", element = "fire", power = 125, accuracy = 100, cooldown = 4,
+                    effects = { { type = "charge" }, { type = "splash", pct = 50 } },
+                    description = Text["Draws breath for one turn; on the next, fire fills the whole lair: enormous damage, and a waiting enemy takes half of it."] },
+                dialogues = {
+                    { "A key, a cloak, a long climb down. And at the end of it, {player}, you bring me pets.",
+                      "I have sat beside kings and whispered their laws to them. I know what small things say before they burn.",
+                      "Speak yours, then. My whelps are hungry, and I am curious." },
+                    { "Mind the eggs. Every one of them is worth more to me than your whole city.",
+                      "You may stand to the left, you may stand to the right. It has never mattered to the fire." },
+                },
+                fight = "We're ready for your fire.", leave = "Wrong cave. Sorry about the eggs.",
+                won = { "Sweep up the ashes, children." }, lost = { "Mortals... with better manners than kings." } },
+        } },
 }
 
 ---@class ForeverDungeonData
@@ -744,11 +900,15 @@ addon.ForeverDungeonData = { DUNGEONS = DUNGEONS }
 
 -- Adds one dungeon to the shared tables. Its creatures stand at the dungeon's highest level (hl: not read in game).
 local function add(dungeon)
-    local shared, bosses = addon.DungeonData, {}
-    for index, boss in ipairs(dungeon.bosses) do
-        bosses[index] = boss.npc
-        shared.CREATURES[#shared.CREATURES + 1] = { npc = boss.npc, lo = dungeon.hi, hi = dungeon.hi, hl = 1,
-            cls = boss.cls or "elite", disp = boss.disp, ty = boss.ty, n = boss.n }
+    local shared, bosses, trash = addon.DungeonData, {}, {}
+    local function addCreature(ids, creature)
+        ids[#ids + 1] = creature.npc
+        shared.CREATURES[#shared.CREATURES + 1] = { npc = creature.npc, lo = dungeon.hi, hi = dungeon.hi, hl = 1,
+            cls = creature.cls or "elite", disp = creature.disp, ty = creature.ty, n = creature.n }
+    end
+    for _, creature in ipairs(dungeon.trash) do addCreature(trash, creature) end
+    for _, boss in ipairs(dungeon.bosses) do
+        addCreature(bosses, boss)
         if boss.move then
             addon.DuelBossMoves.SIGNATURES[boss.npc] = boss.move
             local moves = addon.BossMoveData.MOVES
@@ -760,7 +920,7 @@ local function add(dungeon)
             fight = boss.fight, leave = boss.leave, won = boss.won, lost = boss.lost }
     end
     shared.DUNGEONS[#shared.DUNGEONS + 1] = { key = dungeon.key, instance = dungeon.instance, n = dungeon.n,
-        lo = dungeon.lo, hi = dungeon.hi, bosses = bosses, trash = {} }
+        lo = dungeon.lo, hi = dungeon.hi, bosses = bosses, trash = trash }
 end
 
 for _, dungeon in ipairs(DUNGEONS) do add(dungeon) end

@@ -1,3 +1,17 @@
+# GuildGames 1.25.0
+
+**Bosses of the new dungeons bring a team.** In the nine new WoW Forever dungeons a boss no longer fights alone: five
+creatures of the dungeon fight first, then the boss, as in the older dungeons. These duels are clearly harder than before.
+
+**Onyxia's Lair is open.** Duel and catch Onyxia, with four kinds of dragonkin at her side and lines of her own. She teaches
+a new legendary move, Deep Breath: she breathes in for one turn, then burns the active companion and hits a waiting one too.
+The other raids stay locked.
+
+Many creatures of the new dungeons still have a placeholder model, so some may look wrong. They get their real looks in a
+later update.
+
+Everyone in your guild should update: both players of a duel need this version. Restart the game after updating.
+
 # GuildGames 1.24.0
 
 **Nine new dungeons.** The dungeons new in WoW Forever are now in the dungeon browser: Hall of Thanes, Ruins of Lordaeron,

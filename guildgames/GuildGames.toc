@@ -2,7 +2,7 @@
 ## Title: AzeCaught
 ## Notes: Catch creatures, raise them as companions and battle your guildmates, with minigames and guild leaderboards. For fun only: no gold changes hands.
 ## Author: rubertsmann
-## Version: 1.24.0
+## Version: 1.25.0
 ## SavedVariables: GuildGamesDB
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01
 ## X-Category: Minigames

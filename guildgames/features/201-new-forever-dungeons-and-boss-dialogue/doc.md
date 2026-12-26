@@ -5,7 +5,7 @@ Status: verifying | Since version: 1.23.0 (open-world bosses), 1.24.0 (dungeons)
 ## What it does
 Every shipped dungeon and world boss fights with a move that fits it, and 25 bosses of the open world have lines of their own.
 The nine dungeons new in WoW Forever are in the dungeon browser and the boss duels: 67 bosses with their own lines, 18 of
-them with a new legendary move.
+them with a new legendary move. Each brings five creatures of its dungeon. Onyxia's Lair is open the same way.
 
 ## How to use
 - UI: the dungeon bubble, the dungeon browser and the duel button, as before
@@ -25,11 +25,13 @@ Boss lines are English only, move names and texts are English and German; nothin
 
 ## Limits and known issues
 - None of the nine new dungeons was checked in the game before the release
-- Six bosses have a stand-in type and model: Magmatus, Lordaeron Captain, Highland Horror, Primeval Elemental, Deathless
-  Marrow, Tor'Rel
+- Five bosses have a stand-in type and model: Magmatus, Lordaeron Captain, Highland Horror, Primeval Elemental, Deathless
+  Marrow
 - Order, levels and instance ids come from QuestieDB and fan guides and are not confirmed
-- Their other creatures are unknown, so these bosses fight alone
+- Most creatures in the boss teams have the model of a similar creature until the client has seen the real one
+- Onyxia's team has four creatures beside her, not five; whether WoW Forever changed the lair is not checked
 
 ## Changelog line
 - 25 bosses of the open world have their own lines before and after a duel, and a fitting move. (1.23.0)
 - Nine new dungeons of WoW Forever, with 67 new bosses and 18 new legendary moves. (1.24.0)
+- The bosses of the new dungeons bring a full team, and Onyxia's Lair is open. (next)

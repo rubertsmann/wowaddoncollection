@@ -15,6 +15,13 @@ addon.ChangeLog = ChangeLog
 
 ---@type ChangeLogEntry[]
 ChangeLog.ENTRIES = {
+    { version = "1.25.0", date = "2026-12-27", lines = {
+        "Bosses of the nine new dungeons bring a team: five creatures, then the boss.",
+        "Onyxia's Lair is open: duel and catch Onyxia. The other raids stay locked.",
+        "New legendary move: Deep Breath.",
+        "Many creatures of the new dungeons still have a placeholder model.",
+        "Both players of a duel need this version. Restart the game to update.",
+    } },
     { version = "1.24.0", date = "2026-12-26", lines = {
         "Nine new dungeons of WoW Forever, from Hall of Thanes to The Shaper's Terrace.",
         "67 new bosses to duel and catch, and 18 new legendary moves.",

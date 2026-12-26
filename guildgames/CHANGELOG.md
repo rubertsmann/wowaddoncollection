@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.25.0 (2026-12-27, protocol 2.6, schema 4, LibGuildSync MINOR 13)
+- The bosses of the nine new WoW Forever dungeons bring a team: up to five creatures of their dungeon, then the boss, as in
+  the older dungeons. 111 creatures; most have the model of a similar creature until the client has seen the real one.
+- The Shaper's Terrace: real models and types for ten of these creatures and the boss Tor'Rel.
+- Onyxia's Lair is open in the dungeon browser and the boss duels: Onyxia with her own lines, four kinds of dragonkin at her
+  side and a new legendary move, Deep Breath. The other raids stay locked.
+
 ## 1.24.0 (2026-12-26, protocol 2.6, schema 4, LibGuildSync MINOR 13)
 - The nine dungeons new in WoW Forever are in the dungeon browser and the boss duels: Hall of Thanes, Ruins of Lordaeron,
   Excavation Site: Wetlands, City of Dalaran, The Drowned City, Krol'dok Stronghold, Alcaz Prison, Blackmaw Hold and The

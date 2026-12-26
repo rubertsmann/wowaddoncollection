@@ -1853,6 +1853,8 @@ addon.Locale.Register("deDE", {
         ["No chain holds it: the hit passes through block, guard and shield, and everything harmful on the user ends."] = "Keine Kette hält ihn: Der Treffer geht durch Block, Deckung und Schild, und alles Schädliche auf dem Anwender endet.",
         ["Crystal Venom"] = "Kristallgift",
         ["Splinters of green crystal under the skin: poison for 6% a turn for 4 turns, and the target's defense drops by one stage."] = "Splitter aus grünem Kristall unter der Haut: 4 Züge lang Gift für 6% pro Zug, und die Verteidigung des Ziels sinkt um eine Stufe.",
+        ["Deep Breath"] = "Tiefer Atem",
+        ["Draws breath for one turn; on the next, fire fills the whole lair: enormous damage, and a waiting enemy takes half of it."] = "Holt einen Zug lang Luft; im nächsten füllt Feuer den ganzen Hort: enormer Schaden, und ein wartender Gegner erleidet die Hälfte davon.",
         ["Assimilation"] = "Assimilation",
         ["A pillar of light takes the target apart: its raised stats go to the user, and 40% of the damage heals the user."] = "Eine Lichtsäule nimmt das Ziel auseinander: Seine erhöhten Werte gehen auf den Anwender über, und 40% des Schadens heilen ihn.",
     },

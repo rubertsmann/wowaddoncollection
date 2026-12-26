@@ -2,7 +2,7 @@
 
 - Status: verifying
 - Created: 2026-12-26
-- Target version: 1.23.0 (open-world bosses), 1.24.0 (the nine dungeons, not checked in the game)
+- Target version: 1.23.0 (open-world bosses), 1.24.0 (the nine dungeons, not checked in the game), next (teams, Onyxia's Lair)
 - Owner: claude
 - Links: [log](log.md) | [verify](verify.md) | [doc](doc.md)
 
@@ -21,9 +21,11 @@ Plan files: [worklist.md](worklist.md) (the list to tick), [bosses_dungeons.lua]
 - R4: Catching a new dungeon's boss gives the book of the move it used: its own book, or the existing skill's book.
 - R5: All 67 planned dungeon bosses and 25 overworld bosses speak their own lines before and after a duel.
 - R6: The shipped bosses follow the same rule through feature 197, which uses the mechanism built here (T1).
+- R7: Every boss of the nine dungeons fights with a full team: five creatures of its dungeon, then the boss.
+- R8: Onyxia's Lair is open in the browser and recognised inside; Onyxia has her own lines and a legendary move.
 
 ## Non-goals
-- Raids (Barrow Deeps, Hyjal Summit): locked like the Classic raids; listed in worklist part C.
+- Raids (Barrow Deeps, Hyjal Summit): locked like the Classic raids except Onyxia's Lair; listed in worklist part C.
 - Own lines for the 172 shipped bosses: worklist part D, not written yet.
 - New effect types: the 18 moves use only effects that exist.
 
@@ -47,7 +49,9 @@ Plan files: [worklist.md](worklist.md) (the list to tick), [bosses_dungeons.lua]
   <WDB folder>` compares them again. `guess = true` marks a boss the client has not seen yet: its type and model are stand-ins.
 - **All nine ship unchecked** (user decision for 1.24.0). `checked = true` only records that order, levels and instance id
   were seen in the game; a test refuses it while the dungeon still holds a stand-in.
-- **No trash known yet:** a new boss fights alone, one creature against your team.
+- **Teams:** `trash` per dungeon in `ForeverDungeonData.lua`, 8 to 15 normal creatures; `DungeonRun.Team` draws five. Names and
+  ids come from QuestieDB, models from the client cache (6) or a similar Classic creature (`guess = true`).
+- **Onyxia's Lair** lives in the same file with four dragonkin (three from Wowhead Classic); its row in `Dungeons.RAIDS` is gone.
 - Data shape change: none in saved data. Message shape change: none (new move ids; duels already need the same version).
 
 ### The six steps of one dungeon (S1-S6 in the worklist)
@@ -74,6 +78,8 @@ Plan files: [worklist.md](worklist.md) (the list to tick), [bosses_dungeons.lua]
 - [x] T11 (L): A8 Blackmaw Hold
 - [x] T12 (L): A9 The Shaper's Terrace
 - [x] T13 (S): doc.md, README, CHANGELOG
+- [x] T14 (M): teams for the nine dungeons (R7)
+- [x] T15 (M): Onyxia's Lair (R8)
 
 ## Review Focus (failure modes a happy-path test would miss)
 1. RF1: a boss has neither own move nor assigned skill -> themed loadout, no book, no error. Pinned by: T1
@@ -112,6 +118,8 @@ Plan files: [worklist.md](worklist.md) (the list to tick), [bosses_dungeons.lua]
   replaces "shipped once checked in game".
 - 2026-12-26 (claude): the shop's boss book pick drops the pattern of the legendary days: with 56 boss books only 8 would
   ever have been offered.
+- 2026-12-26 (user): the bosses of all nine dungeons get teams, with creature names and ids from QuestieDB; Onyxia's Lair
+  becomes available. Dev copy first, no release yet.
 
 ## Open questions
 - The one before the last is a choice in Ruins of Lordaeron, Dalaran, the Drowned City and the Shaper's Terrace, and

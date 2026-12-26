@@ -69,3 +69,27 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: the nine dungeons are in the release zip, still unchecked in the game
 - Evidence: "reproducible: ... GuildGames-1.24.0.zip matches a fresh build (141 files, sha256 939a6574...)"; "GuildGames-Dev: 141 files, 6 written, 0 removed"
 - Next: user: restart the game, `/ggd testforever 3` to `20`, then `/reload`; then replace stand-ins, correct order and levels, set `checked = true`
+
+## 2026-12-26 23:48 | BUILD | T14 teams for the nine dungeons, T15 Onyxia's Lair
+- Did: `trash` lists (111 creatures) and Onyxia (npc 10184, 4 dragonkin, move Deep Breath, two dialogues) in `Core/Data/ForeverDungeonData.lua`; her row left `Dungeons.RAIDS`; German texts; tests, `tools/forever_dungeons.py` and checks 22 to 24
+- Result: every boss of the nine dungeons leads a team of 6, Onyxia one of 5. 105 of the 111 creatures and one of Onyxia's four have a stand-in model; the stand-ins' ranks and types are guesses too. Nothing seen in the game
+- Evidence: all 96 test files pass (test_boss_skill failed twice on "two own moves per dungeon", adjusted: 5 passed, 0 failed); duel balance at full size, split into 24 parts: 24 PASS; Deep Breath wins 49% against the legendaries; test_commands: 352 checks, 82 groups, 0 problems; forever_dungeons.py: "183 creatures, 116 not cached yet, 112 with open points"
+- Next: deploy the dev copy, then the user: `/reload`, `/ggd testforever 22` to `24`
+
+## 2026-12-26 23:52 | NOTE | dev copy deployed
+- Did: `python tools/pipeline/deploy.py guildgames`; not committed, not released
+- Result: teams and Onyxia's Lair are in the dev copy; `/reload` is enough
+- Evidence: "GuildGames-Dev: 141 files, 5 written, 0 removed"
+- Next: user: `/reload`, `/ggd testforever 22` to `24`; then decide on the release
+
+## 2026-12-26 23:54 | BUILD | real facts for 11 creatures of The Shaper's Terrace
+- Did: type and model from the client cache for ten team creatures and Tor'Rel in `Core/Data/ForeverDungeonData.lua`, `guess` dropped
+- Result: 95 of the 111 team creatures, one of Onyxia's four and five bosses are still stand-ins
+- Evidence: `tools/forever_dungeons.py` prints "ok" for them
+- Next: release 1.25.0
+
+## 2026-12-27 00:01 | TEST | release 1.25.0
+- Did: version, notes and in-game change log for 1.25.0; tests, full balance, dev copy
+- Result: all test files pass; nothing checked in the game
+- Evidence: 96 test files, test_load once red on the outdated generated check list, then "43 passed, 0 failed"; full duel balance 20 of 20 parts PASS; libguildsync "60 passed, 0 failed"
+- Next: user: `/ggd testforever 22` to `24`; replace the remaining stand-ins from the client cache

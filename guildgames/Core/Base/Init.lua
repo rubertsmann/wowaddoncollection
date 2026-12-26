@@ -6,7 +6,7 @@ local addonName, addon = ...
 -- from LibGuildSync-1.0 Addon.Setup (LibGuildSync/Addon.lua). `name` is the identity saved data and frames hang on;
 -- `title` is what players read. The fallback version only matters for the offline tests.
 LibStub("LibGuildSync-1.0").Addon.Setup(addon, addonName,
-    { name = "GuildGames", title = "AzeCaught", prefix = "GGames", command = "gg", fallbackVersion = "1.24.0", color = "ffcc33" })
+    { name = "GuildGames", title = "AzeCaught", prefix = "GGames", command = "gg", fallbackVersion = "1.25.0", color = "ffcc33" })
 
 -- Wire protocol (docs/protocol.md): MAJOR must match exactly between peers, MINOR may differ (additive changes only).
 ---@type integer

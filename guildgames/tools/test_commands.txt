@@ -52,7 +52,7 @@ rows: LOOK=2
 7 | locale deDE; open seen; open party | DE
 
 @ 201 testforever The new Forever dungeons
-rows: R1=12 RF3=20 RF5=12
+rows: R1=12 RF3=20 RF5=12 R7=24 R8=23
 1 | dungeon record on; dungeon record list | DUNGEON
 2 | open dungeons |
 3 | dungeon models hallofthanes; dungeon moves hallofthanes; dungeon ring hallofthanes // dungeon talk hallofthanes 1 // dungeon talk hallofthanes 2 // dungeon talk hallofthanes 3 // dungeon talk hallofthanes 4 |
@@ -74,6 +74,9 @@ rows: R1=12 RF3=20 RF5=12
 19 | dungeon record on; dungeon; dungeon ring blackmawhold | be inside Blackmaw Hold
 20 | dungeon record on; dungeon; dungeon ring shapersterrace | be inside The Shaper's Terrace
 21 | dungeon reset hallofthanes; dungeon beat hallofthanes 1; dungeon catch hallofthanes 1 // dungeon beat hallofthanes 4; dungeon catch hallofthanes 4 |
+22 | open dungeons; dungeon models onyxia; dungeon moves onyxia // dungeon talk onyxia 1 |
+23 | dungeon record on; dungeon; dungeon ring onyxia | be inside Onyxia's Lair
+24 | dungeon record on; dungeon | be inside one of the nine new Forever dungeons
 
 @ 199 testarrow The tour with the arrow
 2 | tour |
