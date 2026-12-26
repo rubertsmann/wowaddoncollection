@@ -63,3 +63,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: no in-game check had run before: the saved data held no result of `/ggd testforever` and no `dungeonRecord`
 - Evidence: 94 files 994 passed, 0 failed; duel balance 4 passed, survivor balance 1 passed; test_commands: 349 checks, 82 groups, 0 problems; pipeline tests: Ran 21 tests, OK
 - Next: user: `/ggd testforever 3` to `11` anywhere, `12` to `20` inside each dungeon, then `/reload`; then replace stand-ins, correct order and levels, set `checked = true`
+
+## 2026-12-26 22:42 | NOTE | 1.24.0 released
+- Did: commit 15dccdd, tag guildgames/v1.24.0, CurseForge file 10634288; dev copy deployed
+- Result: the nine dungeons are in the release zip, still unchecked in the game
+- Evidence: "reproducible: ... GuildGames-1.24.0.zip matches a fresh build (141 files, sha256 939a6574...)"; "GuildGames-Dev: 141 files, 6 written, 0 removed"
+- Next: user: restart the game, `/ggd testforever 3` to `20`, then `/reload`; then replace stand-ins, correct order and levels, set `checked = true`
