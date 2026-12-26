@@ -57,6 +57,26 @@ local function newChannel(harness, lib, prefix, me, roster, major, extra)
     return channel, received, db
 end
 
+-- An open channel (players outside the guild) of `me`; `open` overrides its access functions.
+local function newOpenChannel(harness, lib, me, open)
+    local log, trace, db = harness.logAndTrace(lib)
+    local received = {}
+    open.accept = open.accept or function() return true end
+    open.channelNumber = open.channelNumber or function() return 7 end
+    local channel = lib.Channel.New({
+        prefix = "GGDuel", codec = lib.Codec.New({ major = 1, minor = 0 }), log = log, trace = trace, me = function() return me end, open = open,
+        guild = { IsGuilded = function() return false end, GetGuildRoster = function() error("an open channel asks for no roster") end,
+            RequestRoster = function() error("an open channel asks for no roster") end },
+        newSync = function()
+            return { statistics = { dropped = 0 }, Hello = function() error("an open channel sends no HELLO") end, Tick = function() end,
+                OnMessage = function(_, message, sender) received[#received + 1] = { message = message, sender = sender }; return "ok" end }
+        end,
+    })
+    channel.ready = true
+    channel.salt = #me * 1000
+    return channel, received, db
+end
+
 -- delivers every chunk `calls` holds (from index `from`) to `channel` as CHAT_MSG_ADDON with `sender`
 local function deliver(channel, calls, sender, from)
     for index = from or 1, #calls do
@@ -520,5 +540,98 @@ return {
         end)
         local empty = lib.Channel.Status({}, harness.clock)
         harness.equal(empty.active, false); harness.equal(empty.queuedChunks, 0); harness.equal(empty.peersSeen, 0)
+    end,
+
+    ["open channel: starts without a guild, only after Enable; stopped stays stopped through the minute ticks"] = function(harness)
+        local lib = harness.library()
+        withChat(0, function(calls)
+            local channel = newOpenChannel(harness, lib, "A", {})
+            channel.Start(); channel.Send({ t = "HI" }, "CHANNEL")
+            harness.equal(channel.active, false, "disabled until Enable")
+            channel.Enable()
+            harness.equal(channel.active, true)
+            for minute = 1, 30 do lib.Channel.Minute(channel, minute) end
+            channel._pump(10)
+            harness.equal(#calls, 0, "no HELLO and no records")
+            channel.Send({ t = "HI" }, "CHANNEL"); channel._pump(10)
+            harness.equal(#calls, 1); harness.equal(calls[1].channel, "CHANNEL"); harness.equal(calls[1].target, 7)
+            channel.Send({ t = "HI" }, "CHANNEL"); channel.Stop()
+            harness.equal(#channel.queue, 0)
+            for minute = 1, 30 do lib.Channel.Minute(channel, minute) end
+            channel.Start()
+            harness.equal(channel.active, false, "the minute tick must not start it again")
+            channel.OnAddonMessage(calls[1].prefix, calls[1].text, "CHANNEL", "B")
+            harness.equal(lib.Utility.Count(channel.buffers), 0)
+            channel.Enable()
+            harness.equal(channel.active, true)
+        end)
+    end,
+
+    ["open channel: accept runs before parsing, admit before decoding, the sender is never completed from the roster"] = function(harness)
+        local lib = harness.library()
+        withChat(0, function(calls)
+            local refused = {}
+            local sender = newOpenChannel(harness, lib, "A", {})
+            sender.Enable(); sender.Send({ t = "DUEL", k = "inv" }, "WHISPER", "Me Myself"); sender._pump(10)
+            local receiver, received = newOpenChannel(harness, lib, "Me Myself", {
+                accept = function(name) return name ~= "Blocked", "blocked" end,
+                admit = function(name) return not refused[name], "muted" end })
+            lib.Utility.SetRosterNames({ "Mira Holt" })
+            receiver.Enable()
+            deliver(receiver, calls, "Mira")
+            harness.equal(received[1].sender, "Mira", "not the guild member Mira Holt")
+            deliver(receiver, calls, "Mira Stone")
+            harness.equal(received[2].sender, "Mira Stone")
+            deliver(receiver, calls, "Blocked"); refused["Mira"] = true; deliver(receiver, calls, "Mira")
+            harness.equal(#received, 2)
+            lib.Utility.SetRosterNames({})
+        end)
+    end,
+
+    ["open channel: incomplete messages are bounded per sender, in total and in length"] = function(harness)
+        local lib = harness.library()
+        withChat(0, function()
+            local channel = newOpenChannel(harness, lib, "A", {})
+            channel.Enable()
+            local codec = channel.options.codec
+            for sender = 1, 50 do
+                for transfer = 1, 10 do
+                    channel.OnAddonMessage("GGDuel", codec.Header(("%04x%x"):format(sender, transfer), 1, 2) .. "x", "WHISPER", "S" .. sender)
+                end
+            end
+            harness.equal(lib.Utility.Count(channel.buffers), lib.Channel.OPEN_BUFFERS)
+            harness.truthy(lib.Utility.Count(channel.lastRejectionTraced) <= lib.Channel.OPEN_REJECTIONS_REMEMBERED)
+            harness.equal(lib.Utility.Count(channel.lastHeardAt), 0)
+            channel.Stop(); channel.Enable()
+            for transfer = 1, 10 do
+                channel.OnAddonMessage("GGDuel", codec.Header(("%04x%x"):format(1, transfer), 1, 2) .. "x", "WHISPER", "S")
+            end
+            harness.equal(lib.Utility.Count(channel.buffers), lib.Channel.OPEN_BUFFERS_PER_SENDER)
+            channel.OnAddonMessage("GGDuel", codec.Header("ffff1", 1, lib.Channel.OPEN_MAXIMUM_PARTS + 1) .. "x", "WHISPER", "T")
+            harness.equal(lib.Utility.Count(channel.buffers), lib.Channel.OPEN_BUFFERS_PER_SENDER)
+        end)
+    end,
+
+    ["open channel: a throttled chat channel is retried a few times, an offline target is reported and is no error"] = function(harness)
+        local lib = harness.library()
+        withChat(8, function(calls)
+            local failures = {}
+            local channel = newOpenChannel(harness, lib, "A", { onSendFailed = function(reason, _, target) failures[#failures + 1] = { reason, target } end })
+            channel.Enable(); channel.Send({ t = "HI" }, "CHANNEL"); channel._pump(20)
+            harness.equal(#calls, 1 + lib.Channel.CHANNEL_THROTTLE_RETRIES)
+            harness.equal(#channel.queue, 0); harness.equal(#failures, 1); harness.equal(failures[1][1], "ChannelThrottle")
+        end)
+        withChat(12, function()
+            local failures = {}
+            local channel, _, db = newOpenChannel(harness, lib, "A", { onSendFailed = function(reason, _, target) failures[#failures + 1] = { reason, target } end })
+            channel.Enable(); channel.Send({ t = "DUEL" }, "WHISPER", "B"); channel._pump(20)
+            harness.equal(failures[1][1], "TargetOffline"); harness.equal(failures[1][2], "B")
+            harness.equal(errorLines(db), 0)
+        end)
+        withChat(0, function(calls)
+            local channel = newOpenChannel(harness, lib, "A", { channelNumber = function() return nil end })
+            channel.Enable(); channel.Send({ t = "HI" }, "CHANNEL"); channel._pump(20)
+            harness.equal(#calls, 0, "never sent to a wrong channel"); harness.equal(#channel.queue, 0)
+        end)
     end,
 }

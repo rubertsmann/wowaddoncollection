@@ -1,6 +1,15 @@
 # Changelog
 
-## MINOR 12 (unreleased)
+## MINOR 13 (unreleased)
+- Channel option `open`: a channel for players outside the guild. No guild, roster, HELLO or records needed; it starts
+  only after `channel.Enable()` and `channel.Stop()` ends it for good (the minute tick does not start it again). The
+  addon's `accept(sender, chatChannel)` runs before a chunk is parsed, `admit(sender)` before a message is decoded;
+  incomplete messages are bounded per sender (3), in total (30) and in length (24 chunks). Sends on CHANNEL ask
+  `channelNumber()` each time; a chat channel throttle is retried 3 times; `onSendFailed` reports the rest. The gate of
+  guild channels is unchanged.
+- `Utility.ExactName`: the canonical name without completing a bare first name from the roster (for strangers).
+
+## MINOR 12 (shipped, GuildGames 1.16.0)
 - Lockdown wait: the client refuses addon messages in combat in a dungeon or raid (AddOnMessageLockdown). The send
   queue now waits instead: nothing is handed to the client while `Channel.InInstanceCombat()` (IsInInstance "party" /
   "raid" and InCombatLockdown; a secret or failed answer counts as no), and a refusal it did not predict is kept and

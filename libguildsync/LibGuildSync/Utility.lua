@@ -3,7 +3,7 @@
 -- ONE state for every addon that embeds the library: the realm spellings and surnames learned here belong to the player,
 -- not to an addon. Addon-specific identity (who "me" is in that addon's saved data) stays in the addon.
 local lib = LibStub("LibGuildSync-1.0")
-local Utility = lib:Module("Utility", 12)
+local Utility = lib:Module("Utility", 13)
 if not Utility then return end
 
 ---@class UtilityNameState
@@ -216,14 +216,15 @@ end
 -- removed). A bare "Name" counts as my realm; a bare first name gets its surname when that is unambiguous. On a client
 -- that knows no realm (MyRealm() == ""), my realm's names stay bare. nil for non-strings and empty names.
 ---@param playerName string|nil
+---@param exact? boolean never complete a bare first name (Utility.ExactName)
 ---@return string|nil
-function Utility.CanonicalName(playerName)
+function Utility.CanonicalName(playerName, exact)
     if type(playerName) ~= "string" or playerName == "" then return nil end
     local characterName, realmName = playerName:match("^([^-]+)-(.*)$")
     if not characterName then characterName, realmName = playerName, "" end
     if characterName == "" then return nil end
     if Utility.IsMyRealm(realmName) then
-        if not characterName:find(" ", 1, true) then   -- a bare first name: complete it with the surname when that is unambiguous
+        if not exact and not characterName:find(" ", 1, true) then   -- a bare first name: complete it with the surname when that is unambiguous
             local completedName = (nameState.fullCharacterName and firstWord(nameState.fullCharacterName) == characterName and nameState.fullCharacterName)
                 or nameState.fullNameByFirstName[characterName]
             if type(completedName) == "string" then characterName = completedName end
@@ -239,6 +240,12 @@ function Utility.CanonicalName(playerName)
     end
     return characterName .. "-" .. realmName:gsub("%s", "")
 end
+
+-- The key of a player who may be a stranger: the same form, but a bare first name stays bare. Completing it from my
+-- guild would turn a stranger into the member (or into me) who shares that first name.
+---@param playerName string|nil
+---@return string|nil
+function Utility.ExactName(playerName) return Utility.CanonicalName(playerName, true) end
 
 -- Whisper target for a stored "Name-Realm": a player on MY realm is addressed by the character name alone, because the
 -- game's whisper lookup does not resolve this realm's own suffix on every client ("no player named 'Name-Realm' is

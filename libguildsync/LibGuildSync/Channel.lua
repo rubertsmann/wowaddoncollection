@@ -8,7 +8,7 @@
 -- The channel's functions are called with a dot (channel.Send(message, "GUILD")), and its state is plain fields
 -- (channel.queue, channel.roster, channel.sync, ...), so an addon can expose the channel as its own module.
 local lib = LibStub("LibGuildSync-1.0")
-local Channel = lib:Module("Channel", 12)
+local Channel = lib:Module("Channel", 13)
 if not Channel then return end
 
 ---@class QueuedChunk
@@ -60,9 +60,21 @@ if not Channel then return end
 ---@field onRoster? fun(roster: table<string, boolean>) after a roster update (drop records of members who left)
 ---@field onMinute? fun(now: integer, minutesRunning: integer) once a minute while active
 ---@field guildOnly? boolean send only on GUILD and reject every inbound WHISPER (the addon's Sync sets guildOnly too)
+---@field open? OpenAccess talk to players outside the guild: no roster, no HELLO, no records; starts only after Enable()
+
+-- An open channel hears strangers, so the addon decides who is heard, and everything kept per sender is bounded.
+---@class OpenAccess
+---@field accept fun(sender: string, chatChannel: string): boolean, string|nil asked for every chunk, before it is parsed
+---@field admit? fun(sender: string): boolean, string|nil asked once per complete message, before it is decoded
+---@field channelNumber? fun(): integer|nil number of the joined chat channel for sends on CHANNEL (it can change)
+---@field onSendFailed? fun(reason: string, chatChannel: string, target: string|nil, messageType: string|nil)
 
 Channel.BUCKET_CAPACITY, Channel.REFILL_PER_SECOND = 5, 0.9   -- burst / refill per second (server allows 10 burst, 1/s)
 Channel.MAXIMUM_QUEUED_CHUNKS = 600
+-- bounds of an open channel, where the guild does not bound the number of senders
+Channel.OPEN_BUFFERS_PER_SENDER, Channel.OPEN_BUFFERS, Channel.OPEN_MAXIMUM_PARTS = 3, 30, 24
+Channel.OPEN_REJECTIONS_REMEMBERED = 100
+Channel.CHANNEL_THROTTLE_RETRIES = 3   -- a chunk the chat channel's own throttle refused goes to the end of the queue
 Channel.THROTTLE_RESULT_CODE = 3   -- Enum.SendAddonMessageResult.AddonMessageThrottle
 -- the client refuses addon messages in a lockdown (combat in a dungeon or raid): the queue waits instead of sending.
 -- A refusal the instance check did not predict is tried again after LOCKDOWN_RETRY_SECONDS. A message that waited
@@ -89,6 +101,15 @@ end
 ---@param channel table
 ---@return GuildAccess
 local function guildOf(channel) return resolve(channel.options.guild) or lib.Guild end
+
+-- The key of a sender: an open channel never completes a bare first name from my guild (Utility.ExactName).
+---@param channel table
+---@param rawName string
+---@return string|nil
+local function nameOf(channel, rawName)
+    if channel.options.open then return lib.Utility.ExactName(rawName) end
+    return lib.Utility.CanonicalName(rawName)
+end
 
 ---@param channel table
 ---@return string
@@ -230,6 +251,7 @@ end
 ---@param target string|nil
 ---@return boolean
 function Channel.RecipientOffline(channel, target)
+    if channel.options.open then return false end   -- the roster knows nothing about strangers
     local guild = guildOf(channel)
     if type(target) ~= "string" or not guild.IsOnline or guild.IsOnline(target) ~= false then return false end
     local heardAt = channel.lastHeardAt[target]
@@ -319,6 +341,15 @@ function Channel.SendChunk(channel, queuedChunk)
     local log = channel.options.log
     -- same realm: name only (Utility.WhisperTarget)
     local resolvedTarget = queuedChunk.channel == "WHISPER" and lib.Utility.WhisperTarget(queuedChunk.target) or queuedChunk.target
+    local open = channel.options.open
+    if open and queuedChunk.channel == "CHANNEL" then
+        resolvedTarget = open.channelNumber and open.channelNumber() or nil
+        if not resolvedTarget then
+            local waitingEntry = queuedChunk.traceEntry
+            if waitingEntry then waitingEntry.st, waitingEntry.why = "dropped", "the chat channel is not joined" end
+            return true
+        end
+    end
     local ok, result = pcall(C_ChatInfo.SendAddonMessage, prefixOf(channel), queuedChunk.text, queuedChunk.channel, resolvedTarget)
     if ok and type(result) == "number" and result == Channel.THROTTLE_RESULT_CODE then return false end
     local delivered, reason = Channel.InterpretResult(ok, result)
@@ -330,6 +361,11 @@ function Channel.SendChunk(channel, queuedChunk)
         log.Debug("communication.send", "the client refused an addon message in a lockdown; it waits",
             { channel = queuedChunk.channel, messageType = traceEntry and traceEntry.mt })
         return false
+    end
+    if open and reason == "ChannelThrottle" and (queuedChunk.retries or 0) < Channel.CHANNEL_THROTTLE_RETRIES then
+        queuedChunk.retries = (queuedChunk.retries or 0) + 1
+        channel.queue[#channel.queue + 1] = queuedChunk   -- the caller removes the first one
+        return true
     end
     if traceEntry then
         if resolvedTarget ~= queuedChunk.target then traceEntry.via = resolvedTarget end
@@ -343,7 +379,9 @@ function Channel.SendChunk(channel, queuedChunk)
     if not delivered then
         channel.sendFailures = channel.sendFailures + 1
         channel.lastSendFailureAt = lib.Utility.Now()
-        log.Error("communication.send", "the client refused an addon message",
+        -- a stranger who logged out is everyday life, not an error of the addon
+        local write = open and log.Debug or log.Error
+        write("communication.send", "the client refused an addon message",
             { reason = reason, channel = queuedChunk.channel, target = resolvedTarget, messageType = traceEntry and traceEntry.mt })
         -- a lost HELLO would leave the guild on my old revision (and build) until my next change: one more when the
         -- interval is over (SendDueHello), which also carries every change since
@@ -352,6 +390,9 @@ function Channel.SendChunk(channel, queuedChunk)
         end
     end
     channel.chunksSent = channel.chunksSent + 1
+    if open and not delivered and open.onSendFailed then
+        open.onSendFailed(reason, queuedChunk.channel, queuedChunk.target, traceEntry and traceEntry.mt)
+    end
     return true
 end
 
@@ -425,6 +466,9 @@ local function traceRejection(channel, chatChannel, sender, raw, reason)
     local rejectionKey = tostring(sender) .. "|" .. reason
     local now = lib.Utility.Now()
     if channel.lastRejectionTraced[rejectionKey] and now - channel.lastRejectionTraced[rejectionKey] < 30 then return end
+    if channel.options.open and lib.Utility.Count(channel.lastRejectionTraced) >= Channel.OPEN_REJECTIONS_REMEMBERED then
+        channel.lastRejectionTraced = {}
+    end
     channel.lastRejectionTraced[rejectionKey] = now
     channel.options.trace.Add({ dir = "in", ch = chatChannel, peer = sender, raw = raw, st = "rejected", why = reason })
 end
@@ -436,8 +480,25 @@ end
 local function noteIncompatiblePeer(channel, kind, sender)
     channel.rejected = channel.rejected + (kind == "newer-minor" and 0 or 1)
     if not lib.Guard.Note(channel.hints, kind, sender) then return end
-    channel.options.log.Warning("communication.version", "a guild member runs an incompatible or newer version", { kind = kind, sender = sender })
+    channel.options.log.Warning("communication.version",
+        channel.options.open and "a player runs an incompatible or newer version" or "a guild member runs an incompatible or newer version",
+        { kind = kind, sender = sender })
     if channel.options.onIncompatible then channel.options.onIncompatible(kind, sender) end
+end
+
+-- Whether an open channel has room for one more incomplete message of `sender`.
+---@param channel table
+---@param sender string
+---@param partCount integer
+---@return boolean
+local function hasBufferRoom(channel, sender, partCount)
+    if partCount > Channel.OPEN_MAXIMUM_PARTS then return false end
+    local total, ofSender = 0, 0
+    for _, buffer in pairs(channel.buffers) do
+        total = total + 1
+        if buffer.sender == sender then ofSender = ofSender + 1 end
+    end
+    return total < Channel.OPEN_BUFFERS and ofSender < Channel.OPEN_BUFFERS_PER_SENDER
 end
 
 -- One accepted chunk: buffered until its message is complete, then decoded and handed to Sync.
@@ -466,6 +527,10 @@ function Channel.OnChunk(channel, text, sender, chatChannel, raw)
     local bufferKey = sender .. ":" .. header.transferID
     local buffer = channel.buffers[bufferKey]
     if not buffer or buffer.partCount ~= header.partCount then
+        if channel.options.open and not hasBufferRoom(channel, sender, header.partCount) then
+            traceRejection(channel, chatChannel, sender, raw, "too many or too long incomplete messages")
+            return
+        end
         buffer = { partCount = header.partCount, parts = {}, receivedCount = 0, startedAt = lib.Utility.Now(), sender = sender,
             channel = chatChannel, raw = raw }
         channel.buffers[bufferKey] = buffer
@@ -476,6 +541,15 @@ function Channel.OnChunk(channel, text, sender, chatChannel, raw)
     end
     if buffer.receivedCount == header.partCount then
         channel.buffers[bufferKey] = nil
+        local open = channel.options.open
+        if open and open.admit then
+            local admitted, refusal = open.admit(sender)
+            if not admitted then
+                channel.rejected = channel.rejected + 1
+                traceRejection(channel, chatChannel, sender, raw, refusal or "refused")
+                return
+            end
+        end
         local encoded = table.concat(buffer.parts)
         local traceEntry = trace.Add({ dir = "in", ch = chatChannel, peer = sender, raw = raw, st = "error", parts = header.partCount,
             bytes = #encoded })
@@ -486,7 +560,8 @@ function Channel.OnChunk(channel, text, sender, chatChannel, raw)
             traceEntry.st, traceEntry.why = status or "ok", handlerReason
         else
             channel.sync.statistics.dropped = channel.sync.statistics.dropped + 1
-            log.Warning("communication.receive", "a received message could not be decoded",
+            local write = open and log.Debug or log.Warning   -- strangers must not fill the journal
+            write("communication.receive", "a received message could not be decoded",
                 { sender = sender, reason = decodeReason, bytes = #encoded })
             traceEntry.why = "decode: " .. tostring(decodeReason)
         end
@@ -506,10 +581,16 @@ function Channel.OnAddonMessage(channel, prefix, text, chatChannel, rawSender)
         return
     end
     local Utility, trace = lib.Utility, channel.options.trace
-    local sender = Utility.CanonicalName(rawSender)
+    local open = channel.options.open
+    local sender = nameOf(channel, rawSender)
     if sender then Channel.NoteSeen(channel, rawSender, sender) end
     if not sender or sender == channel.options.me() then return end
-    local accepted, rejectReason = lib.Guard.Accept(chatChannel, sender, channel.roster, channel.options.guildOnly)
+    local accepted, rejectReason
+    if open then
+        accepted, rejectReason = open.accept(sender, chatChannel)
+    else
+        accepted, rejectReason = lib.Guard.Accept(chatChannel, sender, channel.roster, channel.options.guildOnly)
+    end
     if not accepted then
         channel.rejected = channel.rejected + 1
         local reason = rejectReason
@@ -526,10 +607,10 @@ function Channel.OnAddonMessage(channel, prefix, text, chatChannel, rawSender)
                     or ("not in guild roster (" .. rosterSize .. " members)")
             end
         end
-        traceRejection(channel, chatChannel, sender, rawSender, reason)
+        traceRejection(channel, chatChannel, sender, rawSender, reason or "refused")
         return
     end
-    channel.lastHeardAt[sender] = Utility.Now()
+    if not open then channel.lastHeardAt[sender] = Utility.Now() end
     local ok, errorMessage = pcall(Channel.OnChunk, channel, text, sender, chatChannel, rawSender)
     if not ok then
         channel.options.log.Exception("communication.receive", "handling a received chunk failed", errorMessage,
@@ -658,7 +739,8 @@ function Channel.DropStaleBuffers(channel, now)
             -- a multi-chunk message that never completed: chunks were lost on the way
             channel.options.trace.Add({ dir = "in", ch = buffer.channel, peer = buffer.sender, raw = buffer.raw, st = "dropped",
                 why = ("incomplete: got %d of %d chunks in %d s"):format(buffer.receivedCount, buffer.partCount, Channel.STALE_BUFFER_SECONDS) })
-            channel.options.log.Warning("communication.receive", "an incomplete message was dropped after 60 seconds",
+            local write = channel.options.open and channel.options.log.Debug or channel.options.log.Warning
+            write("communication.receive", "an incomplete message was dropped after 60 seconds",
                 { sender = buffer.sender, receivedParts = buffer.receivedCount, partCount = buffer.partCount })
         end
     end
@@ -824,8 +906,15 @@ end
 -- (until PLAYER_LOGIN the stored name can still be the previously played character).
 ---@param channel table
 function Channel.Start(channel)
+    if channel.active or not channel.ready or channel.disabled then return end
+    if channel.options.open then
+        channel.sync = channel.options.newSync(channel)
+        channel.active = true
+        channel.options.trace.System("info", "open channel started", "me=" .. tostring(channel.options.me()))
+        return
+    end
     local guild = guildOf(channel)
-    if channel.active or not channel.ready or not guild.IsGuilded() then return end
+    if not guild.IsGuilded() then return end
     channel.sync = channel.options.newSync(channel)
     addVersionHook(channel, channel.sync)
     channel.active = true
@@ -836,6 +925,23 @@ function Channel.Start(channel)
     channel.options.trace.System("info", "sync started", ("me=%s v%s protocol %d.%d roster=%d build %s"):format(tostring(me),
         tostring(channel.options.version), protocol.major, protocol.minor, rosterSize, Channel.VersionTag(channel)))
     guild.RequestRoster()
+end
+
+-- Lets the channel run (again) and starts it when it is ready. An open channel is disabled until this call.
+---@param channel table
+function Channel.Enable(channel)
+    channel.disabled = false
+    Channel.Start(channel)
+end
+
+-- Stops the channel and forgets what waits: nothing is sent, heard or buffered, and the minute tick does not start it
+-- again until Enable.
+---@param channel table
+function Channel.Stop(channel)
+    channel.disabled = true
+    channel.active = false
+    channel.queue, channel.buffers, channel.lastRejectionTraced, channel.seen = {}, {}, {}, {}
+    channel.helloDueAt, channel.waitingSince = nil, nil
 end
 
 -- Every second while active: due sends and pull retries, then a coalesced HELLO.
@@ -855,8 +961,10 @@ function Channel.Minute(channel, minutesRunning)
     if not channel.active then return end
     local now = lib.Utility.Now()
     Channel.DropStaleBuffers(channel, now)
-    if minutesRunning % 5 == 0 then guildOf(channel).RequestRoster() end
-    if minutesRunning % 15 == 0 then Channel.RequestHello(channel, false, true) end   -- changes missed while away are found
+    if not channel.options.open then
+        if minutesRunning % 5 == 0 then guildOf(channel).RequestRoster() end
+        if minutesRunning % 15 == 0 then Channel.RequestHello(channel, false, true) end   -- changes missed while away are found
+    end
     if channel.options.onMinute then channel.options.onMinute(now, minutesRunning) end
 end
 
@@ -923,7 +1031,7 @@ function Channel.New(options)
     local channel = { options = options, active = false, ready = false, queue = {}, buffers = {}, lastHello = 0, helloDueAt = nil,
         messageCounter = 0, salt = 0, roster = {}, hints = lib.Guard.NewHints(), rejected = 0, chunksSent = 0, chunksReceived = 0,
         sendFailures = 0, identityWarned = false, canonicalNameVersion = nil, lastEcho = nil, sync = nil, seen = {},
-        lastRejectionTraced = {}, peerVersions = {}, lastHeardAt = {}, InterpretResult = Channel.InterpretResult }
+        lastRejectionTraced = {}, peerVersions = {}, lastHeardAt = {}, disabled = options.open ~= nil, InterpretResult = Channel.InterpretResult }
     function channel.VersionTag() return Channel.VersionTag(channel) end
     function channel.PeerVersions() return Channel.PeerVersions(channel) end
     function channel.Me() return options.me() end
@@ -944,6 +1052,8 @@ function Channel.New(options)
     function channel.InFlight() return Channel.InFlight(channel) end
     function channel.Status(now) return Channel.Status(channel, now or lib.Utility.Now()) end
     function channel.Start() return Channel.Start(channel) end
+    function channel.Stop() return Channel.Stop(channel) end
+    function channel.Enable() return Channel.Enable(channel) end
     function channel.Init() return Channel.Initialize(channel) end
     return channel
 end
