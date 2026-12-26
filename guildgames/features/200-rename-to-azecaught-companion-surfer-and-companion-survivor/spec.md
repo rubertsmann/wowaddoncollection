@@ -84,7 +84,7 @@ Files:
 - [x] T11 (S): all suites again, then dev deploy. A TOC change needs a game restart. In-game checklist to the user.
 - [x] T12 (S): the uploaded file's display name on CurseForge says "AzeCaught X.Y.Z" (now "GuildGames X.Y.Z", see
       `tools/pipeline/upload-curseforge.ps1`); the zip name stays. Verify: `-DryRun` output.
-- [ ] T13 (S): CurseForge pages, right after the release upload: `#/projects/1815339/general` (project name, summary) and
+- [x] T13 (S): CurseForge pages, right after the release upload: `#/projects/1815339/general` (project name, summary) and
       `#/projects/1815339/description` (text from [curseforge-listing.md](curseforge-listing.md)). Check the text against the released version
       first, show the user the final text, press Save only after their yes. Verify: the public project page.
 

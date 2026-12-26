@@ -38,3 +38,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: all green once two old test problems are set aside (both also in commit 9f5e49c): test_load.lua and test_options_layout.lua need the global `time` that an earlier test file leaves behind (6 failures when run alone, none with `time` defined); the "/ggd duel both" test fails at random in about 2% of runs (5 of 250 clocks, the same 5 on both trees)
 - Evidence: guildgames 934 tests, 6 failed for the reason above and passed on the rerun; libguildsync 60 passed; professionshare 772 passed; pipeline 20 OK; survivor npm test exit 0; `GuildGames-Dev: 134 files, 41 written`
 - Next: user restarts the game and goes through the in-game checklist in verify.md; T13 (CurseForge listing) after the release upload and the user's yes
+
+## 2026-12-26 21:57 | BUILD | T13 CurseForge page changed, 1.23.0 released
+- Did: on the user's request released 1.23.0 (file 10633359) and saved the new project name, summary and description; slug and logo unchanged
+- Result: the page reads "AzeCaught"; against the draft the text also names the main companion, rounds in duels, duels with other guilds and the tour
+- Evidence: "Changes saved successfully"; commit 55115db, tag guildgames/v1.23.0
+- Next: user goes through the in-game checklist in verify.md

@@ -131,14 +131,14 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 191 | Survivor live relation map in game and web | done | 1.20.0 | - | [191-survivor-live-relation-map-in-game-and-web](191-survivor-live-relation-map-in-game-and-web/spec.md) |
 | 192 | Survivor shared physics for monsters | verifying | 1.21.0 | - | [192-survivor-shared-physics-for-monsters](192-survivor-shared-physics-for-monsters/spec.md) |
 | 193 | Survivor shared effect building blocks | verifying | 1.22.0 | - | [193-survivor-shared-effect-building-blocks](193-survivor-shared-effect-building-blocks/spec.md) |
-| 195 | Boss signature moves | verifying | 1.23.0 | - | [195-boss-signature-moves](195-boss-signature-moves/spec.md) |
-| 196 | Duel rounds by speed | verifying | 1.23.0 | - | [196-duel-rounds-by-speed](196-duel-rounds-by-speed/spec.md) |
-| 197 | Boss moves that prepare and combine | verifying | 1.23.0 | - | [197-boss-moves-that-prepare-and-combine](197-boss-moves-that-prepare-and-combine/spec.md) |
-| 198 | Duels with other guilds | verifying | 1.23.0 | - | [198-duels-with-other-guilds](198-duels-with-other-guilds/spec.md) |
-| 199 | First steps tour with the helper arrow | verifying | 1.23.0 | - | [199-first-steps-tour-with-the-helper-arrow](199-first-steps-tour-with-the-helper-arrow/spec.md) |
-| 200 | Rename to AzeCaught Companion Surfer and Companion Survivor | verifying | 1.23.0 | - | [200-rename-to-azecaught-companion-surfer-and-companion-survivor](200-rename-to-azecaught-companion-surfer-and-companion-survivor/spec.md) |
-| 201 | New Forever dungeons and boss dialogue | verifying | 1.23.0 (dungeons dev only) | - | [201-new-forever-dungeons-and-boss-dialogue](201-new-forever-dungeons-and-boss-dialogue/spec.md) |
-| 202 | Party order from the library | verifying | 1.23.0 | - | [202-party-order-from-the-library](202-party-order-from-the-library/spec.md) |
-| 203 | Shop at the innkeeper | verifying | 1.23.0 | - | [203-shop-at-the-innkeeper](203-shop-at-the-innkeeper/spec.md) |
-| 204 | Test commands for every open check | verifying | 1.23.0 | - | [204-test-commands-for-every-open-check](204-test-commands-for-every-open-check/spec.md) |
-| 205 | Main companion is the first in the party | verifying | 1.23.0 | - | [205-main-companion-is-the-first-in-the-party](205-main-companion-is-the-first-in-the-party/spec.md) |
+| 195 | Boss signature moves | verifying | 1.23.0 | 55115db | [195-boss-signature-moves](195-boss-signature-moves/spec.md) |
+| 196 | Duel rounds by speed | verifying | 1.23.0 | 55115db | [196-duel-rounds-by-speed](196-duel-rounds-by-speed/spec.md) |
+| 197 | Boss moves that prepare and combine | verifying | 1.23.0 | 55115db | [197-boss-moves-that-prepare-and-combine](197-boss-moves-that-prepare-and-combine/spec.md) |
+| 198 | Duels with other guilds | verifying | 1.23.0 | 55115db | [198-duels-with-other-guilds](198-duels-with-other-guilds/spec.md) |
+| 199 | First steps tour with the helper arrow | verifying | 1.23.0 | 55115db | [199-first-steps-tour-with-the-helper-arrow](199-first-steps-tour-with-the-helper-arrow/spec.md) |
+| 200 | Rename to AzeCaught Companion Surfer and Companion Survivor | verifying | 1.23.0 | 55115db | [200-rename-to-azecaught-companion-surfer-and-companion-survivor](200-rename-to-azecaught-companion-surfer-and-companion-survivor/spec.md) |
+| 201 | New Forever dungeons and boss dialogue | verifying | 1.23.0 (dungeons dev only) | 55115db | [201-new-forever-dungeons-and-boss-dialogue](201-new-forever-dungeons-and-boss-dialogue/spec.md) |
+| 202 | Party order from the library | verifying | 1.23.0 | 55115db | [202-party-order-from-the-library](202-party-order-from-the-library/spec.md) |
+| 203 | Shop at the innkeeper | verifying | 1.23.0 | 55115db | [203-shop-at-the-innkeeper](203-shop-at-the-innkeeper/spec.md) |
+| 204 | Test commands for every open check | verifying | 1.23.0 | 55115db | [204-test-commands-for-every-open-check](204-test-commands-for-every-open-check/spec.md) |
+| 205 | Main companion is the first in the party | verifying | 1.23.0 | 55115db | [205-main-companion-is-the-first-in-the-party](205-main-companion-is-the-first-in-the-party/spec.md) |

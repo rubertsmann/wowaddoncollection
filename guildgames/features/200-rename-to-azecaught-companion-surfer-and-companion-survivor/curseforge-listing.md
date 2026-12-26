@@ -1,4 +1,4 @@
-# CurseForge listing of project 1815339 (draft, not published)
+# CurseForge listing of project 1815339 (published 2026-12-26 with 1.23.0)
 
 Read on the author pages on 2026-12-26. Change it only together with the release that carries the new names.
 
@@ -33,13 +33,15 @@ Just for fun: the currency is AzeCoin, which exists only in the addon. AzeCaught
 - Elites, rares and bosses are harder to catch. Your very first catch always succeeds.
 
 **Your companions**
-- Carry a party of up to 6. All others wait in the companion box at an innkeeper.
+- Carry a party of up to 6. The first one is your main companion and plays the minigames. All others wait in the companion box at an innkeeper.
 - They need food, water, petting and sleep, but only while you play. Good care earns hearts; neglect costs them.
 - A companion left two hours without food or water dies.
 - Train them, give them a nickname and teach them new abilities from spellbooks.
 
 **Duels and arena**
-- Companion duels: turn-based fights against guildmates and NPCs, with four moves for each companion.
+- Companion duels: turn-based fights against guildmates, NPCs and dungeon bosses, with four moves for each companion.
+  Both sides choose in secret, then the faster companion acts first.
+- Duels with players of other guilds, if you turn them on.
 - Arena: 3 against 3 with an AzeCoin wager. The rest of the guild can bet, and every fight has a replay.
 
 **Minigames**
@@ -53,5 +55,5 @@ Just for fun: the currency is AzeCoin, which exists only in the addon. AzeCaught
 - Weekly challenges.
 
 **Getting started**
-- Install AzeCaught and type /gg.
+- Install AzeCaught and type /gg. A short tour shows you around; /gg tour starts it again.
 - Fight something, wait for the rope icon and catch your first companion.
