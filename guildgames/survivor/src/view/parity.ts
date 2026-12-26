@@ -2,6 +2,7 @@
 // give the same text. It never advances the clock (the two hosts round sin/cos differently, so a played run drifts);
 // it only picks cards, forces element and path menus every few picks and steps Back, which uses nothing but the seeded
 // draws. tests/fixtures/survivor_menus.lua holds the FNV-1a of each walk (recorded by tools/survivor_menus.lua).
+import { Hud } from "./hud";
 import { Survivor } from "../rules/rules";
 import type { Run } from "../rules/types";
 import { mod } from "../rules/mathx";
@@ -86,7 +87,7 @@ export function ParityLines(pick: (this: void, run: Run) => number, seed: number
         }
         const view = BuildMenu(run)!;
         lines[lines.length] = step + " " + Canonical(view) + " " + Canonical(MenuLayout(view, 290, 200, 141)) + " "
-            + Canonical(LiveState(graph, run.items, run.paths, run.elements));
+            + Canonical(LiveState(graph, run.items, run.paths, run.elements)) + " " + Canonical(Hud(run));
         if (view.kind === "target" && step % 4 === 0) {
             Survivor.ElementBack(run);
         } else if (view.kind === "path" && step % 4 === 1) {

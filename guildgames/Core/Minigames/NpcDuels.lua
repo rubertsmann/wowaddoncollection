@@ -145,7 +145,7 @@ end
 -- The NPC's team: fighter snapshots in fighting order, each a library creature at about the NPC's fight level with 4
 -- abilities its type may learn, boosted by its tier (BOOST). An elite NPC fields at least half elite-or-better
 -- creatures, a rare one and a boss only those (any level: they are rebuilt at the NPC's); a boss always fields
--- TEAM_LIMIT and fights last itself (its look, type and abilities of its class's elements, the same every time). With too
+-- TEAM_LIMIT and fights last itself (its look, type and moves: DuelAbilities.BossLoadout, the same every time). With too
 -- few elites the rest is filled as for a normal NPC. Same NPC, same library -> the same team. Empty without a library.
 ---@param npc DialogNpc
 ---@param locale? string the creature names' language
@@ -163,8 +163,7 @@ function NpcDuels.Team(npc, locale)
     local lead = tier == "boss" and leadEntry(npc, level, locale) or nil
     if lead then
         boss = Library.Fighter(lead, level, Duel.Random(seed, 0), { arenaLevel = arenaLevel, locale = locale })
-        boss.mv = addon.DuelAbilities.ThemedLoadout(lead.ty, NpcDuels.CLASS_ELEMENTS[lead.cb or ""],
-            Duel.Random(Duel.Seed("boss:" .. npc.npc), 0))
+        boss.mv = addon.DuelAbilities.BossLoadout(npc.npc, lead.ty, NpcDuels.CLASS_ELEMENTS[lead.cb or ""])
     end
     local taken = { [npc.npc] = lead and true or nil }
     local function untaken(pool)

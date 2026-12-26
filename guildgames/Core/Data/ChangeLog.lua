@@ -15,6 +15,13 @@ addon.ChangeLog = ChangeLog
 
 ---@type ChangeLogEntry[]
 ChangeLog.ENTRIES = {
+    { version = "1.23.0", date = "2026-12-26", lines = {
+        "New name: AzeCaught. Your companions and AzeCoin stay. Restart the game to update.",
+        "Duels: both sides choose in secret, and the faster companion acts first.",
+        "Duels with players of other guilds (optional), and new legendary boss moves.",
+        "The first companion of your party is your main one: every game plays with it.",
+        "The shop is at the innkeeper now, and a tour shows new players around: /gg tour.",
+    } },
     { version = "1.22.0", date = "2026-12-24", lines = {
         "Survivor: every attack now has two split paths, and so does Revenge.",
         "Survivor: every path that deals damage deals 10% more.",

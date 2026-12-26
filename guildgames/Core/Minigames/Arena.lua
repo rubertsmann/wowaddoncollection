@@ -276,9 +276,10 @@ function Arena.Fighter(companion)
     return fighter
 end
 
--- The duel level of a fighter snapshot: the level of an untrained normal creature with the same attack and defense
--- (the inverse of the base 10 + 2 x level). Rarity, type, training, arena level, morale and buffs are all in atk/def.
--- Missing or bad stats count as 1.
+-- The duel level of a fighter snapshot: the level of an untrained normal creature that is as strong (the inverse of the
+-- base 10 + 2 x level). Attack and defense count twice, speed once: a lead in speed only decides who acts first. Rarity,
+-- type, training, arena level, morale and buffs are all in the stats. Missing or bad stats count as 1; a fighter without
+-- a speed gets the level of its attack and defense alone.
 ---@param fighter any
 ---@return integer
 function Arena.DuelLevel(fighter)
@@ -289,6 +290,7 @@ function Arena.DuelLevel(fighter)
         return math.max(1, math.min(Arena.MAXIMUM_STAT, value))
     end
     local average = (stat(fighter.atk) + stat(fighter.def)) / 2
+    if tonumber(fighter.spd) then average = (4 * average + stat(fighter.spd)) / 5 end
     return math.max(1, math.floor((average - 10) / 2 + 0.5))
 end
 

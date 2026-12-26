@@ -120,7 +120,7 @@ end
 ---@param done fun()
 local function testOutside(done)
     if not OutsideDuels.IsOn() then
-        report("SKIP", "duels with other guilds are off: answer the question with Yes or switch them on in the AZEcaught options")
+        report("SKIP", "duels with other guilds are off: answer the question with Yes or switch them on in the AzeCaught options")
         return done()
     end
     check(OutsideChannel.channel.active, "channel: started")
@@ -403,7 +403,7 @@ command("testinvite", function()
     if OutsideDuels.IsBlocked(SelfTest.RIVAL) then
         inviteMe()
         report(isAsking() and "FAIL" or "PASS", "the invented player is blocked, its invite " .. (isAsking() and "opened anyway" or "was not shown"))
-        report("INFO", "unblock it in the AZEcaught options, or /ggd testclean")
+        report("INFO", "unblock it in the AzeCaught options, or /ggd testclean")
         return
     end
     forgetWaits()

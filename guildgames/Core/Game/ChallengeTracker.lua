@@ -1,7 +1,7 @@
 local addonName, addon = ...
 
 -- The client side of Challenges (Core/Data/Challenges.lua): reads what happens in the world and forwards it. Kills come
--- from Catcher.CheckKill (ENEMY_KILLED, the kills AZEcaught counts), NPC dialogs from their open events, kisses and
+-- from Catcher.CheckKill (ENEMY_KILLED, the kills AzeCaught counts), NPC dialogs from their open events, kisses and
 -- dances from a hook on DoEmote and C_ChatInfo.PerformEmote, won NPC duels from DUEL_CHANGED, fishing catches from LOOT_OPENED, jumps from a hook on JumpOrAscendStart, the end of a kill streak from PLAYER_DEAD, the distance on foot (in total and per map)
 -- and swimming from a position sample every 0.5 s, a circle attempt from its own sample every 0.1 s while it runs. Also the active run's countdown, the run end on a group join, the record
 -- writes, the weekly payout and my guild chat line. WoW reads go through Core/Game/Api.lua; the counting rules stay pure.
@@ -42,9 +42,9 @@ local function chatLine(event)
     if not entry then return nil end
     local name = (me() or "?"):match("^([^%-]+)") or "?"
     if event.kind == "runEnded" then
-        return Format(Text["[GuildGames] {name} finished {task}: {score}!"], { name = name, task = entry.name, score = event.value })
+        return Format(Text["[AzeCaught] {name} finished {task}: {score}!"], { name = name, task = entry.name, score = event.value })
     end
-    return Format(Text["[GuildGames] {name} completed {task}!"], { name = name, task = entry.name })
+    return Format(Text["[AzeCaught] {name} completed {task}!"], { name = name, task = entry.name })
 end
 
 -- Sends the oldest held chat line when out of combat and CHAT_GAP after the last one.
@@ -67,7 +67,7 @@ local function announce(event)
         { id = event.id, week = event.week, kind = event.kind, value = event.value })
     local book = event.kind == "completed" and Challenges.BookFor(event.week, event.id)
     if book then
-        addon.Print(Format(Text["You got {book}. Teach it in AZEcaught > Abilities."],
+        addon.Print(Format(Text["You got {book}. Teach it in AzeCaught > Abilities."],
             { book = addon.Items.Get(addon.Items.BookID(book.id)).name }))
         addon.Events.Fire("ITEMS_CHANGED")
     end
@@ -109,7 +109,7 @@ end
 
 ------------------------------------------------------------------ what happens in the world
 
--- A kill AZEcaught counted: the NPC's type, family and classification come from its collection entry, its level as it
+-- A kill AzeCaught counted: the NPC's type, family and classification come from its collection entry, its level as it
 -- showed while it fought me (`hidden` for "??"), my level is read now.
 ---@param npcID integer
 ---@param clock number

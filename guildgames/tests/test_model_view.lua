@@ -464,6 +464,8 @@ return {
             harness.truthy(PRESET.portrait.turn and PRESET.portrait.zoom and PRESET.portrait.frameType == "DressUpModel")
             harness.equal(PRESET.actor.pad, 1.8); harness.equal(PRESET.actor.quietPoses, true)
             harness.truthy(not PRESET.actor.turn and not PRESET.actor.zoom, "a scene creature does not turn or zoom")
+            local survivorPad = tonumber(slurp("UI/SurvivorArena.lua"):match("local PET_PAD = ([%d%.]+)"))
+            harness.truthy(survivorPad and survivorPad >= PRESET.actor.pad, "the Survivor companion has at least as much room")
             local view = addon.ModelView.New({}, { preset = "actor", width = 10, height = 20, area = "x" })
             harness.equal(view.frame.height, 36, "the actor frame is padded")
             harness.equal(view.frame.mouse, nil, "no mouse on an actor")

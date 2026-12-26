@@ -7,10 +7,14 @@ local addonName, addon = ...
 -- Every action, from any controller, goes through session:Submit(side, action, controller):
 --   invite   { k = "accept" }  { k = "decline", why = "declined"|"busy"|"version" }   (side b only)
 --   picking  { k = "count", c = 0..6 }  { k = "team", f = { fighter, ... } }          (once per side)
---   fighting the engine's actions (move, switch, item, replace, forfeit), checked by Duel.Apply
---   any      { k = "end", why = "timeout"|"left"|"desync"|"abort"|"combat" }
--- The session asks a seat for input with controller:Prompt(session, side, need) (need: "accept", "pick", "turn",
--- "replace") and tells every seat what happened with controller:Observe(session, side, action, events).
+--   fighting move, switch, item: the side's choice for the round; once every side that must choose has chosen, the
+--            engine plays the round (Duel.ResolveRound). replace, forfeit: at once (Duel.Apply).
+--            { k = "commit" }: a remote seat has chosen, its choice itself comes later (it is shown after mine is in)
+--   any      { k = "end", why = "timeout"|"idle"|"left"|"desync"|"abort"|"combat" }
+-- The session asks a seat for input with controller:Prompt(session, side, need) (need: "accept", "pick", "choose",
+-- "replace"; "open" of a remote seat: show what you chose) and tells every seat what happened with
+-- controller:Observe(session, side, action, events). A choice is private: all seats hear is { k = "chosen" }, then
+-- { k = "round", a = action|nil, b = action|nil } with the events of the round.
 -- Each need has a timer (TIMERS); a remote seat gets GRACE more, and running out on a remote seat voids the duel
 -- ("left"), because the peer's own client is the one that enforces its timer and would have said so.
 -- A duel whose rule says so (session.pause) pauses while a side's player is in combat (Pause / Resume): every timer
@@ -19,11 +23,12 @@ local addonName, addon = ...
 local DuelSession = {}
 addon.DuelSession = DuelSession
 
-DuelSession.TIMERS = { accept = 30, pick = 90, turn = 60, replace = 30 }
+DuelSession.TIMERS = { accept = 30, pick = 90, choose = 60, open = 15, replace = 30 }
 DuelSession.GRACE = 15
 DuelSession.PAUSE_LIMIT = 300   -- seconds a duel may stay paused in total before it ends without a winner
 -- the ends a seat may submit; "timeout" in the fight loses it for the submitting side, every other one has no winner
-DuelSession.ENDS = { timeout = true, left = true, desync = true, abort = true, combat = true }
+-- ("idle": both sides let the time run out)
+DuelSession.ENDS = { timeout = true, idle = true, left = true, desync = true, abort = true, combat = true }
 DuelSession.DECLINES = { declined = true, busy = true, version = true }
 
 local SIDES = { "a", "b" }
@@ -57,8 +62,12 @@ end
 ---@field teams { a: table[]|nil, b: table[]|nil }
 ---@field counts { a: integer, b: integer }
 ---@field state DuelState|nil the engine state while fighting (and at the end, if the fight started)
----@field previous DuelState|nil the engine state before the last engine action (its turn and checksum go on the wire)
+---@field previous DuelState|nil the engine state before the last engine action
+---@field settled DuelState|nil the engine state right after the last round: two replacements at once both refer to it
+---@field choices table<string, table> per side: its choice for this round (private: read it with Choice)
+---@field committed table<string, boolean> the remote sides that have chosen without showing it yet
 ---@field events table[] the events of the last action
+---@field parts { last: integer, state: DuelState }[]|nil the state after each part of these events, for whoever plays them
 ---@field winner "a"|"b"|"draw"|nil
 ---@field why string|nil how it ended
 ---@field deadlines table<string, number> per side: when its current need runs out
@@ -81,7 +90,7 @@ function DuelSession.New(options)
     local session = setmetatable({
         id = options.id, phase = options.phase == "picking" and "picking" or "invite", seats = options.seats,
         environment = options.environment, teams = {}, counts = { a = 0, b = 0 }, events = {},
-        deadlines = {}, promptKeys = {}, startedAt = options.environment.now(),
+        choices = {}, committed = {}, deadlines = {}, promptKeys = {}, startedAt = options.environment.now(),
         pause = options.pause and true or nil, paused = {}, frozen = {}, pausedTotal = 0, resumedAt = {},
     }, Session)
     return session
@@ -97,14 +106,32 @@ function Session:Needs()
         for _, side in ipairs(SIDES) do if not self.teams[side] then needs[side] = "pick" end end
     elseif self.phase == "fighting" then
         local state = self.state
-        if state.phase == "turn" then
-            needs[state.side] = "turn"
+        if state.phase == "choose" then
+            for _, side in ipairs(SIDES) do
+                if addon.Duel.MustChoose(state, side) and not self.choices[side] then
+                    if not self.committed[side] then
+                        needs[side] = "choose"
+                    elseif self.choices[other(side)] or not addon.Duel.MustChoose(state, other(side)) then
+                        needs[side] = "open"
+                    end
+                end
+            end
         elseif state.phase == "replace" then
             for _, side in ipairs(SIDES) do if state.replace[side] then needs[side] = "replace" end end
         end
     end
     return needs
 end
+
+-- Whether `side` has chosen for this round (what it chose stays private).
+---@param side "a"|"b"
+---@return boolean
+function Session:HasChosen(side) return self.choices[side] ~= nil or self.committed[side] == true end
+
+-- What `side` chose for this round. Only for the seat of that side and the network door that carries it.
+---@param side "a"|"b"
+---@return table|nil
+function Session:Choice(side) return self.choices[side] end
 
 ---@param side "a"|"b"
 ---@param action table
@@ -137,7 +164,7 @@ function Session:Refresh()
     repeat
         self.refreshAgain = false
         local needs, prompts = self:Needs(), {}
-        local turn = self.state and (self.state.phase .. self.state.turn) or ""
+        local turn = self.state and (self.state.phase .. self.state.round) or ""
         for _, side in ipairs(SIDES) do
             local need = needs[side]
             local key = need and (self.phase .. ":" .. need .. ":" .. turn) or nil
@@ -198,9 +225,60 @@ function Session:_picking(side, action)
     if self.teams.a and self.teams.b then
         local state = addon.Duel.New(self.teams.a, self.teams.b, self.id, self.startHealth)
         if not state then self:_finish(nil, "desync") return true end
-        self.state, self.phase = state, "fighting"
+        self.state, self.settled, self.phase = state, state, "fighting"
     end
     return true
+end
+
+-- Takes `side`'s choice for this round (or the news that a remote side has chosen).
+---@param side "a"|"b"
+---@param action table
+---@return boolean|nil ok
+---@return string|nil reason
+function Session:_choose(side, action)
+    if self.choices[side] then return nil, "chosen" end
+    if action.k == "commit" then
+        if not self.seats[side].remote then return nil, "seat" end
+        if self.committed[side] then return nil, "chosen" end
+        if not addon.Duel.MustChoose(self.state, side) then return nil, "turn" end
+        self.committed[side] = true
+        return true
+    end
+    local refused = addon.Duel.Refusal(self.state, side, action)
+    if refused then return nil, refused end
+    self.choices[side] = copy(action)
+    return true
+end
+
+-- True when every side that must choose has.
+---@return boolean
+function Session:_allChosen()
+    for _, side in ipairs(SIDES) do
+        if addon.Duel.MustChoose(self.state, side) and not self.choices[side] then return false end
+    end
+    return true
+end
+
+---@param state DuelState
+---@param events table[]
+function Session:_advance(state, events)
+    self.previous, self.state, self.events = self.state, state, events
+    self.choices, self.committed = {}, {}
+    if state.phase == "ended" then self:_finish(state.winner, state.why) end
+end
+
+-- Plays the round both sides have chosen for and tells everybody.
+---@return table[] events
+function Session:_playRound()
+    local choices = self.choices
+    local parts = {}
+    local state, events = addon.Duel.ResolveRound(self.state, choices, parts)
+    assert(state, events)
+    self.parts = parts
+    self:_advance(state, events)
+    self.settled = state
+    self:_notify("a", { k = "round", a = choices.a, b = choices.b }, events)
+    return events
 end
 
 -- Submits one action of `side`. `controller`, when given, must be that side's seat. Returns true and the engine
@@ -218,6 +296,7 @@ function Session:Submit(side, action, controller)
     -- a remote seat's action is kept: its client took it before it heard of the pause; giving up never waits
     if action.k ~= "end" and action.k ~= "forfeit" and self:IsPaused() and not self.seats[side].remote then return nil, "paused" end
     local events = {}
+    self.parts = nil
     if action.k == "end" then
         if not DuelSession.ENDS[action.why] then return nil, "why" end
         local winner = (action.why == "timeout" and self.phase == "fighting") and other(side) or nil
@@ -234,11 +313,20 @@ function Session:Submit(side, action, controller)
     elseif self.phase == "picking" then
         local ok, reason = self:_picking(side, action)
         if not ok then return nil, reason end
+    elseif self.state.phase == "choose" and action.k ~= "forfeit" then
+        local ok, reason = self:_choose(side, action)
+        if not ok then return nil, reason end
+        self:_notify(side, { k = "chosen" }, nil)
+        if self.phase == "fighting" and self:_allChosen() then events = self:_playRound() end
+        self:Refresh()
+        return true, events
     else
-        local state, result = addon.Duel.Apply(self.state, side, action)
+        local parts = {}
+        local state, result = addon.Duel.Apply(self.state, side, action, parts)
         if not state then return nil, result end
-        self.previous, self.state, events = self.state, state, result
-        if state.phase == "ended" then self:_finish(state.winner, state.why) end
+        self.parts = parts
+        events = result
+        self:_advance(state, events)
     end
     self.events = events
     self:_notify(side, action, events)
@@ -247,7 +335,8 @@ function Session:Submit(side, action, controller)
 end
 
 -- Runs the timers: a need that ran out ends the duel. Accept: "expired" (no winner, nothing sent). A remote seat: "left"
--- (void). Pick: "timeout" without a winner. Turn or replacement: "timeout", that side loses.
+-- (void). Pick: "timeout" without a winner. Choice or replacement: "timeout", that side loses; "idle" without a winner
+-- when the other side owes one too.
 ---@param now number
 function Session:Tick(now)
     if self.phase == "ended" then return end
@@ -263,8 +352,10 @@ function Session:Tick(now)
     for _, side in ipairs(SIDES) do
         local deadline = self.deadlines[side]
         if deadline and now >= deadline then
-            local need = self:Needs()[side]
-            local why = need == "accept" and "expired" or self.seats[side].remote and "left" or "timeout"
+            local needs = self:Needs()
+            local owed = self.phase == "fighting" and needs[other(side)] or nil
+            local why = needs[side] == "accept" and "expired" or self.seats[side].remote and "left"
+                or (owed == "choose" or owed == "replace") and "idle" or "timeout"
             local winner = why == "timeout" and self.phase == "fighting" and other(side) or nil
             self:_finish(winner, why)
             self.events = {}

@@ -1,6 +1,6 @@
 local addonName, addon = ...
 
--- AZEcaught items: the catalog of things the shop sells, the inventory (db.caught.items: id -> count) and the running
+-- AzeCaught items: the catalog of things the shop sells, the inventory (db.caught.items: id -> count) and the running
 -- boosts (db.caught.boosts: id -> server time the boost ends). Pure Lua: buying spends from the wallet, using an item
 -- runs the effect of its kind. Items are local only, nothing about them is sent to the guild.
 --
@@ -142,31 +142,31 @@ Items.CATALOG = {
       effect = Text["Rests your party anywhere like at an inn: heals, revives and fills all needs."] },
     { id = "healingDraught", group = "duel", kind = "battle", wound = "heal", price = 20 * COIN,
       icon = "Interface\\Icons\\INV_Potion_54", name = Text["Healing Draught"],
-      effect = Text["In a companion duel: heals your active companion by 35% of its health. Uses your turn. Outside a duel: heals the companion shown in the Abilities view by 35%."] },
+      effect = Text["In a companion duel: heals your active companion by 35% of its health. Uses your turn, but comes before moves. Outside a duel: heals the companion shown in the Abilities view by 35%."] },
     { id = "greaterDraught", group = "duel", kind = "battle", wound = "heal", price = 50 * COIN,
       icon = "Interface\\Icons\\INV_Potion_53", name = Text["Greater Healing Draught"],
-      effect = Text["In a companion duel: heals your active companion by 65% of its health. Uses your turn. Outside a duel: heals the companion shown in the Abilities view by 65%."] },
+      effect = Text["In a companion duel: heals your active companion by 65% of its health. Uses your turn, but comes before moves. Outside a duel: heals the companion shown in the Abilities view by 65%."] },
     { id = "smellingSalts", group = "duel", kind = "battle", wound = "revive", price = 40 * COIN,
       icon = "Interface\\Icons\\INV_Misc_Dust_02", name = Text["Smelling Salts"],
-      effect = Text["In a companion duel: a fainted companion of your team gets up with 25% of its health and waits on the bench. Uses your turn. Outside a duel: a fainted companion shown in the Abilities view gets up with 25%."] },
+      effect = Text["In a companion duel: a fainted companion of your team gets up with 25% of its health and waits on the bench. Uses your turn, but comes before moves. Outside a duel: a fainted companion shown in the Abilities view gets up with 25%."] },
     { id = "phoenixFeather", group = "duel", kind = "battle", wound = "revive", price = 90 * COIN,
       icon = "Interface\\Icons\\Spell_Holy_Resurrection", name = Text["Phoenix Feather"],
-      effect = Text["In a companion duel: a fainted companion of your team gets up with 60% of its health and waits on the bench. Uses your turn. Outside a duel: a fainted companion shown in the Abilities view gets up with 60%."] },
+      effect = Text["In a companion duel: a fainted companion of your team gets up with 60% of its health and waits on the bench. Uses your turn, but comes before moves. Outside a duel: a fainted companion shown in the Abilities view gets up with 60%."] },
     { id = "rallyingHorn", group = "duel", kind = "battle", price = 30 * COIN,
       icon = "Interface\\Icons\\INV_Misc_Horn_01", name = Text["Rallying Horn"],
-      effect = Text["In a companion duel: your active companion's attack rises by 2 stages. Uses your turn."] },
+      effect = Text["In a companion duel: your active companion's attack rises by 2 stages. Uses your turn, but comes before moves."] },
     { id = "stoneskinFlask", group = "duel", kind = "battle", price = 30 * COIN,
       icon = "Interface\\Icons\\INV_Potion_67", name = Text["Stoneskin Flask"],
-      effect = Text["In a companion duel: your active companion's defense rises by 2 stages. Uses your turn."] },
+      effect = Text["In a companion duel: your active companion's defense rises by 2 stages. Uses your turn, but comes before moves."] },
     { id = "caltrops", group = "duel", kind = "battle", price = 25 * COIN,
       icon = "Interface\\Icons\\INV_Misc_Ammo_Bullet_01", name = Text["Throwing Caltrops"],
-      effect = Text["In a companion duel: hits the opponent for physical damage (power 40) with your companion's attack. Never misses. Uses your turn."] },
+      effect = Text["In a companion duel: hits the opponent for physical damage (power 40) with your companion's attack. Never misses. Uses your turn, but comes before moves."] },
     { id = "purifyingSalts", group = "duel", kind = "battle", price = 25 * COIN,
       icon = "Interface\\Icons\\Spell_Holy_DispelMagic", name = Text["Purifying Salts"],
-      effect = Text["In a companion duel: removes burn, poison, bleed, decay, silence and taunt from your active companion and undoes its lowered stats. Uses your turn."] },
+      effect = Text["In a companion duel: removes burn, poison, bleed, decay, silence and taunt from your active companion and undoes its lowered stats. Uses your turn, but comes before moves."] },
     { id = "mirrorShard", group = "duel", kind = "battle", price = 80 * COIN,
       icon = "Interface\\Icons\\INV_Misc_Gem_Crystal_01", name = Text["Mirror Shard"],
-      effect = Text["In a companion duel: your active companion uses the opponent's last move, with its own strength. Not a move that charges first, not twice in a row. Uses your turn."] },
+      effect = Text["In a companion duel: your active companion uses the opponent's last move, with its own strength. Not a move that charges first, not twice in a row. Uses your turn, but comes before moves."] },
     { id = "mysteryTome", group = "spellbooks", kind = "bookBox", price = 200 * COIN,
       icon = "Interface\\Icons\\INV_Misc_Book_09", name = Text["Mystery Tome"],
       effect = Text["Use: becomes a random spellbook (75% common, 20% rare, 5% epic)."] },
@@ -178,7 +178,7 @@ Items.CATALOG = {
       effect = Text["Your next Companion Dash run starts at 200 m (those 200 m do not count on the guild board)."] },
     { id = "bomb", group = "games", kind = "survivor", price = 25 * COIN,
       icon = "Interface\\Icons\\INV_Misc_Bomb_05", name = Text["Survivor Bomb"],
-      effect = Text["Once per Survivor run with a stake of at most 250 AzeCoin: clears every monster on the screen."] },
+      effect = Text["Once per Companion Survivor run with a stake of at most 250 AzeCoin: clears every monster on the screen."] },
 }
 
 -- the highest stake a Survivor Bomb works in: its gain grows with the stake, its price does not

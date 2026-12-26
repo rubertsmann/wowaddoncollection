@@ -1,12 +1,14 @@
 local addonName, addon = ...
 
 -- The companion box: the party (up to MAXIMUM_ACTIVE sockets on a belt at the top) and every other companion on a
--- ring of round portraits below it, a page at a time. It opens only from the innkeeper's box tab (UI/InnkeeperTab.lua).
--- Drag a box portrait onto a socket to swap (or fill a free one), a party portrait onto another socket to reorder or
--- onto the ring to store it; the ring's centre turns into the release gate while dragging. A right click opens the
--- menu (to the party or the box, rename, details, release). Every release asks first. Combat, a duel, the innkeeper's
--- dialog closing and Escape close it. The layout comes from Model.CompanionBoxLayout, the drop targets from
--- Model.CompanionBoxDrop.
+-- ring of round portraits below it, a page at a time. The innkeeper's box tab (UI/InnkeeperTab.lua) opens all of it
+-- (mode "box"): drag a box portrait onto a socket to swap (or fill a free one), a party portrait onto another socket to
+-- swap their places or onto the ring to store it; the ring's centre turns into the release gate while dragging. A right
+-- click opens the menu (to the party or the box, rename, details, release). Every release asks first.
+-- The library's box button opens it anywhere, folded to the belt (mode "party"); the fold button shows the box below it
+-- to look at (mode "look"). In both the party's order is all that can change: nothing enters or leaves the box.
+-- Combat, a duel and Escape close it, mode "box" also the innkeeper's dialog closing. The layout comes from
+-- Model.CompanionBoxLayout, the drop targets from Model.CompanionBoxDrop.
 ---@class CompanionBoxModule
 local CompanionBox = {}
 addon.CompanionBox = CompanionBox
@@ -17,12 +19,14 @@ local GOLD = { 1, 0.82, 0.2 }
 local RELEASE_COLOR = { 1, 0.54, 0.36 }
 local BOX_ICON = "Interface\\Icons\\INV_Box_01"
 local RELEASE_ICON = "Interface\\Icons\\Ability_Rogue_Sprint"
+local LOOK_ICON = "Interface\\Icons\\INV_Misc_Spyglass_03"
 CompanionBox.SORT_ICONS = { new = "Interface\\Icons\\INV_Misc_PocketWatch_01", level = "Interface\\Icons\\Spell_Nature_Strength",
     rarity = "Interface\\Icons\\INV_Misc_Rune_01", type = "Interface\\Icons\\Ability_Hunter_BeastTaming" }
 local RARITY_RGB = { normal = { 0.75, 0.75, 0.75 }, elite = GOLD, rare = { 0.35, 0.65, 1 }, rareelite = { 0.7, 0.45, 1 }, worldboss = { 1, 0.55, 0.25 } }
 
----@type { page: integer, drag?: table, menuUid?: string, confirmUid?: string }
-CompanionBox.state = { page = 1 }
+---@alias CompanionBoxMode "box"|"look"|"party"
+---@type { mode: CompanionBoxMode, page: integer, drag?: table, menuUid?: string, confirmUid?: string }
+CompanionBox.state = { mode = "box", page = 1 }
 local state = CompanionBox.state
 local widgets = {}
 CompanionBox.widgets = widgets
@@ -59,22 +63,12 @@ function CompanionBox.NextSort()
     CompanionBox.Refresh()
 end
 
--- Why the box cannot be used now: "duel" (a duel runs), "combat", or nil.
----@return "duel"|"combat"|nil
-function CompanionBox.Refusal()
-    if addon.Duels.Busy() then return "duel" end
-    if addon.Api.InCombat() then return "combat" end
-    return nil
-end
+-- Whether companions can move between party and box and be released: only in the innkeeper's box.
+---@return boolean
+function CompanionBox.CanExchange() return state.mode == "box" end
 
----@param refusal string
----@return string
-function CompanionBox.RefusalText(refusal)
-    if refusal == "duel" then return Text["Finish the duel first."] end
-    if refusal == "combat" then return Text["Not in combat."] end
-    if refusal == "readonly" then return Text["Saved data is read-only in this session."] end
-    return Text["That did not work: try again."]
-end
+-- Why the box cannot be used now, and its text
+CompanionBox.Refusal, CompanionBox.RefusalText = addon.UIHelpers.WindowRefusal, addon.UIHelpers.WindowRefusalText
 
 ------------------------------------------------------------------ actions
 
@@ -94,7 +88,7 @@ function CompanionBox.Drop(uid, from, drop)
     local AzeCaught, now = addon.AzeCaught, addon.Utility.Now()
     local fromSlot
     for index, companion in ipairs(AzeCaught.Party()) do if companion.uid == uid then fromSlot = index end end
-    local action = Model.CompanionBoxAction(from, drop, #AzeCaught.Party(), fromSlot)
+    local action = Model.CompanionBoxAction(from, drop, #AzeCaught.Party(), fromSlot, not CompanionBox.CanExchange())
     if not action then return nil end
     local refusal = CompanionBox.Refusal()
     if refusal then addon.Print(CompanionBox.RefusalText(refusal)) return nil end
@@ -133,7 +127,7 @@ end
 ---@param uid string
 function CompanionBox.AskRelease(uid)
     local companion = addon.AzeCaught.Companion(uid)
-    if not (companion and widgets.confirm) then return end
+    if not (companion and widgets.confirm and CompanionBox.CanExchange()) then return end
     CompanionBox.CloseMenu()
     state.confirmUid = uid
     local confirm = widgets.confirm
@@ -191,6 +185,7 @@ function CompanionBox.OpenMenu(uid, anchor)
     menu.move:SetLabel(boxed and Text["To the party"] or Text["Into the box"])
     menu.move:SetEnabled(not boxed or #AzeCaught.Party() < AzeCaught.MAXIMUM_ACTIVE)
     menu.rename:SetEnabled(AzeCaught.CanRename(companion))
+    menu.arrange(CompanionBox.CanExchange())
     menu.edit:Hide(); menu.edit:SetText("")
     menu:ClearAllPoints()
     menu:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 4, 0)
@@ -231,6 +226,7 @@ end
 local function showGate(active)
     local centre = widgets.centre
     if not centre then return end
+    active = active and CompanionBox.CanExchange()
     addon.UIHelpers.SetTextureOr(centre.icon, active and RELEASE_ICON or BOX_ICON, active and RELEASE_COLOR or GOLD)
     centre.ring:SetVertexColor(active and RELEASE_COLOR[1] or GOLD[1], active and RELEASE_COLOR[2] or GOLD[2], active and RELEASE_COLOR[3] or GOLD[3], active and 1 or 0.6)
     centre.count:SetShown(not active)
@@ -243,6 +239,10 @@ end
 function CompanionBox.StartDrag(uid, from)
     local companion = addon.AzeCaught.Companion(uid)
     if not (companion and widgets.ghost) then return end
+    if from == "box" and not CompanionBox.CanExchange() then
+        addon.Print(Text["Go to an innkeeper to put it into your party."])
+        return
+    end
     CompanionBox.CloseMenu(); hideTooltip()
     state.drag = { uid = uid, from = from }
     widgets.ghost.view.Show({ npc = companion.npc, disp = companion.disp })
@@ -264,7 +264,7 @@ function CompanionBox.EndDrag()
     local action = CompanionBox.Drop(drag.uid, drag.from, drop)
     if not action and widgets.frame then addon.Animate.Shake(widgets.frame, 4, 3) end
     if action and action ~= "release" and widgets.frame then
-        addon.Animate.Burst("box.drop", widgets.frame, widgets.frame, (x or 0) - Model.BOX_WIDTH / 2, -(y or 0) + Model.BOX_HEIGHT / 2,
+        addon.Animate.Burst("box.drop", widgets.frame, widgets.frame, (x or 0) - CompanionBox.layout.width / 2, -(y or 0) + CompanionBox.layout.height / 2,
             { count = 14, color = GOLD, speed = 90, duration = 0.6 })
     end
     CompanionBox.Refresh()
@@ -283,7 +283,7 @@ function CompanionBox.UpdateDrag()
     for slot, socket in ipairs(widgets.sockets) do
         socket.glow:SetAlpha(drop and drop.kind == "party" and drop.slot == slot and 0.9 or 0)
     end
-    widgets.centre.glow:SetAlpha(drop and drop.kind == "release" and 0.9 or 0.25)
+    if CompanionBox.CanExchange() then widgets.centre.glow:SetAlpha(drop and drop.kind == "release" and 0.9 or 0.25) end
 end
 
 ------------------------------------------------------------------ building
@@ -300,10 +300,19 @@ end
 
 local function showCompanionTooltip(owner, companion, boxed)
     if not (GameTooltip and companion) then return end
-    local training = not boxed and addon.Arena.TrainingOf(companion.uid) ~= nil
+    local hint
+    if CompanionBox.CanExchange() then
+        local training = not boxed and addon.Arena.TrainingOf(companion.uid) ~= nil
+        hint = training and Text["Its training stops when it goes into the box (no refund)."] or nil
+    elseif boxed then
+        hint = Text["Go to an innkeeper to put it into your party."]
+    end
+    if addon.AzeCaught.Main() == companion then
+        local main = Text["Main companion: it plays the games and is shown first."]
+        hint = hint and main .. "\n" .. hint or main
+    end
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-    addon.AzeCaughtPanel.ShowCompanionTooltip(GameTooltip, companion,
-        training and Text["Its training stops when it goes into the box (no refund)."] or nil)
+    addon.AzeCaughtPanel.ShowCompanionTooltip(GameTooltip, companion, hint)
 end
 
 local LEVEL_DISC = 20   -- the black disc under the duel level number
@@ -377,7 +386,7 @@ local function dress(item, companion)
     item.levelBack:Show()
     item.plus:Hide()
     item.hourglass:SetShown(item.from == "party" and addon.Arena.TrainingOf(companion.uid) ~= nil)
-    item.dot:SetShown(item.from == "party" and addon.AzeCaught.Shown() == companion)
+    item.dot:SetShown(item.from == "party" and addon.AzeCaught.Main() == companion)
     item.button:SetAlpha(dragged and 0.35 or 1)
 end
 
@@ -407,19 +416,15 @@ end
 local function buildMenu(frame)
     local Widgets = addon.UI.Widgets
     local menu = CreateFrame("Frame", nil, frame)
-    menu:SetSize(150, 118); menu:SetFrameLevel((frame:GetFrameLevel() or 1) + 30); menu:EnableMouse(true); menu:Hide()
+    menu:SetFrameLevel((frame:GetFrameLevel() or 1) + 30); menu:EnableMouse(true); menu:Hide()
     local plate = menu:CreateTexture(nil, "BACKGROUND"); plate:SetAllPoints(); plate:SetColorTexture(0.03, 0.03, 0.06, 0.97)
     addon.UIHelpers.AddBorder(menu, { 0.4, 0.4, 0.45, 1 }, 0)
     menu.title = Widgets.CreateFontString(menu, "GameFontNormalSmall", "LEFT")
     menu.title:SetPoint("TOPLEFT", 8, -6); menu.title:SetWidth(134); menu.title:SetWordWrap(false)
-    local function row(index, label, onClick)
-        local button = Widgets.CreateButton(menu, label, 134, 20, onClick)
-        button:SetPoint("TOPLEFT", 8, -6 - index * 22)
-        return button
-    end
-    menu.move = row(1, Text["To the party"], function() local uid = state.menuUid; CompanionBox.CloseMenu(); if uid then CompanionBox.Toggle(uid) end end)
-    menu.rename = row(2, Text["Rename"], function() CompanionBox.StartRename() end)
-    menu.details = row(3, Text["Details"], function()
+    local function row(label, onClick) return Widgets.CreateButton(menu, label, 134, 20, onClick) end
+    menu.move = row(Text["To the party"], function() local uid = state.menuUid; CompanionBox.CloseMenu(); if uid then CompanionBox.Toggle(uid) end end)
+    menu.rename = row(Text["Rename"], function() CompanionBox.StartRename() end)
+    menu.details = row(Text["Details"], function()
         local uid = state.menuUid
         CompanionBox.CloseMenu()
         local companion = uid and addon.AzeCaught.Companion(uid)
@@ -428,14 +433,23 @@ local function buildMenu(frame)
             addon.AzeCaughtPanel.ShowCompanionTooltip(GameTooltip, companion)
         end
     end)
-    menu.release = row(4, "|cffff8a5c" .. Text["Release..."] .. "|r", function() if state.menuUid then CompanionBox.AskRelease(state.menuUid) end end)
+    menu.release = row("|cffff8a5c" .. Text["Release..."] .. "|r", function() if state.menuUid then CompanionBox.AskRelease(state.menuUid) end end)
     local edit = Widgets.CreateEditBox(menu, 134)
-    edit:SetPoint("TOPLEFT", 8, -6 - 2 * 22); edit:SetAutoFocus(false); edit:SetFrameLevel((menu:GetFrameLevel() or 1) + 5)
+    edit:SetPoint("TOPLEFT", menu.rename, "TOPLEFT", 0, 0); edit:SetAutoFocus(false); edit:SetFrameLevel((menu:GetFrameLevel() or 1) + 5)
     if edit.SetMaxLetters then edit:SetMaxLetters(addon.AzeCaught.MAXIMUM_NICK_CHARACTERS) end
     edit:SetScript("OnEnterPressed", function() CompanionBox.ConfirmRename() end)
     edit:SetScript("OnEscapePressed", function(self) self:ClearFocus(); self:Hide() end)
     edit:Hide()
     menu.edit = edit
+    -- the rows from the top, without gaps: moving and releasing only where companions can change places with the box
+    function menu.arrange(canExchange)
+        local rows = canExchange and { menu.move, menu.rename, menu.details, menu.release } or { menu.rename, menu.details }
+        menu.move:Hide(); menu.release:Hide()
+        for index, button in ipairs(rows) do
+            button:Show(); button:ClearAllPoints(); button:SetPoint("TOPLEFT", 8, -6 - index * 22)
+        end
+        menu:SetSize(150, 30 + #rows * 22)
+    end
     widgets.menu = menu
 end
 
@@ -471,7 +485,7 @@ local function build()
     local frame = CreateFrame("Frame", frameName, UIParent)
     widgets.frame = frame
     frame:SetSize(Model.BOX_WIDTH, Model.BOX_HEIGHT)
-    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 30)
+    frame:SetPoint("TOP", UIParent, "CENTER", 0, 30 + Model.BOX_HEIGHT / 2)   -- by its top: folding keeps the belt in place
     frame:SetFrameStrata("DIALOG"); frame:EnableMouse(true); frame:Hide()
     table.insert(UISpecialFrames, frameName)
     local plate = frame:CreateTexture(nil, "BACKGROUND", nil, -2); plate:SetAllPoints(); plate:SetColorTexture(0.04, 0.04, 0.06, 0.96)
@@ -482,10 +496,15 @@ local function build()
     if icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
     widgets.icon = icon
     widgets.title = Widgets.CreateFontString(frame, "GameFontNormal", "LEFT")
-    widgets.title:SetText(Text["Companion box"]); widgets.title:SetWordWrap(false)
+    widgets.title:SetWordWrap(false)
     widgets.close = Widgets.CreateIconButton(frame, "decline", Model.BOX_ICON, Text["Close"], function() CompanionBox.Close("button") end)
     widgets.sort = iconButton(frame, CompanionBox.SORT_ICONS.new, Model.BOX_ICON, function() CompanionBox.NextSort() end)
     tooltipOn(widgets.sort, function() return CompanionBox.SortName(CompanionBox.Sort()) end, function() return Text["Click: the next sort order."] end)
+    widgets.fold = iconButton(frame, LOOK_ICON, Model.BOX_ICON, function()
+        addon.Log.Protected("box.fold", "folding the box failed", CompanionBox.ToggleFold)
+    end)
+    tooltipOn(widgets.fold, function() return state.mode == "party" and Text["Look into the box"] or Text["Hide the box"] end,
+        function() return state.mode == "party" and Text["Only an innkeeper can swap companions in and out."] or nil end)
     -- the belt and the ring disc (built on the dungeon ring's body)
     local belt = frame:CreateTexture(nil, "BACKGROUND", nil, -1); belt:SetColorTexture(0.09, 0.09, 0.12, 1)
     widgets.belt = belt
@@ -527,11 +546,9 @@ local function build()
     buildConfirm(frame)
     frame:SetScript("OnUpdate", function() if state.drag then addon.Log.Protected("box.drag", "the box drag failed", CompanionBox.UpdateDrag) end end)
     frame:SetScript("OnHide", function() addon.Log.Protected("box.hide", "closing the box failed", CompanionBox.OnHidden) end)
-    -- the static parts: from the layout once
-    place(icon, layout.byName.icon); place(widgets.title, layout.byName.title)
-    place(widgets.close, layout.byName.close); place(widgets.sort, layout.byName.sort)
+    -- the parts every mode has: from the layout once (setMode places the rest)
+    place(icon, layout.byName.icon); place(widgets.close, layout.byName.close)
     place(belt, layout.byName.belt); place(widgets.partyCount, layout.byName.partyCount); place(countHolder, layout.byName.partyCount)
-    place(ring, layout.byName.ring); place(centre, layout.byName.centre)
     local ringRect = layout.byName.ring
     body.frame.backdrop:SetSize(ringRect.right - ringRect.left, ringRect.bottom - ringRect.top)
     body.frame.track:SetSize(2 * layout.radius + 4, 2 * layout.radius + 4)
@@ -541,13 +558,36 @@ end
 
 ------------------------------------------------------------------ refresh, open, close
 
+-- Ends what is under way: a drag (without a drop), the menu and the release question.
+local function endInteraction()
+    state.drag = nil
+    hideTooltip()
+    widgets.ghost.view.Show(nil); widgets.ghost.frame:Hide()
+    for _, socket in ipairs(widgets.sockets) do socket.glow:SetAlpha(0) end
+    widgets.centre.glow:SetAlpha(0)
+    CompanionBox.CloseMenu(); CompanionBox.CancelRelease()
+end
+
+-- Sets the window up for `mode`: its height, title and which parts show. Refresh fills them.
+---@param mode CompanionBoxMode
+local function setMode(mode)
+    endInteraction()
+    state.mode, state.page = mode, 1
+    local layout = Model.CompanionBoxLayout(0, 1, mode)
+    local byName = layout.byName
+    widgets.frame:SetSize(layout.width, layout.height)
+    widgets.title:SetText(mode == "box" and Text["Companion box"] or Text["Your party"])
+    place(widgets.title, byName.title); place(widgets.sort, byName.sort); place(widgets.fold, byName.fold)
+    place(widgets.ring, byName.ring); place(widgets.centre, byName.centre)
+end
+
 -- Redraws the party, this page of the box, the counts and the page buttons.
 function CompanionBox.Refresh()
     local frame = widgets.frame
     if not (frame and frame:IsShown()) then return end
     local AzeCaught = addon.AzeCaught
     local party, boxed = AzeCaught.Party(), AzeCaught.Boxed(CompanionBox.Sort())
-    local layout = Model.CompanionBoxLayout(#boxed, state.page)
+    local layout = Model.CompanionBoxLayout(#boxed, state.page, state.mode)
     CompanionBox.layout, state.page = layout, layout.page
     widgets.partyCount:SetText(#party .. "/" .. AzeCaught.MAXIMUM_ACTIVE)
     addon.UIHelpers.SetTextureOr(widgets.sort.icon, CompanionBox.SORT_ICONS[CompanionBox.Sort()], GOLD)
@@ -571,26 +611,42 @@ function CompanionBox.Refresh()
     end
 end
 
--- Opens the box (from the innkeeper's tab). Refused in a duel or in combat. True when it opened.
+-- Opens the window in `mode` (default "box", the innkeeper's tab); an open window changes to it. Refused in a duel or
+-- in combat. True when it opened.
+---@param mode? CompanionBoxMode
 ---@return boolean
-function CompanionBox.Open()
+function CompanionBox.Open(mode)
     local refusal = CompanionBox.Refusal()
     if refusal then addon.Print(CompanionBox.RefusalText(refusal)) return false end
+    addon.InnkeeperTab.CloseOthers("box")
     local frame = build()
-    state.page = 1
+    setMode(mode or "box")
     frame:Show()
     CompanionBox.Refresh()
-    addon.Log.Information("box.open", "the companion box opened", { party = #addon.AzeCaught.Party(), box = #addon.AzeCaught.Boxed() })
+    addon.Log.Information("box.open", "the companion box opened", { mode = state.mode, party = #addon.AzeCaught.Party(), box = #addon.AzeCaught.Boxed() })
     return true
+end
+
+-- The library's box button: opens the party view, or closes the window when it is open.
+function CompanionBox.ToggleParty()
+    if CompanionBox.IsOpen() then CompanionBox.Close("button") else CompanionBox.Open("party") end
+end
+
+-- The fold button: shows the box below the party to look at, or hides it again.
+function CompanionBox.ToggleFold()
+    if not CompanionBox.IsOpen() or CompanionBox.CanExchange() then return end
+    setMode(state.mode == "party" and "look" or "party")
+    CompanionBox.Refresh()
 end
 
 ---@return boolean
 function CompanionBox.IsOpen() return widgets.frame ~= nil and widgets.frame:IsShown() end
 
 -- Closes the box (`reason` for the journal: "button", "gossip", "combat", "duel"); a running drag ends without a drop.
+-- An NPC's dialog closing ("gossip") closes only the innkeeper's box, not the party view from the library.
 ---@param reason string
 function CompanionBox.Close(reason)
-    if not CompanionBox.IsOpen() then return end
+    if not CompanionBox.IsOpen() or (reason == "gossip" and not CompanionBox.CanExchange()) then return end
     widgets.frame:Hide()
     CompanionBox.OnHidden()
     addon.Log.Information("box.close", "the companion box closed", { reason = reason })
@@ -600,18 +656,14 @@ end
 function CompanionBox.OnHidden()
     state.drag = nil
     if not widgets.frame then return end
-    hideTooltip()
-    widgets.ghost.view.Show(nil); widgets.ghost.frame:Hide()
-    CompanionBox.CloseMenu(); CompanionBox.CancelRelease()
+    endInteraction()
     for _, item in ipairs(widgets.sockets) do item.portrait.view.Show(nil) end
     for _, item in ipairs(widgets.slots) do item.portrait.view.Show(nil) end
 end
 
 addon.Events.On("CAUGHT_CHANGED", function() addon.Log.Protected("box.refresh", "the box refresh failed", CompanionBox.Refresh) end)
 addon.Events.On("DUEL_CHANGED", function(session)
-    -- a stranger's invite does not close the box, accepting it does
-    local isStrangersInvite = session and session.outside and session.phase == "invite" and addon.Duels.mySides.b
-    if addon.Duels.Busy() and not isStrangersInvite then CompanionBox.Close("duel") end
+    if addon.UIHelpers.IsDuelStarted(session) then CompanionBox.Close("duel") end
 end)
 
 local events = CreateFrame("Frame")

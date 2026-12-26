@@ -19,12 +19,13 @@ Result after work:    `luajit tests/run.lua` -> 639 passed, 0 failed
 | RF4 | not in the shop's legendary pool | test_duel_catalog (OfRarity, LearnableBy without boss moves) | OFFLINE | 639 passed, 0 failed | pass | 2026-12-11 |
 
 ## In-game checklist (things only the user can do)
-- [ ] 1. `/ggd dungeon moves ragefire`: four lines, e.g. "Oggleflint's Onslaught (flurry, physical, power 40, ...)".
-- [ ] 2. `/ggd dungeon book ragefire 1`, then teach the book to a **humanoid** companion (Abilities): it learns
-  "Oggleflint's Onslaught"; a non-humanoid is refused.
-- [ ] 3. Use the move in a duel (`/ggd duel bot`): 2 to 4 hits, the icon and tooltip look right; German client:
-  "Ansturm von Flintauge".
-- [ ] 4. A boss duel (`/ggd dungeon talk ragefire 1`, Fight): the boss uses its own move.
+- [ ] 1. `/ggd dungeon moves ragefire`: four lines; Oggleflint "Headbutt" and Taragaman "Searing Claw" from the catalog, Jergosh
+  "Curse of Weakness" and Bazzalan "Envenomed Blade" as own moves (since 197).
+- [ ] 2. `/ggd dungeon book ragefire 3`, then teach the book to a **humanoid** companion (Abilities): it learns
+  "Curse of Weakness"; a non-humanoid is refused.
+- [ ] 3. Use the move in a duel (`/ggd duel bot`): it does what its tooltip says, the icon looks right; German client:
+  "Fluch der Schwäche".
+- [ ] 4. A boss duel (`/ggd dungeon talk ragefire 1`, Fight): Oggleflint uses Headbutt.
 
 ## Accepted gaps
 - none yet

@@ -150,20 +150,32 @@ return {
             local step = 0
             while state.phase ~= "ended" and step < 2000 do
                 step = step + 1
-                local side = state.phase == "replace" and (state.replace.a and "a" or "b") or state.side
-                local before = {}
+                local function choose(side)
+                    return DuelBot.Choose(state, side, Duel.Random(state.seed + step, side == "a" and 1 or 2)) or { k = "forfeit" }
+                end
+                local before, boosted = {}, {}
                 for _, name in ipairs({ "a", "b" }) do
                     local active = state.sides[name].team[state.sides[name].active]
                     before[name] = active and { hp = active.hp, mhp = active.mhp }
+                    -- the rule is about a move on its own, not about one prepared by earlier boosts
+                    boosted[name] = active and ((active.stages.atk or 0) > 0 or next(active.status) ~= nil)
                 end
-                local action = DuelBot.Choose(state, side, Duel.Random(state.seed + step, state.turn)) or { k = "forfeit" }
-                local after, events = Duel.Apply(state, side, action)
-                if not after then after, events = Duel.Apply(state, side, { k = "forfeit" }) end
+                local after, events
+                if state.phase == "replace" then
+                    local side = state.replace.a and "a" or "b"
+                    after, events = Duel.Apply(state, side, choose(side))
+                else
+                    after, events = Duel.ResolveRound(state, { a = Duel.MustChoose(state, "a") and choose("a") or nil,
+                        b = Duel.MustChoose(state, "b") and choose("b") or nil })
+                end
+                assert(after, events)
                 for _, event in ipairs(events or {}) do
                     local target = event.k == "hit" and before[event.t]
                     local move = event.mv and addon.DuelAbilities.Get(event.mv)
                     local heavy = move and fullPower(move) >= HEAVY_POWER
-                    if target and target.hp == target.mhp and (event.hp or 1) <= 0 and not heavy then oneShots = oneShots + 1 end
+                    if target and target.hp == target.mhp and (event.hp or 1) <= 0 and not heavy and not boosted[event.s] then oneShots = oneShots + 1 end
+                    -- an earlier hit or burn of the same round counts too
+                    if (event.t or event.s) and event.hp and before[event.t or event.s] then before[event.t or event.s].hp = event.hp end
                 end
                 state = after
             end

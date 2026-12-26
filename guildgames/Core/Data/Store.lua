@@ -4,11 +4,11 @@ local addonName, addon = ...
 --   games[playerName] = GameRecord: that character's game results (Core/Data/Games.lua; the field names are the wire format)
 --   ui                = window settings (stakes, scope, selected game, UI language override)
 --   me                = my canonical "Name-Realm"
---   characters[name]  = one character's local state (never sent): caught (AZEcaught: collection, companions, journal,
+--   characters[name]  = one character's local state (never sent): caught (AzeCaught: collection, companions, journal,
 --                       ledger, items, arena), runner, lanes, survivorPending, dashPending. Store.Character() is the
 --                       bound character's; GuildGamesDB is account-wide, so every character keeps its own.
 --   legacy            = the account-wide state of schema 3, until the first character bound after the update claims it
---   ui.caught         = AZEcaught settings shared by the account: icon, notify, verbose
+--   ui.caught         = AzeCaught settings shared by the account: icon, notify, verbose
 --   debug, trace      = the log and the network trace rings
 ---@class StoreModule
 ---@field db table the SavedVariables table this session uses
@@ -17,7 +17,7 @@ addon.Store = Store
 
 -- Schema history:
 --   1  0.1.0   games (moved from TalentShare 0.6.0; nothing imported)
---   2  0.2.0   db.caught (AZEcaught)
+--   2  0.2.0   db.caught (AzeCaught)
 --   3  0.11.0  db.caught.roster: every catch its own companion (moved by AzeCaught.SanitizePersisted)
 Store.SCHEMA = 4   -- 4  0.19.0  db.characters: the local state per character (db.legacy until claimed)
 
@@ -54,7 +54,7 @@ end
 -- schema n -> n+1
 ---@type table<integer, fun(savedVariables: table)>
 local MIGRATIONS = {
-    -- 1 -> 2: AZEcaught's local state starts empty; game records are unchanged
+    -- 1 -> 2: AzeCaught's local state starts empty; game records are unchanged
     [1] = function(savedVariables) savedVariables.caught = {} end,
     -- 2 -> 3: only a marker; AzeCaught.SanitizePersisted builds the roster from the collection. The marker and not a
     -- missing db.caught.roster decides: a journal line written earlier in the load (AzeCaught.State) creates an empty one.
@@ -150,7 +150,7 @@ function Store.SanitizeCharacter(entry, name)
         addon.AzeCaught.Journal("WARNING", "load", "invalid saved runner data was repaired", {})
     end
     if addon.LaneRunner.SanitizePersisted(entry) then
-        addon.AzeCaught.Journal("WARNING", "load", "invalid saved Survivor Dash data was repaired", {})
+        addon.AzeCaught.Journal("WARNING", "load", "invalid saved Companion Surfer data was repaired", {})
     end
     for _, key in ipairs(Store.PENDING_KEYS) do
         local pending = entry[key]
@@ -160,7 +160,7 @@ function Store.SanitizeCharacter(entry, name)
         end
     end
     if droppedCaught > 0 then
-        addon.AzeCaught.Journal("WARNING", "load", "invalid saved AZEcaught data was dropped", { count = droppedCaught })
+        addon.AzeCaught.Journal("WARNING", "load", "invalid saved AzeCaught data was dropped", { count = droppedCaught })
     end
 end
 

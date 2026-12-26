@@ -100,15 +100,7 @@ function DungeonRun.Team(npc, locale)
         local fighter = Library.Fighter(lead, level, Duel.Random(seed, 0),
             { arenaLevel = math.min(arenaMax, base + DungeonRun.BOSS_BOOST), locale = locale })
         if fighter then
-            local moves = addon.DuelAbilities.ThemedLoadout(lead.ty, NpcDuels.CLASS_ELEMENTS[lead.cb or ""],
-                Duel.Random(Duel.Seed("boss:" .. npc.npc), 0))
-            -- its own boss move first
-            local own = addon.DuelAbilities.BossMove(npc.npc)
-            if own and addon.DuelAbilities.CanLearn(own.id, lead.ty) then
-                table.insert(moves, 1, own.id)
-                moves = addon.DuelAbilities.CleanMoves({ moves[1], moves[2], moves[3], moves[4] }, lead.ty)
-            end
-            fighter.mv = moves
+            fighter.mv = addon.DuelAbilities.BossLoadout(npc.npc, lead.ty, NpcDuels.CLASS_ELEMENTS[lead.cb or ""])
             team[#team + 1] = fighter
         end
     end

@@ -1,6 +1,6 @@
 ---
 name: guildgames-new-challenge
-description: Use when adding, changing, rewarding, retiring or rotating a GuildGames world event challenge (a weekly task or an active timed run), or when adding a new challenge metric (something new the tracker counts, like kills, NPC dialogs or distance on foot).
+description: Use when adding, changing, rewarding, retiring or rotating a GuildGames (AzeCaught) world event challenge (a weekly task or an active timed run), or when adding a new challenge metric (something new the tracker counts, like kills, NPC dialogs or distance on foot).
 ---
 
 # Adding a GuildGames challenge

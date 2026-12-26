@@ -1,4 +1,4 @@
--- Survivor Dash (lane runner): the course generator, moves, collisions, gold and its cap, the stake, saved data, the
+-- Companion Surfer (lane runner): the course generator, moves, collisions, gold and its cap, the stake, saved data, the
 -- guild section and the projection.
 local C = 10000          -- base units per AzeCoin
 local NOW = 1794873600   -- 2026-11-17 00:00 UTC

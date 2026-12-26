@@ -86,3 +86,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: tests green, deployed
 - Evidence: `luajit tests/run.lua` -> 657 passed, 0 failed; deploy.py guildgames done
 - Next: user in-game look at the badge, then the verify.md checklist
+
+## 2026-12-26 19:12 | NOTE | open checks reworded
+- Did: verify.md: the Caught list is gone.
+- Result: the checks fit the current game again; nothing was checked in the game.
+- Evidence: tools/test_commands.txt has a setup for each
+- Next: the open checks in the game (docs/test-commands.md)

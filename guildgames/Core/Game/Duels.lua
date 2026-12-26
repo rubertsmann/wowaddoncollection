@@ -13,7 +13,7 @@ addon.Duels = Duels
 Duels.session = nil
 ---@type table<string, boolean> the sides I control in the running session
 Duels.mySides = {}
--- Who answers my seat's prompts: handlers per need ("accept", "pick", "turn", "replace", or "*" for every need), added
+-- Who answers my seat's prompts: handlers per need ("accept", "pick", "choose", "replace", or "*" for every need), added
 -- by the screens that ask (the invite prompt, the team pick, the battle view; the dev build's chat commands use "*").
 ---@type table<string, fun(session: DuelSessionObject, side: "a"|"b", need: string)[]>
 Duels.promptHandlers = {}
@@ -121,7 +121,7 @@ function Duels.Environment()
                 session.closed = true
                 stopTicker()
                 addon.Log.Information("duel.over", "a duel ended",
-                    { id = session.id, why = session.why, winner = session.winner or "-", turn = session.state and session.state.turn or 0 })
+                    { id = session.id, why = session.why, winner = session.winner or "-", round = session.state and session.state.round or 0 })
                 addon.Log.Protected("duel.outside", "noting a duel with another guild failed", Duels.OnOutsideEnded, session)
             end
             addon.Events.Fire("DUEL_CHANGED", session)
@@ -134,7 +134,7 @@ end
 ---@return boolean
 function Duels.Busy() return Duels.session ~= nil and Duels.session.phase ~= "ended" end
 
--- True when an invite must be declined as busy: a duel, combat, or a Survivor / Survivor Dash / runner run.
+-- True when an invite must be declined as busy: a duel, combat, or a Survivor / Companion Surfer / runner run.
 ---@return boolean
 function Duels.Occupied()
     if Duels.Busy() or addon.Api.InCombat() then return true end

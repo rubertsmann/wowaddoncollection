@@ -31,3 +31,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: the entry's time is wrong by 3 minutes; its content stands.
 - Evidence: `date` -> 2026-12-11 19:44
 - Next: in-game checklist in verify.md (final test run).
+
+## 2026-12-26 19:12 | NOTE | open checks reworded
+- Did: verify.md: the book comes with the catch, the origin line belongs to own boss moves.
+- Result: the checks fit the current game again; nothing was checked in the game.
+- Evidence: tools/test_commands.txt has a setup for each
+- Next: the open checks in the game (docs/test-commands.md)

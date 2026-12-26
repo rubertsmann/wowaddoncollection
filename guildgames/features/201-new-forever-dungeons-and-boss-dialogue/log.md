@@ -1,0 +1,59 @@
+# 201 New Forever dungeons and boss dialogue: log
+
+Append only. Newest entry at the bottom. The last entry must say what to do next.
+Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|BLOCKED|DONE|NOTE> | <short title>` then Did / Result / Evidence / Next.
+
+## 2026-12-26 14:51 | PLAN | Feature created
+- Did: scaffolded `features/201-new-forever-dungeons-and-boss-dialogue/` from the templates
+- Result: spec.md is empty
+- Evidence: n/a
+- Next: fill in spec.md (goal, requirements, design, tasks, cross-cutting checklist)
+
+## 2026-12-26 14:58 | PLAN | Boss list, lines, moves and worklist written
+- Did: compared QuestieDB 1.1.17 with DungeonData.lua, read fan guides for the order, wrote spec.md, worklist.md, bosses_dungeons.lua, bosses_overworld.lua, check.lua
+- Result: 9 dungeons missing (67 bosses), 25 overworld bosses, 18 new legendaries planned; no addon code changed
+- Evidence: `luajit check.lua balance` -> "92 bosses, 18 new moves, 167 dialogues, 346 pages, 0 problems"; win shares 42% to 65% (allowed 25 to 75); six planted errors were all reported
+- Next: user answers the open questions in spec.md; then T1 and T2, or T3 first
+
+## 2026-12-26 15:10 | TEST | Baseline suite, and three corrections to the boss data
+- Did: ran the existing suite in parts; corrected the Wetlands level range (24-29) and the boss order of the Drowned City and the Shaper's Terrace to match the guides; regenerated worklist.md
+- Result: every existing test passes; no addon code changed
+- Evidence: all files except survivor and balance, original order, one process: "806 passed, 0 failed"; survivor and duel balance files, one process each: passed; survivor balance split by bot and seed: longest run 1383 s (limit 1800), best mean return 1.0185 (limit 1.164)
+- Note: test_load.lua (5 tests) and test_options_layout.lua (1) fail when run alone (`time` is nil), they rely on an earlier test file; not part of this feature
+- Next: user answers the open questions in spec.md; then T1 and T2, or T3 first
+
+## 2026-12-26 15:17 | DECISION | User answers: rule for shipped bosses, license, overworld first
+- Did: reordered the tasks (mechanism, overworld, Hall of Thanes), moved the rule for shipped bosses to 197, closed two open questions
+- Result: overworld bosses are the first content; no addon code changed
+- Evidence: `luajit features/201-new-forever-dungeons-and-boss-dialogue/check.lua` -> 0 problems (it now also covers shipped_skills.lua)
+- Next: T1, then T2
+
+## 2026-12-26 16:05 | BUILD | T1 and T2: assigned skills, overworld bosses
+- Did: new Core/Data/BossSkillData.lua (134 dungeon and 25 overworld bosses), `DuelAbilities.BossSkill` and its callers, lines of 25 overworld bosses in NpcDialogueData.lua, tests/test_boss_skill.lua
+- Result: every boss has exactly one of own move and assigned skill. Scarlet Executioner (1841) is a rare elite and does not lead its own team, so its assigned skill is not used
+- Evidence: whole suite: "960 passed, 0 failed"
+- Next: T3: the facts of the 9 new dungeons
+
+## 2026-12-26 18:56 | BUILD | T3 recorder
+- Did: `/ggd dungeon record [on|off|list|clear]` in `UI/DungeonDev.lua` keeps every creature seen per instance in the saved data; test in `tests/test_dungeons.lua`
+- Result: the facts for the nine dungeons can be collected in the game
+- Evidence: test_dungeons: 4 passed, 0 failed
+- Next: BLOCKED: T4 to T12 need the npc ids, levels and boss order from the live game (the user walks through a dungeon with the recorder on, then `/reload`) and the user's yes to each boss list
+
+## 2026-12-26 18:56 | NOTE | earlier deploy, logged late
+- Did: `python tools/pipeline/deploy.py guildgames` ran between 16:07 and 16:08 on 2026-12-26
+- Result: the dev copy had the state of that time; newer code needs a new deploy
+- Evidence: "GuildGames-Dev: 137 files, 36 written, 0 removed"
+- Next: deploy again after the test commands are in; restart the game (new files)
+
+## 2026-12-26 19:58 | DEVIATION | the nine dungeons in a hand-kept file, for the dev build first
+- Did: `Core/Data/ForeverDungeonData.lua` (67 bosses, 18 new moves, lines) instead of new entries in the generated data; `checked = false` per dungeon; `dev.only` in `tools/pipeline.json` with `wowpipe.live_files`; `tools/forever_dungeons.py`. The earlier BLOCKED entry no longer holds: the client's creature cache had the facts of 61 bosses. All nine built at once after the user's goal, planned order taken as S2
+- Result: dev build has 28 dungeons; the release zip has neither the file nor its TOC line. 6 bosses are stand-ins, 1 (Min'loth) comes from a second record of the same name
+- Evidence: forever_dungeons.py: "67 bosses, 7 not cached yet, 6 with open points"; scratch zip of 140 files without the file; pipeline tests: Ran 21 tests, OK
+- Next: balance
+
+## 2026-12-26 19:58 | TEST | balance, suite, test commands, deploy
+- Did: Archive Lockdown power 65 -> 50 (won 78%, now 68%), Spirit Unbound 75 -> 85 (24% in the suite's measure, now inside the limits); 21 checks `/ggd testforever 1` to `21`; opener `dungeons` in `UI/TestList.lua`; deployed
+- Result: green after the fix of one test command
+- Evidence: whole suite 993 passed, 1 failed (test command with an unknown step); after the fix test_load 42 passed, 0 failed; test_forever_dungeons 9 passed; test_commands: 344 checks, 81 groups, 0 problems; "GuildGames-Dev: 141 files, 2 written, 0 removed"
+- Next: user: restart the game, `/ggd testforever 2` to `11` and `21` anywhere, `12` to `20` inside each dungeon; then replace stand-ins, set `checked = true`

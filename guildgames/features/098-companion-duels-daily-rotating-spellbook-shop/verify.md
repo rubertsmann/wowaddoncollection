@@ -23,7 +23,7 @@ Restart the game first (new files in the TOC), dev build.
 - [x] 1. AZEcaught > Shop: "Items" / "Spellbooks" switch at the top with the pool beside it; Items is the old list.
 - [x] 2. Spellbooks: clock with "New books in 5h 12m", 4 rows (ability icon in rarity border, element icon, name in rarity colour, element - rarity, price with coin); a warning sign on a book none of your companions can learn; tooltips; nothing overlaps (German too).
 - [x] 3. Buy a book: the row shows the green tick (Sold), the status line "Bought Tome: ...", the Abilities tab glows; the book is in Abilities and Inventory; Buy again is not possible.
-- [ ] 4. `/ggd books legendary`: the 4th row is a legendary; the gold star sits on the Shop tab (after a /reload or tab change) and on the Spellbooks switch; opening the Shop removes the tab star. `/ggd books 0` back to today.
+- [ ] 4. `/ggd books legendary`: the 4th row is a legendary; the gold star sits on the coin flap of an innkeeper's dialog and on the Spellbooks switch; opening the Shop removes the flap's star. `/ggd books 0` back to today.
 - [ ] 5. `/ggd duel icons`: 0 missing (includes the book shop icons).
 
 ## Accepted gaps

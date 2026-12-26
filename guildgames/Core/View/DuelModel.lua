@@ -11,6 +11,13 @@ Model.DUEL_NAME_CHARACTERS = 24        -- a plate's name box holds about this ma
 Model.DUEL_ICON_SLOTS = 8              -- the icon row of a plate: block, attack and defense stages, statuses
 Model.DUEL_LOW_SECONDS = 10            -- the turn ring turns red and ticks below this
 
+-- the icons of the turn order: the speed on a plate, quick and slow moves, moves that always act first
+Model.DUEL_SPEED_ICONS = {
+    speed = "Interface\\Icons\\Ability_Rogue_Sprint", quick = "Interface\\Icons\\Ability_Rogue_Sprint",
+    slow = "Interface\\Icons\\Spell_Nature_Slow", first = "Interface\\Icons\\Ability_Warrior_Charge",
+}
+Model.DUEL_LOST_ICON = "Interface\\RaidFrame\\ReadyCheck-NotReady"
+
 local SIDE_LETTERS = { a = "A", b = "B" }
 
 local function other(side) return side == "a" and "b" or "a" end
@@ -24,6 +31,7 @@ local function other(side) return side == "a" and "b" or "a" end
 ---@field level integer duel level (Arena.DuelLevel)
 ---@field arenaLevel integer arena level (tooltip)
 ---@field tlevel integer|nil TLevel when the team was sent (tooltip)
+---@field speed integer its speed with an ordinary move
 ---@field hp integer
 ---@field mhp integer
 ---@field share number health 0..1
@@ -62,7 +70,12 @@ function Model.DuelSideRow(state, side)
     end
     for _, status in ipairs(duelist.status or {}) do
         if #icons >= Model.DUEL_ICON_SLOTS then break end
-        if type(status) == "table" and type(status.kind) == "string" then icons[#icons + 1] = { key = status.kind, value = status.turns } end
+        if type(status) == "table" and type(status.kind) == "string" then icons[#icons + 1] = { key = status.kind, value = status.turns or status.uses, uses = status.uses ~= nil and status.turns == nil or nil } end
+    end
+    -- what lies on the side of the field counts for whoever fights there
+    for _, wait in ipairs(team.waits or {}) do
+        if #icons >= Model.DUEL_ICON_SLOTS then break end
+        icons[#icons + 1] = { key = wait.kind, value = wait.turns or wait.hits, hits = wait.hits ~= nil or nil }
     end
     local members = {}
     for slot, member in ipairs(team.team) do
@@ -71,14 +84,15 @@ function Model.DuelSideRow(state, side)
     end
     return {
         name = Escape(ShortText(raw, Model.DUEL_NAME_CHARACTERS)), fullName = Escape(raw), species = species,
-        level = addon.Arena.DuelLevel(fighter), arenaLevel = fighter.al or 1, tlevel = fighter.tl, hp = duelist.hp, mhp = duelist.mhp,
+        level = addon.Arena.DuelLevel(fighter), arenaLevel = fighter.al or 1, tlevel = fighter.tl, speed = addon.Duel.SpeedOf(duelist),
+        hp = duelist.hp, mhp = duelist.mhp,
         share = duelist.mhp > 0 and math.max(0, math.min(1, duelist.hp / duelist.mhp)) or 0,
         healthText = ("%d / %d"):format(duelist.hp, duelist.mhp), icons = icons, team = members, fainted = duelist.hp <= 0,
     }
 end
 
 -- The tooltip lines of an icon of the plate's icon row.
----@param icon { key: string, value?: integer }
+---@param icon { key: string, value?: integer, uses?: boolean, hits?: boolean }
 ---@return string title
 ---@return string|nil detail
 function Model.DuelIconText(icon)
@@ -93,6 +107,8 @@ function Model.DuelIconText(icon)
             Format(Text["{percent}% defense until it switches out."], { percent = ("%+d"):format(value * 25) })
     end
     local title = Model.DUEL_STATUS_TITLES[icon.key]
+    if icon.uses then return title or Escape(icon.key), Format(Text["{n} uses left"], { n = value }) end
+    if icon.hits then return title or Escape(icon.key), Format(Text["{n} hits drive it away"], { n = value }) end
     if title then return title, icon.value and Format(Text["{turns} turns left"], { turns = icon.value }) or nil end
     return Escape(icon.key), icon.value and Format(Text["{turns} turns left"], { turns = icon.value }) or nil
 end
@@ -104,18 +120,24 @@ Model.DUEL_STATUS_TITLES = {
     counter = Text["Countering the next hit"], charge = Text["Charging"], stun = Text["Stunned: skips its next turn"],
     sleep = Text["Asleep: skips turns until hit"], silence = Text["Silenced: only moves without a cooldown"],
     taunt = Text["Taunted: only moves that deal damage"],
+    weaken = Text["Weakened: its attacks deal less"], panic = Text["Close to panic: the next hit drives it out"],
+    echo = Text["Its moves echo back"], smoke = Text["In smoke: the next attack misses"],
+    ambush = Text["Out of the smoke: its next attack is stronger"], crystal = Text["Crystalline gaze: whoever hits it is stunned"],
+    coating = Text["Envenomed: its hits poison"], bloodthirst = Text["Bloodthirst: a kill readies all its moves"],
+    vines = Text["Vines: leaving or entering hurts"], jets = Text["Fire jets: moves with a cooldown hurt"],
+    stew = Text["Stew: heals at the start of each turn"], pack = Text["Worgen beast: bites until the team is hit twice"],
 }
 
 ------------------------------------------------------------------ turn
 
 ---@class DuelTurnRow
----@field side "a"|"b"|nil the side that acts (a replacement: the first side that must pick)
----@field need "turn"|"replace"|nil
+---@field side "a"|"b"|nil the side that is asked: mine as long as I owe an answer, else the other one
+---@field need "choose"|"open"|"replace"|nil ("open": its choice is made and only has to arrive)
 ---@field mine boolean my input answers it
 ---@field badge string|nil "A"/"B" when I play both sides
----@field title string the ring's tooltip: "Your turn", "<name>'s turn", "Choose a companion"
+---@field title string the ring's tooltip: "Choose", "<name> is choosing", "Choose a companion"
 
--- Whose move it is, from the session's needs. `names` gives the player name of each side (escaped), nil for me.
+-- Who still has to answer, from the session's needs. `names` gives the player name of each side (escaped), nil for me.
 ---@param needs table<string, string> session:Needs()
 ---@param mySides table<string, boolean>
 ---@param names table<string, string>
@@ -123,8 +145,8 @@ Model.DUEL_STATUS_TITLES = {
 function Model.DuelTurn(needs, mySides, names)
     local side, need
     for _, key in ipairs({ "a", "b" }) do
-        if needs[key] == "turn" or needs[key] == "replace" then
-            if not side or (needs[key] == "replace" and mySides[key] and not mySides[side]) then side, need = key, needs[key] end
+        if needs[key] == "choose" or needs[key] == "open" or needs[key] == "replace" then
+            if not side or (mySides[key] and not mySides[side]) then side, need = key, needs[key] end
         end
     end
     if not side then return { mine = false, title = "" } end
@@ -133,10 +155,12 @@ function Model.DuelTurn(needs, mySides, names)
     local title
     if need == "replace" then
         title = mine and Text["Choose a companion"] or Format(Text["{name} chooses a companion"], { name = names[side] or "?" })
+    elseif need == "open" then
+        title = Text["Both have chosen"]
     elseif mine then
-        title = both and Format(Text["Side {side}: choose"], { side = SIDE_LETTERS[side] }) or Text["Your turn"]
+        title = both and Format(Text["Side {side}: choose"], { side = SIDE_LETTERS[side] }) or Text["Choose"]
     else
-        title = Format(Text["{name}'s turn"], { name = names[side] or "?" })
+        title = Format(Text["{name} is choosing"], { name = names[side] or "?" })
     end
     return { side = side, need = need, mine = mine, badge = both and SIDE_LETTERS[side] or nil, title = title }
 end
@@ -159,7 +183,7 @@ function Model.DuelRefusalText(reason)
     if reason == "full" then return Text["Already at full health."] end
     if reason == "fainted" then return Text["No companion of the team has fainted."] end
     if reason == "slot" then return Text["It cannot fight now."] end
-    if reason == "turn" then return Text["Not your turn."] end
+    if reason == "turn" then return Text["Nothing to choose now."] end
     if reason == "cooldown" then return Text["Not ready yet."] end
     if reason == "silenced" then return Model.DUEL_STATUS_TITLES.silence end
     if reason == "taunted" then return Model.DUEL_STATUS_TITLES.taunt end
@@ -190,6 +214,35 @@ local function entryName(id, registry)
     return entry and entry.name or Escape(tostring(id))
 end
 
+-- The lines of what waits (DuelWaits): kind -> { when it is laid, when it goes off, whose name each line has ("s" the
+-- event's side, "t" the one it is about) }.
+local WAIT_LINES = {
+    weaken = { Text["{name} is weakened for its next {n} attacks."], nil, "t" },
+    panic = { Text["{name} is close to panic."], Text["{name} panics!"], "t", "t" },
+    echo = { Text["The moves of {name} will echo."], Text["The echo strikes {name}: -{amount}."], "t", "t" },
+    smoke = { Text["{name} vanishes in smoke."], Text["The attack goes into the smoke of {name}."], "s", "s" },
+    crystal = { Text["The gaze of {name} turns to crystal."], Text["{name} turns to crystal and will skip its next turn."], "s", "t" },
+    coating = { Text["{name} envenoms its next {n} hits."], nil, "s" },
+    bloodthirst = { Text["{name} thirsts for blood."], nil, "s" },
+    vines = { Text["Vines cover the side of {name}."], Text["The vines tear at {name}: -{amount}."], "t", "t" },
+    jets = { Text["Fire jets line the side of {name}."], Text["A fire jet hits {name}: -{amount}."], "t", "t" },
+    stew = { Text["{name} puts a stew on."], Text["{name} eats from the stew: +{amount}."], "s", "s" },
+    pack = { Text["{name} calls a worgen beast."], Text["The worgen beast bites {name}: -{amount}."], "s", "t" },
+}
+local GARB_LINES = { Text["{name} puts on the robe of a priest."], Text["{name} puts on the robe of a mage."],
+    Text["{name} puts on the robe of a shaman."] }
+
+-- Why the first one acts first, and why an action is lost (any other reason is a refusal: Model.DuelRefusalText).
+local ORDER_LINES = {
+    switch = Text["{name} acts first: a switch comes first."], item = Text["{name} acts first: an item comes before moves."],
+    first = Text["{name} acts first: this move always does."], speed = Text["{name} acts first: speed {fast} against {slow}."],
+    roll = Text["{name} acts first: same speed, the roll decided."],
+}
+local LOST_LINES = {
+    replaced = Text["{name} comes in too late to act this round."], woken = Text["{name} is awake and acts from the next round on."],
+    target = Text["{name} finds no opponent: {move} is not used."],
+}
+
 -- One line of the duel for the journal: what an event did, with names from `state` (the state after the action).
 -- `players` names the player of each side (escaped), nil for a side I play. An unknown kind still gets a line.
 ---@param event table
@@ -200,7 +253,17 @@ function Model.DuelEventText(event, state, players)
     players = players or {}
     local DuelMoves = addon.DuelMoves
     local kind, side = event.k, event.s
-    if kind == "move" then
+    if kind == "order" then
+        return Format(ORDER_LINES[event.why] or ORDER_LINES.speed, { name = nameOf(state, side),
+            fast = math.max(event.a or 0, event.b or 0), slow = math.min(event.a or 0, event.b or 0) })
+    elseif kind == "lost" then
+        local item = event.id and addon.Items.Get(event.id)
+        local action = event.mv and entryName(event.mv, DuelMoves.MOVES) or item and item.name or event.id and entryName(event.id, DuelMoves.ITEMS)
+        local name = nameOf(state, side, event.slot)
+        if LOST_LINES[event.why] and (action or event.why ~= "target") then return Format(LOST_LINES[event.why], { name = name, move = action }) end
+        if not action then return Format(Text["{name} loses its action."], { name = name }) end
+        return Format(Text["{name} can no longer use {move}."], { name = name, move = action }) .. " " .. Model.DuelRefusalText(event.why)
+    elseif kind == "move" then
         return Format(Text["{name} uses {move}."], { name = nameOf(state, side), move = entryName(event.mv, DuelMoves.MOVES) })
     elseif kind == "item" then
         local item = addon.Items.Get(event.id)
@@ -302,6 +365,21 @@ function Model.DuelEventText(event, state, players)
     elseif kind == "win" then
         if event.s == "draw" then return Text["The duel ends in a draw."] end
         return Format(Text["Side {side} wins the duel."], { side = SIDE_LETTERS[event.s] or "?" })
+    elseif kind == "lock" then
+        return Format(Text["{name}: {move} is locked for {turns} more turns."], { name = nameOf(state, event.t),
+            move = entryName(event.mv, DuelMoves.MOVES), turns = event.turns or 0 })
+    elseif kind == "plague" then
+        return Format(Text["The team of {name} decays for {turns} turns."], { name = nameOf(state, event.t), turns = event.turns or 0 })
+    elseif kind == "garb" then
+        return Format(GARB_LINES[event.form] or GARB_LINES[1], { name = nameOf(state, side) })
+    elseif kind == "waitEnd" then
+        return Format(Text["Over: {status}."], { status = Model.DUEL_STATUS_TITLES[event.what] or Escape(tostring(event.what)) })
+    elseif WAIT_LINES[kind] then
+        local line = WAIT_LINES[kind]
+        local off = (event.d or event.on) and line[2] ~= nil
+        local whose = off and line[4] or line[3]
+        return Format(off and line[2] or line[1], { name = nameOf(state, whose == "t" and event.t or side, event.slot),
+            n = event.uses or 0, amount = event.d or 0 })
     end
     return Format(Text["Duel event: {kind}"], { kind = Escape(tostring(kind)) })
 end
@@ -314,6 +392,7 @@ end
 ---@field reason string|nil the line under it
 
 local CANCEL_REASONS = {
+    idle = Text["Nobody chose in time."],
     abort = Text["The duel was cancelled."], left = Text["The other side left the duel."],
     desync = Text["The two games disagreed."], combat = Text["Combat started."], timeout = Text["The time ran out."],
     expired = Text["Nobody answered the invite."], declined = Text["The invite was declined."],
@@ -330,7 +409,7 @@ function Model.DuelEnd(winner, why, side)
         return { kind = "cancelled", word = Text["Duel cancelled"], reason = CANCEL_REASONS[why or ""] }
     end
     local reason
-    if why == "turns" then reason = Text["Turn limit reached."]
+    if why == "turns" then reason = Text["Round limit reached."]
     elseif why == "forfeit" then reason = winner == side and Text["The other side gave up."] or Text["You gave up."]
     elseif why == "timeout" then reason = Text["The time ran out."] end
     if winner == "draw" then return { kind = "draw", word = Text["Draw"], reason = reason } end
@@ -339,6 +418,17 @@ function Model.DuelEnd(winner, why, side)
 end
 
 ------------------------------------------------------------------ effect plans
+
+Model.DUEL_HASTE_TEXTS = { quick = Text["Quick: speed +50%"], slow = Text["Slow: speed -30%"], first = Text["Always acts first"] }
+
+-- How a move stands in the turn order when it is not an ordinary one, nil for an ordinary one.
+---@param entry table|nil
+---@return "quick"|"slow"|"first"|nil
+function Model.DuelMoveHaste(entry)
+    if not entry then return nil end
+    if entry.first then return "first" end
+    return (entry.speed == "quick" or entry.speed == "slow") and entry.speed or nil
+end
 
 -- Element colours (moves without an element are physical), from the ability catalog.
 -- One line of a move's numbers: element, rarity, power, accuracy (below 100), cooldown. Nil for no move.
@@ -353,6 +443,8 @@ function Model.DuelMoveStats(entry)
     if (entry.power or 0) > 0 then parts[#parts + 1] = Format(Text["Power {n}"], { n = entry.power }) end
     if (entry.accuracy or 100) < 100 then parts[#parts + 1] = Format(Text["Accuracy {n}%"], { n = entry.accuracy }) end
     if (entry.cooldown or 0) > 0 then parts[#parts + 1] = Format(Text["Cooldown {n}"], { n = entry.cooldown }) end
+    local haste = Model.DuelMoveHaste(entry)
+    if haste then parts[#parts + 1] = Model.DUEL_HASTE_TEXTS[haste] end
     return table.concat(parts, " - ")
 end
 
@@ -480,6 +572,23 @@ function PLANS.item(event, context)
     if context.entry and context.entry.icon then add(steps, { at = 0, kind = "icon", who = "user", icon = context.entry.icon }) end
     add(steps, { at = 0, kind = "burst", who = "user", color = GOLD, count = 12, speed = 90 })
     return { duration = 0.5, steps = steps }
+end
+
+-- the order of the round: the speed icon pops above whoever acts first, and the caption says why
+function PLANS.order(event, context)
+    return { duration = 0.6, steps = {
+        { at = 0, kind = "icon", who = "user", icon = Model.DUEL_SPEED_ICONS[event.why == "first" and "first" or "speed"] },
+        { at = 0, kind = "caption", who = "user" },
+    } }
+end
+
+-- an action that is taken from its owner
+function PLANS.lost(event, context)
+    return { duration = 0.8, steps = {
+        { at = 0, kind = "icon", who = "user", icon = Model.DUEL_LOST_ICON },
+        { at = 0, kind = "caption", who = "user" },
+        { at = 0, kind = "stages", who = "user" },
+    } }
 end
 
 -- the impact: burst and ring, hurt pose, shake, the red number, the bar; a big hit: critical, double burst, flash; a
@@ -768,9 +877,64 @@ function PLANS.jam(event, context)
         { at = 0.2, kind = "stages", who = "target" } } }
 end
 
+-- something is laid and waits: a glow on whoever carries it, then the plate's icon
+---@param who "user"|"target"
+---@param color number[]
+---@param gravity number
+local function layPlan(who, color, gravity)
+    return function(event, context)
+        return { duration = 0.6, steps = {
+            { at = 0, kind = "glow", who = who, color = color },
+            { at = 0, kind = "burst", who = who, color = color, count = 12, speed = 50, gravity = gravity },
+            { at = 0.2, kind = "stages", who = who },
+        } }
+    end
+end
+
+-- what waited goes off on the event's target: `slot` names one that leaves or enters
+---@param color number[]
+local function goOffPlan(color)
+    return function(event, context)
+        local steps = {
+            { at = 0, kind = "ring", who = "target", color = color, from = 90, to = 20 },
+            { at = 0.1, kind = "burst", who = "target", color = color, count = 14, speed = 130 },
+            { at = 0.3, kind = "stages", who = "target" }, { at = 0.3, kind = "stages", who = "user" },
+        }
+        if event.d then
+            add(steps, { at = 0.1, kind = "pose", who = "target", pose = "hurt", slot = event.slot })
+            add(steps, { at = 0.1, kind = "health", who = "target", hp = event.hp, slot = event.slot })
+            add(steps, { at = 0.1, kind = "number", who = "target", text = "-" .. event.d, color = RED, slot = event.slot })
+        end
+        return { duration = 0.6, steps = steps }
+    end
+end
+
+---@param lay fun(event: table, context: table): DuelPlan
+---@param goOff fun(event: table, context: table): DuelPlan
+local function waitPlan(lay, goOff)
+    return function(event, context) return (event.d or event.on) and goOff(event, context) or lay(event, context) end
+end
+
+local LEAF, SMOKE, CRYSTAL, EMBER = { 0.35, 0.9, 0.3 }, { 0.5, 0.5, 0.55 }, { 0.6, 0.95, 0.9 }, { 1, 0.5, 0.12 }
+PLANS.weaken = layPlan("target", PURPLE, 120)
+PLANS.panic = waitPlan(layPlan("target", GREY, 0), goOffPlan(GREY))
+PLANS.echo = waitPlan(layPlan("target", PURPLE, 0), goOffPlan(PURPLE))
+PLANS.smoke = waitPlan(layPlan("user", SMOKE, -40), layPlan("user", SMOKE, -40))
+PLANS.crystal = waitPlan(layPlan("user", CRYSTAL, 0), goOffPlan(CRYSTAL))
+PLANS.coating = layPlan("user", LEAF, 60)
+PLANS.bloodthirst = layPlan("user", RED, -80)
+PLANS.vines = waitPlan(layPlan("target", LEAF, -60), goOffPlan(LEAF))
+PLANS.jets = waitPlan(layPlan("target", EMBER, -120), goOffPlan(EMBER))
+PLANS.stew = waitPlan(layPlan("user", GOLD, -60), PLANS.heal)
+PLANS.pack = waitPlan(layPlan("user", RED, 0), goOffPlan(RED))
+PLANS.plague = statusPlan("decay")
+PLANS.lock = PLANS.jam
+PLANS.garb = layPlan("user", PURPLE, -60)
+function PLANS.waitEnd(event, context) return { duration = 0.2, steps = { { at = 0, kind = "stages", who = "user" } } } end
+
 -- catalog effects that change a hit or a rule and have no event of their own (their hits, statuses and refusals have plans)
 Model.DUEL_EFFECT_MODIFIERS = { requires = true, noRepeat = true, bonusVsStatus = true, multiHit = true, when = true, scale = true,
-    bolts = true, strike = true, throw = true, rekindle = true }
+    bolts = true, strike = true, throw = true, rekindle = true, rotate = true }
 
 Model.DUEL_PLANS = PLANS
 
@@ -804,6 +968,8 @@ function Model.DuelPlanContexts(events, state, reduced)
     for index, event in ipairs(events) do
         if event.k == "move" or event.k == "mirror" then
             entry, hits = DuelMoves.MOVES[event.mv], 0
+        elseif event.k == "order" or event.k == "lost" or event.k == "switch" then
+            entry, hits = nil, 0
         elseif event.k == "item" then
             entry, hits = DuelMoves.ITEMS[event.id], 0
             local item = addon.Items.Get(event.id)
@@ -813,7 +979,7 @@ function Model.DuelPlanContexts(events, state, reduced)
         if event.k == "move" or event.k == "item" or event.k == "mirror" then
             for later = index + 1, #events do
                 local laterKind = events[later].k
-                if laterKind == "move" or laterKind == "item" or laterKind == "mirror" then break end
+                if laterKind == "move" or laterKind == "item" or laterKind == "mirror" or laterKind == "switch" or laterKind == "lost" then break end
                 if laterKind == "hit" then damage = true break end
             end
         end

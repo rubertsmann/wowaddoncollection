@@ -1,6 +1,6 @@
 ---
 name: guildgames-survivor-new-path
-description: Use when designing, adding, changing, balancing or removing a GuildGames Survivor split path (an ability variant picked in the path menu, shown as "Ability - Path", such as "Vitality - Heartwood" or "Thorns - Despair"), when going through abilities one by one to give them paths, or when a path needs a new on-screen cue in the Play tab or the WoW arena.
+description: Use when designing, adding, changing, balancing or removing a GuildGames (AzeCaught) Companion Survivor split path (an ability variant picked in the path menu, shown as "Ability - Path", such as "Vitality - Heartwood" or "Thorns - Despair"), when going through abilities one by one to give them paths, or when a path needs a new on-screen cue in the Play tab or the WoW arena.
 ---
 
 # A new Survivor split path

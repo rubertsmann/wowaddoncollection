@@ -1,6 +1,6 @@
 # B002 Big creatures cut off at the right edge
 
-- Status: reported
+- Status: verifying
 - Severity: S3
 - Reported: 2026-11-28
 - Found in: 0.15.x, in-game check of feature 043
@@ -25,18 +25,20 @@
   `UI/SurvivorArena.lua`, `UI/RunnerView.lua`.
 
 ## Root cause
-not found yet
+Not reproduced. The report was made with model frames 1.15 times the creature size. Since then the frames grew: 1.8 times
+for every creature in a game (`ModelView.PRESET.actor.pad`) and 2 times in Companion Survivor (`PET_PAD`), which leaves
+room at the sides too. Whether that is enough for the reported creature is not confirmed in the game.
 
 ## Fix
-- Change: <files and what changed>
-- Regression test: <test name; FAIL before, pass after>
-- Protocol / schema: <unchanged | decision>
-- CHANGELOG: <"Fixed: ..." line under Unreleased>
+- Change: none beyond the larger frames that are in since 1.5.0; a test keeps them from shrinking
+- Regression test: `tests/test_model_view.lua` "every preset is complete ..." (both sizes). It cannot show the cut itself.
+- Protocol / schema: unchanged
+- CHANGELOG: none (the change is already released)
 
 ## Verification
 | Check | How | Level | Evidence | Result | Date |
 |---|---|---|---|---|---|
-| regression test | `luajit tests/run.lua` | OFFLINE | <output line> | | |
+| frame room | `luajit tests/run.lua` | OFFLINE | test_model_view, preset test | pass | 2026-12-26 |
 | reported symptom gone | in game: same creature in Survivor and Dash, nothing cut off | NOT-VERIFIED | needs the user | | |
 
 ## Open questions

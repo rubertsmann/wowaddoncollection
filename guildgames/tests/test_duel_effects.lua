@@ -1,6 +1,8 @@
 -- The parts of an ability that look at what happened before (Core/Minigames/DuelEffects.lua), through the boss moves
 -- built from them: each fires at its moment, not before, and both clients see the same state.
 
+local Turns = dofile("tests/duel_turns.lua")
+
 local function fighter(moves, fields)
     local result = { npc = 100, n = "Wolf", cls = "normal", disp = 1, ty = 7, al = 1, atk = 100, def = 100, spd = 100, vit = 100, mv = moves }
     for key, value in pairs(fields or {}) do result[key] = value end
@@ -13,7 +15,7 @@ local function rolls(addon, value) addon.Duel.Random = function() return functio
 -- A fight of side a's boss move against a team of two; `before(user, target, state)` sets the scene.
 local function scene(addon, id, before)
     local list = { id, "attack", "block", "focus" }
-    local state = assert(addon.Duel.New({ fighter(), fighter() }, { fighter(), fighter() }, "effects"))
+    local state = assert(Turns(addon.Duel).New({ fighter(), fighter() }, { fighter(), fighter() }, "effects"))
     for _, side in ipairs({ "a", "b" }) do for _, duelist in ipairs(state.sides[side].team) do duelist.moves = list end end
     state.side = "a"
     local user, target = state.sides.a.team[1], state.sides.b.team[1]
@@ -23,7 +25,7 @@ local function scene(addon, id, before)
 end
 
 local function use(harness, addon, state, id)
-    local after, events = addon.Duel.Apply(state, "a", { k = "move", id = id })
+    local after, events = Turns(addon.Duel).Apply(state, "a", { k = "move", id = id })
     harness.truthy(after, id .. " refused: " .. tostring(events))
     return after, events
 end
@@ -97,7 +99,7 @@ return {
                 harness.truthy(tried[entry.id], entry.id .. " has a case")
             end
         end
-        harness.equal(count, 27)
+        harness.equal(count, 27)   -- a count of the move itself (sameMove) is no moment
         harness.equal(addon.DuelEffects.Ready(addon.DuelMoves.MOVES.attack, state, "a"), nil, "attack waits for nothing")
     end,
 
@@ -107,7 +109,7 @@ return {
         local entry = addon.DuelMoves.MOVES.boss7354
         local state = scene(addon, "boss7354")
         harness.equal(addon.DuelEffects.Ready(entry, state, "a"), true)
-        local function act(side, action) state = assert(addon.Duel.Apply(state, side, action)) end
+        local function act(side, action) state = assert(Turns(addon.Duel).Apply(state, side, action)) end
         act("a", { k = "move", id = "attack" }); act("b", { k = "move", id = "focus" })
         harness.equal(addon.DuelEffects.Ready(entry, state, "a"), false)
         act("a", { k = "switch", slot = 2 }); act("b", { k = "move", id = "focus" })
@@ -118,7 +120,7 @@ return {
         local addon = harness.addon()
         rolls(addon, 0)
         local state = scene(addon, "boss9027")
-        local function act(side, id) state = assert(addon.Duel.Apply(state, side, { k = "move", id = id })) end
+        local function act(side, id) state = assert(Turns(addon.Duel).Apply(state, side, { k = "move", id = id })) end
         local function past() return state.sides.a.team[1].past end
         act("a", "attack"); harness.equal(past().did, "hit"); harness.equal(past().streak, 1); act("b", "focus")
         act("a", "attack"); harness.equal(past().streak, 2); act("b", "focus")

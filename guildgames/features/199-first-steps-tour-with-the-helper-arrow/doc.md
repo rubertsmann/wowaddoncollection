@@ -1,6 +1,6 @@
 # First steps tour with the helper arrow
 
-Status: built, in-game check open | Since version: next release | Spec: [spec](spec.md) | Verification: [verify](verify.md)
+Status: built, in-game check open | Since version: 1.23.0| Spec: [spec](spec.md) | Verification: [verify](verify.md)
 
 ## What it does
 A red arrow leads new players through the addon: the companion, every tab of AZEcaught, every game, the leaderboard and

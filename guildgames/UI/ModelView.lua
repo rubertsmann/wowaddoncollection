@@ -42,7 +42,7 @@ ModelView.ambientForcedUntil = 0   -- clock: until then every companion view pla
 
 -- Option sets several views share; `options.preset` names one, the view's own options win.
 ModelView.PRESET = {
-    -- a creature to look at (the AZEcaught views, the arena, the team dialog): full body, a bit farther than the
+    -- a creature to look at (the AzeCaught views, the arena, the team dialog): full body, a bit farther than the
     -- client's own fit, turned a little; right-drag turns, the wheel zooms (remembered per NPC)
     portrait = { frameType = "DressUpModel", camera = 1.35, facing = 0.4, turn = true, zoom = true, zoomMemory = true },
     -- a creature inside a game scene (the runners, Survivor, the duel): room for a big creature, no turning or zooming,

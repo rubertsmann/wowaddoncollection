@@ -73,17 +73,17 @@ function onGameEvent.PLAYER_LOGIN()
         addon.Events.Fire("GAMES_CHANGED")
     end
     if addon.LaneRunner.ResolvePending(addon.Utility.Now()) then
-        addon.Log.Information("games.lanes", "an unfinished staked Survivor Dash run was booked as lost")
+        addon.Log.Information("games.lanes", "an unfinished staked Companion Surfer run was booked as lost")
         addon.Events.Fire("GAMES_CHANGED")
     end
-    addon.Log.Protected("caught.start", "starting AZEcaught failed", addon.Catcher.Start)
+    addon.Log.Protected("caught.start", "starting AzeCaught failed", addon.Catcher.Start)
     addon.Log.Protected("challenge.start", "starting the challenges failed", addon.ChallengeTracker.Start)
     addon.Communication.canonicalNameVersion = addon.Utility.realmAliasVersion
     addon.Communication.ready = true   -- the current character is known now; Start refuses to run before this
     addon.Communication.Start()
     if addon.dbStatus == "newer" then
         C_Timer.After(5, function()
-            addon.Print(addon.Text["Saved data was written by a newer GuildGames and is left untouched. Nothing is saved this session. Please update the addon."])
+            addon.Print(addon.Text["Saved data was written by a newer AzeCaught and is left untouched. Nothing is saved this session. Please update the addon."])
         end)
     end
     C_Timer.After(3, function()
@@ -119,7 +119,7 @@ function onGameEvent.PLAYER_GUILD_UPDATE() addon.Communication.Start() end
 
 -- The client blocked a function only Blizzard code may call ("reserved for the Blizzard UI" dialog) and blamed this
 -- addon (the event is caught in Core/Base/Init.lua, the first file). Logged with the function name, the combat state, the
--- stack and the last AZEcaught steps, so the cause can be found from /gg debug (or the SavedVariables file).
+-- stack and the last AzeCaught steps, so the cause can be found from /gg debug (or the SavedVariables file).
 ---@param details table { kind, function, combat, stack }
 function addon.OnActionBlocked(details)
     details.lastSteps = table.concat(addon.AzeCaught.JournalLines(3), " || ")

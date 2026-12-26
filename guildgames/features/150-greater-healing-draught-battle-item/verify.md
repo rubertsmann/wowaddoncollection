@@ -18,7 +18,7 @@ Result after work:    `luajit tests/run.lua` -> 747 passed, 0 failed
 | RF3 | Duel at the 3-item limit | test_duel greater draught test: fourth item "items" | OFFLINE | 747 passed, 0 failed | pass | 2026-12-17 |
 
 ## In-game checklist (things only the user can do)
-- [ ] Buy one in the Shop, start an NPC duel, Items > Greater Healing Draught: the active companion heals 65% (number over the bar).
+- [ ] Buy one in the Shop (at an innkeeper, or `/ggd shop`), start an NPC duel, Items > Greater Healing Draught: the active companion heals 65% (number over the bar).
 - [ ] After a lost NPC duel (wounded, not fainted): Abilities > Items, click it: the health ring goes up 65%.
 
 ## Accepted gaps

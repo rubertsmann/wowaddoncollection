@@ -1,6 +1,6 @@
 # Boss signature moves
 
-Status: verifying | Since version: next minor | Spec: [spec](spec.md) | Verification: [verify](verify.md)
+Status: verifying | Since version: 1.23.0| Spec: [spec](spec.md) | Verification: [verify](verify.md)
 
 ## What it does
 20 dungeon bosses teach a move of their own instead of a shared template. 26 more bosses got a better fitting template.
@@ -35,6 +35,7 @@ Status: verifying | Since version: next minor | Spec: [spec](spec.md) | Verifica
 - Another signature: add the npc to `SIGNATURES` in `tools/boss_move_data.py`, run it, add the table entry and DE text.
 
 ## Limits and known issues
+- Only the last two bosses of a dungeon still give their own move (feature 197); the others stay learnable from owned books.
 - A companion that already knows one of these moves gets the new move with the update.
 
 ## Changelog line

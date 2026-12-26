@@ -10,6 +10,7 @@
     ],
     "dev": {
         "savedVariables": "GuildGamesDevDB",
+        "only": ["Core/Data/ForeverDungeonData.lua"],
         "replace": {
             "Bindings.xml": [
                 ["\"AZECAUGHT_THROW\"", "\"AZECAUGHT_THROW_DEV\""],

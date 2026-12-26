@@ -34,7 +34,7 @@ local GAME_ICONS = { coin = "Interface\\Icons\\INV_Misc_Coin_01",
     lanes = "Interface\\Icons\\Spell_Nature_Swiftness",
     challenges = "Interface\\Icons\\INV_Misc_Note_02" }
 GamesTab.GAME_ICONS = GAME_ICONS
--- the game switch: AZEcaught first (its own panel with its own guild view; not a casino game, so not in Games.ORDER),
+-- the game switch: AzeCaught first (its own panel with its own guild view; not a casino game, so not in Games.ORDER),
 -- then the casino games (Games.ORDER, each with a casino leaderboard), then the two runners (distance boards), then
 -- the weekly challenges
 ---@return string[]
@@ -814,7 +814,10 @@ local function createWalletRow(parent)
     local row = CreateFrame("Frame", nil, parent)
     row.when = column(row, WALLET_COLUMNS.when[2], "LEFT", WALLET_COLUMNS.when[1])
     row.what = column(row, WALLET_COLUMNS.what[2], "LEFT", WALLET_COLUMNS.what[1])
-    if row.what.SetWordWrap then row.what:SetWordWrap(false) end   -- a long line ends in "..."
+    if row.what.SetWordWrap then row.what:SetWordWrap(false) end   -- a long line ends in "...", the hover shows all of it
+    row:EnableMouse(true)
+    row:SetScript("OnEnter", function(self) if self.fullText then GamesTab.ShowLinesTooltip(self, self.fullText, { 1, 1, 1 }, {}) end end)
+    row:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     row.amount = column(row, WALLET_COLUMNS.amount[2], "RIGHT", WALLET_COLUMNS.amount[1])
     return row
 end
@@ -824,6 +827,7 @@ end
 local function fillWalletRow(row, entry)
     row.when:SetText("|cff999999" .. addon.UI.Widgets.TimeAgo(entry.t) .. "|r")
     row.what:SetText(entry.text)
+    row.fullText = entry.text
     row.amount:SetText(signedGold(entry.amount))
 end
 
@@ -889,8 +893,8 @@ function GamesTab.Build(stage, sidebar, header, bottomBar)
     -- game switch (header) and one panel per game (stage)
     widgets.gameButtons, widgets.panels = {}, {}
     -- the switch shows one icon per game; the name is its tooltip
-    local gameLabels = { coin = Text["Coin flip"], slots = Text["Slots"], survivor = Text["Survivor"], caught = Text["AZEcaught"],
-        runner = Text["Companion Dash"], lanes = Text["Survivor Dash"], challenges = Text["Challenges"] }
+    local gameLabels = { coin = Text["Coin flip"], slots = Text["Slots"], survivor = Text["Companion Survivor"], caught = Text["AzeCaught"],
+        runner = Text["Companion Dash"], lanes = Text["Companion Surfer"], challenges = Text["Challenges"] }
     local previousButton
     for _, gameKey in ipairs(switchOrder()) do
         local key = gameKey
@@ -916,9 +920,9 @@ function GamesTab.Build(stage, sidebar, header, bottomBar)
     buildCoinPanel(widgets.panels.coin)
     addon.Log.Protected("games.slots", "building the slot machine failed", addon.SlotMachine.Build, widgets.panels.slots)
     addon.Log.Protected("games.survivor", "building the survivor arena failed", addon.SurvivorArena.Build, widgets.panels.survivor)
-    addon.Log.Protected("caught.ui", "building the AZEcaught panel failed", addon.AzeCaughtPanel.Build, widgets.panels.caught)
+    addon.Log.Protected("caught.ui", "building the AzeCaught panel failed", addon.AzeCaughtPanel.Build, widgets.panels.caught)
     addon.Log.Protected("games.runner", "building the runner failed", addon.RunnerView.Build, widgets.panels.runner)
-    addon.Log.Protected("games.lanes", "building Survivor Dash failed", addon.LaneRunnerView.Build, widgets.panels.lanes)
+    addon.Log.Protected("games.lanes", "building Companion Surfer failed", addon.LaneRunnerView.Build, widgets.panels.lanes)
     addon.Log.Protected("games.challenges", "building the challenges failed", addon.ChallengesView.Build, widgets.panels.challenges)
     -- the money pool, in the bottom bar
     widgets.balanceText = Widgets.CreateFontString(bottomBar, "GameFontHighlightSmall", "CENTER")

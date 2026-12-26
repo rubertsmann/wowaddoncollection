@@ -1,6 +1,6 @@
 ---
 name: guildgames-survivor-skills-page
-description: Use when adding to, changing, rebuilding or upgrading the GuildGames Survivor skills helper page (docs/survivor-skills.html, the relation map of every tower ability with animations, families and the Paths & elements tab), when a Survivor ability, split path or element ships into Core/Minigames/Survivor.lua, or after any Survivor ability change so the page and its artifact show current numbers.
+description: Use when adding to, changing, rebuilding or upgrading the GuildGames (AzeCaught) Companion Survivor skills helper page (docs/survivor-skills.html, the relation map of every tower ability with animations, families and the Paths & elements tab), when a Survivor ability, split path or element ships into Core/Minigames/Survivor.lua, or after any Survivor ability change so the page and its artifact show current numbers.
 ---
 
 # The Survivor skills page
@@ -42,6 +42,8 @@ code by hand (rules.ts: WeaponStats, launch, the projectile loop, DefenseStats),
 refuses a path without an entry, a drop the plain ability is not boosted by, and an unknown key; where the numbers can
 show a link (might on the phoenix burst, maximum health on colossus damage, volley on flamesnake) it asserts it too, so
 add such an assert with each new entry. The check counts one card per path and each `drops` note.
+
+The TypeScript behind the Play tab and the rules: skill `guildgames-survivor-ts`.
 
 ## Rebuild (after every change to Survivor, the store, the generator or the template)
 Run from `guildgames/`:

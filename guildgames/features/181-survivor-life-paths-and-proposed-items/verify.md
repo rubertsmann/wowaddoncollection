@@ -17,7 +17,7 @@ Result after work:    `luajit tests/run.lua` -> 777 passed, 0 failed
 | look | page looks right in a browser | open the artifact | NOT-VERIFIED | Chrome extension not connected | needs user | |
 
 ## In-game checklist (things only the user can do)
-- [ ] <exact steps, expected result>
+- [ ] Open `docs/survivor-skills.html` in a browser: the relation map, the Proposed tab and the Paths & elements tab look right.
 
 ## Accepted gaps
 - <row id>: accepted by <user> on <date>, reason:

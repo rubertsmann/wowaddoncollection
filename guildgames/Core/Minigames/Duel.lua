@@ -2,23 +2,27 @@ local addonName, addon = ...
 
 -- Companion duels: a turn-based fight of two teams of 1..TEAM_LIMIT companions. Pure and deterministic: the two clients
 -- of a duel feed the same actions into the same state and get the same result (randomness only from the fight id and
--- the turn). Moves and battle item effects come from DuelMoves; this module only runs the turns.
+-- the turn). Moves and battle item effects come from DuelMoves; this module only runs the rounds.
 --
--- Turns alternate; the side whose first duelist is faster starts (a tie: side a, the inviter). A turn is one action:
+-- A round: both sides choose one action without knowing the other's, then both run (Duel.ResolveRound), each as one
+-- turn of its side:
 --   { k = "move", id }   { k = "switch", slot }   { k = "item", id, slot? }   { k = "forfeit" } (any time, either side)
--- A fainted active duelist must be replaced by its owner ({ k = "replace", slot }) before the next turn; that is free.
--- Apply never changes the state it gets: it returns a new state and the events, or nil and a reason.
+-- Duel.Order says who runs first: a switch, then a battle item, then a move that always acts first (`first`), then the
+-- other moves by speed. A side whose active duelist is stunned, asleep or charging has nothing to choose (MustChoose);
+-- a round in which nobody chooses runs at once. A fainted active duelist is replaced at the end of the round
+-- ({ k = "replace", slot }), which is free.
+-- Nothing here changes the state it gets: a new state and the events come back, or nil and a reason.
 --
--- The start of a side's turn (its active duelist): its own field ticks; the shield ticks; damage and heal over time tick (a faint: the replacement comes first, then the turn); a stunned or sleeping
--- duelist skips the turn and a charging one fires its charged move, both on their own. The end of a side's turn: the
--- whole team's cooldowns and the actor's silence and taunt tick. Cooldown N = blocked for the next N own turns.
--- Block, guard and counter last until the duelist acts again (or its turn is skipped).
+-- A turn (of the side's active duelist), start: its own field ticks; the shield ticks; damage and heal over time tick;
+-- a stunned or sleeping duelist skips and a charging one fires its charged move. Then the action, checked again: the
+-- round may have made it impossible (a `lost` event). End: the whole team's cooldowns and the actor's silence and taunt
+-- tick. Cooldown N = blocked for the next N own turns. Block, guard and counter last until the duelist's next turn.
 ---@class DuelModule
 local Duel = {}
 addon.Duel = Duel
 
 Duel.TEAM_LIMIT = 6
-Duel.TURN_LIMIT = 150
+Duel.ROUND_LIMIT = 75
 Duel.HEALTH_PER_VIT = 3.5
 Duel.ITEMS_PER_FIGHT = 3
 
@@ -45,15 +49,14 @@ local MODULUS, MULTIPLIER = 2147483647, 48271   -- Park-Miller, as in Arena: exa
 
 ---@class DuelState
 ---@field seed integer
----@field turn integer
----@field side "a"|"b" whose turn it is
----@field phase "turn"|"replace"|"ended"
+---@field round integer
+---@field turn integer turns taken so far + 1 (each turn has its own rolls)
+---@field phase "choose"|"replace"|"ended"
 ---@field replace { a: boolean|nil, b: boolean|nil } sides that must pick a replacement
 ---@field sides { a: DuelSide, b: DuelSide }
 ---@field winner "a"|"b"|"draw"|nil
 ---@field why string|nil how it ended: "ko", "forfeit", "turns"
 ---@field field { element: string, turns: integer, bonus: number, s: "a"|"b" }|nil the arena field (one at a time)
----@field begun integer the turn whose start was processed
 
 local function other(side) return side == "a" and "b" or "a" end
 
@@ -137,9 +140,7 @@ function Duel.New(teamA, teamB, id, startHealth)
     startHealth = type(startHealth) == "table" and startHealth or {}
     local sideA, sideB = newSide(teamA, startHealth.a), newSide(teamB, startHealth.b)
     if not (sideA and sideB) then return nil, "team" end
-    local speedA, speedB = sideA.team[1].f.spd or 0, sideB.team[1].f.spd or 0
-    return { seed = Duel.Seed(id), turn = 1, side = speedB > speedA and "b" or "a", phase = "turn", replace = {},
-        sides = { a = sideA, b = sideB }, begun = 1 }
+    return { seed = Duel.Seed(id), round = 1, turn = 1, phase = "choose", replace = {}, sides = { a = sideA, b = sideB } }
 end
 
 ---@param side DuelSide
@@ -166,7 +167,7 @@ local function finish(state, winner, why, events)
     events[#events + 1] = { k = "win", s = winner, why = why }
 end
 
--- After the events of an action: faints, the end, replacements.
+-- After a turn or a part of it: faints, and the end when a team has nobody left (replacements wait for the round's end).
 ---@param state DuelState
 ---@param events table[]
 local function settle(state, events)
@@ -183,11 +184,6 @@ local function settle(state, events)
     if not alive.a and not alive.b then return finish(state, "draw", "ko", events) end
     if not alive.a then return finish(state, "b", "ko", events) end
     if not alive.b then return finish(state, "a", "ko", events) end
-    for _, key in ipairs({ "a", "b" }) do
-        local side = state.sides[key]
-        if side.team[side.active].hp <= 0 then state.replace[key] = true end
-    end
-    if state.replace.a or state.replace.b then state.phase = "replace" end
 end
 
 ---@param side DuelSide
@@ -209,29 +205,33 @@ end
 local function resolve(state, side, entry, action, events)
     local context = addon.DuelMoves.Context(state, side, entry.id, Duel.Random(state.seed, state.turn), events)
     context.slot, context.charged = action.slot, action.charged
-    local ok = pcall(entry.resolve, context)
+    local ok = pcall(function()
+        local before = addon.DuelWaits.Before(context)
+        entry.resolve(context)
+        addon.DuelWaits.After(context, before)
+    end)
     if not ok then return nil, action.k end
     return context
 end
 
-local beginTurn
+local BITE_ROLL = 17   -- added to the seed: the roll of a bite is not the one of the move before it
+local ORDER_ROLL = 29  -- the roll that breaks a tie in speed
 
--- The duelist acts (or its turn is taken from it): its block, guard and counter end (they last until its next turn).
+-- The duelist acts (or its turn is taken from it): its block, guard, counter, smoke and crystal end (they last until its next turn).
 ---@param duelist Duelist
 local function ready(duelist)
     duelist.block = false
-    addon.DuelMoves.ClearStatus(duelist, "guard")
-    addon.DuelMoves.ClearStatus(duelist, "counter")
+    for _, kind in ipairs({ "guard", "counter", "smoke", "crystal" }) do addon.DuelMoves.ClearStatus(duelist, kind) end
 end
 
--- The turn of `side` is over: faints, cooldowns, silence and taunt of `actor`, `used` starts its cooldown, the turn
--- passes, the turn limit, the next side's turn start.
+-- The turn of `side` is over: faints, cooldowns, silence and taunt of `actor`, `used` starts its cooldown.
 ---@param state DuelState
 ---@param side "a"|"b"
 ---@param events table[]
 ---@param actor Duelist the duelist that took the turn
 ---@param used? { id: string, cooldown: integer }
 local function endTurn(state, side, events, actor, used)
+    addon.DuelWaits.Bite(state, side, Duel.Random(state.seed + BITE_ROLL, state.turn)(), events)
     settle(state, events)
     if state.phase == "ended" then return end
     for _, duelist in ipairs(state.sides[side].team) do
@@ -244,13 +244,9 @@ local function endTurn(state, side, events, actor, used)
             if status.turns <= 0 then addon.DuelMoves.ClearStatus(actor, kind) end
         end
     end
+    addon.DuelWaits.Finish(state, side, actor, events)
     if used then actor.cd[used.id] = used.cooldown end
-    state.turn, state.side = state.turn + 1, other(side)
-    if state.turn > Duel.TURN_LIMIT then
-        local shareA, shareB = healthShare(state.sides.a), healthShare(state.sides.b)
-        return finish(state, shareA > shareB and "a" or shareB > shareA and "b" or "draw", "turns", events)
-    end
-    beginTurn(state, events)
+    state.turn = state.turn + 1
 end
 
 -- Runs a move of the active duelist of `side`; returns the cooldown it starts, or nil and why it failed.
@@ -265,18 +261,16 @@ local function runMove(state, side, entry, action, events)
     if not context.noCooldown and context.user.hp > 0 then
         addon.DuelEffects.Record(context.user, side, state.sides[side].active, entry, events, first)
     end
-    if (entry.cooldown or 0) > 0 and not context.noCooldown then return { id = entry.id, cooldown = entry.cooldown } end
+    if (entry.cooldown or 0) > 0 and not context.noCooldown and not context.readied then return { id = entry.id, cooldown = entry.cooldown } end
     return false
 end
 
--- The start of the turn of state.side (once per turn; after a replacement the new duelist acts without it).
+-- The start of a turn of `side`: its field, the active duelist's shield, damage and heal over time, the stew.
 ---@param state DuelState
+---@param side "a"|"b"
 ---@param events table[]
-beginTurn = function(state, events)
-    if state.phase ~= "turn" or state.begun == state.turn then return end
-    state.begun = state.turn
+local function startTurn(state, side, events)
     local DuelMoves = addon.DuelMoves
-    local side = state.side
     local team = state.sides[side]
     local duelist = team.team[team.active]
     local field = state.field
@@ -312,56 +306,37 @@ beginTurn = function(state, events)
         hot.turns = hot.turns - 1
         if hot.turns <= 0 then DuelMoves.ClearStatus(duelist, "hot") end
     end
+    addon.DuelWaits.Begin(state, side, events)
     settle(state, events)
-    if state.phase ~= "turn" then return end
-    local skipped = DuelMoves.Status(duelist, "stun") or DuelMoves.Status(duelist, "sleep") or DuelMoves.Status(duelist, "charge")
-    if skipped then ready(duelist) end
-    if DuelMoves.Status(duelist, "stun") then
-        DuelMoves.ClearStatus(duelist, "stun")
-        events[#events + 1] = { k = "skip", s = side, t = side, why = "stun" }
-        addon.DuelEffects.Pause(duelist, true)
-        return endTurn(state, side, events, duelist, nil)
-    end
-    local sleep = DuelMoves.Status(duelist, "sleep")
-    if sleep then
-        sleep.turns = sleep.turns - 1
-        events[#events + 1] = { k = "skip", s = side, t = side, why = "sleep" }
-        addon.DuelEffects.Pause(duelist, true)
-        if sleep.turns <= 0 then
-            DuelMoves.ClearStatus(duelist, "sleep")
-            events[#events + 1] = { k = "wake", s = side, t = side }
-        end
-        return endTurn(state, side, events, duelist, nil)
-    end
-    local charge = DuelMoves.Status(duelist, "charge")
-    if charge then
-        DuelMoves.ClearStatus(duelist, "charge")
-        local entry = DuelMoves.MOVES[charge.move]
-        if entry then
-            local used = runMove(state, side, entry, { k = "move", id = entry.id, charged = true }, events)
-            return endTurn(state, side, events, duelist, used or nil)
-        end
-    end
 end
 
--- The reason a move or item can't be used now, or nil when it can.
+-- A duelist whose turn runs by itself: "stun", "sleep", "charge", or nil.
+---@param duelist Duelist
+---@return string|nil
+local function bound(duelist)
+    for _, kind in ipairs({ "stun", "sleep", "charge" }) do if addon.DuelMoves.Status(duelist, kind) then return kind end end
+end
+
+-- Whether what an action does has nothing to work on: it needs the opponent's active duelist, and that one has fallen.
+---@param state DuelState
+---@param side "a"|"b"
+---@param entry DuelMove
+---@return boolean
+local function missesTarget(state, side, entry)
+    local enemies = state.sides[other(side)]
+    if enemies.team[enemies.active].hp > 0 then return false end
+    local needs = entry.needsTarget
+    if type(needs) == "function" then return needs(state.sides[side], state) end
+    return needs == true or addon.DuelAbilities.NeedsTarget(entry)
+end
+
+-- Why the active duelist of `side` can't take this action now, or nil when it can.
 ---@param state DuelState
 ---@param side "a"|"b"
 ---@param action table
 ---@return string|nil
-function Duel.Refusal(state, side, action)
-    if type(state) ~= "table" or state.phase == "ended" then return "ended" end
-    if type(action) ~= "table" then return "action" end
-    if action.k == "forfeit" then return nil end
+local function usable(state, side, action)
     local team = state.sides[side]
-    if not team then return "side" end
-    if state.phase == "replace" then
-        if action.k ~= "replace" then return "replace" end
-        if not state.replace[side] then return "turn" end
-        return not canEnter(team, action.slot) and "slot" or nil
-    end
-    if action.k == "replace" then return "phase" end
-    if state.side ~= side then return "turn" end
     local duelist = team.team[team.active]
     if action.k == "switch" then return not canEnter(team, action.slot) and "slot" or nil end
     if action.k == "move" then
@@ -391,54 +366,272 @@ function Duel.Refusal(state, side, action)
     return "action"
 end
 
--- Applies one action of `side`. Returns the new state and its events, or nil and the reason it is not allowed.
+-- The duelist's action is taken from it (nothing is used up, no cooldown starts); `action` is nil when it had none.
+local function lose(state, side, duelist, action, why, events)
+    events[#events + 1] = { k = "lost", s = side, t = side, slot = state.sides[side].active, why = why,
+        mv = action and action.k == "move" and action.id or nil, id = action and action.k == "item" and action.id or nil }
+    duelist.lastMove = nil
+    addon.DuelEffects.Pause(duelist)
+end
+
+-- The action of the active duelist of `side`; returns the cooldown it starts, if any.
+---@return { id: string, cooldown: integer }|nil used
+local function act(state, side, duelist, action, events)
+    local team = state.sides[side]
+    team.lastItem = nil
+    if action.k == "switch" then
+        addon.DuelWaits.Crossed(state, side, team.active, events)
+        addon.DuelMoves.Leave(duelist)
+        team.active = action.slot
+        events[#events + 1] = { k = "switch", s = side, slot = action.slot }
+        addon.DuelWaits.Crossed(state, side, action.slot, events)
+        return nil
+    end
+    if action.k == "move" then
+        local used, reason = runMove(state, side, addon.DuelMoves.MOVES[action.id], action, events)
+        if used == nil then lose(state, side, duelist, action, reason, events) end
+        return used or nil
+    end
+    events[#events + 1] = { k = "item", s = side, id = action.id }
+    if not resolve(state, side, addon.DuelMoves.ITEMS[action.id], action, events) then
+        lose(state, side, duelist, action, "item", events)
+        return nil
+    end
+    team.lastItem = action.id
+    team.items = team.items + 1
+    duelist.lastMove = nil
+    addon.DuelEffects.Pause(duelist)
+end
+
+-- What a stunned, sleeping or charging duelist does with its turn.
+---@return { id: string, cooldown: integer }|nil used
+local function actBound(state, side, duelist, kind, events)
+    local DuelMoves = addon.DuelMoves
+    if kind == "charge" then
+        local id = DuelMoves.Status(duelist, "charge").move
+        local entry = DuelMoves.MOVES[id]
+        if entry and missesTarget(state, side, entry) then
+            -- the charge is kept for the opponent that comes next
+            events[#events + 1] = { k = "lost", s = side, t = side, slot = state.sides[side].active, why = "target", mv = id }
+            return nil
+        end
+        DuelMoves.ClearStatus(duelist, "charge")
+        return entry and runMove(state, side, entry, { k = "move", id = id, charged = true }, events) or nil
+    end
+    events[#events + 1] = { k = "skip", s = side, t = side, why = kind }
+    addon.DuelEffects.Pause(duelist, true)
+    local status = DuelMoves.Status(duelist, kind)
+    if kind == "stun" then DuelMoves.ClearStatus(duelist, "stun") return nil end
+    status.turns = status.turns - 1
+    if status.turns <= 0 then
+        DuelMoves.ClearStatus(duelist, "sleep")
+        events[#events + 1] = { k = "wake", s = side, t = side }
+    end
+end
+
+-- One turn of `side` with the action chosen for `chosen` (its active duelist when the round began).
+---@param state DuelState
+---@param side "a"|"b"
+---@param action table|nil
+---@param chosen Duelist
+---@param events table[]
+---@param part? "start"|"act" only the start (with the whole turn when it runs by itself) or only the rest
+local function takeTurn(state, side, action, chosen, events, part)
+    if part ~= "act" then
+        startTurn(state, side, events)
+        if state.phase == "ended" then return end
+    end
+    local team = state.sides[side]
+    local duelist = team.team[team.active]
+    local kind = part ~= "act" and duelist.hp > 0 and bound(duelist) or nil
+    if part == "start" and not kind then return end
+    ready(duelist)
+    local used
+    if kind then
+        used = actBound(state, side, duelist, kind, events)
+    elseif duelist.hp > 0 then
+        local why = duelist ~= chosen and "replaced" or not action and "woken" or usable(state, side, action)
+        if not why and action.k ~= "switch" then
+            local entry = (action.k == "move" and addon.DuelMoves.MOVES or addon.DuelMoves.ITEMS)[action.id]
+            if missesTarget(state, side, entry) then why = "target" end
+        end
+        if why then
+            team.lastItem = nil
+            lose(state, side, duelist, action, why, events)
+        else
+            used = act(state, side, duelist, action, events)
+        end
+    end
+    endTurn(state, side, events, duelist, used)
+end
+
+-- One turn of one side alone, for the bot and the tests: a new state and its events.
+---@param state DuelState
+---@param side "a"|"b"
+---@param action table|nil
+---@param part? "start"|"act"
+---@return DuelState
+---@return table[] events
+function Duel.Turn(state, side, action, part)
+    local result, events = copy(state), {}
+    takeTurn(result, side, action, Duel.Active(result, side), events, part)
+    return result, events
+end
+
+---@param duelist Duelist
+---@param speed? "quick"|"normal"|"slow"
+---@return integer
+function Duel.SpeedOf(duelist, speed)
+    return math.floor((duelist.f.spd or 0) * addon.DuelMoves.SPEEDS[speed or "normal"] / 100 + 0.5)
+end
+
+local ORDER_REASONS = { "switch", "item", "first", "speed" }
+
+-- The order group of what a side does this round and the speed it does it with.
+local function haste(state, side, action)
+    local duelist = Duel.Active(state, side)
+    local kind = bound(duelist)
+    if kind then
+        local charge = kind == "charge" and addon.DuelMoves.Status(duelist, "charge")
+        local entry = charge and addon.DuelMoves.MOVES[charge.move]
+        return 4, Duel.SpeedOf(duelist, entry and entry.speed), entry ~= nil and entry ~= false
+    end
+    if not action then return 4, Duel.SpeedOf(duelist), false end
+    if action.k == "switch" then return 1, Duel.SpeedOf(duelist), true end
+    if action.k == "item" then return 2, Duel.SpeedOf(duelist), true end
+    local entry = addon.DuelMoves.MOVES[action.id]
+    if entry and entry.first then return 3, Duel.SpeedOf(duelist), true end
+    return 4, Duel.SpeedOf(duelist, entry and entry.speed), true
+end
+
+-- Who runs first this round and why: "switch", "item", "first", "speed" or "roll" (the same speed); `a` and `b` are the
+-- speeds the two act with, `both` whether both really act.
+---@param state DuelState
+---@param actions { a: table|nil, b: table|nil }
+---@return { first: "a"|"b", why: string, a: integer, b: integer, both: boolean }
+function Duel.Order(state, actions)
+    local groupA, speedA, actsA = haste(state, "a", actions.a)
+    local groupB, speedB, actsB = haste(state, "b", actions.b)
+    local first, why
+    if groupA ~= groupB then
+        first, why = groupA < groupB and "a" or "b", ORDER_REASONS[math.min(groupA, groupB)]
+    elseif speedA ~= speedB then
+        first, why = speedA > speedB and "a" or "b", "speed"
+    else
+        first, why = Duel.Random(state.seed + ORDER_ROLL, state.turn)() < 0.5 and "a" or "b", "roll"
+    end
+    return { first = first, why = why, a = speedA, b = speedB, both = actsA and actsB }
+end
+
+-- Whether `side` has an action to choose in this round.
+---@param state DuelState
+---@param side "a"|"b"
+---@return boolean
+function Duel.MustChoose(state, side)
+    return state.phase == "choose" and state.sides[side] ~= nil and bound(Duel.Active(state, side)) == nil
+end
+
+-- Runs the round with the chosen actions, then every following round in which nobody has anything to choose.
+---@param state DuelState changed in place
+---@param actions { a: table|nil, b: table|nil }
+---@param events table[]
+---@param parts? { last: integer, state: DuelState }[] filled with the state after each part of the events
+local function runRounds(state, actions, events, parts)
+    local function part() if parts then parts[#parts + 1] = { last = #events, state = copy(state) } end end
+    while true do
+        local order = Duel.Order(state, actions)
+        if order.both then events[#events + 1] = { k = "order", s = order.first, why = order.why, a = order.a, b = order.b } part() end
+        local chosen = { a = Duel.Active(state, "a"), b = Duel.Active(state, "b") }
+        for _, side in ipairs({ order.first, other(order.first) }) do
+            takeTurn(state, side, actions[side], chosen[side], events)
+            if state.phase == "ended" then return end
+            part()
+        end
+        if state.round >= Duel.ROUND_LIMIT then
+            local shareA, shareB = healthShare(state.sides.a), healthShare(state.sides.b)
+            return finish(state, shareA > shareB and "a" or shareB > shareA and "b" or "draw", "turns", events)
+        end
+        for _, side in ipairs({ "a", "b" }) do
+            if Duel.Active(state, side).hp <= 0 then state.replace[side], state.phase = true, "replace" end
+        end
+        if state.phase == "replace" then return end
+        state.round = state.round + 1
+        if Duel.MustChoose(state, "a") or Duel.MustChoose(state, "b") then return end
+        actions = {}
+    end
+end
+
+-- The reason an action can't be chosen now, or nil when it can.
 ---@param state DuelState
 ---@param side "a"|"b"
 ---@param action table
+---@return string|nil
+function Duel.Refusal(state, side, action)
+    if type(state) ~= "table" or state.phase == "ended" then return "ended" end
+    if type(action) ~= "table" then return "action" end
+    if action.k == "forfeit" then return nil end
+    local team = state.sides[side]
+    if not team then return "side" end
+    if state.phase == "replace" then
+        if action.k ~= "replace" then return "replace" end
+        if not state.replace[side] then return "turn" end
+        return not canEnter(team, action.slot) and "slot" or nil
+    end
+    if action.k == "replace" then return "phase" end
+    if not Duel.MustChoose(state, side) then return "turn" end
+    return usable(state, side, action)
+end
+
+-- Runs a round: `actions` has one action for every side that must choose. Returns the new state and its events, or nil
+-- and the reason ("choose": an action is missing).
+---@param state DuelState
+---@param actions { a: table|nil, b: table|nil }
+---@param parts? { last: integer, state: DuelState }[] an empty table to fill for whoever plays the events: the state after each turn
 ---@return DuelState|nil
 ---@return table[]|string events, or the reason
-function Duel.Apply(state, side, action)
+function Duel.ResolveRound(state, actions, parts)
+    if state.phase ~= "choose" then return nil, state.phase == "ended" and "ended" or "phase" end
+    for _, side in ipairs({ "a", "b" }) do
+        if Duel.MustChoose(state, side) and not actions[side] then return nil, "choose" end
+        if actions[side] then
+            local kind = actions[side].k
+            if kind ~= "move" and kind ~= "switch" and kind ~= "item" then return nil, "action" end
+            local refusal = Duel.Refusal(state, side, actions[side])
+            if refusal then return nil, refusal end
+        end
+    end
+    local result, events = copy(state), {}
+    runRounds(result, actions, events, parts)
+    return result, events
+end
+
+-- Applies what one side does alone: a forfeit, or the replacement of a fainted duelist. Returns the new state and its
+-- events, or nil and the reason it is not allowed (moves, switches and items only run in a round).
+---@param state DuelState
+---@param side "a"|"b"
+---@param action table
+---@param parts? { last: integer, state: DuelState }[] as for Duel.ResolveRound
+---@return DuelState|nil
+---@return table[]|string events, or the reason
+function Duel.Apply(state, side, action, parts)
     local refusal = Duel.Refusal(state, side, action)
     if refusal then return nil, refusal end
+    if side ~= "a" and side ~= "b" then return nil, "side" end
+    if action.k ~= "forfeit" and action.k ~= "replace" then return nil, "phase" end
     local result, events = copy(state), {}
     if action.k == "forfeit" then
-        if side ~= "a" and side ~= "b" then return nil, "side" end
         finish(result, other(side), "forfeit", events)
         return result, events
     end
-    local team = result.sides[side]
-    if action.k == "replace" then
-        team.active = action.slot
-        events[#events + 1] = { k = "switch", s = side, slot = action.slot }
-        result.replace[side] = nil
-        if not (result.replace.a or result.replace.b) then
-            result.phase = "turn"
-            beginTurn(result, events)
-        end
-        return result, events
+    result.sides[side].active = action.slot
+    events[#events + 1] = { k = "switch", s = side, slot = action.slot }
+    addon.DuelWaits.Crossed(result, side, action.slot, events)
+    if parts then parts[#parts + 1] = { last = #events, state = copy(result) } end
+    result.replace[side] = nil
+    if not (result.replace.a or result.replace.b) then
+        result.phase, result.round = "choose", result.round + 1
+        if not (Duel.MustChoose(result, "a") or Duel.MustChoose(result, "b")) then runRounds(result, {}, events, parts) end
     end
-    local actor = team.team[team.active]
-    ready(actor)
-    team.lastItem = action.k == "item" and action.id or nil
-    local used
-    if action.k == "switch" then
-        addon.DuelMoves.Leave(actor)
-        team.active = action.slot
-        events[#events + 1] = { k = "switch", s = side, slot = action.slot }
-    elseif action.k == "move" then
-        local reason
-        used, reason = runMove(result, side, addon.DuelMoves.MOVES[action.id], action, events)
-        if used == nil then return nil, reason end
-    else
-        local entry = addon.DuelMoves.ITEMS[action.id]
-        events[#events + 1] = { k = "item", s = side, id = action.id }
-        local context, reason = resolve(result, side, entry, action, events)
-        if not context then return nil, reason end
-        team.items = team.items + 1
-        actor.lastMove = nil
-        addon.DuelEffects.Pause(actor)
-    end
-    endTurn(result, side, events, actor, used or nil)
     return result, events
 end
 
@@ -446,12 +639,13 @@ end
 ---@param state DuelState
 ---@return integer
 function Duel.Checksum(state)
-    local parts = { state.turn, state.side, state.phase, state.replace.a and 1 or 0, state.replace.b and 1 or 0 }
+    local parts = { state.turn, state.round, state.phase, state.replace.a and 1 or 0, state.replace.b and 1 or 0 }
     for _, key in ipairs({ "a", "b" }) do
         local side = state.sides[key]
         parts[#parts + 1] = side.active
         parts[#parts + 1] = side.items
         parts[#parts + 1] = side.revived and 1 or 0
+        parts[#parts + 1] = addon.DuelWaits.Key(side)
         for _, duelist in ipairs(side.team) do
             parts[#parts + 1] = duelist.hp
             parts[#parts + 1] = duelist.stages.atk
@@ -465,13 +659,13 @@ function Duel.Checksum(state)
             for _, id in ipairs(ids) do parts[#parts + 1] = id .. "=" .. duelist.cd[id] end
             for _, status in ipairs(duelist.status or {}) do
                 parts[#parts + 1] = table.concat({ status.kind, status.turns or "", status.pct or "", status.hp or "",
-                    status.share or "", status.move or "", status.full or "" }, ":")
+                    status.share or "", status.move or "", status.full or "", status.uses or "", status.power or "",
+                    status.bonus or "" }, ":")
             end
         end
     end
     local field = state.field
     parts[#parts + 1] = field and table.concat({ field.element, field.turns, field.bonus, field.s }, ":") or "-"
-    parts[#parts + 1] = state.begun or 0
     return Duel.Seed(table.concat(parts, ","))
 end
 

@@ -36,18 +36,18 @@ end
 local Harness = {}
 
 -- the pure modules, in TOC order
-Harness.PURE_FILES = { "Core/Base/Utility.lua", "Core/Base/Log.lua", "Core/Debug/Trace.lua", "Core/Base/Locale.lua",
+Harness.PURE_FILES = { "Core/Base/Utility.lua", "Core/Base/Sha256.lua", "Core/Base/Log.lua", "Core/Debug/Trace.lua", "Core/Base/Locale.lua",
     "Locales/enUS.lua", "Locales/deDE.lua", "Core/Net/Codec.lua", "Core/Net/Guard.lua", "Core/Data/Store.lua",
     "Core/Data/Games.lua", "Core/Minigames/CoinFlip.lua", "Core/Minigames/Slots.lua", "Core/Minigames/Survivor.lua", "Core/Minigames/SurvivorBetting.lua", "Core/Minigames/Runner.lua",
-    "Core/Minigames/LaneRunner.lua", "Core/Data/Wallet.lua", "Core/Data/Boards.lua", "Core/Data/Circle.lua", "Core/Data/Challenges.lua", "Core/Data/ChangeLog.lua", "Core/Minigames/AzeCaught.lua", "Core/Minigames/Wounds.lua", "Core/Minigames/Items.lua", "Core/Minigames/Arena.lua", "Core/Minigames/DuelMoves.lua", "Core/Minigames/DuelEffects.lua", "Core/Minigames/DuelBossMoves.lua", "Core/Data/BossMoveData.lua", "Core/Minigames/DuelAbilities.lua", "Core/Minigames/BookShop.lua", "Core/Data/CreatureData.lua", "Core/Minigames/CreatureLibrary.lua", "Core/Minigames/CreatureCollect.lua", "Core/Minigames/NpcDuels.lua", "Core/Minigames/DungeonRun.lua", "Core/Data/DungeonData.lua", "Core/Minigames/Dungeons.lua", "Core/Data/NpcDialogueData.lua", "Core/Minigames/NpcDialogue.lua", "Core/Minigames/Innkeeper.lua", "Core/Minigames/Duel.lua", "Core/Minigames/DuelBot.lua", "Core/Minigames/DuelSession.lua", "Core/Minigames/DuelRemote.lua", "Core/Minigames/OutsideDuels.lua", "Core/View/Model.lua", "Core/View/DuelModel.lua", "Core/View/Tour.lua", "Core/Net/Sync.lua",
+    "Core/Minigames/LaneRunner.lua", "Core/Data/Wallet.lua", "Core/Data/Boards.lua", "Core/Data/Circle.lua", "Core/Data/Challenges.lua", "Core/Data/ChangeLog.lua", "Core/Minigames/AzeCaught.lua", "Core/Minigames/Wounds.lua", "Core/Minigames/Items.lua", "Core/Minigames/Arena.lua", "Core/Minigames/DuelMoves.lua", "Core/Minigames/DuelEffects.lua", "Core/Minigames/DuelWaits.lua", "Core/Minigames/DuelBossMoves.lua", "Core/Data/BossMoveData.lua", "Core/Data/BossSkillData.lua", "Core/Data/DungeonData.lua", "Core/Data/NpcDialogueData.lua", "Core/Data/ForeverDungeonData.lua", "Core/Minigames/DuelAbilities.lua", "Core/Minigames/BookShop.lua", "Core/Data/CreatureData.lua", "Core/Minigames/CreatureLibrary.lua", "Core/Minigames/CreatureCollect.lua", "Core/Minigames/NpcDuels.lua", "Core/Minigames/DungeonRun.lua", "Core/Minigames/Dungeons.lua", "Core/Minigames/NpcDialogue.lua", "Core/Minigames/Innkeeper.lua", "Core/Minigames/Duel.lua", "Core/Minigames/DuelBot.lua", "Core/Minigames/DuelSession.lua", "Core/Minigames/DuelRemote.lua", "Core/Minigames/OutsideDuels.lua", "Core/View/Model.lua", "Core/View/DuelModel.lua", "Core/View/Tour.lua", "Core/Net/Sync.lua",
     "Core/Net/Communication.lua", "Core/Net/OutsideChannel.lua" }
 
 -- A fresh addon table with every pure module loaded and an empty store.
----@param options? { now: integer }
+---@param options? { now?: integer, development?: boolean } development: what only the dev build has is loaded too
 ---@return table addon
 function Harness.addon(options)
-    local addon = { PROTOCOL_MAJOR = 2, PROTOCOL_MINOR = 4, PROTOCOL = 2, PREFIX = "GGames", TITLE = "GuildGames", VERSION = "0.0.0-test",
-        SlashCommands = {},
+    local addon = { PROTOCOL_MAJOR = 2, PROTOCOL_MINOR = 4, PROTOCOL = 2, PREFIX = "GGames", TITLE = "AzeCaught", VERSION = "0.0.0-test",
+        SlashCommands = {}, IS_DEVELOPMENT_BUILD = options and options.development or nil,
         Print = function() end }   -- same values as Core/Base/Init.lua (tests/test_load.lua pins them)
     Harness.clock = (options and options.now) or 1000
     GetServerTime = function() return Harness.clock end

@@ -209,7 +209,7 @@ end
 -- The panel's state: locked without a companion, else the stats and the start hint.
 function RunnerView.Refresh()
     if not widgets.area then return end
-    local companion = addon.AzeCaught.Active()
+    local companion = addon.AzeCaught.Main()
     local locked = companion == nil
     widgets.lockText:SetShown(locked)
     widgets.startButton:SetEnabled(not locked)
@@ -273,7 +273,7 @@ function RunnerView.Start()
         finish(state.run)
         return nil
     end
-    local companion = addon.AzeCaught.Active()
+    local companion = addon.AzeCaught.Main()
     if not companion or not widgets.area then return nil end
     local pool = Runner.BuildPool(addon.AzeCaught.State().collection)
     -- the armed items are used now; one that cannot be used (gone meanwhile) is simply left out
@@ -424,7 +424,7 @@ function RunnerView.Build(panel)
     widgets.hintText:SetText(Text["Click the top half to jump (hold: higher), hold the bottom half to duck. Space and the arrow keys work too."])
     widgets.lockText = Widgets.CreateFontString(overlay, "GameFontNormal", "CENTER")
     widgets.lockText:SetPoint("CENTER", area, "CENTER", 0, 20); widgets.lockText:SetWidth(Runner.WIDTH - 30)
-    widgets.lockText:SetText(Text["Catch a companion in AZEcaught first: it is the runner."])
+    widgets.lockText:SetText(Text["Catch a companion in AzeCaught first: it is the runner."])
     widgets.floatText = Widgets.CreateFontString(overlay, "GameFontNormalHuge", "CENTER"); widgets.floatText:Hide()
     bindInput(area)
 
@@ -439,7 +439,7 @@ function RunnerView.Build(panel)
             addon.Api.PlaySoundNamed({ armed[self.itemID] and "IG_MAINMENU_OPTION_CHECKBOX_ON" or "IG_MAINMENU_OPTION_CHECKBOX_OFF" })
             paintItems()
         end)
-        button.hint = Text["Click: use it in the next run (buy it in the AZEcaught shop)."]
+        button.hint = Text["Click: use it in the next run (buy it at an innkeeper)."]
         if index == 1 then
             button:SetPoint("RIGHT", widgets.startButton, "LEFT", -10, 0)
         else

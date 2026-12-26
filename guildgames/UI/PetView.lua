@@ -445,7 +445,7 @@ PetView.Build = build
 ---@param at fun(region: table, point: table)
 function PetView.BuildFirstExtras(circle, pet, layout, at)
     local frame = circle.frame
-    -- no companion: a dimmed placeholder; a click opens the full window at AZEcaught
+    -- no companion: a dimmed placeholder; a click opens the full window at AzeCaught
     local placeholder = CreateFrame("Button", nil, pet)
     placeholder:SetSize(PET_SIZE - 30, PET_SIZE - 30); placeholder:SetPoint("CENTER")
     local placeholderIcon = placeholder:CreateTexture(nil, "ARTWORK"); placeholderIcon:SetAllPoints()
@@ -456,7 +456,7 @@ function PetView.BuildFirstExtras(circle, pet, layout, at)
     placeholder:SetScript("OnClick", function() PetView.OpenFullAtCaught() end)
     placeholder:SetScript("OnEnter", function(self)
         state.hovered = true
-        showTooltip(self, { { Text["No companion yet."] }, { Text["Click: open AZEcaught."], { 0.7, 0.7, 0.7 } } })
+        showTooltip(self, { { Text["No companion yet."] }, { Text["Click: open AzeCaught."], { 0.7, 0.7, 0.7 } } })
     end)
     placeholder:SetScript("OnLeave", hideTooltip)
     circle.placeholder = placeholder
@@ -806,7 +806,7 @@ function PetView.Hide(animate, keepOpen)
         function() state.closing = false; frame:Hide() end)
 end
 
--- The full window at AZEcaught (the placeholder's click).
+-- The full window at AzeCaught (the placeholder's click).
 function PetView.OpenFullAtCaught()
     addon.UI.SetMode("full")
     if addon.GamesTab.SelectGame then addon.GamesTab.SelectGame("caught") end

@@ -24,7 +24,8 @@ Result after work:    `luajit tests/run.lua` -> 601 passed, 0 failed
 | RF5 | ok straight to critical/empty in one tick | test_sleeping_bed "worn, ..." (energy 5 and 0 from ok) | OFFLINE | 601 passed, 0 failed | pass | 2026-12-11 |
 
 ## In-game checklist (things only the user can do)
-- [ ] 1. `/ggd caught give 800` (or have 700 AzeCoin), Shop > Trinkets > buy Sleeping Bed. Inventory: group "Trinkets" shows
+- [ ] 1. `/ggd caught give 800` (or have 700 AzeCoin), Shop at an innkeeper
+  (or `/ggd shop`) > Trinkets > buy Sleeping Bed. Inventory: group "Trinkets" shows
   "Nothing worn (one slot)", the row has the bag icon (not a question mark) and "Put on". Click it: header "Worn: Sleeping
   Bed", row "(worn)", button "Take off". The charm slot is unchanged. No text overlaps.
 - [ ] 2. With the bed worn and the Companion view open: `/ggd caught need energy 10` (the shown companion). Within a

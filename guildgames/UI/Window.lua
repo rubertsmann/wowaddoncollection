@@ -90,6 +90,8 @@ local ICON_BUTTON = {
     back = { texture = "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Up", color = { 0.9, 0.9, 0.9 } },
     -- the Survivor relation map ("who affects what") in a pick menu
     map = { texture = "Interface\\Icons\\INV_Misc_Map_01", color = { 0.9, 0.8, 0.5 }, crop = true },
+    -- the innkeeper's shop tab at its dialog
+    shop = { texture = "Interface\\Icons\\INV_Misc_Coin_02", color = { 1, 0.82, 0.2 }, crop = true },
     -- the innkeeper's rest tab at its dialog
     rest = { texture = "Interface\\Icons\\Spell_Holy_Heal", color = { 0.3, 0.85, 0.3 }, crop = true },
     -- the innkeeper's companion box tab, and the box's own buttons
@@ -917,15 +919,15 @@ function UI.BuildMinimapButton()
         onClick = function() UI.Toggle() end,
         onTooltip = function(tooltip)
             tooltip:SetText(addon.TITLE)
-            tooltip:AddLine(Text["Coin flip, slots, survivor and AZEcaught"], 1, 1, 1)
-            addon.Log.Protected("caught.tooltip", "the AZEcaught tooltip failed", UI.AddCompanionTooltip, tooltip)
+            tooltip:AddLine(Text["Companions, duels and minigames for your guild"], 1, 1, 1)
+            addon.Log.Protected("caught.tooltip", "the AzeCaught tooltip failed", UI.AddCompanionTooltip, tooltip)
             tooltip:AddLine(Text["Click: open window. Drag: move."], 0.7, 0.7, 0.7)
         end,
     })
     UI.RefreshMinimapBadge()
 end
 
------------------------------------------------------------------- AZEcaught on the minimap button
+------------------------------------------------------------------ AzeCaught on the minimap button
 
 local ZONE_RANK = { ok = 0, needy = 1, critical = 2, empty = 2 }
 
@@ -968,10 +970,10 @@ function UI.AddCompanionTooltip(tooltip)
     local Format = addon.Locale.Format
     tooltip:AddLine(" ")
     if not companion then
-        tooltip:AddLine(Text["AZEcaught: no companion"], 0.7, 0.7, 0.7)
+        tooltip:AddLine(Text["AzeCaught: no companion"], 0.7, 0.7, 0.7)
         return
     end
-    tooltip:AddDoubleLine("AZEcaught: " .. addon.Utility.Escape(addon.AzeCaught.ShownName(companion)), Format(Text["{hearts} hearts"], { hearts = companion.hearts }),
+    tooltip:AddDoubleLine("AzeCaught: " .. addon.Utility.Escape(addon.AzeCaught.ShownName(companion)), Format(Text["{hearts} hearts"], { hearts = companion.hearts }),
         1, 0.82, 0, 1, 0.3, 0.4)
     local labels = { hunger = Text["Food"], thirst = Text["Water"], affection = Text["Petting"], energy = Text["Energy"] }
     local profile = AzeCaught.ProfileOf(companion)

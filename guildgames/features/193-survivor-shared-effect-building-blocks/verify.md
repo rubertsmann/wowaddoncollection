@@ -15,7 +15,7 @@ Result after work:    `luajit tests/run.lua` -> 880 passed, 0 failed (2026-12-21
 | R-units | ids, count, clear, ids never reused | test_survivor_blocks | OFFLINE | same run | pass | 2026-12-21 |
 | R-motion | toward, wall, vortex, gradient, guards, steadiness | test_survivor_motion | OFFLINE | survivor_motion 19 passed, 0 failed | pass | 2026-12-21 |
 | R-same | the plain game does not move | goldens: first difference at sample 39 (first path menu) | OFFLINE | survivor_golden re-recorded from level 9 | pass | 2026-12-21 |
-| RF-spawn | a follow-up hit never counts a kill toward a spawn | no own test yet | NOT-VERIFIED | needs a test | | |
+| RF-spawn | a follow-up hit never counts a kill toward a spawn | test_survivor_paths "kills by a volcano's fireballs, an imp's blast or a hole's core ..." and "shadow void: the core hits 4 times ..." | OFFLINE | survivor_paths 38 passed, 0 failed | pass | 2026-12-26 |
 | R-web | Play tab draws the block shapes | Chrome, local copy | READ-ONLY | Claude saw the Zero disc, no console errors | pass | 2026-12-21 |
 
 ## In-game checklist (things only the user can do)

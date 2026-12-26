@@ -2,7 +2,7 @@ local addonName, addon = ...
 
 -- The one-time question whether companion duels with players of other guilds are wanted: a small window some seconds
 -- after the login, out of combat and outside dungeons. Closing it any other way than Yes means No; the choice can be
--- changed in the AZEcaught options.
+-- changed in the AzeCaught options.
 ---@class OutsideDuelsPromptModule
 local Prompt = {}
 addon.OutsideDuelsPrompt = Prompt
@@ -39,7 +39,7 @@ end
 ---@return string
 function Prompt.Body()
     return Text["Challenge players of other guilds who stand near you, and be challenged by them. Your guild's boards, dailies and weeklies stay in your guild."]
-        .. "\n\n" .. Text["To find each other, the addon joins a hidden chat channel. Other players there can see that you play GuildGames."]
+        .. "\n\n" .. Text["To find each other, the addon joins a hidden chat channel. Other players there can see that you play AzeCaught."]
 end
 
 ---@param isWanted boolean

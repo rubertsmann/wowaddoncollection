@@ -108,3 +108,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Evidence: SavedVariables GuildGames-Dev.lua, challengeProbe has only the jumps/kills keys
 - Next: read db.challengeProbe after a logout/reload, write P1-P5 into docs/api-findings.md and verify.md R3; drop or
   adjust any entry whose probe fails (DEVIATION); then the 162-172 verify rows
+
+## 2026-12-26 20:09 | BUILD | T12 start prepared, release step split off as T13
+- Did: `Challenges.SECOND_START` is the one start of all eleven entries (still UNSCHEDULED); rotation test on a trial Monday; shots of all rows EN/DE; German line "Verlass deine Gruppe ..." shortened, it was cut off
+- Result: names, rewards and progress fit in both languages; no released week changes
+- Evidence: suite: 105 files, 995 passed, 0 failed, balance 1 passed, 0 failed; evidence/new-rows-en1/en2/de1/de2.webp; "GuildGames-Dev: 141 files, 2 written, 0 removed"
+- Next: user: probe run (`/ggd testprobe 1`) and a start Monday; then T13 at the release

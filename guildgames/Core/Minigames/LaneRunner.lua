@@ -1,6 +1,6 @@
 local addonName, addon = ...
 
--- Survivor Dash, the lane runner seen from behind. Pure Lua: the course, the runner's moves, collisions, gold, the
+-- Companion Surfer, the lane runner seen from behind. Pure Lua: the course, the runner's moves, collisions, gold, the
 -- stake, the local stats and the guild section, so it all runs offline. UI/LaneRunnerView.lua draws a run and queues
 -- the input (LaneRunner.Press).
 --

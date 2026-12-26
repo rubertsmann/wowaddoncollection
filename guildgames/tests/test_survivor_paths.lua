@@ -579,6 +579,36 @@ return {
         near(harness, wide.fields[1].radius, Survivor.FORCES.void.radius * 1.3, "and the pull")
     end,
 
+    ["survivor paths: kills by a volcano's fireballs, an imp's blast or a hole's core bring no new volcano, imp or hole"] = function(harness)
+        local Survivor = harness.addon({ now = NOW }).Survivor
+        local run = standoff(Survivor, { bolt = 1 })
+        run.paths.bolt = "volcano"; run.xpNext = 1e9
+        run.cooldowns.bolt = 1e9   -- no bolts: only the volcano kills
+        run.volcanoKills = Survivor.VOLCANO_KILLS - 1
+        run.units = { { id = 1, kind = "volcano", x = 0, y = 60, angle = 0, radius = 0, damage = 50,
+            life = Survivor.VOLCANO_SECONDS, timer = 0, hits = {}, left = 0 } }
+        for index = 1, 12 do
+            local angle = index * math.pi / 6
+            run.enemies[index] = dummy(index, math.cos(angle) * 25, 60 + math.sin(angle) * 25, 1)
+        end
+        local kills = run.kills
+        play(Survivor, run, Survivor.VOLCANO_SECONDS)
+        harness.truthy(run.kills > kills, "the volcano killed something")
+        harness.equal(run.volcanoKills, Survivor.VOLCANO_KILLS - 1, "none of it counts toward the next volcano")
+        harness.equal(#run.units, 0, "and none rose")
+
+        local imps = standoff(Survivor, { shadow = 1 })
+        imps.paths.shadow = "imps"; imps.xpNext = 1e9
+        imps.cooldowns.shadow = 1e9
+        imps.imps = { { id = 1, x = 40, y = 0, damage = 50, radius = Survivor.IMP_RADIUS, life = Survivor.IMP_SECONDS } }
+        imps.nextImpID = 1
+        imps.enemies = { dummy(1, 60, 0, 1), dummy(2, 62, 6, 1) }
+        play(Survivor, imps, 1)
+        harness.truthy(imps.kills >= 1, "the blast killed")
+        harness.equal(#imps.imps, 0, "no new imp")
+        harness.equal(imps.nextImpID, 1, "none was made")
+    end,
+
     ["survivor paths: shadow void: the core hits 4 times in 2 s; only bolt kills count; the hole ends on undying"] = function(harness)
         local Survivor = harness.addon({ now = NOW }).Survivor
         local run = standoff(Survivor, { shadow = 1 })

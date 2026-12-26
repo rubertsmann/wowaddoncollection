@@ -42,7 +42,7 @@ Deploy the dev copy (`python tools/pipeline/deploy.py guildgames`, restart the g
 - [ ] Talk to a gossip NPC, a quest giver, a vendor and a trainer -> +1 each; the same vendor again -> no change.
 - [ ] Walk 100 yd -> about +100 in a walk task; mount, taxi, portal, death run-back -> no foot yards.
 - [ ] Start the run: "3, 2, 1, Go!" and the HUD; /reload mid-run -> HUD continues; accept a group invite mid-run -> run ends, score kept, card shows "Your score".
-- [ ] A completion posts "[GuildGames] Name completed ...!" in guild chat (out of combat, no blocked-action dialog).
+- [ ] A completion posts "[AzeCaught] Name completed ...!" in guild chat (out of combat, no blocked-action dialog).
 - [ ] Second member: their completion shows a banner on my screen; their progress in the task overlay and the run ranking in the sidebar.
 - [ ] Window: the balance in the bottom bar, wallet opens on click, seven icons, nothing overlaps at scale 1.0 and the smallest scale.
 - [ ] Options page: the three Challenges toggles switch and stick after /reload.

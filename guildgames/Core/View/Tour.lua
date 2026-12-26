@@ -15,29 +15,27 @@ local Text = addon.Text
 ---@field key string saved in the settings
 ---@field place "pet"|"full" the minimal view or the full window
 ---@field game string|nil the game of the switch that is opened for it
----@field view string|nil the AZEcaught tab that is opened for it
+---@field view string|nil the AzeCaught tab that is opened for it
 ---@field side TourSide the preferred side of the target
 ---@field text fun(): string
 
 ---@type TourStep[]
 Tour.STEPS = {
     { key = "pet", place = "pet", side = "left",
-        text = function() return Text["Your companion lives here. Without one, a click opens AZEcaught, where you catch your first."] end },
+        text = function() return Text["Your companion lives here. Without one, a click opens AzeCaught, where you catch your first."] end },
     { key = "switch", place = "pet", side = "above", text = function() return Text["This opens the full window with all games."] end },
     { key = "caught", place = "full", game = "caught", side = "above",
-        text = function() return Text["AZEcaught: catch creatures in the world, raise them and let them fight."] end },
+        text = function() return Text["AzeCaught: catch creatures in the world, raise them and let them fight."] end },
     { key = "companion", place = "full", game = "caught", view = "companion", side = "above",
         text = function() return Text["Your companion: feed it, play with it, train it and watch it grow."] end },
     { key = "abilities", place = "full", game = "caught", view = "abilities", side = "above",
         text = function() return Text["Abilities: choose the moves your companion uses in duels."] end },
     { key = "collection", place = "full", game = "caught", view = "collection", side = "above",
-        text = function() return Text["Collection: every creature you caught, and the ones still missing."] end },
+        text = function() return Text["Collection: every creature you met, your party and its box, and your duels."] end },
     { key = "dungeons", place = "full", game = "caught", view = "collection", side = "above",
         text = function() return Text["Dungeons: which bosses you can duel and catch, and what they teach."] end },
     { key = "arena", place = "full", game = "caught", view = "arena", side = "above",
         text = function() return Text["Arena: send your companions against those of your guild, with a wager if you like."] end },
-    { key = "shop", place = "full", game = "caught", view = "shop", side = "above",
-        text = function() return Text["Shop: catch items, care items and spellbooks for your AzeCoin."] end },
     { key = "inventory", place = "full", game = "caught", view = "inventory", side = "above",
         text = function() return Text["Inventory: use what you bought or found."] end },
     { key = "coin", place = "full", game = "coin", side = "above",
@@ -45,11 +43,11 @@ Tour.STEPS = {
     { key = "slots", place = "full", game = "slots", side = "above",
         text = function() return Text["Slot machine: set a stake and spin."] end },
     { key = "survivor", place = "full", game = "survivor", side = "above",
-        text = function() return Text["Survivor: hold out against the waves and pick a new ability at each level."] end },
+        text = function() return Text["Companion Survivor: hold out against the waves and pick a new ability at each level."] end },
     { key = "runner", place = "full", game = "runner", side = "above",
         text = function() return Text["Companion Dash: run and jump with your companion. The distance counts for your guild's board."] end },
     { key = "lanes", place = "full", game = "lanes", side = "above",
-        text = function() return Text["Survivor Dash: change lanes, jump and duck to run as far as you can."] end },
+        text = function() return Text["Companion Surfer: change lanes, jump and duck to run as far as you can."] end },
     { key = "challenges", place = "full", game = "challenges", side = "above",
         text = function() return Text["Challenges: weekly tasks in the world and timed runs against your guild."] end },
     { key = "wallet", place = "full", side = "below",
@@ -84,6 +82,9 @@ Tour.TIPS = {
         text = function() return Text["This player has companions too. Click to challenge them to a duel."] end },
     { key = "rest", side = "right", text = function() return Text["An innkeeper heals your wounded companions."] end },
     { key = "box", side = "right", text = function() return Text["The companion box: choose who travels with you."] end },
+    { key = "shop", side = "right",
+        text = function() return Text["The shop: catch items, care items and spellbooks for your AzeCoin."] end },
+    { key = "party", side = "above", text = function() return Text["Your party: change its order, or look into the box."] end },
     { key = "care", side = "left",
         text = function() return Text["The rings show what your companion needs. Click one to care for it."] end },
     { key = "train", side = "right", text = function() return Text["Train your companion here to make it stronger."] end },

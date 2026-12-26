@@ -17,7 +17,7 @@ local function listed(path, name)
 end
 
 return {
-    ["tour: a step for every tab of AZEcaught and every game, no key twice, every text short and in German"] = function(harness)
+    ["tour: a step for every tab of AzeCaught and every game, no key twice, every text short and in German"] = function(harness)
         local addon = harness.addon()
         local Tour = addon.Tour
         local views, games, keys = {}, {}, {}

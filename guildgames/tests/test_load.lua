@@ -13,12 +13,14 @@ local PLAIN = { GetStringWidth = 40, GetWidth = 100, GetHeight = 20, GetText = "
 local separateRegions = false
 local function stub()
     local widget = {}
-    local shown, text = false, ""
+    local shown, text, scripts = false, "", {}
     return setmetatable(widget, {
         __index = function(_, key)
             if key == "IsShown" then return function() return shown end end
             if key == "SetText" then return function(_, value) text = value == nil and "" or tostring(value) return widget end end
             if key == "GetText" then return function() return text end end
+            if key == "SetScript" then return function(_, name, handler) scripts[name] = handler return widget end end
+            if key == "GetScript" then return function(_, name) return scripts[name] or widget end end
             if key == "Show" then return function() shown = true end end
             if key == "Hide" then return function() shown = false end end
             if key == "SetShown" then return function(_, value) shown = value and true or false end end
@@ -86,7 +88,7 @@ return {
                 harness.equal(addon.IS_DEVELOPMENT_BUILD, development)
                 harness.equal(addon.PREFIX, development and "GGamesDev" or "GGames")
                 harness.equal(addon.SAVED_VARIABLES_NAME, development and "GuildGamesDevDB" or "GuildGamesDB")
-                harness.equal(addon.PROTOCOL_MAJOR, 2); harness.equal(addon.PROTOCOL_MINOR, 5); harness.equal(addon.Store.SCHEMA, 4)
+                harness.equal(addon.PROTOCOL_MAJOR, 2); harness.equal(addon.PROTOCOL_MINOR, 6); harness.equal(addon.Store.SCHEMA, 4)
                 harness.equal(type(addon.SlashCommands.ch), development and "function" or "nil", "the challenge dev commands exist only in the dev build")
                 -- the key binding's globals carry this build's names (live + dev installed together)
                 local binding = addon.Catcher.BindingNames(development)
@@ -273,11 +275,11 @@ return {
                 harness.truthy(addon.Games.Get("A-R").runner, "the runner section was stored")
                 harness.equal(addon.GamesTab.IsBusy(), false)
                 harness.truthy(pcall(addon.GamesTab.Refresh), "the runner board refreshes")
-                -- Survivor Dash: a free run without input crashes and is booked; a staked run given up loses the stake
+                -- Companion Surfer: a free run without input crashes and is booked; a staked run given up loses the stake
                 addon.GamesTab.SelectGame("lanes")
                 harness.equal(addon.GamesTab.state.game, "lanes")
                 local View = addon.LaneRunnerView
-                harness.truthy(View.widgets.startButton, "Survivor Dash was not built (see Log: games.lanes)")
+                harness.truthy(View.widgets.startButton, "Companion Surfer was not built (see Log: games.lanes)")
                 local okLanes, lanesError = pcall(function()
                     View.state.targetIndex = 0
                     assert(View.Start(), "no free run")
@@ -295,8 +297,8 @@ return {
                     View.Start()   -- give up
                     assert(View.state.run == nil and run.finished, "given up")
                 end)
-                harness.truthy(okLanes, "the Survivor Dash run failed: " .. tostring(lanesError))
-                harness.truthy(addon.Games.Get("A-R").lanes, "the Survivor Dash section was stored")
+                harness.truthy(okLanes, "the Companion Surfer run failed: " .. tostring(lanesError))
+                harness.truthy(addon.Games.Get("A-R").lanes, "the Companion Surfer section was stored")
                 harness.equal(addon.Games.Get("A-R").dash.total.losses, 1, "the given-up stake is lost")
                 harness.equal(addon.Store.Character().dashPending, nil)
                 -- a dev scene (a frozen hand-made run) draws and journals without an error, then the track comes back
@@ -314,9 +316,9 @@ return {
                     View.ShowScene(nil)
                     assert(View.state.scene == nil)
                 end)
-                harness.truthy(okScene, "the Survivor Dash dev scene failed: " .. tostring(sceneError))
+                harness.truthy(okScene, "the Companion Surfer dev scene failed: " .. tostring(sceneError))
                 harness.equal(addon.GamesTab.IsBusy(), false)
-                harness.truthy(pcall(addon.GamesTab.Refresh), "the Survivor Dash board refreshes")
+                harness.truthy(pcall(addon.GamesTab.Refresh), "the Companion Surfer board refreshes")
                 if selectedForDash then addon.AzeCaught.ClearActive(); addon.AzeCaught.State().collection[299] = nil end
                 harness.truthy(pcall(addon.UI.Refresh), "refreshing failed")
                 harness.truthy(addon.UI.parts.sidebar and addon.UI.parts.stage, "the overlay window has a stage and a sidebar")
@@ -331,8 +333,8 @@ return {
                 harness.truthy(pcall(addon.UI.ToggleSidebar), "toggling the sidebar failed")
                 harness.equal(addon.db.ui.sidebarOpen, true)
                 harness.truthy(pcall(addon.UI.ToggleSidebar)); harness.equal(addon.db.ui.sidebarOpen, false)
-                -- AZEcaught: the panel builds, every view, care, the commands and the ticker run without an error
-                harness.truthy(addon.AzeCaughtPanel.widgets.model, "the AZEcaught panel was not built (see Log: caught.ui)")
+                -- AzeCaught: the panel builds, every view, care, the commands and the ticker run without an error
+                harness.truthy(addon.AzeCaughtPanel.widgets.model, "the AzeCaught panel was not built (see Log: caught.ui)")
                 -- every model of the panel, the pet view, the arena and the team dialog is a ModelView view
                 do
                     local Panel = addon.AzeCaughtPanel
@@ -354,21 +356,21 @@ return {
                 -- switching: select a row, the button asks "Stats will be reset", confirming switches
                 local Panel = addon.AzeCaughtPanel
                 -- without a companion only Companion and Collection open
-                for _, view in ipairs({ "arena", "guild", "shop", "inventory" }) do
+                for _, view in ipairs({ "arena", "guild", "inventory" }) do
                     harness.equal(Panel.ViewLocked(view), true, view .. " is locked")
                     Panel.SelectView(view)
                     harness.equal(Panel.state.view, "companion", view .. " opens the companion instead")
                 end
                 harness.equal(Panel.ViewLocked("collection"), false); harness.equal(Panel.ViewLocked("companion"), false)
                 Panel.SelectView("collection"); Panel.SelectSection("caught")
-                Panel.SelectRow(4711, addon.AzeCaught.Roster()[1].uid)
+                harness.equal(Panel.state.section, "seen", "an unknown (older) section opens Seen")
+                Panel.SelectRow(4711)
                 harness.equal(Panel.state.previewNpc, 4711, "a click selects the row")
                 harness.equal(addon.AzeCaught.Active(), nil, "a click alone does not switch")
-                harness.equal(Panel.widgets.switchButton, nil, "the Caught list has no Activate button: the box changes the party")
                 assert(addon.AzeCaught.MoveToParty(addon.AzeCaught.Roster()[1].uid, 1, addon.Utility.Now()))
                 harness.truthy(addon.AzeCaught.Active(), "a companion in the party is active")
-                harness.equal(Panel.ViewLocked("shop"), false, "a companion unlocks the tabs")
-                Panel.SelectView("shop"); harness.equal(Panel.state.view, "shop"); Panel.SelectView("collection")
+                harness.equal(Panel.ViewLocked("inventory"), false, "a companion unlocks the tabs")
+                Panel.SelectView("inventory"); harness.equal(Panel.state.view, "inventory"); Panel.SelectView("collection")
                 -- Abilities: a card opens the teach dialog; nothing changes before Learn; Learn uses the book up
                 do
                     local AbilitiesView, Items = addon.AbilitiesView, addon.Items
@@ -472,7 +474,7 @@ return {
                     Panel.SelectView("collection")
                     Panel.SelectSection("duels")
                     harness.equal(Panel.state.section, "duels")
-                    Panel.SelectRow(6740, nil)
+                    Panel.SelectRow(6740)
                     harness.equal(Panel.state.previewNpc, 6740)
                     harness.truthy(pcall(Panel.ShowSelectedOnMap), "the map button without a known place")
                     addon.NpcDuels.NoteFound({ npc = 6740, name = "Gastwirtin", level = 30, map = 1453, x = 0.5, y = 0.5 })
@@ -497,16 +499,28 @@ return {
                     harness.equal(buttons.mapButton:IsShown(), false, "seen: no map button")
                     harness.equal(buttons.teamsButton:IsShown(), false, "seen: no teams button")
                     harness.equal(buttons.teamsDialog:IsShown(), false, "leaving Duels closes the teams dialog")
-                    Panel.SelectSection("caught")
-                    harness.equal(Panel.state.section, "caught")
-                    harness.equal(buttons.switchButton, nil, "caught: read-only, no Activate")
-                    harness.equal(buttons.releaseButton, nil, "caught: read-only, no Release")
-                    harness.equal(buttons.mapButton:IsShown(), false, "caught: no map button")
+                    -- the row above the list: every part apart from the next, in the panel, the box button first
+                    local bar, order = Panel.CollectionBarLayout(), { "party", "seen", "duels", "dungeons" }
+                    harness.truthy(bar.party.left >= 4)
+                    for index = 2, #order do
+                        local before, after = bar[order[index - 1]], bar[order[index]]
+                        harness.truthy(before.left + before.width + 2 <= after.left, order[index] .. " touches the one before")
+                    end
+                    harness.truthy(bar.dungeons.left + bar.dungeons.width <= 292)
+                    -- the box button opens the party view and closes it again
+                    separateRegions = true   -- the window hides its page number on its own
+                    buttons.partyButton:GetScript("OnClick")(buttons.partyButton)
+                    separateRegions = false
+                    harness.truthy(addon.CompanionBox.IsOpen()); harness.equal(addon.CompanionBox.state.mode, "party")
+                    buttons.partyButton:GetScript("OnClick")(buttons.partyButton)
+                    harness.truthy(not addon.CompanionBox.IsOpen())
                 end
                 -- the Shop's Spellbooks section: today's 4 books, buy once, the Abilities tab glows
                 do
                     local ShopView, BookShop, BookShopView = addon.ShopView, addon.BookShop, addon.BookShopView
-                    Panel.SelectView("shop"); ShopView.SelectSection("books")
+                    harness.equal(ShopView.widgets.shop.panel, nil, "the Shop is not built before it opens")
+                    addon.Events.Fire("ITEMS_CHANGED"); ShopView.Refresh("shop")
+                    harness.equal(addon.ShopWindow.Open(), true); ShopView.SelectSection("books")
                     harness.equal(ShopView.section, "books")
                     local day = BookShop.Today(addon.Utility.Now())
                     harness.equal(BookShopView.shownDay, day)
@@ -521,9 +535,11 @@ return {
                     harness.equal(addon.Items.Count(offer.bookID), before + 1, "once a day")
                     BookShopView.RefreshCountdown()
                     ShopView.SelectSection("items")
+                    addon.ShopWindow.Close("button")
+                    harness.equal(addon.ShopWindow.IsOpen(), false)
                     Panel.SelectView("collection")
                 end
-                Panel.SelectSection("seen"); Panel.SelectSection("caught")
+                Panel.SelectSection("duels"); Panel.SelectSection("seen")
                 addon.AzeCaught.Active().hunger = 40
                 addon.AzeCaughtPanel.Care("feed"); addon.AzeCaughtPanel.Care("pet"); addon.AzeCaughtPanel.Care("sleep")
                 addon.AzeCaughtPanel.RefreshCompanion()
@@ -941,14 +957,14 @@ return {
                         -- the Shop and Inventory tabs, the catch items at the target, the target frame mode
                         do
                             local Items, ShopView, CatchItems, Catcher, Api = addon.Items, addon.ShopView, addon.CatchItems, addon.Catcher, addon.Api
-                            harness.equal(Panel.RestorableView("fighter"), "companion"); harness.equal(Panel.RestorableView("shop"), "shop")
-                            harness.truthy(pcall(Panel.SelectView, "shop"))
-                            harness.equal(Panel.state.view, "shop")
+                            harness.equal(Panel.RestorableView("fighter"), "companion"); harness.equal(Panel.RestorableView("shop"), "inventory", "the old Shop tab")
+                            harness.equal(addon.ShopWindow.Open(), true)
                             harness.equal(ShopView.widgets.shop.rows[1].itemID, "meat", "the shop lists the catalog")
                             harness.equal(ShopView.Buy("trapRare"), false, "too expensive")
                             addon.Wallet.Earn(me, 2000 * 10000, "dev", addon.Utility.Now())
                             harness.equal(ShopView.Buy("meat"), true); harness.equal(ShopView.Buy("trap"), true)
                             harness.equal(Items.Count("meat"), 1)
+                            addon.ShopWindow.Close("button")
                             harness.truthy(pcall(Panel.SelectView, "inventory"))
                             harness.equal(ShopView.widgets.inventory.rows[1].itemID, "meat", "the inventory lists what I own")
                             harness.equal(ShopView.widgets.inventory.empty:IsShown(), false)
@@ -998,7 +1014,23 @@ return {
                             harness.equal(CatchItems.UseItem("trapFinal"), false, "and refused")
                             foeTarget.faction = "Horde"
                             harness.truthy(pcall(Catcher.RefreshIcons))
-                            harness.truthy(CatchItems.UseItem("trapFinal"), "a world boss of the other faction, not fighting me")
+                            -- a broken rope effect must not swallow the message: the trap is used up
+                            local savedEffect, savedPrint, told = Catcher.PlayRopeEffect, addon.Print, {}
+                            Catcher.PlayRopeEffect = function() error("no nameplate") end
+                            addon.Print = function(text) told[#told + 1] = tostring(text) end
+                            local okUse, wasUsed = pcall(CatchItems.UseItem, "trapFinal")
+                            Catcher.PlayRopeEffect, addon.Print = savedEffect, savedPrint
+                            harness.truthy(okUse and wasUsed, "a world boss of the other faction, not fighting me: " .. tostring(wasUsed))
+                            harness.truthy(table.concat(told, "\n"):find("you caught", 1, true), "the catch is told")
+                            -- the failure is in the journal; taken out again, the journal has to be clean at the end
+                            local journal, noted = addon.Store.db.debug, 0
+                            for index = #journal, 1, -1 do
+                                if journal[index]:find(" ERROR ", 1, true) and journal[index]:find("catcher.trapEffect", 1, true) then
+                                    table.remove(journal, index)
+                                    noted = noted + 1
+                                end
+                            end
+                            harness.equal(noted, 1, "the failed effect is logged")
                             harness.equal(Items.Count("trapFinal"), 0)
                             Api.PlayerFaction = savedFaction
                             foeTarget.faction, foeTarget.fighting, foeTarget.classification = nil, nil, "normal"
@@ -1357,7 +1389,7 @@ return {
         local known = {}
         for name in ([[type pairs ipairs tostring tonumber select pcall xpcall error assert setmetatable getmetatable unpack print
             next rawget rawset math string table os debug date time tinsert wipe debugstack geterrorhandler loadstring strtrim
-            debugprofilestop hooksecurefunc]]):gmatch("%S+") do known[name] = true end
+            debugprofilestop hooksecurefunc bit]]):gmatch("%S+") do known[name] = true end
         local unknown = {}
         for _, file in ipairs(tocFiles("GuildGames.toc")) do
             if not file:match("^Libs/") then
@@ -1693,7 +1725,7 @@ return {
                     local need = session:Needs()[addon.Duels.mySides.a and "a" or "b"]
                     if need == "accept" then duel("accept")
                     elseif need == "pick" then duel("pick")
-                    elseif need == "turn" then duel("attack")
+                    elseif need == "choose" then duel("attack")
                     elseif need == "replace" then
                         local side = addon.Duels.mySides.a and "a" or "b"
                         for slot, duelist in ipairs(session.state.sides[side].team) do
@@ -1840,9 +1872,9 @@ return {
                 harness.equal(byName.booksTab ~= nil and byName.itemsTab ~= nil, not options.noCompanion, label .. ": both tabs")
                 harness.equal(byName.booksHeader, nil, label .. ": no spellbooks text next to the tabs")
             end
-            -- the six tab buttons fit the 300 px panel with 2 px between them; the Companion view's move row fits too
+            -- the five tab buttons fit the 300 px panel with 2 px between them; the Companion view's move row fits too
             local last = 4 + (#Panel.VIEWS - 1) * Panel.TAB_STEP + Panel.TAB_WIDTH
-            harness.equal(#Panel.VIEWS, 6)
+            harness.equal(#Panel.VIEWS, 5)
             harness.equal(Panel.VIEWS[2], "abilities", "Abilities right of Companion")
             harness.truthy(last <= 296 and Panel.TAB_STEP - Panel.TAB_WIDTH >= 2, "the tabs fit: " .. last)
             local right = Panel.MoveIconLeft(addon.DuelMoves.SLOTS) + Panel.MOVE_ICON
@@ -2082,8 +2114,7 @@ return {
                 harness.equal(Dialogue.current.page, pageCount, "Next stops at the last page")
                 harness.truthy(not Dialogue.widgets.next:IsShown() and Dialogue.widgets.fight:IsShown() and Dialogue.widgets.leave:IsShown(),
                     "the replies on the last page")
-                harness.truthy(Dialogue.widgets.text:GetText():find("Thrall", 1, true) or joined(Dialogue.current.built.pages):find("Thrall", 1, true),
-                    "the name is filled in")
+                harness.truthy(not joined(Dialogue.current.built.pages):find("[{}]"), "every placeholder is filled in")
                 harness.equal(Dialogue.Reply("fight"), true, "fight starts the duel")
                 harness.truthy(not Dialogue.widgets.frame:IsShown() and Dialogue.current == nil, "and closes the dialogue")
                 local session = addon.Duels.session
@@ -2181,7 +2212,8 @@ return {
                         harness.truthy(owner and owner.left <= rect.left and owner.right >= rect.right and owner.top <= rect.top
                             and owner.bottom >= rect.bottom, label .. ": " .. rect.name .. " inside its row")
                     end
-                    if rect.layer == "view" then harness.truthy(rect.top >= byName.tabs.bottom + 2, label .. ": " .. rect.name .. " below the tabs") end
+                    local isHeader = rect.name == "icon" or rect.name == "title" or rect.name == "gold" or rect.name == "close"
+                    harness.truthy(isHeader and rect.bottom <= 36 or not isHeader and rect.top >= 40, label .. ": " .. rect.name .. " on its side of the header line")
                 end
                 if options.sold then
                     for slot = 1, options.offers do
@@ -2397,6 +2429,130 @@ return {
         if not ok then error(failure, 0) end
     end,
 
+    ["load: the party view from the library orders only; the box below it is to look at; the innkeeper opens the full box"] = function(harness)
+        separateRegions = true
+        local ok, failure = pcall(withStubs, function()
+            local addon = {}
+            for _, file in ipairs(tocFiles("GuildGames.toc")) do
+                if not file:match("^Libs/") or isMinimapLibrary(file) then assert(loadfile(file), file)("GuildGames", addon) end
+            end
+            addon.Store.Init({}); addon.Store.BindCharacter("Bob-R")
+            local lines = {}
+            addon.Print = function(text) lines[#lines + 1] = tostring(text) end
+            local now, Text = addon.Utility.Now(), addon.Text
+            local AzeCaught, Box = addon.AzeCaught, addon.CompanionBox
+            local widgets, state = Box.widgets, Box.state
+            -- empty: it opens with empty sockets
+            Box.ToggleParty(); harness.truthy(Box.IsOpen()); harness.truthy(not widgets.sockets[1].uid)
+            Box.ToggleParty(); harness.truthy(not Box.IsOpen(), "a second click closes it")
+            local entry = AzeCaught.NoteFound({ npc = 100, name = "Npc100", level = 20, classification = "normal", stats = { type = 1 } }, now)
+            entry.caught = 6
+            assert(AzeCaught.Select(100, now))
+            for slot = 2, 3 do assert(AzeCaught.MoveToParty(AzeCaught.Boxed()[1].uid, slot, now)) end
+            local function order()
+                local out = {}
+                for index, companion in ipairs(AzeCaught.Party()) do out[index] = companion.uid end
+                return table.concat(out, ",")
+            end
+            local a, b, c = AzeCaught.Party()[1].uid, AzeCaught.Party()[2].uid, AzeCaught.Party()[3].uid
+            local boxed = AzeCaught.Boxed()[1].uid
+            local shown = AzeCaught.Shown()
+            local function partyOnly(label)
+                harness.equal(state.mode, "party", label)
+                harness.equal(widgets.title:GetText(), Text["Your party"], label)
+                for _, name in ipairs({ "ring", "centre", "sort", "previous", "next", "page" }) do
+                    harness.truthy(not widgets[name]:IsShown(), label .. ": no " .. name)
+                end
+                for _, slot in ipairs(widgets.slots) do harness.truthy(not slot.uid and not slot.button:IsShown(), label .. ": no box portrait") end
+                harness.truthy(widgets.fold:IsShown() and widgets.sockets[3].uid, label)
+            end
+            local function refusesBoxMoves(label)
+                local before = order()
+                harness.equal(Box.Drop(a, "party", { kind = "box" }), nil, label)
+                harness.equal(Box.Drop(a, "party", { kind = "release" }), nil, label)
+                harness.equal(Box.Drop(boxed, "box", { kind = "party", slot = 1 }), nil, label)
+                harness.equal(Box.Drop(boxed, "box", { kind = "party", slot = 5 }), nil, label)
+                Box.Toggle(a); Box.Toggle(boxed); Box.AskRelease(a)
+                harness.truthy(not widgets.confirm:IsShown(), label .. ": no release question")
+                harness.equal(Box.ConfirmRelease(), false, label)
+                harness.equal(order(), before, label); harness.equal(#AzeCaught.Boxed(), 3, label)
+                Box.OpenMenu(a, widgets.sockets[1].button)
+                harness.truthy(widgets.menu.rename:IsShown() and widgets.menu.details:IsShown(), label)
+                harness.truthy(not widgets.menu.move:IsShown() and not widgets.menu.release:IsShown(), label .. ": rename and details only")
+                Box.CloseMenu()
+            end
+            Box.ToggleParty(); partyOnly("opened from the library")
+            harness.equal(Box.Drop(c, "party", { kind = "party", slot = 1 }), "order")
+            harness.equal(order(), table.concat({ c, b, a }, ","), "the two swapped")
+            harness.truthy(AzeCaught.Shown() ~= shown and AzeCaught.Shown().uid == c, "the new first one is the main companion and shown")
+            harness.truthy(widgets.sockets[1].dot:IsShown() and not widgets.sockets[3].dot:IsShown(), "the dot marks the main companion")
+            refusesBoxMoves("party view")
+            -- an NPC's dialog closing leaves it open
+            addon.InnkeeperTab.Update("GOSSIP_CLOSED"); harness.truthy(Box.IsOpen())
+            -- the box to look at: portraits, sort and pages, but no way in or out
+            Box.ToggleFold()
+            harness.equal(state.mode, "look"); harness.truthy(widgets.ring:IsShown() and widgets.sort:IsShown() and widgets.slots[3].uid)
+            harness.equal(widgets.centre.count:GetText(), "3")
+            refusesBoxMoves("looking into the box")
+            Box.StartDrag(boxed, "box")
+            harness.equal(state.drag, nil, "a boxed one cannot be picked up"); harness.equal(lines[#lines], Text["Go to an innkeeper to put it into your party."])
+            Box.ToggleFold(); partyOnly("folded again")
+            -- the innkeeper: the full box, and back
+            harness.truthy(Box.Open()); harness.equal(state.mode, "box"); harness.equal(widgets.title:GetText(), Text["Companion box"])
+            harness.truthy(widgets.ring:IsShown() and not widgets.fold:IsShown())
+            Box.ToggleFold(); harness.equal(state.mode, "box", "nothing to fold at the innkeeper")
+            Box.OpenMenu(a, widgets.sockets[1].button)
+            harness.truthy(widgets.menu.move:IsShown() and widgets.menu.release:IsShown())
+            Box.AskRelease(a); harness.truthy(widgets.confirm:IsShown())
+            Box.Open("party"); partyOnly("after the full box")
+            harness.truthy(not widgets.confirm:IsShown() and not state.confirmUid, "the release question is gone")
+            -- combat during a drag: closed, nothing moved; refused while it lasts
+            local before = order()
+            Box.StartDrag(a, "party"); harness.truthy(state.drag)
+            Box.events:GetScript("OnEvent")(Box.events, "PLAYER_REGEN_DISABLED")
+            harness.truthy(not Box.IsOpen() and not state.drag and not widgets.ghost.frame:IsShown()); harness.equal(order(), before)
+            addon.Api.InCombat = function() return true end
+            Box.ToggleParty(); harness.truthy(not Box.IsOpen()); harness.equal(lines[#lines], Text["Not in combat."])
+        end)
+        separateRegions = false
+        if not ok then error(failure, 0) end
+    end,
+
+    ["load: every game with a companion plays with the first of the party, whichever one the carousel shows"] = function(harness)
+        withStubs(function()
+            local addon = {}
+            for _, file in ipairs(tocFiles("GuildGames.toc")) do
+                if not file:match("^Libs/") or isMinimapLibrary(file) then assert(loadfile(file), file)("GuildGames", addon) end
+            end
+            addon.Store.Init({}); addon.Store.BindCharacter("Bob-R")
+            local now, AzeCaught = addon.Utility.Now(), addon.AzeCaught
+            local entry = AzeCaught.NoteFound({ npc = 100, name = "Npc100", level = 20, classification = "normal", stats = { type = 1 } }, now)
+            entry.caught = 3
+            assert(AzeCaught.Select(100, now))
+            for slot = 2, 3 do assert(AzeCaught.MoveToParty(AzeCaught.Boxed()[1].uid, slot, now)) end
+            addon.UI.ShowFull()
+            local views = {
+                runner = { addon.RunnerView, "runnerView", addon.RunnerView.Refresh },
+                lanes = { addon.LaneRunnerView, "runnerView", addon.LaneRunnerView.Refresh },
+                survivor = { addon.SurvivorArena, "petView", addon.SurvivorArena.RefreshPet },
+            }
+            for game, view in pairs(views) do
+                addon.GamesTab.SelectGame(game)
+                local model, shown = assert(view[1].widgets[view[2]], game), nil
+                local show = model.Show
+                model.Show = function(companion) shown = companion; return show(companion) end
+                assert(AzeCaught.SetShown(AzeCaught.Party()[2].uid))
+                view[3]()
+                harness.truthy(shown == AzeCaught.Party()[1], game .. ": the main companion, not the shown one")
+                local last = AzeCaught.Party()[3]
+                assert(AzeCaught.ReorderParty(last.uid, 1))
+                addon.Events.Fire("CAUGHT_CHANGED")
+                harness.truthy(shown == last, game .. ": the new first one at once")
+                model.Show = show
+            end
+        end)
+    end,
+
     -- docs/ui-rules.md: the battle view places every part from DuelView.Layout; every state of it is checked
     ["load: duel view does not overlap (menus, 0-4 moves, 1-6 slots, forced switch, 0-9 items, 1-6 targets, badge, both dialogs, paused)"] = function(harness)
         withStubs(function()
@@ -2524,7 +2680,7 @@ return {
             harness.equal(session.phase, "fighting")
             harness.truthy(DuelView.IsOpen(), "the fight opens the view")
             harness.equal(DuelView.state.bottom, "a"); harness.equal(DuelView.state.players.b, addon.Text["Bot"])
-            harness.equal(session.state.side, "a", "equal speed: side a starts")
+            harness.equal(session:Needs().a, "choose"); harness.equal(session:Needs().b, "choose", "both choose at the same time")
             harness.truthy(not DuelView.CanAct(), "the intro plays first")
             run(DuelView.INTRO_SECONDS + 0.5)
             harness.truthy(DuelView.CanAct(), "after the intro my turn")
@@ -2533,37 +2689,47 @@ return {
             harness.equal(DuelView.state.menu, "moves")
             harness.equal(DuelView.UseMove("nonsense"), false)
             harness.truthy(DuelView.UseMove("attack"))
-            harness.equal(session.state.turn, 2)
+            harness.equal(session.state.round, 1, "nothing plays before both have chosen")
             harness.equal(DuelView.state.menu, "main")
-            -- two actions arrive while the first plays: both queue, in order, none dropped
+            harness.equal(#DuelView.state.queue, 0); harness.truthy(not DuelView.CanAct(), "a choice is final")
+            harness.equal(DuelView.ChosenButton(), "attack")
+            harness.truthy(DuelView.widgets.buttons.attack.lit and not DuelView.widgets.buttons.switch.lit, "the chosen button stays lit")
+            harness.equal(DuelView.widgets.buttons.attack.reason, addon.Text["You have chosen."])
+            harness.truthy(DuelView.widgets.plates.bottom.turn.chosen and DuelView.widgets.plates.bottom.turn:IsShown(), "a tick at my plate")
+            harness.truthy(not DuelView.widgets.plates.top.turn.chosen, "none at theirs")
+            -- their choice plays the round: one queued part per step, each with the state right after it
             session:Submit("b", { k = "move", id = "focus" }, opponent)
-            harness.equal(#DuelView.state.queue + (DuelView.state.current and 1 or 0), 2, "two actions waiting")
+            harness.equal(session.state.round, 2)
+            harness.truthy(#DuelView.state.queue + (DuelView.state.current and 1 or 0) >= 3, "the order and both turns wait")
+            harness.equal(Duel.Checksum(DuelView.state.queue[#DuelView.state.queue].state), Duel.Checksum(session.state), "the last part ends with the round")
             harness.truthy(not DuelView.CanAct(), "locked while the events play")
             local before = #addon.AzeCaught.JournalLines(200, "duel")
             run(4)
-            harness.truthy(#addon.AzeCaught.JournalLines(200, "duel") >= before + 4, "move, hit, move, boost journaled")
+            harness.truthy(#addon.AzeCaught.JournalLines(200, "duel") >= before + 5, "order, move, hit, move, boost journaled")
             harness.equal(Duel.Checksum(DuelView.state.shown), Duel.Checksum(session.state), "the shown state caught up")
             harness.truthy(DuelView.CanAct())
-            -- a switch on my turn
+            -- a switch comes first in the round
             harness.truthy(DuelView.UseSlot(2))
+            session:Submit("b", { k = "move", id = "focus" }, opponent)
             harness.equal(session.state.sides.a.active, 2)
             local bottomActor = DuelView.widgets.actors.bottom
-            run(0.6)
-            harness.equal(bottomActor.slot, 2, "the slide in shows the companion that came in")
             run(1.4)
+            harness.equal(bottomActor.slot, 2, "the slide in shows the companion that came in")
+            run(4)
             harness.equal(bottomActor.slot, 2); harness.equal(DuelView.state.shown.sides.a.active, 2)
             harness.equal(DuelView.widgets.plates.bottom.row.hp, session.state.sides.a.team[2].hp, "the plate shows the new one")
             -- my companion faints: the switch list opens by itself, without Back; the replacement is free
             session.state.sides.a.team[2].hp = 1
+            harness.truthy(DuelView.UseMove("focus"))
             session:Submit("b", { k = "move", id = "attack" }, opponent)
-            run(4)
+            run(5)
             harness.equal(session:Needs().a, "replace")
             harness.equal(DuelView.state.menu, "switch")
             harness.truthy(DuelView.LayoutOptions().forced, "no Back after a faint")
             DuelView.OpenMenu("main")
             harness.equal(DuelView.state.menu, "switch", "it stays until I choose")
             harness.truthy(DuelView.UseSlot(1))
-            run(2)
+            run(3)
             harness.equal(bottomActor.slot, 1, "the replacement shows")
             -- the world map mid-duel hides the view: it comes back as it was, without the give-up confirm; once the
             -- duel has ended in that frame it stays closed
@@ -2600,19 +2766,18 @@ return {
             harness.truthy(DuelView.IsOpen(), "the result shows")
             run(DuelView.RESULT_SECONDS + 0.5)
             harness.truthy(not DuelView.IsOpen(), "then the frame closes")
-            -- both sides mine: side A at the bottom, the side whose turn it is acts, a badge on the ring
+            -- both sides mine: side A at the bottom, the side that has to choose acts, a badge on the ring
             session = assert(Duels.Start({ id = "Bob-R#11", seats = { a = Duels.LocalSeat(), b = Duels.LocalSeat() }, mySides = { a = true, b = true }, phase = "picking" }))
             harness.truthy(TeamDialog.Confirm()); harness.truthy(TeamDialog.Confirm())
             harness.truthy(DuelView.IsOpen()); harness.equal(DuelView.state.bottom, "a")
             run(DuelView.INTRO_SECONDS + 0.5)
             harness.equal(DuelView.Turn().badge, "A")
             harness.truthy(DuelView.UseMove("guard"))
-            run(2)
             harness.equal(DuelView.Turn().side, "b"); harness.equal(DuelView.Turn().badge, "B"); harness.truthy(DuelView.CanAct())
             harness.truthy(DuelView.UseMove("guard"))
             Duels.End("abort")
-            run(3)
-            harness.equal(DuelView.state.result.kind, "cancelled", "the move plays, then the end")
+            run(6)
+            harness.equal(DuelView.state.result.kind, "cancelled", "the round plays, then the end")
             run(DuelView.RESULT_SECONDS + 0.5)
             harness.truthy(not DuelView.IsOpen())
             -- watching (no side mine): it shows, never acts, closes without asking
@@ -2743,17 +2908,18 @@ return {
             harness.equal(DuelView.widgets.items[1].itemID, "healingDraught"); harness.equal(DuelView.widgets.items[1].count:GetText(), "2")
             -- a refused action keeps the item and the turn
             harness.equal(DuelView.UseItem("healingDraught"), false, "full health")
-            harness.equal(Items.Count("healingDraught"), 2); harness.equal(session.state.turn, 1)
+            harness.equal(Items.Count("healingDraught"), 2); harness.equal(session:Needs().a, "choose")
             harness.equal(DuelView.UseItem("meat"), false, "not a battle item")
-            -- applied: the item is gone and the turn used
+            -- chosen: the item stays until the round has used it
             session.state.sides.a.team[1].hp = 10
             harness.truthy(DuelView.UseItem("healingDraught"))
-            harness.equal(Items.Count("healingDraught"), 1); harness.equal(session.state.turn, 2); harness.equal(session.state.sides.a.items, 1)
+            harness.equal(Items.Count("healingDraught"), 2, "not used before the round plays")
+            harness.equal(DuelView.ChosenButton(), "items")
+            session:Submit("b", { k = "move", id = "block" }, opponent)
+            harness.equal(Items.Count("healingDraught"), 1); harness.equal(session.state.round, 2); harness.equal(session.state.sides.a.items, 1)
             harness.truthy(session.state.sides.a.team[1].hp > 10)
             harness.equal(DuelView.state.menu, "main")
-            run(2)
-            session:Submit("b", { k = "move", id = "block" }, opponent)
-            run(2)
+            run(5)
             harness.truthy(DuelView.CanAct())
             -- Smelling Salts: the target pick first; only a fainted portrait takes it; Back returns to the items
             DuelView.OpenMenu("items")
@@ -2768,15 +2934,14 @@ return {
             harness.equal(DuelView.LayoutOptions().team, 2)
             harness.equal(DuelView.widgets.targets[1].refusal, "slot"); harness.equal(rawget(DuelView.widgets.targets[2], "refusal"), nil)
             harness.equal(DuelView.UseTarget(1), false, "a standing companion")
-            harness.equal(session.state.turn, 3)
+            harness.equal(session:Needs().a, "choose")
             harness.truthy(DuelView.UseTarget(2))
-            harness.equal(Items.Count("smellingSalts"), 0); harness.equal(session.state.turn, 4)
+            session:Submit("b", { k = "move", id = "guard" }, opponent)
+            harness.equal(Items.Count("smellingSalts"), 0); harness.equal(session.state.round, 3)
             harness.truthy(session.state.sides.a.team[2].hp > 0); harness.equal(session.state.sides.a.active, 1, "it waits on the bench")
-            run(2)
+            run(5)
             harness.equal(DuelView.widgets.actors.bottom.slot, 1, "the bench revive does not change the model")
             -- the fight's limit closes the menu
-            session:Submit("b", { k = "move", id = "guard" }, opponent)
-            run(2)
             session.state.sides.a.items = Duel.ITEMS_PER_FIGHT
             DuelView.Refresh()
             harness.equal(itemsButton.enabled, false); harness.equal(itemsButton.reason, addon.Text["No battle items left this fight."])
@@ -2857,13 +3022,13 @@ return {
                 if step.view and not Panel.ViewLocked(step.view) then harness.equal(Panel.state.view, step.view) end
                 if index == 9 then
                     -- the player looks elsewhere: the arrow shows the way back, Next goes there
-                    harness.truthy(pointer.text:find("Catch a companion first", 1, true), "the shop is locked without a companion")
+                    harness.truthy(pointer.text:find("Catch a companion first", 1, true), "the inventory is locked without a companion")
                     GamesTab.SelectGame("coin"); TourArrow.Look()
                     harness.truthy(TourArrow.state.pointer.isReturn); harness.equal(TourArrow.state.pointer.target, GamesTab.widgets.gameButtons.caught)
                     UI.SetMode("minimal"); TourArrow.Look()
                     harness.truthy(TourArrow.state.pointer.isReturn); harness.equal(TourArrow.state.pointer.target, PetView.widgets.switch)
                     TourArrow.Go(1)
-                    harness.equal(TourArrow.state.pointer.key, "shop"); harness.truthy(not TourArrow.state.pointer.isReturn)
+                    harness.equal(TourArrow.state.pointer.key, "inventory"); harness.truthy(not TourArrow.state.pointer.isReturn)
                     -- back opens the step before
                     TourArrow.Go(-1); harness.equal(TourArrow.state.pointer.key, "arena"); TourArrow.Go(1)
                 end
@@ -2959,7 +3124,7 @@ return {
                 "block: a blocked player's invite is not shown" }) do
                 harness.truthy(all():find("PASS|r " .. text, 1, true), text .. " is missing in " .. all())
             end
-            harness.truthy(all():find("tour: step 22", 1, true), "every tour step is looked at: " .. all())
+            harness.truthy(all():find("tour: step " .. #addon.Tour.STEPS, 1, true), "every tour step is looked at: " .. all())
             harness.truthy(not OutsideDuels.IsBlocked(SelfTest.RIVAL), "the invented player does not stay blocked")
             for _, entry in ipairs(sent) do harness.truthy(not entry:find("Testrival", 1, true), "sent to the invented player: " .. entry) end
         end)
@@ -3279,8 +3444,6 @@ return {
                 -- the Abilities view's bar under the type row, its portrait tooltip
                 Panel.SelectView("abilities"); addon.AbilitiesView.Refresh()
                 harness.truthy(addon.AbilitiesView.widgets.health:IsShown(), "the Abilities view's health bar")
-                -- the collection rows: a bar under the name
-                Panel.SelectView("collection"); Panel.SelectSection("caught"); Panel.Refresh()
                 -- every companion fainted: the NPC duel icon greys, the start refuses, the pick leaves them out
                 addon.SlashCommands.wounds("set 2 0"); addon.SlashCommands.wounds("set 1 0")
                 Panel.ShowCompanionTooltip(tip, active)
@@ -3372,9 +3535,11 @@ return {
                 harness.equal(Tab.events.scripts.OnEvent(Tab.events, "GOSSIP_SHOW"), nil)
                 harness.truthy(Tab.widgets.tab and Tab.widgets.tab:IsShown(), "the tab at the innkeeper's dialog")
                 harness.truthy(Tab.widgets.box and Tab.widgets.box:IsShown(), "the box tab under it")
+                harness.truthy(Tab.widgets.shop and Tab.widgets.shop:IsShown(), "the shop tab under that")
                 harness.equal(Tab.npc.npc, 6741)
                 Tab.Update("GOSSIP_CLOSED")
-                harness.truthy(not Tab.widgets.tab:IsShown() and not Tab.widgets.box:IsShown() and Tab.npc == nil, "closing the dialog hides both")
+                harness.truthy(not Tab.widgets.tab:IsShown() and not Tab.widgets.box:IsShown() and not Tab.widgets.shop:IsShown() and Tab.npc == nil,
+                    "closing the dialog hides all three")
                 options = { { icon = 132060, gossipOptionID = 142300 } }
                 harness.equal(Tab.Update("GOSSIP_SHOW"), false, "a vendor's dialog: no tab")
                 _G.C_GossipInfo = { GetOptions = function() error("secret") end }
@@ -3449,12 +3614,74 @@ return {
                 harness.truthy(View.widgets.fight:IsShown() and not View.widgets.leave:IsShown(), "one reply")
                 harness.equal(View.widgets.fight.reply, "leave")
                 harness.equal(View.Reply("leave"), false)
+                -- the Shop: one of the talk, the box and the Shop is open at a time
+                local Shop, Box, Api, Duels = addon.ShopWindow, addon.CompanionBox, addon.Api, addon.Duels
+                local click = function(flap) Tab.widgets[flap].scripts.OnClick(Tab.widgets[flap]) end
+                local function isOnly(name)
+                    harness.equal(Shop.IsOpen(), name == "shop", "shop, expected " .. name)
+                    harness.equal(Box.IsOpen(), name == "box", "box, expected " .. name)
+                    harness.equal(View.current ~= nil, name == "talk", "talk, expected " .. name)
+                end
+                separateRegions = true   -- the windows hide single texts, which must not hide the whole window
+                Tab.Update("GOSSIP_SHOW")
+                for _, name in ipairs({ "shop", "box", "talk", "shop", "talk", "box", "shop" }) do
+                    click(name == "talk" and "tab" or name); isOnly(name)
+                end
+                Tab.widgets.shop.scripts.OnEnter(Tab.widgets.shop)
+                harness.truthy(Tab.widgets.shop.tooltip:find(Text["Shop"], 1, true))
+                -- the dialog closes (or another NPC's opens): the Shop closes too
+                Tab.Update("GOSSIP_CLOSED"); isOnly("none")
+                harness.equal(Shop.Open(), true)
+                options = { { icon = 132060, gossipOptionID = 142300 } }
+                Tab.Update("GOSSIP_SHOW"); isOnly("none")
+                options = { { icon = 132052, gossipOptionID = 96314 } }
+                -- combat and a duel refuse and close it; a stranger's invite alone does not close it
+                local inCombat, busy = Api.InCombat, Duels.Busy
+                harness.equal(Shop.Open(), true)
+                Shop.events.scripts.OnEvent(Shop.events, "PLAYER_REGEN_DISABLED"); isOnly("none")
+                Api.InCombat = function() return true end
+                harness.equal(Shop.Open(), false); harness.equal(printed[#printed], Text["Not in combat."])
+                Api.InCombat = inCombat
+                harness.equal(Shop.Open(), true)
+                Duels.Busy = function() return true end
+                local mySides = Duels.mySides
+                Duels.mySides = { b = true }
+                addon.Events.Fire("DUEL_CHANGED", { outside = true, phase = "invite" }); isOnly("shop")
+                addon.Events.Fire("DUEL_CHANGED", { outside = true, phase = "pick" }); isOnly("none")
+                harness.equal(Shop.Open(), false); harness.equal(printed[#printed], Text["Finish the duel first."])
+                Duels.Busy, Duels.mySides = busy, mySides
+                -- a legendary day: the star until the Shop was opened; a new day while it is open: new offers
+                local BookShop, BookView = addon.BookShop, addon.BookShopView
+                local today, savedOffset = math.floor(addon.Utility.Now() / 86400), BookShop.devOffset
+                for offset = 1, 400 do if BookShop.IsLegendaryDay(today + offset) then BookShop.devOffset = offset break end end
+                local star = {}
+                Tab.widgets.star = { ClearAllPoints = function() end, SetPoint = function() end, SetSize = function() end,
+                    SetShown = function(_, shown) star.shown = shown end }
+                Tab.Update("GOSSIP_SHOW"); harness.equal(star.shown, true)
+                addon.SlashCommands.shop("books"); harness.equal(star.shown, false, "seen")
+                local shownDay = BookView.shownDay
+                harness.equal(shownDay, BookShop.Today(addon.Utility.Now()))
+                BookShop.devOffset = BookShop.devOffset + 1
+                Shop.widgets.frame.scripts.OnUpdate(Shop.widgets.frame, 0.6)
+                harness.equal(BookView.shownDay, shownDay + 1, "a new day redraws the offers")
+                harness.equal(select(2, BookShop.Buy(shownDay, 1, addon.Utility.Me(), addon.Utility.Now())), "changed")
+                BookShop.devOffset = savedOffset
+                -- an empty party with companions in the box: the Shop opens, the books only warn
+                Tab.Update("GOSSIP_CLOSED")
+                local party = addon.AzeCaught.Party
+                addon.AzeCaught.Party = function() return {} end
+                harness.equal(Tab.Update("GOSSIP_SHOW"), true); click("shop"); isOnly("shop")
+                addon.ShopView.SelectSection("books"); addon.ShopView.SelectSection("items")
+                addon.AzeCaught.Party = party
+                Shop.widgets.close.scripts.OnClick(Shop.widgets.close); isOnly("none")
+                separateRegions = false
                 -- the NPC duel dialogue still works through the conversation
                 addon.SlashCommands.npcdialog("17968")
                 harness.truthy(View.current.built.special and View.widgets.next:IsShown())
                 harness.equal(View.current.conversation.replies[1].id, "fight")
                 View.Reply("leave")
             end)
+            separateRegions = false
             _G.C_GossipInfo, _G.GossipFrame = savedGossip, savedFrame
             _G.CreateFrame = plainFrame
             if not ok then error(failure, 0) end
@@ -3464,6 +3691,181 @@ return {
         harness.equal(tab.left, 338, "the tab touches the dialog's right edge")
         harness.truthy(tab.right > tab.left and tab.bottom > tab.top)
         harness.truthy(close.bottom + 2 <= tab.top, "below the close button with a gap")
-        harness.truthy(tab.bottom <= 495, "within the dialog's height")
+        local previous = tab
+        for _, name in ipairs({ "box", "shop" }) do
+            local flap = layout[name]
+            harness.equal(flap.left, tab.left); harness.equal(flap.right, tab.right)
+            harness.truthy(flap.top >= previous.bottom + 2, name .. " below the one above, with a gap")
+            previous = flap
+        end
+        harness.truthy(previous.bottom <= 420, "within the dialog's height, also of the shorter classic dialog")
+        harness.truthy(layout.star.left >= previous.left and layout.star.right <= previous.right and layout.star.top >= previous.top
+            and layout.star.bottom <= previous.bottom, "the star sits on the shop tab")
+    end,
+
+    -- the dev build's check commands (UI/TestList.lua, UI/TestChecks.lua)
+    ["load: every open in-game check has a test command, and the list is up to date"] = function(harness)
+        local addon = { IS_DEVELOPMENT_BUILD = true }
+        assert(loadfile("UI/TestChecks.lua"))("GuildGames-Dev", addon)
+        local blocks = {}
+        for _, block in ipairs(addon.TestChecks) do
+            harness.truthy(not blocks[block.feature], block.feature .. " is there twice")
+            harness.truthy(#block.checks > 0, block.feature .. " has no check")
+            blocks[block.feature] = {}
+            for _, check in ipairs(block.checks) do
+                harness.truthy(check.text ~= "", block.word .. " " .. check.id .. " says nothing")
+                blocks[block.feature][check.id] = true
+            end
+        end
+        local features = 0
+        for line in slurp("features/INDEX.md"):gmatch("[^\r\n]+") do
+            local id, status, folder = line:match("^| (%d%d%d) |[^|]*| *([%a%-]+)[^|]*|.-%]%(([^%)/]+)")
+            if status == "verifying" or status == "in-progress" then
+                features = features + 1
+                harness.truthy(blocks[id], "feature " .. id .. " has no test commands")
+                local number = 0
+                for row in slurp("features/" .. folder .. "/verify.md"):gmatch("[^\r\n]+") do
+                    local box = row:match("^%s*%- %[([ xX])%] ")
+                    if box then
+                        number = number + 1
+                        if box == " " then harness.truthy(blocks[id][tostring(number)], ("feature %s: checkbox %d has no test command"):format(id, number)) end
+                    end
+                end
+            end
+        end
+        harness.truthy(features > 50, "the index was not read: " .. features)
+        local pipe = io.popen("python tools/test_commands.py --check 2>&1")
+        local output = pipe and pipe:read("*a") or ""
+        if pipe then pipe:close() end
+        harness.truthy(output:find(" 0 problems", 1, true), output)
+    end,
+
+    ["load: every setup of every test command runs, and /ggd ok, fail, next and tests keep the results"] = function(harness)
+        separateRegions = false
+        local savedGetTime = GetTime
+        GetTime = function() return 1000 end
+        local ok, problem = pcall(withStubs, function()
+            local wordsSeen, dump = {}, os.getenv("GG_DUMP") and io.open(os.getenv("GG_DUMP"), "w")
+            local function fresh()
+                local addon, lines, timers = {}, {}, { list = {} }
+                for _, file in ipairs(tocFiles("GuildGames.toc")) do
+                    if not file:match("^Libs/") or isMinimapLibrary(file) then assert(loadfile(file), file)("GuildGames-Dev", addon) end
+                end
+                addon.Store.Init({}); addon.Store.BindCharacter("Bob Builder")
+                addon.Print = function(text) lines[#lines + 1] = tostring(text) end
+                print = function(text) lines[#lines + 1] = tostring(text) end
+                C_Timer.After = function(_, callback) timers.list[#timers.list + 1] = callback end
+                addon.Utility.Now = function() return 1700000000 end
+                addon.Utility.Me = function() return "Bob Builder" end
+                addon.Api.InCombat = function() return false end
+                addon.Api.InInstance = function() return "none" end
+                addon.Log.Exception = function(area, message, problem) error(area .. ": " .. message .. ": " .. tostring(problem), 0) end
+                addon.Log.Protected = function(area, message, action, ...)
+                    local ok, problem = pcall(action, ...)
+                    if not ok then lines[#lines + 1] = ("BROKEN %s: %s: %s"):format(area, message, tostring(problem)) end
+                    return ok
+                end
+                return addon, lines, timers
+            end
+            local count = #fresh().TestChecks
+            for index = 1, count do
+                local addon, lines, timers = fresh()
+                local block = addon.TestChecks[index]
+                harness.truthy(not wordsSeen[block.word], block.word); wordsSeen[block.word] = true
+                for _, check in ipairs(block.checks) do
+                    for variant = 1, math.max(1, #check.setup) do
+                        for _, step in ipairs(check.setup[variant] or {}) do
+                            local code = step:match("^locale (%S+)$")
+                            if code then addon.Locale.code = code end
+                        end
+                        local from = #lines + 1
+                        addon.SlashCommands[block.word](check.id)
+                        for _ = 1, 3 do   -- the steps after a "wait"
+                            local due = timers.list; timers.list = {}
+                            for _, callback in ipairs(due) do callback() end
+                        end
+                        local text = table.concat(lines, "\n", from)
+                        if dump then dump:write("## ", block.word, " ", check.id, " v", variant, "\n", text, "\n") end
+                        for _, refusal in ipairs({ "BROKEN", "unknown step", "not started: busy", "pick the teams first", "select an open fight first",
+                            "Finish the duel first", "no humanoid" }) do
+                            harness.truthy(not text:find(refusal, 1, true), block.word .. " " .. check.id .. ": " .. text)
+                        end
+                    end
+                end
+                addon.SlashCommands[block.word]("")
+                addon.SlashCommands.test(block.feature .. " " .. block.checks[1].id)
+                harness.equal(addon.TestList.Saved().last, block.feature .. "." .. block.checks[1].id)
+            end
+            if dump then dump:close() end
+            -- the results
+            local addon, lines = fresh()
+            local commands, saved = addon.SlashCommands, addon.TestList.Saved()
+            commands.ok(""); harness.truthy(lines[#lines]:find("run a check first", 1, true))
+            commands.next(""); local first = saved.last
+            harness.equal(first, addon.TestChecks[1].feature .. "." .. addon.TestChecks[1].checks[1].id)
+            commands.ok(""); harness.equal(saved.results[first].result, "ok")
+            commands.next(""); harness.truthy(saved.last ~= first)
+            commands.fail(""); harness.equal(saved.results[saved.last], nil)
+            commands.fail(" the |cffff0000icon|r is cut off "); harness.equal(saved.results[saved.last].note, "the |cffff0000icon|r is cut off")
+            commands.tests(""); harness.truthy(lines[#lines]:find("1 of %d+ ok, 1 failed"), lines[#lines])
+            -- a German check waits for /reload before it prepares anything
+            addon.Locale.code = "enUS"; addon.TestChecks[1].checks[1].setup = { { "locale deDE", "survivor bolt" } }
+            commands[addon.TestChecks[1].word]("1")
+            harness.equal(addon.db.ui.locale, "deDE"); harness.equal(addon.SurvivorArena.state.run, nil)
+        end)
+        GetTime = savedGetTime
+        if not ok then error(problem, 0) end
+    end,
+
+    ["load: /ggd survivor prepares a free run with the wanted abilities, paths, elements and menu"] = function(harness)
+        separateRegions = false
+        withStubs(function()
+            local addon = {}
+            for _, file in ipairs(tocFiles("GuildGames.toc")) do
+                if not file:match("^Libs/") or isMinimapLibrary(file) then assert(loadfile(file), file)("GuildGames-Dev", addon) end
+            end
+            addon.Store.Init({}); addon.Store.BindCharacter("Bob Builder")
+            addon.Utility.Me = function() return "Bob Builder" end
+            addon.Utility.Now = function() return 1700000000 end
+            local function make(words)
+                local run, problem = addon.TestList.SurvivorRun(words)
+                return harness.truthy(run, words .. ": " .. tostring(problem)) or run
+            end
+            for _, block in ipairs(addon.TestChecks) do
+                for _, check in ipairs(block.checks) do
+                    for _, variant in ipairs(check.setup) do
+                        for _, step in ipairs(variant) do
+                            local words = step:match("^survivor (.+)$")
+                            if words then
+                                local run = make(words)
+                                harness.equal(run.practice, true); harness.equal(run.stake, 0)
+                                for word in words:gmatch("%S+") do
+                                    local key, value, element = word:match("^(%a+)=?(%d*)%+?(%a*)$")
+                                    local path = addon.Survivor.PATH_BY_KEY[key]
+                                    local ability = path and path.of or key
+                                    if addon.Survivor.ITEM_BY_KEY[ability] then
+                                        harness.equal(run.items[ability], math.min(tonumber(value) or 1, addon.Survivor.ITEM_BY_KEY[ability].maximum), words .. ": " .. key)
+                                        if path then harness.equal(run.paths[ability], key) end
+                                        if element ~= "" then harness.equal(run.elements[ability], element) end
+                                    end
+                                end
+                                local wantsMenu = words:find("menu") or words:find("levelup")
+                                harness.equal(run.choices ~= nil, wantsMenu ~= nil, words)
+                                if words:find("elementmenu") then harness.truthy(run.elementPrompt, words) end
+                                if words:find("pathmenu") then harness.truthy(run.pathPrompt or run.pathDue == 1, words) end
+                                while run.choices do addon.Survivor.Choose(run, 1) end
+                                for _ = 1, 100 do
+                                    addon.Survivor.Advance(run, 0.05)
+                                    while run.choices do addon.Survivor.Choose(run, 1) end
+                                end
+                                harness.equal(select(1, addon.Survivor.Settle(run, 1700000000)), 0)
+                            end
+                        end
+                    end
+                end
+            end
+            harness.equal(addon.TestList.SurvivorRun("nonsense"), nil)
+            harness.equal(addon.TestList.SurvivorRun("bolt+nonsense"), nil)
+        end)
     end,
 }

@@ -257,3 +257,30 @@ do
         addon.Log.Protected("window.panels", "hooking the client panels failed", UIHelpers.WatchClientPanels)
     end)
 end
+
+------------------------------------------------------------------ the windows an innkeeper opens (companion box, Shop)
+
+-- Why such a window may not open now: "duel" (a duel runs), "combat", or nil.
+---@return "duel"|"combat"|nil
+function UIHelpers.WindowRefusal()
+    if addon.Duels.Busy() then return "duel" end
+    if addon.Api.InCombat() then return "combat" end
+    return nil
+end
+
+---@param refusal string
+---@return string
+function UIHelpers.WindowRefusalText(refusal)
+    if refusal == "duel" then return addon.Text["Finish the duel first."] end
+    if refusal == "combat" then return addon.Text["Not in combat."] end
+    if refusal == "readonly" then return addon.Text["Saved data is read-only in this session."] end
+    return addon.Text["That did not work: try again."]
+end
+
+-- Whether the duel of a DUEL_CHANGED closes these windows: a stranger's unanswered invite does not, accepting it does.
+---@param session DuelSessionObject|nil
+---@return boolean
+function UIHelpers.IsDuelStarted(session)
+    local isStrangersInvite = session and session.outside and session.phase == "invite" and addon.Duels.mySides.b
+    return addon.Duels.Busy() and not isStrangersInvite
+end

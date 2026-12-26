@@ -72,14 +72,43 @@ return {
         harness.equal(Arena.TrainingOf(list[1].uid), nil)
     end,
 
-    ["box: reorder moves within the party; storing takes one out; refusals"] = function(harness)
+    ["box: the first of the party is the main companion; a new first one is shown, paging does not change it"] = function(harness)
+        local addon = fresh(harness)
+        local AzeCaught = addon.AzeCaught
+        local list = setup(addon, 5, 4)
+        local function main(companion, shown, label)
+            harness.truthy(AzeCaught.Main() == companion, label .. ": main")
+            harness.truthy(AzeCaught.Shown() == shown, label .. ": shown")
+        end
+        main(list[1], list[1], "start")
+        AzeCaught.SetShown(list[3].uid); main(list[1], list[3], "paging keeps the main one")
+        assert(AzeCaught.ReorderParty(list[2].uid, 4)); main(list[1], list[3], "an order behind the first place")
+        assert(AzeCaught.ReorderParty(list[2].uid, 1)); main(list[2], list[2], "a new first one by swap")
+        AzeCaught.SetShown(list[3].uid)
+        assert(AzeCaught.ReorderParty(list[2].uid, 6)); main(AzeCaught.Party()[1], AzeCaught.Party()[1], "the first one moved to the end")
+        AzeCaught.SetShown(list[3].uid)
+        assert(AzeCaught.MoveToParty(list[5].uid, 1, NOW)); main(list[5], list[5], "from the box to place 1")
+        AzeCaught.SetShown(AzeCaught.Party()[3].uid)
+        local second = AzeCaught.Party()[2]
+        assert(AzeCaught.MoveToBox(list[5].uid, NOW)); main(second, second, "the main one left")
+        AzeCaught.SetShown(AzeCaught.Party()[2].uid)
+        local loaded = harness.load(harness.addon({ now = NOW }), { schema = 3, games = {}, me = ME, caught = AzeCaught.State() }).caught
+        harness.equal(loaded.shownID, second.uid, "a login shows the main companion")
+        for _, companion in ipairs(AzeCaught.Party()) do assert(AzeCaught.MoveToBox(companion.uid, NOW)) end
+        main(nil, nil, "an empty party")
+    end,
+
+    ["box: reorder swaps two places, a free place moves to the end; storing takes one out; refusals"] = function(harness)
         local addon = fresh(harness)
         local AzeCaught = addon.AzeCaught
         local list = setup(addon, 5, 4)
         assert(AzeCaught.ReorderParty(list[4].uid, 1))
-        harness.equal(uids(AzeCaught.Party()), uids({ list[4], list[1], list[2], list[3] }))
+        harness.equal(uids(AzeCaught.Party()), uids({ list[4], list[2], list[3], list[1] }), "the two swap")
         assert(AzeCaught.ReorderParty(list[4].uid, 6))
-        harness.equal(uids(AzeCaught.Party()), uids({ list[1], list[2], list[3], list[4] }), "past the end = the last place")
+        harness.equal(uids(AzeCaught.Party()), uids({ list[2], list[3], list[1], list[4] }), "a free place = the last one, the others close up")
+        assert(AzeCaught.ReorderParty(list[1].uid, 1))
+        harness.equal(uids(AzeCaught.Party()), uids({ list[1], list[3], list[2], list[4] }))
+        harness.truthy(AzeCaught.Shown() == list[1], "the main companion is shown")
         harness.equal(select(2, AzeCaught.ReorderParty(list[4].uid, 4)), "same")
         harness.equal(select(2, AzeCaught.ReorderParty(list[5].uid, 1)), "boxed")
         harness.equal(select(2, AzeCaught.MoveToBox(list[5].uid, NOW)), "boxed")
@@ -179,9 +208,15 @@ return {
     ["box: the window layout has no overlap at 0, 1, a full page and many pages"] = function(harness)
         local addon = fresh(harness)
         local Model = addon.Model
-        for _, case in ipairs({ { 0, 1 }, { 1, 1 }, { 12, 1 }, { 13, 2 }, { 250, 21 }, { 250, 99 } }) do
-            local layout = Model.CompanionBoxLayout(case[1], case[2])
-            local label = case[1] .. " boxed, page " .. case[2]
+        local cases = {}
+        for _, mode in ipairs({ "box", "look", "party" }) do
+            for _, case in ipairs({ { 0, 1 }, { 1, 1 }, { 12, 1 }, { 13, 2 }, { 250, 21 }, { 250, 99 } }) do
+                cases[#cases + 1] = { case[1], case[2], mode }
+            end
+        end
+        for _, case in ipairs(cases) do
+            local layout = Model.CompanionBoxLayout(case[1], case[2], case[3])
+            local label = case[3] .. ": " .. case[1] .. " boxed, page " .. case[2]
             harness.equal(#layout.sockets, addon.AzeCaught.MAXIMUM_ACTIVE, label)
             harness.truthy(#layout.slots <= Model.BOX_PER_PAGE, label)
             local hud = {}
@@ -206,6 +241,34 @@ return {
         harness.equal(Model.CompanionBoxLayout(13, 2).first, 12)
         harness.equal(#Model.CompanionBoxLayout(13, 2).slots, 1)
         harness.equal(Model.CompanionBoxLayout(12, 1).byName.previous, nil, "one page: no page buttons")
+    end,
+
+    ["box: the party view is the box's upper part; looking into the box keeps the header and the belt in place"] = function(harness)
+        local Model = fresh(harness).Model
+        local full, look, party = Model.CompanionBoxLayout(30, 2), Model.CompanionBoxLayout(30, 2, "look"), Model.CompanionBoxLayout(30, 2, "party")
+        harness.equal(party.height, Model.BOX_PARTY_HEIGHT); harness.equal(look.height, full.height)
+        for _, name in ipairs({ "icon", "close", "belt", "partyCount", "socket1", "socket6" }) do
+            for _, side in ipairs({ "left", "top", "right", "bottom" }) do
+                harness.equal(party.byName[name][side], full.byName[name][side], name); harness.equal(look.byName[name][side], full.byName[name][side], name)
+            end
+        end
+        harness.equal(party.byName.fold.left, look.byName.fold.left, "the fold button stays under the cursor")
+        harness.equal(full.byName.fold, nil, "none at the innkeeper")
+        for _, name in ipairs({ "ring", "centre", "sort", "previous", "next", "page" }) do
+            harness.equal(party.byName[name], nil, name); harness.truthy(look.byName[name], name)
+        end
+        harness.equal(#party.slots, 0); harness.equal(#look.slots, Model.BOX_PER_PAGE)
+        -- where the ring and the gate would be, nothing answers; the sockets do
+        harness.equal(Model.CompanionBoxDrop(party, "party", full.cx, full.cy), nil)
+        harness.equal(Model.CompanionBoxDrop(party, "party", full.slots[4].left + 5, full.slots[4].top + 5), nil)
+        harness.equal(Model.CompanionBoxDrop(party, "party", party.sockets[2].left + 5, party.sockets[2].top + 5).slot, 2)
+        -- away from an innkeeper only the order changes
+        harness.equal(Model.CompanionBoxAction("party", { kind = "party", slot = 1 }, 3, 2, true), "order")
+        harness.equal(Model.CompanionBoxAction("party", { kind = "box" }, 3, 1, true), nil)
+        harness.equal(Model.CompanionBoxAction("party", { kind = "release" }, 3, 1, true), nil)
+        harness.equal(Model.CompanionBoxAction("box", { kind = "party", slot = 1 }, 3, nil, true), nil)
+        harness.equal(Model.CompanionBoxAction("box", { kind = "party", slot = 5 }, 3, nil, true), nil)
+        harness.equal(Model.CompanionBoxAction("box", { kind = "release" }, 3, nil, true), nil)
     end,
 
     ["box: drop targets and what a drop does"] = function(harness)

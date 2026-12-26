@@ -21,6 +21,7 @@ local addonName, addon = ...
 --           prints each result code; every dev client in reach prints what arrives, with its chat type and raw sender
 -- /ggd books [+n | -n | 0 | legendary]  previews the spellbook shop n days ahead (the Shop shows that day; 0 back to
 --   today; legendary: the next legendary day) and lists its offers; a buy then counts for the previewed day
+-- /ggd shop [books]  opens the Shop window without an innkeeper (books: on the Spellbooks section)
 -- The bot seat gives each of its companions 4 random abilities its type may learn.
 -- Answers: accept, decline, pick [roster numbers ...] (none: the first six), <move id> (attack, block, guard, focus),
 -- switch <slot>, replace <slot>, forfeit, win (the other side forfeits: my side wins the running fight at once, with
@@ -89,6 +90,10 @@ local function eventText(session, event)
         return ("  -> %s%d %s to %d"):format(SIDE_NAMES[event.s], event.slot, event.k, event.hp)
     elseif event.k == "item" then
         return ("%s uses item %s"):format(SIDE_NAMES[event.s], tostring(event.id))
+    elseif event.k == "order" then
+        return ("%s acts first (%s): speed A %d, B %d"):format(SIDE_NAMES[event.s], tostring(event.why), event.a or 0, event.b or 0)
+    elseif event.k == "lost" then
+        return ("%s loses %s (%s)"):format(SIDE_NAMES[event.s], tostring(event.mv or event.id or "its action"), tostring(event.why))
     end
     return nil
 end
@@ -98,13 +103,15 @@ addon.Events.On("DUEL_ACTION", function(session, side, action, events)
     if action.k == "team" then
         say(("%s sends a team of %d"):format(SIDE_NAMES[side], #action.f))
         if session.phase == "fighting" then
-            say(("fight starts, %s moves first"):format(SIDE_NAMES[session.state.side]))
+            say("fight starts, both sides choose")
             say(teamText(session, "a")); say(teamText(session, "b"))
         end
     elseif action.k == "accept" then
         say("B accepts")
     elseif action.k == "decline" then
         say("B declines: " .. tostring(action.why))
+    elseif action.k == "chosen" then
+        say(SIDE_NAMES[side] .. " has chosen")
     end
     for _, event in ipairs(events or {}) do
         local line = eventText(session, event)
@@ -112,7 +119,7 @@ addon.Events.On("DUEL_ACTION", function(session, side, action, events)
     end
     if session.phase == "ended" then
         say(("over: %s (%s)%s"):format(session.winner and ("winner " .. (SIDE_NAMES[session.winner] or session.winner)) or "no winner",
-            tostring(session.why), session.state and (", turn " .. session.state.turn) or ""))
+            tostring(session.why), session.state and (", round " .. session.state.round) or ""))
     end
 end)
 
@@ -132,16 +139,16 @@ local function prompt(session, side, need)
         for index, fighter in ipairs(Duels.MyFighters()) do names[#names + 1] = index .. " " .. fighterName(fighter) end
         say(("[%s] pick up to %d: /ggd duel pick 1 2 3 (none: the first six). Roster: %s"):format(who, Duel.TEAM_LIMIT,
             table.concat(names, ", ")))
-    elseif need == "turn" then
+    elseif need == "choose" then
         local duelist = Duel.Active(session.state, side)
         local usable = {}
         for _, id in ipairs(duelist.moves) do
             local refusal = Duel.Refusal(session.state, side, { k = "move", id = id })
             usable[#usable + 1] = refusal and (id .. " (" .. refusal .. ")") or id
         end
-        say(("[%s] turn %d, %s: %s | switch <slot> | forfeit (%ds)"):format(who, session.state.turn,
+        say(("[%s] round %d, %s: %s | switch <slot> | forfeit (%ds)"):format(who, session.state.round,
             duelistText(session, side, session.state.sides[side].active), table.concat(usable, ", "),
-            DuelSession.TIMERS.turn))
+            DuelSession.TIMERS.choose))
     elseif need == "replace" then
         say(("[%s] pick a replacement: /ggd duel replace <slot>. %s"):format(who, teamText(session, side)))
     end
@@ -536,7 +543,14 @@ addon.SlashCommands.books = function(arguments)
             table.concat(names, "; ")))
         addon.Print("books: usage /ggd books [+n | -n | 0 | legendary]")
         addon.ShopView.Refresh("shop")
-        addon.AzeCaughtPanel.UpdateViewButtons()
+        addon.InnkeeperTab.UpdateStar()
+    end)
+end
+
+addon.SlashCommands.shop = function(arguments)
+    addon.Log.Protected("duelDev.shop", "the shop dev command failed", function()
+        if tostring(arguments or ""):lower():match("^%s*books") then addon.ShopView.SelectSection("books") end
+        addon.ShopWindow.Open()
     end)
 end
 

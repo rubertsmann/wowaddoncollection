@@ -1,25 +1,32 @@
 # Duel rounds by speed
 
-Status: draft | Since version: <x.y.z> | Spec: [spec](spec.md) | Verification: [verify](verify.md)
+Status: verifying | Since version: 1.23.0 | Spec: [spec](spec.md) | Verification: [verify](verify.md)
 
 ## What it does
-<player-facing, 2-4 sentences>
+Every round of a companion duel both sides choose at the same time and in secret. Then the faster companion acts first. Each
+move is quick, normal or slow, so a slow companion can still come first with a quick move. The duel level counts speed.
 
 ## How to use
-- UI: <where to click>
-- Commands: `/ps ...`
+- UI: the duel window. The speed is on each plate, quick / slow / always first is a small icon on the move button, a tick
+  shows who has chosen, and the journal says who acts first and why.
+- Commands: `/ggd testrounds` (dev build) starts a practice duel.
 
 ## How it works
-- Data (SavedVariables): <shape>
-- Messages: <types and fields, or "no change">
-- Modules: <files and responsibilities>
+- Order (`Duel.Order`): switch, battle item, moves with `first` (Block, guards, counters), then all others by companion speed x move
+  speed (`DuelMoves.SPEEDS`: quick 150%, slow 70%). The same speed: a roll from the fight's seed.
+- A companion that faints or is forced out before its turn loses it; an action that is no longer allowed is lost without a
+  cooldown or a used item. Replacements are chosen after the round.
+- Data (SavedVariables): no change.
+- Messages: `pick` (a hash of the choice), then `act` (the choice and its nonce); docs/protocol.md, guild protocol 2.6.
+- Modules: `Core/Minigames/Duel.lua` (rounds), `DuelSession.lua` (two open choices, one clock), `DuelRemote.lua` (hash and
+  reveal), `Core/Base/Sha256.lua`, `DuelBot.lua`, `Core/View/DuelModel.lua`, `UI/DuelView.lua`, `Arena.DuelLevel`.
 
 ## Localization
-<which strings are translated, which come from the game client, what is sent on the wire>
+All texts in English and German; only ids are sent, the reason for the order is built on each client.
 
 ## Limits and known issues
-- <limit>
+- Any lead in speed is worth the same: about 67% of the fights between otherwise equal companions.
+- Both players need the same addon version, as before.
 
 ## Changelog line
-- <one line for CHANGELOG.md>
-- Player line (ProfessionShare in-game change log, English, <= 90 characters, no `|` codes): <line>
+- Companion duels run in rounds: both sides choose in secret, the faster companion acts first; the duel level counts speed.

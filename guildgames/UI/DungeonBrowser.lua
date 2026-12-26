@@ -183,7 +183,7 @@ local function bossTooltip(body, slot)
     local boss = body.bosses[index]
     local progress = addon.DungeonRing.Progress(body.key)
     local caught = addon.DungeonRun.Caught(body.key)[boss.npc]
-    local move = addon.DuelAbilities.BossMove(boss.npc)
+    local move = addon.DuelAbilities.BossSkill(boss.npc)
     local title, lines = Model.DungeonRingBossLines(boss, body.states[index], { browse = true, locale = locale,
         day = tonumber(progress.at[index]) and date("%Y-%m-%d", progress.at[index]) or nil,
         caughtDay = caught and date("%Y-%m-%d", caught) or nil, move = move and move.name or nil,

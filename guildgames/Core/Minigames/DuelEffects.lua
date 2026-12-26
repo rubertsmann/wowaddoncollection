@@ -18,9 +18,12 @@ local DuelMoves = addon.DuelMoves
 ---@field acted? boolean it used a move since it entered
 ---@field skipped? boolean its last turn was skipped (stun, sleep)
 ---@field used table<string, boolean> the moves it used since it entered
+---@field last? string the move of its last action
+---@field same integer how often in a row it used that move
+---@field form integer how often it used a move with forms (rotate) since it entered
 
 ---@return DuelPast
-function DuelEffects.NewPast() return { streak = 0, used = {} } end
+function DuelEffects.NewPast() return { streak = 0, used = {}, same = 0, form = 0 } end
 
 -- The events that count as a hit of the acting side besides `hit`.
 local HARMS = { hit = true, burst = true, shatter = true, cashIn = true }
@@ -45,7 +48,12 @@ function DuelEffects.Record(duelist, side, slot, entry, events, first)
     end
     past.did, past.healed, past.skipped, past.acted = did, healed, nil, true
     past.streak = did == "hit" and past.streak + 1 or 0
-    for _, effect in ipairs(entry.effects or {}) do if effect.per == "movesUsed" then past.used = {} end end
+    past.same = past.last == entry.id and past.same + 1 or 1
+    past.last = entry.id
+    for _, effect in ipairs(entry.effects or {}) do
+        if effect.per == "movesUsed" then past.used = {} end
+        if effect.type == "rotate" then past.form = past.form + 1 end
+    end
     past.used[entry.id] = true
 end
 
@@ -55,6 +63,7 @@ end
 function DuelEffects.Pause(duelist, skipped)
     local past = duelist.past
     past.did, past.healed, past.streak, past.skipped = nil, nil, 0, skipped or nil
+    past.last, past.same = nil, 0
 end
 
 -- The past as text in a fixed order (Duel.Checksum).
@@ -65,7 +74,7 @@ function DuelEffects.PastKey(past)
     for id in pairs(past.used) do used[#used + 1] = id end
     table.sort(used)
     return table.concat({ past.did or "", past.healed and 1 or 0, past.streak, past.acted and 1 or 0, past.skipped and 1 or 0,
-        table.concat(used, "+") }, ":")
+        table.concat(used, "+"), past.last or "", past.same, past.form }, ":")
 end
 
 ------------------------------------------------------------------ conditions and counts
@@ -165,6 +174,7 @@ DuelEffects.COUNTS = {
     end,
     quartersLost = function(look) return math.floor((1 - look.target.hp / look.target.mhp) * 4) end,
     ailments = function(look) return ailments(look.target) end,
+    sameMove = function(look) return look.user.past.last == look.id and look.user.past.same or 0 end,
 }
 
 ---@param effect table a scale or bolts effect
@@ -175,7 +185,7 @@ DuelEffects.Counted = counted
 
 ------------------------------------------------------------------ the plan of one use
 
-local SHAPES = { when = true, scale = true }
+local SHAPES = { when = true, scale = true, rotate = true }
 
 -- Whether an ability's power or effects depend on the moment.
 ---@param entry DuelAbility
@@ -188,7 +198,7 @@ end
 -- What an ability does now: its power and its flat effect list, every `when` decided and every `scale` added.
 ---@param entry DuelAbility
 ---@param look DuelLook
----@return { power: number, effects: table[], keepSleep: boolean }
+---@return { power: number, effects: table[], keepSleep: boolean, form?: integer }
 function DuelEffects.Plan(entry, look)
     local plan = { power = entry.power, effects = {}, keepSleep = false }
     local extra = 0
@@ -204,6 +214,11 @@ function DuelEffects.Plan(entry, look)
             end
         elseif effect.type == "scale" then
             extra = extra + effect.add * counted(effect, look)
+        elseif effect.type == "rotate" then
+            plan.form = look.user.past.form % #effect.forms + 1
+            local form = effect.forms[plan.form]
+            plan.power = form.power
+            addAll(form.effects)
         else
             plan.effects[#plan.effects + 1] = effect
         end
@@ -215,6 +230,7 @@ end
 -- When an effect without a condition of its own finds something to use: type -> function(effect, look).
 local PAYS = {
     when = function(effect, look) return DuelEffects.Holds(effect, look) end,
+    -- a count of the move itself is no moment to wait for
     scale = function(effect, look, entry) return effect.add * counted(effect, look) * 2 >= entry.power end,
     bolts = function(effect, look) return counted(effect, look) > 0 end,
     burst = function(effect, look) return has(look.target, effect.kind or "dot") end,
@@ -232,7 +248,7 @@ local PAYS = {
 function DuelEffects.Ready(entry, state, side)
     local waits, look = nil, nil
     for _, effect in ipairs(entry and entry.effects or {}) do
-        local pays = PAYS[effect.type]
+        local pays = effect.per ~= "sameMove" and PAYS[effect.type]
         if pays then
             look = look or DuelEffects.Look(state, side, entry.id)
             if pays(effect, look, entry) then return true end
@@ -292,15 +308,16 @@ function APPLY.feast(context, effect)
 end
 
 -- Statuses that harm by the turn move over; one the target has already stays when it is the stronger one.
-local MOVED = { "burn", "poison", "bleed", "decay", "silence", "taunt" }
+local MOVED = { "burn", "poison", "bleed", "decay", "silence", "taunt", "weaken", "panic", "echo" }
 function APPLY.passOn(context)
     local user, target, moved = context.user, context.target, 0
     for _, kind in ipairs(MOVED) do
         local status = DuelMoves.Status(user, kind)
         if status then
             local there = DuelMoves.Status(target, kind)
-            if not there or there.turns * (there.pct or 1) < status.turns * (status.pct or 1) then
-                DuelMoves.SetStatus(target, kind, { turns = status.turns, pct = status.pct, full = status.full })
+            if not there or (there.turns or there.uses or 1) * (there.pct or 1) < (status.turns or status.uses or 1) * (status.pct or 1) then
+                DuelMoves.SetStatus(target, kind, { turns = status.turns, pct = status.pct, full = status.full, uses = status.uses,
+                    power = status.power })
             end
             DuelMoves.ClearStatus(user, kind)
             moved = moved + 1

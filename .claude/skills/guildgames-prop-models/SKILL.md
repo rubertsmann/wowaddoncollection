@@ -1,6 +1,6 @@
 ---
 name: guildgames-prop-models
-description: Use when swapping, adding, removing or reviewing a game model (3D doodad, effect) that GuildGames draws as a prop, such as a Survivor Dash obstacle (train, ramp, low barrier, high barrier); when looking for a fitting in-game model; or when a prop model looks wrong in game (wrong size, off-centre, turned, half drawn, sorted behind something, missing).
+description: Use when swapping, adding, removing or reviewing a game model (3D doodad, effect) that GuildGames (AzeCaught) draws as a prop, such as a Companion Surfer (Survivor Dash) obstacle (train, ramp, low barrier, high barrier); when looking for a fitting in-game model; or when a prop model looks wrong in game (wrong size, off-centre, turned, half drawn, sorted behind something, missing).
 ---
 
 # GuildGames prop models: find, swap, review

@@ -1,5 +1,8 @@
 # 118 Dungeon boss moves
 
+Since then changed by features 195, 197 and 201: only the last two bosses of a dungeon still give an own move; the others fight
+with an assigned ability (`Core/Data/BossSkillData.lua`). The moves below stay in the catalog for players who have them.
+
 ## What it does
 Every shipped Classic dungeon boss (172) has its own legendary duel move, called after the boss: "Oggleflint's
 Onslaught" (German: "Ansturm von Flintauge"). A move is one of 17 kinds modeled on the tested catalog legendaries,

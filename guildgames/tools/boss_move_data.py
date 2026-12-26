@@ -54,14 +54,13 @@ SIGNATURES = {
     1853, 10440, 10813,
     11517, 3886, 4278, 4830, 4832, 4543, 3976, 8567, 7354, 6910, 7795, 7275, 13596, 5720, 9319, 9027, 9041, 9196,
     9237, 10268, 10430, 11488, 11261, 10507, 10811, 10435, 10439,
+    11518, 1663, 6229, 8443, 10502, 1716, 4854, 11519, 4422, 7267, 14324, 5775, 645, 3927, 9938,
 }
 # hand-picked (kind, element) where the keyword mapping misreads the boss's ability (npc id)
 OVERRIDES = {
-    11518: ("curse", "shadow"),      # Jergosh: Curse of Weakness
     3670: ("fury", "storm"),         # Pythas: Lightning Bolt
     646: ("hammer", "physical"),     # Mr. Smite: his stomp stuns
     3887: ("curse", "shadow"),       # Silverlaine: Veil of Shadow weakens
-    3927: ("flurry", "physical"),    # Nandos: calls his wolves
     12876: ("dominion", "frost"),    # Aquanis: a water elemental
     4424: ("renewal", "nature"),     # Thorncurse: Chain Heal
     4542: ("bulwark", "holy"),       # Fairbanks: Power Word: Shield

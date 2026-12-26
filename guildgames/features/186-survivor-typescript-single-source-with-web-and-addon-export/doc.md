@@ -1,25 +1,30 @@
 # Survivor TypeScript single source with web and addon export
 
-Status: draft | Since version: <x.y.z> | Spec: [spec](spec.md) | Verification: [verify](verify.md)
+Status: verifying | Since version: 1.17.0 | Spec: [spec](spec.md) | Verification: [verify](verify.md)
 
 ## What it does
-<player-facing, 2-4 sentences>
+Nothing changes for the player. Companion Survivor's rules, menus and arena numbers have one source in TypeScript. The
+addon plays the Lua made from it, the skills page plays the JavaScript made from it.
 
 ## How to use
-- UI: <where to click>
-- Commands: `/ps ...`
+- Developer: `npm run build` / `npm test` / `npm run all` in `guildgames/survivor`. Where each change goes: skill
+  `guildgames-survivor-ts`.
+- Web: the Play tab of the skills page (`docs/survivor-skills.html`).
 
 ## How it works
-- Data (SavedVariables): <shape>
-- Messages: <types and fields, or "no change">
-- Modules: <files and responsibilities>
+- Data (SavedVariables): no change. Messages: no change.
+- `survivor/src/rules` (rules), `src/view` (menus, orbs, HUD values, icons, relation map), `src/host` (what each side
+  gets), `src/web` (Play tab, bots). Output: `Core/Minigames/Survivor.lua` (generated, committed).
+- `UI/SurvivorArena.lua` draws; stakes and payout stay in `Core/Minigames/SurvivorBetting.lua`.
+- A stale or differing build stops `deploy.py` and `build.py` (`prebuild` in `tools/pipeline.json`), and
+  `tests/test_survivor_generated.lua` fails.
 
 ## Localization
-<which strings are translated, which come from the game client, what is sent on the wire>
+The view gives text keys; WoW translates them, the web shows English.
 
 ## Limits and known issues
-- <limit>
+- Hint and end-of-run texts stay in Lua: they show stake and payout, which the web does not have.
+- The web needs to be close to the addon, not bit-exact.
 
 ## Changelog line
-- <one line for CHANGELOG.md>
-- Player line (ProfessionShare in-game change log, English, <= 90 characters, no `|` codes): <line>
+- Developer only: Companion Survivor's rules, menus and arena numbers are generated from TypeScript.

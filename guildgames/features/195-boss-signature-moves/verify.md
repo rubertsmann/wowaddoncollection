@@ -17,8 +17,8 @@ Result after work: 887 passed, 0 failed (run in parts: 2 balance + 760 others + 
 | RF3 | facing restored | syncActors after each action | READ-ONLY | UI/DuelView.lua | reasoned | 2026-12-26 |
 
 ## In-game checklist (dev copy, after `/reload`)
-- [ ] 1. `/ggd dungeon moves scarlet`: Herod "Whirlwind", Whitemane "Resurrection".
-- [ ] 2. `/ggd dungeon book scarlet <n>` with Herod's number from step 1; teach it to a humanoid; use it in
+- [ ] 1. `/ggd dungeon moves scarlet`: Herod "Finishing Blow" (since 197 only the last two bosses keep an own move), Whitemane "Resurrection".
+- [ ] 2. `/ggd duel book boss3975` (Whirlwind: nothing gives this book any more, owned ones still teach); teach it to a humanoid; use it in
   `/ggd duel bot`: the companion turns once per hit and faces the right way afterwards.
 - [ ] 3. The same with Whitemane's book: after a companion fainted it returns with 35% health, only once.
 - [ ] 4. The tooltips of a few signature moves fit their window; all icons draw.

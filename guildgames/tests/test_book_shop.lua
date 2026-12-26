@@ -152,6 +152,6 @@ return {
             end
         end
         harness.truthy(legendaryDays >= 80, "legendary days: " .. legendaryDays)
-        harness.truthy(addon.Utility.Count(bosses) >= 40, "the boss books vary: " .. addon.Utility.Count(bosses))
+        harness.truthy(addon.Utility.Count(bosses) >= 30, "the boss books vary: " .. addon.Utility.Count(bosses))
     end,
 }

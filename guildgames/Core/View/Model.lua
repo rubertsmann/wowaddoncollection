@@ -87,14 +87,14 @@ function Model.CutToday(now)
 end
 
 -- The house games with a daily win limit, in display order, with their names.
-Model.CAPPED_GAMES = { { key = "survivor", name = "Survivor" }, { key = "dash", name = "Survivor Dash" } }
+Model.CAPPED_GAMES = { { key = "survivor", name = "Companion Survivor" }, { key = "dash", name = "Companion Surfer" } }
 
 -- Why the daily win limit exists and how it works, the same lines under the pool and under a stake warning.
 ---@param lines TooltipLine[]
 local function explainLimit(lines)
     local Text, Format = addon.Text, addon.Locale.Format
     local cap = Model.MoneyWords(addon.Wallet.Cap("survivor"))
-    lines[#lines + 1] = { text = Format(Text["Survivor and Survivor Dash can each add at most {cap} to your pool per day. Coin flip and slots have no limit: high risk, high reward."], { cap = cap }), color = GREY, gap = true }
+    lines[#lines + 1] = { text = Format(Text["Companion Survivor and Companion Surfer can each add at most {cap} to your pool per day. Coin flip and slots have no limit: high risk, high reward."], { cap = cap }), color = GREY, gap = true }
     lines[#lines + 1] = { text = Text["Losses that day make room again. Above the limit you can keep playing, but a win pays nothing more; the leaderboards still show the real result."], color = GREY }
     lines[#lines + 1] = { text = Text["A stake of 0 is free play: nothing is won, lost or stored."], color = GREY }
 end
@@ -113,10 +113,10 @@ function Model.PoolTooltip(myName, now)
         lines[#lines + 1] = { text = label .. ": " .. sign .. Model.MoneyWords(copper), color = color or WHITE }
     end
     add(Text["Starting grant"], breakdown.grant)
-    add(Text["House games (coin flip, slots, Survivor)"], breakdown.casino)
+    add(Text["House games (coin flip, slots, Companion Survivor)"], breakdown.casino)
     add(Text["Earned (catches, guild boards, arena)"], breakdown.earned)
     add(Text["Spent (care, shop, wagers, daily limit)"], -breakdown.spent)
-    if breakdown.pending > 0 then add(Text["Survivor stake in play"], -breakdown.pending, ORANGE) end
+    if breakdown.pending > 0 then add(Text["Companion Survivor stake in play"], -breakdown.pending, ORANGE) end
     lines[#lines + 1] = { text = Text["Daily win limit"], color = GOLD, gap = true }
     for _, game in ipairs(Model.CAPPED_GAMES) do
         local remaining, cap = Wallet.WinRemaining(now, game.key), Wallet.Cap(game.key)
@@ -139,7 +139,7 @@ end
 ---@field lines TooltipLine[]
 
 -- What a stake would mean before it is played: free play, more than the pool, or a win the daily limit would cut.
--- gameKey "coin"|"slots"|"survivor"|"dash" (coin and slots have no limit, so only free play and the pool); pct: the Survivor (or Survivor Dash) target's payout percent (smallest and largest the same, endless:
+-- gameKey "coin"|"slots"|"survivor"|"dash" (coin and slots have no limit, so only free play and the pool); pct: the Survivor (or Companion Surfer) target's payout percent (smallest and largest the same, endless:
 -- pass the first and the top percent). nil when there is nothing to say or the stake is not a valid amount.
 ---@param gameKey string
 ---@param stake integer|nil copper
@@ -218,7 +218,7 @@ function Model.BuildFlipFeedRows(records, myName, limit, gameKey)
     return rows
 end
 
------------------------------------------------------------------- AZEcaught
+------------------------------------------------------------------ AzeCaught
 
 ---@class CompanionRow
 ---@field rank integer
@@ -281,11 +281,6 @@ end
 ---@field seen integer
 ---@field nameKey string lower-case name (sorting)
 ---@field history table AzeCaught.History
----@field uid? string roster rows: the companion's id
----@field species? string roster rows: the species name, escaped (the name may be a nickname)
----@field nicknamed? boolean roster rows: the name is a nickname
----@field caughtAt? integer roster rows: server time of the catch
----@field caughtMap? integer roster rows: uiMapID of the catch
 
 -- My collection: the active companion first, then caught NPCs, then only-found ones; each group by name.
 ---@param collection table<integer, CollectionEntry>
@@ -308,46 +303,18 @@ function Model.BuildCollectionRows(collection, activeNpc)
 end
 
 
--- My roster as collection rows: one row per companion (uid), the active one first, then by name and catch order.
----@param roster CompanionState[] AzeCaught.Roster()
----@param collection table<integer, CollectionEntry>
----@return CollectionRow[]
-function Model.BuildRosterRows(roster, collection)
-    local rows = {}
-    for _, companion in ipairs(roster or {}) do
-        local entry = collection and collection[companion.npc]
-        if entry then
-            local progress = type(companion.ar) == "table" and companion.ar or { xp = 0 }
-            local shown = addon.AzeCaught.ShownName(companion)
-            local caughtAt, caughtMap = addon.AzeCaught.CatchOrigin(companion)
-            rows[#rows + 1] = { uid = companion.uid, npc = companion.npc, name = escape(shown), nameKey = shown:lower(),
-                species = escape(entry.n), nicknamed = addon.AzeCaught.HasNickname(companion), caughtAt = caughtAt, caughtMap = caughtMap,
-                lvl = entry.lvl, cls = entry.cls, caught = 1, active = addon.AzeCaught.IsActive(companion.uid), seen = entry.seen,
-                disp = addon.Utility.SafeInteger(companion.disp, 1, addon.AzeCaught.MAXIMUM_ID) or entry.disp,
-                hearts = companion.hearts or 0, tlevel = addon.AzeCaught.CompanionLevel(companion), arenaLevel = addon.Arena.Level(progress.xp or 0),
-                duelLevel = addon.Arena.DuelLevel(addon.Arena.Fighter(companion)), history = addon.AzeCaught.History(entry) }
-        end
-    end
-    return rows
-end
--- The collection's two sections: caught (the active companion first, then by name) and seen (every
--- found NPC with its highest level, highest first).
+-- The collection's Seen section: every found NPC with its highest level, highest first.
 ---@param collection table<integer, CollectionEntry>
 ---@param activeNpc integer|nil
----@return { caught: CollectionRow[], seen: CollectionRow[], caughtCount: integer }
-function Model.BuildCollectionSections(collection, activeNpc)
-    local all = Model.BuildCollectionRows(collection, activeNpc)
-    local caught, seen, caughtCount = {}, {}, 0
-    for _, row in ipairs(all) do
-        if row.caught > 0 then caught[#caught + 1] = row; caughtCount = caughtCount + row.caught end
-        seen[#seen + 1] = row
-    end
+---@return CollectionRow[]
+function Model.BuildSeenRows(collection, activeNpc)
+    local seen = Model.BuildCollectionRows(collection, activeNpc)
     table.sort(seen, function(left, right)
         if left.lvl ~= right.lvl then return left.lvl > right.lvl end
         if left.nameKey ~= right.nameKey then return left.nameKey < right.nameKey end
         return left.npc < right.npc
     end)
-    return { caught = caught, seen = seen, caughtCount = caughtCount }
+    return seen
 end
 
 -- A short age for a badge ("now", "5m", "3h", "2d"); nil when unknown.
@@ -424,7 +391,7 @@ function Model.CompanionWinner(records, previousPeriodKey, myName)
     return { name = escape(first.name), peak = first.peak }
 end
 
------------------------------------------------------------------- AZEcaught: NPC info (hover overlay)
+------------------------------------------------------------------ AzeCaught: NPC info (hover overlay)
 
 ---@param classification string|nil
 ---@return string
@@ -459,8 +426,8 @@ function Model.CommonRefusalText(refusal, myName)
     if refusal == "readonly" then return Text["Saved data is read-only in this session."] end
     if refusal == "run" then
         local pending = addon.Store.Character().dashPending
-        if type(pending) == "table" and pending.name == myName then return Text["Finish your Survivor Dash run first."] end
-        return Text["Finish your Survivor run first."]
+        if type(pending) == "table" and pending.name == myName then return Text["Finish your Companion Surfer run first."] end
+        return Text["Finish your Companion Survivor run first."]
     end
     if refusal == "funds" then
         return Format(Text["Not enough money in the pool ({gold})."], { gold = Model.MoneyWords(addon.Wallet.Balance(myName)) })
@@ -580,8 +547,8 @@ function Model.BuildNpcInfo(npcID, entry)
         npcView.combat[#npcView.combat + 1] = { key = stat[1], label = stat[2], value = tostring(value),
             fill = math.min(1, value / scale), over = value > scale }
     end
-    -- the duel level it would have as an untrained caught companion at arena level 1 (its fighter atk/def are these)
-    npcView.duelLevel = addon.Arena.DuelLevel({ atk = combat.attack, def = combat.defense })
+    -- the duel level it would have as an untrained caught companion at arena level 1 (its fighter stats are these)
+    npcView.duelLevel = addon.Arena.DuelLevel({ atk = combat.attack, def = combat.defense, spd = combat.speed })
     return npcView
 end
 
@@ -771,7 +738,6 @@ end
 ---@field line string the tooltip line: "Health 64% · +25%/h"
 
 Model.FAINTED_BADGE = "|TInterface\\RaidFrame\\ReadyCheck-NotReady:12:12|t"   -- before a fainted companion's name
-Model.BOX_BADGE = "|TInterface\\Icons\\INV_Box_01:12:12:0:0:64:64:5:59:5:59|t"   -- before a companion in the box (Caught list)
 -- health is always green, whatever the share; only a fainted companion turns grey
 Model.HEALTH_COLOR = { good = { 0.3, 0.85, 0.3 }, fainted = { 0.5, 0.5, 0.5 } }
 
@@ -1248,7 +1214,7 @@ local function ledgerFormat(kind)
         train = Text["Training: {name}"], wager = Text["Arena wager: {name}"], refund = Text["Arena refund"],
         arena = Text["Arena win: {name}"], bet = Text["Arena bet"], betwin = Text["Arena bet won"],
         cap = Text["Daily win limit: {name}"], coins = Text["Cut to whole AzeCoin"], dev = Text["Dev: {name}"],
-        runner = Text["Companion Dash"], lanes = Text["Survivor Dash coins"], payout = Text["Weekly TLevel payout"],
+        runner = Text["Companion Dash"], lanes = Text["Companion Surfer coins"], payout = Text["Weekly TLevel payout"],
         npcduel = Text["NPC duel won: {name}"], outsideduel = Text["Duel won against {name}"] })[kind]
 end
 
@@ -1256,8 +1222,8 @@ end
 ---@return table<GameKey, string>
 local function playLabels()
     local Text = addon.Text
-    return { coin = Text["Coin flip"], slots = Text["Slots"], survivor = Text["Survivor"], legacySurvivor = Text["Survivor"],
-        dash = Text["Survivor Dash bet"] }
+    return { coin = Text["Coin flip"], slots = Text["Slots"], survivor = Text["Companion Survivor"], legacySurvivor = Text["Companion Survivor"],
+        dash = Text["Companion Surfer bet"] }
 end
 
 ---@param entry LedgerEntry
@@ -1307,7 +1273,7 @@ local function ledgerText(entry)
 end
 
 -- My wallet history, newest first: the ledger (catches, care, shop, training, arena, board rewards, limit cuts) and
--- the casino plays my record keeps (coin flip, slots, Survivor, Survivor Dash bets). Both are capped lists, so the
+-- the casino plays my record keeps (coin flip, slots, Survivor, Companion Surfer bets). Both are capped lists, so the
 -- history goes back as far as the shorter of them.
 ---@param myName string|nil
 ---@param limit? integer default 100
@@ -1788,6 +1754,7 @@ end
 
 Model.BOX_WIDTH = 520
 Model.BOX_HEIGHT = 500
+Model.BOX_PARTY_HEIGHT = 120   -- the window folded to its header and the party belt
 Model.BOX_PER_PAGE = 12        -- box companions on one page of the ring
 Model.BOX_SOCKET = 52          -- a party socket's portrait
 Model.BOX_PORTRAIT = 46        -- a box portrait on the ring
@@ -1799,10 +1766,13 @@ Model.BOX_ICON = 24            -- the header's icon buttons
 -- layer } from the window's top left (y down). Layer "back": the belt and the ring disc; "hud": every control, socket,
 -- portrait and text. `sockets[1..MAXIMUM_ACTIVE]` and `slots[1..n]` (this page's box portraits, in sort order from
 -- the top, clockwise) point into the rects; `first` is the index of the page's first boxed companion minus one.
+-- `mode`: "box" (default, at an innkeeper), "look" (from the library: the same with the fold button) or "party" (from
+-- the library, folded: only the header and the belt; no ring, centre, slots or pages, so no cx, cy and radius).
 ---@param boxCount integer
 ---@param page? integer
+---@param mode? "box"|"look"|"party"
 ---@return table
-function Model.CompanionBoxLayout(boxCount, page)
+function Model.CompanionBoxLayout(boxCount, page, mode)
     boxCount = math.max(0, math.floor(tonumber(boxCount) or 0))
     local width, height = Model.BOX_WIDTH, Model.BOX_HEIGHT
     local pages = math.max(1, math.ceil(boxCount / Model.BOX_PER_PAGE))
@@ -1815,8 +1785,15 @@ function Model.CompanionBoxLayout(boxCount, page)
     end
     local icon = Model.BOX_ICON
     add("close", "hud", width - 8 - icon, 8, width - 8, 8 + icon)
-    add("sort", "hud", width - 8 - 2 * icon - 6, 8, width - 14 - icon, 8 + icon)
-    add("title", "hud", 40, 12, width - 8 - 2 * icon - 14, 28)
+    -- the header's icon buttons from the right: close, the fold button (library), the sort (not folded)
+    local left = width - 8 - icon
+    local function addButton(name)
+        left = left - 6 - icon
+        add(name, "hud", left, 8, left + icon, 8 + icon)
+    end
+    if mode == "party" or mode == "look" then addButton("fold") end
+    if mode ~= "party" then addButton("sort") end
+    add("title", "hud", 40, 12, left - 8, 28)
     add("icon", "hud", 12, 8, 12 + icon, 8 + icon)
     add("belt", "back", 16, 40, width - 16, 112)
     add("partyCount", "hud", 24, 66, 62, 84)
@@ -1825,6 +1802,10 @@ function Model.CompanionBoxLayout(boxCount, page)
         local left = 70 + (slot - 1) * 74
         -- the portrait's ring reaches 2 pixels past its frame
         sockets[slot] = add("socket" .. slot, "hud", left, 50, left + socket, 50 + socket)
+    end
+    if mode == "party" then
+        return { width = width, height = Model.BOX_PARTY_HEIGHT, pages = 1, page = 1, first = 0, rects = rects, byName = byName,
+            sockets = sockets, slots = slots }
     end
     local cx, cy, radius = width / 2, 298, Model.BOX_RADIUS
     local discHalf = radius + Model.BOX_PORTRAIT / 2 + 7
@@ -1871,6 +1852,7 @@ function Model.CompanionBoxDrop(layout, from, x, y)
     for slot, rect in ipairs(layout.sockets) do
         if inside(rect, x, y, 6) then return { kind = "party", slot = slot } end
     end
+    if not layout.cx then return nil end   -- folded: only the sockets
     local distance = math.sqrt((x - layout.cx) ^ 2 + (y - layout.cy) ^ 2)
     if distance <= Model.BOX_CENTER / 2 + 4 then return { kind = "release" } end
     if from == "party" and inside(layout.byName.ring, x, y) and distance <= layout.radius + Model.BOX_PORTRAIT / 2 + 8 then
@@ -1881,14 +1863,17 @@ end
 
 -- What a drop does, for the hint under the cursor and the tests: "swap" (a box companion onto a party member),
 -- "join" (onto a free socket), "order" (a party member onto another socket), "store" (a party member into the box),
--- "release", or nil (nothing happens). `partyCount` is the party's size.
+-- "release", or nil (nothing happens). `partyCount` is the party's size. Away from an innkeeper (`isOrderOnly`) only
+-- "order" is possible.
 ---@param from "party"|"box"
 ---@param drop table|nil Model.CompanionBoxDrop
 ---@param partyCount integer
 ---@param fromSlot? integer the party place the drag started at
+---@param isOrderOnly? boolean
 ---@return "swap"|"join"|"order"|"store"|"release"|nil
-function Model.CompanionBoxAction(from, drop, partyCount, fromSlot)
+function Model.CompanionBoxAction(from, drop, partyCount, fromSlot, isOrderOnly)
     if not drop then return nil end
+    if isOrderOnly and (from ~= "party" or drop.kind ~= "party") then return nil end
     if drop.kind == "release" then return "release" end
     if drop.kind == "box" then return from == "party" and "store" or nil end
     if from == "box" then return drop.slot <= partyCount and "swap" or "join" end

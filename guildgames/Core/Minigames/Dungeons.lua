@@ -17,6 +17,10 @@ Dungeons.INSTANCES = {
     [409] = "moltencore", [249] = "onyxia", [469] = "blackwing", [309] = "zulgurub", [509] = "aq20", [531] = "aq40",
     [533] = "naxxramas",
 }
+-- a dungeon the shipped data brings along names its own instance id
+for _, dungeon in ipairs(type(addon.DungeonData) == "table" and addon.DungeonData.DUNGEONS or {}) do
+    Dungeons.INSTANCES[dungeon.instance] = Dungeons.INSTANCES[dungeon.instance] or dungeon.key
+end
 
 -- The instance ids read in game so far (the others are the Classic map ids above, not yet checked by a visit).
 Dungeons.CONFIRMED = { [389] = true, [229] = true }

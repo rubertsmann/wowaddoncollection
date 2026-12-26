@@ -76,6 +76,26 @@ return {
         if FULL then print(("over 60%% of their mirrors: %d: %s"):format(#worst, table.concat(worst, ", "))) end
     end,
 
+    ["duel balance: a quarter more speed is worth something, but does not decide the fight"] = function(harness)
+        local addon = harness.addon()
+        local striking, wins, games = {}, 0, FULL and 2000 or 600
+        for _, entry in ipairs(addon.DuelAbilities.LIST) do
+            if not entry.boss and (entry.power or 0) > 0 then striking[#striking + 1] = entry.id end
+        end
+        for index = 1, games do
+            local level = 60 + (index * 37) % 120
+            local fast, even = fighter(level), fighter(level)
+            fast.spd = math.floor(level * 1.25 + 0.5)
+            local moves = { striking[1 + (index * 7) % #striking], striking[1 + (index * 7 + 1 + index % 11) % #striking], "attack", "block" }
+            local side = index % 2 == 0 and "b" or "a"
+            local state = addon.DuelBot.Simulate({ side == "a" and fast or even }, { side == "b" and fast or even }, "spd#" .. index, { a = { moves }, b = { moves } })
+            if state.winner == side then wins = wins + 1 elseif state.winner == "draw" then wins = wins + 0.5 end
+        end
+        local share = wins / games
+        if FULL then print(("+25%% speed: %.1f%% of %d fights"):format(share * 100, games)) end
+        harness.truthy(share >= 0.55 and share <= 0.72, ("+25%% speed wins %.1f%%"):format(share * 100))
+    end,
+
     ["duel balance: every boss move kind holds its own against the catalog's legendaries, without a runaway"] = function(harness)
         local addon = harness.addon()
         local DuelBot, catalog = addon.DuelBot, addon.DuelAbilities

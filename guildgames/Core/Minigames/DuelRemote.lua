@@ -17,11 +17,18 @@ DuelRemote.MAXIMUM_VERSION_BYTES = 32
 DuelRemote.MAXIMUM_MOVES = 4
 DuelRemote.MAXIMUM_TEAM_BYTES = 2048   -- a 6-fighter team message, encoded
 DuelRemote.ACTIONS = { move = true, switch = true, item = true }
-DuelRemote.ENDS = { forfeit = true, timeout = true, left = true, desync = true, abort = true, combat = true }
-DuelRemote.KINDS = { inv = true, acc = true, dec = true, cnt = true, team = true, act = true, rep = true, ["end"] = true,
+DuelRemote.ENDS = { forfeit = true, timeout = true, idle = true, left = true, desync = true, abort = true, combat = true }
+DuelRemote.KINDS = { inv = true, acc = true, dec = true, cnt = true, team = true, pick = true, act = true, rep = true, ["end"] = true,
     pz = true, rs = true }
 DuelRemote.STATE_REPLY_EVERY = 3   -- seconds between two corrections of the opponent's view of my pause
 DuelRemote.STATE_REPEAT = 10   -- seconds between the repeats of my pause state while the duel is paused
+
+DuelRemote.MAXIMUM_WAITING = 8   -- messages of a coming round kept until this client is there
+
+-- A round's choice travels in two steps, so that nobody can answer to the other's choice: `pick` carries only a hash of
+-- it (Commitment); `act`, the choice itself with the nonce, follows once the other side's `pick` is here.
+local COMMITMENT_PATTERN = "^%x+$"
+local COMMITMENT_BYTES, NONCE_BYTES = 32, 16
 
 local ID_PATTERN = "^[a-z][%w]*$"
 local MAXIMUM_ID_BYTES = 24
@@ -68,11 +75,36 @@ local function slotOf(value) return addon.Utility.SafeInteger(value, 1, addon.Du
 
 ---@param value any
 ---@return integer|nil
-local function turnOf(value) return addon.Utility.SafeInteger(value, 1, addon.Duel.TURN_LIMIT + 1) end
+local function roundOf(value) return addon.Utility.SafeInteger(value, 1, addon.Duel.ROUND_LIMIT + 1) end
 
 ---@param value any
 ---@return integer|nil
 local function checksumOf(value) return addon.Utility.SafeInteger(value, 0, 2147483647) end
+
+---@param value any
+---@param bytes integer
+---@return string|nil
+local function hexOf(value, bytes)
+    return type(value) == "string" and #value == bytes and value:match(COMMITMENT_PATTERN) and value or nil
+end
+
+-- The hash `side` sends before it shows its choice for `round` of fight `id`.
+---@param id string
+---@param round integer
+---@param side "a"|"b"
+---@param act { a: string, mv?: string, sl?: integer, x: string }
+---@return string
+function DuelRemote.Commitment(id, round, side, act)
+    local text = table.concat({ id, round, side, act.a, act.mv or "", act.sl or "", act.x }, ":")
+    return addon.Sha256.Hex(text):sub(1, COMMITMENT_BYTES)
+end
+
+---@return string
+function DuelRemote.Nonce()
+    local parts = {}
+    for index = 1, NONCE_BYTES / 4 do parts[index] = ("%04x"):format(math.random(0, 65535)) end
+    return table.concat(parts)
+end
 
 -- A clean copy of an incoming DUEL message for me (`myName`), or nil and why it is dropped. A team with a bad entry
 -- comes back as { k = "team", bad = true } (the duel ends as desync).
@@ -111,9 +143,13 @@ function DuelRemote.Parse(message, myName, nameOf)
     elseif kind == "team" then
         clean.f = DuelRemote.SanitizeTeam(message.f)
         if not clean.f then clean.bad = true end
-    elseif kind == "act" or kind == "rep" then
-        clean.n, clean.h = turnOf(message.n), checksumOf(message.h)
-        if not (clean.n and clean.h) then return nil, "turn" end
+    elseif kind == "pick" or kind == "act" or kind == "rep" then
+        clean.n, clean.h = roundOf(message.n), checksumOf(message.h)
+        if not (clean.n and clean.h) then return nil, "round" end
+        if kind == "pick" then
+            clean.c = hexOf(message.c, COMMITMENT_BYTES)
+            return clean.c and clean or nil, not clean.c and "c" or nil
+        end
         if message.sl ~= nil then
             clean.sl = slotOf(message.sl)
             if not clean.sl then return nil, "sl" end
@@ -122,7 +158,8 @@ function DuelRemote.Parse(message, myName, nameOf)
             if not clean.sl then return nil, "sl" end
         else
             if not DuelRemote.ACTIONS[message.a] then return nil, "a" end
-            clean.a = message.a
+            clean.a, clean.x = message.a, hexOf(message.x, NONCE_BYTES)
+            if not clean.x then return nil, "x" end
             if message.mv ~= nil then
                 if type(message.mv) ~= "string" or #message.mv > MAXIMUM_ID_BYTES or not message.mv:match(ID_PATTERN) then
                     return nil, "mv"
@@ -152,12 +189,8 @@ function DuelRemote.MessageFor(session, action)
     if kind == "team" then return { k = "team", f = action.f } end
     if kind == "forfeit" then return { k = "end", why = "forfeit" } end
     if kind == "end" then return DuelRemote.ENDS[action.why] and { k = "end", why = action.why } or nil end
-    local before = session.previous
-    if not before then return nil end
-    local checksum = addon.Duel.Checksum(before)
-    if kind == "replace" then return { k = "rep", n = before.turn, sl = action.slot, h = checksum } end
-    if DuelRemote.ACTIONS[kind] then
-        return { k = "act", n = before.turn, a = kind, mv = action.id, sl = action.slot, h = checksum }
+    if kind == "replace" and session.settled then
+        return { k = "rep", n = session.settled.round, sl = action.slot, h = addon.Duel.Checksum(session.settled) }
     end
     return nil
 end
@@ -179,14 +212,17 @@ end
 ---@field endpoint table
 ---@field opponent string canonical name
 ---@field side "a"|"b" the opponent's side
----@field applied table<string, boolean> keys of applied act/rep messages (a repeat is ignored)
+---@field applied table<string, boolean> keys of applied pick/act/rep messages (a repeat is ignored)
+---@field mine { round: integer, act: table, opened?: boolean }|nil my choice of this round, as its messages
+---@field theirs { round: integer, c: string }|nil the hash of the opponent's choice
+---@field waiting table[] clean messages of a round this client has not reached
 
 ---@param endpoint table
 ---@param opponent string
 ---@param side "a"|"b"
 ---@return DuelRemoteController
 function DuelRemote.Controller(endpoint, opponent, side)
-    local controller = { kind = "remote", remote = true, endpoint = endpoint, opponent = opponent, side = side, applied = {} }
+    local controller = { kind = "remote", remote = true, endpoint = endpoint, opponent = opponent, side = side, applied = {}, waiting = {} }
     -- the remote player is asked through its own client: only the invite itself is a message
     function controller:Prompt(session, _, need)
         if need == "accept" then
@@ -194,9 +230,28 @@ function DuelRemote.Controller(endpoint, opponent, side)
             self.endpoint:Send(session, self.opponent, { k = "inv", ver = environment.version, pz = session.pause and 1 or nil,
                 g = environment.guildName and environment.guildName() or nil })
         end
+        self:Retry(session)
+    end
+    -- Tells the opponent that I have chosen (the hash), and what, once its own hash is here or it has no choice.
+    function controller:SendChoice(session)
+        local state, mySide = session.state, other(self.side)
+        local choice = session:Choice(mySide)
+        if not choice or session.phase ~= "fighting" then return end
+        if not self.mine or self.mine.round ~= state.round then
+            local checksum = addon.Duel.Checksum(state)
+            local act = { k = "act", n = state.round, h = checksum, a = choice.k, mv = choice.id, sl = choice.slot, x = DuelRemote.Nonce() }
+            self.mine = { round = state.round, act = act }
+            self.endpoint:Send(session, self.opponent, { k = "pick", n = state.round, h = checksum,
+                c = DuelRemote.Commitment(session.id, state.round, mySide, act) })
+        end
+        if not self.mine.opened and (session:HasChosen(self.side) or not addon.Duel.MustChoose(state, self.side)) then
+            self.mine.opened = true
+            self.endpoint:Send(session, self.opponent, self.mine.act)
+        end
     end
     function controller:Observe(session, side, action)
         if side == self.side then return end
+        if action.k == "chosen" then self:SendChoice(session) return end
         local message = DuelRemote.MessageFor(session, action)
         if message then self.endpoint:Send(session, self.opponent, message) end
     end
@@ -246,16 +301,60 @@ function DuelRemote.Controller(endpoint, opponent, side)
             end
             return "ok"
         end
-        local key = table.concat({ kind, clean.n, clean.a or "", clean.mv or "", clean.sl or "", clean.h }, ":")
-        if self.applied[key] then return "ignored" end
-        local state = session.state
-        if session.phase ~= "fighting" or not state then self:Desync(session, "phase") return "ok" end
-        if clean.n ~= state.turn or clean.h ~= addon.Duel.Checksum(state) then self:Desync(session, "checksum") return "ok" end
-        local action = kind == "rep" and { k = "replace", slot = clean.sl } or { k = clean.a, id = clean.mv, slot = clean.sl }
-        local ok, reason = session:Submit(self.side, action, self)
-        if not ok then self:Desync(session, "refused " .. tostring(reason)) return "ok" end
-        self.applied[key] = true
+        self:Fight(session, clean)
+        self:Retry(session)
         return "ok"
+    end
+    -- One pick, act or rep: applied, kept for the round it belongs to, or the end of the duel when it does not fit.
+    ---@param session DuelSessionObject
+    ---@param clean table
+    function controller:Fight(session, clean)
+        local kind, state = clean.k, session.state
+        local key = table.concat({ kind, clean.n, clean.a or "", clean.mv or "", clean.sl or "", clean.h, clean.c or clean.x or "" }, ":")
+        if self.applied[key] or session.phase == "ended" then return end
+        if session.phase ~= "fighting" or not state then return self:Desync(session, "phase") end
+        local isEarly = clean.n > state.round or clean.n == state.round and state.phase == "choose"
+            and (kind == "rep" or kind == "act" and addon.Duel.MustChoose(state, self.side) and not session:HasChosen(self.side))
+        if isEarly then
+            for _, kept in ipairs(self.waiting) do if kept.key == key then return end end
+            if #self.waiting >= DuelRemote.MAXIMUM_WAITING then return self:Desync(session, "too many early messages") end
+            self.waiting[#self.waiting + 1] = { key = key, clean = clean }
+            return
+        end
+        local expected = kind == "rep" and session.settled or state
+        if clean.n ~= expected.round or clean.h ~= addon.Duel.Checksum(expected) then return self:Desync(session, "checksum") end
+        local action
+        if kind == "pick" then
+            self.theirs = { round = clean.n, c = clean.c }
+            action = { k = "commit" }
+        elseif kind == "rep" then
+            action = { k = "replace", slot = clean.sl }
+        else
+            local mySide = other(self.side)
+            if addon.Duel.MustChoose(state, mySide) and not session:Choice(mySide) then return self:Desync(session, "shown too early") end
+            local theirs = self.theirs
+            if not theirs or theirs.round ~= clean.n or theirs.c ~= DuelRemote.Commitment(session.id, clean.n, self.side, clean) then
+                return self:Desync(session, "not what was chosen")
+            end
+            action = { k = clean.a, id = clean.mv, slot = clean.sl }
+        end
+        self.applied[key] = true
+        local ok, reason = session:Submit(self.side, action, self)
+        if not ok then return self:Desync(session, "refused " .. tostring(reason)) end
+        if kind == "pick" then self:SendChoice(session) end
+    end
+    -- Tries the kept messages again, until none of them fits.
+    function controller:Retry(session)
+        if self.retrying then return end
+        self.retrying = true
+        local before
+        repeat
+            before = #self.waiting
+            local waiting = self.waiting
+            self.waiting = {}
+            for _, kept in ipairs(waiting) do self:Fight(session, kept.clean) end
+        until #self.waiting == 0 or #self.waiting >= before
+        self.retrying = nil
     end
     return controller
 end

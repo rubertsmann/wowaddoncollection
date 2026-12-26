@@ -1,11 +1,11 @@
 ---
 name: guildgames-new-item
-description: Use when adding, changing, pricing or removing a GuildGames shop item (catch item, trap, booster, charm, care item, arena buff, game item, companion duel battle item), or when adding a new item kind or item group to the GuildGames shop and inventory.
+description: Use when adding, changing, pricing or removing a GuildGames (AzeCaught) shop item (catch item, trap, booster, charm, care item, arena buff, game item, companion duel battle item), or when adding a new item kind or item group to the GuildGames shop and inventory.
 ---
 
 # Adding a GuildGames item
 
-Every item is ONE entry in `guildgames/Core/Minigames/Items.lua` `Items.CATALOG`. The Shop tab, the Inventory tab and
+Every item is ONE entry in `guildgames/Core/Minigames/Items.lua` `Items.CATALOG`. The Shop window (at the innkeeper), the Inventory tab and
 the catch items at the target read the catalog; nothing else lists items. `tests/test_items.lua` "the catalog guard"
 checks every entry, so a finished item is one whose tests pass.
 
@@ -53,7 +53,7 @@ one `DuelMoves.RegisterItemEffect({ id = <the catalog id>, usable = ..., resolve
 - `target = "fainted"`: the action names a fainted team slot; the view opens the round-portrait target pick first.
 - The id is wire data (`act` message `mv`): duels need the same addon version on both sides, so a new battle item
   ships in a release; never rename or reuse an id.
-- Rules the engine keeps: each use is the side's turn; `Duel.ITEMS_PER_FIGHT` (3) per side and fight, checked by both
+- Rules the engine keeps: each use is the side's turn and comes before every move, after a switch (its tooltip says so); `Duel.ITEMS_PER_FIGHT` (3) per side and fight, checked by both
   clients; the item leaves the inventory only when the duel applied the action.
 - Tests: `tests/test_duel.lua` (the effect and its refusals), the guard "every battle item has a duel effect"; the
   catalog guard in `tests/test_items.lua` checks the registration too. An effect animation needs a plan in
@@ -68,7 +68,7 @@ one `DuelMoves.RegisterItemEffect({ id = <the catalog id>, usable = ..., resolve
 Never written by hand: `DuelAbilities` calls `Items.RegisterBook(ability)` for every ability when it loads (id
 `Items.BookID(abilityID)` = `tome<AbilityId>`, name "Tome: <ability>", the ability's icon and description). A new
 ability (skill `guildgames-new-move`) gets its book by itself. Books are `unlisted` (not in the Shop list; weekly task
-rewards via `Items.Give` and the book shop), have no Use button and are taught in AZEcaught > Abilities
+rewards via `Items.Give` and the book shop at the innkeeper), have no Use button and are taught in AzeCaught > Abilities
 (`Items.Use(id, { teach = { uid, slot }, busy })`). Price per rarity: `DuelAbilities.RARITIES[].bookPrice`.
 Tests: `tests/test_spellbooks.lua`.
 

@@ -24,7 +24,7 @@ Result after work:    `luajit tests/run.lua` -> 668 passed, 0 failed
 
 ## In-game checklist (things only the user can do)
 Deployed 2026-12-15 07:59 (`GuildGames-Dev: 120 files, 5 written`); `/reload` is enough (no TOC change).
-- [ ] 1. Shop > Care: the **Heart Medallion** row shows an icon (not a question mark), price 200, and "Left today: 2 of 2".
+- [ ] 1. Shop at an innkeeper (or `/ggd shop`) > Care: the **Heart Medallion** row shows an icon (not a question mark), price 200, and "Left today: 2 of 2".
 - [ ] 2. Buy two (`/ggd give 500` first if needed): the line counts down to 0 of 2, the Buy button turns grey; a 3rd
       click (if it reacts) says "You bought the most for today. More tomorrow."
 - [ ] 3. Inventory > Care > Heart Medallion > Use: green "Used Heart Medallion.", the shown companion's heart tooltip is

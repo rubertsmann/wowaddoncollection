@@ -3,17 +3,19 @@ local addonName, addon = ...
 -- Identity. The ONLY place that knows whether this is the live addon ("GuildGames") or the side-by-side development copy
 -- ("GuildGames-Dev"); everything else reads these fields so both can run in one client without sharing state.
 -- The build flag and every name derived from it (PREFIX "GGames"/"GGamesDev", /gg or /ggd, SavedVariables, frames) come
--- from LibGuildSync-1.0 Addon.Setup (LibGuildSync/Addon.lua). The fallback version only matters for the offline tests.
+-- from LibGuildSync-1.0 Addon.Setup (LibGuildSync/Addon.lua). `name` is the identity saved data and frames hang on;
+-- `title` is what players read. The fallback version only matters for the offline tests.
 LibStub("LibGuildSync-1.0").Addon.Setup(addon, addonName,
-    { name = "GuildGames", prefix = "GGames", command = "gg", fallbackVersion = "1.22.0", color = "ffcc33" })
+    { name = "GuildGames", title = "AzeCaught", prefix = "GGames", command = "gg", fallbackVersion = "1.23.0", color = "ffcc33" })
 
 -- Wire protocol (docs/protocol.md): MAJOR must match exactly between peers, MINOR may differ (additive changes only).
 ---@type integer
 addon.PROTOCOL_MAJOR = 2   -- 2: guild-only sync (every message on GUILD, WHISPER rejected); 1.x peers cannot sync
 ---@type integer
-addon.PROTOCOL_MINOR = 5   -- 2.1 adds the optional `boards` section (guild boards), 2.2 the optional `challenges`
+addon.PROTOCOL_MINOR = 6   -- 2.1 adds the optional `boards` section (guild boards), 2.2 the optional `challenges`
                            -- section, 2.3 the DUEL message (companion duels), 2.4 CREQ and CLIB (creature library
-                           -- collection), 2.5 the DUEL kinds pz and rs (duel pause); older peers drop what they do not know
+                           -- collection), 2.5 the DUEL kinds pz and rs (duel pause), 2.6 the kind pick (hidden choices);
+                           -- older peers drop what they do not know
 ---@type integer alias: the major is what the payload "v" field carries
 addon.PROTOCOL = addon.PROTOCOL_MAJOR
 

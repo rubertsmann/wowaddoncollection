@@ -33,7 +33,7 @@ Result after work:    `luajit tests/run.lua` -> 736 passed, 0 failed
   plates, the ring's number stands, the buttons are grey with "The duel is paused: a player is in combat."; hover the
   box: the time left until it ends. Kill the mob: the box goes, the ring goes on with the same seconds.
 - [ ] Give up while paused: the give-up dialog replaces the box; Give up ends the duel as a defeat.
-- [ ] Options > AddOns > GuildGames AZEcaught: "In combat: pause duel" under the duel buttons (if the page is cut off,
+- [ ] Options > AddOns > AzeCaught: "In combat: pause duel" under the duel buttons (if the page is cut off,
   it waits for feature 141's scroll); click: "In combat: end duel"; an NPC duel then ends on combat (Duel cancelled).
 - [ ] German (`/gg locale deDE`, `/reload`): "Im Kampf: Duell pausieren", "Pausiert", "Du bist im Kampf." fit.
 - [ ] Two players (T7): A invites B (pause option on): B's prompt shows the pause icon. In the fight A pulls a mob:

@@ -12,7 +12,7 @@ Result after work:    `luajit tests/run.lua` -> <N passed, 0 failed>
 | RF1 | | | NOT-VERIFIED | | | |
 
 ## In-game checklist (things only the user can do)
-- [ ] 1. `/gg` -> Shop: the spellbook section shows 8 offers in two rows (common, common, rare, epic each), nothing
+- [ ] 1. Shop at an innkeeper (or `/ggd shop books`): the spellbook section shows 8 offers in two rows (common, common, rare, epic each), nothing
   overlaps, the countdown to 00:00 UTC is shown.
 - [ ] 2. Buy one: AzeCoin goes down, the row shows the Sold mark, a sparkle burst in the book's rarity colour plays on
   its icon, the Abilities tab glows. `/reload`: still sold today.

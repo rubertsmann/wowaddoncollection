@@ -104,7 +104,7 @@ return {
     ["duel pause: combat with 2 s left freezes the turn; after the pause 2 s remain, not 0 and not a full turn"] = function(harness)
         local addon = harness.addon()
         local session, clock = fight(addon)
-        harness.equal(session.state.side, "a")
+        assert(session:Submit("b", { k = "move", id = "attack" }, session.seats.b))
         clock.now = clock.now + 58
         harness.equal(session:SecondsLeft("a", clock.now), 2)
         harness.truthy(session:Pause("a", clock.now))
@@ -196,8 +196,8 @@ return {
         table.remove(clock.scheduled, 1)()
         harness.equal(session.phase, "fighting")
         assert(session:Submit("a", { k = "move", id = "attack" }, session.seats.a))
-        harness.equal(session.phase, "fighting"); harness.equal(session.state.side, "b", "the bot's turn")
-        harness.equal(#clock.scheduled, 1, "the bot thinks about its turn")
+        harness.equal(session.phase, "fighting"); harness.equal(session:Needs().b, "choose", "the bot chooses")
+        harness.equal(#clock.scheduled, 1, "the bot thinks about its move")
         session:Pause("a", clock.now)
         local turn = session.state.turn
         table.remove(clock.scheduled, 1)()
@@ -301,6 +301,7 @@ return {
             guild.dropping.pz, guild.dropping.rs = true, true
             mine:Pause("a", guild.clock); ann.endpoint:SendState(mine)
             inCombat["Ann-R"] = true
+            assert(theirs:Submit("b", { k = "move", id = "attack" }, theirs.seats.b))
             run(guild, theirs, 100, false)
             harness.equal(theirs.why, "left", "the gap this closes")
 
@@ -309,6 +310,7 @@ return {
             mine, theirs = fighting(addon, guild, ann, bob)
             guild.dropping.pz, guild.dropping.rs = true, true
             mine:Pause("a", guild.clock); ann.endpoint:SendState(mine)
+            assert(theirs:Submit("b", { k = "move", id = "attack" }, theirs.seats.b))
             run(guild, theirs, 100, true)
             harness.equal(theirs.phase, "fighting", "no left: the group shows Ann in combat")
             harness.truthy(theirs.paused.a, "Bob's client paused Ann's side itself")

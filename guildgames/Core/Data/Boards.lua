@@ -6,7 +6,7 @@ local addonName, addon = ...
 --   board     what counts                                  fed by
 --   dash      longest Companion Dash run (m)                Runner.Finish
 --   survivor  longest Survivor run (seconds survived)       Survivor.Settle
---   subway    longest Survivor Dash run (m)                 LaneRunner.Finish
+--   subway    longest Companion Surfer run (m)                 LaneRunner.Finish
 --   coin      longest coin flip win streak                  Games.Flip (Boards.NoteFlip)
 --   lever     highest multiplier on one slot spin           Slots.Spin
 --   tlevel    highest companion TLevel                      AzeCaught.NotePeak
@@ -42,8 +42,8 @@ Boards.REWARDS = { day = { 60 * COIN, 40 * COIN, 25 * COIN }, week = { 300 * COI
 ---@type BoardKind[] display order
 Boards.LIST = {
     { id = "dash", name = "Companion Dash", maximum = 1000000, unit = "meters" },
-    { id = "survivor", name = "Survivor", maximum = SECONDS_PER_DAY, unit = "seconds" },
-    { id = "subway", name = "Survivor Dash", maximum = 1000000, unit = "meters" },
+    { id = "survivor", name = "Companion Survivor", maximum = SECONDS_PER_DAY, unit = "seconds" },
+    { id = "subway", name = "Companion Surfer", maximum = 1000000, unit = "meters" },
     { id = "coin", name = "Coin flip", maximum = 1000000, unit = "streak" },
     { id = "lever", name = "Slots", maximum = 375, unit = "multiplier" },
     { id = "tlevel", name = "TLevel", maximum = 2000000, unit = "level" },

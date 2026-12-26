@@ -1,5 +1,7 @@
 -- The duel battle view's pure part (Core/View/DuelModel.lua): plates, turn, journal lines, the end, effect plans.
 
+local Turns = dofile("tests/duel_turns.lua")
+
 
 local function fighter(stats)
     local result = { npc = 100, n = "Wolf", cls = "normal", disp = 1, ty = 0, al = 7, atk = 100, def = 100, spd = 100, vit = 100 }
@@ -11,11 +13,11 @@ local function newState(addon, countA, countB)
     local teamA, teamB = {}, {}
     for index = 1, countA do teamA[index] = fighter({ nk = "A" .. index }) end
     for index = 1, countB do teamB[index] = fighter({ n = "Bear" .. index }) end
-    return assert(addon.Duel.New(teamA, teamB, "Me-R#1"))
+    return assert(Turns(addon.Duel).New(teamA, teamB, "Me-R#1"))
 end
 
 local function play(harness, addon, state, side, action)
-    local result, events = addon.Duel.Apply(state, side, action)
+    local result, events = Turns(addon.Duel).Apply(state, side, action)
     harness.truthy(result, "refused: " .. tostring(events))
     return result, events
 end
@@ -58,15 +60,17 @@ return {
         local addon = harness.addon()
         local Model = addon.Model
         local names = { b = "Bob" }
-        local turn = Model.DuelTurn({ a = "turn" }, { a = true }, names)
+        local turn = Model.DuelTurn({ a = "choose", b = "choose" }, { a = true }, names)
         harness.equal(turn.side, "a"); harness.truthy(turn.mine); harness.equal(turn.badge, nil)
-        harness.equal(turn.title, addon.Text["Your turn"])
-        turn = Model.DuelTurn({ b = "turn" }, { a = true }, names)
+        harness.equal(turn.title, addon.Text["Choose"])
+        turn = Model.DuelTurn({ b = "choose" }, { a = true }, names)
         harness.truthy(not turn.mine); harness.truthy(turn.title:find("Bob", 1, true))
-        turn = Model.DuelTurn({ b = "turn" }, { a = true, b = true }, {})
+        turn = Model.DuelTurn({ b = "choose" }, { a = true, b = true }, {})
         harness.truthy(turn.mine); harness.equal(turn.badge, "B")
         turn = Model.DuelTurn({ a = "replace", b = "replace" }, { b = true }, names)
         harness.equal(turn.side, "b", "my replacement first"); harness.equal(turn.need, "replace")
+        harness.equal(Model.DuelTurn({ a = "replace", b = "choose" }, { b = true }, names).side, "b", "what I owe comes first")
+        harness.equal(Model.DuelTurn({ b = "open" }, { a = true }, names).title, addon.Text["Both have chosen"])
         harness.equal(Model.DuelTurn({}, { a = true }, names).side, nil)
         harness.equal(Model.DuelRingState(10), "low"); harness.equal(Model.DuelRingState(11), "normal"); harness.equal(Model.DuelRingState(nil), "normal")
         harness.equal(Model.DuelRefusalText("repeat"), addon.Text["Not twice in a row."])
@@ -103,13 +107,13 @@ return {
         harness.truthy(Model.DuelEventText({ k = "nova|r", s = "a" }, state, players):find("nova||r", 1, true), "unknown kind, escaped")
     end,
 
-    ["duel view model: the end: victory, defeat, draw, forfeit, turn limit, one text per cancel reason"] = function(harness)
+    ["duel view model: the end: victory, defeat, draw, forfeit, round limit, one text per cancel reason"] = function(harness)
         local addon = harness.addon()
         local Model = addon.Model
         harness.equal(Model.DuelEnd("a", "ko", "a").kind, "victory")
         harness.equal(Model.DuelEnd("a", "ko", "b").kind, "defeat")
         harness.equal(Model.DuelEnd("draw", "ko", "a").kind, "draw")
-        harness.equal(Model.DuelEnd("b", "turns", "b").reason, addon.Text["Turn limit reached."])
+        harness.equal(Model.DuelEnd("b", "turns", "b").reason, addon.Text["Round limit reached."])
         harness.equal(Model.DuelEnd("a", "forfeit", "b").reason, addon.Text["You gave up."])
         harness.equal(Model.DuelEnd("a", "forfeit", "a").reason, addon.Text["The other side gave up."])
         local reasons = {}

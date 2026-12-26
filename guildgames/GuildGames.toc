@@ -1,8 +1,8 @@
 ## Interface: 16001
-## Title: GuildGames
-## Notes: Coin flip, slot machine and survivor with guild leaderboards. For fun only: no gold changes hands.
+## Title: AzeCaught
+## Notes: Catch creatures, raise them as companions and battle your guildmates, with minigames and guild leaderboards. For fun only: no gold changes hands.
 ## Author: rubertsmann
-## Version: 1.22.0
+## Version: 1.23.0
 ## SavedVariables: GuildGamesDB
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01
 ## X-Category: Minigames
@@ -16,6 +16,7 @@ Libs\LibGuildSync\LibGuildSync.xml
 
 Core\Base\Init.lua
 Core\Base\Utility.lua
+Core\Base\Sha256.lua
 Core\Base\Log.lua
 Core\Debug\Trace.lua
 Core\Base\Locale.lua
@@ -43,18 +44,21 @@ Core\Minigames\Items.lua
 Core\Minigames\Arena.lua
 Core\Minigames\DuelMoves.lua
 Core\Minigames\DuelEffects.lua
+Core\Minigames\DuelWaits.lua
 Core\Minigames\DuelBossMoves.lua
 Core\Data\BossMoveData.lua
+Core\Data\BossSkillData.lua
+Core\Data\DungeonData.lua
+Core\Data\NpcDialogueData.lua
+Core\Data\ForeverDungeonData.lua
 Core\Minigames\DuelAbilities.lua
 Core\Minigames\BookShop.lua
 Core\Data\CreatureData.lua
-Core\Data\DungeonData.lua
 Core\Minigames\CreatureLibrary.lua
 Core\Minigames\CreatureCollect.lua
 Core\Minigames\NpcDuels.lua
 Core\Minigames\DungeonRun.lua
 Core\Minigames\Dungeons.lua
-Core\Data\NpcDialogueData.lua
 Core\Minigames\NpcDialogue.lua
 Core\Minigames\Innkeeper.lua
 Core\Minigames\Duel.lua
@@ -89,6 +93,7 @@ UI\RunnerView.lua
 UI\LaneRunnerView.lua
 UI\ShopView.lua
 UI\BookShopView.lua
+UI\ShopWindow.lua
 UI\AbilitiesView.lua
 UI\CatchItems.lua
 UI\AzeCaughtPanel.lua
@@ -118,3 +123,5 @@ UI\ChallengeDev.lua
 UI\DuelDev.lua
 UI\DungeonDev.lua
 UI\SelfTest.lua
+UI\TestChecks.lua
+UI\TestList.lua

@@ -32,7 +32,7 @@ function BookShop.Today(now) return math.floor((tonumber(now) or 0) / SECONDS_PE
 ---@return integer
 function BookShop.SecondsLeft(now) return SECONDS_PER_DAY - math.floor(tonumber(now) or 0) % SECONDS_PER_DAY end
 
--- Whether `day` offers a dungeon boss's book (in BOSS_SLOT; the gold star on the Shop tab).
+-- Whether `day` offers a dungeon boss's book (in BOSS_SLOT; the gold star on the shop flap).
 ---@param day integer
 ---@return boolean
 function BookShop.IsLegendaryDay(day) return addon.Duel.Seed("books:" .. day) % BookShop.LEGENDARY_EVERY == 0 end
@@ -131,7 +131,7 @@ function BookShop.Buy(day, slot, myName, now)
     return offer
 end
 
--- Whether today offers a legendary book the Shop was not opened for yet (the gold star on the Shop tab).
+-- Whether today offers a legendary book the Shop was not opened for yet (the gold star on the shop flap).
 ---@param now integer
 ---@return boolean
 function BookShop.LegendaryUnseen(now)

@@ -117,6 +117,23 @@ DuelAbilities.EFFECTS = {
     shatter = { "factor" },                              -- the user's shield breaks and hits the target for its points x factor
     jam = { "turns" },                                   -- the running cooldown of the target's last move lasts longer
     cashIn = {},                                         -- the rest of the user's heal over time at once, and as much damage
+    lock = { "turns" },                                  -- the target's cooldown move that is ready first waits longer
+    plague = { "kind", "turns", "pct" },                 -- a damage over time on every living enemy; a waiting one suffers it once it fights
+    rotate = { "forms" },                                -- each use since it entered takes the next of forms { power, effects }
+    -- what waits (DuelWaits): marks on the target
+    weaken = { "uses", "pct" },                          -- its next attacks deal pct less, each raises its opponent's attack by a stage
+    panic = {},                                          -- the next time it is hit a random team member takes its place
+    echo = { "power" },                                  -- while silenced, each of its moves strikes it back
+    -- on the user
+    smoke = { "pct" },                                   -- until its next turn the next attack on it misses; its next attack then deals pct more
+    crystal = {},                                        -- until its next turn whoever hits it skips its next turn
+    coating = { "uses", "kind", "turns", "pct", "bonus" },   -- its next hitting moves add a damage over time; bonus% against a target that has it
+    bloodthirst = { "turns" },                           -- each enemy it finishes raises its attack and readies its moves
+    -- on a side of the field
+    vines = { "turns", "pct" },                          -- an enemy that leaves or enters loses pct (never its last health)
+    jets = { "turns", "pct" },                           -- an enemy that uses a move with a cooldown loses pct
+    stew = { "turns", "pct" },                           -- whoever fights for the user's side heals pct at the start of its turns
+    pack = { "power", "hits" },                          -- bites at the end of each own turn until the side was hit so many times
 }
 
 local function ability(fields) return fields end
@@ -131,6 +148,7 @@ local function ability(fields) return fields end
 ---@field learners string[]|nil creature type names
 ---@field show? "spin" how the battle view plays its hits
 ---@field retired? true kept for saved data, never taught anew
+---@field replaced? true a boss move whose boss uses a catalog skill (BossSkillData): books and companions that have it keep it, nothing gives it any more
 
 ---@type DuelAbility[]
 DuelAbilities.LIST = {
@@ -498,8 +516,8 @@ DuelAbilities.BOSS_KINDS = {
         effects = { { type = "execute", below = 35, bonus = 150 } },
         description = Text["A solid hit that deals two and a half times the damage to a target below 35% health."] },
     bulwark = { power = 60, accuracy = 100, cooldown = 4, icon = "Ability_Warrior_ShieldWall", noun = Text["Bulwark"],
-        effects = { { type = "shield", pct = 40, turns = 3 }, { type = "counter", pct = 50 } },
-        description = Text["A solid hit, then a barrier absorbs up to 40% of its maximum health for 3 turns; the next hit taken is half returned."] },
+        effects = { { type = "shield", pct = 30, turns = 3 }, { type = "counter", pct = 50 } },
+        description = Text["A solid hit, then a barrier absorbs up to 30% of its maximum health for 3 turns; the next hit taken is half returned."] },
     dominion = { power = 50, accuracy = 100, cooldown = 5, noun = Text["Dominion"],
         effects = { { type = "field", turns = 5, bonus = 50 } },
         description = Text["A solid hit, and abilities of its element deal 50% more for both sides for 5 turns."] },
@@ -542,7 +560,7 @@ local function bossMove(data)
         effects[index] = copy
     end
     local short = data.s[addon.Locale.code] or data.s.enUS
-    return { id = "boss" .. data.npc, boss = data.npc, dungeon = data.dungeon, kind = data.kind, shortName = short,
+    return { id = "boss" .. data.npc, boss = data.npc, dungeon = data.dungeon, replaced = addon.BossSkillData[data.npc] and true or nil, kind = data.kind, shortName = short,
         name = signature and signature.name or addon.Locale.Format(Text["{boss}'s {move}"], { boss = short, move = look.noun }),
         show = signature and signature.show or nil,
         icon = look.icon and (ICONS .. look.icon) or DuelAbilities.ELEMENT_INFO[element].icon,
@@ -571,17 +589,43 @@ end
 ---@return DuelAbility|nil
 function DuelAbilities.Get(id) return type(id) == "string" and BY_ID[id] or nil end
 
--- The boss move of dungeon boss `npc` (or nil).
+-- The own move of dungeon boss `npc` (or nil), also one its boss no longer uses. For what a boss fights with and what
+-- its catch gives, ask BossSkill.
 ---@param npc any
 ---@return DuelAbility|nil
 function DuelAbilities.BossMove(npc) return BY_ID["boss" .. tostring(npc)] end
 
--- Every boss move that can still be taught, in catalog order (the shop's boss book slot).
+-- The ability a boss leads with and whose book its catch gives: the catalog skill assigned to it (BossSkillData), else
+-- its own move, else nil.
+---@param npc any
+---@return DuelAbility|nil
+function DuelAbilities.BossSkill(npc)
+    return DuelAbilities.Get(addon.BossSkillData[npc]) or DuelAbilities.BossMove(npc)
+end
+
+-- The moves a boss of creature type `typeID` fights with: its skill first, then abilities of its class's elements, the
+-- same ones every time.
+---@param npc integer
+---@param typeID integer
+---@param elements? table<string, boolean>
+---@return string[]
+function DuelAbilities.BossLoadout(npc, typeID, elements)
+    local moves = DuelAbilities.ThemedLoadout(typeID, elements, addon.Duel.Random(addon.Duel.Seed("boss:" .. npc), 0))
+    local skill = DuelAbilities.BossSkill(npc)
+    if not skill or not DuelAbilities.CanLearn(skill.id, typeID) then return moves end
+    local result = { skill.id }
+    for _, id in ipairs(moves) do
+        if id ~= skill.id and #result < DuelMoves.SLOTS then result[#result + 1] = id end
+    end
+    return DuelAbilities.CleanMoves(result, typeID)
+end
+
+-- Every own move a boss still uses, in catalog order (the shop's boss book slot).
 ---@return DuelAbility[]
 function DuelAbilities.BossMoves()
     local result = {}
     for _, entry in ipairs(DuelAbilities.LIST) do
-        if entry.boss and not entry.retired then result[#result + 1] = entry end
+        if entry.boss and not entry.retired and not entry.replaced then result[#result + 1] = entry end
     end
     return result
 end
@@ -818,7 +862,8 @@ DuelAbilities.HasStatus = hasStatus
 
 -- effects resolved on the target after the hits (rolled once per hit landed when they have a chance)
 local TARGET_EFFECTS = { dot = true, stun = true, sleep = true, silence = true, taunt = true, forceSwitch = true,
-    burst = true, passOn = true, steal = true, throw = true, rekindle = true, shatter = true, jam = true }
+    burst = true, passOn = true, steal = true, throw = true, rekindle = true, shatter = true, jam = true,
+    lock = true, weaken = true, panic = true, echo = true }
 -- effects that shape the hit itself or the usable check, not applied afterwards
 local HIT_EFFECTS = { multiHit = true, execute = true, pierce = true, charge = true, bonusVsStatus = true, dispel = true,
     requires = true, noRepeat = true, lifesteal = true, recoil = true, strike = true, bolts = true, splash = true }
@@ -856,10 +901,13 @@ function APPLY.forceSwitch(context)
     local living = DuelEffects.Waiting(team)
     if #living == 0 then return end
     local slot = living[math.min(#living, 1 + math.floor(context.Random() * #living))]
+    -- a switch that a mark set off does not set off the vines
+    if not context.sprung then addon.DuelWaits.Crossed(context.state, context.other, team.active, context.events) end
     DuelMoves.Leave(team.team[team.active])
     team.active = slot
     context.target = team.team[slot]
     context.Event("forceSwitch", { t = context.other, slot = slot })
+    if not context.sprung then addon.DuelWaits.Crossed(context.state, context.other, slot, context.events) end
 end
 
 function APPLY.stage(context, effect) context.Boost(effect.who, effect.stat, effect.stages) end
@@ -940,6 +988,7 @@ function APPLY.dispel(context)
     for _, stat in ipairs({ "atk", "def" }) do if target.stages[stat] > 0 then target.stages[stat] = 0 end end
     DuelMoves.ClearStatus(target, "shield")
     context.Event("dispel", { t = context.other })
+    addon.DuelWaits.Dispel(context.state, context.other, context.events)
 end
 
 for kind, helper in pairs(DuelEffects.APPLY) do APPLY[kind] = helper end
@@ -1000,7 +1049,9 @@ local function resolveFor(entry)
         if depends then
             plan = DuelEffects.Plan(entry, DuelEffects.Look(context.state, context.side, entry.id))
             byType = effectsByType(plan.effects)
+            if plan.form then context.Event("garb", { form = plan.form }) end
         end
+        if plan.power > 0 and addon.DuelWaits.Evaded(context) then return end
         if byType.dispel then APPLY.dispel(context) end
         local dealt, hits = 0, 0
         if plan.power > 0 then
@@ -1067,6 +1118,36 @@ local function resolveFor(entry)
     end
 end
 
+-- Whether every effect of a list that does something works on the opponent's active duelist; `found` counts them.
+local function onlyOnTarget(effects)
+    local found = false
+    for _, effect in ipairs(effects or {}) do
+        local onTarget = TARGET_EFFECTS[effect.type] or effect.type == "dispel" or effect.type == "bolts" or effect.type == "strike"
+            or (effect.type == "stage" and effect.who == "target")
+        local inner = { effect.effects, effect.instead }
+        for _, form in ipairs(effect.forms or {}) do inner[#inner + 1] = form.effects end
+        if (effect.power or 0) > 0 then onTarget = true end
+        for _, list in pairs(inner) do
+            local all, some = onlyOnTarget(list)
+            if some and not all then return false, true end
+            onTarget = onTarget or some
+        end
+        if onTarget then
+            found = true
+        elseif APPLY[effect.type] and not HIT_EFFECTS[effect.type] then
+            return false, true
+        end
+    end
+    return found, found
+end
+
+-- Whether a move does nothing once the opponent's active duelist has fallen: it hits, or all it does lands on that one.
+---@param entry DuelMove
+---@return boolean
+function DuelAbilities.NeedsTarget(entry)
+    return (entry.power or 0) > 0 or (onlyOnTarget(entry.effects)) == true
+end
+
 -- Every effect of a list is in the vocabulary, the lists inside a `when` too.
 ---@param id string
 ---@param effects table[]
@@ -1077,10 +1158,38 @@ local function checkEffects(id, effects)
             assert(DuelEffects.CONDITIONS[effect.condition], "ability with an unknown condition: " .. id .. " " .. tostring(effect.condition))
             checkEffects(id, effect.effects)
             checkEffects(id, effect.instead or {})
+        elseif effect.type == "rotate" then
+            for _, form in ipairs(effect.forms) do checkEffects(id, form.effects) end
         elseif effect.per then
             assert(DuelEffects.COUNTS[effect.per], "ability with an unknown count: " .. id .. " " .. tostring(effect.per))
         end
     end
+end
+
+------------------------------------------------------------------ speed
+
+-- The speed an ability gets unless its entry names one (`speed`, `first`): protection without damage always acts first,
+-- light hits are quick, heavy hits and sure control are slow, everything else is normal. A charge already waits a round.
+DuelAbilities.QUICK_POWER = 35      -- at most this much power in all its hits
+DuelAbilities.SLOW_POWER = 70       -- at least this much
+DuelAbilities.SURE_CONTROL = 50     -- percent chance from which a control counts as sure
+local PROTECTS = { guard = true, counter = true }
+local CONTROLS = { stun = true, sleep = true, forceSwitch = true }
+
+---@param entry DuelAbility
+---@return "quick"|"slow"|nil speed
+---@return boolean|nil first
+local function hasteOf(entry)
+    local byType = effectsByType(entry.effects)
+    local power, control = entry.power or 0, false
+    if byType.multiHit then power = power * (byType.multiHit.minimum + byType.multiHit.maximum) / 2 end
+    for _, effect in ipairs(entry.effects) do
+        if PROTECTS[effect.type] and power == 0 then return nil, true end
+        if CONTROLS[effect.type] and (effect.chance or 100) >= DuelAbilities.SURE_CONTROL then control = true end
+    end
+    if byType.charge then return nil end
+    if control or power >= DuelAbilities.SLOW_POWER then return "slow" end
+    if power > 0 and power <= DuelAbilities.QUICK_POWER then return "quick" end
 end
 
 ------------------------------------------------------------------ register
@@ -1098,6 +1207,7 @@ for index, entry in ipairs(DuelAbilities.LIST) do
             entry.learnerIDs[typeID] = true
         end
     end
+    if not (entry.speed or entry.first) then entry.speed, entry.first = hasteOf(entry) end
     entry.order = 100 + index
     entry.usable = usableFor(entry)
     entry.resolve = resolveFor(entry)

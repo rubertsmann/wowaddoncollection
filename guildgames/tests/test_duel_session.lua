@@ -122,14 +122,18 @@ return {
         harness.equal(select(2, session:Submit("b", { k = "team", f = team(1) }, a)), "seat")
         session:Submit("a", { k = "team", f = team(1) }, a)
         session:Submit("b", { k = "team", f = team(1) }, b)
-        local first = session.state.side
-        local second = first == "a" and "b" or "a"
         local before = session.state
-        harness.equal(select(2, session:Submit(second, ATTACK, session.seats[second])), "turn")
-        harness.equal(select(2, session:Submit(first, ATTACK, session.seats[second])), "seat")
-        harness.equal(select(2, session:Submit(first, { k = "move", id = "nope" }, session.seats[first])), "move")
-        harness.truthy(session.state == before, "a refused action leaves the state as it was")
-        harness.equal(select(2, session:Submit(first, { k = "end", why = "bored" })), "why")
+        harness.equal(select(2, session:Submit("a", ATTACK, b)), "seat")
+        harness.equal(select(2, session:Submit("a", { k = "move", id = "nope" }, a)), "move")
+        harness.equal(select(2, session:Submit("a", { k = "commit" }, a)), "seat", "only a remote seat commits")
+        harness.truthy(session:Submit("a", ATTACK, a))
+        harness.equal(select(2, session:Submit("a", { k = "move", id = "block" }, a)), "chosen", "a choice stands")
+        harness.truthy(session.state == before, "nothing happens until both have chosen")
+        harness.truthy(session:HasChosen("a") and not session:HasChosen("b"))
+        harness.equal(session:Needs().a, nil); harness.equal(session:Needs().b, "choose")
+        harness.truthy(session:Submit("b", ATTACK, b))
+        harness.equal(session.state.round, 2); harness.equal(session:HasChosen("a"), false)
+        harness.equal(select(2, session:Submit("a", { k = "end", why = "bored" })), "why")
     end,
 
     ["duel session: a faint prompts its owner for a free replacement"] = function(harness)
@@ -144,14 +148,14 @@ return {
         session:Refresh()
         session:Submit("a", { k = "team", f = team(1, { atk = 1000, spd = 200 }) }, a)
         session:Submit("b", { k = "team", f = team(2, { def = 1, vit = 1 }) }, b)
-        harness.equal(session.state.side, "a")
         prompts = {}
+        session:Submit("b", ATTACK, b)
         session:Submit("a", ATTACK, a)
         harness.equal(session.state.phase, "replace")
         harness.equal(table.concat(prompts, ","), "b:replace")
         harness.equal(select(2, session:Submit("b", { k = "replace", slot = 1 }, b)), "slot", "the fainted one cannot come back")
         harness.truthy(session:Submit("b", { k = "replace", slot = 2 }, b))
-        harness.equal(session:Needs().b, "turn")
+        harness.equal(session:Needs().a, "choose"); harness.equal(session:Needs().b, "choose")
     end,
 
     ["duel session: every seat observes every action"] = function(harness)
@@ -185,7 +189,7 @@ return {
         harness.equal(session.winner, nil); harness.equal(session.why, "combat")
     end,
 
-    ["duel session: bot vs bot ends within the turn limit (100 seeds)"] = function(harness)
+    ["duel session: bot vs bot ends within the round limit (100 seeds)"] = function(harness)
         local addon = harness.addon()
         local DuelSession, DuelBot = addon.DuelSession, addon.DuelBot
         local roster = {}
@@ -196,7 +200,7 @@ return {
                 a = DuelBot.Controller({ roster = roster, delay = 0 }), b = DuelBot.Controller({ roster = roster, delay = 0 }) } })
             session:Refresh()
             harness.equal(session.phase, "ended", "seed " .. seed .. " did not end")
-            harness.truthy(session.state and session.state.turn <= addon.Duel.TURN_LIMIT + 1, "seed " .. seed)
+            harness.truthy(session.state and session.state.round <= addon.Duel.ROUND_LIMIT + 1, "seed " .. seed)
             endings[session.why] = (endings[session.why] or 0) + 1
         end
         harness.truthy((endings.ko or 0) >= 90, "most bot fights end by knock-out, got " .. tostring(endings.ko))
@@ -236,7 +240,7 @@ return {
         harness.equal(session.teams.b and #session.teams.b, 3)
     end,
 
-    ["duel session: a turn timeout loses, a pick timeout has no winner"] = function(harness)
+    ["duel session: a choice timeout loses, both silent or a pick timeout has no winner"] = function(harness)
         local addon = harness.addon()
         local DuelSession = addon.DuelSession
         local env = environment()
@@ -255,10 +259,50 @@ return {
         session:Refresh()
         session:Submit("a", { k = "team", f = team(1, { spd = 200 }) }, a)
         session:Submit("a", ATTACK, a)
-        harness.equal(session:Needs().b, "turn")
-        harness.equal(session:SecondsLeft("b", env.clock), DuelSession.TIMERS.turn)
-        env.advance(session, DuelSession.TIMERS.turn)
+        harness.equal(session:Needs().b, "choose")
+        harness.equal(session:SecondsLeft("b", env.clock), DuelSession.TIMERS.choose)
+        env.advance(session, DuelSession.TIMERS.choose)
         harness.equal(session.why, "timeout"); harness.equal(session.winner, "a")
+
+        env = environment()
+        b = DuelSession.Scripted({ { k = "team", f = team(1) } })
+        session = DuelSession.New({ id = "A-R#1000", seats = { a = a, b = b }, environment = env, phase = "picking" })
+        session:Refresh()
+        session:Submit("a", { k = "team", f = team(1) }, a)
+        env.advance(session, DuelSession.TIMERS.choose)
+        harness.equal(session.why, "idle"); harness.equal(session.winner, nil)
+    end,
+
+    ["duel session: a choice is private; both choices come with the round's events"] = function(harness)
+        local DuelSession = harness.addon().DuelSession
+        local seen = {}
+        local a = DuelSession.Local({ onObserve = function(_, side, action, events) seen[#seen + 1] = { side = side, action = action, events = events } end })
+        local b = DuelSession.Local()
+        local session = DuelSession.New({ id = "A-R#1000", seats = { a = a, b = b }, environment = environment(), phase = "picking" })
+        session:Submit("a", { k = "team", f = team(1) }, a); session:Submit("b", { k = "team", f = team(1) }, b)
+        seen = {}
+        session:Submit("b", { k = "move", id = "focus" }, b)
+        harness.equal(#seen, 1); harness.equal(seen[1].action.k, "chosen"); harness.equal(seen[1].events, nil)
+        for key in pairs(seen[1].action) do harness.equal(key, "k", "nothing of the choice") end
+        session:Submit("a", ATTACK, a)
+        harness.equal(#seen, 3); harness.equal(seen[3].action.k, "round")
+        harness.equal(seen[3].action.a.id, "attack"); harness.equal(seen[3].action.b.id, "focus")
+        harness.truthy(#seen[3].events > 3)
+    end,
+
+    ["duel session: a committed remote seat must show its choice soon after mine"] = function(harness)
+        local DuelSession = harness.addon().DuelSession
+        local env, a, remote = environment(), DuelSession.Local(), { kind = "remote", remote = true }
+        local session = DuelSession.New({ id = "A-R#1000", seats = { a = a, b = remote }, environment = env, phase = "picking" })
+        session:Submit("a", { k = "team", f = team(1) }, a); session:Submit("b", { k = "team", f = team(1) }, remote)
+        harness.truthy(session:Submit("b", { k = "commit" }, remote))
+        harness.equal(session:Needs().b, nil, "its answer is in; it waits for mine"); harness.truthy(session:HasChosen("b"))
+        harness.equal(session:Choice("b"), nil)
+        env.advance(session, 40)
+        session:Submit("a", ATTACK, a)
+        harness.equal(session:Needs().b, "open")
+        env.advance(session, DuelSession.TIMERS.open + DuelSession.GRACE)
+        harness.equal(session.why, "left"); harness.equal(session.winner, nil)
     end,
 
     ["duel session: a local seat times out too, a silent remote seat voids after the grace"] = function(harness)

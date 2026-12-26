@@ -1,7 +1,7 @@
 local addonName, addon = ...
 
--- AZEcaught options: the rope icon on nameplates can be turned off, moved and resized. The page is
--- registered in the game's options (Options > AddOns > <title> AZEcaught); /gg caught icon does the same from chat.
+-- AzeCaught options: the rope icon on nameplates can be turned off, moved and resized. The page is
+-- registered in the game's options (Options > AddOns > <title>); /gg caught icon does the same from chat.
 -- Settings live in db.ui.caught.icon, shared by the account's characters (AzeCaught.IconSettings, clamped); every change is journaled and applied at once.
 ---@class AzeCaughtOptionsModule
 local Options = {}
@@ -532,7 +532,7 @@ function Options.Build()
     local frame = CreateFrame("Frame")
     -- a new frame starts shown: hidden here, so the options window's Show() is a real change and OnShow fills it
     frame:Hide()
-    frame.name = addon.TITLE .. " AZEcaught"
+    frame.name = addon.TITLE
     widgets.frame, widgets.values = frame, {}
     local scroll, content = buildScroll(frame)
     widgets.scroll, widgets.content = scroll, content
@@ -576,4 +576,4 @@ function Options.Command(arguments)
         and Text["on"] or Text["off"], x = settings.x, y = settings.y, size = settings.size, title = widgets.frame and widgets.frame.name or "" }))
 end
 
-addon.Log.Protected("caught.options", "building the AZEcaught options failed", Options.Build)
+addon.Log.Protected("caught.options", "building the AzeCaught options failed", Options.Build)

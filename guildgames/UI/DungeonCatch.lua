@@ -329,7 +329,7 @@ function DungeonCatch.Throw()
     local key, index = widgets.key, widgets.index
     if widgets.preview then
         local boss = addon.Dungeons.Bosses(key)[index]
-        local move = boss and addon.DuelAbilities.BossMove(boss.npc)
+        local move = boss and addon.DuelAbilities.BossSkill(boss.npc)
         widgets.reward = move and { book = addon.Items.BookID(move.id) } or nil
         widgets.playing, widgets.stage = true, "playing"
         widgets.rope:Disable(); widgets.close:Hide(); hideTooltip()

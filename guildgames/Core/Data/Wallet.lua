@@ -12,7 +12,7 @@ local addonName, addon = ...
 -- Still bookkeeping only: no real gold is read or moved. Amounts are base units (Games.COIN per AzeCoin); every
 -- movement is whole AzeCoin, and Wallet.NormalizeCoins cuts an older balance with a part-coin rest down once.
 --
--- Daily win limit: Survivor and Survivor Dash may raise the balance by at most their own DAILY_WIN_CAP per server
+-- Daily win limit: Survivor and Companion Surfer may raise the balance by at most their own DAILY_WIN_CAP per server
 -- day (UTC); coin flip and slots have none (high risk, high reward: a win always pays in full), net: a loss in that game that day makes room again. The record keeps every play's
 -- real result; the part of a win above the limit left is booked here as a "cap" ledger entry (spent), so the balance
 -- only rises by what was paid. Playing never stops at the limit: a win just pays nothing more. The day's paid net per
@@ -71,7 +71,7 @@ function Wallet.CasinoNet(myName)
     return total, byGame
 end
 
--- The stakes booked as pending (a Survivor or Survivor Dash run in progress, or one left open by a /reload), 0 when
+-- The stakes booked as pending (a Survivor or Companion Surfer run in progress, or one left open by a /reload), 0 when
 -- none.
 ---@param myName string|nil
 ---@return integer

@@ -21,7 +21,7 @@ Result after work:    `luajit tests/run.lua` -> 663 passed, 0 failed
 | RF5 | two companions, one item | test_auto_care "two companions low, one item" | OFFLINE | same run | pass | 2026-12-14 |
 
 ## In-game checklist (things only the user can do)
-- [ ] 1. `/reload`, Shop > Care: the Energy Drink shows with a drink icon (not a question mark), price 1 AzeCoin.
+- [ ] 1. `/reload`, Shop at an innkeeper (or `/ggd shop`) > Care: the Energy Drink shows with a drink icon (not a question mark), price 1 AzeCoin.
 - [ ] 2. Own a Squeaky Toy; let an active companion's affection fall toward critical (or wait): at the critical
       line a chat line "<name> used Squeaky Toy." appears, the bar jumps to full, the panel shows a pink burst.
 - [ ] 3. Buy care items up to 100: the 101st is refused ("stack").

@@ -480,8 +480,8 @@ end
 ------------------------------------------------------------------ feed
 
 -- The newest runs of every player, merged, newest first (at most `limit`, default 15). `field`: "runner" (the default)
--- or "lanes" (Survivor Dash); `copper`
--- is the gold paid (a runner entry stores whole gold, a Survivor Dash entry copper).
+-- or "lanes" (Companion Surfer); `copper`
+-- is the gold paid (a runner entry stores whole gold, a Companion Surfer entry copper).
 ---@param records table<string, GameRecord>
 ---@param myName string|nil
 ---@param limit? integer

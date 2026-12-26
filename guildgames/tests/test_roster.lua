@@ -271,13 +271,8 @@ return {
         -- no look read at the catch: the NPC's look, as before
         local unknown = catch(addon, 1564, 3)
         harness.equal(AzeCaught.Companion(unknown.uid).disp, 4462)
-        -- the arena fighter and the collection's caught rows show the companion's own look
+        -- the arena fighter shows the companion's own look
         harness.equal(addon.Arena.Fighter(AzeCaught.Companion(male.uid)).disp, 4461)
-        local looks = {}
-        for _, row in ipairs(addon.Model.BuildRosterRows(AzeCaught.Roster(), AzeCaught.State().collection, AzeCaught.Active())) do
-            looks[row.uid] = row.disp
-        end
-        harness.equal(looks[male.uid], 4461, "the caught row shows the male"); harness.equal(looks[trapped.uid], 4462)
     end,
 
     ["roster: a companion's gender is the one its look was seen with"] = function(harness)

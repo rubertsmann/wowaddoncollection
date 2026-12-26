@@ -1,6 +1,8 @@
 -- Companion duel abilities in the engine: cooldowns, accuracy, matchups and every effect helper of
 -- Core/Minigames/DuelAbilities.lua, run through Core/Minigames/Duel.lua.
 
+local Turns = dofile("tests/duel_turns.lua")
+
 ---@param fields? table
 ---@return table fighter an arena fighter snapshot (type 0, equal stats)
 local function fighter(fields)
@@ -15,7 +17,7 @@ local function duel(addon, a, b)
         if type(value[1]) == "string" then return { fighter({ mv = value }) } end
         return value
     end
-    return assert(addon.Duel.New(teamOf(a), teamOf(b), "abilities"))
+    return assert(Turns(addon.Duel).New(teamOf(a), teamOf(b), "abilities"))
 end
 
 -- Every roll of every turn returns `value` (0: no miss, every chance lands, the lowest damage, the fewest hits).
@@ -24,7 +26,7 @@ local function rolls(addon, value)
 end
 
 local function apply(harness, Duel, state, side, action)
-    local result, events = Duel.Apply(state, side, action)
+    local result, events = Turns(Duel).Apply(state, side, action)
     harness.truthy(result, "refused: " .. tostring(events))
     return result, events
 end
@@ -54,11 +56,11 @@ return {
         local state = duel(addon, with("headbutt", "attack"), BASE)   -- headbutt: cooldown 1
         state = use(harness, Duel, state, "a", "headbutt")
         state = use(harness, Duel, state, "b", "guard")
-        harness.equal(Duel.Refusal(state, "a", { k = "move", id = "headbutt" }), "cooldown", "blocked one own turn")
+        harness.equal(Turns(Duel).Refusal(state, "a", { k = "move", id = "headbutt" }), "cooldown", "blocked one own turn")
         harness.equal(Duel.Active(state, "a").cd.headbutt, 1)
         state = use(harness, Duel, state, "a", "attack")
         state = use(harness, Duel, state, "b", "focus")
-        harness.equal(Duel.Refusal(state, "a", { k = "move", id = "headbutt" }), nil, "ready after one own turn")
+        harness.equal(Turns(Duel).Refusal(state, "a", { k = "move", id = "headbutt" }), nil, "ready after one own turn")
         harness.equal(Duel.Active(state, "a").cd.headbutt, nil)
         -- the base moves have none
         harness.equal(addon.DuelMoves.MOVES.attack.cooldown, nil)
@@ -137,7 +139,7 @@ return {
         local selfSkip = find(events, "skip", select(2, find(events, "skip")) + 1)
         harness.truthy(selfSkip and selfSkip.s == "a", "a skips its own next turn")
         harness.equal(state.side, "b")
-        harness.equal(Duel.Refusal(state, "b", { k = "move", id = "attack" }), nil, "b may act now")
+        harness.equal(Turns(Duel).Refusal(state, "b", { k = "move", id = "attack" }), nil, "b may act now")
     end,
 
     ["duel abilities: sleep skips until hit; a damage over time tick does not wake it; Nightmare keeps it asleep"] = function(harness)
@@ -163,7 +165,7 @@ return {
         harness.equal(find(events, "skip").why, "sleep")
         -- Nightmare only on a sleeper
         local awake = duel(addon, { "nightmare", "block", "guard", "focus" }, BASE)
-        harness.equal(Duel.Refusal(awake, "a", { k = "move", id = "nightmare" }), "targetAsleep")
+        harness.equal(Turns(Duel).Refusal(awake, "a", { k = "move", id = "nightmare" }), "targetAsleep")
     end,
 
     ["duel abilities: silence allows only moves without a cooldown, taunt only damaging ones"] = function(harness)
@@ -172,18 +174,18 @@ return {
         rolls(addon, 0)
         local state = duel(addon, with("counterspell"), { "headbutt", "attack", "guard", "focus" })
         state = use(harness, Duel, state, "a", "counterspell")
-        harness.equal(Duel.Refusal(state, "b", { k = "move", id = "headbutt" }), "silenced")
-        harness.equal(Duel.Refusal(state, "b", { k = "move", id = "guard" }), nil)
+        harness.equal(Turns(Duel).Refusal(state, "b", { k = "move", id = "headbutt" }), "silenced")
+        harness.equal(Turns(Duel).Refusal(state, "b", { k = "move", id = "guard" }), nil)
         state = use(harness, Duel, state, "b", "attack")
         state = use(harness, Duel, state, "a", "block")
-        harness.equal(Duel.Refusal(state, "b", { k = "move", id = "headbutt" }), "silenced", "two own turns")
+        harness.equal(Turns(Duel).Refusal(state, "b", { k = "move", id = "headbutt" }), "silenced", "two own turns")
         state = use(harness, Duel, state, "b", "attack")
         state = use(harness, Duel, state, "a", "guard")
-        harness.equal(Duel.Refusal(state, "b", { k = "move", id = "headbutt" }), nil, "silence over")
+        harness.equal(Turns(Duel).Refusal(state, "b", { k = "move", id = "headbutt" }), nil, "silence over")
         state = duel(addon, with("taunt"), BASE)
         state = use(harness, Duel, state, "a", "taunt")
-        harness.equal(Duel.Refusal(state, "b", { k = "move", id = "guard" }), "taunted")
-        harness.equal(Duel.Refusal(state, "b", { k = "move", id = "attack" }), nil)
+        harness.equal(Turns(Duel).Refusal(state, "b", { k = "move", id = "guard" }), "taunted")
+        harness.equal(Turns(Duel).Refusal(state, "b", { k = "move", id = "attack" }), nil)
     end,
 
     ["duel abilities: cleanse removes damage over time, control and lowered stages; dispel raised stages and shield"] = function(harness)
@@ -192,11 +194,11 @@ return {
         rolls(addon, 0)
         local state = duel(addon, with("blessing"), with("shatter"))
         local a = state.sides.a.team[1]
-        DuelMoves.SetStatus(a, "bleed", { turns = 2, pct = 5 }); DuelMoves.SetStatus(a, "stun", {})
+        DuelMoves.SetStatus(a, "bleed", { turns = 2, pct = 5 }); DuelMoves.SetStatus(a, "weaken", { uses = 2, pct = 20 })
         a.stages.atk, a.stages.def = -2, 1
         state = use(harness, Duel, state, "a", "blessing")
         a = Duel.Active(state, "a")
-        harness.equal(DuelMoves.Status(a, "bleed"), nil); harness.equal(DuelMoves.Status(a, "stun"), nil)
+        harness.equal(DuelMoves.Status(a, "bleed"), nil); harness.equal(DuelMoves.Status(a, "weaken"), nil)
         harness.equal(a.stages.atk, 0, "lowered stage cleared"); harness.equal(a.stages.def, 2, "raised kept, +1 from Blessing")
         DuelMoves.SetStatus(a, "shield", { turns = 2, hp = 50 })
         local events
@@ -224,7 +226,7 @@ return {
         state = use(harness, Duel, state, "a", "blink")
         state, events = use(harness, Duel, state, "b", "attack")
         harness.equal(find(events, "hit").d, 0); harness.truthy(find(events, "hit").guarded)
-        harness.equal(Duel.Refusal(state, "a", { k = "move", id = "blink" }), "cooldown")
+        harness.equal(Turns(Duel).Refusal(state, "a", { k = "move", id = "blink" }), "cooldown")
         -- pierce
         state = duel(addon, BASE, with("arcaneBolt"))
         state = use(harness, Duel, state, "a", "guard")
@@ -379,9 +381,9 @@ return {
         harness.equal(find(select(2, use(harness, Duel, state, "a", "cinderToss")), "hit").d, math.floor(plain * 1.5 + 0.5))
         -- requires selfBelow
         state = duel(addon, { fighter({ ty = 1, mv = with("lastStand") }) }, { fighter() })
-        harness.equal(Duel.Refusal(state, "a", { k = "move", id = "lastStand" }), "selfBelow")
+        harness.equal(Turns(Duel).Refusal(state, "a", { k = "move", id = "lastStand" }), "selfBelow")
         state.sides.a.team[1].hp = 100
-        harness.equal(Duel.Refusal(state, "a", { k = "move", id = "lastStand" }), nil)
+        harness.equal(Turns(Duel).Refusal(state, "a", { k = "move", id = "lastStand" }), nil)
         -- reset cooldowns (no stun from Headbutt)
         rolls(addon, 0.5)
         state = duel(addon, { fighter({ ty = 2, mv = { "timeWarp", "headbutt", "guard", "focus" } }) }, { fighter() })
@@ -406,7 +408,7 @@ return {
         local state = duel(addon, with("immolate"), BASE)
         local base = Duel.Checksum(state)
         local function differs(change)
-            local copy = Duel.Apply(state, "a", { k = "forfeit" }) and nil
+            local copy = Turns(Duel).Apply(state, "a", { k = "forfeit" }) and nil
             local fresh = duel(addon, with("immolate"), BASE)
             change(fresh)
             harness.truthy(Duel.Checksum(fresh) ~= base, "a change the checksum sees")
@@ -428,7 +430,7 @@ return {
                 return result
             end
             local teamA, teamB = side(), side()
-            local first, second = Duel.New(teamA, teamB, "sync" .. seed), Duel.New(teamA, teamB, "sync" .. seed)
+            local first, second = Turns(Duel).New(teamA, teamB, "sync" .. seed), Turns(Duel).New(teamA, teamB, "sync" .. seed)
             local guard = 0
             while first.phase ~= "ended" and guard < 400 do
                 guard = guard + 1
@@ -484,7 +486,7 @@ return {
         harness.equal(table.concat(second.mv, ","), "rake,smite,guard,focus", "a valid list stays")
         local team = assert(addon.Duel.Team({ roster[2].uid, roster[1].uid }))
         harness.equal(table.concat(team[1].mv, ","), "rake,smite,guard,focus")
-        local state = assert(addon.Duel.New(team, team, "loadout"))
+        local state = assert(Turns(addon.Duel).New(team, team, "loadout"))
         harness.equal(table.concat(state.sides.a.team[1].moves, ","), "rake,smite,guard,focus", "the duel uses them in slot order")
     end,
 

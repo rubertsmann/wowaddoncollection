@@ -16,7 +16,7 @@ Result after work:    `luajit tests/run.lua` -> 281 passed, 0 failed
 
 ## In-game checklist (things only the user can do)
 - [ ] 1. `/reload`, open a team fight request (Fights view, challenge a member): each roster row reads `Lv<n> TLevel <n> a/d/s/v`, no ability, nothing cut off.
-- [ ] 2. Companion view, caught section: each row ends with `A<n>`, the training icon and the TLevel (same number as the guild panel); fits the row.
+- [ ] 2. Companion box: hover a companion: the tooltip has a DLvl, a TLevel and an arena level line (the TLevel is the same number as in the guild panel); nothing cut off. (The Caught list this check was written for is gone since 202.)
 
 ## Accepted gaps
 - none

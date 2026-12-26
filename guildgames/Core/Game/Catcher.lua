@@ -1,9 +1,9 @@
 local addonName, addon = ...
 
--- AZEcaught's client side: watching units (found NPCs, kills, deaths), the rope icon on nameplates, the throw
+-- AzeCaught's client side: watching units (found NPCs, kills, deaths), the rope icon on nameplates, the throw
 -- (icon, key binding, /gg catch), the active-time ticker, publishing my companion to the guild, the guild board payout and
 -- the /gg caught diagnostics. Game logic stays in Core/Minigames/AzeCaught.lua (pure); WoW reads go through Core/Game/Api.lua.
--- Everything here writes to the AZEcaught journal (/gg caught log) so a problem on a player's machine can be followed.
+-- Everything here writes to the AzeCaught journal (/gg caught log) so a problem on a player's machine can be followed.
 ---@class CatcherModule
 local Catcher = {}
 addon.Catcher = Catcher
@@ -371,7 +371,7 @@ function Catcher.UseTrap(unit, itemID)
     if not ok then return refuse(result, { reason = result, unit = unit, item = itemID }) end
     local item = addon.Items.Get(itemID)
     local npcName = addon.Utility.ChatSafe(snapshot.name or "?")
-    Catcher.PlayRopeEffect(unit)
+    -- the trap is gone: the message comes before anything that could fail
     addon.Print("|cff66ff66" .. Format(Text["{item}: you caught {name}! (+{gold})"], { item = item.name, name = npcName,
         gold = money(result.reward) }) .. "|r")
     if result.companion then
@@ -381,6 +381,7 @@ function Catcher.UseTrap(unit, itemID)
     elseif result.boxed then
         addon.Print(Format(Text["{name} went into your companion box: your party is full."], { name = npcName }))
     end
+    addon.Log.Protected("catcher.trapEffect", "the trap's rope effect failed", Catcher.PlayRopeEffect, unit)
     Api.PlaySound(Api.SoundKitFor({ "UI_EPICLOOT_TOAST", "LOOTWINDOWCOINSOUND", "IG_QUEST_LIST_COMPLETE" }))
     addon.Events.Fire("CAUGHT_CHANGED")
     addon.Events.Fire("ITEMS_CHANGED")
@@ -481,8 +482,8 @@ end
 -- the key binding and its labels (Options > Key Bindings > AddOns)
 local BINDING = Catcher.BindingNames(addon.IS_DEVELOPMENT_BUILD == true)
 _G[BINDING.func] = function() addon.Log.Protected("caught.throw", "the throw binding failed", Catcher.Throw, "target") end
-_G["BINDING_HEADER_" .. BINDING.header] = addon.TITLE or "GuildGames"
-_G["BINDING_NAME_" .. BINDING.name] = Text["AZEcaught: throw rope at target"]
+_G["BINDING_HEADER_" .. BINDING.header] = addon.TITLE or "AzeCaught"
+_G["BINDING_NAME_" .. BINDING.name] = Text["AzeCaught: throw rope at target"]
 
 ------------------------------------------------------------------ rope icon on nameplates
 
@@ -1005,18 +1006,18 @@ Catcher.ARENA_STAT_TEXT = STAT_TEXT
 function Catcher.ArenaNoticeText(notice)
     local function short(name) return addon.Utility.ChatSafe((name or "?"):match("^([^%-]+)") or name or "?") end
     if notice.kind == "challenged" then
-        return Format(Text["{name} challenges your companion to an arena fight (wager {gold}). Answer in AZEcaught > Arena."],
+        return Format(Text["{name} challenges your companion to an arena fight (wager {gold}). Answer in AzeCaught > Arena."],
             { name = short(notice.from), gold = money(notice.wager) })
     elseif notice.kind == "answered" then
         return Format(notice.accepted and Text["{name} accepted your arena challenge. The fight is decided in 5 minutes."]
             or Text["{name} declined your arena challenge."], { name = short(notice.by) })
     elseif notice.kind == "ready" then
-        return "|cffffd100" .. Format(Text["Arena: your fight against {name} is decided. Watch it in AZEcaught > Arena to see the result."],
+        return "|cffffd100" .. Format(Text["Arena: your fight against {name} is decided. Watch it in AzeCaught > Arena to see the result."],
             { name = short(notice.opponent) }) .. "|r"
     elseif notice.kind == "betready" then
         return Format(Text["Arena: the fight you bet on ({name}) is decided. Watch it to see your bet's result."], { name = short(notice.fighter) })
     elseif notice.kind == "countered" then
-        return "|cffffd100" .. Format(Text["{name} made a counter offer to your arena challenge: {gold} instead of {offered}. Answer in AZEcaught > Arena."],
+        return "|cffffd100" .. Format(Text["{name} made a counter offer to your arena challenge: {gold} instead of {offered}. Answer in AzeCaught > Arena."],
             { name = short(notice.by), gold = money(notice.wager), offered = money(notice.offered) }) .. "|r"
     elseif notice.kind == "counteranswered" then
         return Format(notice.accepted and Text["{name} accepted your counter offer ({gold}). The fight is decided in 5 minutes."]
@@ -1147,7 +1148,7 @@ function Catcher.Start()
     end
     if C_Timer then
         Catcher.ticker = C_Timer.NewTicker(1, function()
-            addon.Log.Protected("caught.tick", "the AZEcaught tick failed", Catcher.OnTick)
+            addon.Log.Protected("caught.tick", "the AzeCaught tick failed", Catcher.OnTick)
         end)
         C_Timer.After(5, function()
             addon.Log.Protected("caught.publish", "publishing failed", Catcher.PublishSoon, true)
@@ -1160,7 +1161,7 @@ function Catcher.Start()
         C_Timer.After(60, function() Catcher.payoutReady = true end)
     end
     addon.Wallet.NormalizeCoins(me(), now())
-    AzeCaught.Journal("INFORMATION", "start", "AZEcaught started",
+    AzeCaught.Journal("INFORMATION", "start", "AzeCaught started",
         { found = addon.Utility.Count(AzeCaught.State().collection), active = #AzeCaught.State().activeIDs,
           activeSeconds = math.floor(AzeCaught.State().activeSeconds), balance = addon.Wallet.Balance(me()),
           version = addon.VERSION })
@@ -1225,7 +1226,7 @@ for gameEvent in pairs(onEvent) do
 end
 eventFrame:SetScript("OnEvent", function(_, gameEvent, ...)
     local handler = onEvent[gameEvent]
-    if handler then addon.Log.Protected("caught.event", "an AZEcaught event handler failed (" .. tostring(gameEvent) .. ")", handler, ...) end
+    if handler then addon.Log.Protected("caught.event", "an AzeCaught event handler failed (" .. tostring(gameEvent) .. ")", handler, ...) end
 end)
 
 ------------------------------------------------------------------ slash commands (diagnostics in English on purpose)
@@ -1248,7 +1249,7 @@ function commands.state()
     local caught = AzeCaught.State()
     local companion = AzeCaught.Shown()
     printLine(("active companions %d/%d: %s"):format(#caught.activeIDs, AzeCaught.MAXIMUM_ACTIVE, table.concat(caught.activeIDs, ", ")))
-    printLine(("AZEcaught: active time %ds, found %d, notify %s, verbose %s, paidWeek %s, firstCatchDone %s"):format(
+    printLine(("AzeCaught: active time %ds, found %d, notify %s, verbose %s, paidWeek %s, firstCatchDone %s"):format(
         math.floor(caught.activeSeconds), addon.Utility.Count(caught.collection), tostring(AzeCaught.Settings().notify),
         tostring(AzeCaught.Settings().verbose == true), tostring(caught.paidWeek), tostring(caught.firstCatchDone == true)))
     if not companion then printLine("no companion") return end
@@ -1396,7 +1397,7 @@ function commands.probe()
         end
     end
     local result2 = companionView and ("animations " .. (#animations > 0 and table.concat(animations, ",") or "none or HasAnimation missing"))
-        or "open the AZEcaught companion view first"
+        or "open the AzeCaught companion view first"
     local plates = 0
     for _ in pairs(Catcher.unitByGuid) do plates = plates + 1 end
     local result3 = ("nameplates %d, icons shown %d, anchor failures %d, combat %s"):format(plates,
@@ -1509,12 +1510,12 @@ function developmentCommands.gender(arguments)
         end)
     end
 end
--- /ggd caught look [<display id>]: the selected (else the active) companion gets the next look its NPC has (male /
+-- /ggd caught look [<display id>]: the shown companion gets the next look its NPC has (male /
 -- female, colours), or the given display id. To fix a companion whose look is the wrong one.
 function developmentCommands.look(arguments)
-    local uid = addon.AzeCaughtPanel.state.selectedUid or (AzeCaught.Active() and AzeCaught.Active().uid)
+    local uid = AzeCaught.Active() and AzeCaught.Active().uid
     local companion = AzeCaught.Companion(uid)
-    if not companion then printLine("look: no companion selected or active") return end
+    if not companion then printLine("look: no companion") return end
     local wanted = tonumber((arguments or ""):match("(%d+)"))
     if not wanted then
         -- the NPC's looks the client loads, the first that is not the current one
@@ -1566,7 +1567,7 @@ function developmentCommands.dungeonprobe()
     AzeCaught.Journal("INFORMATION", "dungeon.probe", "dungeon probe", details)
 end
 
--- /ggd caught reset [all]: starts AZEcaught over (settings and journal stay; "all" also clears the wallet)
+-- /ggd caught reset [all]: starts AzeCaught over (settings and journal stay; "all" also clears the wallet)
 function developmentCommands.reset(arguments)
     local word = ((arguments or ""):match("^%s*(%S*)") or ""):lower()
     if word ~= "" and word ~= "all" then printLine("reset [all]") return end
@@ -1575,7 +1576,7 @@ function developmentCommands.reset(arguments)
     Catcher.noted, Catcher.notedCount, Catcher.dumps = {}, 0, {}
     Catcher.fought, Catcher.foughtCount, Catcher.foughtLevel = {}, 0, {}
     Catcher.hintPrinted = false
-    printLine(("AZEcaught reset: %d found (%d caught) cleared%s%s; the next catch is guaranteed again, the arrow shows until the next throw"):format(
+    printLine(("AzeCaught reset: %d found (%d caught) cleared%s%s; the next catch is guaranteed again, the arrow shows until the next throw"):format(
         summary.found, summary.caught, summary.companion and ", companion released" or "", summary.wallet and ", wallet cleared" or ""))
     addon.Events.Fire("CAUGHT_CHANGED"); Catcher.RefreshIcons()
 end
@@ -1598,7 +1599,7 @@ function developmentCommands.dummy(arguments)
             if #team < Arena.TEAM_SIZE then team[#team + 1] = Arena.Fighter(companion) end
         end
         addon.Games.simulated[Arena.DUMMY_NAME] = Arena.DummyRecord(team, now())
-        printLine(Arena.DUMMY_NAME .. " joined the guild (memory only): pick it in AZEcaught > Arena > Fights, it accepts after " .. Arena.DUMMY_DELAY .. " s")
+        printLine(Arena.DUMMY_NAME .. " joined the guild (memory only): pick it in AzeCaught > Arena > Fights, it accepts after " .. Arena.DUMMY_DELAY .. " s")
     end
     AzeCaught.Journal("INFORMATION", "dev.dummy", "the arena dummy was changed", { on = addon.Games.simulated[Arena.DUMMY_NAME] ~= nil })
     addon.Events.Fire("GAMES_CHANGED"); addon.Events.Fire("CAUGHT_CHANGED")
@@ -1717,7 +1718,7 @@ function developmentCommands.add()
 end
 
 -- /ggd caught setup [items|boost]: one start state for testing. Without a word: the roster filled up to one arena team,
--- SETUP_GOLD gold, SETUP_ITEMS of every catalog item, the window on the Shop tab. "items": only the items. "boost":
+-- SETUP_GOLD gold, SETUP_ITEMS of every catalog item, the window on the Inventory tab. "items": only the items. "boost":
 -- everything plus every booster running.
 local SETUP_GOLD, SETUP_ITEMS = 3000, 3
 -- test NPCs that fill the roster up to one arena team
@@ -1766,7 +1767,7 @@ function developmentCommands.setup(arguments)
     if word ~= "items" then
         addon.UI.ShowFull()
         addon.GamesTab.SelectGame("caught")
-        addon.AzeCaughtPanel.SelectView("shop")
+        addon.AzeCaughtPanel.SelectView("inventory")
     end
     Catcher.RefreshIcons()
     printLine("setup: " .. table.concat(done, ", "))
@@ -1855,9 +1856,9 @@ function Catcher.Rename(uid, text)
     return true
 end
 
--- /ggd caught unname: takes the selected (else the active) companion's nickname away, to try the naming again
+-- /ggd caught unname: takes the shown companion's nickname away, to try the naming again
 function developmentCommands.unname()
-    local uid = addon.AzeCaughtPanel.state.selectedUid or (AzeCaught.Active() and AzeCaught.Active().uid)
+    local uid = AzeCaught.Active() and AzeCaught.Active().uid
     if not uid or not AzeCaught.ClearNickname(uid) then printLine("unname: no companion with a nickname") return end
     printLine("unname: " .. uid .. " has no nickname now")
     addon.Events.Fire("CAUGHT_CHANGED")

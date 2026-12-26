@@ -14,3 +14,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <REPORT|TRIAGE|REPRO|HYPOTHESIS|ROOTCAUSE|FIX|T
 - Result: status reported; root cause not shown yet
 - Evidence: user report 2026-11-28
 - Next: answer the open questions in bug.md, then an offline repro for H1
+
+## 2026-12-26 18:56 | FIX | message before the effect
+- Did: moved the chat message in `Catcher.UseTrap` before the rope effect and protected the effect; regression test in `tests/test_load.lua`
+- Result: a failing effect no longer hides the message
+- Evidence: test_load: 38 passed, 1 failed (the stale dev TOC, not this)
+- Next: the user uses a trap in the game (`/ggd testbugs`)

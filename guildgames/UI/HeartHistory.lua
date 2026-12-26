@@ -1,7 +1,7 @@
 local addonName, addon = ...
 
 -- The hearts history of one companion: a small movable window, opened by a click on a companion's heart (the
--- AZEcaught panel and the pet view). Every heart change with its time, reason, +/- and the hearts after it, newest
+-- AzeCaught panel and the pet view). Every heart change with its time, reason, +/- and the hearts after it, newest
 -- first, from the companion's own ledger (AzeCaught.HeartLedger); the rows come from Model.HeartHistory.
 ---@class HeartHistoryModule
 local HeartHistory = {}

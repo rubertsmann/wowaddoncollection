@@ -1,0 +1,581 @@
+# The dev build's test commands: one block per feature that still has checks to do in the game.
+#
+#   @ <feature id> <command word> <short title>
+#   rows: <row>=<check> ...            which check covers a NOT-VERIFIED row of the feature's verify.md
+#   <n> | <setup> | <needs>            check n = the n-th checkbox of the feature's verify.md, its text is read from there
+#   +<label> | <setup> | <needs> | <text>   a check verify.md has no checkbox for
+#
+# setup: steps separated by ";". A step is a dev command without "/ggd", "open <view>" or "wait <seconds>".
+#        "//" separates variants: every new run of the check prepares the next one.
+# needs: what the setup cannot do. Capitals are short for a text (NEEDS in tools/test_commands.py).
+# After a change: python tools/test_commands.py   (writes UI/TestChecks.lua and docs/test-commands.md)
+
+@ 200 testrename The new names
+rows: R10=a RF6=a
+1 | open full | RESTART
+2 | open companion |
+3 | open survivor |
+4 | open options |
+5 | open wallet |
+6 | open shop |
+7 | locale deDE; open shop | DE
++a | version | RELEASE | After the next release: the CurseForge page and file carry the name AzeCaught, and the page text was changed only after the new file was up.
+
+@ 204 testlist Test commands for every open check
+1 | tests; testshop |
+2 | tests |
+
+@ 203 testshop The Shop at the innkeeper
+1 | open full | RESTART
+2 | caught give 800 | INN
+3 | caught give 800 | INN
+4 | - | INN
+5 | - | INN
+6 | books legendary // books 0 | INN
+
+@ 205 testmain Main companion is the first in the party
+rows: LOOK=1
+1 | caught setup; open seen; open party |
+2 | caught setup; open companion |
+3 | open dash |
+4 | open surfer |
+5 | open survivor |
+
+@ 202 testparty Party order from the library
+rows: LOOK=2
+1 | caught setup; open seen |
+2 | caught setup; open seen; open party |
+3 | caught setup; open seen; open party |
+4 | caught setup; open seen; open party |
+5 | caught setup; open seen; open party | COMBAT
+6 | caught setup | INN
+7 | locale deDE; open seen; open party | DE
+
+@ 201 testforever The new Forever dungeons
+rows: R1=12 RF3=20 RF5=12
+1 | dungeon record on; dungeon record list | DUNGEON
+2 | open dungeons |
+3 | dungeon models hallofthanes; dungeon moves hallofthanes; dungeon ring hallofthanes // dungeon talk hallofthanes 1 // dungeon talk hallofthanes 2 // dungeon talk hallofthanes 3 // dungeon talk hallofthanes 4 |
+4 | dungeon models ruinsoflordaeron; dungeon moves ruinsoflordaeron; dungeon ring ruinsoflordaeron // dungeon talk ruinsoflordaeron 1 // dungeon talk ruinsoflordaeron 2 // dungeon talk ruinsoflordaeron 3 // dungeon talk ruinsoflordaeron 4 // dungeon talk ruinsoflordaeron 5 // dungeon talk ruinsoflordaeron 6 // dungeon talk ruinsoflordaeron 7 |
+5 | dungeon models excavationsite; dungeon moves excavationsite; dungeon ring excavationsite // dungeon talk excavationsite 1 // dungeon talk excavationsite 2 // dungeon talk excavationsite 3 // dungeon talk excavationsite 4 |
+6 | dungeon models dalaran; dungeon moves dalaran; dungeon ring dalaran // dungeon talk dalaran 1 // dungeon talk dalaran 2 // dungeon talk dalaran 3 // dungeon talk dalaran 4 // dungeon talk dalaran 5 // dungeon talk dalaran 6 // dungeon talk dalaran 7 // dungeon talk dalaran 8 |
+7 | dungeon models drownedcity; dungeon moves drownedcity; dungeon ring drownedcity // dungeon talk drownedcity 1 // dungeon talk drownedcity 2 // dungeon talk drownedcity 3 // dungeon talk drownedcity 4 // dungeon talk drownedcity 5 // dungeon talk drownedcity 6 // dungeon talk drownedcity 7 // dungeon talk drownedcity 8 // dungeon talk drownedcity 9 |
+8 | dungeon models kroldok; dungeon moves kroldok; dungeon ring kroldok // dungeon talk kroldok 1 // dungeon talk kroldok 2 // dungeon talk kroldok 3 // dungeon talk kroldok 4 // dungeon talk kroldok 5 // dungeon talk kroldok 6 // dungeon talk kroldok 7 |
+9 | dungeon models alcazprison; dungeon moves alcazprison; dungeon ring alcazprison // dungeon talk alcazprison 1 // dungeon talk alcazprison 2 // dungeon talk alcazprison 3 // dungeon talk alcazprison 4 // dungeon talk alcazprison 5 |
+10 | dungeon models blackmawhold; dungeon moves blackmawhold; dungeon ring blackmawhold // dungeon talk blackmawhold 1 // dungeon talk blackmawhold 2 // dungeon talk blackmawhold 3 // dungeon talk blackmawhold 4 // dungeon talk blackmawhold 5 // dungeon talk blackmawhold 6 // dungeon talk blackmawhold 7 // dungeon talk blackmawhold 8 // dungeon talk blackmawhold 9 // dungeon talk blackmawhold 10 // dungeon talk blackmawhold 11 // dungeon talk blackmawhold 12 |
+11 | dungeon models shapersterrace; dungeon moves shapersterrace; dungeon ring shapersterrace // dungeon talk shapersterrace 1 // dungeon talk shapersterrace 2 // dungeon talk shapersterrace 3 // dungeon talk shapersterrace 4 // dungeon talk shapersterrace 5 // dungeon talk shapersterrace 6 // dungeon talk shapersterrace 7 // dungeon talk shapersterrace 8 // dungeon talk shapersterrace 9 // dungeon talk shapersterrace 10 // dungeon talk shapersterrace 11 |
+12 | dungeon record on; dungeon; dungeon ring hallofthanes | be inside Hall of Thanes
+13 | dungeon record on; dungeon; dungeon ring ruinsoflordaeron | be inside Ruins of Lordaeron
+14 | dungeon record on; dungeon; dungeon ring excavationsite | be inside Excavation Site: Wetlands
+15 | dungeon record on; dungeon; dungeon ring dalaran | be inside City of Dalaran
+16 | dungeon record on; dungeon; dungeon ring drownedcity | be inside The Drowned City
+17 | dungeon record on; dungeon; dungeon ring kroldok | be inside Krol'dok Stronghold
+18 | dungeon record on; dungeon; dungeon ring alcazprison | be inside Alcaz Prison
+19 | dungeon record on; dungeon; dungeon ring blackmawhold | be inside Blackmaw Hold
+20 | dungeon record on; dungeon; dungeon ring shapersterrace | be inside The Shaper's Terrace
+21 | dungeon reset hallofthanes; dungeon beat hallofthanes 1; dungeon catch hallofthanes 1 // dungeon beat hallofthanes 4; dungeon catch hallofthanes 4 |
+
+@ 199 testarrow The tour with the arrow
+2 | tour |
+3 | tour |
+4 | tour |
+5 | tour | COMBAT
+6 | tour |
+7 | open options |
+8 | - | a new account, or the saved variables file of the dev build moved away while the game is closed
+
+@ 198 testguilds Duels with other guilds
+1 | caught setup; testoutside; wait 5; testinvite |
+2 | duel outside // duel outside send | OTHER
+3 | caught setup | OTHER
+4 | caught setup | OTHER
+5 | caught setup | OTHER
+6 | - | OTHER
+7 | caught setup; testinvite; open options // locale deDE; testinvite; open options | DE
+
+@ 197 testcombo Boss moves that combine
+rows: R6=2 RF=a
+1 | dungeon moves ragefire |
+2 | caught setup; humanoid; duel book boss11517; open books // duel bot |
+3 | duel bot | Follow-through taught in check 2
+4 | duel bot | Follow-through taught in check 2
+5 | caught setup; dungeon reset ragefire; dungeon talk ragefire 1 |
++a | caught setup; humanoid; duel book boss11517; open books | GUILD | A duel between two guild members where one uses Follow-through: both see the same hits, icons and result.
+
+@ 196 testrounds Duel rounds by speed
+1 | caught setup; npcduel 4949 20 // caught setup; duel bot |
+2 | caught setup; npcduel 4949 20 |
+3 | caught setup | GUILD
+4 | caught setup | GUILD
+5 | caught setup; open fights // open seen; open party // duel bot |
+6 | locale deDE; duel bot | DE
+
+@ 195 testsignature Boss signature moves
+rows: R3=2
+1 | dungeon moves scarlet |
+2 | caught setup; humanoid; duel book boss3975; open books // duel bot |
+3 | caught setup; humanoid; dungeon book scarlet 8; open books // duel bot |
+4 | duel book boss11520; duel book boss3975; duel book boss3977; duel book boss10813; open books |
+
+@ 193 testblocks Survivor building blocks
+1 | survivor volcano=3 // survivor infinite=3 // survivor zero=3 // survivor blast=3 // survivor tesla=3 // survivor glacier=3 | |
+
+@ 192 testphysics Survivor monsters that push
++a | survivor knockout=5 vitality=3 time=5 // survivor bouncy=5 vitality=3 time=5 // survivor iced=5 vitality=3 time=5 | | Monsters push each other aside, never stand inside one another for long, and a pushed one moves the ones behind it. The frame rate stays as before.
+
+@ 190 testcards Survivor menus with picture cards
+rows: RF2=6 RF4=7
+1 | survivor |
+2 | survivor bolt levelup |
+3 | survivor bolt cleave elementmenu |
+4 | survivor bolt vitality pathmenu |
+5 | survivor bolt cleave nova arcane shadow arrows vitality thorns barrier revenge pathmenu |
+6 | locale deDE; survivor vitality pathmenu | DE
+7 | - | PHONE
+
+@ 189 testpaths Survivor paths
+rows: R-wow=28
+1 | survivor bolt fireball vitality pathmenu |
+2 | survivor fireball pathmenu |
+3 | survivor fireball pathmenu |
+4 | survivor napalm=3 |
+5 | survivor flamesnake=3 |
+6 | survivor napalm=3 pathmenu |
+7 | survivor napalm=5 might haste volley pierce reach pathmenu |
+8 | locale deDE; survivor fireball pathmenu // survivor napalm pathmenu | DE
+22 | survivor barrier pathmenu // survivor bolt barrier levelup |
+23 | survivor bulwark=3 vitality=3 |
+24 | survivor bulwark=3 vitality=3 time=3 |
+25 | survivor retribution=3 vitality=3 time=3 |
+26 | survivor retribution=3 vitality=3 time=3 |
+27 | survivor bulwark=3 revenge=2 vitality=3 // locale deDE; survivor barrier pathmenu |
+28 | survivor volcano=3 // survivor ring=3 |
+29 | survivor infinite=3 // survivor knockout=3 |
+30 | survivor zero=3 bolt // survivor iced=3 bolt |
+31 | survivor blast=3 // survivor beam=3 |
+32 | survivor rapid=3 // survivor needle=3 |
+33 | survivor tesla=3 // survivor surge=3 |
+34 | survivor glacier=3 bolt // survivor bite=3 bolt |
+35 | survivor banish=3 time=3 // survivor scorch=3 time=3 |
+36 | survivor big=3 time=3 // survivor wind=3 // survivor dog=3 // survivor bouncy=3 |
+37 | survivor wrath=2 vitality=3 bolt=3 // survivor retaliate=2 vitality=3 bolt=3 // survivor prickly=3 // survivor highlight=3 // survivor knockout=5 iced=5 vitality=5 barrier=4 level=30 time=12 |
+
+@ 188 testpathmenu Survivor path menu
+rows: R11=3
+1 | survivor vitality bolt elementmenu |
+2 | survivor vitality undying bolt pathmenu |
+3 | survivor vitality undying bolt pathmenu |
+4 | survivor vitality undying bolt pathmenu |
+5 | survivor heartwood bolt levelup |
+6 | survivor volcano=3 might haste pathmenu | | At a path menu without any ability that has a free path, no menu opens: a red X draws itself over the tower and fades, then the run goes on by itself.
+7 | survivor vitality bolt pathmenu |
+8 | locale deDE; survivor vitality undying bolt pathmenu | DE
+
+@ 186 testsurvivor Survivor from the shared source
+1 | survivor // survivor bolt=2 elementmenu |
+2 | caught give 100; open survivor |
+
+@ 185 testupgrades Survivor upgrades reach more abilities
+rows: Feel=a
++a | survivor lightning=3 volley=2 // survivor smite=3 volley=2 // survivor starfall=3 volley=2 // survivor barrier haste levelup // survivor bolt thorns=3 reach=3 | | Multi projectile gives chain lightning more jumps, smite and starfall more strikes. Haste is offered with only barrier or revenge. The thorns aura is wider with reach.
+
+@ 183 testfirstpick Survivor starts with a pick
+1 | survivor |
+2 | survivor thorns levelup |
+3 | survivor |
+
+@ 182 testelements Survivor elements
+1 | survivor bolt cleave elementmenu |
+2 | survivor bolt cleave elementmenu |
+3 | locale deDE; survivor bolt cleave elementmenu | DE
+4 | survivor vitality undying bolt pathmenu // survivor phoenix=2 bolt hp=1 |
+5 | survivor vitality undying bolt pathmenu // survivor bolt cleave elementmenu |
+6 | survivor bolt=3+fire // survivor bolt=3+frost // survivor bolt=3+storm // survivor bolt=3+shadow // survivor bolt=3+earth // survivor bolt=3+arcane |
+
+@ 181 testpage Survivor skills page
+rows: look=1
+1 | - | BROWSER
+
+@ 161 testpayout Survivor payout
+rows: R8=2
+1 | caught give 100; open survivor |
+2 | caught give 100; open survivor |
+3 | caught give 100; open survivor |
+4 | caught give 100; open survivor |
+
+@ 145 testendless Survivor past nine minutes
+rows: RF4=2
+1 | survivor nova=5 cleave=5 lightning=5 starfall=5 bolt=5 vitality=5 barrier=4 deflect=2 level=30 time=7 |
+2 | survivor nova=5 cleave=5 lightning=5 starfall=5 bolt=5 vitality=5 barrier=4 deflect=2 level=30 time=8 |
+3 | caught log 20 survivor |
+
+@ 138 testpassives Survivor passive abilities
+rows: R8=7 R9=3
+1 | survivor bolt thorns vitality levelup |
+2 | survivor vitality barrier thorns revenge undying siphon overgrowth laststand frostaura levelup |
+3 | survivor venom=3 vitality=3 bolt // survivor bramble=3 vitality=3 bolt |
+4 | survivor retribution=3 vitality=3 bolt time=3 |
+5 | survivor frostaura=3 bolt // survivor revenge=2 vitality=3 bolt time=3 |
+6 | survivor undying=2 bolt hp=1 |
+7 | survivor bolt cleave nova arcane shadow might haste volley pierce reach vitality thorns barrier revenge undying |
+
+@ 077 testfrenzy Gentler speed-up
+rows: -=1
+1 | survivor bolt=5 cleave=5 nova=5 arcane=5 vitality=5 barrier=4 level=25 time=6 |
+2 | open surfer // open dash |
+
+@ 056 testsurfer Companion Surfer
+rows: R2=2 R3=3 R6=4 R10=a R11=b
+1 | open surfer | RESTART
+2 | caught setup; open surfer |
+3 | caught setup; open surfer |
+4 | caught setup; open surfer |
+5 | caught setup; open surfer |
+6 | caught give 100; open surfer |
+7 | open surfer | COMBAT
+8 | lane props; open surfer |
+9 | debug 30; caught log 20 model |
++a | open surfer | GUILD | Two members compare the first 200 m of today's course: the same trains, ramps and barriers.
++b | open surfer | GUILD | A finished run of one member shows on the other's distance board and in the list of latest runs.
+
+@ 146 testobstacles Companion Surfer obstacles in time
+rows: R5=3
+2 | open surfer; lane stats |
+3 | open surfer |
+4 | open surfer |
+
+@ 078 testweek World event challenges
+rows: R3=1 R8=4 R10=8 R11=7 R12=6 R13=9 RF1=6 RF3=5 RF4=4
+1 | ch state; open challenges |
+2 | locale deDE; ch add bugs20; open challenges | DE
+3 | ch state; open challenges |
+4 | ch add talk15; ch state; open challenges |
+5 | ch add walk2000; ch state; open challenges |
+6 | ch reset run; open challenges |
+7 | open options; ch peer run |
+8 | open challenges | GUILD
+9 | open challenges |
+10 | open options |
+
+@ 139 teststart Challenge start buttons
+1 | ch reset run; open challenges |
+2 | open challenges |
+3 | ch reset run; ch run short 60; open challenges |
+4 | ch reset run; open challenges | GROUP
+5 | locale deDE; ch reset run; open challenges | DE
+6 | ch add circle; ch reset run; open challenges |
+
+@ 147 testtasks Challenge texts fit
+rows: R1=1 R3=3 R4=2 RF1=2 RF2=1
+1 | ch circle; open challenges |
+2 | locale deDE; ch add zones6; ch add upkill5; ch add closecall5; open challenges | DE
+3 | ch reset run; ch run short 60; open challenges | GROUP
+
+@ 149 testprobe Client probes for challenges
+rows: R3=1 R4b=a RF2=b RF3=1
+1 | ch probe on |
++a | ch week +1 // ch week +2 // ch week +3 | RELEASE | After the release: the new challenges turn up in the weekly sets from their start week on, never earlier.
++b | ch state; open challenges | RELEASE GUILD | In the release week, one member on the old and one on the new version: both see their own tasks and no Lua error comes up.
+
+@ 162 testdance Dance with 10 NPCs
+rows: R5=2
+1 | ch add dance10; open challenges |
+2 | ch add dance10; open challenges // locale deDE; open challenges | DE
+
+@ 163 testbiggame Big game kills
+rows: R3=2
+1 | ch add biggame15; open challenges |
+2 | ch add biggame15; open challenges // locale deDE; open challenges | DE
+
+@ 164 testgiant Giant slayer
+rows: R4=3
+1 | ch add upkill5; open challenges |
+2 | ch add upkill5; open challenges |
+3 | ch add upkill5; open challenges // locale deDE; open challenges | DE
+
+@ 165 testtourist Tourist zones
+rows: R5=4 RF4=2
+1 | ch add zones6; open challenges |
+2 | ch add zones6; open challenges |
+3 | ch add zones6; open challenges |
+4 | ch add zones6; open challenges // locale deDE; open challenges | DE
+
+@ 166 testswim Swim 500 yards
+rows: R4=4
+1 | ch add swim500; open challenges |
+2 | ch add swim500; open challenges |
+3 | ch add swim500; open challenges |
+4 | ch add swim500; open challenges // locale deDE; open challenges | DE
+
+@ 167 testfish Catch 20 fish
+rows: R1=1 R4=2 RF1=1
+1 | ch add fish20; ch probe on; open challenges |
+2 | ch add fish20; open challenges // locale deDE; open challenges | DE
+
+@ 168 testclosecall Close call kills
+rows: R1=1 R4=2 RF2=1
+1 | ch add closecall5; ch probe on; open challenges |
+2 | ch add closecall5; open challenges // locale deDE; open challenges | DE
+
+@ 169 testuntouch Untouchable streak
+rows: R2=1 R4=3 R5=4 RF3=3
+1 | ch add untouch; open challenges |
+2 | ch add untouch; open challenges | GROUP
+3 | ch add untouch; ch probe on; open challenges | a hunter
+4 | ch add untouch; open challenges // locale deDE; open challenges | DE
+
+@ 170 testchampion Duel champion
+rows: R6=3
+1 | caught setup; ch add duels10; open challenges |
+2 | caught setup; ch add duels10; duel bot | COMBAT
+3 | ch add duels10; open challenges // locale deDE; open challenges | DE
+
+@ 171 testhop Bunny hop run
+rows: R1=1 R5=2 RF2=1
+1 | ch add rush_hop; ch run short 60; ch probe on; open challenges |
+2 | ch add rush_hop; open challenges // locale deDE; open challenges | DE
+3 | ch add rush_hop; ch run short 60; open challenges |
+
+@ 172 testlevelone Kill 20 level 1 enemies
+rows: R2=3 R4=4 RF1=3 RF2=2 RF3=4
+1 | ch add lvl1kill20; ch probe on; open challenges |
+2 | ch add lvl1kill20; ch probe on; open challenges |
+3 | ch add lvl1kill20; ch probe on; open challenges |
+4 | ch add lvl1kill20; open challenges // locale deDE; open challenges | DE
+
+@ 129 testkiss Kiss challenge
+rows: R1=2 R4=1
+1 | ch add kiss15; open challenges |
+2 | ch add kiss15; open challenges; caught log 5 kiss |
+3 | ch add kiss15; open challenges |
+
+@ 126 testbox Companion box
+rows: R4=2 R5=3 R8=8 R13=4 RF2=a RF3=5 RF5=b RF6=c RF7=d
+1 | caught setup; caught state |
+2 | caught setup | INN
+3 | caught setup | INN
+4 | caught setup | INN
+5 | caught setup | INN
+6 | caught setup; wounds random | INN
+7 | caught setup; npcduel 4949 20 |
+8 | caught setup; open seen |
+9 | locale deDE; open seen | INN DE
++a | caught setup; open pet | INN | Put the companion you see into the box: the small view shows the next party member at once.
++b | caught setup; dungeon reset ragefire; dungeon beat ragefire 1; dungeon catch ragefire 1 | | With a full party of six, catch a dungeon boss: it goes into the box and the chat says so.
++c | caught state; open seen | the last released AzeCaught installed next to the dev build | Install the older released version once: it starts without an error and shows the companions of the party.
++d | caught setup; open fights | GUILD with an older version | A duel against a member on an older version starts, or says which side must update.
+
+@ 109 testinn Innkeeper healing
++a | innheal wound | | The innkeeper talks about the wounded companions, heals them, and the healed ones walk past with full health rings. The texts fit.
+
+@ 104 testboss Boss NPC duels
+1 | caught setup | an elite NPC such as a city guard
+2 | caught setup; npcduel | a faction leader as your target
+3 | caught setup; npcduel 4949 60 0 worldboss |
+4 | caught setup; npcduel 4949 60 0 worldboss; duel pick; wait 4; duel win // open inventory // open duels |
+5 | open duels |
+
+@ 140 testpause Duels pause in combat
+rows: T1=1 T7=6
+1 | duel probe on // duel probe off | COMBAT
+2 | caught setup; npcduel 4949 20 | COMBAT
+3 | caught setup; npcduel 4949 20 | COMBAT
+4 | open options | COMBAT
+5 | locale deDE; caught setup; npcduel 4949 20 | DE COMBAT
+6 | caught setup | GUILD
+
+@ 143 testdungeonduel Player duels inside dungeons
+rows: RF2=4 T4=3
+1 | caught setup | GUILD DUNGEON
+2 | - | GUILD DUNGEON
+3 | caught setup | GUILD DUNGEON
+4 | caught setup; caught log 20 duel | GUILD DUNGEON
+5 | - | GUILD
+6 | - | | Your decision: may members duel in raids too, or only in dungeons, as built?
+
+@ 150 testdraught Greater Healing Draught
+rows: R4=2
+1 | caught setup; npcduel 4949 20 |
+2 | caught setup; wounds set 1 20; open items |
+
+@ 151 testfeather Phoenix Feather
+rows: R2=1
+1 | caught setup; wounds set 2 0; npcduel 4949 20 |
+2 | caught setup; wounds set 1 0; open items |
+
+@ 152 testhorn Rallying Horn
+1 | caught setup; npcduel 4949 20 |
+
+@ 153 testflask Stoneskin Flask
+1 | caught setup; npcduel 4949 20 |
+
+@ 154 testcaltrops Throwing Caltrops
+1 | caught setup; npcduel 4949 20 |
+
+@ 155 testsalts Purifying Salts
+1 | caught setup; npcduel 123 20 |
+
+@ 160 testmirror Mirror Shard
+1 | caught setup; dungeon reset ragefire; dungeon talk ragefire 1 |
+2 | caught setup; dungeon reset ragefire; dungeon talk ragefire 1 |
+
+@ 156 testsatchel Field Surgeon's Satchel
+rows: R4=1
+1 | caught setup; wounds set 1 20; open inventory // wounds; open companion |
+
+@ 157 testlocket Heart Locket
+1 | caught setup; open inventory // caught need hunger 1; open companion; open hearts |
+
+@ 158 testcampfire Campfire Kit
+rows: R4=1
+1 | caught setup; wounds random; caught need hunger 20; open inventory |
+
+@ 159 testtome Mystery Tome
+rows: R3=1 RF3=a
+1 | caught setup; open inventory |
++a | caught setup; open books // open shop | | The Mystery Tome is not listed among the books to teach. In the Shop and the bag it has a normal Use or Buy button.
+
+@ 113 testbed Sleeping Bed
+rows: R1=1 R2=1 R6=2
+1 | caught give 800; open shop // open inventory |
+2 | caught setup; open companion; caught need energy 10 |
+3 | caught need energy 90; wait 3; caught need energy 10; open companion |
+4 | caught need energy 90; open inventory // caught need energy 10; open companion |
+
+@ 127 testcare Care items used by themselves
+rows: R6=2
+1 | open shop |
+2 | caught setup; caught need affection 5; open companion |
+3 | caught give 500; open shop |
+
+@ 128 testmedallion Heart Medallion
+rows: R1=1 R5=2
+1 | open shop |
+2 | caught give 500; open shop |
+3 | caught setup items; open inventory // caught log 5 hearts; open companion |
+4 | caught setup items; open companion // open inventory |
+
+@ 130 testhearts Heart history
+rows: R2=1 R3=1
+1 | caught setup; open companion |
+2 | caught setup; caught need hunger 20; open companion; open hearts |
+3 | open pet |
+
+@ 123 testspells Spellbook shop
+rows: R1=1 RF1=1
+1 | open shopbooks |
+2 | caught give 2000; open shopbooks |
+
+@ 144 testheader Abilities view without the header
+1 | open books // open items |
+2 | open books |
+3 | open books |
+
+@ 114 testdungeon Dungeon ids
+rows: R6=1
+1 | dungeon | DUNGEON
+
+@ 116 testorder Dungeon bosses in order
+rows: R5=3
+3 | caught setup; dungeon reset ragefire; dungeon talk ragefire 1 |
+4 | caught setup; duel bot; dungeon talk ragefire 1 // caught setup; dungeon talk ragefire 1 | COMBAT
+
+@ 117 testcatch Catch a dungeon boss
+1 | caught setup; dungeon reset ragefire; dungeon talk ragefire 1 // duel win |
+2 | dungeon state ragefire; dungeon ring ragefire |
+3 | dungeon reset ragefire; dungeon beat ragefire 1; dungeon catch ragefire 1 |
+4 | dungeon beat ragefire 2 // dungeon catch |
+5 | dungeon ring ragefire |
+6 | caught setup; duel bot; wait 3; duel pick; wait 4; duel win |
+
+@ 118 testmoves Boss abilities as books
+1 | dungeon moves ragefire |
+2 | caught setup; humanoid; dungeon book ragefire 3; open books |
+3 | duel bot // locale deDE; duel bot | DE; the move of check 2 taught
+4 | caught setup; dungeon reset ragefire; dungeon talk ragefire 1 |
+
+@ 120 testring Dungeon boss ring
+rows: R2=2
+1 | dungeon ring ragefire | DUNGEON
+2 | dungeon reset ragefire; dungeon ring ragefire |
+3 | dungeon reset ragefire; dungeon ring ragefire | COMBAT
+4 | dungeon ring blackrockdepths // dungeon ring blackrockspire |
+
+@ 122 testdrops Boss books
+1 | caught setup; dungeon reset ragefire; dungeon talk ragefire 1 // duel win; dungeon catch ragefire 1 // open books |
+2 | dungeon book ragefire 3; open books // locale deDE; open books |
+3 | caught give 5000; books legendary; open shopbooks // books 0 |
+
+@ 184 testreveal Boss book reveal
+rows: RF1=3 RF4=a
+3 | dungeon reveal ragefire 2 |
+4 | dungeon reset ragefire; dungeon beat ragefire 1; dungeon catch ragefire 1 // open books |
++a | locale deDE; dungeon reveal scarlet 5 // dungeon reveal blackrockdepths 5 // dungeon reveal blackrockspire 5 | DE | The longest German book names stay on one line inside the reveal, cut off with "..." at worst.
+
+@ 059 testroster Training levels in lists
+rows: R1=1 R2=2 RF1=1 RF2=2
+1 | caught setup; caught dummy; open fights |
+2 | caught setup; open party |
+
+@ 066 testsync Guild-only sync
+rows: R5=a T7=4
+1 | version |
+2 | open coin; trace 30 |
+3 | open coin | GUILD
+4 | trace 30 | GUILD with a 0.x version
++a | version; open changelog | RELEASE | The notes of the release say that everyone in the guild must update.
+
+@ 071 testboards AzeCoin and guild boards
+rows: R1=1 T8=1
+1 | open wallet |
+2 | caught give 100; open coin |
+3 | open slots // open survivor // open dash // open surfer |
+4 | open wallet |
+5 | caught give 3000; open shop |
+6 | caught give 200; open fights | GUILD
+7 | caught week |
+
+@ 148 testguild Guild companions page
+rows: R1=1 R2=3 R4=2
+1 | arena members; open guildpage // locale deDE; arena members; open guildpage | DE
+2 | arena members; open guildpage // locale deDE; arena members; open guildpage | DE
+3 | arena members; open guildpage |
+4 | arena members; open guildpage |
+
+@ 102 testlibrary Creature library from the guild
+4 | creatures stats | RELEASE GUILD
+
+@ 076 testreload The window over reloads
+rows: R1=2
+1 | open companion |
+2 | open companion |
+3 | open companion // open pet |
+
+@ 111 testmap The window on map and death
+rows: RF2=3
+2 | open companion; caught log 20 window.hidden // caught setup; duel bot // open pet |
+3 | open companion | COMBAT
+
+@ 141 testscroll Options page scrolls
+rows: R2b=1
+1 | open options |
+2 | open options |
+3 | open options |
+4 | open options |
+
+@ 142 testpet Small view stays open
+rows: R2b=2 RF3=2
+1 | open options |
+2 | open pet |
+3 | open companion |
+4 | open pet |
+5 | open pet; open options | COMBAT
+
+@ bugs testbugs Bugs that wait for a look in the game
++B001 | caught setup items | an enemy that is no elite | Use a trap on a normal enemy: the chat always says what happened, and the trap is only used up when it was thrown.
++B002 | caught setup; survivor bolt // open surfer | the largest creature you have as companion | The same big creature in Companion Survivor and Companion Surfer: nothing is cut off at the right edge.
++B004 | caught gender; caught look; open companion | | A companion with a male and a female model keeps the same look: turn the page, /reload and look again.
++B009 | arena members; open fights | a second character of the same account | Open a guild fight, log in with another character and back: the open fight is still listed.
++B014 | caught log 20 | DUNGEON COMBAT | Play a dungeon with /console scriptErrors 1: no Lua error about a secret value or a chat line "No player named".
++B015 | open fights | GUILD | Right after the login a member on the same version can be picked in the dropdown and is not shown with another version.
++B019 | caught setup; open books | | Every companion shows its creature type (Beast, not "unknown") and what it is strong and weak against.

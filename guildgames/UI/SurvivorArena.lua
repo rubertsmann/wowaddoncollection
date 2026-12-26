@@ -60,8 +60,7 @@ local LOOK_COLORS = { bone = { 0.95, 0.92, 0.85 }, dog = { 0.63, 0.44, 0.23 }, f
     needle = { 0.9, 0.9, 0.95 }, big = { 1, 1, 1 }, bouncy = { 1, 0.8, 0.3 }, rapid = { 1, 0.95, 0.7 } }
 -- the element menu's first step: round element orbs that spiral out of the tower into one row, swing and glow when they
 -- land, lift on hover and only then show their name
-local ORB_SIZE, ORB_GAP, ORB_TOP, ORB_LABEL_HEIGHT = 40, 26, 84, 12
-local ORB_SPIN, ORB_STAGGER, ORB_TURNS, ORB_LOOP = 0.9, 0.12, 1.5, 34
+local ORB_SIZE = addon.Survivor.View.ORB_SIZE
 -- the HUD's ability rows start this far down the arena (menus keep above them)
 local HUD_ROWS_TOP = ARENA_HEIGHT - 42 - 15 - 2
 local START_SIZE = 38
@@ -92,10 +91,7 @@ SurvivorArena.widgets = widgets
 -- 75 -> "1:15"
 ---@param seconds number
 ---@return string
-local function clock(seconds)
-    seconds = math.max(0, math.floor(seconds or 0))
-    return ("%d:%02d"):format(math.floor(seconds / 60), seconds % 60)
-end
+local function clock(seconds) return addon.Survivor.View.Clock(seconds or 0) end
 SurvivorArena.Clock = clock
 
 ------------------------------------------------------------------ item names (localized here, rules in Core)
@@ -410,42 +406,41 @@ end
 
 ---@param run SurvivorRun
 local function drawHud(run)
-    local share = addon.Utility.Clamp(run.hp / run.maxHp, 0, 1)
+    local view = addon.Survivor.View.Hud(run)
+    local share = view.health
     widgets.hpFill:SetWidth(math.max(1, 44 * share))
     widgets.hpFill:SetColorTexture(1 - share, 0.35 + 0.6 * share, 0.25, 1)
     -- the time (gold once 1:00 pays); the line fills towards the next minute until the cap
-    local Survivor = addon.Survivor
-    widgets.timerText:SetText(clock(run.time))
+    widgets.timerText:SetText(view.clock)
     widgets.timerText:SetShown(run.choices == nil)   -- an open menu's title row takes its place
-    if Survivor.PercentAt(run.time) > 0 then widgets.timerText:SetTextColor(1, 0.82, 0) else widgets.timerText:SetTextColor(1, 1, 1) end
-    local minute = Survivor.MILESTONE_SECONDS
-    local share = run.time >= Survivor.MAXIMUM_SECONDS and 1 or (run.time % minute) / minute
-    widgets.progressFill:SetWidth(math.max(1, ARENA_WIDTH * share))
-    widgets.xpFill:SetWidth(math.max(1, ARENA_WIDTH * math.min(1, run.xp / run.xpNext)))
-    widgets.levelText:SetText(Format(Text["Lv {n}"], { n = run.level }))
+    if view.paid then widgets.timerText:SetTextColor(1, 0.82, 0) else widgets.timerText:SetTextColor(1, 1, 1) end
+    widgets.progressFill:SetWidth(math.max(1, ARENA_WIDTH * view.minute))
+    widgets.xpFill:SetWidth(math.max(1, ARENA_WIDTH * view.experience))
+    widgets.levelText:SetText(Format(Text["Lv {n}"], { n = view.level }))
     -- owned abilities, in item order: attacks in the bottom row, passive effects above, upgrades on top
     local shown = { active = 0, upgrade = 0, passive = 0 }
-    for _, item in ipairs(addon.Survivor.ITEMS) do
-        local level = run.items[item.key] or 0
-        if level > 0 then
-            shown[item.kind] = shown[item.kind] + 1
-            local slot = widgets.itemSlots[item.kind][shown[item.kind]]   -- nil past the group's cap (only a dev run gets there)
-            if slot then
-                if slot.key ~= item.key then slot.key = item.key; addon.UIHelpers.SetTextureOr(slot.icon, item.icon, item.color) end
-                slot.levelText:SetText(tostring(level))
-                -- an element: a ring in its colour inside the slot (the icon shrinks by a pixel)
-                local element = addon.Survivor.ELEMENT_BY_KEY[run.elements and run.elements[item.key] or ""]
-                if slot.element ~= (element and element.key or false) then
-                    slot.element = element and element.key or false
-                    slot.ring:SetShown(element ~= nil)
-                    if element then slot.ring:SetColorTexture(element.color[1], element.color[2], element.color[3], 1) end
-                    local inset = element and 1.5 or 0
-                    slot.icon:ClearAllPoints()
-                    slot.icon:SetPoint("TOPLEFT", inset, -inset); slot.icon:SetPoint("BOTTOMRIGHT", -inset, inset)
-                end
-                slot.level = level
-                slot:SetShown(not widgets.hudHidden)   -- two rows of menu cards cover the HUD rows
+    for _, owned in ipairs(view.items) do
+        shown[owned.kind] = owned.index
+        local slot = widgets.itemSlots[owned.kind][owned.index]   -- nil past the group's cap (only a dev run gets there)
+        if slot then
+            if slot.key ~= owned.key then
+                local item = addon.Survivor.ITEM_BY_KEY[owned.key]
+                slot.key = owned.key
+                addon.UIHelpers.SetTextureOr(slot.icon, item.icon, item.color)
             end
+            slot.levelText:SetText(tostring(owned.level))
+            -- an element: a ring in its colour inside the slot (the icon shrinks by a pixel)
+            local element = addon.Survivor.ELEMENT_BY_KEY[owned.element or ""]
+            if slot.element ~= (element and element.key or false) then
+                slot.element = element and element.key or false
+                slot.ring:SetShown(element ~= nil)
+                if element then slot.ring:SetColorTexture(element.color[1], element.color[2], element.color[3], 1) end
+                local inset = element and 1.5 or 0
+                slot.icon:ClearAllPoints()
+                slot.icon:SetPoint("TOPLEFT", inset, -inset); slot.icon:SetPoint("BOTTOMRIGHT", -inset, inset)
+            end
+            slot.level = owned.level
+            slot:SetShown(not widgets.hudHidden)   -- two rows of menu cards cover the HUD rows
         end
     end
     for kind, slots in pairs(widgets.itemSlots) do
@@ -454,20 +449,16 @@ local function drawHud(run)
     -- defenses: the barrier bubble shows how much shield is left (green while overgrowth holds), the thorns aura turns
     -- while owned and widens with reach and the bramble path (vine brown; poison green on the venom path), the frost aura
     -- is a faint ring at its reach
-    local defense = addon.Survivor.DefenseStats(run)
-    widgets.barrier:SetAlpha(defense.shield > 0 and 0.75 * run.shield / defense.shield or 0)
-    widgets.overgrowth:SetAlpha(defense.overgrowth > 0 and 0.7 * (run.overgrowth or 0) / defense.overgrowth or 0)
-    widgets.thornsAura:SetShown((run.items.thorns or 0) > 0)
-    local thornsSize = TOWER_SIZE * 1.9 + 2 * defense.bramble
+    widgets.barrier:SetAlpha(0.75 * view.barrier)
+    widgets.overgrowth:SetAlpha(0.7 * view.overgrowth)
+    widgets.thornsAura:SetShown(view.thorns)
+    local thornsSize = TOWER_SIZE * 1.9 + 2 * view.bramble
     widgets.thornsAura:SetSize(thornsSize, thornsSize)
     local thornsColor = THORNS_COLORS[run.paths and run.paths.thorns or ""] or THORNS_COLORS.plain
     widgets.thornsAura:SetVertexColor(thornsColor[1], thornsColor[2], thornsColor[3])
     pcall(widgets.thornsAura.SetRotation, widgets.thornsAura, run.time * 0.8)
-    widgets.frostAura:SetShown(defense.frostRadius > 0)
-    if defense.frostRadius > 0 then
-        local frostSize = 2 * (addon.Survivor.TOWER_RADIUS + defense.frostRadius)
-        widgets.frostAura:SetSize(frostSize, frostSize)
-    end
+    widgets.frostAura:SetShown(view.frost > 0)
+    if view.frost > 0 then widgets.frostAura:SetSize(2 * view.frost, 2 * view.frost) end
 end
 
 ------------------------------------------------------------------ effects
@@ -820,11 +811,11 @@ local function lookFromAbove(view)
     return view.LookFrom({ tx + 0.01, ty, tz + height }, { tx, ty, tz })
 end
 
--- Shows my companion instead of the tower icon (the icon stays without a companion or when no model loads).
+-- Shows my main companion instead of the tower icon (the icon stays without a companion or when no model loads).
 function SurvivorArena.RefreshPet()
     local view = widgets.petView
     if not view then return end
-    local loaded = view.Show(addon.AzeCaught.Active())
+    local loaded = view.Show(addon.AzeCaught.Main())
     view.frame:SetShown(loaded)
     widgets.tower:SetShown(not loaded)
     if loaded then view.Play("ready") end
@@ -1083,56 +1074,16 @@ end
 -- each (shown on hover). The title, Back and the text box are MenuLayout's.
 ---@param count integer orbs shown, 1..ELEMENT_OFFER
 ---@return { orbs: table[], labels: table[] }
-function SurvivorArena.OrbLayout(count)
-    local total = count * ORB_SIZE + math.max(0, count - 1) * ORB_GAP
-    local left = math.floor((ARENA_WIDTH - total) / 2)
-    local layout = { orbs = {}, labels = {} }
-    for index = 1, count do
-        local orbLeft = left + (index - 1) * (ORB_SIZE + ORB_GAP)
-        layout.orbs[index] = { name = "orb" .. index, left = orbLeft, right = orbLeft + ORB_SIZE, top = ORB_TOP, bottom = ORB_TOP + ORB_SIZE }
-        local half = (ORB_SIZE + ORB_GAP) / 2 - 2
-        local middle = orbLeft + ORB_SIZE / 2
-        layout.labels[index] = { name = "label" .. index, left = middle - half, right = middle + half,
-            top = ORB_TOP + ORB_SIZE + 4, bottom = ORB_TOP + ORB_SIZE + 4 + ORB_LABEL_HEIGHT }
-    end
-    return layout
-end
--- Where orb `index` of `count` is drawn `age` seconds after the menu opened, `hover` (0..1) lifted. It spirals out of
--- the arena centre (the tower) with ORB_TURNS turns, spinning and growing, staggered per orb; once landed it swings like
--- a pendulum hanging above it (damped, then a slight sway) and glows once in its colour. Pure: no widgets.
+function SurvivorArena.OrbLayout(count) return addon.Survivor.View.OrbLayout(count, ARENA_WIDTH) end
+
+-- Where orb `index` of `count` is drawn `age` seconds after the menu opened, `hover` (0..1) lifted.
 ---@param index integer
 ---@param count integer
 ---@param age number seconds
 ---@param hover number 0 (rest) .. 1 (lifted)
 ---@return { x: number, y: number, size: number, rotation: number, alpha: number, glow: number, label: number, landed: boolean }
 function SurvivorArena.OrbPose(index, count, age, hover)
-    local rect = SurvivorArena.OrbLayout(count).orbs[index]
-    local restX, restY = (rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2
-    local centreX, centreY = ARENA_WIDTH / 2, ARENA_HEIGHT / 2
-    local since = age - (index - 1) * ORB_STAGGER
-    if since <= 0 then
-        return { x = centreX, y = centreY, size = 0, rotation = 0, alpha = 0, glow = 0, label = 0, landed = false }
-    end
-    local progress = math.min(1, since / ORB_SPIN)
-    local eased = 1 - (1 - progress) ^ 3
-    local offsetX, offsetY = restX - centreX, restY - centreY
-    local radius = math.sqrt(offsetX * offsetX + offsetY * offsetY)
-    local angle = math.atan2(offsetY, offsetX) - (1 - eased) * ORB_TURNS * 2 * math.pi
-    local reach = radius * eased + ORB_LOOP * math.sin(math.pi * eased)
-    local x, y = centreX + reach * math.cos(angle), centreY + reach * math.sin(angle)
-    local rotation = -(1 - eased) * ORB_TURNS * 2 * math.pi
-    local glow = 0.25 * eased
-    local landed = since >= ORB_SPIN
-    if landed then
-        local swing = since - ORB_SPIN
-        local tilt = 0.35 * math.exp(-2.6 * swing) * math.sin(9 * swing) + 0.05 * math.sin(1.7 * swing) * math.min(1, swing)
-        local arm = ORB_SIZE * 0.6   -- the pivot hangs this far above the orb's centre
-        x, y = restX + arm * math.sin(tilt), restY - arm * (1 - math.cos(tilt))
-        rotation = tilt
-        glow = 0.9 * math.exp(-2.2 * swing) + 0.25 + 0.1 * math.sin(2.2 * swing + index)
-    end
-    return { x = x, y = y - 6 * hover, size = ORB_SIZE * (0.15 + 0.85 * eased) * (1 + 0.12 * hover), rotation = rotation,
-        alpha = math.min(1, progress * 3), glow = math.min(1, glow + 0.3 * hover), label = hover, landed = landed }
+    return addon.Survivor.View.OrbPose(index, count, age, hover, ARENA_WIDTH, ARENA_HEIGHT)
 end
 
 -- Flies `region` (placed by its TOPLEFT in arena offsets, top counting down) from (fromLeft, fromTop) to (left, top),
@@ -1499,9 +1450,10 @@ function SurvivorArena.Back()
 end
 
 -- The Start button: book the stake as pending and open a run; during a run the same button gives up before 1:00 (a loss)
--- or cashes out the percent reached.
+-- or cashes out the percent reached. `prepared`: a practice run made by a developer command, played as it is.
+---@param prepared? SurvivorRun
 ---@return SurvivorRun|nil
-function SurvivorArena.Start()
+function SurvivorArena.Start(prepared)
     local state = SurvivorArena.state
     if not widgets.startButton then return nil end
     if state.run then
@@ -1509,14 +1461,15 @@ function SurvivorArena.Start()
         finish(state.run)
         return nil
     end
-    local stake = widgets.stake.Read()
-    local run, refusal = addon.Survivor.Begin(addon.Utility.Me(), stake, addon.Utility.Now(), addon.Api.Random)
+    local stake = prepared and 0 or widgets.stake.Read()
+    local run, refusal = prepared, nil
+    if not run then run, refusal = addon.Survivor.Begin(addon.Utility.Me(), stake, addon.Utility.Now(), addon.Api.Random) end
     if not run then
         widgets.resultText:SetText(addon.GamesTab.RefusalText(refusal)); widgets.resultText:SetTextColor(1, 0.33, 0.33)
         widgets.resultText:SetAlpha(1); widgets.resultText:Show()
         return nil
     end
-    addon.UIHelpers.Settings().lastSurvivorStakeCopper = stake
+    if not prepared then addon.UIHelpers.Settings().lastSurvivorStakeCopper = stake end
     state.run = run
     widgets.skipHold = 0
     addon.Animate.FinishTween("survivorPathSkip")

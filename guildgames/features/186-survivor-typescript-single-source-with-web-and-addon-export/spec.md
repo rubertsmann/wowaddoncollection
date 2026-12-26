@@ -1,6 +1,6 @@
 # 186 Survivor TypeScript single source with web and addon export: spec
 
-- Status: in-progress
+- Status: verifying
 - Created: 2026-12-20
 - Target version: next GuildGames minor after the migration lands (no player-visible change intended)
 - Owner: claude (build), user (decisions, in-game checks)
@@ -27,7 +27,7 @@ edited by hand, and both behave the same.
   (shot/hit/kill/nova/...).
 - R6 Web = addon behaviour: the JS build and the generated Lua, on the same seeds and bot picks, stay within an agreed
   tolerance per minute (kills, hp, level, alive) for 10-minute runs. "Close enough", not bit-exact (Decision 5).
-- R7 One command (`npm run build` in `guildgames/survivor/`) writes the Lua, the web bundle and the skills page, then
+- R7 One command (`npm run all` in `guildgames/survivor/`) writes the Lua, the web bundle and the skills page, then
   runs both test suites. Every Survivor change ends with an artifact update (the skills-page skill flow).
 - R8 Rollback: work starts from a baseline commit with a local tag. The migration runs on a branch, so going back is
   one `git switch master` (or a reset to the tag) and nothing on master changes until the user approves the merge.
@@ -157,7 +157,7 @@ Phase 2, port the rules 1:1 (behaviour frozen)
 - [x] T11 (S): R10 measurement: sim run time and `collectgarbage("count")` growth, tag vs branch, into log.md.
 
 Phase 3, view logic out of the arena
-- [ ] T12 (L): `view/cards.ts`, `hud.ts`, `layout.ts` (CardLayout, ElementLayout, CardTooltip lines, ElementTileTooltip
+- [x] T12 (L): `view/cards.ts`, `hud.ts`, `layout.ts` (CardLayout, ElementLayout, CardTooltip lines, ElementTileTooltip
   lines, clock, hint and end texts as keys). `UI/SurvivorArena.lua` calls `addon.SurvivorView` and only draws.
   Verify: `test_games_ui`, the overlap tests and `test_survivor*` green without assertion changes.
 - [x] T13 (S): deploy the dev copy; in-game smoke run (user): start, pick, level, element menu, Bomb, give up, payout.
@@ -181,14 +181,14 @@ Phase 4, the web game
   Looked at in Chrome. Artifact updated.
 
 Phase 5, workflow and skills
-- [ ] T19 (S): `npm run build` does everything of R7. `tools/pipeline/build.py` and `deploy.py` refuse a stale
+- [x] T19 (S): `npm run all` does everything of R7 (`npm run build` stays the quick step). `tools/pipeline/build.py` and `deploy.py` refuse a stale
   generated Lua (the same checksum).
-- [ ] T20 (M): new skill `guildgames-survivor-ts` (where each kind of change goes, the build/test commands, the TS ->
+- [x] T20 (M): new skill `guildgames-survivor-ts` (where each kind of change goes, the build/test commands, the TS ->
   Lua pitfalls list below, web check, artifact update, deploy and in-game check). Update the skills
   `guildgames-survivor-skills-page` (Play tab, build via npm), `addon-pipeline` (node step, freshness), `release`
   (run `npm run build` + tests before a GuildGames release), and `feature-workflow` quick reference (GuildGames
   Survivor changes go to `survivor/src`).
-- [ ] T21 (S): docs: README dev section, `docs/coding-conventions.md` (generated files), CHANGELOG line, doc.md.
+- [x] T21 (S): docs: README dev section, `docs/coding-conventions.md` (generated files), CHANGELOG line, doc.md.
 - [x] T22 (S): user approves; merge `survivor-ts` into master. The tag stays as the rollback point.
 
 ## Review Focus (failure modes a happy-path test would miss)
@@ -223,9 +223,9 @@ Phase 5, workflow and skills
 - [x] UI layout: in game unchanged (layout rects move to TS unchanged; the overlap tests guard them). Web Play tab
   follows the skills-page template rules (dark arena look, no overlap).
 - [x] 3D models: unchanged in game; none in the web.
-- [ ] Tests: `test_survivor_golden.lua`, `test_survivor_generated.lua`, `survivor/test/*.test.ts`, extended
+- [x] Tests: `test_survivor_golden.lua`, `test_survivor_generated.lua`, `survivor/test/*.test.ts`, extended
   `survivor_skills_page_check.js`; adversarial cases = RF1-RF6.
-- [ ] Docs: README (dev), coding-conventions (generated files), CHANGELOG, doc.md, skills (T20).
+- [x] Docs: README (dev), coding-conventions (generated files), CHANGELOG, doc.md, skills (T20).
 
 ## Decisions (user answers and design choices, newest last)
 - 2026-12-20: D1 Source of truth is TypeScript, exported to Lua 5.1 (TypeScriptToLua) for WoW and to JS for the
@@ -246,6 +246,10 @@ Phase 5, workflow and skills
   from a tagged baseline (design choice).
 - 2026-12-20: D11 Check behaviour in the browser first, then in game (user). Order per change: `npm test` -> web
   Play/bench -> artifact update -> deploy -> in-game check.
+- 2026-12-26: DEVIATION T12: the files are `view/menus.ts`, `relations.ts`, `icons.ts`, `hud.ts`, `orbs.ts`, reached as
+  `Survivor.View`. Hint and end texts stay in Lua: they show stake and payout, which the web does not have (D9).
+- 2026-12-26: DEVIATION R7: the one command is `npm run all`; `npm run build` stays quick for every edit.
+- 2026-12-26: DEVIATION tests: no `survivor/test/*.test.ts`; the Lua suite and `npm test` cover the same code on both sides.
 
 ## Open questions
 - Tolerance numbers of R6 (proposal in T14) (needs: user, after the first parity table).

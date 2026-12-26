@@ -2,7 +2,8 @@ local addonName, addon = ...
 
 -- The duel bot: picks a team and chooses each action for a seat no player controls (the dev test modes, the balance
 -- simulations). Pure: every choice comes from the state and the `random` it is given, so a bot fight replays offline.
--- It only ever chooses actions Duel.Refusal accepts, and it never uses battle items.
+-- It only ever chooses actions Duel.Refusal accepts, and it never uses battle items. It knows the order of a round, but
+-- never the other side's choice: it reckons with the hardest hit the other could choose.
 ---@class DuelBotModule
 local DuelBot = {}
 addon.DuelBot = DuelBot
@@ -14,6 +15,9 @@ DuelBot.IDLE_WEIGHT = 0.05    -- a move that would change nothing now (a heal at
 DuelBot.READY_FACTOR = 3      -- a prepared move whose moment is now is this many times as likely
 DuelBot.EARLY_FACTOR = 0.25   -- and this many times before its moment
 DuelBot.SETUP_FACTOR = 2      -- a move after which a prepared move finds its moment
+DuelBot.PROTECT_FACTOR = 3    -- the other could finish my active one this round: a move that always acts first
+DuelBot.HASTE_FACTOR = 2      -- then a move that comes before the other's hardest hit
+DuelBot.LATE_FACTOR = 0.5     -- and one that comes after it
 
 ---@param duelist Duelist
 ---@return number
@@ -37,7 +41,7 @@ end
 -- What the user and the target look like: health, stages and statuses (to see whether a move changes anything).
 local function looks(duelist)
     local parts = { duelist.hp, duelist.stages.atk, duelist.stages.def, duelist.block and 1 or 0 }
-    for _, status in ipairs(duelist.status or {}) do parts[#parts + 1] = status.kind .. (status.turns or "") .. (status.hp or "") end
+    for _, status in ipairs(duelist.status or {}) do parts[#parts + 1] = status.kind .. (status.turns or "") .. (status.hp or "") .. (status.uses or "") end
     return table.concat(parts, ",")
 end
 
@@ -49,8 +53,7 @@ end
 ---@return boolean changes
 ---@return DuelState|nil after
 local function tryMove(state, side, id)
-    local after, events = addon.Duel.Apply(state, side, { k = "move", id = id })
-    if not after then return 0, false end
+    local after, events = addon.Duel.Turn(state, side, { k = "move", id = id }, "act")
     local other = side == "a" and "b" or "a"
     local before = addon.Duel.Active(state, other)
     local team = after.sides[other]
@@ -59,13 +62,16 @@ local function tryMove(state, side, id)
     local changes = damage ~= 0 or looks(mine.team[mine.active]) ~= looks(after.sides[side].team[mine.active])
         or looks(before) ~= looks(team.team[state.sides[other].active]) or team.active ~= state.sides[other].active
     if not changes and after.field and not (state.field and state.field.element == after.field.element) then changes = true end
+    local waitKey = addon.DuelWaits.Key
+    if waitKey(mine) ~= waitKey(after.sides[side]) or waitKey(state.sides[other]) ~= waitKey(team) then changes = true end
     for _, event in ipairs(events) do
-        if event.k == "heal" and event.s == side or event.k == "charge" or event.k == "miss" then changes = true end
+        if event.k == "heal" and event.s == side or event.k == "charge" or event.k == "miss" or event.k == "lock" then changes = true end
     end
     return damage, changes, after
 end
 
--- How much more likely a move is for what it prepares or finishes: its own moment, and whether after it a prepared
+-- How much more likely a move is for what it prepares or finishes: its own moment, whether what it lays (DuelWaits) lies
+-- there already, and whether after it a prepared
 -- move of the same duelist that waits now would find its moment.
 ---@param state DuelState
 ---@param after DuelState|nil the state after the move
@@ -76,8 +82,10 @@ local function timing(state, after, side, id)
     local DuelEffects, MOVES = addon.DuelEffects, addon.DuelMoves.MOVES
     local ready = DuelEffects.Ready(MOVES[id], state, side)
     local factor = ready == true and DuelBot.READY_FACTOR or ready == false and DuelBot.EARLY_FACTOR or 1
+    local running = addon.DuelWaits.Running(MOVES[id], state, side)
+    if running ~= nil then factor = factor * (running and DuelBot.EARLY_FACTOR or DuelBot.SETUP_FACTOR) end
     local team = state.sides[side]
-    if not after or after.phase ~= "turn" or after.sides[side].active ~= team.active then return factor end
+    if not after or after.phase == "ended" or after.sides[side].active ~= team.active then return factor end
     local cooldowns = after.sides[side].team[team.active].cd
     for _, other in ipairs(team.team[team.active].moves) do
         if (cooldowns[other] or 0) <= 1 and DuelEffects.Ready(MOVES[other], state, side) == false
@@ -87,6 +95,36 @@ local function timing(state, after, side, id)
         end
     end
     return factor
+end
+
+-- The move of `side` that hits hardest now, if it has one to choose, and its damage.
+---@param state DuelState
+---@param side "a"|"b"
+---@return table|nil action
+---@return integer damage
+local function hardestHit(state, side)
+    local Duel = addon.Duel
+    local best, bestDamage = nil, 0
+    if not Duel.MustChoose(state, side) then return nil, 0 end
+    for _, id in ipairs(Duel.Active(state, side).moves) do
+        local action = { k = "move", id = id }
+        if not Duel.Refusal(state, side, action) then
+            local damage = tryMove(state, side, id)
+            if damage > bestDamage then best, bestDamage = action, damage end
+        end
+    end
+    return best, bestDamage
+end
+
+-- Whether `action` of `side` surely runs before `answer` of the other side.
+---@param state DuelState
+---@param side "a"|"b"
+---@param action table
+---@param answer table
+---@return boolean
+local function comesFirst(state, side, action, answer)
+    local order = addon.Duel.Order(state, side == "a" and { a = action, b = answer } or { a = answer, b = action })
+    return order.first == side and order.why ~= "roll"
 end
 
 -- The slot of the healthiest living duelist of `side` other than the active one, or nil.
@@ -116,7 +154,7 @@ function DuelBot.Choose(state, side, random)
         local slot = healthiestWaiting(team)
         return slot and { k = "replace", slot = slot } or nil
     end
-    if state.phase ~= "turn" or state.side ~= side then return nil end
+    if not Duel.MustChoose(state, side) then return nil end
     local active = Duel.Active(state, side)
     local waiting = healthiestWaiting(team)
     if waiting and share(active) < DuelBot.SWITCH_SHARE and share(team.team[waiting]) > share(active) then
@@ -129,13 +167,23 @@ function DuelBot.Choose(state, side, random)
     end
     if #usable == 0 then return waiting and { k = "switch", slot = waiting } or { k = "forfeit" } end
     local other = side == "a" and "b" or "a"
-    local finishing = share(Duel.Active(state, other)) <= DuelBot.FINISH_SHARE
-    local best, bestDamage, totalWeight, weights = nil, 0, 0, {}
+    local target = Duel.Active(state, other)
+    local finishing = share(target) <= DuelBot.FINISH_SHARE
+    local answer, threat = hardestHit(state, other)
+    local threatened = answer ~= nil and threat >= active.hp
+    local best, bestDamage, bestFirst, totalWeight, weights = nil, 0, false, 0, {}
     for index, action in ipairs(usable) do
         local damage, changes, after = tryMove(state, side, action.id)
-        if damage > bestDamage then best, bestDamage = action, damage end
+        local early = answer ~= nil and comesFirst(state, side, action, answer)
+        -- of two moves that both finish the target the one that comes first
+        local better = damage > bestDamage or damage == bestDamage and damage > 0 and early and not bestFirst
+        if better then best, bestDamage, bestFirst = action, damage, early end
         weights[index] = damage > 0 and DuelBot.HIT_WEIGHT or changes and 1 or DuelBot.IDLE_WEIGHT
         weights[index] = weights[index] * timing(state, after, side, action.id)
+        if threatened and (changes or damage > 0) then
+            local entry = addon.DuelMoves.MOVES[action.id]
+            weights[index] = weights[index] * (entry.first and DuelBot.PROTECT_FACTOR or early and DuelBot.HASTE_FACTOR or DuelBot.LATE_FACTOR)
+        end
         totalWeight = totalWeight + weights[index]
     end
     if finishing and best then return best end
@@ -164,22 +212,44 @@ function DuelBot.Simulate(teamA, teamB, id, moves)
     end
     local counts = { actions = 0, damaging = 0, faints = 0, used = { a = {}, b = {} } }
     local step = 0
-    while state.phase ~= "ended" do
+    local function choose(side)
         step = step + 1
-        local side = state.phase == "replace" and (state.replace.a and "a" or "b") or state.side
-        local action = DuelBot.Choose(state, side, Duel.Random(state.seed + step, state.turn))
-        if not action then action = { k = "forfeit" } end
-        local after, events = Duel.Apply(state, side, action)
-        if not after then after, events = Duel.Apply(state, side, { k = "forfeit" }) end
-        state = after
-        if action.k == "move" then
-            counts.actions = counts.actions + 1
-            counts.used[side][action.id] = (counts.used[side][action.id] or 0) + 1
-            for _, event in ipairs(events) do
-                if event.k == "hit" and event.s == side and (event.d or 0) > 0 then counts.damaging = counts.damaging + 1 break end
+        return DuelBot.Choose(state, side, Duel.Random(state.seed + step, state.turn)) or { k = "forfeit" }
+    end
+    while state.phase ~= "ended" do
+        local events
+        if state.phase == "replace" then
+            local side = state.replace.a and "a" or "b"
+            state, events = Duel.Apply(state, side, choose(side))
+        else
+            local actions, given = {}, nil
+            for _, side in ipairs({ "a", "b" }) do
+                if Duel.MustChoose(state, side) then
+                    actions[side] = choose(side)
+                    if actions[side].k == "forfeit" then given = given or side end
+                end
+            end
+            if given then
+                state, events = Duel.Apply(state, given, { k = "forfeit" })
+            else
+                state, events = Duel.ResolveRound(state, actions)
             end
         end
-        for _, event in ipairs(events) do if event.k == "faint" then counts.faints = counts.faints + 1 end end
+        assert(state, events)
+        local mover   -- the side whose chosen move the events belong to, until it dealt damage
+        for _, event in ipairs(events) do
+            if event.k == "move" then
+                mover = not event.charged and event.s or nil
+                if mover then
+                    counts.actions = counts.actions + 1
+                    counts.used[mover][event.mv] = (counts.used[mover][event.mv] or 0) + 1
+                end
+            elseif event.k == "hit" and event.s == mover and (event.d or 0) > 0 then
+                counts.damaging, mover = counts.damaging + 1, nil
+            elseif event.k == "faint" then
+                counts.faints = counts.faints + 1
+            end
+        end
     end
     return state, counts
 end
@@ -211,7 +281,7 @@ function DuelBot.Controller(options)
             if #team == 0 then session:Submit(side, { k = "end", why = "abort" }, controller) return end
             session:Submit(side, { k = "count", c = #team }, controller)
             session:Submit(side, { k = "team", f = team }, controller)
-        else
+        elseif need == "choose" or need == "replace" then
             local state = session.state
             local random = Duel.Random(state.seed + (side == "a" and 1 or 2), state.turn)
             local action = DuelBot.Choose(state, side, random)

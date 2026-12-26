@@ -14,8 +14,11 @@ spelling, build flag); the rest is checked in review.
 | `Core/Data/` | Store (SavedVariables, schema, migration), Games (game records), Wallet (money pool) | no |
 | `Core/Minigames/` | CoinFlip, Slots, Survivor, AzeCaught: the rules of each game, pure Lua | no |
 | `Core/View/` | Model: rows and texts for the UI, peer names escaped here | no |
-| `Core/Game/` | Api (every client read), Catcher (AZEcaught's client side), Events (event bus + game events) | yes |
+| `Core/Game/` | Api (every client read), Catcher (AzeCaught's client side), Events (event bus + game events) | yes |
 | `UI/` | Helpers (first), Animate, ModelView (every 3D model), Window, the game panels | yes |
+
+`Core/Minigames/Survivor.lua` is generated from `survivor/src` (TypeScript): never edit it, see the skill
+`guildgames-survivor-ts`. The other generated files say so in their first line.
 
 Pure modules (everything but `Core/Game/`, `Core/Base/Init.lua` and `UI/`) are loaded by `tests/run.lua` and must not
 call the client. Clocks and random numbers are parameters, so a bug report can be replayed offline.
@@ -84,7 +87,7 @@ view.Die(); view.Revive()                         -- the death once, then lying,
 
 - Poses and actions are keys of `ModelView.ANIMATION` (one catalogue, one pick rule `ModelView.Pick`: the first id the
   model has; the first when the client cannot tell; the last when it has none of them).
-- `preset = "portrait"`: the look-at views (AZEcaught, arena, team dialog): DressUpModel, full body, turn and zoom; a
+- `preset = "portrait"`: the look-at views (AzeCaught, arena, team dialog): DressUpModel, full body, turn and zoom; a
   portrait without its own `fallback` shows the creature's type icon (`ModelView.TypeIcon`, fighter `ty`), else a paw,
   until the model is drawn. A round portrait (dark disc, thin gold ring, the view) is `PetView.Portrait(parent, size,
   { area, view = {...} })`, never built by hand.
@@ -140,12 +143,12 @@ addon.Log.Error("communication.send", "the client refused an addon message", { r
 addon.Log.Warning("store.load", "dropped invalid saved records", { count = droppedCount })
 addon.Log.Information("events.load", "addon loaded", { version = addon.VERSION })
 addon.Log.Exception("sync.message", "a message handler failed", errorMessage, { messageType = message.t })
-local ok = addon.Log.Protected("caught.start", "starting AZEcaught failed", addon.Catcher.Start)
+local ok = addon.Log.Protected("caught.start", "starting AzeCaught failed", addon.Catcher.Start)
 ```
 
 - `area` = `<module>.<operation>` (lower camelCase); `message` = one sentence saying WHAT happened; values go into
   `details`.
-- AZEcaught has its own ring, the journal: `addon.AzeCaught.Journal(level, area, message, details)` (area shown as
+- AzeCaught has its own ring, the journal: `addon.AzeCaught.Journal(level, area, message, details)` (area shown as
   `caught.<area>`; WARNING and ERROR lines are mirrored to the main log). Read it with `/gg caught log`.
 - Network messages go to the network trace (`Core/Debug/Trace.lua`, `/gg trace`).
 - Read the log with `/gg debug [lines]`, or in `WTF\...\SavedVariables\GuildGames.lua` after `/reload`.

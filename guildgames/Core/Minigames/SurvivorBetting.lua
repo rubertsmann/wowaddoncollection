@@ -89,6 +89,7 @@ function Survivor.Settle(run, now)
     run.finished = run.finished or "lost"
     local net = Survivor.Net(run)
     run.net, run.paid = net, 0
+    if run.practice then return 0, 0 end   -- a run a developer command prepared: no board value, nothing paid
     addon.Boards.Submit(run.name, "survivor", math.floor(run.time or 0), now)
     if run.stake == 0 then return 0, 0 end
     settings().survivorPending = nil

@@ -1,6 +1,6 @@
 ---
 name: guildgames-new-npc-dialogue
-description: Use when adding, changing, reviewing or removing what an NPC says in GuildGames before or after a companion duel (the NPC duel dialogue window), when writing special lines for a character such as a boss, faction leader or vendor, when changing the generic dialogues of a tier (normal, elite, rare, boss), when collecting npc ids for new dialogue entries, or when a dialogue page is cut off, shows a raw {placeholder} or the data check fails.
+description: Use when adding, changing, reviewing or removing what an NPC says in GuildGames (AzeCaught) before or after a companion duel (the NPC duel dialogue window), when writing special lines for a character such as a boss, faction leader or vendor, when changing the generic dialogues of a tier (normal, elite, rare, boss), when collecting npc ids for new dialogue entries, or when a dialogue page is cut off, shows a raw {placeholder} or the data check fails.
 ---
 
 # Adding NPC duel dialogue lines (GuildGames)

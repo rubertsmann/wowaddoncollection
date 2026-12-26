@@ -485,7 +485,7 @@ function DevProbe.LaneProbe()
     end)
 end
 
--- /ggd lane props: shows candidate game models for Survivor Dash's obstacles, each in its own little prop scene (the
+-- /ggd lane props: shows candidate game models for Companion Surfer's obstacles, each in its own little prop scene (the
 -- same ModelView scene the game uses), fitted into a 2.4 m box, seen as the game camera sees it (looking along +x, yaw 0),
 -- with its name, file id, drawn size and yaw. A click on a cell turns its model a quarter. The last cell checks the
 -- actor placement: two mine carts, a small and a large one, must stand at the same distance left and right of the white
@@ -542,6 +542,7 @@ function DevProbe.LanePropsProbe()
         cell.file, cell.name = candidate[1], candidate[2]
     end
     local check = newCell(#PROP_CANDIDATES + 1)
+    check.file = false   -- no model of its own: it shows two carts to compare
     local line = check:CreateTexture(nil, "ARTWORK"); line:SetPoint("BOTTOM", check, "BOTTOM", 0, 20)
     line:SetSize(2, 90); line:SetColorTexture(1, 1, 1, 0.9)
     check.label:SetText("placement check: carts at equal distance left and right of the line")
@@ -593,11 +594,11 @@ function DevProbe.LanePropsProbe()
     end)
 end
 
--- /ggd lane scenes: hand-made Survivor Dash scenes drawn frozen by the game's own view (LaneRunnerView.ShowScene), each
+-- /ggd lane scenes: hand-made Companion Surfer scenes drawn frozen by the game's own view (LaneRunnerView.ShowScene), each
 -- 3 s with the game models and 3 s from textures, a screenshot of each (Screenshot()), and every drawn model piece and
 -- coin journaled ("lane L8" lines: frame level, camera-space point, fitted size) to compare placement, size and order.
 -- The scenes: obstacles in front of, next to and behind the runner, side by side and staggered, on the ground, on a roof,
--- jumping, rolling. Opens the Games tab on Survivor Dash; runs about 95 s; `/ggd lane scenes` again stops it.
+-- jumping, rolling. Opens the Games tab on Companion Surfer; runs about 95 s; `/ggd lane scenes` again stops it.
 local SCENE_SECONDS, SHOT_AT, SCENE_DISTANCE = 3, 2.2, 200
 local LANE_SCENES = {
     { "S1 one train ahead (mid, 8 m)", { { "train", 0, 8 } } },
@@ -716,9 +717,9 @@ if addon.IS_DEVELOPMENT_BUILD then
         addon.Log.Protected("devProbe.anim", "the animation probe failed", DevProbe.AnimationProbe)
     end
     -- /ggd lane             the lane runner probe L1-L5 (strip track, ModelScene actors, frame rate)
-    -- /ggd lane props       candidate game models for Survivor Dash's obstacles (L7)
-    -- /ggd lane flat        Survivor Dash draws its obstacles from textures (again), to compare
-    -- /ggd lane scenes      hand-made Survivor Dash scenes, models and flat, a screenshot each (L8); again: stop
+    -- /ggd lane props       candidate game models for Companion Surfer's obstacles (L7)
+    -- /ggd lane flat        Companion Surfer draws its obstacles from textures (again), to compare
+    -- /ggd lane scenes      hand-made Companion Surfer scenes, models and flat, a screenshot each (L8); again: stop
     -- /ggd lane stats       the obstacle model counters of the current or last run (late models, scene pool)
     addon.SlashCommands.lane = function(arguments)
         local word = tostring(arguments or ""):match("^%s*(%S*)")
@@ -733,7 +734,7 @@ if addon.IS_DEVELOPMENT_BUILD then
         elseif word == "flat" then
             local state = addon.LaneRunnerView.state
             state.flat = not state.flat
-            addon.Print("Survivor Dash obstacles: " .. (state.flat and "textures" or "game models"))
+            addon.Print("Companion Surfer obstacles: " .. (state.flat and "textures" or "game models"))
         else
             addon.Log.Protected("devProbe.lane", "the lane probe failed", DevProbe.LaneProbe)
         end

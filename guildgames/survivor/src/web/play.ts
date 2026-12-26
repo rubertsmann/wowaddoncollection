@@ -4,6 +4,7 @@
 // names the addon shows); no betting.
 import { Survivor } from "../rules/rules";
 import type { Choice, Enemy, Run, SurvivorEvent } from "../rules/types";
+import { Clock as clock, Hud } from "../view/hud";
 import { GLYPH_SHAPES } from "../view/icons";
 import { BuildMenu, GROUP_COLORS, MenuLayout } from "../view/menus";
 import type { MenuCard, MenuView, Part } from "../view/menus";
@@ -48,8 +49,6 @@ const esc = (text: string | number): string => String(text).replace(/[&<>"']/g, 
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const rgb = (color: number[]): string =>
     `rgb(${Math.round(color[0] * 255)},${Math.round(color[1] * 255)},${Math.round(color[2] * 255)})`;
-const clock = (seconds: number): string =>
-    `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;   // non-negative
 
 export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) {
     const ITEM: Record<string, PageItem> = {};
@@ -878,8 +877,8 @@ export function mount(root: HTMLElement, data: PageData, hooks: PlayHooks = {}) 
 
     // ------------------------------------------------------------------ panels
     function renderHud(): void {
-        const hp = Math.max(0, run.hp) / run.maxHp, xp = run.xp / run.xpNext;
-        hud.innerHTML = `<span><b>${clock(run.time)}</b> time</span><span><b>${run.level}</b> level ` +
+        const view = Hud(run), hp = view.health, xp = view.experience;
+        hud.innerHTML = `<span><b>${view.clock}</b> time</span><span><b>${view.level}</b> level ` +
             `<i class="meter"><i style="width:${Math.round(xp * 100)}%;background:var(--gold)"></i></i></span>` +
             `<span><b>${Math.ceil(Math.max(0, run.hp))}</b>/${run.maxHp} health <i class="meter"><i style="width:${Math.round(hp * 100)}%;` +
             `background:${hp < 0.35 ? "#ff5a4a" : "#59e673"}"></i></i></span><span><b>${run.kills}</b> killed</span>` +

@@ -18,10 +18,15 @@ DuelMoves.ROLL = { 0.85, 1 }       -- damage roll range
 DuelMoves.BLOCK_SHARE = 0.5        -- a blocked hit deals this share
 DuelMoves.STATS = { atk = true, def = true }
 DuelMoves.SLOTS = 4                -- a companion knows exactly this many moves
+-- the percent of its speed a duelist acts with, by the `speed` of its move
+DuelMoves.SPEEDS = { quick = 150, normal = 100, slow = 70 }
 DuelMoves.DOT_KINDS = { "burn", "poison", "bleed", "decay" }
 -- what a cleanse removes; what a switch out (or a forced one) ends
-DuelMoves.CLEANSED = { "burn", "poison", "bleed", "decay", "stun", "sleep", "silence", "taunt" }
-DuelMoves.LEAVE_ENDS = { "guard", "counter", "charge", "shield", "stun" }
+DuelMoves.CLEANSED = { "burn", "poison", "bleed", "decay", "stun", "sleep", "silence", "taunt", "weaken", "panic", "echo" }
+-- what a duelist prepared for itself (DuelWaits): a dispel removes it
+DuelMoves.PREPARED = { "smoke", "ambush", "crystal", "coating", "bloodthirst" }
+DuelMoves.LEAVE_ENDS = { "guard", "counter", "charge", "shield", "stun", "weaken", "panic", "echo", "smoke", "ambush",
+    "crystal", "coating", "bloodthirst" }
 
 ---@class DuelMove
 ---@field id string camelCase letters/digits, wire data
@@ -34,6 +39,9 @@ DuelMoves.LEAVE_ENDS = { "guard", "counter", "charge", "shield", "stun" }
 ---@field power? number per hit (0: deals no damage)
 ---@field accuracy? number percent, 100 when absent (only below 100 rolls)
 ---@field cooldown? integer own turns it waits after a use
+---@field speed? "quick"|"normal"|"slow" how fast it is among the other moves (absent: normal)
+---@field first? boolean acts before every move that is not (protection)
+---@field needsTarget? boolean|fun(side: DuelSide, state: DuelState): boolean battle item: useless once the opponent has fallen
 ---@field usable? fun(duelist: Duelist, side: DuelSide, state: DuelState, slot?: integer): boolean|nil, string|nil a refusal reason
 ---@field target? "fainted" battle item: the action names a fainted team slot
 ---@field resolve fun(context: DuelContext)
@@ -67,6 +75,8 @@ local function register(registry, entry)
     for _, field in ipairs({ "power", "accuracy", "cooldown" }) do
         assert(entry[field] == nil or (type(entry[field]) == "number" and entry[field] >= 0), "duel " .. field .. ": " .. entry.id)
     end
+    assert(entry.speed == nil or DuelMoves.SPEEDS[entry.speed], "unknown duel speed: " .. entry.id)
+    assert(entry.first == nil or entry.speed == nil, "a duel move that acts first has no speed: " .. entry.id)
     registry[entry.id] = entry
     return entry
 end
@@ -143,8 +153,9 @@ end
 
 ------------------------------------------------------------------ statuses
 
--- A duelist's statuses are one ordered list (`duelist.status`) of `{ kind, turns?, pct?, full?, hp?, share?, move? }`: at most
--- one entry per kind. Kinds: the dot kinds, hot, shield, guard, counter, charge, stun, sleep, silence, taunt.
+-- A duelist's statuses are one ordered list (`duelist.status`) of `{ kind, turns?, pct?, full?, hp?, share?, move?, uses?,
+-- power?, bonus? }`: at most one entry per kind. Kinds: the dot kinds, hot, shield, guard, counter, charge, stun, sleep,
+-- silence, taunt and those of DuelWaits.
 
 -- The status of `kind` (and its index), or nil.
 ---@param duelist Duelist
@@ -231,6 +242,8 @@ function DuelMoves.Context(state, side, id, random, events)
     ---@return integer
     function context.Damage(power, options)
         options = options or {}
+        local DuelWaits = addon.DuelWaits
+        if DuelWaits.Evaded(context) then return 0 end
         local target = context.target
         local entry = DuelMoves.MOVES[id]
         local element = options.element or (entry and entry.element) or "physical"
@@ -241,7 +254,7 @@ function DuelMoves.Context(state, side, id, random, events)
             amount = DuelMoves.DamageAmount(context.user, target, power, random(), options.pierce)
             local matchup, field = 1, state.field
             matchup, effective = addon.DuelAbilities.Factor(element, target.f.ty)
-            local factor = matchup * (1 + (options.bonus or 0) / 100)
+            local factor = matchup * (1 + (options.bonus or 0) / 100) * DuelWaits.Factor(context)
             if field and field.element == element then factor = factor * (1 + field.bonus / 100) end
             if factor ~= 1 then amount = math.max(1, math.floor(amount * factor + 0.5)) end
             if not options.pierce then
@@ -278,6 +291,7 @@ function DuelMoves.Context(state, side, id, random, events)
             context.user.hp = context.user.hp - back
             events[#events + 1] = { k = "counter", s = other, t = side, d = back, hp = context.user.hp }
         end
+        DuelWaits.Hit(context)
         return amount
     end
 
@@ -359,7 +373,7 @@ DuelMoves.Register({
 })
 
 DuelMoves.Register({
-    id = "block", order = 2, name = Text["Block"], base = true, element = "physical", power = 0,
+    id = "block", order = 2, first = true, name = Text["Block"], base = true, element = "physical", power = 0,
     description = Text["The next hit before your next turn deals only half. Not twice in a row."],
     icon = "Interface\\Icons\\INV_Shield_06",
     usable = function(duelist) if duelist.lastMove == "block" then return nil, "repeat" end return true end,
@@ -459,7 +473,7 @@ DuelMoves.RegisterItemEffect({
 })
 
 DuelMoves.RegisterItemEffect({
-    id = "caltrops", order = 7,
+    id = "caltrops", order = 7, needsTarget = true,
     resolve = function(context) context.Damage(DuelMoves.CALTROPS_POWER, { element = "physical" }) end,
 })
 
@@ -471,6 +485,10 @@ DuelMoves.RegisterItemEffect({
 
 DuelMoves.RegisterItemEffect({
     id = "mirrorShard", order = 9,
+    needsTarget = function(side, state)
+        local entry = DuelMoves.MirrorMove(side, state)
+        return entry ~= nil and addon.DuelAbilities.NeedsTarget(entry)
+    end,
     usable = function(duelist, side, state)
         if side.lastItem == "mirrorShard" then return nil, "repeat" end
         local entry = DuelMoves.MirrorMove(side, state)

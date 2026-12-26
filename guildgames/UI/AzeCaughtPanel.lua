@@ -1,6 +1,6 @@
 local addonName, addon = ...
 
--- The AZEcaught game panel: three views in the 300 x 376 game stage.
+-- The AzeCaught game panel: three views in the 300 x 376 game stage.
 --   Companion   the 3D model, hearts, need bars with threshold marks (a click on a bar cares for that need), the
 --               care effects, and my fighter (level line, four stat icons that train; built by UI/ArenaView.lua)
 --   Collection  every found NPC (caught ones first), a model preview, click a caught one to make it the companion
@@ -45,20 +45,19 @@ Panel.InlineIcon = inlineIcon
 local BAR_WIDTH = 210   -- the label is an icon, so the bar takes the room
 
 ---@class AzeCaughtPanelState
----@field view "companion"|"abilities"|"collection"|"arena"|"shop"|"inventory"
----@field section "caught"|"seen"|"duels" the collection's section (duels: the NPCs I fought)
+---@field view "companion"|"abilities"|"collection"|"arena"|"inventory"
+---@field section "seen"|"duels" the collection's section (duels: the NPCs I fought)
 ---@field previewNpc integer|nil collection preview
----@field selectedNpc integer|nil the collection row the switch button acts on
+---@field selectedNpc integer|nil the selected collection row
 ---@field guildRow CompanionRow|nil guild preview
----@field selectedUid string|nil the roster companion the switch and release buttons act on
 ---@field confirmUid string|nil the roster companion waiting in the confirm dialog
 ---@field confirmMode "switch"|"release"|nil
 ---@field careReadyAt number|nil clock until the care buttons unlock (CARE_COOLDOWN)
 ---@field badgeNpc integer|nil whose history badges are shown
 ---@field badgeValues table|nil their values (a rise pulses the badge)
 ---@field guildBadgeOwner string|nil whose stat badges are shown in the guild preview
-Panel.state = { view = "companion", section = "caught" }
-Panel.TAB_WIDTH, Panel.TAB_STEP = 46, 49   -- six tab buttons in the 300 px panel: 4 + 5 * 49 + 46 = 295
+Panel.state = { view = "companion", section = "seen" }
+Panel.TAB_WIDTH, Panel.TAB_STEP = 56, 59   -- five tab buttons in the 300 px panel: 4 + 4 * 59 + 56 = 296
 -- the Companion view's row of the 4 duel moves (below the status line)
 Panel.MOVE_ICON, Panel.MOVE_ICON_GAP, Panel.MOVE_ICON_TOP = 20, 6, 340
 Panel.COMPANION_MODEL_HEIGHT, Panel.HEARTS_TOP, Panel.BARS_TOP, Panel.BAR_STEP = 130, 160, 184, 18
@@ -77,19 +76,18 @@ function Panel.MoveIconLeft(index)
     return math.floor((300 - width) / 2) + (index - 1) * (Panel.MOVE_ICON + Panel.MOVE_ICON_GAP)
 end
 -- the tabs, in this order, and their icons
-Panel.VIEWS = { "companion", "abilities", "collection", "arena", "shop", "inventory" }
+Panel.VIEWS = { "companion", "abilities", "collection", "arena", "inventory" }
 local VIEW_ICONS = {
     companion = "Interface\\Icons\\Ability_Hunter_BeastTaming",
     abilities = "Interface\\Icons\\INV_Misc_Book_11",
     collection = "Interface\\Icons\\INV_Misc_Book_09",
     arena = "Interface\\Icons\\Ability_DualWield",
-    shop = "Interface\\Icons\\INV_Misc_Coin_02",
     inventory = "Interface\\Icons\\INV_Misc_Bag_08",
 }
 
 -- Tabs that need a companion: until one is chosen only Companion and Collection open (a catch while none is chosen
 -- makes the caught NPC the companion).
-Panel.NEEDS_COMPANION = { arena = true, guild = true, shop = true, inventory = true }
+Panel.NEEDS_COMPANION = { arena = true, guild = true, inventory = true }
 
 -- True while `view` is locked because no companion is chosen.
 ---@param view string
@@ -98,11 +96,13 @@ function Panel.ViewLocked(view)
     return Panel.NEEDS_COMPANION[view] == true and AzeCaught.Active() == nil
 end
 
--- The view a saved `view` opens (an unknown or old one opens the companion).
+-- The view a saved `view` opens (the Shop was a tab once: what it sold is in the inventory; an unknown one opens the
+-- companion).
 ---@param view any
 ---@return string
 function Panel.RestorableView(view)
-    if view == "abilities" or view == "collection" or view == "guild" or view == "shop" or view == "inventory" then return view end
+    if view == "shop" then return "inventory" end
+    if view == "abilities" or view == "collection" or view == "guild" or view == "inventory" then return view end
     return "companion"
 end
 
@@ -141,7 +141,7 @@ local function careRefusalText(refusal)
     if refusal == "asleep" then return Text["It is asleep. Wake it first."] end
     if refusal == "full" then return Text["It does not need that right now."] end
     if refusal == "awake" then return Text["It is already awake."] end
-    return Text["No companion. Catch an NPC and pick it in the collection."]
+    return Text["No companion. Catch an NPC first."]
 end
 
 local duration = addon.Model.Duration
@@ -270,7 +270,7 @@ end
 
 ------------------------------------------------------------------ views
 
----@param view "companion"|"abilities"|"collection"|"guild"|"arena"|"shop"|"inventory" "guild": the arena's Guild page
+---@param view "companion"|"abilities"|"collection"|"guild"|"arena"|"inventory" "guild": the arena's Guild page
 function Panel.SelectView(view)
     if Panel.ViewLocked(view) then view = "companion" else settings().caughtView = view end
     if view == "guild" then   -- the guild list lives in the arena
@@ -279,7 +279,6 @@ function Panel.SelectView(view)
         if addon.ArenaView.widgets.panel then addon.ArenaView.SelectPage("guild") end
     end
     Panel.state.view = view
-    if view == "shop" then addon.BookShop.MarkSeen(addon.Utility.Now()) end
     for key, frame in pairs(widgets.views or {}) do frame:SetShown(key == view) end
     Panel.UpdateViewButtons()
     AzeCaught.Journal("DEBUG", "ui.view", "a view was selected", { view = view })
@@ -300,7 +299,6 @@ function Panel.UpdateViewButtons()
         end
         button.lockedText = locked and Text["Catch a companion first: your next catch becomes it."] or nil
     end
-    if widgets.shopStar then widgets.shopStar:SetShown(addon.BookShop.LegendaryUnseen(addon.Utility.Now())) end
 end
 
 -- Makes a tab button glow a few times (Abilities after a spellbook was bought).
@@ -655,8 +653,6 @@ end
 ---@return CollectionEntry|nil
 local function previewNpc()
     local npcID = Panel.state.previewNpc
-    local companion = AzeCaught.Companion(Panel.state.previewUid)
-    if npcID and companion and companion.npc == npcID then return npcID, entryOf(companion), companion end
     return npcID, npcID and AzeCaught.State().collection[npcID] or nil
 end
 Panel.CompanionNpc, Panel.PreviewNpc = companionNpc, previewNpc
@@ -917,7 +913,7 @@ local function buildCompanionView(panel)
     end
     widgets.emptyCompanion = Widgets.CreateFontString(panel, "GameFontDisable", "CENTER")
     widgets.emptyCompanion:SetPoint("TOP", 0, -90); widgets.emptyCompanion:SetWidth(270)
-    widgets.emptyCompanion:SetText(Text["No companion yet. Bring an enemy below 35% health, throw the rope (icon on its nameplate, key binding or /gg catch) and kill it within 3 seconds. Then pick it in the collection."])
+    widgets.emptyCompanion:SetText(Text["No companion yet. Bring an enemy below 35% health, throw the rope (icon on its nameplate, key binding or /gg catch) and kill it within 3 seconds."])
 end
 
 ---@param list table
@@ -929,25 +925,16 @@ local function createCollectionRow(list)
     row.active = row:CreateTexture(nil, "BACKGROUND", nil, 1); row.active:SetAllPoints(); row.active:SetColorTexture(1, 0.8, 0.2, 0.16); row.active:Hide()
     row.name = Widgets.CreateFontString(row, "GameFontHighlightSmall", "LEFT"); row.name:SetPoint("LEFT", 4, 0); row.name:SetWidth(112)
     row.info = Widgets.CreateFontString(row, "GameFontHighlightSmall", "RIGHT"); row.info:SetPoint("RIGHT", -2, 0); row.info:SetWidth(60)
-    -- a roster companion's health under its name (hidden at full health)
-    row.health = Widgets.CreateHealthBar(row, 2); row.health:SetPoint("BOTTOMLEFT", 4, 1); row.health:SetWidth(112)
     row:SetScript("OnEnter", function(self)
         self.hover:Show()
-        if self.entry then Panel.state.previewNpc, Panel.state.previewUid = self.entry.npc, self.entry.uid; Panel.RefreshPreview() end
+        if self.entry then Panel.state.previewNpc = self.entry.npc; Panel.RefreshPreview() end
         if self.entry and self.entry.duelRow and GameTooltip then
             Panel.ShowDuelRowTooltip(self, self.entry)
-            return
-        end
-        local companion = self.entry and AzeCaught.Companion(self.entry.uid)
-        if companion and GameTooltip then
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            Panel.ShowCompanionTooltip(GameTooltip, companion)
         end
     end)
     row.selected = row:CreateTexture(nil, "BACKGROUND", nil, 2); row.selected:SetAllPoints(); row.selected:SetColorTexture(0.3, 0.6, 1, 0.22); row.selected:Hide()
     row:SetScript("OnLeave", function(self) self.hover:Hide(); if GameTooltip then GameTooltip:Hide() end end)
-    -- a click selects the row (preview); the party changes only in the companion box at an innkeeper
-    row:SetScript("OnClick", function(self) if self.entry then Panel.SelectRow(self.entry.npc, self.entry.uid) end end)
+    row:SetScript("OnClick", function(self) if self.entry then Panel.SelectRow(self.entry.npc) end end)
     return row
 end
 
@@ -962,32 +949,22 @@ local function fillCollectionRow(row, entry)
         else addon.UI.Widgets.FitText(row.name, (entry.trophy and (inlineIcon("trophy", 11) .. " ") or "") .. "|cff"
             .. (RARITY_COLOR[entry.cls] or "ffffff") .. addon.Utility.Escape(entry.name) .. "|r", 0.85) end
         row.info:SetText(("|cff66ff66%d|r |cffaaaaaa:|r |cffff6060%d|r"):format(entry.won, entry.lost))
-        row.health:Hide()
         return
     end
     row.active:SetShown(entry.active)
-    row.selected:SetShown(entry.uid and entry.uid == Panel.state.selectedUid or (not entry.uid and entry.npc == Panel.state.selectedNpc))
-    local companion = entry.uid and AzeCaught.Companion(entry.uid)
-    local health = companion and addon.Model.HealthView(companion)
-    row.health:SetHealth(health)
-    local fainted = health and health.state == "fainted"
-    local color = (entry.caught > 0 and not fainted) and (RARITY_COLOR[entry.cls] or "ffffff") or "777777"
-    local boxed = Panel.state.section == "caught" and entry.uid ~= nil and not entry.active
-    addon.UI.Widgets.FitText(row.name, (boxed and (addon.Model.BOX_BADGE .. " ") or "") .. (fainted and (addon.Model.FAINTED_BADGE .. " ") or "")
-        .. "|cff" .. color .. entry.name .. "|r", 0.85)
-    if Panel.state.section == "seen" then   -- how often seen, then the level
-        row.info:SetText(inlineIcon("seen", 11) .. "|cff88bbff" .. entry.history.seen .. "|r |cffaaaaaa" .. entry.lvl .. "|r")
-    else   -- duel level (strength in a fight), then the TLevel (NPC level + rarity + hearts)
-        row.info:SetText("|cffffd100" .. Format(Text["DLvl {n}"], { n = entry.duelLevel or 1 }) .. "|r " .. inlineIcon("tlevel", 11) .. "|cffffd060" .. (entry.tlevel or entry.lvl) .. "|r")
-    end
+    row.selected:SetShown(entry.npc == Panel.state.selectedNpc)
+    local color = entry.caught > 0 and (RARITY_COLOR[entry.cls] or "ffffff") or "777777"
+    addon.UI.Widgets.FitText(row.name, "|cff" .. color .. entry.name .. "|r", 0.85)
+    -- how often seen, then the level
+    row.info:SetText(inlineIcon("seen", 11) .. "|cff88bbff" .. entry.history.seen .. "|r |cffaaaaaa" .. entry.lvl .. "|r")
 end
 
 ------------------------------------------------------------------ collection: sections, selection, switching
 
--- "caught" (the roster: one row per companion) or "seen" (every enemy fought, with its highest level)
----@param section "caught"|"seen"
+-- "seen" (every enemy fought, with its highest level) or "duels" (the NPCs and players I dueled)
+---@param section "seen"|"duels"
 function Panel.SelectSection(section)
-    Panel.state.section = (section == "seen" or section == "duels") and section or "caught"
+    Panel.state.section = section == "duels" and section or "seen"
     settings().caughtSection = Panel.state.section
     for key, button in pairs(widgets.sectionButtons or {}) do
         button:SetEnabled(key ~= Panel.state.section)
@@ -997,21 +974,29 @@ function Panel.SelectSection(section)
 end
 
 ---@param npcID integer
----@param uid? string the roster companion (caught section)
-function Panel.SelectRow(npcID, uid)
-    Panel.state.selectedNpc, Panel.state.selectedUid, Panel.state.previewNpc, Panel.state.previewUid = npcID, uid, npcID, uid
-    local entry = AzeCaught.State().collection[npcID]
-    local refused = Panel.state.section ~= "duels" and not uid and entry and (entry.caught or 0) < 1
-    widgets.collectionStatus:SetText(refused and Text["Only caught NPCs can be your companion."] or "")
+function Panel.SelectRow(npcID)
+    Panel.state.selectedNpc, Panel.state.previewNpc = npcID, npcID
     if widgets.collectionList then widgets.collectionList:Refresh() end
     Panel.RefreshPreview()
 end
 
--- the collection's sections (caught companions, every NPC seen, the NPCs I dueled) and their switch buttons' width;
--- after them a small dungeon button opens the dungeon browser
-Panel.COLLECTION_SECTIONS = { "caught", "seen", "duels" }
-Panel.SECTION_WIDTH = 86
-Panel.DUNGEONS_BUTTON = 22
+-- the collection's sections (every NPC seen, the NPCs I dueled)
+Panel.COLLECTION_SECTIONS = { "seen", "duels" }
+
+-- The row above the collection's list in panel pixels from the top left: the box button (the party's order), the
+-- sections' switch buttons, the dungeon button (the dungeon browser).
+---@return table<string, { left: number, top: number, width: number, height: number }>
+function Panel.CollectionBarLayout()
+    local rects, left = {}, 4
+    local function add(name, width)
+        rects[name] = { left = left, top = 24, width = width, height = 18 }
+        left = left + width + 4
+    end
+    add("party", 22)
+    for _, section in ipairs(Panel.COLLECTION_SECTIONS) do add(section, 86) end
+    add("dungeons", 22)
+    return rects
+end
 
 -- Where a Duels row's NPC stands: "Zone (45.2, 61.8)", or nil when not known (fought before locations were kept).
 ---@param row table
@@ -1371,27 +1356,39 @@ end
 ---@param panel table
 local function buildCollectionView(panel)
     local Widgets = addon.UI.Widgets
-    widgets.sectionButtons = {}
-    for index, section in ipairs(Panel.COLLECTION_SECTIONS) do
-        local key = section
-        local button = Widgets.CreateButton(panel, "", Panel.SECTION_WIDTH, 18, function() Panel.SelectSection(key) end)
-        button:SetPoint("TOPLEFT", 4 + (index - 1) * (Panel.SECTION_WIDTH + 4), -24)
-        widgets.sectionButtons[section] = button
+    local bar = Panel.CollectionBarLayout()
+    local function barButton(name, onClick)
+        local rect = bar[name]
+        local button = Widgets.CreateButton(panel, "", rect.width, rect.height, onClick)
+        button:SetPoint("TOPLEFT", rect.left, -rect.top)
+        return button
     end
-    local dungeons = Widgets.CreateButton(panel, "", Panel.DUNGEONS_BUTTON, 18, function() addon.DungeonBrowser.Toggle() end)
-    dungeons:SetPoint("TOPLEFT", 4 + #Panel.COLLECTION_SECTIONS * (Panel.SECTION_WIDTH + 4), -24)
-    local dungeonsIcon = dungeons:CreateTexture(nil, "ARTWORK")
-    dungeonsIcon:SetSize(14, 14); dungeonsIcon:SetPoint("CENTER", 0, 0)
-    addon.UIHelpers.SetTextureOr(dungeonsIcon, addon.DungeonBubble.ICON, { 1, 0.82, 0.2 })
-    dungeons:HookScript("OnEnter", function(self)
-        if not GameTooltip then return end
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:SetText(Text["Dungeons"])
-        GameTooltip:AddLine(Text["Your dungeon results, and which dungeons are supported."], 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    dungeons:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-    widgets.dungeonsButton = dungeons
+    -- a small button with an icon instead of a label, explained by its tooltip
+    local function barIconButton(name, texture, title, line, onClick)
+        local button = barButton(name, onClick)
+        local icon = button:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(14, 14); icon:SetPoint("CENTER", 0, 0)
+        addon.UIHelpers.SetTextureOr(icon, texture, { 1, 0.82, 0.2 })
+        button:HookScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+            GameTooltip:SetText(title)
+            GameTooltip:AddLine(line(), 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        button:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        return button
+    end
+    widgets.partyButton = barIconButton("party", "Interface\\Icons\\INV_Box_01", Text["Your party"], function()
+        return Format(Text["{party} in the party, {box} in the box. Drag to change the order: the first one is your main companion."], { party = #AzeCaught.Party(), box = #AzeCaught.Boxed() })
+    end, function() addon.Log.Protected("collection.party", "the party view failed", addon.CompanionBox.ToggleParty) end)
+    widgets.sectionButtons = {}
+    for _, section in ipairs(Panel.COLLECTION_SECTIONS) do
+        widgets.sectionButtons[section] = barButton(section, function() Panel.SelectSection(section) end)
+    end
+    widgets.dungeonsButton = barIconButton("dungeons", addon.DungeonBubble.ICON, Text["Dungeons"], function()
+        return Text["Your dungeon results, and which dungeons are supported."]
+    end, function() addon.DungeonBrowser.Toggle() end)
     widgets.collectionList = Widgets.CreateScrollList(panel, 190, Widgets.ROW_HEIGHT * 11, createCollectionRow, fillCollectionRow)
     widgets.collectionList:SetPoint("TOPLEFT", 4, -46)
     widgets.previewView = addon.ModelView.New(panel, { preset = "portrait", width = 104, height = 150, area = "preview" })
@@ -1412,11 +1409,9 @@ local function buildCollectionView(panel)
     widgets.teamsButton:SetPoint("TOPRIGHT", -2, -304)
     widgets.teamsButton:SetEnabled(false)
     widgets.teamsButton:Hide()
-    widgets.collectionStatus = Widgets.CreateFontString(panel, "GameFontHighlightSmall", "CENTER")
-    widgets.collectionStatus:SetPoint("TOP", 0, -328); widgets.collectionStatus:SetWidth(290)
     local hint = Widgets.CreateFontString(panel, "GameFontDisableSmall", "CENTER")
     hint:SetPoint("TOP", 0, -342); hint:SetWidth(290)
-    hint:SetText(Format(Text["Up to {max} companions travel in your party; the others wait frozen in the box. Swap and release them at an innkeeper."],
+    hint:SetText(Format(Text["The box button shows your party of up to {max} and changes its order. Swap and release companions at an innkeeper."],
         { max = AzeCaught.MAXIMUM_ACTIVE }))
     buildTeamsDialog(panel)
     buildShelf(panel)
@@ -1706,7 +1701,7 @@ end
 
 ------------------------------------------------------------------ build and refresh
 
--- Builds the panel into `panel` (the game stage's AZEcaught panel, 300 x 376).
+-- Builds the panel into `panel` (the game stage's AzeCaught panel, 300 x 376).
 ---@param panel table
 function Panel.Build(panel)
     local Widgets = addon.UI.Widgets
@@ -1714,13 +1709,13 @@ function Panel.Build(panel)
     widgets.views, widgets.viewButtons = {}, {}
     -- the guild list is a page of the arena
     local labels = { companion = Text["Companion"], abilities = Text["Abilities"], collection = Text["Collection"],
-        arena = Text["Arena"], shop = Text["Shop"], inventory = Text["Inventory"] }
+        arena = Text["Arena"], inventory = Text["Inventory"] }
     for index, view in ipairs(Panel.VIEWS) do
         local key = view
         local frame = CreateFrame("Frame", nil, panel)
         frame:SetPoint("TOPLEFT", 0, 0); frame:SetPoint("BOTTOMRIGHT", 0, 0)
         widgets.views[view] = frame
-        -- an icon per tab (six text labels do not fit), the name on hover
+        -- an icon per tab (five text labels do not fit), the name on hover
         local button = Widgets.CreateButton(panel, "", Panel.TAB_WIDTH, 20, function() Panel.SelectView(key) end)
         button:SetPoint("TOPLEFT", 4 + (index - 1) * Panel.TAB_STEP, -1)
         local icon = button:CreateTexture(nil, "ARTWORK")
@@ -1731,12 +1726,6 @@ function Panel.Build(panel)
         button.glow = button:CreateTexture(nil, "OVERLAY")
         button.glow:SetPoint("TOPLEFT", -4, 4); button.glow:SetPoint("BOTTOMRIGHT", 4, -4)
         button.glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border"); button.glow:SetBlendMode("ADD"); button.glow:Hide()
-        if view == "shop" then   -- a legendary spellbook today, until the Shop is opened
-            widgets.shopStar = button:CreateTexture(nil, "OVERLAY")
-            widgets.shopStar:SetSize(12, 12); widgets.shopStar:SetPoint("TOPRIGHT", 3, 3)
-            addon.UIHelpers.SetTextureOr(widgets.shopStar, addon.BookShopView.STAR_ICON, { 1, 0.82, 0.2 })
-            widgets.shopStar:Hide()
-        end
         button:HookScript("OnEnter", function(self)
             if not GameTooltip then return end
             GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
@@ -1752,7 +1741,6 @@ function Panel.Build(panel)
     buildCollectionView(widgets.views.collection)
     addon.ArenaView.Build(widgets.views.arena)
     buildGuildView(addon.ArenaView.widgets.guildPage)
-    addon.ShopView.BuildShop(widgets.views.shop)
     addon.ShopView.BuildInventory(widgets.views.inventory)
     buildGuideArrow(panel)
     -- the bars move while the panel is visible: redraw twice a second
@@ -1765,9 +1753,6 @@ function Panel.Build(panel)
             addon.Log.Protected("caught.ui", "refreshing the companion failed", Panel.RefreshCompanion)
             addon.Log.Protected("caught.ui", "an idle emote failed", widgets.modelView.Tick)
         end
-        if Panel.state.view == "shop" and addon.ShopView.section == "books" then
-            addon.Log.Protected("caught.ui", "the spellbook clock failed", addon.BookShopView.RefreshCountdown)
-        end
         if Panel.state.view == "arena" and addon.ArenaView.state.page ~= "guild" then
             addon.Log.Protected("caught.ui", "refreshing the arena failed", addon.ArenaView.Refresh)
         end
@@ -1776,8 +1761,7 @@ function Panel.Build(panel)
         Panel.Refresh()
         widgets.modelView.Reload("shown")   -- the model resets on show
     end)
-    local stored = settings().caughtSection
-    Panel.state.section = (stored == "seen" or stored == "duels") and stored or "caught"
+    Panel.state.section = settings().caughtSection   -- SelectSection below repairs it
     local view = settings().caughtView
     Panel.SelectView(Panel.RestorableView(view))
     Panel.SelectSection(Panel.state.section)
@@ -2015,10 +1999,7 @@ function Panel.RefreshPreview()
         Panel.ShowHistoryBadges(nil, nil)
         return
     end
-    -- a caught companion shows its own look (an NPC can be male or female), a found NPC the look it was seen with
-    local companion = AzeCaught.Companion(Panel.state.previewUid)
-    local display = companion and companion.npc == Panel.state.previewNpc and (tonumber(companion.disp) or 0) > 0 and companion.disp or entry.disp
-    widgets.previewView.Show({ npc = Panel.state.previewNpc, disp = display })
+    widgets.previewView.Show({ npc = Panel.state.previewNpc, disp = entry.disp })
     widgets.previewText:SetText(("%s\n%s %d · %s"):format(addon.Utility.Escape(addon.Utility.ShortText(entry.n, 20)), Text["Level"], entry.lvl, rarityText(entry.cls)))
     Panel.ShowHistoryBadges(Panel.state.previewNpc, entry)
 end
@@ -2071,25 +2052,21 @@ function Panel.RefreshView()
         addon.AbilitiesView.Refresh()
     elseif view == "arena" then
         addon.ArenaView.Refresh()
-    elseif view == "shop" or view == "inventory" then
+    elseif view == "inventory" then
         addon.ShopView.Refresh(view)
     elseif view == "collection" then
         local caught = AzeCaught.State()
         local active = AzeCaught.Shown()
-        local sections = addon.Model.BuildCollectionSections(caught.collection, active and active.npc)
-        sections.caught = addon.Model.BuildRosterRows(AzeCaught.Roster(), caught.collection)
-        widgets.sectionButtons.caught:SetLabel(Format(Text["Caught ({n})"], { n = #sections.caught }))
+        local sections = { seen = addon.Model.BuildSeenRows(caught.collection, active and active.npc), duels = Panel.DuelRows() }
         widgets.sectionButtons.seen:SetLabel(Format(Text["Seen {n}"], { n = #sections.seen }))
-        sections.duels = Panel.DuelRows()
         widgets.sectionButtons.duels:SetLabel(Format(Text["Duels {n}"], { n = #sections.duels }))
-        -- only the Duels section has actions here ("Show on map", the last teams); Caught is read-only (the box at an
-        -- innkeeper changes the party), Seen too
+        -- only the Duels section has actions here ("Show on map", the last teams)
         local section = Panel.state.section
         widgets.mapButton:SetShown(section == "duels"); widgets.teamsButton:SetShown(section == "duels")
         if section ~= "duels" then widgets.teamsDialog:Hide() end
-        local rows = sections[Panel.state.section] or sections.caught
+        local rows = sections[section]
         widgets.collectionList:SetData(rows)
-        if not Panel.state.previewNpc and rows[1] then Panel.state.previewNpc, Panel.state.previewUid = rows[1].npc, rows[1].uid end
+        if not Panel.state.previewNpc and rows[1] then Panel.state.previewNpc = rows[1].npc end
         Panel.RefreshPreview()
         Panel.RefreshShelf()
     end

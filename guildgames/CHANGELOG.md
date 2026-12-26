@@ -1,6 +1,26 @@
 # Changelog
 
-## Unreleased
+## 1.23.0 (2026-12-26, protocol 2.6, schema 4, LibGuildSync MINOR 13)
+- Companion duels run in rounds: both sides choose at the same time and in secret, then the faster companion acts first.
+  Every move is quick, normal or slow; a switch comes before items, items before moves, and Block always comes first. The
+  window shows each companion's speed, who has chosen, and who acts first and why. If both let the time run out, nobody wins.
+- The duel level ("DLvl") now counts speed too: beasts go up, undead and mechanicals go down.
+  (Guild protocol 2.6: a duel choice is sent as a hash first. New file: restart the game.)
+- The Shop moved to the innkeeper: a coin flap under the companion box flap opens it in its own window, with items and
+  spellbooks. The window has five tabs now; what you own stays in the Inventory tab. New file: restart the game.
+- Collection: a box icon takes the place of the "Caught" list. It opens your party anywhere, where you drag companions to
+  change their order; a spyglass shows the companions in the box. Swapping and releasing stay at the innkeeper.
+- The first companion of your party is your main companion: every game plays with it and it is shown first. A golden dot
+  marks it in the companion box; drag another one to the first place to change it.
+- Companion box: dropping a party member on another one now swaps the two, instead of moving the others up.
+- New names: GuildGames is now **AzeCaught**, Survivor is **Companion Survivor** and Survivor Dash is **Companion
+  Surfer**, in English and German. Companions, items, AzeCoin, boards, settings and key bindings stay, and `/gg` still
+  works; `/azecaught` replaces `/guildgames`. The AddOns folder and the saved data keep the name GuildGames.
+- Developer: the element orbs and the numbers around the Companion Survivor arena come from the TypeScript source too;
+  `npm run all` in `survivor/` builds and checks everything.
+- Developer: every open in-game check has a command that prepares it: `/ggd tests`, `/ggd next`, `docs/test-commands.md`.
+- Wallet history: hovering a line shows its full text.
+- Fixed: a used trap always says in the chat what it caught, also when its rope effect fails.
 - First steps tour: a red arrow leads new players through the companion, every tab, every game and the window, with a
   short note at each stop. Later, new things get one tip each. Everyone can start it with `/gg tour` or in the options
   ("Show the tour"). The arrows for the first rope throw and the first arena fight now say what to do.
@@ -8,11 +28,16 @@
   appear at players nearby who said yes too. Block list, an option to hide other players' creature nicknames, a list
   of past opponents, and 20 AzeCoin for the first win of the day. Boards and tasks stay in the guild. (LibGuildSync
   MINOR 13, own protocol 1.0; the guild protocol is unchanged.)
-- Companion duels: 20 dungeon bosses teach a signature move of their own, such as Herod's Whirlwind (the companion spins),
-  Whitemane's Resurrection (brings a fainted companion back once per duel) or Arugal's Worgen Curse. 26 other boss moves
-  now fit their boss better. Books and learned moves of these bosses stay and turn into the new move.
-- Companion duels: 27 more boss moves are combo moves that pay off at the right moment, such as Butcher's Cut (all the
-  bleeding at once) or Follow-through (swings again right after a hit). At its moment a move's card turns gold.
+- Companion duels: the last two bosses of every dungeon each teach a legendary move of their own, such as Mograine's Avenge the Fallen,
+  Whitemane's Resurrection (brings a fainted companion back once per duel) or Cookie's Stew (feeds whoever fights). Every
+  other boss now fights with a common, rare or epic ability and gives its book. Books and moves you already have stay.
+- Companion duels: moves that wait. Marks on an enemy, smoke and crystal traps, a poisoned blade, vines and fire jets on the
+  enemy side, a stew or a worgen beast on yours. An icon with turns, uses or hits shows each of them.
+- Companion duels: combo moves pay off at the right moment (all the bleeding at once, a second swing right after a hit). At
+  its moment a move's card turns gold.
+- 25 bosses of the open world have their own lines before and after a duel, and a fitting move.
+- Developer: the nine dungeons new in WoW Forever (67 bosses, 18 new boss moves) are in the dev build until each is checked in
+  the game. New file: restart the game. `tools/forever_dungeons.py` compares them with the client's own data.
 
 ## 1.22.0 (2026-12-24, protocol 2.5, schema 4, LibGuildSync MINOR 12)
 - Survivor: every attack now has two paths. Fire bolt: Volcano / Ring. Cleave: Infinite / Knockout. Frost nova:

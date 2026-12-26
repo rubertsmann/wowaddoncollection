@@ -176,3 +176,15 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: Chrome, 375 px frame: hovering Cleave shows the box at 125-254 px and the cards start at 297 px.
 - Evidence: node tools/survivor_skills_page_check.js -> "survivor-skills.html OK: ..."
 - Next: the user checks the cards on a phone.
+
+## 2026-12-26 17:18 | BUILD | T12 part: HUD numbers in TypeScript
+- Did: new survivor/src/view/hud.ts (Clock, Hud: bars, clock, owned abilities by row, defenses). UI/SurvivorArena.lua drawHud and the web Play tab draw from it; the parity walk covers it, so its recorded hashes were re-recorded.
+- Result: built, not deployed, not seen in game.
+- Evidence: npm test in survivor/, tests/test_survivor_menus.lua, tests/test_games_ui.lua (last run in this session).
+- Next: T12 rest (orb layout, hint and end texts), then T19 (check npm run build against R7), T20 skill, T21 docs.
+
+## 2026-12-26 18:48 | BUILD | T12, T19, T20, T21 finished
+- Did: view/orbs.ts (orb row and flight) and view/hud.ts; survivor/scripts/all.mjs (`npm run all`); skill guildgames-survivor-ts, other skills, README, coding-conventions, CHANGELOG, doc.md, verify rows.
+- Result: npm test agrees on 100 menu walks; test_games_ui 33 passed, test_survivor_menus 8 passed, skills page check OK. The public page was not republished.
+- Evidence: see verify.md
+- Next: deploy, in-game smoke run (command list).

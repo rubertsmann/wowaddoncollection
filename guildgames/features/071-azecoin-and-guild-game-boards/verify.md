@@ -32,7 +32,7 @@ Result after work:    `luajit tests/run.lua` -> 306 passed, 0 failed
 - [ ] Coin flip: one stake box with the coin icon; win 3 times in a row -> Coin flip board "Today" shows 3; "This week" too.
 - [ ] Slots, Survivor, Companion Dash, Survivor Dash: a free play (stake 0) puts a value on that game's board.
 - [ ] Hover the pool: one daily limit line per game (coin, slots, Survivor, Survivor Dash).
-- [ ] Shop: Final Trap 2500, Magic Trap 125; buying works.
+- [ ] Shop at an innkeeper (or `/ggd shop`): Final Trap 2500, Magic Trap 125; buying works.
 - [ ] Arena with a second member: challenge with 100, accept with 50 -> chat line "both stake the lower wager, 50 AzeCoin; 50 AzeCoin came back"; the pot shows 50 vs 50.
 - [ ] Next day (after 00:10 UTC): a chat line for each daily podium place; `/ggd caught week` settles at once in the dev build.
 

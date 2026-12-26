@@ -1,6 +1,6 @@
 local addonName, addon = ...
 
--- Game records shared with the guild: coin flip, slots and survivor results plus the AZEcaught and arena sections. Pure
+-- Game records shared with the guild: coin flip, slots and survivor results plus the AzeCaught and arena sections. Pure
 -- Lua: the UI is UI/GamesTab.lua with Core/View/Model.lua.
 --
 -- One record per character (GameRecord), authored ONLY by that character and replaced as a whole by the newer `rev`.
@@ -37,13 +37,13 @@ local addonName, addon = ...
 ---@field slots? GameSection slot machine results
 ---@field tower? GameSection survivor results (protocol 1.9, percent payouts)
 ---@field survivor? GameSection survivor results from before protocol 1.9 (2x..64x payouts), read-only history
----@field caught? table AZEcaught: { c = current companion | nil, weeks = { [periodKey] = peak level } } (protocol 1.1;
+---@field caught? table AzeCaught: { c = current companion | nil, weeks = { [periodKey] = peak level } } (protocol 1.1;
 ---  1.0 peers drop it). Not a GameSection: not in Games.ORDER, sanitized by AzeCaught.SanitizeSection.
 ---@field arena? table companion arena (protocol 1.2), sanitized by Arena.SanitizeSection.
 ---@field runner? table runner game { b, n, weeks, recent } (protocol 1.4), sanitized by Runner.SanitizeSection.
----@field lanes? table Survivor Dash distances { b, n, weeks, recent } (protocol 1.10), sanitized by
+---@field lanes? table Companion Surfer distances { b, n, weeks, recent } (protocol 1.10), sanitized by
 ---  LaneRunner.SanitizeSection.
----@field dash? GameSection Survivor Dash staked runs (protocol 1.10, percent payouts like `tower`)
+---@field dash? GameSection Companion Surfer staked runs (protocol 1.10, percent payouts like `tower`)
 ---@field boards? table guild boards { [boardId] = { [periodKey] = best } } (protocol 2.1), sanitized by
 ---  Boards.SanitizeSection.
 ---@field challenges? table challenges { [weekKey] = { [taskId] = value, run = { id, s, f } } } (protocol 2.2), sanitized by
@@ -157,7 +157,7 @@ Games.KINDS = {
     legacySurvivor = { field = "survivor", maximumWinFactor = Games.SURVIVOR_MAXIMUM_FACTOR - 1 },
     dash = { field = "dash", maximumWinFactor = 1, minimumWinNet = 1 },
 }
----@type GameKey[] display order of the casino games (each with its leaderboard; Survivor Dash has a distance board)
+---@type GameKey[] display order of the casino games (each with its leaderboard; Companion Surfer has a distance board)
 Games.ORDER = { "coin", "slots", "survivor" }
 ---@type GameKey[] every game stored in its own record field
 Games.STORED = { "slots", "survivor", "legacySurvivor", "dash" }
@@ -281,7 +281,7 @@ function Games.Sanitize(gameRecord)
             clean[field] = section
         end
     end
-    -- AZEcaught: a bad companion section is dropped alone; the casino results stay
+    -- AzeCaught: a bad companion section is dropped alone; the casino results stay
     if gameRecord.caught ~= nil and addon.AzeCaught then
         local section = addon.AzeCaught.SanitizeSection(gameRecord.caught, horizon)
         if section then
@@ -326,13 +326,13 @@ function Games.Sanitize(gameRecord)
             addon.AzeCaught.Journal("WARNING", "sanitize", "a challenges section was invalid and dropped", { owner = gameRecord.name })
         end
     end
-    -- Survivor Dash distances: dropped alone too
+    -- Companion Surfer distances: dropped alone too
     if gameRecord.lanes ~= nil then
         local section = addon.LaneRunner.SanitizeSection(gameRecord.lanes, horizon)
         if section then
             clean.lanes = section
         else
-            addon.AzeCaught.Journal("WARNING", "sanitize", "a Survivor Dash section was invalid and dropped", { owner = gameRecord.name })
+            addon.AzeCaught.Journal("WARNING", "sanitize", "a Companion Surfer section was invalid and dropped", { owner = gameRecord.name })
         end
     end
     return clean

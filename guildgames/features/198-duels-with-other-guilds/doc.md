@@ -1,6 +1,6 @@
 # Duels with other guilds
 
-Status: built, in-game checks open | Since version: next minor | Spec: [spec](spec.md) | Verification: [verify](verify.md)
+Status: built, in-game checks open | Since version: 1.23.0| Spec: [spec](spec.md) | Verification: [verify](verify.md)
 
 ## What it does
 Players who say yes can start a companion duel at the nameplate of a nearby player from another guild, or without a

@@ -17,9 +17,11 @@ Result after work:    `luajit tests/run.lua` -> 641 passed, 0 failed
 
 ## In-game checklist (things only the user can do)
 - [ ] 1. Win a boss for the first time (`/ggd dungeon reset ragefire`, `/ggd dungeon talk ragefire 1`, Fight,
-  `/ggd duel win`): chat "Oggleflint dropped a book: Tome: Oggleflint's Onslaught."; the book is in the bags.
-- [ ] 2. Its tooltip (bags, Abilities) ends with "Learned from Oggleflint in Ragefire Chasm." (German client:
-  "Erlernt von Flintauge in Der Flammenschlund" or the shipped German name).
+  `/ggd duel win`), then catch it with the rope: the reveal and the chat say "You received Tome: Headbutt."; the book is
+  in the bags.
+- [ ] 2. Its tooltip (bags, Abilities) ends with "Learned from Jergosh in Ragefire Chasm." for "Tome: Curse of Weakness", an own
+  move of a boss (`/ggd dungeon book ragefire 3`); a catalog book such as Headbutt has no such line. German client:
+  "Erlernt von Jergosh in ..." with the German dungeon name.
 - [ ] 3. A legendary shop day (`/ggd books legendary` previews the next one; `/ggd books 0` back): slot 4 a catalog legendary,
   slot 8 a boss book with the flavor line; buying it works (gold sparkles and a ring on its icon).
 

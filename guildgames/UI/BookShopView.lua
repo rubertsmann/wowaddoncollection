@@ -1,6 +1,6 @@
 local addonName, addon = ...
 
--- The Spellbooks section of the AZEcaught Shop: today's books (one line each: the ability icon in a rarity border, the
+-- The Spellbooks section of the AzeCaught Shop: today's books (one line each: the ability icon in a rarity border, the
 -- element, the name in the rarity colour, price, Buy or the Sold mark; element and rarity by name in the tooltip) and
 -- a clock with the time until the next day's books. A buy
 -- makes the Abilities tab glow. Placed from ShopView.Layout; logic in Core/Minigames/BookShop.lua.
@@ -9,7 +9,7 @@ local BookShopView = {}
 addon.BookShopView = BookShopView
 local Text, Format = addon.Text, addon.Locale.Format
 
-BookShopView.STAR_ICON = "Interface\\Icons\\Spell_Holy_Excorcism"   -- a legendary day (Shop tab and section switch)
+BookShopView.STAR_ICON = "Interface\\Icons\\Spell_Holy_Excorcism"   -- a legendary day (Shop flap and section switch)
 BookShopView.CLOCK_ICON = "Interface\\Icons\\INV_Misc_PocketWatch_01"
 BookShopView.SOLD_ICON = "Interface\\RaidFrame\\ReadyCheck-Ready"
 BookShopView.FIT_ICON = "Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew"

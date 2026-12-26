@@ -83,7 +83,8 @@ local function setup(harness, options)
             local list = newWidget(world, "List")
             function list:SetData(entries)
                 self.entries = entries
-                for _, entry in ipairs(entries) do fillRow(createRow(self), entry) end   -- exercises the row code
+                self.rows = {}
+                for index, entry in ipairs(entries) do self.rows[index] = createRow(self); fillRow(self.rows[index], entry) end   -- exercises the row code
             end
             return list
         end,
@@ -1151,6 +1152,12 @@ return {
             local rows = widgets.walletList.entries
             harness.equal(#rows, 3); harness.equal(widgets.walletEmpty.shown, false)
             harness.equal(rows[1].text, "Daily guild board Coin flip: place 2"); harness.equal(rows[1].amount, 40 * 10000)
+            local shown
+            local savedLines = GamesTab.ShowLinesTooltip
+            GamesTab.ShowLinesTooltip = function(_, title) shown = title end
+            widgets.walletList.rows[1].scripts.OnEnter(widgets.walletList.rows[1])
+            GamesTab.ShowLinesTooltip = savedLines
+            harness.equal(shown, "Daily guild board Coin flip: place 2", "the hover shows a line that is cut off in the list")
             harness.equal(rows[2].text, "Shop: Dash Shield"); harness.equal(rows[2].amount, -3 * 10000)
             harness.equal(rows[3].text, "Coin flip"); harness.equal(rows[3].amount, 2 * 10000)
             widgets.balanceHover.scripts.OnMouseUp(widgets.balanceHover)
@@ -1202,11 +1209,11 @@ return {
             if not ok then error(problem, 0) end
         end)
     end,
-    ["games ui: Survivor Dash makes no protected keyboard call in combat; a run still gets its keys (RF1)"] = function(harness)
+    ["games ui: Companion Surfer makes no protected keyboard call in combat; a run still gets its keys (RF1)"] = function(harness)
         withSetup(harness, nil, function(addon, world)
             local View, LaneRunner = addon.LaneRunnerView, addon.LaneRunner
             local combatFrame = View.combatFrame
-            harness.truthy(combatFrame and combatFrame.scripts.OnEvent, "Survivor Dash listens to combat events")
+            harness.truthy(combatFrame and combatFrame.scripts.OnEvent, "Companion Surfer listens to combat events")
             View.Build(newWidget(world, "Frame"))
             local area = View.widgets.area
             harness.truthy(area, "the play area was built")
@@ -1253,7 +1260,7 @@ return {
             local Lanes, LaneRunner, Runner, RunnerView = addon.LaneRunnerView, addon.LaneRunner, addon.Runner, addon.RunnerView
             Lanes.Build(newWidget(world, "Frame"))
             RunnerView.Build(newWidget(world, "Frame"))
-            -- Survivor Dash: the icon sits on the stake line and shows give up while a run is open
+            -- Companion Surfer: the icon sits on the stake line and shows give up while a run is open
             local lanes = Lanes.widgets
             harness.equal(lanes.startButton.kind, "start")
             harness.equal(lanes.startButton.anchors[1][2], lanes.stake.warningButton, "the start icon sits on the stake line")
@@ -1280,7 +1287,7 @@ return {
         end)
     end,
 
-    ["games ui: Survivor Dash loads obstacle models ahead of view; an undrawn piece is never shown"] = function(harness)
+    ["games ui: Companion Surfer loads obstacle models ahead of view; an undrawn piece is never shown"] = function(harness)
         withSetup(harness, nil, function(addon, world)
             local View, LaneRunner = addon.LaneRunnerView, addon.LaneRunner
             local frame, actors = 0, {}

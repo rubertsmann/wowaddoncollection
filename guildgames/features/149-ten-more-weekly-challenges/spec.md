@@ -62,7 +62,8 @@ Books after the change: 11 of 23 weekly tasks (5 common, 4 rare, 2 epic). Weekly
 ## Tasks
 - [x] T1 (M): `from` on WEEKLY/ACTIVE + `UNSCHEDULED`. Verify: test_challenges "an entry with a later start leaves earlier weeks untouched", rotation test unchanged.
 - [ ] T7 (S): probe `/ggd ch probe on|off` for P1-P5 (code done, in-game run open); results into `docs/api-findings.md`. Verify: user run in game, findings file.
-- [ ] T12 (S): release step: one `from` for all built entries, rotation test lists from that week, simulator shot of all new rows EN/DE, CHANGELOG. Verify: suite green, shots in evidence/.
+- [x] T12 (S): prepare the start: one start for all built entries (`Challenges.SECOND_START`), rotation test on a trial Monday, simulator shots of all new rows EN/DE. Verify: test_challenges "the second set starts together on one Monday, and every entry gets its week", evidence/new-rows-*.webp.
+- [ ] T13 (S): release step, needs the user's Monday and the probe results (T7): put the Monday (00:00 UTC) into `Challenges.SECOND_START`, retire entries whose probe failed, update the pinned week sets, CHANGELOG line. Verify: suite green.
 
 ## Probes (T7, before any probe-dependent feature)
 | # | Question | For |
@@ -75,7 +76,7 @@ Books after the change: 11 of 23 weekly tasks (5 common, 4 rare, 2 epic). Weekly
 
 ## Review Focus
 1. RF1: a challenge feature is released with unrelated work before its Monday -> no week changes (UNSCHEDULED). Pinned by: T1
-2. RF2: members on the old and the new version in the release week see different sets from `from` on -> records keyed by id, nothing breaks (as documented in the skill). Pinned by: T12 CHANGELOG
+2. RF2: members on the old and the new version in the release week see different sets from `from` on -> records keyed by id, nothing breaks (as documented in the skill). Pinned by: T13 CHANGELOG
 3. RF3: a probe-dependent feature built before its probe -> forbidden by its spec "Depends on". Pinned by: T7
 
 ## Cross-cutting checklist

@@ -18,6 +18,9 @@ local addonName, addon = ...
 --   /ggd dungeon reset [key] [catch]  forgets the wins and catches of <key> (with "catch": only the catches)
 --   /ggd dungeon moves [key]   every boss of <key> with its boss move: kind, element, power, cooldown, who learns it
 --   /ggd dungeon book [key] [n]  puts the spellbook of boss <n>'s move (default: the first boss) into the bags
+--   /ggd dungeon record [on | off | list | clear]  notes every creature I target or point at (npc id, name, levels,
+--                              classification, type, display id) per instance in the saved variables: the facts a new
+--                              dungeon needs. It keeps running after a reload until "off"; "list" prints what it has
 -- [key] defaults to the dungeon I am in, else ragefire. /ggd duel win wins a running boss duel at once.
 -- Every line also goes to the journal ("dungeon.where", "dungeon.hover", "dungeon.models",
 -- "dungeon.dev"), which /reload writes to the saved variables.
@@ -217,7 +220,7 @@ local function reveal(arguments)
     local key, rest = keyAndRest(arguments)
     local index = tonumber(rest:match("^(%d+)")) or 1
     if not Dungeons.Bosses(key)[index] then say("dungeon.dev", ("%s: no boss %d"):format(key, index)) return end
-    local move = addon.DuelAbilities.BossMove(Dungeons.Bosses(key)[index].npc)
+    local move = addon.DuelAbilities.BossSkill(Dungeons.Bosses(key)[index].npc)
     say("dungeon.dev", ("%s: catch preview for %d %s (book: %s): %s"):format(key, index, bossName(key, index),
         move and move.name or "none", tostring(addon.DungeonCatch.Preview(key, index))))
 end
@@ -245,10 +248,10 @@ end
 local function moves(arguments)
     local key = keyAndRest(arguments)
     for index, boss in ipairs(Dungeons.Bosses(key)) do
-        local move = addon.DuelAbilities.BossMove(boss.npc)
+        local move = addon.DuelAbilities.BossSkill(boss.npc)
         if move then
             say("dungeon.dev", ("%s %d %s: %s (%s, %s, power %d, cooldown %d, learns: %s)"):format(key, index, bossName(key, index),
-                move.name, move.kind, move.element, move.power, move.cooldown, table.concat(move.learners or { "all" }, ",")))
+                move.name, move.boss and "own" or "catalog", move.element, move.power, move.cooldown, table.concat(move.learners or { "all" }, ",")))
         else
             say("dungeon.dev", ("%s %d %s: no boss move"):format(key, index, bossName(key, index)))
         end
@@ -259,14 +262,97 @@ local function book(arguments)
     local key, rest = keyAndRest(arguments)
     local index = tonumber(rest:match("^(%d+)")) or 1
     local boss = Dungeons.Bosses(key)[index]
-    local move = boss and addon.DuelAbilities.BossMove(boss.npc)
+    local move = boss and addon.DuelAbilities.BossSkill(boss.npc)
     if not move then say("dungeon.dev", ("%s: no boss move for boss %d"):format(key, index)) return end
     local count = addon.Items.Give(addon.Items.BookID(move.id), "dev") and addon.Items.Count(addon.Items.BookID(move.id))
     addon.Events.Fire("ITEMS_CHANGED")
     say("dungeon.dev", ("%s: the book of %s: %s"):format(key, move.name, count and ("now " .. count .. " in the bags") or "not given (full or read-only)"))
 end
 
-local DEV_COMMANDS = { state = state, beat = beat, catch = catch, reveal = reveal, reset = reset, talk = talk, ring = ring, moves = moves, book = book }
+-- the recorder: db.dungeonRecord = { on, places = { [instance id] = { name, npcs = { [npc id] = facts } } } }
+local recorder
+local function records()
+    local database = addon.Store.db
+    if type(database.dungeonRecord) ~= "table" then database.dungeonRecord = { on = false, places = {} } end
+    return database.dungeonRecord
+end
+
+---@param unit string
+local function noteUnit(unit)
+    local record = records()
+    if not record.on then return end
+    local place = Api.InstanceInfo() or {}
+    local placeID = place.id or 0
+    local snapshot = Api.UnitSnapshot(unit)
+    if not (snapshot and snapshot.npc) then return end
+    record.places[placeID] = record.places[placeID] or { name = place.name, npcs = {} }
+    local npcs = record.places[placeID].npcs
+    local isNew = npcs[snapshot.npc] == nil
+    local facts = npcs[snapshot.npc] or {}
+    npcs[snapshot.npc] = facts
+    facts.name, facts.classification = snapshot.name or facts.name, snapshot.classification
+    if snapshot.level and not snapshot.hiddenLevel then
+        facts.lo, facts.hi = math.min(facts.lo or snapshot.level, snapshot.level), math.max(facts.hi or snapshot.level, snapshot.level)
+    end
+    facts.hidden = snapshot.hiddenLevel or facts.hidden
+    local okType, creatureType = pcall(function() return Api.NotSecret((UnitCreatureType(unit))) end)
+    if okType and type(creatureType) == "string" then facts.type = creatureType end
+    if not facts.display then facts.display = addon.Catcher.CaptureDisplay(unit) end
+    if isNew then
+        say("dungeon.record", ("noted npc %d %s L%s %s %s display %s in %s"):format(snapshot.npc, tostring(facts.name),
+            tostring(facts.hidden and "??" or facts.lo), tostring(facts.classification), tostring(facts.type), tostring(facts.display),
+            tostring(placeID)), { npc = snapshot.npc, place = placeID, display = facts.display })
+    end
+end
+
+local function listenForUnits()
+    if recorder then return end
+    recorder = CreateFrame("Frame")
+    recorder:RegisterEvent("PLAYER_TARGET_CHANGED")
+    recorder:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
+    recorder:SetScript("OnEvent", function(_, event)
+        addon.Log.Protected("dungeonDev.record", "the creature recorder failed", noteUnit,
+            event == "UPDATE_MOUSEOVER_UNIT" and "mouseover" or "target")
+    end)
+end
+
+local function record(arguments)
+    local word = tostring(arguments or ""):match("^%s*(%S*)"):lower()
+    if addon.Store.db.readonly then say("dungeon.record", "the saved data is read-only: nothing is recorded") return end
+    local kept = records()
+    if word == "on" or word == "off" then
+        kept.on = word == "on"
+        if kept.on then listenForUnits() noteUnit("target") end
+    elseif word == "clear" then
+        kept.places = {}
+    elseif word == "list" then
+        for _, placeID in ipairs(addon.Utility.SortedKeys(kept.places)) do
+            local place = kept.places[placeID]
+            say("dungeon.record", ("instance %s %s:"):format(tostring(placeID), tostring(place.name)))
+            for _, npcID in ipairs(addon.Utility.SortedKeys(place.npcs)) do
+                local facts = place.npcs[npcID]
+                say("dungeon.record", ("  %d %s L%s-%s%s %s %s display %s"):format(npcID, tostring(facts.name), tostring(facts.lo), tostring(facts.hi),
+                    facts.hidden and " (??)" or "", tostring(facts.classification), tostring(facts.type), tostring(facts.display)))
+            end
+        end
+    end
+    local places, creatures = 0, 0
+    for _, place in pairs(kept.places) do
+        places = places + 1
+        for _ in pairs(place.npcs) do creatures = creatures + 1 end
+    end
+    say("dungeon.record", ("recorder %s: %d creature(s) in %d place(s)"):format(kept.on and "on" or "off", creatures, places))
+end
+
+-- the saved data is not loaded yet while this file runs
+if type(C_Timer) == "table" and CreateFrame then
+    C_Timer.After(2, function()
+        local kept = addon.Store.db and addon.Store.db.dungeonRecord
+        if type(kept) == "table" and kept.on then listenForUnits() end
+    end)
+end
+
+local DEV_COMMANDS = { record = record, state = state, beat = beat, catch = catch, reveal = reveal, reset = reset, talk = talk, ring = ring, moves = moves, book = book }
 
 addon.SlashCommands.dungeon = function(arguments)
     addon.Log.Protected("dungeonDev.command", "the dungeon command failed", function()
@@ -276,6 +362,6 @@ addon.SlashCommands.dungeon = function(arguments)
         elseif word == "hover" then hover()
         elseif word == "models" then probeModels((rest or ""):lower())
         elseif DEV_COMMANDS[word] then DEV_COMMANDS[word](rest)
-        else addon.Print("dungeon [hover | models [key] | state [key] | ring [key] | talk [key] [n] | beat [key] [n] | catch [key] [n] | reveal [key] [n] | reset [key] [catch] | moves [key] | book [key] [n]]") end
+        else addon.Print("dungeon [hover | models [key] | state [key] | ring [key] | talk [key] [n] | beat [key] [n] | catch [key] [n] | reveal [key] [n] | reset [key] [catch] | moves [key] | book [key] [n] | record [on|off|list|clear]]") end
     end)
 end

@@ -14,3 +14,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <REPORT|TRIAGE|REPRO|HYPOTHESIS|ROOTCAUSE|FIX|T
 - Result: status reported; root cause not shown yet
 - Evidence: user report 2026-11-28
 - Next: answer the open questions in bug.md, then an offline repro for H1
+
+## 2026-12-26 18:56 | NOTE | frames grew since the report
+- Did: compared the reported frame size with today's code; pinned both sizes in `tests/test_model_view.lua`
+- Result: not reproduced; probably gone since the larger frames
+- Evidence: `ModelView.PRESET.actor.pad` 1.8, `PET_PAD` 2, report at 1.15
+- Next: the user looks at a very big creature in Companion Survivor and Companion Surfer (`/ggd testbugs`)

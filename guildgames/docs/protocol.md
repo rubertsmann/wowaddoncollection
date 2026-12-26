@@ -1,6 +1,6 @@
 # GuildGames wire protocol and stored data
 
-Protocol **2.5**, schema **4** (2.5 since the duel pause, additive: `DUEL` kinds `pz` and `rs`, the optional `inv.pz`; 2.4 since the creature library collection, additive: `CREQ` and `CLIB`; 2.3 since the companion duels, additive: the `DUEL` message; 2.2 since the challenges, additive: the optional `challenges` record section; 2.1 since AzeCoin and the guild boards, additive: the optional `boards` record section; 2.0 since the guild-only sync, GuildGames 1.0.0: every message on GUILD, WHISPER rejected, 1.x peers cannot sync; it carries every record section of 1.10. 1.10 since the Survivor Dash sections; 1.9 since the survivor `tower` section; 1.6 to 1.8 arena changes (see `Core/Base/Init.lua`); 1.5 since the item marks; 1.4 since the runner section; 1.3 since arena counter offers; 1.2 since the companion arena, 0.3.0; 1.1 since 0.2.0; 0.1.0 was protocol 1.0, schema 1). Source of truth in code: `Core/Base/Init.lua` (versions, prefix), `Core/Net/Sync.lua`
+Protocol **2.6**, schema **4** (2.6 since the hidden duel choices, additive: `DUEL` kind `pick`, `act.x`; 2.5 since the duel pause, additive: `DUEL` kinds `pz` and `rs`, the optional `inv.pz`; 2.4 since the creature library collection, additive: `CREQ` and `CLIB`; 2.3 since the companion duels, additive: the `DUEL` message; 2.2 since the challenges, additive: the optional `challenges` record section; 2.1 since AzeCoin and the guild boards, additive: the optional `boards` record section; 2.0 since the guild-only sync, GuildGames 1.0.0: every message on GUILD, WHISPER rejected, 1.x peers cannot sync; it carries every record section of 1.10. 1.10 since the Survivor Dash sections; 1.9 since the survivor `tower` section; 1.6 to 1.8 arena changes (see `Core/Base/Init.lua`); 1.5 since the item marks; 1.4 since the runner section; 1.3 since arena counter offers; 1.2 since the companion arena, 0.3.0; 1.1 since 0.2.0; 0.1.0 was protocol 1.0, schema 1). Source of truth in code: `Core/Base/Init.lua` (versions, prefix), `Core/Net/Sync.lua`
 (messages), `Core/Data/Games.lua` (record, validation), `Core/Data/Store.lua` (schema). The transport, chunk header, compatibility
 rules, guild gate and record-pull engine are LibGuildSync-1.0's (`Libs/LibGuildSync`, documented in the libguildsync repo).
 Tests: `tests/test_games_sync.lua`, `tests/test_games.lua`, `tests/test_store_and_locale.lua`.
@@ -46,7 +46,7 @@ protocol, so ProfessionShare and GuildGames never read each other's messages.
 - **Old survivor section (0.1.0 to 0.13) `survivor = { total, weeks, recent }`:** the runs from before 1.9, with `n = -c`
   or `c <= n <= c * 63` (endless used to double the payout every minute up to 64x). Kept and validated as history
   (game `legacySurvivor`): it still counts in the money pool, gets no new plays and has no leaderboard.
-- **AZEcaught section (optional, protocol 1.1, feature 018) `caught = { c?, weeks }`:** my current companion and my
+- **AzeCaught section (optional, protocol 1.1, feature 018) `caught = { c?, weeks }`:** my current companion and my
   weekly peaks. `c = { npc, n, lvl, cls, disp, h, hu, th, af, en, sl?, fs }`: NPC id (1..2^31-1), NPC name (client text,
   at most 48 bytes, UTF-8, no control characters), level 1..200, classification `normal|elite|rare|rareelite|worldboss`,
   display id (0 = unknown), hearts (-1e6..1e6), the four needs 0..100, asleep `true` or absent, fed streak.
@@ -112,7 +112,7 @@ protocol, so ProfessionShare and GuildGames never read each other's messages.
   (`wins <= won <= wins * 1e9`, same for losses); week keys `YYYY-Www` with year 2020..2100, week 1..53, not after the week
   of `now + 1 day`; `recent` a dense array of at most 20 flips with `c` in 1..1e9 (1c to 100 000g), `r` "W"/"L", `t` in `[0, now + 1 day]`.
   Results are self-reported (trust model): bounds and consistency are checked, truth is not.
-- **Stored data (schema 2, `GuildGamesDB`):** `caught` (AZEcaught: `collection[npcId] = {n, lvl, cls, disp, seen, caught, st?, cnt?, last?, kills?, thr?, got?}`
+- **Stored data (schema 2, `GuildGamesDB`):** `caught` (AzeCaught: `collection[npcId] = {n, lvl, cls, disp, seen, caught, st?, cnt?, last?, kills?, thr?, got?}`
   (<= 2000), `active` companion state, `activeSeconds`, `peaks`, `paidWeek`, `ledger = {earned, spent, entries}` (<= 60),
   `journal` (<= 400 log lines), `notify`, `verbose`, `items` (id -> count), `boosts` (id -> end time), `equipped` (the charm
   in the one slot, only while owned), `arenaBuffs` (id -> fights left, 1..3), `arena` = local arena state: per NPC `{xp, w, l, tr}`, the running
@@ -169,7 +169,7 @@ protocol, so ProfessionShare and GuildGames never read each other's messages.
   was sent, an integer within the weekly peak bounds. Display only (the card hover), never part of the fight math; a bad
   `tl` is dropped alone, and a peer without it shows no TLevel.
 - The duel level ("DLvl" in every fight context, 1.6.0) is not sent: each client calculates it from the fighter's
-  `atk`/`def` (`Arena.DuelLevel`), so no field was added and `tl` stays display only.
+  `atk`/`def`/`spd` (`Arena.DuelLevel`), so no field was added and `tl` stays display only.
 
 ## AzeCoin and guild boards (protocol 2.1, feature 071, additive)
 - **Currency:** one integer, AzeCoin, shown without silver or copper (`Model.MoneyText`). Stored and sent amounts stay in
@@ -226,16 +226,20 @@ protocol, so ProfessionShare and GuildGames never read each other's messages.
   | `dec` | `why` = `declined` \| `busy` \| `version` | declined (busy: a duel, a pick, a Survivor run or combat) |
   | `cnt` | `c` 0..6 | how many I have picked so far (never which) |
   | `team` | `f` = 1..6 fighter snapshots in order | my team, sent once; each entry passes `Arena.SanitizeFighter` (+ optional `mv`: exactly 4 distinct move ids its creature type `ty` may know, `DuelAbilities.ValidMoves`); one bad entry ends the duel as `desync` |
-  | `act` | `n` turn before, `a` = `move` \| `switch` \| `item`, `mv` (the move or item id; `id` is the fight), `sl`? 1..6, `h` checksum before | one turn |
+  | `pick` | `n` round, `h` checksum before the round, `c` 32 hex digits | I have chosen (2.6): `c` = the start of SHA-256 over `id:n:side:a:mv:sl:x`, never what |
+  | `act` | `n`, `h` as in `pick`, `a` = `move` \| `switch` \| `item`, `mv` (the move or item id; `id` is the fight), `sl`? 1..6, `x` the random nonce in hex | what I chose; sent once the other side's `pick` is here, or at once when it has nothing to choose |
   | `rep` | `n`, `sl`, `h` | the free replacement after a faint |
   | `end` | `why` = `forfeit` \| `timeout` \| `left` \| `desync` \| `abort` \| `combat` | the end; `forfeit` is applied as the engine action, `timeout` in the fight loses it for the sender |
   | `pz` | `o`? 0 \| 1 | I am in combat: the duel pauses (2.5); `o` = 1 when I hold the receiver paused |
   | `rs` | `o`? 0 \| 1 | I am out of combat (2.5) |
 
-- **Lockstep:** each client computes every turn from the seed and the actions. `n` must equal my state's `turn` and `h`
+- **Hidden choices (2.6):** both sides choose at the same time. An `act` that does not match its `pick`, or comes before
+  mine, ends the duel as `desync`, so a modified client can neither read a choice early nor change its own. An
+  opponent that never shows its choice runs into the timer below. `pick` and `act` also go out while the duel is paused.
+- **Lockstep:** each client computes every round from the seed and the actions. `n` must equal my state's `round` and `h`
   my `Duel.Checksum`; a mismatch or an action the engine refuses ends the duel as `desync` on both (an `end desync` is
-  sent). An exact repeat of an applied `act`/`rep` is ignored.
-- **Timers:** invite 30 s, pick 90 s, turn 60 s, replacement 30 s; each client enforces its own player's timer and
+  sent). An exact repeat of an applied `pick`/`act`/`rep` is ignored; one for the next round waits for it.
+- **Timers:** invite 30 s, pick 90 s, choice 60 s (one clock for both sides), replacement 30 s; each client enforces its own player's timer and
   sends `end timeout`. The other client waits the timer + 15 s, then voids the duel (`left`, no winner); so does a
   roster that shows the opponent offline. An unanswered invite expires on both sides without a message.
 - **Pause (2.5):** the inviter's option decides for the whole duel (`inv.pz`; both clients follow it, never their own
@@ -250,7 +254,7 @@ protocol, so ProfessionShare and GuildGames never read each other's messages.
 - **Crossed invites:** two members inviting each other at once keep the invite with the lower id (server time, then
   name); the other inviter drops its own invite and gets the prompt.
 - Nothing is stored and nothing is paid: a duel changes no record, wallet or companion.
-- Budget: one message per action; a 6-fighter `team` stays under 2 KB encoded (tests/test_duel_remote.lua).
+- Budget: two messages per choice; a 6-fighter `team` stays under 2 KB encoded (tests/test_duel_remote.lua).
 
 ## Duels with other guilds (own protocol 1.0, prefix `GGDuel`, feature 198)
 A second LibGuildSync channel (open mode, MINOR 13), separate from `GGames`: no roster, HELLO or records. Nothing is

@@ -152,7 +152,7 @@ local function build()
     addon.UIHelpers.SetTextureOr(blockTexture, DuelPrompt.BLOCK_ICON, { 0.9, 0.3, 0.2 })
     block:SetScript("OnClick", function() addon.Log.Protected("duel.prompt.block", "blocking failed", DuelPrompt.Block) end)
     tooltip(block, function() return Text["Block player"] end,
-        function() return Text["This player can never challenge you again. You can undo it in the AZEcaught options."] end)
+        function() return Text["This player can never challenge you again. You can undo it in the AzeCaught options."] end)
     widgets.guild, widgets.block, widgets.icon, widgets.iconArea = guild, block, icon, iconArea
     frame:SetScript("OnUpdate", function()
         local current = DuelPrompt.current

@@ -70,7 +70,7 @@ local function isFullShown() return isVisible(addon.UI.parts.header) end
 
 ------------------------------------------------------------------ the targets
 
--- the full window's targets that are no game icon and no AZEcaught tab
+-- the full window's targets that are no game icon and no AzeCaught tab
 local FULL_TARGETS = {
     wallet = function() return addon.GamesTab.widgets.balanceHover end,
     leaderboard = function() return addon.UI.parts.sidebarButton end,
@@ -119,6 +119,8 @@ local TIP_TARGETS = {
     playerduel = function() return duelButton(false) end,
     rest = function() return addon.InnkeeperTab.widgets.tab end,
     box = function() return addon.InnkeeperTab.widgets.box end,
+    shop = function() return addon.InnkeeperTab.widgets.shop end,
+    party = function() return addon.AzeCaughtPanel.widgets.partyButton end,
     care = function() return (addon.PetView.widgets.gauges or {}).feed end,
     train = function() return addon.PetView.widgets.trainButton end,
     carousel = function() return addon.PetView.widgets.next end,

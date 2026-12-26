@@ -19,7 +19,7 @@ Result after work:    `luajit tests/run.lua` -> 739 passed, 0 failed (new checks
 | RF3 | on, Escape -> game menu opens | in-game checklist 2 | NOT-VERIFIED | needs the user | | |
 
 ## In-game checklist (things only the user can do)
-- [ ] 1. Options > AddOns > GuildGames AZEcaught > Minimal view: "Always open: off" by default; click -> "Always open: on", tooltip shows two lines.
+- [ ] 1. Options > AddOns > AzeCaught > Minimal view: "Always open: off" by default; click -> "Always open: on", tooltip shows two lines.
 - [ ] 2. On, minimal view shown: press Escape -> the game menu opens, the minimal view stays. Open the map (M), die, take a flight path, zone through a loading screen -> it stays.
 - [ ] 3. On: `/gg caught` (full window) then Escape -> the minimal view appears where the window's top-left corner was. Again with the window's x.
 - [ ] 4. On: `/gg` or the minimap button -> both hidden, nothing comes back. Off: Escape on the full window -> nothing comes back (as before).

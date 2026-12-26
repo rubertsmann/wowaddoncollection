@@ -1,4 +1,4 @@
--- AZEcaught: catch math, collection, companion state machine, record section, payout, journal.
+-- AzeCaught: catch math, collection, companion state machine, record section, payout, journal.
 local NOW = 1794873600   -- 2026-11-17 00:00 UTC (a Tuesday, week 2026-W47)
 local GUID = "Creature-0-1-2-3-4711-0000ABCDEF"
 
@@ -393,7 +393,7 @@ return {
         harness.equal(caught.active, nil, "a companion with a NaN need is dropped")
         harness.equal(caught.peaks.bad, nil); harness.equal(caught.activeSeconds, 0); harness.equal(caught.paidWeek, nil)
         harness.equal(#caught.journal >= 1, true); harness.equal(caught.ledger.earned, 0); harness.equal(#caught.ledger.entries, 1)
-        harness.truthy(table.concat(whole.debug, "\n"):find("invalid saved AZEcaught data was dropped", 1, true))
+        harness.truthy(table.concat(whole.debug, "\n"):find("invalid saved AzeCaught data was dropped", 1, true))
         -- a valid companion survives
         local addon2 = harness.addon({ now = NOW })
         local good = harness.load(addon2, { schema = 2, games = {}, caught = {
@@ -404,7 +404,7 @@ return {
         harness.equal(good.caught.active.zones.hunger, "needy")
     end,
 
-    ["azecaught: schema 1 data migrates to today's schema with an empty AZEcaught state"] = function(harness)
+    ["azecaught: schema 1 data migrates to today's schema with an empty AzeCaught state"] = function(harness)
         local addon = harness.addon({ now = NOW })
         local loaded, status, whole = harness.load(addon, { schema = 1, games = {} })
         harness.equal(status, "migrated"); harness.equal(whole.schema, addon.Store.SCHEMA); harness.equal(type(loaded.caught), "table")
@@ -791,19 +791,17 @@ return {
         harness.truthy(journalHas(addon, "the oldest seen NPC made room"))
     end,
 
-    ["azecaught: collection sections: caught (active first) and seen (all, highest level first)"] = function(harness)
+    ["azecaught: the collection's Seen rows: every found NPC, highest level first"] = function(harness)
         local addon = fresh(harness)
         local AzeCaught = addon.AzeCaught
         AzeCaught.NoteFound({ npc = 1, name = "Zebra", level = 3 }, NOW).caught = 1
         AzeCaught.NoteFound({ npc = 2, name = "Ant", level = 20 }, NOW).caught = 2
         AzeCaught.NoteFound({ npc = 3, name = "Bat", level = 7 }, NOW)
         AzeCaught.NoteFound({ npc = 3, level = 12 }, NOW)
-        local sections = addon.Model.BuildCollectionSections(AzeCaught.State().collection, 1)
-        harness.equal(#sections.caught, 2); harness.equal(sections.caught[1].npc, 1, "the active companion first")
-        harness.equal(sections.caught[2].npc, 2)
-        harness.equal(#sections.seen, 3)
-        harness.equal(sections.seen[1].npc, 2); harness.equal(sections.seen[2].npc, 3); harness.equal(sections.seen[2].lvl, 12, "highest level")
-        harness.equal(sections.caughtCount, 3); harness.equal(sections.caughtLimit, nil)
+        local seen = addon.Model.BuildSeenRows(AzeCaught.State().collection, 1)
+        harness.equal(#seen, 3)
+        harness.equal(seen[1].npc, 2); harness.equal(seen[2].npc, 3); harness.equal(seen[2].lvl, 12, "highest level")
+        harness.equal(seen[3].npc, 1)
     end,
 
     -- care buttons are greyed out when they cannot be used; the check must agree with Care
@@ -929,7 +927,7 @@ return {
         harness.equal(next(state.peaks), nil); harness.equal(state.firstCatchDone, nil); harness.equal(state.paidWeek, nil)
         harness.equal(next(AzeCaught.thrown), nil); harness.equal(AzeCaught.forceNextCatch, false)
         harness.equal(AzeCaught.IconSettings().size, 30, "settings stay"); harness.equal(state.notify, false)
-        harness.truthy(journalHas(addon, "AZEcaught was reset"), "the journal stays and marks the cut")
+        harness.truthy(journalHas(addon, "AzeCaught was reset"), "the journal stays and marks the cut")
         harness.truthy(addon.Wallet.Ledger().earned > 0, "the wallet stays without all")
         AzeCaught.Reset(true)
         harness.equal(addon.Wallet.Ledger().earned, 0, "reset all clears the wallet")

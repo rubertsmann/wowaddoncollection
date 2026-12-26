@@ -48,6 +48,43 @@ return {
         for _, element in ipairs(Survivor.ELEMENTS) do harness.equal(View.ElementIcon(element.key).wow, element.icon, element.key) end
     end,
 
+    ["survivor menus: the numbers around the arena: clock, bars, owned abilities by row, defenses"] = function(harness)
+        local Survivor = harness.addon().Survivor
+        local View = Survivor.View
+        harness.equal(View.Clock(0), "0:00")
+        harness.equal(View.Clock(65.9), "1:05")
+        harness.equal(View.Clock(600), "10:00")
+        harness.equal(View.Clock(-3), "0:00")
+        local run = Survivor.NewRun("Bot", 0, seeded(5))
+        local view = View.Hud(run)
+        harness.equal(view.health, 1)
+        harness.equal(view.minute, 0)
+        harness.equal(view.paid, false)
+        harness.equal(view.barrier, 0)
+        harness.equal(view.frost, 0)
+        harness.equal(#view.items, 0)
+        run.hp, run.time = -5, Survivor.MAXIMUM_SECONDS + 1
+        run.xp = run.xpNext * 2
+        local first = {}
+        for _, item in ipairs(Survivor.ITEMS) do
+            if not first[item.kind] then first[item.kind] = item.key; run.items[item.key] = 2 end
+        end
+        run.items.thorns = 1
+        view = View.Hud(run)
+        harness.equal(view.health, 0)
+        harness.equal(view.experience, 1)
+        harness.equal(view.minute, 1)
+        harness.equal(view.paid, true)
+        harness.equal(view.thorns, true)
+        local rows = {}
+        for _, owned in ipairs(view.items) do
+            rows[owned.kind] = (rows[owned.kind] or 0) + 1
+            harness.equal(owned.index, rows[owned.kind], owned.key .. " takes the next place in its row")
+            harness.equal(owned.level, run.items[owned.key])
+        end
+        harness.equal(view.items[1].key, first[view.items[1].kind])
+    end,
+
     ["survivor menus: first pick, level-up and heal cards: titles, names, groups, pips and text lines"] = function(harness)
         local Survivor = harness.addon().Survivor
         local View = Survivor.View

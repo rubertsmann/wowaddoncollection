@@ -1,4 +1,4 @@
--- AZEcaught items: catalog guard, buying, the catch boost, traps, saved data.
+-- AzeCaught items: catalog guard, buying, the catch boost, traps, saved data.
 local NOW = 1794873600
 local GUID = "Creature-0-1-2-3-4711-0000ABCDEF"
 local ME = "Me-R"

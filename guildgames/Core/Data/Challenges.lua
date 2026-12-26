@@ -40,6 +40,7 @@ Challenges.PUBLISH_GAP = 30          -- seconds between two record writes while 
 Challenges.HOP_YARDS = 3             -- yards on foot after the last counted jump before the next jump counts
 Challenges.FISH_GAP = 3             -- seconds after a counted fishing catch in which another loot window does not count
 Challenges.UNSCHEDULED = 4102704000  -- 2100-01-04 00:00 UTC, a Monday: the start of a pool entry with no release date yet
+Challenges.SECOND_START = Challenges.UNSCHEDULED   -- the one start of the second set of entries: a release puts a Monday 00:00 UTC here
 
 ---@type table<string, true> metrics a pool entry may use
 Challenges.METRICS = { kills = true, multikill = true, npcTalk = true, footDistance = true, circle = true, kiss = true,
@@ -119,33 +120,33 @@ Challenges.WEEKLY = {
     { id = "circle", metric = "circle", kind = "best", maximum = addon.Circle.MAXIMUM, rewards = BEST_REWARDS,
         name = Text["Perfect circle"], description = Text["Mark a spot, walk out and walk a circle around it on foot: the roundest wins."] },
     { id = "dance10", metric = "dance", kind = "goal", target = 10, maximum = TALK_MAXIMUM, reward = 30 * COIN, book = "common",
-        rewards = BEST_REWARDS, from = Challenges.UNSCHEDULED,
+        rewards = BEST_REWARDS, from = Challenges.SECOND_START,
         name = Text["Dance with 10 NPCs"], description = Text["Target a different NPC and type /dance."] },
     { id = "biggame15", metric = "kills", kind = "goal", target = 15, maximum = KILLS_MAXIMUM, reward = 50 * COIN,
-        rewards = BEST_REWARDS, filter = { types = { 2, 4, 5 } }, from = Challenges.UNSCHEDULED,
+        rewards = BEST_REWARDS, filter = { types = { 2, 4, 5 } }, from = Challenges.SECOND_START,
         name = Text["Big game: kill 15"], description = Text["Dragonkin, giants and elementals that fought you."] },
     { id = "upkill5", metric = "kills", kind = "goal", target = 5, maximum = KILLS_MAXIMUM, reward = 60 * COIN, book = "epic",
-        rewards = BEST_REWARDS, filter = { levelAbove = 3 }, from = Challenges.UNSCHEDULED,
+        rewards = BEST_REWARDS, filter = { levelAbove = 3 }, from = Challenges.SECOND_START,
         name = Text["Giant slayer: 5 kills"], description = Text["Enemies at least 3 levels above you that fought you. A skull (??) counts."] },
     { id = "zones6", metric = "zones", kind = "goal", target = 6, maximum = Challenges.MAXIMUM_ZONES, reward = 40 * COIN, book = "rare",
-        rewards = BEST_REWARDS, from = Challenges.UNSCHEDULED,
+        rewards = BEST_REWARDS, from = Challenges.SECOND_START,
         name = Text["Tourist: walk in 6 zones"], description = Text["Walk 100 yards on foot in each zone. Flying and taxis do not count."] },
     { id = "swim500", metric = "swimDistance", kind = "goal", target = 500, maximum = FOOT_MAXIMUM, reward = 30 * COIN,
-        rewards = BEST_REWARDS, from = Challenges.UNSCHEDULED,
+        rewards = BEST_REWARDS, from = Challenges.SECOND_START,
         name = Text["Swim 500 yards"], description = Text["Yards swimming: not mounted, not dead."] },
     { id = "duels10", metric = "duelWins", kind = "goal", target = 10, maximum = TALK_MAXIMUM, reward = 40 * COIN, book = "common",
-        rewards = BEST_REWARDS, from = Challenges.UNSCHEDULED,
+        rewards = BEST_REWARDS, from = Challenges.SECOND_START,
         name = Text["Beat 10 NPCs in duels"], description = Text["Win a companion duel against a different NPC."] },
     { id = "lvl1kill20", metric = "kills", kind = "goal", target = 20, maximum = KILLS_MAXIMUM, reward = 30 * COIN,
-        rewards = BEST_REWARDS, filter = { level = 1 }, from = Challenges.UNSCHEDULED,
+        rewards = BEST_REWARDS, filter = { level = 1 }, from = Challenges.SECOND_START,
         name = Text["Kill 20 level 1 enemies"], description = Text["Back to the cradle: level 1 enemies that fought you."] },
     { id = "fish20", metric = "fish", kind = "goal", target = 20, maximum = FISH_MAXIMUM, reward = 40 * COIN,
-        rewards = BEST_REWARDS, from = Challenges.UNSCHEDULED,
+        rewards = BEST_REWARDS, from = Challenges.SECOND_START,
         name = Text["Catch 20 fish"], description = Text["Each fishing catch you loot."] },
     { id = "closecall5", metric = "kills", kind = "goal", target = 5, maximum = KILLS_MAXIMUM, reward = 50 * COIN, book = "rare",
-        rewards = BEST_REWARDS, filter = { lowHealth = 25 }, from = Challenges.UNSCHEDULED,
+        rewards = BEST_REWARDS, filter = { lowHealth = 25 }, from = Challenges.SECOND_START,
         name = Text["Close call: 5 kills"], description = Text["Kill an enemy that fought you while your health is below 25%."] },
-    { id = "untouch", metric = "streak", kind = "best", maximum = KILLS_MAXIMUM, rewards = BEST_REWARDS, from = Challenges.UNSCHEDULED,
+    { id = "untouch", metric = "streak", kind = "best", maximum = KILLS_MAXIMUM, rewards = BEST_REWARDS, from = Challenges.SECOND_START,
         name = Text["Longest kill streak"], description = Text["Kills in a row without dying. Joining a group ends the streak."] },
 }
 
@@ -159,7 +160,7 @@ Challenges.ACTIVE = {
         name = Text["Footrace"], description = Text["Walk as far as you can on foot in 5 minutes."] },
     { id = "rush_multi", metric = "multikill", kind = "run", duration = 300, maximum = 1000, rewards = RUN_REWARDS,
         name = Text["Multikill rush"], description = Text["Your highest multikill in 5 minutes: kills less than a second apart in a row."] },
-    { id = "rush_hop", metric = "jumps", kind = "run", duration = 300, maximum = 1000, rewards = RUN_REWARDS, from = Challenges.UNSCHEDULED,
+    { id = "rush_hop", metric = "jumps", kind = "run", duration = 300, maximum = 1000, rewards = RUN_REWARDS, from = Challenges.SECOND_START,
         name = Text["Bunny hop"], description = Text["Jump as often as you can in 5 minutes, moving at least 3 yards between jumps."] },
 }
 

@@ -78,7 +78,7 @@ local function setup(harness, before)
     return addon, world
 end
 
--- an NPC in the AZEcaught collection that fought me, killed through Catcher.CheckKill
+-- an NPC in the AzeCaught collection that fought me, killed through Catcher.CheckKill
 local function killThroughCatcher(addon, npcID, details)
     addon.AzeCaught.State().collection[npcID] = { n = "Beast", lvl = 10, cls = details.cls or "normal", disp = 0, seen = 1, caught = 0,
         st = { type = details.type, family = details.family } }
@@ -122,7 +122,7 @@ local function circlePath(turns)
 end
 
 return {
-    ["tracker: a kill counted by AZEcaught reaches the challenges with its creature details"] = function(harness)
+    ["tracker: a kill counted by AzeCaught reaches the challenges with its creature details"] = function(harness)
         local addon, world = setup(harness)
         harness.equal(killThroughCatcher(addon, 4711, { type = 1 }), true)
         harness.equal(#world.firedNames("ENEMY_KILLED"), 1)

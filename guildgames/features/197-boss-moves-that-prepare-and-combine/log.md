@@ -36,3 +36,27 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Evidence: each of the 27 moves 30-71% before the last small changes, all inside 25-75% in the suite. Single pairs (40 games each,
   so +-15%) reach 85% (Quill Ambush + Wrath of the Storm); averaged over all partners no move is over 75%
 - Next: BLOCKED on the user's in-game check (verify.md); then T6, stage 2 (category A, 37 moves)
+
+## 2026-12-26 15:17 | DECISION | Only the last two bosses keep an own move
+- Did: rewrote goal, scope, requirements and tasks; wrote shipped_skills.lua (all 172 bosses)
+- Result: 38 own moves (23 built, 15 open), 134 existing skills; 24 built moves are retired with the templates; no addon code changed
+- Evidence: `luajit features/201-new-forever-dungeons-and-boss-dialogue/check.lua` -> 0 problems (it now also covers shipped_skills.lua)
+- Next: 201 T1 and T2 first; then T6 here. The user's in-game check of stage 1 is still open
+
+## 2026-12-26 16:05 | DEVIATION | `replaced` instead of `retired`
+- Did: a boss with an assigned skill marks its old own move `replaced` at load; the generator needs no skip
+- Result: the shop and catches leave them out, owned books still teach (`retired` would have forbidden that)
+- Evidence: test_boss_skill 5 passed, 0 failed
+- Next: T7 to T10
+
+## 2026-12-26 16:05 | BUILD | T6 to T11: 134 assigned skills, 15 waiting moves, docs
+- Did: new Core/Minigames/DuelWaits.lua; DuelMoves, DuelEffects, DuelAbilities, DuelBossMoves, Duel, DuelBot, DuelModel, DuelView, deDE, BossMoveData (generated), both TOC files; new tests/test_duel_waits.lua; README, CHANGELOG, docs of 118 and 195, skill guildgames-new-move
+- Result: every open move is built; balance inside 25-75% for all boss moves
+- Evidence: whole suite on a snapshot: "960 passed, 0 failed", survivor balance "1 passed, 0 failed"
+- Next: the user's in-game check (game restart: new files)
+
+## 2026-12-26 18:56 | NOTE | earlier deploy, logged late
+- Did: `python tools/pipeline/deploy.py guildgames` ran between 16:07 and 16:08 on 2026-12-26
+- Result: the dev copy had the state of that time; newer code needs a new deploy
+- Evidence: "GuildGames-Dev: 137 files, 36 written, 0 removed"
+- Next: deploy again after the test commands are in; restart the game (new files)

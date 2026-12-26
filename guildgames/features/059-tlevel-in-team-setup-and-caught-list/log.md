@@ -14,3 +14,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: spec, verify, doc filled; status verifying
 - Evidence: `luajit tests/run.lua` -> 281 passed, 0 failed
 - Next: user runs the two in-game checks in verify.md; then set done (and ask whether the fight cards should show the TLevel too)
+
+## 2026-12-26 19:12 | NOTE | open checks reworded
+- Did: verify.md: the Caught list is gone, check 2 looks at the companion box.
+- Result: the checks fit the current game again; nothing was checked in the game.
+- Evidence: tools/test_commands.txt has a setup for each
+- Next: the open checks in the game (docs/test-commands.md)

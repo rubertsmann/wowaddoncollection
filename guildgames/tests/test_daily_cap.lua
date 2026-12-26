@@ -1,4 +1,4 @@
--- The daily win limit (Survivor and Survivor Dash only; coin flip and slots pay in full), free play, the "run" refusal and the "tower" record
+-- The daily win limit (Survivor and Companion Surfer only; coin flip and slots pay in full), free play, the "run" refusal and the "tower" record
 -- section that holds survivor plays with small percent payouts.
 local NOW = 1794873600   -- 2026-11-17 00:00 UTC
 local DAY = 86400
@@ -76,7 +76,7 @@ return {
         harness.equal(Wallet.BookCasino("Me-R", 80 * GOLD, NOW + 4, "survivor"), 50 * GOLD)
     end,
 
-    ["daily cap: each game has its own limit: a full survivor limit does not cut Survivor Dash or coin"] = function(harness)
+    ["daily cap: each game has its own limit: a full survivor limit does not cut Companion Surfer or coin"] = function(harness)
         local addon = fresh(harness)
         local Wallet = addon.Wallet
         local run = assert(addon.Survivor.Begin("Me-R", 10000 * GOLD, NOW, constant(0.5)))
@@ -158,7 +158,7 @@ return {
         harness.equal(#(addon.Games.Get("Me-R") or { recent = {} }).recent, 0)
         addon.Survivor.Settle(run, NOW + 5)
         harness.truthy(addon.Games.Flip("Me-R", 1 * GOLD, "H", NOW + 6, WIN))
-        harness.equal(addon.Model.CommonRefusalText("run", "Me-R"), "Finish your Survivor run first.")
+        harness.equal(addon.Model.CommonRefusalText("run", "Me-R"), "Finish your Companion Survivor run first.")
     end,
 
     ["tower section: a survivor win nets 1c..stake; the old survivor field is kept as history and still counts"] = function(harness)
@@ -227,7 +227,7 @@ return {
         harness.truthy(title:find("Money pool", 1, true))
         harness.truthy(text:find("Not paid today", 1, true), "the cut is listed")
         harness.truthy(text:find("Survivor: 500/500", 1, true), text)
-        harness.truthy(text:find("Survivor Dash: 0/500", 1, true), "the other game keeps its own limit")
+        harness.truthy(text:find("Companion Surfer: 0/500", 1, true), "the other game keeps its own limit")
         harness.equal(text:find("Coin flip:", 1, true), nil, "coin flip has no limit line")
         harness.equal(Model.CutToday(NOW + 2), 20 * GOLD)
         harness.equal(Model.CutToday(NOW + DAY), 0, "the next day starts without cuts")

@@ -1,21 +1,22 @@
-# GuildGames
+# AzeCaught
 
-A coin flip, a slot machine, a survivor game, the runners Companion Dash and Survivor Dash and AZEcaught (catch and raise a companion) for your guild, each with its own guild board (today and this week, the top 3 win AzeCoin) and the
+Catch creatures and raise them as companions, with a coin flip, a slot machine, the tower defence Companion Survivor and the runners Companion Dash and Companion Surfer for your guild, each with its own guild board (today and this week, the top 3 win AzeCoin) and the
 latest plays. **For fun only:** the currency is **AzeCoin**, one whole number; the addon never reads, checks or moves
 real gold. Stakes are bookkeeping.
 
-WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved here with TalentShare 0.7.0.
+WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved here with TalentShare 0.7.0. The addon was called GuildGames before: the folder, the
+saved data (`GuildGamesDB`) and the zip keep that name, so an update keeps everything.
 
 ## Use
-- `/gg` opens the window. The buttons at the top left choose the game: AZEcaught (your companion) first, then the coin flip, slots, survivor, Companion Dash, Survivor Dash and Challenges. They are locked while a game animates.
-- **Minimal view:** `/gg` and the minimap button open, by default, a small view with only your AZEcaught companion and
+- `/gg` opens the window. The buttons at the top left choose the game: AzeCaught (your companion) first, then the coin flip, slots, Companion Survivor, Companion Dash, Companion Surfer and Challenges. They are locked while a game animates.
+- **Minimal view:** `/gg` and the minimap button open, by default, a small view with only your AzeCaught companion and
   no text. The round pet sits in the middle, with four round care buttons around its lower half: feed, water, pet and
   sleep. The ring around each button fills clockwise with that need (half a ring = 50%) and is green, yellow or red by
   zone. A click does the care action. The small button at 6 o'clock under the pet opens the training: the four stat
   icons (Attack, Defense, Speed, Vitality); a click on one starts that training, its icon shows the time left and the
   others are greyed out; a click anywhere else closes them. The heart at the top right pulses on a gain and turns dark below 0. The icon at
   the top left switches to the full window and back, at the same screen spot. Hover anything for the details. Options
-  > AddOns > GuildGames AZEcaught set the start view (minimal or full), the opacity (20-100%, full while hovered), the
+  > AddOns > AzeCaught set the start view (minimal or full), the opacity (20-100%, full while hovered), the
   size (50-200%), a position lock, hiding in combat (on by default), **always open** (off by default: on, closing
   the full window by Escape or its x brings the minimal view back; only `/gg` and the minimap button hide it) and the layout for several active companions:
   **carousel** (one circle, arrows in its bottom corners with a red badge when another companion needs care; the default)
@@ -27,7 +28,7 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
 - **Slot machine:** 3 reels x 3 rows with 5 paylines (the rows and both diagonals). Three equal symbols on a line pay
   3x to 75x the stake, and lines add up (about 94% return). Click the lever's red knob to spin (Enter in the stake box
   works too); there is no daily limit on wins. Hover the machine to see the paytable. The guild board counts the highest multiplier you hit on one spin.
-- **Survivor:** a tower in the middle of the arena fights monsters that walk in from the edges. Every run is endless and
+- **Companion Survivor:** a tower in the middle of the arena fights monsters that walk in from the edges. Every run is endless and
   pays by the time survived: nothing before 1:00, then x1.05 at 1:00 rising linearly (+5% a minute, in whole percent
   steps) to x1.5 at 10:00, where the payout stops rising. The run goes on after 10:00 for the guild board. **Cash out**
   (the Give up button once 1:00 is reached) takes the percent reached at any time; if the tower falls, the percent
@@ -89,7 +90,7 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   monsters (Space / Up and Down work too). The speed keeps rising for two minutes; one hit ends the run. The start icon below starts a run and
   gives it up while it runs (the distance reached counts). No stake and no pay per run: the guild board counts your longest run (today and this week) and shows the recent runs. Needs an active
   companion.
-- **Survivor Dash:** your companion runs away from the camera on a three-lane track. A/D (or Left/Right) switch lanes,
+- **Companion Surfer:** your companion runs away from the camera on a three-lane track. A/D (or Left/Right) switch lanes,
   W (Up, Space) jumps over low barriers, S (Down) rolls under high ones (in the air: falls fast, then rolls); clicks in
   the left or right third switch lanes, the middle jumps (top half) or rolls (bottom half). Standing trains block a
   lane: switch lanes, or run up the ramp in front of one onto its roof (jump from roof to roof). From 500 m trains also
@@ -102,18 +103,19 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   The guild board shows the best distances and the recent runs. Needs an active companion.
 - **First steps tour:** a red arrow leads new players through every part of the addon with a short note at each stop. Next
   and Back open the places, the cross ends it. Later, things that show up for the first time get one tip each. Start it
-  again with `/gg tour` or in Options > AddOns > GuildGames AZEcaught ("Show the tour"); `/gg tour off` ends it.
-- **AZEcaught:** catch NPCs and raise one as a companion.
+  again with `/gg tour` or in Options > AddOns > AzeCaught ("Show the tour"); `/gg tour off` ends it.
+- **AzeCaught:** catch NPCs and raise one as a companion.
   - Every hostile NPC you fight lands in your **collection**. When one is below 35% health, a rope icon shows on its
-    nameplate. Throw the rope (click the icon, bind "AZEcaught: throw rope" in the key bindings, or `/gg catch` in a
+    nameplate. Throw the rope (click the icon, bind "AzeCaught: throw rope" in the key bindings, or `/gg catch` in a
     macro) and kill it within 3 seconds for a chance to catch it. Your very first catch always succeeds. One throw per
     enemy. Catching does not work in dungeons and raids: a throw there says so on screen and in chat. The enemy must be your
     own kill (not tagged by someone else) and fighting you: until it does, the icon is greyed out. After a failed throw or the enemy's death the icon goes away. The icon's ring stays plain until you throw, then fades from green to red as the chance falls (its tooltip names the best chance); until your first
     throw a red arrow points at it. Kill too slowly and the rope snaps. Move, resize or hide the icon in Options >
-    AddOns > GuildGames AZEcaught (or `/gg caught icon on|off|x|y|size|reset`). There, **At the target frame** puts the
+    AddOns > AzeCaught (or `/gg caught icon on|off|x|y|size|reset`). There, **At the target frame** puts the
     rope icon and the catch items next to the target frame, for your target only, instead of on the nameplates
     (`/gg caught icon target on|off`).
-  - **Shop** and **Inventory** tabs: buy items with the money pool, see and use what you own. Catch items:
+  - **Shop** (the coin flap at an innkeeper's dialog) and **Inventory** tab: buy items with the money pool, see and use what
+    you own. The Shop closes with the dialog, in combat and in a duel. Catch items:
     **Delicious Meat** (13 AzeCoin: every catch roll succeeds for 20 seconds, everywhere; a small clock shows the seconds
     left), **Magic Trap** (125: catches a normal enemy at once, at any health, without a fight), **Elite Magic Trap**
     (250: normal or elite) and **Rare Magic Trap** (375: normal, elite, rare or rare elite); none of these catches a
@@ -130,7 +132,7 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
       companion 1 heart (also asleep; it counts for the TLevel like a heart from care).
       **Campfire Kit** (100 AzeCoin): Use rests the party anywhere like at an inn (wounds healed, fainted ones up, all
       needs full); refused during a duel or when the party is already rested. Never used on its own.
-      A click on a companion's heart (the AZEcaught panel or the pet view) opens its **heart history**: the last 50
+      A click on a companion's heart (the AzeCaught panel or the pet view) opens its **heart history**: the last 50
       changes with time, reason (fed, watered, petted, neglect, Heart Medallion ...), +/- and the hearts after it;
       neglect losses in a row share one line ("x3"). Kept per companion, never sent to the guild.
     - **Trinkets** (owned once, one trinket slot in the Inventory beside the charm slot: Put on / Take off): **Sleeping
@@ -141,7 +143,7 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
     - **Arena**: **War Paint** (63 AzeCoin: attack +10% for 3 fights), **Bark Skin** (63: health +10% for 3 fights), **Swift
       Tonic** (25: speed +25% for one fight). A fight is used when your fighter is sent (a request or an accept); the
       buff icons show next to the fighter for everyone.
-    - **Duel items** (used from the Items menu of a companion duel, at most 3 per fight, each uses your turn):
+    - **Duel items** (used from the Items menu of a companion duel, at most 3 per fight, each uses your turn; items come before moves):
       **Healing Draught** (20 AzeCoin: heals the active companion by 35% of its health; not at full health),
       **Greater Healing Draught** (50: the same with 65%, for long boss duels),
       **Smelling Salts** (40: a fainted companion of your team gets up with 25% and waits on the bench; you pick it
@@ -156,31 +158,31 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
       uses the care items and the Heart Medallion on the companion shown.
     - **Games**: **Dash Shield** (3 AzeCoin: the next Companion Dash run survives one hit) and **Head Start** (1: the next run
       starts at 200 m; those 200 m do not count on the guild board), armed with the two buttons beside the start icon; **Survivor Bomb**
-      (25: a button during a Survivor run with a stake of at most 250 AzeCoin, clears every monster on the screen, once per
+      (25: a button during a Companion Survivor run with a stake of at most 250 AzeCoin, clears every monster on the screen, once per
       run). Runs that used an item carry a bag icon on the boards and in the feeds.
     Catches with items pay the normal reward (a trap: that of a best-moment catch). While you own catch items, a small
     bag sits next to your target's rope icon (also at full health): click it for a row of your catch items, click one
     to use it (a trap on the target), click anywhere else to close it. A refused trap is kept.
   - The chance depends on how fast the enemy dies after the throw: 90% within 1 second, falling evenly to 20% at the end
     of the 3 seconds (the health does not count); elite, rare, rare elite and boss NPCs subtract 5, 10, 15 and 25 points. A catch pays a reward into the money pool (whole AzeCoin): the riskier the catch, the more.
-  - The collection has two sections: **Caught** (no limit; duplicates count) and **Seen** (every enemy you fought with
-    its highest level and how often you met it, the 100 seen most recently). The preview and the hover panel show
-    the history: seen, killed, caught x/y, first and last seen. The Caught list is read-only: party rows are
-    highlighted in gold and box rows carry a box icon; the party is changed in the companion box at an innkeeper.
+  - The collection has two sections: **Seen** (every enemy you fought with its highest level and how often you met it,
+    the 100 seen most recently) and **Duels** (the NPCs and players you dueled). The preview and the hover panel show
+    the history: seen, killed, caught x/y, first and last seen. The **box icon** before them opens your party anywhere
+    (see Companion box below).
   - Hover the model to see everything known about the NPC. Its needs come from its stats: e.g. beasts are hungrier,
     undead and mechanical companions never get thirsty, rage users and rare NPCs get needy sooner.
-  - Every catch is its own companion in your **roster** (Collection > Caught: one row per companion, its arena level
-    and NPC level). You carry a **party of up to 6**; every other companion waits in the **companion box** (see below).
+  - Every catch is its own companion in your **roster** (no limit; duplicates count). You carry a **party of up to 6**; every other companion waits in the **companion box** (see below).
     A new catch joins the party while it has room, else it goes into the box (the catch message says so). Every party member
     lives on its own: needs, hearts, streaks, XP, its own training and death. Resting companions are frozen: no
     needs, no death. The Companion view shows the active ones as a carousel: arrows beside the model and one dot per
     companion (gold = shown, red pulsing = needs care, a click shows it). Care, care items and training act on the
-    companion shown or clicked; the games (arena, Companion Dash, Lane Runner, Survivor) use the shown one, and the
-    duels use the whole party. The guild sees your strongest active companion (highest TLevel).
+    companion shown or clicked. The first one of the party is your **main companion**: the games (Companion Dash, Companion
+    Surfer, Companion Survivor) play with it, it starts a duel, and it is shown after the login. The duels use the whole party. The guild sees your
+    strongest active companion (highest TLevel).
     Every companion can be given a nickname **once** (up to 24 characters): right-click it in the companion box and
     choose **Rename**, type the name and press the tick (the cross cancels). The same works by clicking the shown
     companion's name or with `/gg caught name <text>`. Guild members see the nickname in the guild list and in fights, with
-    the species on hover. Hover over the name (or a roster row) to see where and when it was caught (companions caught
+    the species on hover. Hover over the name (or its portrait in the companion box) to see where and when it was caught (companions caught
     before 0.12.0 have no record of it). In play time only, the active one needs water every hour, food every 2 hours,
     petting every 2 hours and 1 hour of sleep every 4 hours; the bars show the thresholds.
   - **Companion** view: a click on a need bar cares for it (Food bar feeds, Water waters, Petting pets, Energy puts it
@@ -200,7 +202,7 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
     they decline. **Both fighters stake the lower of the two wagers:** if you offer 100 and they answer 50, both stake
     50 and your other 50 come back to your pool as soon as your client sees the accept (once). The first of each side fight; the winner stays in with its health and running effects and meets
     the next one; the side without fighters left loses. Every companion that entered gains XP (more per opponent it
-    beat). Both players need the **same GuildGames version**, otherwise requests and accepts are refused. 5 minutes
+    beat). Both players need the **same AzeCaught version**, otherwise requests and accepts are refused. 5 minutes
     after the accept the fight is decided on its own (no input: stats, arena level, training, hearts, needs and the
     creature type's ability decide). In those 5 minutes the rest of the guild can bet on either side (one bet each).
     **The pot:** each fighter's wager is the first stake on their own side, every bet joins its side; the winning side
@@ -210,19 +212,21 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
     and Fights pages. A decided fight shows "watch!": its result, the pot and the bets are paid only after you watched
     the replay in the Arena view (`/gg arena`), or on their own an hour after the fight.
 - **Companion duels:** target a guild member near you and click the crossed swords next to their name (both need
-  the same GuildGames version, and both need a companion; not in combat, not in a raid, battleground or arena). In a
+  the same AzeCaught version, and both need a companion; not in combat, not in a raid, battleground or arena). In a
   5-player dungeon the distance does not matter: anyone in the dungeon can be invited. They get a prompt (Accept /
   Decline, 30 s). Each side's whole party fights, in party order, with no pick step (the other side's team stays
   hidden, only how many there are). The fight has its own window: the opponent's companion top right, yours from
-  behind bottom left, each with health, team dots and an icon row (block, attack and defense stages). On your turn
-  (60 s, the ring turns red in the last 10 s): **Fight** opens your companion's four moves (first Attack, Block,
+  behind bottom left, each with health, team dots and an icon row (block, attack and defense stages). Every round both
+  sides choose at the same time and in secret (60 s, the ring turns red in the last 10 s), then the faster companion acts
+  first: a switch comes before items, items before moves that always act first (Block), those before all others; quick
+  moves count with 1.5 times the speed, slow ones with 0.7 times. A companion that faints before its turn loses it. Your choices: **Fight** opens your companion's four moves (first Attack, Block,
   Defense Up, Attack Up; a greyed one says why in its tooltip), **Switch** sends in another companion, **Items** uses a battle item (at most 3 per fight,
   each uses your turn), **Give up** asks first. Every move plays with poses, particles and floating numbers. A fainted companion is replaced from the switch
   list. The end shows Victory, Defeat, Draw or Duel cancelled for 5 s. Duels cost nothing and change no stats; leaving
-  or running out of time ends them. Combat pauses them by default: while either player fights, the timers stand, a
+  or running out of time loses the duel (if neither side chose, nobody wins). Combat pauses them by default: while either player fights, the timers stand, a
   Paused box names who is in combat, and the duel goes on when both are out of it (5 minutes paused in total end it
   without a winner). The inviter's choice counts for both (a pause icon on the invite); against NPCs your own does.
-  Options > AddOns > GuildGames AZEcaught > Companion duels: invites on/off, battle effects full or reduced, in combat
+  Options > AddOns > AzeCaught > Companion duels: invites on/off, battle effects full or reduced, in combat
   pause or end the duel.
 - **Duels with other guilds:** optional, asked once after the login (options: Companion duels). The crossed swords then
   also appear at nearby players of another guild, or without one, who said yes too. Same rules as guild duels. The
@@ -230,20 +234,20 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   pays 20 AzeCoin (a surrender does not). The Arena view keeps a list of these opponents. Everything else stays in the guild.
 - **Duel level ("DLvl"):** every fight context (duel plate, NPC duel icon, team picker, Abilities tab, roster row,
   a creature's info panel) shows one level for a fighter's strength: the level of an untrained normal creature with
-  the same attack and defense, so rarity, training, arena level, hearts and buffs are all in it. Rarity adds only a
+  the same strength (attack and defense count twice, speed once), so rarity, training, arena level, hearts and buffs are all in it. Rarity adds only a
   little (elite x1.05, rare x1.1, rare elite x1.2, world boss x1.3 on the combat stats). The arena level and the TLevel
   stay in the tooltips.
 - **Abilities and spellbooks:** 100 duel abilities over 8 elements and 4 rarities (cooldowns, misses, strengths and
   weaknesses by creature type, damage and healing over time, stun, sleep, shields, counters, arena fields). A
-  companion knows 4 moves. The AZEcaught tab **Abilities** (book icon, next to Companion) shows one companion at a
+  companion knows 4 moves. The AzeCaught tab **Abilities** (book icon, next to Companion) shows one companion at a
   time (arrows through your roster) with its type, weakness and resistance, its 4 move cards and your spellbooks.
   Click a card to replace that move: choose a spellbook, compare old and new (green and red arrows), **Learn**; the
   old move and the book are gone for good. Some creature types learn abilities others cannot. Books come from weekly
-  tasks (below), the Shop's **Spellbooks** section and the **Mystery Tome** (200 AzeCoin in the Shop's item list: Use
+  tasks (below), the Shop's **Spellbooks** section (at an innkeeper) and the **Mystery Tome** (200 AzeCoin in the Shop's item list: Use
   turns it into a random book, 75% common, 20% rare, 5% epic), and are not giftable; no teaching during a duel.
 - **NPC duels:** target an NPC you cannot attack and click the crossed swords right of its nameplate (or the target
   frame), like for a guild member; greyed with a badge when too far away (about 28 yards) or in combat. Turn the icon
-  off in Options > AddOns > GuildGames AZEcaught > Companion duels or with `/gg caught duelicon on|off`. Its team is the same every time and for everyone (seeded by the NPC, its zone and level). The first win
+  off in Options > AddOns > AzeCaught > Companion duels or with `/gg caught duelicon on|off`. Its team is the same every time and for everyone (seeded by the NPC, its zone and level). The first win
   pays your team XP and 5 + level / 4 AzeCoin, once per NPC; the tooltip shows its team and your record.
 - **NPC duel dialogue:** the click opens a small dialogue window first: the NPC introduces itself (a boss names the team
   you will face), page by page with the arrow; on the last page reply "Let's fight!" to start the duel or leave
@@ -268,10 +272,12 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   after another (a click skips it). Only the party is healed; the box is not touched. Not during a duel.
 - **Companion box:** the innkeeper's dialog has a second tab (box icon) that opens the companion box: your party as a
   belt of six sockets on top, the box as a ring of 3D portraits below (pages, an icon sorts by newest / level / rarity
-  / type). Drag a box companion onto a socket to add it or swap it with the one there, drag party members to reorder
-  them or onto the ring to store them. Dropping on the gate in the ring's centre, or right-click > **Release**, lets a
+  / type). Drag a box companion onto a socket to add it or swap it with the one there, drag a party member onto
+  another one to swap their places or onto the ring to store it. Dropping on the gate in the ring's centre, or right-click > **Release**, lets a
   companion go for good (it asks first). Moves are free. Boxed companions are frozen: no needs, no wounds, no training
   (a training stops when its companion goes into the box). Not during a duel or in combat; it closes with the dialog.
+  The box icon in the Collection opens the upper part anywhere: drag to change the order of your party (place 1 leads
+  the duels). The spyglass there shows the box below it, to look at only: swapping and releasing need an innkeeper.
   On the road, a (Greater) Healing Draught, Smelling Salts or a Phoenix Feather from the Abilities view's Items tab helps
   one companion; a Campfire Kit rests the whole party.
 - **Creature library:** NPC teams come from a creature library shipped with the addon, built from real player data.
@@ -286,23 +292,25 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   dungeon's creatures, stronger than ordinary NPCs. Each boss opens only after the one before it is beaten (per
   character, it never resets); a first win pays the boss coins and its trophy, a loss can be retried at once. The first win also **catches the boss**: a window
   shows it with a glowing rope, a click throws it and the boss joins your companions (closed without a click, the
-  ring shows the boss with a rope until you catch it). Every boss has its own legendary **boss move** named after it
-  ("Jergosh's Curse"); 20 famous bosses have a signature move (Herod's "Whirlwind") and 27 a combo move whose card turns gold at its moment ("Butcher's Cut" on a bleeding target); learnable by companions of the boss's creature type; the boss fights with it. The catch
-  gives the boss's **book**: after the catch animation the book grows out of the rope in a holy aura, a click takes it
+  ring shows the boss with a rope until you catch it). The last two bosses of a dungeon each have their own legendary **boss move** (Herod's "Whirlwind", Cookie's "Stew"),
+  learnable by companions of the boss's creature type: some leave something that waits (a mark, a trap, a pot, vines on a
+  side), some are combo moves whose card turns gold at their moment. Every other boss uses a common, rare or epic ability;
+  the boss fights with its move. The catch
+  gives the **book** of that move: after the catch animation the book grows out of the rope in a holy aura, a click takes it
   with a big "You received" (it is in your bags from the catch on, also when you close the window early; a full stack
   keeps the catch but not the book). On a legendary shop day the second legendary slot sells a boss book. Their tooltips
   say where they came from. Escape, a click outside, combat or leaving the dungeon close it. Drag it anywhere (the
   spot is kept for the account); Ctrl-click hides it until your next visit. It hides in combat and outside dungeons. Raids have no bubble yet.
-- **Dungeon browser:** AZEcaught > collection, the small dungeon button after "Duels" opens a full-screen map of
+- **Dungeon browser:** AzeCaught > collection, the small dungeon button after "Duels" opens a full-screen map of
   every Classic dungeon, by level. Each dungeon is one icon with its beaten count (a rope while a catch waits, a crown
   when every boss is caught); hover it for the level range and your results. Drag to move the map. A click on a
   dungeon shows its boss ring around the icon (hover a boss for its level, boss move and the days you beat and caught
   it); a click on another dungeon switches, a click on the open one or on empty map closes it. Nothing there starts a
   fight or a catch: that stays inside the dungeon. The raids stand locked on the map ("not supported yet"). Opened
   inside a dungeon, it starts on that dungeon's ring. Escape, the close button or combat close it.
-- **Spellbook shop:** Shop > Spellbooks offers 10 books a day, the same for the whole guild: every rarity every
+- **Spellbook shop:** the innkeeper's Shop > Spellbooks offers 10 books a day, the same for the whole guild: every rarity every
   day (5 common, 2 rare, 2 epic, 1 legendary); on about one day in seven a dungeon boss's book takes the second epic
-  slot, marked with a gold star on the Shop tab until you open it). Prices 100 / 300 / 800 / 2000 AzeCoin; each offer once per character per day. New books at 00:00 UTC (the
+  slot, marked with a gold star on the shop flap until you open it). Prices 100 / 300 / 800 / 2000 AzeCoin; each offer once per character per day. New books at 00:00 UTC (the
   clock shows when); a row with a warning sign is a book none of your companions can learn yet.
 - **Challenges (world events):** every week (Monday 00:00 UTC) brings 4 tasks out in the world and one timed run, the
   same for every member. Tasks count kills of enemies that fought you (some only beasts, undead, spiders or scorpids,
@@ -324,8 +332,8 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   one full loop is needed, the roundest circle of the week wins (a tie goes to the bigger circle), and you can try as
   often as you like. A mount, a group, a loading screen or a zone change aborts it. Click a task (or the run card) to see every member's progress. Completions show a banner with a
   sound; if you turn it on, yours also post one line to guild chat (out of combat; off by default). All three are on
-  the options page (Options > AddOns > GuildGames AZEcaught > Challenges).
-- **Guild boards:** six boards, one per game: Companion Dash (longest run), Survivor (longest survival), Survivor Dash
+  the options page (Options > AddOns > AzeCaught > Challenges).
+- **Guild boards:** six boards, one per game: Companion Dash (longest run), Companion Survivor (longest survival), Companion Surfer
   (longest run), Coin flip (longest win streak), Slots (highest multiplier) and TLevel (highest companion TLevel). Each
   has a **Today** board (UTC day) and a **This week** board (Monday 00:00 UTC); switch them above the board. Free plays
   count like staked ones. When a period ends, places 1-3 are paid once: daily 60 / 40 / 25 AzeCoin, weekly 300 / 200 /
@@ -341,11 +349,11 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   reminder and verbose settings are shared by the account. After updating from 0.18 or older, the first character you
   log in takes over the data saved so far; your other characters start fresh with 20 AzeCoin (an open arena fight or a
   pending stake stays with the character that made it).
-- **Daily win limit:** Survivor and Survivor Dash each have their own limit: their wins can raise your pool by at
+- **Daily win limit:** Companion Survivor and Companion Surfer each have their own limit: their wins can raise your pool by at
   most 500 AzeCoin a day (coin flip and slots have none: high risk, high reward) (net: a loss in that game makes room again; the day starts at
-  00:00 UTC). Hover the pool amount for the details (won today, what was not paid, what is left, when it starts again and why). A "!" next to the stake warns before you play: orange when a Survivor or Survivor Dash win would be cut or the limit is reached, red when the stake is more than your pool, grey for big wins that would be cut and for free play; hover it for the reason. You can keep
+  00:00 UTC). Hover the pool amount for the details (won today, what was not paid, what is left, when it starts again and why). A "!" next to the stake warns before you play: orange when a Companion Survivor or Companion Surfer win would be cut or the limit is reached, red when the stake is more than your pool, grey for big wins that would be cut and for free play; hover it for the reason. You can keep
   playing at the limit, but a win pays nothing more that day; the guild boards still count. A stake of
-  0 is free play: nothing is won or lost, but the play counts on the guild board. The coin flip and slots wait while a Survivor run
+  0 is free play: nothing is won or lost, but the play counts on the guild board. The coin flip and slots wait while a Companion Survivor run
   with a stake is open.
 - **Window:** the icons at the top left switch the game (hover for the name); the AzeCoin balance sits in the bar at
   the bottom. Drag the handle in the bottom-left
@@ -354,14 +362,14 @@ WoW Forever (interface 16001). The games started in TalentShare 0.6.0 and moved 
   newest first).
 - `/gg tour [off]`: the first steps tour
 - `/gg version | comm | hello | debug [n] | trace [n] [problems] | clean [confirm] | locale [code|auto]`
-- AZEcaught diagnostics: `/gg caught state | log [n] [filter] | wallet | chance | collection | dump [unit] | verbose on|off |
-  notify on|off | export | probe | model` (`model`: the companion model's animations and camera, shown for 15 s). Every catch logs everything the client tells about the NPC (`/gg caught log 1 catch.dump`). The journal keeps the last 400 AZEcaught steps (throws, rolls with every factor, care, hearts, money).
+- AzeCaught diagnostics: `/gg caught state | log [n] [filter] | wallet | chance | collection | dump [unit] | verbose on|off |
+  notify on|off | export | probe | model` (`model`: the companion model's animations and camera, shown for 15 s). Every catch logs everything the client tells about the NPC (`/gg caught log 1 catch.dump`). The journal keeps the last 400 AzeCaught steps (throws, rolls with every factor, care, hearts, money).
 
 ## How it syncs
-Every guild member running GuildGames shares one record of results (copper amounts, the last 4 weeks and the 20 latest
+Every guild member running AzeCaught shares one record of results (copper amounts, the last 4 weeks and the 20 latest
 plays per game). A play is decided and **stored before** the animation runs, and is then announced with a coalesced
 HELLO (at most one every 30 s). Everything goes over the guild channel: peers ask for the record there and one answer
-serves every member who is behind (since 1.0.0; GuildGames 0.x cannot sync with 1.0 and later). Only the
+serves every member who is behind (since 1.0.0; version 0.x cannot sync with 1.0 and later). Only the
 author of a record can send it, and every record is validated (shape, bounds, internal consistency). Results are
 self-reported, so the guild has to trust its members.
 
@@ -381,8 +389,13 @@ channel says who takes duels, the duel itself goes by addon whisper. No records 
   `GuildGamesDevDB` and prefix `GGamesDev`. `--live [--force]` also installs the dist zip as `AddOns\GuildGames`.
 - Package: `python tools/pipeline/build.py guildgames` builds the reproducible `dist/GuildGames-<version>.zip` (the files
   in `ship` of `tools/pipeline.json`, the library as real files). See [tools/pipeline](../tools/pipeline/README.md).
-- Dev only, AZEcaught: `/ggd caught setup [items|boost]` (one start state: a test companion if none, 3000 AzeCoin, 3 of
-  every shop item, the window on the Shop tab; `items` only the items, `boost` also starts Delicious Meat),
+- Companion Survivor: `Core/Minigames/Survivor.lua` is generated. Change `survivor/src` (TypeScript), then run
+  `npm run build` and `npm test` in `survivor/` (`npm run all` also rebuilds the skills page and runs the whole suite).
+- Dev only, in-game checks: `/ggd tests` (all features), `/ggd test<word> [check]` (prepares a check and says what to look at), `/ggd next`,
+  `/ggd ok`, `/ggd fail <note>`. The whole list is `docs/test-commands.md`, made by `python tools/test_commands.py` from
+  `tools/test_commands.txt`; every open check in a `verify.md` needs a line there.
+- Dev only, AzeCaught: `/ggd caught setup [items|boost]` (one start state: a test companion if none, 3000 AzeCoin, 3 of
+  every shop item, the window on the Inventory tab; `/ggd shop [books]` opens the Shop without an innkeeper; `items` only the items, `boost` also starts Delicious Meat),
   `/ggd caught add` (target or a test NPC as caught), `time <minutes>` (fast-forward play time),
   `give <AzeCoin>`, `force` (next roll catches), `need <name> <0-100>`, `week` (settle the ended guild board periods now),
   `restore <code>` (a companion from a restore code built out of a backup with `AzeCaught.RestoreCode`, once per
@@ -404,7 +417,9 @@ channel says who takes duels, the duel itself goes by addon whisper. No records 
   Fight starts its duel), `beat [key] [n]` (bosses 1..n beaten without a duel), `catch [key] [n]` (the catch window),
   `reveal [key] [n]` (a preview of boss n's catch window and book reveal: nothing is caught or given),
   `reset [key] [catch]` (forget wins and catches, or only the catches), `moves [key]` (each boss's move),
-  `book [key] [n]` (a boss move's book into the bags), `models [key]` (which boss models draw);
+  `book [key] [n]` (the book of the boss's move into the bags), `models [key]` (which boss models draw),
+  `record [on|off|list|clear]` (notes every creature you see in a dungeon). The nine dungeons new in WoW Forever
+  (`hallofthanes` ... `shapersterrace`, `Core/Data/ForeverDungeonData.lua`) are in the dev build only until they are checked;
   `[key]` defaults to the dungeon you are in, else ragefire. `/ggd duel win` wins the running duel at once.
 - Self tests with one player (dev build, `UI/SelfTest.lua`): `/ggd testoutside`, `/ggd testinvite`, `/ggd testtour`,
   `/ggd testall`, `/ggd testclean`. Results go to the chat and, after `/reload`, to the saved journal ("selftest").

@@ -36,11 +36,11 @@ local Communication = LibStub("LibGuildSync-1.0").Channel.New({
     end,
     onIncompatible = function(kind)
         if kind == "newer" then
-            addon.Print(Text["A guild member runs a newer GuildGames that cannot sync with this version. Please update the addon."])
+            addon.Print(Text["A guild member runs a newer AzeCaught that cannot sync with this version. Please update the addon."])
         elseif kind == "older" then
-            addon.Print(Text["A guild member runs an older GuildGames that cannot sync with this version."])
+            addon.Print(Text["A guild member runs an older AzeCaught that cannot sync with this version."])
         else
-            addon.Print(Text["A guild member runs a newer GuildGames with extra features. Updating is recommended."])
+            addon.Print(Text["A guild member runs a newer AzeCaught with extra features. Updating is recommended."])
         end
     end,
     onIdentityProblem = function()

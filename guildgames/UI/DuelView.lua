@@ -8,7 +8,8 @@ local addonName, addon = ...
 -- from the effect plans of Core/View/DuelModel.lua (poses, particles, numbers); input waits until they are over.
 -- At the end one big icon and a word show for 5 s, the winner cheers, the frame closes.
 -- The view only draws the session and submits for my seat: it never knows whether the other side is a player, a bot
--- or me. In "both" the side whose turn it is acts (side A stays at the bottom); in "watch" it only shows.
+-- or me. Both sides choose in secret, then the round plays; in "both" side A chooses, then side B (side A stays at the
+-- bottom); in "watch" it only shows.
 -- Every part is placed from DuelView.Layout (docs/ui-rules.md); every model through UI/ModelView.lua.
 ---@class DuelViewModule
 local DuelView = {}
@@ -30,6 +31,7 @@ DuelView.ICONS = {
     attack = "Interface\\Icons\\INV_Sword_04", items = "Interface\\Icons\\INV_Misc_Bag_08",
     switch = "Interface\\Icons\\Ability_Hunter_BeastCall", forfeit = "Interface\\Icons\\Ability_Rogue_FeignDeath",
     back = "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Up", turn = "Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up",
+    chosen = "Interface\\RaidFrame\\ReadyCheck-Ready",
     block = "Interface\\Icons\\INV_Shield_06", atk = "Interface\\Icons\\Ability_Warrior_BattleShout",
     def = "Interface\\Icons\\Ability_Warrior_DefensiveStance", cooldown = "Interface\\Icons\\INV_Misc_PocketWatch_01",
     refused = "Interface\\RaidFrame\\ReadyCheck-NotReady",
@@ -48,6 +50,13 @@ DuelView.STATUS_ICONS = {
     charge = "Interface\\Icons\\Spell_Nature_Earthquake", stun = "Interface\\Icons\\Spell_Frost_Stun",
     sleep = "Interface\\Icons\\Spell_Nature_Sleep", silence = "Interface\\Icons\\Spell_Frost_IceShock",
     taunt = "Interface\\Icons\\Spell_Nature_Reincarnation",
+    -- what waits (DuelWaits), on the duelist and on its side of the field
+    weaken = "Interface\\Icons\\Spell_Shadow_CurseOfTounges", panic = "Interface\\Icons\\Spell_Shadow_Possession",
+    echo = "Interface\\Icons\\Spell_Shadow_ShadowBolt", smoke = "Interface\\Icons\\Ability_Vanish",
+    ambush = "Interface\\Icons\\Ability_Stealth", crystal = "Interface\\Icons\\INV_Misc_Gem_Crystal_01",
+    coating = "Interface\\Icons\\Spell_Nature_CorrosiveBreath", bloodthirst = "Interface\\Icons\\Spell_Shadow_BurningSpirit",
+    vines = "Interface\\Icons\\Spell_Nature_StrangleVines", jets = "Interface\\Icons\\Spell_Fire_LavaSpawn",
+    stew = "Interface\\Icons\\INV_Misc_Food_15", pack = "Interface\\Icons\\Ability_Hunter_Pet_Wolf",
 }
 
 DuelView.ELEMENT_ICONS = {}
@@ -100,7 +109,9 @@ function DuelView.Layout(options)
         add(prefix .. "Turn", "plate", left + 4, top + 4, left + 18, top + 18)
         add(prefix .. "Name", "plate", left + 22, top + 4, left + 160, top + 18)
         add(prefix .. "Level", "plate", left + 164, top + 4, left + 212, top + 18)
-        add(prefix .. "Health", "plate", left + 4, top + 22, left + 212, top + 36)
+        add(prefix .. "Health", "plate", left + 4, top + 22, left + 160, top + 36)
+        add(prefix .. "Speed", "plate", left + 166, top + 22, left + 180, top + 36)
+        add(prefix .. "SpeedValue", "plate", left + 183, top + 22, left + 212, top + 36)
         for dot = 1, addon.Duel.TEAM_LIMIT do
             local x = left + 4 + (dot - 1) * 12
             add(prefix .. "Dot" .. dot, "plate", x, top + 42, x + 10, top + 52)
@@ -135,6 +146,7 @@ function DuelView.Layout(options)
             add("move" .. card .. "Icon", "card", left + 3, top + 3, left + 31, top + 31)
             add("move" .. card .. "Name", "card", left + 36, top + 3, left + 170, top + 16)
             add("move" .. card .. "Element", "card", left + 36, top + 18, left + 50, top + 31)
+            add("move" .. card .. "Haste", "card", left + 54, top + 18, left + 67, top + 31)
             add("move" .. card .. "Reason", "card", left + 172, top + 3, left + 186, top + 17)
             add("move" .. card .. "Cooldown", "card", left + 188, top + 3, left + 202, top + 17)
         end
@@ -190,7 +202,8 @@ end
 ---@field top "a"|"b"
 ---@field players table<string, string> player name per side (nil: a side I play)
 ---@field shown DuelState the state the view shows (lags behind the session while events play)
----@field queue table[] actions waiting to play: { events, state, contexts }
+---@field items table<string, { session: table, id: string }> per side: the battle item chosen for this round
+---@field queue table[] parts of actions waiting to play: { events, state, contexts }
 ---@field current table|nil the action playing: { item, index, started, plan, step }
 ---@field menu "main"|"moves"|"items"|"target"|"switch"
 ---@field itemID string|nil the battle item whose target the "target" menu picks
@@ -199,7 +212,7 @@ end
 ---@field resultUntil number|nil
 ---@field lastSecond integer|nil the ring's last ticked second
 ---@field particles { untilTime: number, count: integer }[]
-DuelView.state = { mySides = {}, players = {}, queue = {}, particles = {}, menu = "main", bottom = "a", top = "b" }
+DuelView.state = { mySides = {}, players = {}, items = {}, queue = {}, particles = {}, menu = "main", bottom = "a", top = "b" }
 local state = DuelView.state
 local widgets = {}
 DuelView.widgets = widgets
@@ -263,7 +276,7 @@ local function buildPlate(position)
         local row = plate.row
         if not row then return nil end
         local levels = { Format(Text["DLvl {n}"], { n = row.level }),
-            Text["DLvl (duel level): strength in a fight, from attack and defense."],
+            Text["DLvl (duel level): strength in a fight, from attack, defense and speed."],
             Format(Text["Arena level {level}"], { level = row.arenaLevel }) }
         if row.tlevel then levels[#levels + 1] = Format(Text["TLevel {level}"], { level = row.tlevel }) end
         return row.fullName, row.species, table.concat(levels, "\n")
@@ -274,6 +287,14 @@ local function buildPlate(position)
     bar.fill = bar:CreateTexture(nil, "ARTWORK"); bar.fill:SetPoint("TOPLEFT"); bar.fill:SetPoint("BOTTOMLEFT")
     bar.text = Widgets.CreateFontString(bar, "GameFontHighlightSmall", "CENTER"); bar.text:SetAllPoints()
     plate.bar = bar
+    plate.speed = iconFrame(plate, 14)
+    SetTextureOr(plate.speed.icon, Model.DUEL_SPEED_ICONS.speed, { 0.6, 0.8, 1 })
+    plate.speedValue = Widgets.CreateFontString(plate, "GameFontHighlightSmall", "LEFT")
+    tooltip(plate.speed, function()
+        if not plate.row then return nil end
+        return Format(Text["Speed {n}"], { n = plate.row.speed }),
+            Text["The faster companion acts first. A switch comes before items, items before moves; quick and slow moves change the speed."]
+    end)
     plate.dots = {}
     for dot = 1, addon.Duel.TEAM_LIMIT do
         local texture = plate:CreateTexture(nil, "ARTWORK")
@@ -340,7 +361,7 @@ local function buildMenu()
     tooltip(ring, function()
         local turn = DuelView.Turn()
         if not turn or not turn.side then return nil end
-        return turn.title, Text["When the time runs out, the side to act loses the duel."]
+        return turn.title, Text["Who has not chosen when the time runs out loses the duel. If nobody has, nobody wins."]
     end)
     widgets.ring = ring
     widgets.ringBadge = Widgets.CreateFontString(frame, "GameFontNormal", "CENTER")
@@ -372,6 +393,7 @@ local function buildMenu()
         card.icon = card:CreateTexture(nil, "ARTWORK")
         card.name = Widgets.CreateFontString(card, "GameFontNormalSmall", "LEFT")
         card.element = card:CreateTexture(nil, "ARTWORK")
+        card.haste = card:CreateTexture(nil, "ARTWORK")
         card.reason = card:CreateTexture(nil, "OVERLAY"); SetTextureOr(card.reason, DuelView.ICONS.refused, { 0.9, 0.3, 0.25 })
         card.cooldown = iconFrame(card, 14); SetTextureOr(card.cooldown.icon, DuelView.ICONS.cooldown, { 0.4, 0.7, 1 })
         card:SetScript("OnClick", function() addon.Log.Protected("duel.view", "a move click failed", DuelView.UseMove, card.moveID) end)
@@ -590,6 +612,7 @@ function DuelView.ApplyLayout()
         place(plate, prefix)
         place(plate.turn, prefix .. "Turn"); place(plate.name, prefix .. "Name"); place(plate.nameHover, prefix .. "Name")
         place(plate.level, prefix .. "Level"); place(plate.bar, prefix .. "Health")
+        place(plate.speed, prefix .. "Speed"); place(plate.speedValue, prefix .. "SpeedValue")
         for dot, texture in ipairs(plate.dots) do place(texture, prefix .. "Dot" .. dot) end
         for slot, icon in ipairs(plate.icons) do place(icon, prefix .. "Icon" .. slot) end
     end
@@ -600,7 +623,7 @@ function DuelView.ApplyLayout()
         if place(card, "move" .. index) then
             place(card.icon, "move" .. index .. "Icon"); place(card.name, "move" .. index .. "Name")
             place(card.element, "move" .. index .. "Element"); place(card.reason, "move" .. index .. "Reason")
-            place(card.cooldown, "move" .. index .. "Cooldown")
+            place(card.cooldown, "move" .. index .. "Cooldown"); place(card.haste, "move" .. index .. "Haste")
         end
     end
     for index, slot in ipairs(widgets.items) do
@@ -662,7 +685,7 @@ end
 
 ------------------------------------------------------------------ refresh
 
--- Whose move it is now (nil while no duel shows).
+-- Who still has to answer now (nil while no duel shows).
 ---@return DuelTurnRow|nil
 function DuelView.Turn()
     local session = state.session
@@ -692,6 +715,7 @@ local function refreshPlate(side)
     local red, green = row.share < 0.5 and 1 or 2 * (1 - row.share), row.share > 0.25 and 0.8 or 0.25
     plate.bar.fill:SetColorTexture(red, green, 0.15, 1)
     plate.bar.text:SetText(row.healthText)
+    plate.speedValue:SetText(tostring(row.speed))
     for dot, texture in ipairs(plate.dots) do
         local member = row.team[dot]
         if not member then texture:Hide()
@@ -741,17 +765,31 @@ end
 ---@return string|nil
 function DuelView.MoveStatsText(entry) return addon.Model.DuelMoveStats(entry) end
 
--- The ring, the turn arrows and the menu's enabled state.
+-- The menu button of what my side has chosen for this round, nil before (and while I play both sides).
+---@return "attack"|"items"|"switch"|nil
+function DuelView.ChosenButton()
+    local session, side = state.session, state.bottom
+    if not session or session.phase ~= "fighting" or not state.mySides[side] or state.mySides[state.top] then return nil end
+    local choice = session:Choice(side)
+    return choice and (choice.k == "move" and "attack" or choice.k == "item" and "items" or choice.k == "switch" and "switch") or nil
+end
+
+-- The ring, the marks at the plates (an arrow: still choosing, a tick: has chosen) and the menu's enabled state.
 local function refreshTurn()
     local turn = DuelView.Turn()
     local canAct = DuelView.CanAct()
     for position, plate in pairs(widgets.plates) do
         local side = position == "bottom" and state.bottom or state.top
-        plate.turn:SetShown(turn ~= nil and turn.side == side and state.current == nil and #state.queue == 0)
+        local chosen = turn ~= nil and state.session:HasChosen(side)
+        local need = turn ~= nil and state.session:Needs()[side]
+        plate.turn.chosen = chosen
+        addon.UIHelpers.SetTextureOr(plate.turn, chosen and DuelView.ICONS.chosen or DuelView.ICONS.turn, chosen and { 0.3, 0.9, 0.35 } or { 1, 0.82, 0.25 })
+        plate.turn:SetShown((chosen or need ~= nil and need ~= false) and state.current == nil and #state.queue == 0)
     end
+    local chosenButton = DuelView.ChosenButton()
     widgets.ringBadge:SetText(turn and turn.badge or "")
     local disabledReason = DuelView.IsPaused() and Text["The duel is paused: a player is in combat."]
-        or (turn and not turn.mine) and Text["Not your turn."] or nil
+        or (turn and not turn.mine) and (chosenButton and Text["You have chosen."] or Text["Nothing to choose now."]) or nil
     for kind, button in pairs(widgets.buttons) do
         local enabled = canAct
         local reason = disabledReason
@@ -770,8 +808,11 @@ local function refreshTurn()
         if kind == "back" then enabled = canAct end
         button:EnableMouse(true)
         button.enabled, button.reason = enabled and true or false, (not enabled) and reason or nil
-        button.icon:SetAlpha(enabled and 1 or 0.35)
-        pcall(button.icon.SetDesaturated, button.icon, not enabled)
+        local lit = kind == chosenButton
+        button.lit = lit
+        if lit then button.plate:SetColorTexture(0.55, 0.4, 0.05, 0.75) else button.plate:SetColorTexture(0, 0, 0, 0.5) end
+        button.icon:SetAlpha((enabled or lit) and 1 or 0.35)
+        pcall(button.icon.SetDesaturated, button.icon, not (enabled or lit))
         button.badge:SetShown(itemsOut)
     end
 end
@@ -794,6 +835,9 @@ local function refreshCards()
             card.name:SetTextColor(color[1], color[2], color[3])
             local element = entry.element or "physical"
             SetTextureOr(card.element, DuelView.ELEMENT_ICONS[element] or QUESTION_ICON, Model.DUEL_ELEMENT_COLORS[element] or { 1, 1, 1 })
+            local haste = Model.DuelMoveHaste(entry)
+            if haste then SetTextureOr(card.haste, Model.DUEL_SPEED_ICONS[haste], { 0.6, 0.8, 1 }) end
+            card.haste:SetShown(haste ~= nil)
             card.refusal = addon.Duel.Refusal(state.session.state, turn.side, { k = "move", id = id })
             card.reason:SetShown(card.refusal ~= nil)
             local left = duelist.cd and duelist.cd[id]
@@ -939,7 +983,7 @@ function DuelView.OpenMenu(menu)
     if menu ~= "main" and not DuelView.CanAct() then return end
     local turn = DuelView.Turn()
     if menu == "main" and turn and turn.need == "replace" and turn.mine then return end
-    if menu ~= "main" and menu ~= "switch" and turn.need ~= "turn" then return end
+    if menu ~= "main" and menu ~= "switch" and turn.need ~= "choose" then return end
     if menu == "items" and DuelView.ItemsRefusal(turn) then return end
     state.menu, state.itemID = menu, nil
     DuelView.Refresh()
@@ -950,13 +994,13 @@ end
 ---@return boolean
 function DuelView.UseMove(id)
     local turn = DuelView.Turn()
-    if not id or not DuelView.CanAct() or turn.need ~= "turn" then return false end
+    if not id or not DuelView.CanAct() or turn.need ~= "choose" then return false end
     if addon.Duel.Refusal(state.session.state, turn.side, { k = "move", id = id }) then return false end
     state.menu = "main"
     return submit(turn.side, { k = "move", id = id })
 end
 
--- A switch slot: a switch on my turn, the replacement after a faint.
+-- A switch slot: a switch as my choice, the replacement after a faint.
 ---@param slot integer
 ---@return boolean
 function DuelView.UseSlot(slot)
@@ -968,17 +1012,37 @@ function DuelView.UseSlot(slot)
     return submit(turn.side, action)
 end
 
--- Submits battle item `id` for the side that acts; the item leaves my inventory once the duel took the action (a
--- refused action keeps it).
+-- Chooses battle item `id` for `side`. It leaves my inventory when the round has used it: a lost item is kept.
 ---@param side "a"|"b"
 ---@param action table
 ---@return boolean
 local function submitItem(side, action)
     state.menu, state.itemID = "main", nil
-    if not submit(side, action) then DuelView.Refresh() return false end
-    local ok, reason = addon.Items.Use(action.id, { myName = addon.Utility.Me(), now = addon.Utility.Now(), duel = true })
-    if not ok then addon.Log.Debug("duel.view", "a used battle item was not taken from the inventory", { item = action.id, reason = tostring(reason) }) end
-    return true
+    state.items[side] = { session = state.session, id = action.id }   -- first: the round may run inside the submit
+    if submit(side, action) then return true end
+    state.items[side] = nil
+    DuelView.Refresh()
+    return false
+end
+
+-- After a round: the items my sides chose leave the inventory when they were used.
+---@param session DuelSessionObject
+---@param events table[]
+local function takeUsedItems(session, events)
+    for side, chosen in pairs(state.items) do
+        if chosen.session == session then
+            local used = false
+            for _, event in ipairs(events) do
+                if event.k == "item" and event.s == side and event.id == chosen.id then used = true end
+                if event.k == "lost" and event.s == side and event.id == chosen.id then used = false end
+            end
+            if used then
+                local ok, reason = addon.Items.Use(chosen.id, { myName = addon.Utility.Me(), now = addon.Utility.Now(), duel = true })
+                if not ok then addon.Log.Debug("duel.view", "a used battle item was not taken from the inventory", { item = chosen.id, reason = tostring(reason) }) end
+            end
+        end
+    end
+    state.items = {}
 end
 
 -- An item slot: the item for the side that acts; an item that names a fainted companion opens the target pick first.
@@ -986,7 +1050,7 @@ end
 ---@return boolean
 function DuelView.UseItem(id)
     local turn = DuelView.Turn()
-    if not id or not DuelView.CanAct() or turn.need ~= "turn" then return false end
+    if not id or not DuelView.CanAct() or turn.need ~= "choose" then return false end
     if addon.Items.Count(id) < 1 or addon.Store.db.readonly or DuelView.ItemsRefusal(turn) then return false end
     local action = itemAction(turn.side, id)
     if addon.Duel.Refusal(state.session.state, turn.side, action) then return false end
@@ -1005,7 +1069,7 @@ end
 function DuelView.UseTarget(slot)
     local turn = DuelView.Turn()
     local id = state.itemID
-    if not id or not DuelView.CanAct() or turn.need ~= "turn" or addon.Items.Count(id) < 1 then return false end
+    if not id or not DuelView.CanAct() or turn.need ~= "choose" or addon.Items.Count(id) < 1 then return false end
     local action = itemAction(turn.side, id, slot)
     if addon.Duel.Refusal(state.session.state, turn.side, action) then return false end
     return submitItem(turn.side, action)
@@ -1224,8 +1288,11 @@ function DuelView.RunStep(step, event, item, now)
             if from then duelist.hp, duelist.fainted = from.hp, from.fainted end
         end
         refreshPlate(side)
+    elseif kind == "caption" then
+        addon.UI.Widgets.FitText(widgets.caption, Model.DuelEventText(event, item.state, state.players))
     elseif kind == "stages" then
         copyActive(side, { stages = true, block = true, status = true, cd = true }, item.state)
+        team.waits = copy(item.state.sides[side].waits)
         refreshPlate(side)
     elseif onBench then
         return   -- a heal or revive of a companion that waits: only its numbers change (above)
@@ -1325,13 +1392,24 @@ function DuelView.RunStep(step, event, item, now)
     end
 end
 
--- Queues one accepted action's events (the view plays them in order; nothing is dropped).
+-- Queues one accepted action's events (the view plays them in order; nothing is dropped). A round is queued in its
+-- parts, so each turn plays with the state right after it and not with the end of the round.
 ---@param events table[]
 ---@param after DuelState the session's state after the action
-function DuelView.Enqueue(events, after)
-    local item = { events = events or {}, state = copy(after) }
-    item.contexts = Model.DuelPlanContexts(item.events, item.state, DuelView.Reduced())
-    state.queue[#state.queue + 1] = item
+---@param parts? { last: integer, state: DuelState }[]
+function DuelView.Enqueue(events, after, parts)
+    events = events or {}
+    local next = 1
+    local function queue(last, stateThen)
+        local item = { events = {}, state = copy(stateThen) }
+        for index = next, last do item.events[#item.events + 1] = events[index] end
+        next = last + 1
+        item.contexts = Model.DuelPlanContexts(item.events, item.state, DuelView.Reduced())
+        state.queue[#state.queue + 1] = item
+    end
+    for _, part in ipairs(parts or {}) do if part.last >= next then queue(part.last, part.state) end end
+    if next <= #events or not parts or #parts == 0 then queue(#events, after)
+    else state.queue[#state.queue].state = copy(after) end   -- the last part ends with the whole action
 end
 
 ---@param item table
@@ -1426,7 +1504,7 @@ function DuelView.UpdateEnd(now)
     if state.resultUntil and now >= state.resultUntil then DuelView.Close() end
 end
 
--- The ring: the seconds of the side that acts, red and ticking in the last 10 s of my turn.
+-- The ring: the seconds of the side that acts, red and ticking in the last 10 s of my choice.
 ---@param now number
 function DuelView.UpdateRing(now)
     local session = state.session
@@ -1443,7 +1521,7 @@ function DuelView.UpdateRing(now)
     if low then ring.seconds:SetTextColor(1, 0.25, 0.2); ring.icon:SetVertexColor(1, 0.35, 0.3)
     else ring.seconds:SetTextColor(1, 1, 1); ring.icon:SetVertexColor(1, 1, 1) end
     local paused = DuelView.IsPaused()
-    local key = turn.side .. (session.state and session.state.turn or 0) .. turn.need .. (paused and ":paused" or "")
+    local key = turn.side .. (session.state and session.state.round or 0) .. turn.need .. (paused and ":paused" or "")
     if ring.cooldown and ring.key ~= key then
         ring.key = key
         local total = addon.DuelSession.TIMERS[turn.need] or 60
@@ -1475,7 +1553,7 @@ function DuelView.Open(session)
     end
     state.shown = copy(session.state)
     state.queue, state.current, state.modal, state.result, state.resultUntil, state.menu = {}, nil, nil, nil, nil, "main"
-    state.particles, state.lastSecond = {}, nil
+    state.particles, state.lastSecond, state.items = {}, nil, {}
     widgets.frame:Show()
     widgets.caption:SetText("")
     for _, side in ipairs({ "a", "b" }) do showActive(side) end
@@ -1504,11 +1582,13 @@ addon.Events.On("DUEL_CHANGED", function(session)
 end)
 
 addon.Events.On("DUEL_ACTION", function(session, side, action, events)
+    if events then takeUsedItems(session, events) end
     if session ~= state.session or not session.state then return end
-    DuelView.Enqueue(events, session.state)
+    if not events then DuelView.Refresh() return end   -- a choice was made: nothing to play yet
+    DuelView.Enqueue(events, session.state, session.parts)
 end)
 
 -- my seat's fight prompts: the view reads the needs itself
 local function onPrompt(session) if session == state.session then DuelView.Refresh() end end
-Duels.AddPromptHandler("turn", onPrompt)
+Duels.AddPromptHandler("choose", onPrompt)
 Duels.AddPromptHandler("replace", onPrompt)

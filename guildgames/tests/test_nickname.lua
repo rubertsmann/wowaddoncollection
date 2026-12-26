@@ -249,21 +249,6 @@ return {
         harness.equal(#first.events, #second.events)
     end,
 
-    ["roster rows: the nickname is the name, the species and the catch origin come along"] = function(harness)
-        local addon = fresh(harness)
-        local AzeCaught, Model = addon.AzeCaught, addon.Model
-        local result = catch(addon, 4711, 1, 1429)
-        AzeCaught.SetNickname(result.uid, "Rex|")   -- the bar is removed
-        local rows = Model.BuildRosterRows(AzeCaught.Roster(), AzeCaught.State().collection, AzeCaught.Active())
-        harness.equal(rows[1].name, "Rex")
-        harness.equal(rows[1].nameKey, "rex")
-        harness.equal(rows[1].species, "Npc4711")
-        harness.truthy(rows[1].nicknamed, "nicknamed")
-        harness.equal(rows[1].caughtAt, NOW)
-        harness.equal(rows[1].caughtMap, 1429)
-        harness.equal(rows[1].tlevel, AzeCaught.CompanionLevel(AzeCaught.Roster()[1]))
-    end,
-
     ["guild rows: a peer's nickname shows, the species comes from the NPC id; both escaped"] = function(harness)
         local addon = fresh(harness)
         local AzeCaught, Model = addon.AzeCaught, addon.Model

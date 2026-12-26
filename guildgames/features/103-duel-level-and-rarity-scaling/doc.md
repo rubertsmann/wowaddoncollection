@@ -17,13 +17,14 @@ x1.05, rare x1.1, rare elite x1.2, world boss x1.3), so a world boss no longer o
 - Commands: `/ggd npcduel` and `/ggd` library lines print `DLvl<n>` next to `L<n>` (TLevel).
 
 ## How it works
-- Formula: `Arena.DuelLevel(fighter) = max(1, floor(((atk + def) / 2 - 10) / 2 + 0.5))`, stats clamped to
+- Formula: `Arena.DuelLevel(fighter) = max(1, floor((average - 10) / 2 + 0.5))` with average = (2 atk + 2 def + spd) / 5
+  (feature 196; without a `spd`: (atk + def) / 2), stats clamped to
   1..`Arena.MAXIMUM_STAT`; garbage counts as 1 (`Core/Minigames/Arena.lua`).
 - Rarity: `AzeCaught.COMBAT_RARITY` (`Core/Minigames/AzeCaught.lua`), used by my fighters, NPC duel creatures and the
   catch view alike.
 - Data (SavedVariables): an NPC duel's kept fighter gains optional `dl` (duel level at the end of the fight). Entries
   kept before have none and show no level (their `l` is a TLevel). No schema bump.
-- Messages: no change. The duel level is calculated from the `atk`/`def` a snapshot already carries. Duels and arena
+- Messages: no change. The duel level is calculated from the `atk`/`def`/`spd` a snapshot already carries. Duels and arena
   fights need the exact same version, so 1.5.0 (old stats) is refused.
 - Modules: Arena (DuelLevel), AzeCaught (rarity), DuelModel/Model (rows), DuelView, NpcDuelButton, TeamDialog
   (`AddLevelLines`), AbilitiesView, AzeCaughtPanel, DuelDev.

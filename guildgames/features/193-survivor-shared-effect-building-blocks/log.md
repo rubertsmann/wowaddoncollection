@@ -62,3 +62,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: in-game checks still open
 - Evidence: tag guildgames/v1.22.0
 - Next: user runs 189 verify.md P1-P10 in game
+
+## 2026-12-26 18:56 | TEST | spawns by follow-up kills
+- Did: test in `tests/test_survivor_paths.lua`: a volcano's fireballs and an imp's blast kill, no new volcano or imp is counted or made
+- Result: RF-spawn is OFFLINE now
+- Evidence: test_survivor_paths: 38 passed, 0 failed
+- Next: the user plays the paths (`/ggd testblocks`)

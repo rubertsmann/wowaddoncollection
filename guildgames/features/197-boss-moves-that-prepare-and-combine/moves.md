@@ -1,5 +1,8 @@
 # The 152 moves by category
 
+**Scope changed:** only the 15 moves listed in spec.md are still built. The other rows stay as a pool of ideas, for example for
+the raids.
+
 First values: `P` = power (the base Attack has 28, a plain legendary hit about 100), `%` of health = of maximum health,
 turns = the holder's own turns. Accuracy 100 and cooldown 4 unless noted. The building blocks are in spec.md.
 Checked by script on 2026-12-26 against `Core/Data/BossMoveData.lua`: all 152 bosses, each once, no name twice and none
@@ -107,7 +110,7 @@ Counterplay: stun, sleep or force out the one who builds; finish it before the r
 | 10429 | Rend Blackhand | Dragonback | fire | P40 and you take off: nothing can hit you until your next turn, when you land for P75. |
 | 11492 | Alzzin | Wildshaping | nature | A new shape each use: treant (30% healed), dire wolf (2 hits of P50), satyr (P80, attack and defense of the target down one stage). |
 | 11487 | Kalendris | Shadowform | shadow | P30. For 4 turns you deal 35% more and take 20% less, but can't be healed. |
-| 14324 | Cho'Rush | Change of Garb | arcane | A new robe each use: priest (25% healed, cleansed), mage (P110), shaman (P70, storm damage up 40% for 3 turns). |
+| 14324 | Cho'Rush | Change of Garb | arcane | A new robe each use: priest (P40, 25% healed, cleansed), mage (P110), shaman (P70, storm damage up 40% for 3 turns). |
 | 10506 | Kirtonos | Blood of Innocents | shadow | Costs 15% of your health: your next 2 damaging moves deal 60% more and heal you for 40% of it. |
 | 11622 | Rattlegore | Pile of Bones | physical | P60, 30% stun. Every companion that has fainted in this duel, on either side, adds 25 power, up to 100. |
 | 10432 | Vectus | Unstable Experiment | fire | Goes off in 1 to 3 turns, nobody knows when: P130 on whoever faces you, 20% of it on you. |

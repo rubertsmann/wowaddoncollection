@@ -33,7 +33,7 @@ Restart the game first (new files in the TOC).
 - [ ] Open another game in the middle: the arrow points at the way back; Next goes on.
 - [ ] Enter combat: the tour goes away and comes back afterwards.
 - [ ] After the last step: one-time tips at the care rings, training, inn, bag, dungeon bubble and duel buttons.
-- [ ] Options > AddOns > GuildGames AZEcaught: "Show the tour" sits next to "Show minimal view" without overlap.
+- [ ] Options > AddOns > AzeCaught: "Show the tour" sits next to "Show minimal view" without overlap.
 - [ ] A new account (or `GuildGamesDB` moved away): the tour starts by itself a few seconds after the login.
 
 ## Accepted gaps

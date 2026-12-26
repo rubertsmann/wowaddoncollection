@@ -46,15 +46,18 @@ return {
         end
     end,
 
-    ["duel level: the level of an untrained normal creature with the same attack and defense; garbage gives 1"] = function(harness)
+    ["duel level: the level of an untrained normal creature of the same strength; garbage gives 1"] = function(harness)
         local addon = harness.addon()
         local DuelLevel = addon.Arena.DuelLevel
         for _, level in ipairs({ 1, 10, 20, 60, 100 }) do
             local base = 10 + 2 * level
-            harness.equal(DuelLevel({ atk = base, def = base }), level, "untrained normal level " .. level)
+            harness.equal(DuelLevel({ atk = base, def = base, spd = base }), level, "untrained normal level " .. level)
+            harness.equal(DuelLevel({ atk = base, def = base }), level, "without a speed: attack and defense alone")
         end
         harness.equal(DuelLevel({ atk = 686, def = 505 }), 293, "a 1.5.0 snapshot without tl")
         harness.equal(DuelLevel({ atk = 70, def = 50 }), 25, "the average of attack and defense")
+        harness.equal(DuelLevel({ atk = 70, def = 50, spd = 110 }), 30, "speed counts one fifth")
+        harness.equal(DuelLevel({ atk = 60, def = 60, spd = "x" }), 25, "a bad speed is no speed")
         harness.equal(DuelLevel(nil), 1); harness.equal(DuelLevel("x"), 1); harness.equal(DuelLevel({}), 1)
         harness.equal(DuelLevel({ atk = "big", def = 0 / 0 }), 1, "strings and NaN count as 1")
         harness.equal(DuelLevel({ atk = 0, def = -50 }), 1)
@@ -96,22 +99,14 @@ return {
         harness.equal(hitsToKill(addon, normal, fighter(addon, 60, "normal", 1, 1)), 4, "normal mirror")
     end,
 
-    ["duel level: roster rows and the catch view show it; world boss bars stay in range at low levels"] = function(harness)
+    ["duel level: the catch view shows it; world boss bars stay in range at low levels"] = function(harness)
         local addon = fresh(harness)
         local AzeCaught, Model = addon.AzeCaught, addon.Model
-        local guid = "Creature-0-1-2-3-4949-00000001"
-        assert(AzeCaught.Throw({ guid = guid, health = 0.1, name = "Wolf", level = 10 }, 10, 10, NOW))
-        AzeCaught.forceNextCatch = true
-        local result = assert(AzeCaught.OnDeath(guid, ME, 11, NOW, function() return 0.99 end))
-        local companion = AzeCaught.Companion(result.uid)
-        local rows = Model.BuildRosterRows(AzeCaught.Roster(), AzeCaught.State().collection, AzeCaught.Active())
-        harness.equal(rows[1].duelLevel, addon.Arena.DuelLevel(addon.Arena.Fighter(companion)))
-        harness.truthy(rows[1].duelLevel >= 1)
         -- the catch view: the duel level of the untrained creature at arena level 1
         local entry = { n = "Thrall", lvl = 30, cls = "worldboss" }
         local view = Model.BuildNpcInfo(4949, entry)
         local combat = AzeCaught.CombatStats(4949, entry)
-        harness.equal(view.duelLevel, addon.Arena.DuelLevel({ atk = combat.attack, def = combat.defense }))
+        harness.equal(view.duelLevel, addon.Arena.DuelLevel({ atk = combat.attack, def = combat.defense, spd = combat.speed }))
         for _, stat in ipairs(view.combat) do harness.equal(stat.over, false, stat.key .. " of a level-30 world boss fits the bar") end
     end,
 }

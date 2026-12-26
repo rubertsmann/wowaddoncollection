@@ -1,11 +1,11 @@
 local addonName, addon = ...
 
--- AZEcaught: catch hostile NPCs and raise one as a companion. PURE Lua: no WoW calls. The client side is
+-- AzeCaught: catch hostile NPCs and raise one as a companion. PURE Lua: no WoW calls. The client side is
 -- Core/Game/Catcher.lua (combat log, nameplates, model capture) and UI/AzeCaughtPanel.lua. Clocks and random numbers are
 -- PARAMETERS, so any bug report can be replayed offline from `/gg caught export` and the journal.
 -- Needs change only during ACTIVE (logged-in) time: the client calls AzeCaught.Tick(elapsedSeconds) once a second; each
 -- tick is clamped to MAXIMUM_TICK so a hang or loading screen cannot age the companion.
--- Every step writes one line to the AZEcaught JOURNAL (db.caught.journal, its own ring so combat noise cannot push casino
+-- Every step writes one line to the AzeCaught JOURNAL (db.caught.journal, its own ring so combat noise cannot push casino
 -- lines out of /gg debug); WARNING and ERROR lines are mirrored to the main log; `verbose` echoes every line to chat.
 ---@class AzeCaughtModule
 local AzeCaught = {}
@@ -147,7 +147,7 @@ AzeCaught.killed, AzeCaught.killedCount = {}, 0
 ---@field map? integer uiMapID where it was caught; the zone name is looked up when shown
 ---@field dg? string the dungeon key of a dungeon boss it was caught as
 
--- The bound character's AZEcaught state (Store.Character().caught), every table present.
+-- The bound character's AzeCaught state (Store.Character().caught), every table present.
 ---@return table
 function AzeCaught.State()
     local character = addon.Store.Character()
@@ -162,7 +162,7 @@ function AzeCaught.State()
     return caught
 end
 
--- The AZEcaught settings shared by every character of the account (db.ui.caught): notify, verbose, icon. Before the
+-- The AzeCaught settings shared by every character of the account (db.ui.caught): notify, verbose, icon. Before the
 -- store is loaded, a table for this session.
 ---@return { notify: boolean, verbose: boolean|nil, icon: table|nil }
 function AzeCaught.Settings()
@@ -180,7 +180,7 @@ end
 
 local journalLog = library.Log.New({
     entries = function() return AzeCaught.State().journal end,
-    title = function() return addon.TITLE .. " AZEcaught" end,
+    title = function() return addon.TITLE end,
     isDevelopment = function() return addon.IS_DEVELOPMENT_BUILD end,
 })
 journalLog.MAXIMUM_ENTRIES = AzeCaught.JOURNAL_ENTRIES
@@ -891,7 +891,7 @@ function AzeCaught.DungeonCatch(key, index, myName, now)
     recordCatch(boss.npc, chance, myName, now, result, nil, boss.disp)
     addon.DungeonRun.NoteCaught(key, boss.npc, now)
     -- the boss's book comes with the catch, stored together with it; a full stack keeps the catch
-    local move = addon.DuelAbilities.BossMove(boss.npc)
+    local move = addon.DuelAbilities.BossSkill(boss.npc)
     if move then
         local bookID = addon.Items.BookID(move.id)
         if addon.Items.Give(bookID, "dungeoncatch") then result.book = bookID else result.bookFull = bookID end
@@ -1139,7 +1139,22 @@ local function shownChanged()
     addon.Arena.MirrorTraining()
 end
 
--- The shown companion: the page of the carousels, and the one the one-companion games play with. nil = none active.
+-- The first place of the party changed hands: the new main companion is shown.
+---@param caught table
+---@param before string|nil the uid that was first
+local function followMain(caught, before)
+    if caught.activeIDs[1] ~= before then caught.shownID = caught.activeIDs[1] end
+end
+
+-- The main companion: the first one of the party. The games play with it, and it is shown after the login.
+-- nil = an empty party.
+---@return CompanionState|nil
+function AzeCaught.Main()
+    local caught = AzeCaught.State()
+    return caught.activeIDs[1] and caught.roster[caught.activeIDs[1]] or nil
+end
+
+-- The shown companion: the page of the carousels, the one that care and training act on. nil = none active.
 ---@return CompanionState|nil
 function AzeCaught.Shown()
     local caught = AzeCaught.State()
@@ -1201,10 +1216,11 @@ function AzeCaught.ClearActive()
     shownChanged()
 end
 
--- Takes `uid` out of the active list; when it was shown, its neighbour in the list is shown.
+-- Takes `uid` out of the active list; when it was shown, its neighbour in the list is shown. A new first one is shown.
 ---@param caught table
 ---@param uid string
 local function leaveActive(caught, uid)
+    local main = caught.activeIDs[1]
     for index, activeUid in ipairs(caught.activeIDs) do
         if activeUid == uid then
             table.remove(caught.activeIDs, index)
@@ -1212,6 +1228,7 @@ local function leaveActive(caught, uid)
             break
         end
     end
+    followMain(caught, main)
     shownChanged()
 end
 
@@ -1876,7 +1893,7 @@ function AzeCaught.Boxed(sort)
 end
 
 -- Puts box companion `uid` into party place `slot` (1..MAXIMUM_ACTIVE). An occupied place swaps: the companion in it
--- goes into the box (its training stops) and the new one takes its place; when it was shown, the new one is shown.
+-- goes into the box (its training stops) and the new one takes its place; when it was shown or first, the new one is shown.
 -- A free place (any slot past the party's end) adds it at the end. A party companion is moved within the party
 -- instead (ReorderParty). Returns the companion, or nil and the refusal; third: a training stopped.
 ---@param uid string
@@ -1909,11 +1926,12 @@ function AzeCaught.MoveToParty(uid, slot, now)
             { uid = uid, npc = companion.npc, slot = #caught.activeIDs })
         return companion
     end
-    local leaving = caught.roster[occupant]
+    local leaving, main = caught.roster[occupant], caught.activeIDs[1]
     local trainingCancelled = goToRest(caught, leaving)
     wakeFromRest(caught, companion, now)
     caught.activeIDs[slot] = uid
     if caught.shownID == occupant then caught.shownID = uid end
+    followMain(caught, main)
     shownChanged()
     AzeCaught.NotePeak(companion, now)
     AzeCaught.Journal("INFORMATION", "box.swap", "a box companion swapped with a party companion",
@@ -1937,8 +1955,9 @@ function AzeCaught.MoveToBox(uid, now)
     return ok, nil, trainingCancelled
 end
 
--- Moves party companion `uid` to party place `slot` (a place past the end = the last place); the others close up.
--- The party order is the carousel order and the duel order. Returns true, or nil and the refusal.
+-- Moves party companion `uid` to party place `slot`: it swaps places with the companion there; on a free place it
+-- becomes the last one and the others close up.
+-- The party order is the carousel order and the duel order; a new first one is the main companion and shown. Returns true, or nil and the refusal.
 ---@param uid string
 ---@param slot integer
 ---@return boolean|nil
@@ -1949,14 +1968,21 @@ function AzeCaught.ReorderParty(uid, slot)
     if not AzeCaught.IsActive(uid) then return nil, AzeCaught.Companion(uid) and "boxed" or "unknown" end
     slot = addon.Utility.SafeInteger(slot, 1, AzeCaught.MAXIMUM_ACTIVE)
     if not slot then return nil, "slot" end
+    local occupant = caught.activeIDs[slot]
     slot = math.min(slot, #caught.activeIDs)
     local from
     for index, activeUid in ipairs(caught.activeIDs) do if activeUid == uid then from = index end end
     if from == slot then return nil, "same" end
-    table.remove(caught.activeIDs, from)
-    table.insert(caught.activeIDs, slot, uid)
+    local main = caught.activeIDs[1]
+    if occupant then
+        caught.activeIDs[from], caught.activeIDs[slot] = occupant, uid
+    else
+        table.remove(caught.activeIDs, from)
+        table.insert(caught.activeIDs, uid)
+    end
+    followMain(caught, main)
     shownChanged()
-    AzeCaught.Journal("INFORMATION", "box.order", "the party order changed", { uid = uid, from = from, to = slot })
+    AzeCaught.Journal("INFORMATION", "box.order", "the party order changed", { uid = uid, from = from, to = slot, swappedWith = occupant })
     return true
 end
 
@@ -2529,7 +2555,7 @@ local function sanitizeCompanion(companion, collection)
     return clean
 end
 
--- Re-validates a character's AZEcaught state when it is bound (also the wallet and the arena in it). Returns the number
+-- Re-validates a character's AzeCaught state when it is bound (also the wallet and the arena in it). Returns the number
 -- of dropped items; the caller logs them.
 ---@param holder table the character's state (holder.caught)
 ---@param me string the character (owner of its arena entries)
@@ -2590,6 +2616,7 @@ function AzeCaught.SanitizePersisted(holder, me)
             for _, uid in pairs(caught.activeIDs) do if uid == caught.activeID then listed = true end end
             if not listed then table.insert(caught.activeIDs, 1, caught.activeID); caught.shownID = caught.activeID end
         end
+        caught.shownID = nil   -- every login starts with the main companion
         for _, entry in pairs(collection) do entry.caught = 0 end
         for _, companion in pairs(roster) do
             local entry = collection[companion.npc]
@@ -2775,7 +2802,7 @@ end
 
 ------------------------------------------------------------------ reset (dev build)
 
--- Starts AZEcaught over: collection, companion, active time, weekly peaks/payout, the arena and the guaranteed first
+-- Starts AzeCaught over: collection, companion, active time, weekly peaks/payout, the arena and the guaranteed first
 -- catch are cleared, and so are the runtime throw tables. Kept: settings (icon, notify, verbose) and the journal (the reset line
 -- marks the cut). `withWallet` also clears the ledger; casino results live in the guild's game records and stay.
 ---@param withWallet boolean|nil
@@ -2798,7 +2825,7 @@ function AzeCaught.Reset(withWallet)
     AzeCaught.throws, AzeCaught.rolled, AzeCaught.thrown, AzeCaught.again = {}, {}, {}, {}
     AzeCaught.counted, AzeCaught.countedCount, AzeCaught.killed, AzeCaught.killedCount = {}, 0, {}, 0
     AzeCaught.lastThrowAt, AzeCaught.forceNextCatch = nil, false
-    AzeCaught.Journal("INFORMATION", "dev.reset", "AZEcaught was reset", summary)
+    AzeCaught.Journal("INFORMATION", "dev.reset", "AzeCaught was reset", summary)
     return summary
 end
 

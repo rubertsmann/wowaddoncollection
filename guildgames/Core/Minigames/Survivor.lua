@@ -1,5 +1,5 @@
 -- GENERATED from guildgames/survivor (TypeScript): do not edit. Change src/rules/*.ts or src/view/*.ts, then run
--- `npm run build` in guildgames/survivor. checksum 4e5b6ea2 source 1cd875ee
+-- `npm run build` in guildgames/survivor. checksum a405d1da source a916e69f
 --
 -- Survivor (third game): the whole simulation (rules only), so it runs and is balanced offline, in the addon and in
 -- the web page. UI/SurvivorArena.lua draws a run; Core/Minigames/SurvivorBetting.lua books its stake.
@@ -4278,6 +4278,61 @@ Survivor.Blocks = {
 ____exports.Survivor = Survivor
 return ____exports
  end,
+["view.hud"] = function(...) 
+local ____exports = {}
+local ____rules = require("rules.rules")
+local Survivor = ____rules.Survivor
+local ____mathx = require("rules.mathx")
+local mod = ____mathx.mod
+local function share(value, whole)
+    return whole > 0 and math.max(
+        0,
+        math.min(1, value / whole)
+    ) or 0
+end
+function ____exports.Clock(seconds)
+    local whole = math.max(
+        0,
+        math.floor(seconds)
+    )
+    local rest = mod(whole, 60)
+    return ((tostring(math.floor(whole / 60)) .. ":") .. (rest < 10 and "0" or "")) .. tostring(rest)
+end
+function ____exports.Hud(run)
+    local defense = Survivor.DefenseStats(run)
+    local items = {}
+    local placed = {}
+    for ____, item in ipairs(Survivor.ITEMS) do
+        local level = run.items[item.key] or 0
+        if level > 0 then
+            local index = (placed[item.kind] or 0) + 1
+            placed[item.kind] = index
+            local owned = {key = item.key, kind = item.kind, index = index, level = level}
+            local element = run.elements[item.key]
+            if element ~= nil then
+                owned.element = element
+            end
+            items[#items + 1] = owned
+        end
+    end
+    local minute = Survivor.MILESTONE_SECONDS
+    return {
+        clock = ____exports.Clock(run.time),
+        paid = Survivor.PercentAt(run.time) > 0,
+        minute = run.time >= Survivor.MAXIMUM_SECONDS and 1 or mod(run.time, minute) / minute,
+        health = share(run.hp, run.maxHp),
+        experience = share(run.xp, run.xpNext),
+        level = run.level,
+        items = items,
+        barrier = share(run.shield, defense.shield),
+        overgrowth = share(run.overgrowth or 0, defense.overgrowth),
+        thorns = (run.items.thorns or 0) > 0,
+        bramble = defense.bramble,
+        frost = defense.frostRadius > 0 and Survivor.TOWER_RADIUS + defense.frostRadius or 0
+    }
+end
+return ____exports
+ end,
 ["view.icons"] = function(...) 
 local ____exports = {}
 local ____rules = require("rules.rules")
@@ -4723,6 +4778,106 @@ function ____exports.MenuLayout(view, width, height, hudTop)
 end
 return ____exports
  end,
+["view.orbs"] = function(...) 
+local ____exports = {}
+____exports.ORB_SIZE = 40
+local GAP = 26
+local TOP = 84
+local LABEL_HEIGHT = 12
+local SPIN = 0.9
+local STAGGER = 0.12
+local TURNS = 1.5
+local LOOP = 34
+local function place(index, count, width)
+    local total = count * ____exports.ORB_SIZE + math.max(0, count - 1) * GAP
+    local left = math.floor((width - total) / 2) + (index - 1) * (____exports.ORB_SIZE + GAP)
+    local middle = left + ____exports.ORB_SIZE / 2
+    local half = (____exports.ORB_SIZE + GAP) / 2 - 2
+    local labelTop = TOP + ____exports.ORB_SIZE + 4
+    return {
+        orb = {
+            name = "orb" .. tostring(index),
+            left = left,
+            right = left + ____exports.ORB_SIZE,
+            top = TOP,
+            bottom = TOP + ____exports.ORB_SIZE
+        },
+        label = {
+            name = "label" .. tostring(index),
+            left = middle - half,
+            right = middle + half,
+            top = labelTop,
+            bottom = labelTop + LABEL_HEIGHT
+        }
+    }
+end
+function ____exports.OrbLayout(count, width)
+    local places = {orbs = {}, labels = {}}
+    do
+        local index = 1
+        while index <= count do
+            local at = place(index, count, width)
+            places.orbs[index] = at.orb
+            places.labels[index] = at.label
+            index = index + 1
+        end
+    end
+    return places
+end
+function ____exports.OrbPose(index, count, age, hover, width, height)
+    local rest = place(index, count, width).orb
+    local restX = (rest.left + rest.right) / 2
+    local restY = (rest.top + rest.bottom) / 2
+    local centreX = width / 2
+    local centreY = height / 2
+    local since = age - (index - 1) * STAGGER
+    if since <= 0 then
+        return {
+            x = centreX,
+            y = centreY,
+            size = 0,
+            rotation = 0,
+            alpha = 0,
+            glow = 0,
+            label = 0,
+            landed = false
+        }
+    end
+    local progress = math.min(1, since / SPIN)
+    local left = 1 - progress
+    local eased = 1 - left * left * left
+    local offsetX = restX - centreX
+    local offsetY = restY - centreY
+    local radius = math.sqrt(offsetX * offsetX + offsetY * offsetY)
+    local angle = math.atan2(offsetY, offsetX) - (1 - eased) * TURNS * 2 * math.pi
+    local reach = radius * eased + LOOP * math.sin(math.pi * eased)
+    local x = centreX + reach * math.cos(angle)
+    local y = centreY + reach * math.sin(angle)
+    local rotation = -(1 - eased) * TURNS * 2 * math.pi
+    local glow = 0.25 * eased
+    local landed = since >= SPIN
+    if landed then
+        local swing = since - SPIN
+        local tilt = 0.35 * math.exp(-2.6 * swing) * math.sin(9 * swing) + 0.05 * math.sin(1.7 * swing) * math.min(1, swing)
+        local arm = ____exports.ORB_SIZE * 0.6
+        x = restX + arm * math.sin(tilt)
+        y = restY - arm * (1 - math.cos(tilt))
+        rotation = tilt
+        glow = 0.9 * math.exp(-2.2 * swing) + 0.25 + 0.1 * math.sin(2.2 * swing + index)
+    end
+    return {
+        x = x,
+        y = y - 6 * hover,
+        size = ____exports.ORB_SIZE * (0.15 + 0.85 * eased) * (1 + 0.12 * hover),
+        rotation = rotation,
+        alpha = math.min(1, progress * 3),
+        glow = math.min(1, glow + 0.3 * hover),
+        label = hover,
+        landed = landed
+    }
+end
+return ____exports
+ end,
 ["view.relations"] = function(...) 
 local ____exports = {}
 local ____rules = require("rules.rules")
@@ -5159,6 +5314,8 @@ local __TS__StringCharCodeAt = ____lualib.__TS__StringCharCodeAt
 local __TS__StringSubstring = ____lualib.__TS__StringSubstring
 local ____exports = {}
 local xorByte
+local ____hud = require("view.hud")
+local Hud = ____hud.Hud
 local ____rules = require("rules.rules")
 local Survivor = ____rules.Survivor
 local ____mathx = require("rules.mathx")
@@ -5285,7 +5442,7 @@ function ____exports.ParityLines(pick, seed)
                 run.choices = Survivor.Offer(run)
             end
             local view = BuildMenu(run)
-            lines[#lines + 1] = (((((tostring(step) .. " ") .. ____exports.Canonical(view)) .. " ") .. ____exports.Canonical(MenuLayout(view, 290, 200, 141))) .. " ") .. ____exports.Canonical(LiveState(graph, run.items, run.paths, run.elements))
+            lines[#lines + 1] = (((((((tostring(step) .. " ") .. ____exports.Canonical(view)) .. " ") .. ____exports.Canonical(MenuLayout(view, 290, 200, 141))) .. " ") .. ____exports.Canonical(LiveState(graph, run.items, run.paths, run.elements))) .. " ") .. ____exports.Canonical(Hud(run))
             if view.kind == "target" and step % 4 == 0 then
                 Survivor.ElementBack(run)
             elseif view.kind == "path" and step % 4 == 1 then
@@ -5313,6 +5470,9 @@ return ____exports
 local ____exports = {}
 local ____rules = require("rules.rules")
 local Survivor = ____rules.Survivor
+local ____hud = require("view.hud")
+local Clock = ____hud.Clock
+local Hud = ____hud.Hud
 local ____icons = require("view.icons")
 local ElementIcon = ____icons.ElementIcon
 local ItemIcon = ____icons.ItemIcon
@@ -5323,6 +5483,10 @@ local GROUP_COLORS = ____menus.GROUP_COLORS
 local MENU_KEYS = ____menus.MENU_KEYS
 local MenuLayout = ____menus.MenuLayout
 local PATH_COLOR = ____menus.PATH_COLOR
+local ____orbs = require("view.orbs")
+local ORB_SIZE = ____orbs.ORB_SIZE
+local OrbLayout = ____orbs.OrbLayout
+local OrbPose = ____orbs.OrbPose
 local ____parity = require("view.parity")
 local Canonical = ____parity.Canonical
 local Fnv = ____parity.Fnv
@@ -5343,7 +5507,12 @@ Survivor.View = {
     Fnv = Fnv,
     PARITY_STEPS = PARITY_STEPS,
     ParityLines = ParityLines,
-    Relations = Relations
+    Relations = Relations,
+    Clock = Clock,
+    Hud = Hud,
+    ORB_SIZE = ORB_SIZE,
+    OrbLayout = OrbLayout,
+    OrbPose = OrbPose
 }
 addon.Survivor = Survivor
 return ____exports

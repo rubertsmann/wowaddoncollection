@@ -55,10 +55,10 @@ end
 ---@param soundNames string[]
 function Api.PlaySoundNamed(soundNames) Api.PlaySound(Api.SoundKitFor(soundNames)) end
 
------------------------------------------------------------------- AZEcaught: units
+------------------------------------------------------------------ AzeCaught: units
 -- This client (Retail-based Forever, build 70959) FORBIDS addons the combat log (registering it shows the "reserved for
 -- the Blizzard UI" dialog) and hands out SECRET values in combat and instances (health, name, GUID, ...): comparing,
--- indexing or doing arithmetic on one raises an error. So AZEcaught only reads units, and every value read goes through
+-- indexing or doing arithmetic on one raises an error. So AzeCaught only reads units, and every value read goes through
 -- Api.NotSecret: a secret reads as nil (unknown).
 
 -- `value`, or nil when the client hides it (a secret). Clients without secrets have no issecretvalue.
@@ -167,7 +167,7 @@ function Api.IsTapDenied(unit)
     return denied and true or false
 end
 
--- What AZEcaught can know about a unit, or nil when there is no unit (or its GUID is hidden). Never raises.
+-- What AzeCaught can know about a unit, or nil when there is no unit (or its GUID is hidden). Never raises.
 ---@param unit string
 ---@return UnitSnapshot|nil
 function Api.UnitSnapshot(unit)
@@ -378,7 +378,7 @@ function Api.InInstance()
     return NotSecret(kind) or (NotSecret(inside) and "yes") or nil
 end
 
--- True inside a dungeon or raid, where the client hides what AZEcaught reads from enemies.
+-- True inside a dungeon or raid, where the client hides what AzeCaught reads from enemies.
 ---@return boolean
 function Api.InDungeon()
     local kind = Api.InInstance()
@@ -634,7 +634,7 @@ function Api.UnitDump(unit)
     return dump
 end
 
--- The stats AZEcaught keeps for an NPC: creature type (id or localized name), beast family, maximum
+-- The stats AzeCaught keeps for an NPC: creature type (id or localized name), beast family, maximum
 -- health, power type and maximum, gender. Hidden (secret) or missing values are left out; never raises.
 ---@param unit string
 ---@return NpcStats

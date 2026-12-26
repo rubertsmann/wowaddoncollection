@@ -137,7 +137,7 @@ The 189 tasks then use them.
 - [x] T7 (L): `motion.ts`: impulse direction, `toward` with stop, per-preset friction, low friction while `iced`, `wall`,
   `vortex`, `gradient`, hold `stun`. Verify: `tests/test_survivor_motion.lua` per kind, every existing preset unchanged
   (goldens), SLOW_FLOOR holds with `gradient` + chill + nova.
-- [ ] T8 (M): Play tab cue table keyed by status / area / unit / chain kind; existing cues (burn tint, poison drop,
+- [x] T8 (M): Play tab cue table keyed by status / area / unit / chain kind; existing cues (burn tint, poison drop,
   napalm, imps, prick sparks, marks) drawn from it. Verify: browser check that every existing cue still shows,
   `npm test`.
 - [x] T9 (S): Update the 189 spec: each planned path names the blocks it uses (e.g. Needle = `bleed` status, Tesla =

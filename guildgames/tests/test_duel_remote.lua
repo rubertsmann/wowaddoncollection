@@ -117,16 +117,23 @@ return {
         harness.equal(select(2, Parse(message({ k = "inv", ver = string.rep("9", 40) }), "Bob-R")), "ver")
         harness.equal(select(2, Parse(message({ k = "dec", why = "rude" }), "Bob-R")), "why")
         harness.equal(select(2, Parse(message({ k = "end", why = "won" }), "Bob-R")), "why")
-        local act = { k = "act", n = 3, a = "move", mv = "attack", h = 12345 }
+        local nonce = "0123456789abcdef"
+        local act = { k = "act", n = 3, a = "move", mv = "attack", h = 12345, x = nonce }
         harness.truthy(Parse(message(act), "Bob-R"))
-        harness.equal(select(2, Parse(message({ k = "act", n = "3", a = "move", mv = "attack", h = 1 }), "Bob-R")), "turn")
-        harness.equal(select(2, Parse(message({ k = "act", n = 3, a = "move", mv = "attack", h = -1 }), "Bob-R")), "turn")
+        harness.equal(select(2, Parse(message({ k = "act", n = "3", a = "move", mv = "attack", h = 1 }), "Bob-R")), "round")
+        harness.equal(select(2, Parse(message({ k = "act", n = 3, a = "move", mv = "attack", h = -1 }), "Bob-R")), "round")
         harness.equal(select(2, Parse(message({ k = "act", n = 3, a = "dance", h = 1 }), "Bob-R")), "a")
-        harness.equal(select(2, Parse(message({ k = "act", n = 3, a = "move", mv = string.rep("a", 30), h = 1 }), "Bob-R")), "mv")
-        harness.equal(select(2, Parse(message({ k = "act", n = 3, a = "move", mv = "Bad|id", h = 1 }), "Bob-R")), "mv")
-        harness.equal(select(2, Parse(message({ k = "act", n = 3, a = "switch", h = 1 }), "Bob-R")), "sl")
-        harness.equal(select(2, Parse(message({ k = "act", n = 3, a = "switch", sl = 9, h = 1 }), "Bob-R")), "sl")
+        harness.equal(select(2, Parse(message({ k = "act", n = 3, a = "move", mv = string.rep("a", 30), h = 1, x = nonce }), "Bob-R")), "mv")
+        harness.equal(select(2, Parse(message({ k = "act", n = 3, a = "move", mv = "Bad|id", h = 1, x = nonce }), "Bob-R")), "mv")
+        harness.equal(select(2, Parse(message({ k = "act", n = 3, a = "switch", h = 1, x = nonce }), "Bob-R")), "sl")
+        harness.equal(select(2, Parse(message({ k = "act", n = 3, a = "switch", sl = 9, h = 1, x = nonce }), "Bob-R")), "sl")
+        harness.equal(select(2, Parse(message({ k = "act", n = 3, a = "move", mv = "attack", h = 1 }), "Bob-R")), "x")
+        harness.equal(select(2, Parse(message({ k = "act", n = 3, a = "move", mv = "attack", h = 1, x = "short" }), "Bob-R")), "x")
+        harness.equal(select(2, Parse(message({ k = "act", n = 999, a = "move", mv = "attack", h = 1, x = nonce }), "Bob-R")), "round")
         harness.equal(select(2, Parse(message({ k = "rep", n = 3, h = 1 }), "Bob-R")), "sl")
+        harness.truthy(Parse(message({ k = "pick", n = 3, h = 1, c = nonce .. nonce }), "Bob-R"))
+        harness.equal(select(2, Parse(message({ k = "pick", n = 3, h = 1, c = nonce }), "Bob-R")), "c")
+        harness.equal(select(2, Parse(message({ k = "pick", n = 3, h = 1, c = ("x|"):rep(16) }), "Bob-R")), "c")
         -- teams: seven, a hole, a bad entry, a bad move list -> bad (the duel ends as desync); a good one is clean
         harness.truthy(Parse(message({ k = "team", f = team(7) }), "Bob-R").bad)
         harness.truthy(Parse(message({ k = "team", f = { fighter(), nil, fighter() } }), "Bob-R").bad)
@@ -173,11 +180,18 @@ return {
         harness.equal(mine.phase, "fighting"); harness.equal(theirs.phase, "fighting")
         mine:Submit("a", { k = "move", id = "attack" }, annSeat)
         guild.loop.Flush()
+        local pick = lastSent(ann, "pick")
+        for key, value in pairs(pick) do harness.truthy(value ~= "attack" and value ~= "move", "the pick tells nothing: " .. key) end
+        harness.equal(lastSent(ann, "act"), nil, "not shown before Bob has chosen")
+        harness.truthy(theirs:HasChosen("a")); harness.equal(theirs:Choice("a"), nil)
+        harness.equal(bob.endpoint:OnMessage(pick, "Ann-R"), "ok"); harness.equal(theirs.phase, "fighting", "a repeated pick is ignored")
+        theirs:Submit("b", { k = "move", id = "guard" }, bobSeat)
+        guild.loop.Flush()
+        harness.equal(mine.state.round, 2); harness.equal(theirs.state.round, 2)
         local act = lastSent(ann, "act")
         local health = theirs.state.sides.b.team[1].hp
         harness.equal(health, mine.state.sides.b.team[1].hp)
-        local status, reason = bob.endpoint:OnMessage(act, "Ann-R")
-        harness.equal(status, "ignored"); harness.equal(reason, nil)
+        bob.endpoint:OnMessage(act, "Ann-R")
         harness.equal(theirs.state.sides.b.team[1].hp, health, "not applied twice")
         harness.equal(theirs.phase, "fighting")
     end,
@@ -198,7 +212,7 @@ return {
         mine.state.sides.a.team[1].hp = 300   -- my copy drifted (not enough to end the fight)
         mine:Submit("a", { k = "move", id = "attack" }, annSeat)
         guild.loop.Flush()
-        harness.equal(theirs.why, "desync"); harness.equal(theirs.winner, nil)
+        harness.equal(theirs.why, "desync", "seen with the pick already"); harness.equal(theirs.winner, nil)
         harness.equal(mine.why, "desync"); harness.equal(mine.winner, nil)
     end,
 
@@ -330,12 +344,19 @@ return {
         end
         local guild = world(addon)
         local ann, bob = fight(guild)
-        guild.advance(addon.DuelSession.TIMERS.turn)   -- Ann (first) never moves
+        guild.advance(addon.DuelSession.TIMERS.choose)   -- both stay silent
+        harness.equal(ann.holder.session.why, "idle"); harness.equal(ann.holder.session.winner, nil)
+        harness.equal(bob.holder.session.why, "idle"); harness.equal(bob.holder.session.winner, nil)
+
+        guild = world(addon)
+        local _, bobSeat
+        ann, bob, _, bobSeat = fight(guild)
+        bob.holder.session:Submit("b", { k = "move", id = "attack" }, bobSeat)
+        guild.advance(addon.DuelSession.TIMERS.choose)   -- Ann never chooses
         harness.equal(ann.holder.session.why, "timeout"); harness.equal(ann.holder.session.winner, "b")
         harness.equal(bob.holder.session.why, "timeout"); harness.equal(bob.holder.session.winner, "b")
 
         guild = world(addon)
-        local _, bobSeat
         ann, bob, _, bobSeat = fight(guild)
         bob.holder.session:Submit("b", { k = "forfeit" }, bobSeat)
         guild.loop.Flush()
@@ -392,14 +413,83 @@ return {
         end
         harness.equal(theirs.state.sides.a.items, 3); harness.equal(theirs.phase, "fighting")
         local health = theirs.state.sides.a.team[1].hp
-        -- a peer that ignores the limit sends a fourth item use
-        local forged = {}
-        for key, value in pairs(lastSent(ann, "act")) do forged[key] = value end
-        forged.n, forged.a, forged.mv, forged.h = theirs.state.turn, "item", "healingDraught", addon.Duel.Checksum(theirs.state)
-        ann.endpoint.environment.send(forged)
+        -- a peer that ignores the limit chooses a fourth item
+        local round, checksum = theirs.state.round, addon.Duel.Checksum(theirs.state)
+        local act = { t = "DUEL", to = "Bob-R", id = theirs.id, k = "act", n = round, h = checksum, a = "item", mv = "healingDraught", x = ("a1"):rep(8) }
+        ann.endpoint.environment.send({ t = "DUEL", to = "Bob-R", id = theirs.id, k = "pick", n = round, h = checksum,
+            c = addon.DuelRemote.Commitment(theirs.id, round, "a", act) })
+        guild.loop.Flush()
+        theirs:Submit("b", { k = "move", id = "attack" }, bobSeat)
+        ann.endpoint.environment.send(act)
         guild.loop.Flush()
         harness.equal(theirs.why, "desync")
         harness.equal(theirs.state.sides.a.items, 3, "not applied")
         harness.equal(theirs.state.sides.a.team[1].hp, health)
+    end,
+
+    ["duel remote: showing another choice than the hashed one, or showing it before mine is in, ends the duel"] = function(harness)
+        local addon = harness.addon()
+        local function fight()
+            local guild = world(addon)
+            local annSeat, bobSeat = addon.DuelSession.Local(), addon.DuelSession.Local()
+            local ann = guild.client("Ann-R")
+            local bob = guild.client("Bob-R", { seat = function() return bobSeat end })
+            ann.endpoint:Invite("Bob-R", annSeat); guild.loop.Flush()
+            local theirs = bob.holder.session
+            theirs:Submit("b", { k = "accept" }, bobSeat); guild.loop.Flush()
+            ann.holder.session:Submit("a", { k = "team", f = team(1) }, annSeat)
+            theirs:Submit("b", { k = "team", f = team(1) }, bobSeat); guild.loop.Flush()
+            local act = { t = "DUEL", to = "Bob-R", id = theirs.id, k = "act", n = 1, h = addon.Duel.Checksum(theirs.state), a = "move",
+                mv = "attack", x = ("a1"):rep(8) }
+            local pick = { t = "DUEL", to = "Bob-R", id = theirs.id, k = "pick", n = 1, h = act.h, c = addon.DuelRemote.Commitment(theirs.id, 1, "a", act) }
+            return bob, theirs, bobSeat, pick, act
+        end
+        local bob, theirs, seat, pick, act = fight()
+        bob.endpoint:OnMessage(pick, "Ann-R")
+        theirs:Submit("b", { k = "move", id = "attack" }, seat)
+        act.mv = "block"
+        bob.endpoint:OnMessage(act, "Ann-R")
+        harness.equal(theirs.why, "desync"); harness.equal(theirs.state.round, 1)
+
+        bob, theirs, seat, pick, act = fight()
+        bob.endpoint:OnMessage(pick, "Ann-R"); bob.endpoint:OnMessage(act, "Ann-R")
+        harness.equal(theirs.why, "desync", "an honest client shows nothing before my pick")
+
+        -- out of order: the act overtakes its pick
+        bob, theirs, seat, pick, act = fight()
+        theirs:Submit("b", { k = "move", id = "attack" }, seat)
+        bob.endpoint:OnMessage(act, "Ann-R")
+        harness.equal(theirs.phase, "fighting"); harness.equal(theirs.state.round, 1)
+        bob.endpoint:OnMessage(pick, "Ann-R")
+        harness.equal(theirs.state.round, 2)
+    end,
+
+    ["duel remote: both replace after the same round, whichever is heard first"] = function(harness)
+        local addon = harness.addon()
+        addon.DuelMoves.Register({ id = "bothTest", order = 99, name = "b", description = "", icon = "Interface\\Icons\\x", power = 10,
+            resolve = function(context) context.target.hp, context.user.hp = 0, 0 end })
+        local guild = world(addon)
+        local annSeat, bobSeat = addon.DuelSession.Local(), addon.DuelSession.Local()
+        local ann = guild.client("Ann-R")
+        local bob = guild.client("Bob-R", { seat = function() return bobSeat end })
+        ann.endpoint:Invite("Bob-R", annSeat); guild.loop.Flush()
+        local mine, theirs = ann.holder.session, bob.holder.session
+        theirs:Submit("b", { k = "accept" }, bobSeat); guild.loop.Flush()
+        mine:Submit("a", { k = "team", f = team(2) }, annSeat); theirs:Submit("b", { k = "team", f = team(2) }, bobSeat)
+        guild.loop.Flush()
+        for _, session in ipairs({ mine, theirs }) do
+            for _, side in ipairs({ "a", "b" }) do table.insert(session.state.sides[side].team[1].moves, "bothTest") end
+        end
+        mine:Submit("a", { k = "move", id = "bothTest" }, annSeat); theirs:Submit("b", { k = "move", id = "bothTest" }, bobSeat)
+        guild.loop.Flush()
+        harness.truthy(mine.state.replace.a and theirs.state.replace.b)
+        -- both answer before either message arrives, then choose at once
+        mine:Submit("a", { k = "replace", slot = 2 }, annSeat); theirs:Submit("b", { k = "replace", slot = 2 }, bobSeat)
+        guild.loop.Flush()
+        harness.equal(mine.why, nil); harness.equal(mine.state.round, 2)
+        harness.equal(addon.Duel.Checksum(mine.state), addon.Duel.Checksum(theirs.state))
+        mine:Submit("a", { k = "move", id = "attack" }, annSeat); theirs:Submit("b", { k = "move", id = "attack" }, bobSeat)
+        guild.loop.Flush()
+        harness.equal(mine.state.round, 3); harness.equal(theirs.state.round, 3)
     end,
 }

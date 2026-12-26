@@ -218,7 +218,7 @@ return {
             -- the click: stored at once with the book, then the rope flies, the boss shrinks, the celebration, the book
             harness.equal(Window.Throw(), true)
             harness.equal(addon.DungeonRun.PendingCatch("ragefire", 1), false, "stored before the animation")
-            harness.equal(addon.Items.Count("tomeBoss11517"), 1, "the book is in the bags before the animation")
+            harness.equal(addon.Items.Count("tomeHeadbutt"), 1, "the book is in the bags before the animation")
             harness.truthy(tweens["dungeonCatch.fly"], "the rope flies")
             harness.equal(Window.Throw(), false, "a second click while it plays does nothing")
             harness.equal(Window.Shown(), "ragefire", "open while it plays")
@@ -233,11 +233,11 @@ return {
             Window.Receive()
             harness.equal(Window.Stage(), "received")
             harness.equal(addon.Animate.orbits["dungeonCatch:aura"], nil, "the aura stops")
-            harness.truthy(printed[beforeReceive + 1]:find("^You received .*Follow%-through.*%.$"), printed[beforeReceive + 1])
+            harness.truthy(printed[beforeReceive + 1]:find("^You received .*Headbutt.*%.$"), printed[beforeReceive + 1])
             runTweens()
             harness.equal(Window.Shown(), nil, "closes by itself after the big text")
             harness.equal(#printed, beforeReceive + 1, "the chat line once")
-            harness.equal(addon.Items.Count("tomeBoss11517"), 1, "one book")
+            harness.equal(addon.Items.Count("tomeHeadbutt"), 1, "one book")
             harness.equal(addon.AzeCaught.State().collection[11517].caught, 1)
             local sawCaught = false
             for _, name in ipairs(fired) do if name == "CAUGHT_CHANGED" then sawCaught = true end end
@@ -253,7 +253,7 @@ return {
             harness.equal(addon.DungeonRun.PendingCatch("ragefire", 2), false)
             harness.equal(next(tweens), nil, "no animation left running")
             harness.equal(next(addon.Animate.orbits), nil, "no aura left running")
-            harness.equal(addon.Items.Count("tomeBoss11520"), 1)
+            harness.equal(addon.Items.Count("tomeSearingClaw"), 1)
             harness.truthy(printed[#printed]:find("^You received "), "the chat line also when closed early")
             harness.truthy(#printed > beforeEscape)
 
@@ -283,17 +283,17 @@ return {
             harness.equal(Window.Shown(), nil)
             harness.equal(#printed, before + 1); harness.truthy(printed[#printed]:find("^You received "))
             harness.equal(next(addon.Animate.orbits), nil); harness.equal(next(tweens), nil)
-            harness.equal(Items.Count("tomeBoss11517"), 1)
+            harness.equal(Items.Count("tomeHeadbutt"), 1)
             harness.equal(Window.Stage(), nil)
 
             -- a full stack: the catch still happens, no reveal, an honest chat line
-            Items.Inventory()["tomeBoss11520"] = Items.MAXIMUM_STACK
+            Items.Inventory()["tomeSearingClaw"] = Items.MAXIMUM_STACK
             Window.Open("ragefire", 2)
             harness.equal(Window.Throw(), true)
             harness.truthy(printed[#printed]:find("not received, your stack is full", 1, true), printed[#printed])
             runTweens()
             harness.equal(Window.Shown(), nil, "closes after the celebration")
-            harness.equal(Items.Count("tomeBoss11520"), Items.MAXIMUM_STACK)
+            harness.equal(Items.Count("tomeSearingClaw"), Items.MAXIMUM_STACK)
             harness.equal(addon.DungeonRun.PendingCatch("ragefire", 2), false, "caught anyway")
 
             -- combat during the reveal closes the window; the book is kept
@@ -303,11 +303,11 @@ return {
             for _, frame in ipairs(frames) do if frame.scripts.OnEvent then window = frame end end
             window.scripts.OnEvent(window, "PLAYER_REGEN_DISABLED")
             harness.equal(Window.Shown(), nil, "a fight closes the reveal")
-            harness.equal(Items.Count(addon.Items.BookID(addon.DuelAbilities.BossMove(addon.Dungeons.Bosses("ragefire")[3].npc).id)), 1)
+            harness.equal(Items.Count(addon.Items.BookID(addon.DuelAbilities.BossSkill(addon.Dungeons.Bosses("ragefire")[3].npc).id)), 1)
 
             -- the preview: any boss, nothing caught, nothing given, the whole reveal plays
             local fourth = addon.Dungeons.Bosses("ragefire")[4]
-            local bookID = Items.BookID(addon.DuelAbilities.BossMove(fourth.npc).id)
+            local bookID = Items.BookID(addon.DuelAbilities.BossSkill(fourth.npc).id)
             harness.equal(Window.Preview("ragefire", 4), true)
             harness.equal(Window.Throw(), true)
             runTweens()
@@ -320,32 +320,32 @@ return {
             harness.equal(addon.AzeCaught.State().collection[fourth.npc], nil, "the preview catches nothing")
             harness.equal(addon.DungeonRun.Progress("ragefire").beaten, 3)
 
-            -- a boss without a boss move: no reveal, the window closes after the celebration
-            local bossMove = addon.DuelAbilities.BossMove
-            addon.DuelAbilities.BossMove = function() return nil end
+            -- a boss without a skill: no reveal, the window closes after the celebration
+            local bossSkill = addon.DuelAbilities.BossSkill
+            addon.DuelAbilities.BossSkill = function() return nil end
             Window.Preview("ragefire", 4); Window.Throw(); runTweens()
-            addon.DuelAbilities.BossMove = bossMove
+            addon.DuelAbilities.BossSkill = bossSkill
             harness.equal(Window.Shown(), nil); harness.equal(Window.Stage(), nil)
         end)
     end,
 
-    ["boss books: the catch gives the boss's book once, the win none; a full stack still catches; the flavor names boss and dungeon"] = function(harness)
+    ["boss books: the catch gives the book of the boss's skill once, the win none; a full stack still catches; the flavor names boss and dungeon"] = function(harness)
         local addon = fresh(harness)
         local Items, DuelAbilities, AzeCaught = addon.Items, addon.DuelAbilities, addon.AzeCaught
         local result = win(addon, "ragefire", 1)
         harness.equal(result.book, nil, "the win gives no book")
-        harness.equal(Items.Count("tomeBoss11517"), 0)
+        harness.equal(Items.Count("tomeHeadbutt"), 0)
         local caught = AzeCaught.DungeonCatch("ragefire", 1, ME, NOW)
-        harness.equal(caught.book, "tomeBoss11517"); harness.equal(caught.bookFull, nil)
-        harness.equal(Items.Count("tomeBoss11517"), 1)
+        harness.equal(caught.book, "tomeHeadbutt"); harness.equal(caught.bookFull, nil)
+        harness.equal(Items.Count("tomeHeadbutt"), 1)
         harness.equal(AzeCaught.DungeonCatch("ragefire", 1, ME, NOW), nil, "a second catch is refused")
-        harness.equal(Items.Count("tomeBoss11517"), 1, "one book only")
-        Items.Inventory()["tomeBoss11520"] = Items.MAXIMUM_STACK
+        harness.equal(Items.Count("tomeHeadbutt"), 1, "one book only")
+        Items.Inventory()["tomeSearingClaw"] = Items.MAXIMUM_STACK
         harness.equal(win(addon, "ragefire", 2).first, true)
         local full = AzeCaught.DungeonCatch("ragefire", 2, ME, NOW)
         harness.truthy(full and full.caught, "a full stack: the catch still happens")
-        harness.equal(full.book, nil); harness.equal(full.bookFull, "tomeBoss11520")
-        harness.equal(Items.Count("tomeBoss11520"), Items.MAXIMUM_STACK)
+        harness.equal(full.book, nil); harness.equal(full.bookFull, "tomeSearingClaw")
+        harness.equal(Items.Count("tomeSearingClaw"), Items.MAXIMUM_STACK)
         local journal = AzeCaught.JournalLines(20, "dungeon.beaten")
         harness.truthy(#journal >= 2)
 

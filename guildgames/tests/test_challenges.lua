@@ -105,6 +105,38 @@ return {
         harness.equal(Challenges.UNSCHEDULED % WEEK, W50 % WEEK, "UNSCHEDULED is a Monday 00:00 UTC")
     end,
 
+    ["challenges: the second set starts together on one Monday, and every entry gets its week"] = function(harness)
+        local Challenges = fresh(harness).Challenges
+        local start = Challenges.SECOND_START
+        harness.equal(start % WEEK, W50 % WEEK, "a Monday 00:00 UTC")
+        local trial = W50 + 8 * WEEK
+        local function weekSet(index) return Challenges.WeekSet(fresh(harness).Games.PeriodKey(W50 + index * WEEK + 3600)) end
+        local before = weekSet(7)
+        local waiting, count = {}, 0
+        for _, pool in ipairs({ Challenges.WEEKLY, Challenges.ACTIVE }) do
+            for _, entry in ipairs(pool) do
+                if entry.from ~= nil then
+                    harness.equal(entry.from, start, entry.id .. ": starts with the others")
+                    entry.from, waiting[entry.id], count = trial, true, count + 1
+                end
+            end
+        end
+        harness.equal(count, 11, "ten weekly tasks and one run")
+        local after = weekSet(7)
+        harness.equal(joined(after.tasks) .. after.active, joined(before.tasks) .. before.active, "the week before keeps its set")
+        for index = 8, 8 + math.ceil(#Challenges.WEEKLY / Challenges.WEEKLY_COUNT) do
+            local set = weekSet(index)
+            harness.equal(#set.tasks, Challenges.WEEKLY_COUNT)
+            local own = {}
+            for _, id in ipairs(set.tasks) do
+                harness.truthy(not own[id], id .. " twice in one week")
+                own[id], waiting[id] = true, nil
+            end
+            waiting[set.active] = nil
+        end
+        harness.equal(next(waiting), nil, "one round of the rotation brings every new entry")
+    end,
+
     ["challenges: a retired entry is skipped and the pool still fills a week"] = function(harness)
         local Challenges = fresh(harness).Challenges
         Challenges.BY_ID.talk15.retired = true

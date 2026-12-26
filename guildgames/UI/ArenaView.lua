@@ -1,6 +1,6 @@
 local _, addon = ...
 
--- The AZEcaught "Arena" view: the guild list (built by AzeCaughtPanel) and the fights (incoming challenges to answer,
+-- The AzeCaught "Arena" view: the guild list (built by AzeCaughtPanel) and the fights (incoming challenges to answer,
 -- open fights to bet on, finished fights to watch), plus the replay: both models, health bars, floating damage, a shake on every hit and a burst for the winner. Hands-off: the
 -- fight is already decided (Arena.Fight); the replay only shows it. My fighter (level line, the four stat icons that
 -- train) is built here as well, but it sits in the Companion view and in the compact pet view's training menu.
@@ -208,10 +208,11 @@ local function levelTooltip(holder)
     if needed > 0 then GameTooltip:AddLine(into .. "/" .. needed .. " XP", 0.75, 0.6, 1) end
     GameTooltip:AddLine(Format(Text["Wins {wins} · Losses {losses}"], { wins = current.npc.w, losses = current.npc.l }), 1, 1, 1)
     GameTooltip:AddLine(Format(Text["DLvl {n}"], { n = Arena.DuelLevel(current.fighter) }), 1, 0.82, 0.2)
-    GameTooltip:AddLine(Text["DLvl (duel level): strength in a fight, from attack and defense."], 0.7, 0.7, 0.7, true)
+    GameTooltip:AddLine(Text["DLvl (duel level): strength in a fight, from attack, defense and speed."], 0.7, 0.7, 0.7, true)
     for _, stat in ipairs(Arena.STATS) do
         GameTooltip:AddDoubleLine(STAT_TEXT[stat], tostring(current.fighter[stat]), 0.8, 0.8, 0.8, 1, 1, 1)
     end
+    GameTooltip:AddLine(Text["Speed: in the arena the faster companion acts more often, in a duel it acts first."], 0.7, 0.7, 0.7, true)
     GameTooltip:AddLine(Text["Ability"] .. ": " .. ABILITY_TEXT[current.fighter.ab], 1, 0.82, 0, true)
     if not current.training then GameTooltip:AddLine(Text["Not training."], 0.6, 0.6, 0.6) end
     GameTooltip:Show()
@@ -479,7 +480,7 @@ local REFUSALS = { readonly = Text["Saved data is read-only."], unknown = Text["
     wager = Text["A wager is {minimumWager} to {maximumWager}."], opponent = Text["Choose a guild member first."],
     busy = Text["One fight at a time: wait until your current fight is over."], theybusy = Text["They are in a fight right now."],
     team = Text["Pick exactly 3 different companions."],
-    version = Text["Both players need the same GuildGames version."] }
+    version = Text["Both players need the same AzeCaught version."] }
 ---@param reason string
 ---@return string
 function ArenaView.RefusalText(reason)
@@ -1016,7 +1017,7 @@ function ArenaView.SelectPage(page)
     ArenaView.Refresh()
 end
 
--- Builds the view into `panel` (the AZEcaught panel's arena frame, 300 x 376).
+-- Builds the view into `panel` (the AzeCaught panel's arena frame, 300 x 376).
 ---@param panel table
 function ArenaView.Build(panel)
     local Widgets = addon.UI.Widgets

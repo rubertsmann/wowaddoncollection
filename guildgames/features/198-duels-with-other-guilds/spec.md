@@ -174,7 +174,7 @@ ranking.
   nickname (battle view, log lines, opponents list), mine stay
 - [x] T9 (M) Reward and opponents list. Verify: second win of the day pays 0; a repeated end event pays once; list order
   and cap
-- [ ] T10 (S) deDE, README, `docs/protocol.md`, CHANGELOG, `review-instance-compatibility`
+- [x] T10 (S) deDE, README, `docs/protocol.md`, CHANGELOG, `review-instance-compatibility`
 
 If T1 shows that CHANNEL does not carry addon messages, the whisper fallback becomes the only way and the channel is
 dropped; `HI` by YELL is then an option, it reaches only nearby players. If WHISPER fails, stop and come back to the

@@ -1,3 +1,30 @@
+# GuildGames 1.23.0
+
+GuildGames is now called **AzeCaught**. Survivor is Companion Survivor and Survivor Dash is Companion Surfer. Your
+companions, items, AzeCoin and settings stay, and /gg still works. The AddOns folder keeps its old name.
+
+**Companion duels run in rounds.** Both sides choose at the same time and in secret, then the faster companion acts first.
+Moves are quick, normal or slow, and Block always comes first. Everyone in your guild should update: both players of a
+duel need this version.
+
+**Duels with other guilds.** If you like, you can now duel players of other guilds, or play without a guild. You are asked
+once after the login. The first win of the day gives 20 AzeCoin, and there is a block list.
+
+**New boss moves.** The last two bosses of every dungeon each teach a legendary move of their own, such as Whitemane's
+Resurrection. There are also traps, marks and combo moves that pay off at the right moment. Books and moves you already have
+stay.
+
+**Your main companion.** The first companion of your party now plays all the games. The new box icon in the Collection tab
+opens your party anywhere: drag one companion onto another and the two swap places.
+
+**The shop moved to the innkeeper**, next to the companion box. What you own is still in the Inventory tab.
+
+**A tour for new players** leads through the companion, the tabs and the games. Start it any time with /gg tour.
+
+Also fixed: a used trap always says in the chat what it caught.
+
+Restart the game after updating, a /reload is not enough.
+
 # GuildGames 1.22.0
 
 Every attack in Survivor now has two split paths to pick from:

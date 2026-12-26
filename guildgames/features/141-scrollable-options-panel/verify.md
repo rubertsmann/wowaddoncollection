@@ -18,7 +18,7 @@ Result after work:    `luajit tests/run.lua` -> 739 passed, 0 failed
 | RF3 | canvas resized -> width follows | OnSizeChanged checks | OFFLINE | 739 passed | pass | 2026-12-16 |
 
 ## In-game checklist (things only the user can do)
-- [ ] `/reload`, Options > AddOns > GuildGames AZEcaught: a scroll bar on the right; the wheel and the bar reach the
+- [ ] `/reload`, Options > AddOns > AzeCaught: a scroll bar on the right; the wheel and the bar reach the
       Companion duels section with all three rows (In combat: pause duel at the bottom). Screenshot at UI scale 1.0.
 - [ ] Same at the smallest UI scale; nothing cut on the right, the bar does not cover buttons.
 - [ ] Scroll down, click a toggle: the page stays where it was. Switch to another category and back: it starts at the top.

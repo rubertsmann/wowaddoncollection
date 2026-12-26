@@ -82,7 +82,7 @@ local function showTooltip(button)
         offline = Text["They are offline."],
         combat = Text["Not while either of you is in combat."],
         range = Text["Too far away: come closer (about 28 yards)."],
-        version = Text["They run another GuildGames version: both need the same one."],
+        version = Text["They run another AzeCaught version: both need the same one."],
         companions = Text["Both of you need at least one companion."],
     }
     local reason = button.reason
@@ -293,7 +293,7 @@ function DuelInvite.OnDuelChanged(session)
     if session.phase == "ended" and DuelInvite.REFUSALS[session.why] then
         local name = addon.Utility.Escape(pending.name)
         local lines = {
-            version = Text["{name} runs another GuildGames version."],
+            version = Text["{name} runs another AzeCaught version."],
             busy = Text["{name} is busy."],
             declined = Text["{name} declined the duel."],
             expired = Text["{name} did not answer."],

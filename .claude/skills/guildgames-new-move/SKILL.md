@@ -1,6 +1,6 @@
 ---
 name: guildgames-new-move
-description: Use when adding, changing, balancing or retiring a GuildGames companion duel move or learnable ability (an attack, block, boost, status, field or any of the 100 catalog abilities of the turn-based duels), when changing which creature types may learn an ability, when a move needs a new effect type the duel engine does not offer yet, when tuning duel balance, or when adding a new duel event kind for the battle view.
+description: Use when adding, changing, balancing or retiring a GuildGames (AzeCaught) companion duel move or learnable ability (an attack, block, boost, status, field or any of the 100 catalog abilities of the turn-based duels), when changing which creature types may learn an ability, when a move needs a new effect type the duel engine does not offer yet, when tuning duel balance, or when adding a new duel event kind for the battle view.
 ---
 
 # Adding a GuildGames duel move
@@ -11,7 +11,8 @@ There are two kinds of move:
 - **Abilities** (the usual case): one data entry in `DuelAbilities.LIST` (`guildgames/Core/Minigames/DuelAbilities.lua`).
   Their effects come from a closed vocabulary (`DuelAbilities.EFFECTS`); one generic resolve runs them. No code.
 - **Base moves**: `DuelMoves.Register{...}` in `Core/Minigames/DuelMoves.lua` with their own `resolve` (section 2b).
-The engine (`Core/Minigames/Duel.lua`) runs turns, statuses, cooldowns, faints and the end; it never changes for a new
+The engine (`Core/Minigames/Duel.lua`) runs rounds (both sides choose in secret, then act in the order of `Duel.Order`:
+switch, battle item, moves with `first`, all others by companion speed x move speed), statuses' turns, statuses, cooldowns, faints and the end; it never changes for a new
 move. Everything acts through the context and status helpers, so the two clients of a duel compute the same result.
 
 ## 1. Ask (one message, each with the default in brackets)
@@ -19,6 +20,8 @@ move. Everything acts through the context and status helpers, so the two clients
 - What it does, in effect terms (section 2a). Element [physical], rarity [common], power per hit [40 = the reference unit; the
   base Attack has 28], accuracy [100], cooldown in own turns [within the rarity's budget, `DuelAbilities.RARITIES`].
 - Who may learn it: every companion [yes] or only some creature types (`learners`, type names).
+- Speed: `quick` (x1.5: light hits), `normal` (default) or `slow` (x0.7: heavy hits, strong control). `first = true` is only
+  for protection without damage (guard, counter); a data test keeps the two equal. The tooltip and the button icon show it.
 - Limits: when it can't be used (`usable`), e.g. not twice in a row, a stage already at the limit.
 - Icon: an `Interface\Icons\...` path that exists in WoW Forever (prefer one already used in `guildgames/Core` or
   `guildgames/UI`; otherwise ask the user to check it in game).
@@ -37,7 +40,15 @@ ability({ id = "frostNova", name = Text["Frost Nova"], icon = ICONS .. "Spell_Fr
   `guard` (share of the next hit, 0 = none), `stun`, `selfStun`, `sleep`, `silence`, `taunt`, `cleanse`, `dispel`,
   `multiHit` (minimum, maximum), `execute` (below, bonus | kill), `counter`, `charge`, `pierce`, `forceSwitch`,
   `field` (element, turns, bonus), `sacrifice`, `bonusVsStatus` (burn|poison|bleed|decay|control|boosted), `requires`
-  (selfBelow + value | targetAsleep), `resetCooldowns`, `noRepeat`.
+  (selfBelow + value | targetAsleep), `resetCooldowns`, `noRepeat`, `revive`.
+- Conditions and counts (`DuelEffects.lua`): `when` (condition, value, power, effects, instead), `scale` (per, add, most),
+  `rotate` (forms), and the cash-in and transfer effects next to them.
+- What waits (`DuelWaits.lua`; at most 3 per side, only what lay there before an action goes off in it, nothing sets off
+  anything else): marks `weaken`, `panic`, `echo`; on the user `smoke`, `crystal`, `coating`, `bloodthirst`; on a side
+  `vines`, `jets`, `stew`, `pack`; at once `lock`, `plague`. A new one needs: `CARRIER`, a place in `DuelMoves.LEAVE_ENDS` and
+  `CLEANSED`/`PREPARED`, `DuelWaits.Key` or the status fields of `Duel.Checksum`, a title, an icon, `WAIT_LINES`, a plan, a test.
+- Boss moves: only the last two bosses of a dungeon have an own one (`DuelBossMoves.SIGNATURES` + `SIGNATURES` in
+  `tools/boss_move_data.py`); every other boss gets a catalog ability in `Core/Data/BossSkillData.lua`.
 - How they resolve (`resolveFor` in DuelAbilities): charge -> accuracy roll (a miss starts the cooldown) -> dispel ->
   the hits (multiHit, execute, bonuses; matchup x0.75/x1.5 by the target's type, field bonus; then block, guard,
   shield unless pierce) -> target effects (a chance rolls once per hit landed) -> lifesteal, recoil -> the user's effects

@@ -23,7 +23,7 @@ Result after work:    `luajit tests/run.lua` -> 295 passed, 0 failed
 - [ ] `/reload` with the dev build: `/ggd version` says protocol 2.0, LibGuildSync minor 8.
 - [ ] `/ggd trace 30` after a coin flip: HELLO, WANTG and GAMES lines only on GUILD, no "whisper" line. (dev save 2026-12-03: 334 entries, all GUILD; not proof yet: without a second member online the old build whispered nothing either)
 - [ ] Two members on 1.0.0: a flip of one shows on the other's board within about a minute.
-- [ ] A member on 0.x: both sides print the "older/newer GuildGames" notice once; no records cross.
+- [ ] A member on 0.x: both sides print the "older/newer AzeCaught" notice once; no records cross.
 
 ## Accepted gaps
 - none yet

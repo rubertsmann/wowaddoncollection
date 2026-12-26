@@ -70,3 +70,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: about the difficulty the user tested in 1.8.0; 116's decision "+5" (user) changed, noted there.
 - Evidence: tests/test_dungeon_run.lua balance test (11 of 60)
 - Next: the user judges the difficulty in the final test run.
+
+## 2026-12-26 19:12 | NOTE | open checks reworded
+- Did: verify.md: boss moves of Ragefire Chasm as they are now.
+- Result: the checks fit the current game again; nothing was checked in the game.
+- Evidence: tools/test_commands.txt has a setup for each
+- Next: the open checks in the game (docs/test-commands.md)

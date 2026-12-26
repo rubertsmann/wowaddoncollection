@@ -38,7 +38,7 @@ Result after work:    `luajit tests/run.lua` -> 658 passed, 0 failed
 - [ ] Walk away / close the gossip mid-drag: the box closes, nothing moves.
 - [ ] Rest tab heal: party health and all four needs at 100 %, box companions unchanged.
 - [ ] NPC duel: no pick window, the party fights in order; empty party -> refusal line pointing to the innkeeper.
-- [ ] Collection > Caught: no buttons; party rows gold, box rows with a box icon.
+- [ ] Library tab: there is no Caught list (replaced by the box symbol in 202); a click on the symbol shows the party, and nothing can be released there.
 - [ ] German client: every new string translated, nothing cut off.
 
 ## Accepted gaps

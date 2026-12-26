@@ -1,6 +1,6 @@
 local addonName, addon = ...
 
--- Survivor Dash, the lane runner's panel (rules and numbers: Core/Minigames/LaneRunner.lua).
+-- Companion Surfer, the lane runner's panel (rules and numbers: Core/Minigames/LaneRunner.lua).
 --   play area: a strip track in perspective (near to far; a crest hides what lies behind it), trains, ramps and
 --     barriers as game models (from textures until a model is drawn, or on a client without one), coins as icons, the
 --     companion's model seen from behind, a chaser after a stumble. Every model piece has a 3D scene of its own whose
@@ -688,7 +688,7 @@ end
 function LaneRunnerView.Refresh()
     if not widgets.area then return end
     local state = LaneRunnerView.state
-    local companion = addon.AzeCaught.Active()
+    local companion = addon.AzeCaught.Main()
     local locked = companion == nil
     widgets.lockText:SetShown(locked)
     widgets.startButton:SetEnabled(not locked)
@@ -769,7 +769,7 @@ function LaneRunnerView.Start()
         finish(state.run)
         return nil
     end
-    local companion = addon.AzeCaught.Active()
+    local companion = addon.AzeCaught.Main()
     if not companion then return nil end
     local betting = LaneRunner.TARGETS[state.targetIndex] ~= nil
     local stake = betting and widgets.stake.Read() or 0
@@ -1008,7 +1008,7 @@ function LaneRunnerView.ShowScene(run, label, report)
     end
 end
 
----@param panel table the Games tab's Survivor Dash panel (300 wide)
+---@param panel table the Games tab's Companion Surfer panel (300 wide)
 function LaneRunnerView.Build(panel)
     local Widgets = addon.UI.Widgets
     widgets.panel = panel
@@ -1040,7 +1040,7 @@ function LaneRunnerView.Build(panel)
     widgets.hintText:SetText(Text["A/D switch lanes, W jumps, S rolls (the arrow keys and clicks work too). Run up ramps onto the trains."])
     widgets.lockText = Widgets.CreateFontString(overlay, "GameFontNormal", "CENTER")
     widgets.lockText:SetPoint("CENTER", area, "CENTER", 0, 20); widgets.lockText:SetWidth(AREA_WIDTH - 30)
-    widgets.lockText:SetText(Text["Catch a companion in AZEcaught first: it is the runner."])
+    widgets.lockText:SetText(Text["Catch a companion in AzeCaught first: it is the runner."])
     widgets.floatText = Widgets.CreateFontString(overlay, "GameFontNormalHuge", "CENTER"); widgets.floatText:Hide()
     widgets.sceneText = Widgets.CreateFontString(overlay, "GameFontHighlightSmall", "LEFT")
     widgets.sceneText:SetPoint("BOTTOMLEFT", area, "BOTTOMLEFT", 4, 4); widgets.sceneText:SetWidth(AREA_WIDTH - 8)

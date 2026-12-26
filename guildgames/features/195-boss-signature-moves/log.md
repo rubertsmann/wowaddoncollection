@@ -28,3 +28,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
   an earlier test file); they pass in a shared run.
 - Evidence: 887 passed, 0 failed (2 + 760 + 125); `GuildGames-Dev: 125 files, 6 written, 0 removed`
 - Next: the user's in-game check (verify.md); then 196.
+
+## 2026-12-26 19:12 | NOTE | open checks reworded
+- Did: verify.md: boss books as they are now.
+- Result: the checks fit the current game again; nothing was checked in the game.
+- Evidence: tools/test_commands.txt has a setup for each
+- Next: the open checks in the game (docs/test-commands.md)

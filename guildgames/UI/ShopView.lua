@@ -1,7 +1,7 @@
 local addonName, addon = ...
 
--- The AZEcaught Shop and Inventory views (two tabs of the AZEcaught panel). Shop: every catalog item by group, with
--- price, owned count and a Buy button. Inventory: the owned items by group with a Use button (a trap is used on the
+-- The AzeCaught Shop (in the Shop window, UI/ShopWindow.lua) and the Inventory tab of the AzeCaught panel. Shop: every
+-- catalog item by group, with price, owned count and a Buy button. Inventory: the owned items by group with a Use button (a trap is used on the
 -- current target, a charm is equipped in the one charm slot, a game item is used in its game). Refusals and results
 -- show in the view's status line. Logic: Core/Minigames/Items.lua. The Shop has two sections, switched at its top:
 -- Items (the catalog list) and Spellbooks (today's 8 books, UI/BookShopView.lua); the Shop's parts are placed from
@@ -19,15 +19,16 @@ local LIST_TOP, LIST_HEIGHT = -42, 268
 local widgets = { shop = {}, inventory = {} }
 ShopView.widgets = widgets
 ShopView.section = "items"   -- the Shop's section: "items" or "books"
-ShopView.WIDTH, ShopView.HEIGHT = 300, 376
+ShopView.WIDTH, ShopView.HEIGHT = 300, 356
+ShopView.ICON = "Interface\\Icons\\INV_Misc_Coin_02"
 
 ---@class ShopLayoutOptions
 ---@field section? "items"|"books"
 ---@field offers? integer today's offers (books)
 ---@field sold? table<integer, boolean> sold offer slots (books)
 
--- Every part of the Shop view for a state, in panel pixels from the top left: the section switch, the pool, the item
--- list or the book offers (layer row: the parts of an offer row), the status line.
+-- Every part of the Shop window for a state, in pixels from its top left: the 36 px header (icon, title, my AzeCoin,
+-- close), the section switch, the item list or the book offers (layer row: the parts of an offer row), the status line.
 ---@param options? ShopLayoutOptions
 ---@return { width: number, height: number, rects: table[], byName: table<string, table> }
 function ShopView.Layout(options)
@@ -38,23 +39,25 @@ function ShopView.Layout(options)
         rects[#rects + 1] = rect
         byName[name] = rect
     end
-    add("tabs", "chrome", 4, 4, 296, 22)
-    add("itemsTab", "view", 8, 26, 100, 44)
-    add("booksTab", "view", 104, 26, 196, 44)
-    add("booksStar", "badge", 182, 28, 194, 40)
-    add("gold", "view", 200, 26, 292, 44)
-    add("status", "view", 8, 320, 292, 334)
+    add("icon", "view", 6, 6, 30, 30)
+    add("title", "view", 36, 10, 130, 26)
+    add("gold", "view", 134, 10, 262, 26)
+    add("close", "view", 270, 6, 294, 30)
+    add("itemsTab", "view", 8, 42, 148, 60)
+    add("booksTab", "view", 152, 42, 292, 60)
+    add("booksStar", "badge", 276, 45, 288, 57)
+    add("status", "view", 8, 336, 292, 350)
     if options.section ~= "books" then
-        add("list", "view", 4, 48, 294, 316)
+        add("list", "view", 4, 64, 294, 332)
         return { width = ShopView.WIDTH, height = ShopView.HEIGHT, rects = rects, byName = byName }
     end
-    add("clock", "view", 8, 50, 22, 64)
-    add("countdown", "view", 26, 50, 180, 64)
+    add("clock", "view", 8, 66, 22, 80)
+    add("countdown", "view", 26, 66, 292, 80)
     -- one line per offer: the book icon in its rarity border, element, name (in the rarity colour), the "nobody can
     -- learn it" warning, price, Buy or the Sold mark
     local slots = #addon.BookShop.SLOTS
     for slot = 1, math.min(options.offers or slots, slots) do
-        local l, t = 8, 68 + (slot - 1) * 25
+        local l, t = 8, 84 + (slot - 1) * 25
         local prefix = "offer" .. slot
         add(prefix, "view", l, t, l + 278, t + 23)
         add(prefix .. "Icon", "row", l + 3, t + 1, l + 24, t + 22)
@@ -129,7 +132,7 @@ ShopView.UseRefusalText = useRefusalText
 ---@return string|nil
 local function usedElsewhere(item)
     if item.kind == "runner" then return Text["Choose it beside the start icon of Companion Dash."] end
-    if item.kind == "survivor" then return Text["Use it during a Survivor run."] end
+    if item.kind == "survivor" then return Text["Use it during a Companion Survivor run."] end
     if item.kind == "trap" then return Text["Use it with your target selected."] end
     if item.kind == "battle" then return Text["Use it from the Items menu of a companion duel."] end
     if item.kind == "spellbook" then return Text["Teach it in the Abilities view: click one of a companion's moves."] end
@@ -243,7 +246,7 @@ local function buildView(panel, view)
     parts.scroll, parts.content, parts.rows, parts.headers = scroll, content, {}, {}
     parts.empty = Widgets.CreateFontString(panel, "GameFontDisableSmall", "CENTER")
     parts.empty:SetPoint("TOP", 0, -120); parts.empty:SetWidth(260)
-    parts.empty:SetText(view == "shop" and "" or Text["Nothing here yet. Buy items in the Shop."])
+    parts.empty:SetText(view == "shop" and "" or Text["Nothing here yet. Buy items at an innkeeper."])
     parts.empty:Hide()
     parts.status = Widgets.CreateFontString(panel, "GameFontHighlightSmall", "CENTER")
     parts.status:SetPoint("TOP", 0, -318); parts.status:SetWidth(290)

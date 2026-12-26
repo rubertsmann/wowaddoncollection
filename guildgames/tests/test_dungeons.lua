@@ -158,6 +158,30 @@ return {
             printed = {}
             addon.SlashCommands.dungeon("nonsense")
             harness.truthy(printed[1]:find("dungeon [hover", 1, true), printed[1])
+            -- the recorder: nothing while off, each creature once with its level span, kept in the saved data
+            local seen = { npc = 9001, name = "Hall Guard", level = 12, classification = "elite" }
+            addon.Api.UnitSnapshot = function() return seen end
+            addon.Catcher = { CaptureDisplay = function() return 777 end }
+            local onEvent
+            probeFrame.RegisterEvent = function() end
+            probeFrame.SetScript = function(_, _, handler) onEvent = handler end
+            printed = {}
+            addon.SlashCommands.dungeon("record")
+            harness.truthy(printed[1]:find("recorder off: 0 creature(s) in 0 place(s)", 1, true), printed[1])
+            addon.SlashCommands.dungeon("record on")
+            seen.level = 14
+            onEvent(nil, "UPDATE_MOUSEOVER_UNIT")
+            local noted = addon.Store.db.dungeonRecord.places[1].npcs[9001]
+            harness.equal(noted.lo .. "-" .. noted.hi .. " " .. noted.display .. " " .. noted.classification, "12-14 777 elite")
+            printed = {}
+            addon.SlashCommands.dungeon("record list")
+            harness.truthy(table.concat(printed, "\n"):find("9001 Hall Guard L12-14 elite nil display 777", 1, true), table.concat(printed, "\n"))
+            addon.SlashCommands.dungeon("record off")
+            seen.npc = 9002
+            onEvent(nil, "PLAYER_TARGET_CHANGED")
+            harness.equal(addon.Store.db.dungeonRecord.places[1].npcs[9002], nil, "off: nothing is noted")
+            addon.SlashCommands.dungeon("record clear")
+            harness.equal(next(addon.Store.db.dungeonRecord.places), nil)
             -- the progress helpers: state, beat, catch, reset (outside a dungeon the key defaults to ragefire)
             addon.Store.db.me = "Me-R"
             local opened = {}
@@ -182,7 +206,7 @@ return {
             printed = {}
             addon.SlashCommands.dungeon("reveal ragefire 2")
             harness.equal(opened[3], "preview ragefire 2", "a preview of any boss, caught or not")
-            harness.truthy(printed[1]:find("catch preview for 2 Taragaman the Hungerer (book: Infernal Uppercut): true", 1, true), printed[1])
+            harness.truthy(printed[1]:find("catch preview for 2 Taragaman the Hungerer (book: Searing Claw): true", 1, true), printed[1])
             addon.SlashCommands.dungeon("reveal ragefire 9")
             harness.truthy(printed[2]:find("no boss 9", 1, true), printed[2])
             printed = {}
@@ -198,11 +222,11 @@ return {
             printed = {}
             addon.SlashCommands.dungeon("moves ragefire")
             harness.equal(#printed, 4)
-            harness.truthy(printed[1]:find("ragefire 1 Oggleflint: Follow-through (signature, physical, power 65", 1, true), printed[1])
+            harness.truthy(printed[1]:find("ragefire 1 Oggleflint: Headbutt (catalog, physical, power 40", 1, true), printed[1])
             printed = {}
             addon.SlashCommands.dungeon("book ragefire 2")
-            harness.truthy(printed[1]:find("the book of Infernal Uppercut: now 1 in the bags", 1, true), printed[1])
-            harness.equal(addon.Items.Count("tomeBoss11520"), 1, "the win (beat) gives none, the catch would")
+            harness.truthy(printed[1]:find("the book of Searing Claw: now 1 in the bags", 1, true), printed[1])
+            harness.equal(addon.Items.Count(addon.Items.BookID(addon.DuelAbilities.BossSkill(11520).id)), 1, "the win (beat) gives none, the catch would")
         end)
         for key in pairs(globals) do rawset(_G, key, saved[key]) end
         assert(ok, failure)

@@ -1,6 +1,6 @@
 local addonName, addon = ...
 
--- The Abilities view of the AZEcaught panel: one companion at a time (arrows through the roster, the active one first)
+-- The Abilities view of the AzeCaught panel: one companion at a time (arrows through the roster, the active one first)
 -- with its portrait, creature type, weakness and resistance, its 4 moves as cards and, under two tabs, my spellbooks or
 -- the items used on one companion (care, hearts, healing; a click uses one on the companion shown). A click on a card
 -- opens the teach dialog over the panel: choose an owned book, compare the old and the new move, learn (the old move
@@ -262,7 +262,7 @@ end
 ---@return string
 function AbilitiesView.ItemRefusalText(reason, nick, item)
     if reason == "busy" then return Text["Not during a duel."] end
-    if reason == "none" then return Text["You have none. The Shop sells it."] end
+    if reason == "none" then return Text["You have none. An innkeeper sells it."] end
     if reason == "full" and not (item and item.wound) then
         return Format(Text["{nick} needs nothing of it now."], { nick = nick })
     end
@@ -547,7 +547,7 @@ local function buildItemTile(parent)
     return row
 end
 
--- Builds the view into `panel` (the AZEcaught panel's Abilities frame) and the teach dialog over it.
+-- Builds the view into `panel` (the AzeCaught panel's Abilities frame) and the teach dialog over it.
 ---@param panel table
 function AbilitiesView.Build(panel)
     local Widgets, SetTextureOr = addon.UI.Widgets, addon.UIHelpers.SetTextureOr
