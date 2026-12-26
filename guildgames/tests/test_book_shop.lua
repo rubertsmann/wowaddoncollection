@@ -154,4 +154,19 @@ return {
         harness.truthy(legendaryDays >= 80, "legendary days: " .. legendaryDays)
         harness.truthy(addon.Utility.Count(bosses) >= 30, "the boss books vary: " .. addon.Utility.Count(bosses))
     end,
+
+    ["book shop: every boss book turns up, also when their number is a multiple of the legendary rhythm"] = function(harness)
+        local addon = harness.addon()
+        local BookShop = addon.BookShop
+        local all = addon.DuelAbilities.BossMoves()
+        for _, size in ipairs({ #all, #all - #all % BookShop.LEGENDARY_EVERY, BookShop.LEGENDARY_EVERY * 5, 38 }) do
+            local pool, seen = {}, {}
+            for index = 1, size do pool[index] = all[index] end
+            addon.DuelAbilities.BossMoves = function() return pool end
+            for day = 20000, 26000 do
+                if BookShop.IsLegendaryDay(day) then seen[BookShop.Offers(day)[BookShop.BOSS_SLOT].ability.id] = true end
+            end
+            harness.equal(addon.Utility.Count(seen), size, "books of " .. size .. " seen")
+        end
+    end,
 }

@@ -9,6 +9,8 @@ return {
     ["boss skill: every assigned skill is a free catalog ability, used once per dungeon"] = function(harness)
         local addon = harness.addon()
         local catalog = addon.DuelAbilities
+        local added = {}   -- the WoW Forever dungeons: a boss with a catalog skill never had a move of its own
+        for _, dungeon in ipairs(addon.ForeverDungeonData.DUNGEONS) do added[dungeon.key] = true end
         for npc, id in pairs(addon.BossSkillData) do
             local ability = catalog.Get(id)
             harness.truthy(ability, npc .. ": no ability " .. tostring(id))
@@ -23,7 +25,9 @@ return {
                 harness.truthy(skill, boss.npc .. " has a skill")
                 harness.truthy(not seen[skill.id], dungeon.key .. " uses " .. skill.id .. " twice"); seen[skill.id] = true
                 if skill.boss then own = own + 1 end
-                harness.equal(catalog.BossMove(boss.npc).replaced, not skill.boss or nil, boss.npc .. " own move replaced")
+                local move = catalog.BossMove(boss.npc)
+                if not added[dungeon.key] then harness.truthy(move, boss.npc .. " has a move of its own") end
+                if move then harness.equal(move.replaced, not skill.boss or nil, boss.npc .. " own move replaced") end
             end
             harness.equal(own, 2, dungeon.key .. ": two bosses with an own move")
         end

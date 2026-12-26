@@ -33,7 +33,8 @@ end
 
 ---@class TestHarness
 ---@field clock integer the server time GetServerTime returns (tests move it forward)
-local Harness = {}
+local Harness = { clock = 1000 }
+GetServerTime = function() return Harness.clock end   -- also for a test file that runs alone and loads the addon itself
 
 -- the pure modules, in TOC order
 Harness.PURE_FILES = { "Core/Base/Utility.lua", "Core/Base/Sha256.lua", "Core/Base/Log.lua", "Core/Debug/Trace.lua", "Core/Base/Locale.lua",

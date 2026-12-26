@@ -1,5 +1,4 @@
--- The dungeons WoW Forever added (Core/Data/ForeverDungeonData.lua): only the dev build has them until they are checked
--- in the game; there every boss can field, has its lines and exactly one move.
+-- The dungeons WoW Forever added (Core/Data/ForeverDungeonData.lua): every boss can field, has its lines and exactly one move.
 local DEVELOPMENT = { development = true }
 
 local function planned(addon)
@@ -7,37 +6,24 @@ local function planned(addon)
 end
 
 return {
-    ["forever dungeons: a release has only the checked ones, the dev build has all nine"] = function(harness)
-        local release, development = harness.addon(), harness.addon(DEVELOPMENT)
-        local checked, bosses = 0, 0
-        for _, dungeon in ipairs(planned(development)) do
-            if dungeon.checked then checked = checked + 1 end
-            bosses = bosses + #dungeon.bosses
-            harness.truthy(development.Dungeons.Info(dungeon.key), dungeon.key .. " in the dev build")
-            harness.equal(release.Dungeons.Info(dungeon.key) ~= nil, dungeon.checked, dungeon.key .. " in a release")
-            harness.equal(development.Dungeons.INSTANCES[dungeon.instance], dungeon.key)
-            harness.equal(release.Dungeons.INSTANCES[dungeon.instance], dungeon.checked and dungeon.key or nil)
-            for _, boss in ipairs(dungeon.bosses) do
-                if not dungeon.checked then
-                    harness.equal(release.NpcDialogueData.NPCS[boss.npc], nil); harness.equal(release.BossSkillData[boss.npc], nil)
-                    harness.equal(release.DuelAbilities.Get("boss" .. boss.npc), nil, boss.n.enUS .. "'s move in a release")
-                end
+    ["forever dungeons: a release and the dev build both have all nine"] = function(harness)
+        for _, addon in ipairs({ harness.addon(), harness.addon(DEVELOPMENT) }) do
+            local bosses = 0
+            for _, dungeon in ipairs(planned(addon)) do
+                bosses = bosses + #dungeon.bosses
+                harness.truthy(addon.Dungeons.Info(dungeon.key), dungeon.key)
+                harness.equal(addon.Dungeons.INSTANCES[dungeon.instance], dungeon.key)
             end
+            harness.equal(#addon.DungeonData.DUNGEONS, 19 + 9)
+            harness.equal(bosses, 67)
         end
-        harness.equal(#development.DungeonData.DUNGEONS, 19 + 9)
-        harness.equal(#release.DungeonData.DUNGEONS, 19 + checked)
-        harness.equal(bosses, 67)
     end,
 
-    ["forever dungeons: the data file is left out of the release zip exactly while no dungeon is checked"] = function(harness)
+    ["forever dungeons: the release zip has the data file"] = function(harness)
         local file = assert(io.open("tools/pipeline.json", "rb"))
         local settings = file:read("*a")
         file:close()
-        local devOnly = settings:match('"only":%s*(%b[])')
-        local checked = false
-        for _, dungeon in ipairs(planned(harness.addon(DEVELOPMENT))) do checked = checked or dungeon.checked end
-        harness.equal((devOnly and devOnly:find("Core/Data/ForeverDungeonData.lua", 1, true)) ~= nil, not checked,
-            "tools/pipeline.json, dev > only")
+        harness.equal(settings:find("ForeverDungeonData", 1, true), nil, "tools/pipeline.json, dev > only")
     end,
 
     ["forever dungeons: a checked dungeon holds no guessed boss"] = function(harness)
@@ -49,7 +35,7 @@ return {
     end,
 
     ["forever dungeons: every boss can field, is new, and is named in both languages"] = function(harness)
-        local addon, release = harness.addon(DEVELOPMENT), harness.addon()
+        local addon = harness.addon()
         local seen = {}
         for _, dungeon in ipairs(planned(addon)) do
             harness.truthy(dungeon.n.enUS and dungeon.n.deDE and dungeon.lo <= dungeon.hi and dungeon.hi <= 63, dungeon.key)
@@ -58,7 +44,6 @@ return {
                 local name = boss.n.enUS
                 harness.truthy(not seen[boss.npc], name .. " twice")
                 seen[boss.npc] = true
-                harness.truthy(dungeon.checked or not release.Dungeons.Creature(boss.npc), name .. " is shipped already")
                 harness.truthy(boss.n.deDE and boss.n.deDE ~= "", name .. ": no German name")
                 harness.truthy(addon.CreatureLibrary.CanField(addon.Dungeons.Creature(boss.npc)), name .. " cannot field")
                 harness.equal(addon.Dungeons.BossOf(boss.npc), dungeon.key, name)

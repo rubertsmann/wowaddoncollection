@@ -1,3 +1,16 @@
+# GuildGames 1.24.0
+
+**Nine new dungeons.** The dungeons new in WoW Forever are now in the dungeon browser: Hall of Thanes, Ruins of Lordaeron,
+Excavation Site: Wetlands, City of Dalaran, The Drowned City, Krol'dok Stronghold, Alcaz Prison, Blackmaw Hold and The
+Shaper's Terrace. You can duel and catch 67 new bosses, each with lines of their own. The last two bosses of every dungeon
+teach a new legendary move.
+
+These dungeons are fresh, so details can still change: the boss order and levels may be off, a few bosses have a
+placeholder model, and a dungeon may not be recognised when you are inside. You can always open it from the dungeon browser.
+
+Everyone in your guild should update: both players of a duel need this version. Restart the game after updating, a /reload
+is not enough.
+
 # GuildGames 1.23.0
 
 GuildGames is now called **AzeCaught**. Survivor is Companion Survivor and Survivor Dash is Companion Surfer. Your

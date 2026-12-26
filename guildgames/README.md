@@ -419,7 +419,7 @@ channel says who takes duels, the duel itself goes by addon whisper. No records 
   `reset [key] [catch]` (forget wins and catches, or only the catches), `moves [key]` (each boss's move),
   `book [key] [n]` (the book of the boss's move into the bags), `models [key]` (which boss models draw),
   `record [on|off|list|clear]` (notes every creature you see in a dungeon). The nine dungeons new in WoW Forever
-  (`hallofthanes` ... `shapersterrace`, `Core/Data/ForeverDungeonData.lua`) are in the dev build only until they are checked;
+  (`hallofthanes` ... `shapersterrace`, `Core/Data/ForeverDungeonData.lua`) ship, but are not checked in the game yet;
   `[key]` defaults to the dungeon you are in, else ragefire. `/ggd duel win` wins the running duel at once.
 - Self tests with one player (dev build, `UI/SelfTest.lua`): `/ggd testoutside`, `/ggd testinvite`, `/ggd testtour`,
   `/ggd testall`, `/ggd testclean`. Results go to the chat and, after `/reload`, to the saved journal ("selftest").

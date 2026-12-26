@@ -87,13 +87,15 @@ return {
         harness.equal(NpcDuels.Team(boss(addon, "ragefire", 1), "deDE")[Duel.TEAM_LIMIT].n, "Flintauge")
     end,
 
-    ["dungeon run: every shipped boss fights itself with at least one creature of its dungeon"] = function(harness)
+    ["dungeon run: every boss fights itself with at least one creature of its dungeon, alone where the trash is not known"] = function(harness)
         local addon = fresh(harness)
         local checked = 0
+        local alone = {}
+        for _, dungeon in ipairs(addon.ForeverDungeonData.DUNGEONS) do alone[dungeon.key] = true end
         for _, dungeon in ipairs(addon.DungeonData.DUNGEONS) do
             for index, entry in ipairs(addon.Dungeons.Bosses(dungeon.key)) do
                 local team = addon.NpcDuels.Team(boss(addon, dungeon.key, index), "enUS")
-                harness.truthy(#team >= 2, dungeon.key .. " boss " .. index .. ": a team")
+                harness.truthy(#dungeon.trash == 0 and alone[dungeon.key] and #team == 1 or #team >= 2, dungeon.key .. " boss " .. index .. ": a team")
                 harness.equal(team[#team].npc, entry.npc, dungeon.key .. " boss " .. index .. " leads its team")
                 checked = checked + 1
             end

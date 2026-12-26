@@ -138,15 +138,19 @@ return {
         end
     end,
 
-    ["duel catalog: one legendary boss move per shipped dungeon boss, bound to its type, kept out of the pools"] = function(harness)
+    ["duel catalog: one legendary boss move per dungeon boss (WoW Forever: per boss without a catalog skill), bound to its type, kept out of the pools"] = function(harness)
         local addon = harness.addon()
         local catalog, Dungeons = load(harness), addon.Dungeons
         local bosses, moves, names, kinds = 0, 0, {}, {}
+        local skilled = {}   -- bosses of the WoW Forever dungeons that fight with a catalog ability instead
+        for _, dungeon in ipairs(addon.ForeverDungeonData.DUNGEONS) do
+            for _, boss in ipairs(dungeon.bosses) do skilled[boss.npc] = boss.skill ~= nil end
+        end
         for _, dungeon in ipairs(addon.DungeonData.DUNGEONS) do
             for _, boss in ipairs(Dungeons.Bosses(dungeon.key)) do
-                bosses = bosses + 1
                 local move = catalog.BossMove(boss.npc)
-                harness.truthy(move, "boss " .. boss.npc .. " has a move")
+                if not skilled[boss.npc] then bosses = bosses + 1 end
+                harness.equal(move ~= nil, not skilled[boss.npc], "boss " .. boss.npc .. " has a move")
                 if move then
                     moves = moves + 1
                     harness.equal(move.id, "boss" .. boss.npc); harness.equal(move.boss, boss.npc); harness.equal(move.dungeon, dungeon.key)

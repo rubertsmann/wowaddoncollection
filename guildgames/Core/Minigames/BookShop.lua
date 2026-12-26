@@ -39,8 +39,9 @@ function BookShop.IsLegendaryDay(day) return addon.Duel.Seed("books:" .. day) % 
 
 -- The offers of `day`, slot order. A slot's pick is the seed of day and slot over the teachable abilities of its
 -- rarity in catalog order (on a legendary day: BOSS_SLOT over the boss moves, at the legendary price); one already
--- offered that day gives way to the next in the list. A rarity without a
--- teachable ability leaves its slot out.
+-- offered that day gives way to the next in the list. A rarity without a teachable ability leaves its slot out.
+-- Legendary days are the days whose seed is a multiple of LEGENDARY_EVERY, and the slot's seed keeps that pattern: the
+-- boss pick drops it first, or a pool of a multiple of LEGENDARY_EVERY moves would only ever show a seventh of them.
 ---@param day integer
 ---@return BookOffer[]
 function BookShop.Offers(day)
@@ -49,7 +50,9 @@ function BookShop.Offers(day)
         local boss = slot == BookShop.BOSS_SLOT and BookShop.IsLegendaryDay(day)
         if boss then rarity = "legendary" end
         local pool = boss and DuelAbilities.BossMoves() or DuelAbilities.OfRarity(rarity)
-        local start = addon.Duel.Seed("books:" .. day .. ":" .. slot) % math.max(1, #pool)
+        local seed = addon.Duel.Seed("books:" .. day .. ":" .. slot)
+        if boss then seed = math.floor(seed / BookShop.LEGENDARY_EVERY) end
+        local start = seed % math.max(1, #pool)
         for step = 0, #pool - 1 do
             local ability = pool[(start + step) % #pool + 1]
             if not taken[ability.id] then

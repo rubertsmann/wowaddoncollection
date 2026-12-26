@@ -2,7 +2,7 @@
 
 - Status: verifying
 - Created: 2026-12-26
-- Target version: one release per one or two dungeons
+- Target version: 1.23.0 (open-world bosses), 1.24.0 (the nine dungeons, not checked in the game)
 - Owner: claude
 - Links: [log](log.md) | [verify](verify.md) | [doc](doc.md)
 
@@ -45,9 +45,8 @@ Plan files: [worklist.md](worklist.md) (the list to tick), [bosses_dungeons.lua]
   read Wowhead Classic, which lacks these dungeons.
 - **Facts.** Type, model, classification and both names come from the client's creature cache. `tools/forever_dungeons.py
   <WDB folder>` compares them again. `guess = true` marks a boss the client has not seen yet: its type and model are stand-ins.
-- **Only checked dungeons ship.** A dungeon with `checked = false` is in the dev build only. While no dungeon is checked,
-  `tools/pipeline.json` (`dev` > `only`) also leaves the whole file out of the release zip; a test keeps the two in step.
-  Releasing a dungeon: replace its stand-ins, set `checked = true`, remove the `only` entry.
+- **All nine ship unchecked** (user decision for 1.24.0). `checked = true` only records that order, levels and instance id
+  were seen in the game; a test refuses it while the dungeon still holds a stand-in.
 - **No trash known yet:** a new boss fights alone, one creature against your team.
 - Data shape change: none in saved data. Message shape change: none (new move ids; duels already need the same version).
 
@@ -91,7 +90,7 @@ Plan files: [worklist.md](worklist.md) (the list to tick), [bosses_dungeons.lua]
 - [ ] Trust model: n/a, no new peer data
 - [ ] Localization: lines English only (existing rule); 18 move names and texts and the dungeon names EN + DE
 - [ ] Load order: `BossSkillData.lua` in the TOC and in `PURE_FILES` before `DuelAbilities.lua` -> game restart
-- [x] Packaging: `features/`, `tools/out/` and the unchecked dungeon file stay out of the zip
+- [x] Packaging: `features/` and `tools/out/` stay out of the zip, `ForeverDungeonData.lua` is in it since 1.24.0
 - [x] UI layout: browser with 28 instead of 19 dungeons, and 12 bosses in one dungeon: no overlap (test_forever_dungeons)
 - [ ] 3D models: boss models through `UI/ModelView.lua`; Forever model ids checked in game
 - [ ] Tests: `test_boss_skill.lua`; counts in `test_duel_catalog.lua` and `test_boss_signatures.lua` (one boss move per
@@ -109,6 +108,10 @@ Plan files: [worklist.md](worklist.md) (the list to tick), [bosses_dungeons.lua]
 - 2026-12-26 (user): the overworld bosses come first, then Hall of Thanes.
 - 2026-12-26 (claude): after the user's goal "implement all open features" all nine are built at once for the dev build, with
   the planned order taken as S2. The stop after each dungeon is now the check that turns `checked` on.
+- 2026-12-26 (user): all nine dungeons ship in 1.24.0 without the in-game checks, the six stand-in bosses included. This
+  replaces "shipped once checked in game".
+- 2026-12-26 (claude): the shop's boss book pick drops the pattern of the legendary days: with 56 boss books only 8 would
+  ever have been offered.
 
 ## Open questions
 - The one before the last is a choice in Ruins of Lordaeron, Dalaran, the Drowned City and the Shaper's Terrace, and

@@ -57,3 +57,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: green after the fix of one test command
 - Evidence: whole suite 993 passed, 1 failed (test command with an unknown step); after the fix test_load 42 passed, 0 failed; test_forever_dungeons 9 passed; test_commands: 344 checks, 81 groups, 0 problems; "GuildGames-Dev: 141 files, 2 written, 0 removed"
 - Next: user: restart the game, `/ggd testforever 2` to `11` and `21` anywhere, `12` to `20` inside each dungeon; then replace stand-ins, set `checked = true`
+
+## 2026-12-26 22:31 | DECISION | all nine dungeons ship unchecked in 1.24.0
+- Did: gate and `dev.only` entry removed on the user's decision, stand-ins included; tests that assumed 19 dungeons tell the two groups apart; cases for the 7 new pay-off moves; book shop pick fixed (`BookShop.Offers`)
+- Result: no in-game check had run before: the saved data held no result of `/ggd testforever` and no `dungeonRecord`
+- Evidence: 94 files 994 passed, 0 failed; duel balance 4 passed, survivor balance 1 passed; test_commands: 349 checks, 82 groups, 0 problems; pipeline tests: Ran 21 tests, OK
+- Next: user: `/ggd testforever 3` to `11` anywhere, `12` to `20` inside each dungeon, then `/reload`; then replace stand-ins, correct order and levels, set `checked = true`

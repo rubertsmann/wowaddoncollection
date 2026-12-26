@@ -4,8 +4,8 @@ local addonName, addon = ...
 -- lines, and at the end the code that adds them to the tables the older dungeons live in (DungeonData, BossMoveData,
 -- BossSkillData, DuelBossMoves, NpcDialogueData). Edit by hand; loaded after those tables and before DuelAbilities.
 --
--- A dungeon counts only once it is `checked`: its boss list, order, levels and instance id were seen in the game. Until
--- then only the dev build has it, and tools/pipeline.json ("dev" > "only") keeps this file out of the release zip.
+-- `checked = true`: the boss list, order, levels and instance id were seen in the game. An unchecked dungeon ships too;
+-- those facts come from guides, and a wrong instance id only means that the dungeon is not recognised inside.
 -- `guess = true` marks a boss whose type and model are a stand-in (and whose German name is the English one):
 -- tools/forever_dungeons.py reports what the game client knows about each boss. No checked dungeon may hold a guess.
 --
@@ -763,6 +763,4 @@ local function add(dungeon)
         lo = dungeon.lo, hi = dungeon.hi, bosses = bosses, trash = {} }
 end
 
-for _, dungeon in ipairs(DUNGEONS) do
-    if dungeon.checked or addon.IS_DEVELOPMENT_BUILD then add(dungeon) end
-end
+for _, dungeon in ipairs(DUNGEONS) do add(dungeon) end

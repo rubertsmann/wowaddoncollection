@@ -64,6 +64,10 @@ local PAYOFFS = {
     { "boss10507", function(_, target) target.stages.def = -1 end, "splash" }, { "boss10811", dot("burn"), "stun" },
     { "boss10435", function(_, target) target.stages.atk = 2 end, "steal" },
     { "boss10439", function(user) user.past.streak, user.past.did, user.past.acted = 2, "hit", true end, "stun" },
+    { "boss261311", function(_, target) target.stages.atk = 2 end, "steal" }, { "boss261319", dot("bleed"), "stun" },
+    { "boss260325", dot("poison") }, { "boss260243", did("still") }, { "boss255702", dot("burn") },
+    { "boss246020", function(user) user.past.used = { attack = true, block = true, focus = true } end },
+    { "boss264773", function(_, target, _, DuelMoves) DuelMoves.SetStatus(target, "stun", { turns = 1 }) end },
 }
 
 return {
@@ -99,7 +103,7 @@ return {
                 harness.truthy(tried[entry.id], entry.id .. " has a case")
             end
         end
-        harness.equal(count, 27)   -- a count of the move itself (sameMove) is no moment
+        harness.equal(count, 27 + 7)   -- a count of the move itself (sameMove) is no moment
         harness.equal(addon.DuelEffects.Ready(addon.DuelMoves.MOVES.attack, state, "a"), nil, "attack waits for nothing")
     end,
 

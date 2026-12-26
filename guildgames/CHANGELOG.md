@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.24.0 (2026-12-26, protocol 2.6, schema 4, LibGuildSync MINOR 13)
+- The nine dungeons new in WoW Forever are in the dungeon browser and the boss duels: Hall of Thanes, Ruins of Lordaeron,
+  Excavation Site: Wetlands, City of Dalaran, The Drowned City, Krol'dok Stronghold, Alcaz Prison, Blackmaw Hold and The
+  Shaper's Terrace. 67 bosses with their own lines; the last two of each dungeon teach a new legendary move (18 in total).
+- Known limits: instance ids, boss order and levels come from guides and are not confirmed in the game. Magmatus, Lordaeron
+  Captain, Highland Horror, Primeval Elemental, Deathless Marrow and Tor'Rel have a stand-in model and creature type. The
+  other creatures of these dungeons are unknown, so the bosses fight alone.
+- Book shop: the boss book of a legendary day is drawn from all boss moves. With the 56 there are now, the old draw would
+  have offered only 8 of them.
+- Tests: a file run alone has a server time; the new moves that wait for a moment have a case each.
+- New file in the release: restart the game.
+
 ## 1.23.0 (2026-12-26, protocol 2.6, schema 4, LibGuildSync MINOR 13)
 - Companion duels run in rounds: both sides choose at the same time and in secret, then the faster companion acts first.
   Every move is quick, normal or slow; a switch comes before items, items before moves, and Block always comes first. The

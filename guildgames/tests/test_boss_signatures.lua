@@ -49,7 +49,7 @@ return {
             local design = describe({ move.element, move.power, move.effects })
             harness.truthy(not designs[design], move.name .. " is a twin of " .. tostring(designs[design])); designs[design] = move.name
         end
-        harness.equal(count, 62)
+        harness.equal(count, 62 + 18)   -- the Classic dungeons, the WoW Forever ones (two each)
         for _, entry in ipairs(catalog.LIST) do
             if entry.kind == "signature" then harness.truthy(catalog.BOSS_SIGNATURES[entry.boss], entry.id .. " has a design") end
         end

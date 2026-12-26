@@ -44,4 +44,5 @@ Result after work:    `luajit tests/run.lua` -> 993 passed, 1 failed (an unknown
 - [ ] Catching a new boss: the first boss gives the book of its common skill, the last one the book of its own move (run the command again).
 
 ## Accepted gaps
-- <row id>: accepted by <user> on <date>, reason:
+- R1, RF3, RF5 (and the stand-in models): the user had 1.24.0 released on 2026-12-26 knowing that they were not checked in
+  the game. They stay open; the feature stays `verifying`.

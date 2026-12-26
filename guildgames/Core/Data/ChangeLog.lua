@@ -15,6 +15,12 @@ addon.ChangeLog = ChangeLog
 
 ---@type ChangeLogEntry[]
 ChangeLog.ENTRIES = {
+    { version = "1.24.0", date = "2026-12-26", lines = {
+        "Nine new dungeons of WoW Forever, from Hall of Thanes to The Shaper's Terrace.",
+        "67 new bosses to duel and catch, and 18 new legendary moves.",
+        "The new dungeons are fresh: boss order, levels and some models can still change.",
+        "Both players of a duel need this version. Restart the game to update.",
+    } },
     { version = "1.23.0", date = "2026-12-26", lines = {
         "New name: AzeCaught. Your companions and AzeCoin stay. Restart the game to update.",
         "Duels: both sides choose in secret, and the faster companion acts first.",
