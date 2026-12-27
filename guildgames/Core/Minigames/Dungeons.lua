@@ -22,10 +22,10 @@ for _, dungeon in ipairs(type(addon.DungeonData) == "table" and addon.DungeonDat
     Dungeons.INSTANCES[dungeon.instance] = Dungeons.INSTANCES[dungeon.instance] or dungeon.key
 end
 
--- The instance ids read in game so far (the others are the Classic map ids above, not yet checked by a visit).
-Dungeons.CONFIRMED = { [389] = true, [229] = true }
+-- The instance ids read in game so far (the others are not yet checked by a visit).
+Dungeons.CONFIRMED = { [389] = true, [229] = true, [2981] = true }
 
--- The raids without shipped bosses (Onyxia's Lair has them, see ForeverDungeonData): key, names per client language, level range.
+-- The raids without shipped bosses (Onyxia's Lair and Hyjal Summit have them, see ForeverDungeonData): key, names per client language, level range.
 Dungeons.RAIDS = {
     { key = "zulgurub", n = { enUS = "Zul'Gurub", deDE = "Zul'Gurub" }, lo = 60, hi = 60 },
     { key = "moltencore", n = { enUS = "Molten Core", deDE = "Geschmolzener Kern" }, lo = 60, hi = 60 },

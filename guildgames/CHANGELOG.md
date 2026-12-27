@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.26.0 (2026-12-27, protocol 2.6, schema 4, LibGuildSync MINOR 13)
+- The raid Hyjal Summit is in the dungeon browser and the boss duels: 13 bosses with their own lines, each with a team of
+  five of the raid's own creatures (21 kinds), and two new legendary moves, Unstable Dream (Nythus) and Dreamfall (The Wild
+  King).
+- Known limits: boss order from guides; the 21 team creatures have the type and model of a similar creature.
+
 ## 1.25.0 (2026-12-27, protocol 2.6, schema 4, LibGuildSync MINOR 13)
 - The bosses of the nine new WoW Forever dungeons bring a team: up to five creatures of their dungeon, then the boss, as in
   the older dungeons. 111 creatures; most have the model of a similar creature until the client has seen the real one.

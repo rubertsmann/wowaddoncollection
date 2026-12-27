@@ -25,7 +25,7 @@ return {
             shipped = shipped + 1
             assert(Dungeons.INSTANCES[dungeon.instance] == dungeon.key, dungeon.key .. " is not in Dungeons.INSTANCES")
         end
-        assert(seen == 19 + 9 + 1 and shipped == 19 + 9 + 1, ("19 Classic and 9 WoW Forever dungeons and one raid, got %d known and %d shipped"):format(seen, shipped))
+        assert(seen == 19 + 9 + 2 and shipped == 19 + 9 + 2, ("19 Classic and 9 WoW Forever dungeons and two raids, got %d known and %d shipped"):format(seen, shipped))
     end,
 
     ["dungeon data: every boss and trash creature can field, has a level and names in English and German"] = function(harness)

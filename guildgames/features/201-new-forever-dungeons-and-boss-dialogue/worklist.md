@@ -269,7 +269,7 @@ Key `shapersterrace`, instance 3001 (Questie), zone 16667, level 58-60. Order: N
 ## C. New raids (locked with the other raids; no lines or moves planned yet)
 
 - [ ] Barrow Deeps (zone 16871, instance 3052, 10 players): Chillhowl, Elder Tangleclaw, Khalith the Dreadspinner, Well of Sorrow, Amethrax, Ravus and Darlissa, Del'lynar Songwood, Sonya Darkhallow (last), Umbrinoth (optional). QuestieDB has no npc ids for them.
-- [ ] Hyjal Summit (zone 16597, instance 2981, 20 players): Bandalar 249790, Ancient of Decay 250076, Time-Lost Battalion (no id), Sylvestris Dusksong 257638, Old Gloomlurker 250070, Gharalis 250075, Kathris 250077, Anara Chillwind 249787, Elder Minderel (no id), Tracker Stillwind 250074, Council of Thorns (ids unclear), Nythus 250078, The Wild King (last, no id).
+- [x] Hyjal Summit (zone 16597, instance 2981, 20 players): Bandalar 249790, Ancient of Decay 250076, Time-Lost Battalion (no id), Sylvestris Dusksong 257638, Old Gloomlurker 250070, Gharalis 250075, Kathris 250077, Anara Chillwind 249787, Elder Minderel (no id), Tracker Stillwind 250074, Council of Thorns (ids unclear), Nythus 250078, The Wild King (last, no id). **Built for the dev copy; the data file has all 13 bosses and the order used. In-game checks open.**
 
 Not in Forever as far as we can tell (Season of Discovery leftovers in QuestieDB): Demon Fall Canyon, Tainted Scar, Burning of Andorhal, Karazhan Crypts, Scarlet Enclave.
 

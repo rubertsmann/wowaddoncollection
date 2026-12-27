@@ -137,7 +137,7 @@ One row per feature. Status: planned, in-progress, verifying, done, abandoned. W
 | 198 | Duels with other guilds | verifying | 1.23.0 | 55115db | [198-duels-with-other-guilds](198-duels-with-other-guilds/spec.md) |
 | 199 | First steps tour with the helper arrow | verifying | 1.23.0 | 55115db | [199-first-steps-tour-with-the-helper-arrow](199-first-steps-tour-with-the-helper-arrow/spec.md) |
 | 200 | Rename to AzeCaught Companion Surfer and Companion Survivor | verifying | 1.23.0 | 55115db | [200-rename-to-azecaught-companion-surfer-and-companion-survivor](200-rename-to-azecaught-companion-surfer-and-companion-survivor/spec.md) |
-| 201 | New Forever dungeons and boss dialogue | verifying | 1.23.0, 1.24.0 (dungeons, unchecked), 1.25.0 (teams, Onyxia, unchecked) | 55115db, 15dccdd, 2e217e7 | [201-new-forever-dungeons-and-boss-dialogue](201-new-forever-dungeons-and-boss-dialogue/spec.md) |
+| 201 | New Forever dungeons and boss dialogue | verifying | 1.23.0, 1.24.0 (dungeons, unchecked), 1.25.0 (teams, Onyxia, unchecked), 1.26.0 (Hyjal Summit) | 55115db, 15dccdd, 2e217e7 | [201-new-forever-dungeons-and-boss-dialogue](201-new-forever-dungeons-and-boss-dialogue/spec.md) |
 | 202 | Party order from the library | verifying | 1.23.0 | 55115db | [202-party-order-from-the-library](202-party-order-from-the-library/spec.md) |
 | 203 | Shop at the innkeeper | verifying | 1.23.0 | 55115db | [203-shop-at-the-innkeeper](203-shop-at-the-innkeeper/spec.md) |
 | 204 | Test commands for every open check | verifying | 1.23.0 | 55115db | [204-test-commands-for-every-open-check](204-test-commands-for-every-open-check/spec.md) |

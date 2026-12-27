@@ -15,6 +15,13 @@ addon.ChangeLog = ChangeLog
 
 ---@type ChangeLogEntry[]
 ChangeLog.ENTRIES = {
+    { version = "1.26.0", date = "2026-12-27", lines = {
+        "The raid Hyjal Summit is open: 13 bosses to duel and catch, with their own lines.",
+        "Every boss there brings a team of five creatures of the raid.",
+        "New legendary moves: Unstable Dream (Nythus) and Dreamfall (The Wild King).",
+        "The raid's team creatures still have placeholder models.",
+        "Both players of a duel need this version. Restart the game to update.",
+    } },
     { version = "1.25.0", date = "2026-12-27", lines = {
         "Bosses of the nine new dungeons bring a team: five creatures, then the boss.",
         "Onyxia's Lair is open: duel and catch Onyxia. The other raids stay locked.",

@@ -99,3 +99,18 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: CurseForge file id 10636933, in review there
 - Evidence: `build.py --check` "reproducible", sha256 f3d4fe10352f3fc76d63d2c3d228bb81404aadadecb53586ff2dfc1ac6c60836
 - Next: user: `/ggd testforever 22` to `24`; replace the remaining stand-ins from the client cache
+
+## 2026-12-27 19:42 | BUILD | T16 Hyjal Summit
+- Did: `Core/Data/ForeverDungeonData.lua` entry `hyjalsummit` (instance 2981): 13 bosses, 34 dialogues, 21 kinds of trash for the
+  teams, own moves Unstable Dream and Dreamfall (EN + DE); tests, README, CHANGELOG, checks 25 and 26; dev copy deployed
+- Result: open in the browser, recognised inside, 13 different full teams. Not committed, not released, not checked in the game
+- Evidence: 96 test files, "1001 passed", 0 failed; full duel balance 20 of 20 parts PASS (Unstable Dream 57%, Dreamfall 66%).
+  First run was red: Dreamfall won 76% in the small sample and its description was too long; power 75 -> 65, healing 30% -> 25%.
+  Client cache: 12 of 13 bosses "ok"; Elder Sendariel and all 21 trash creatures "not cached yet"
+- Next: user: `/reload`, `/ggd testforever 25` anywhere, `26` inside; close the game after the visit, then replace the stand-ins
+
+## 2026-12-27 20:01 | TEST | release 1.26.0
+- Did: version, notes and in-game change log for 1.26.0; tests, full balance, dev copy
+- Result: all tests pass; the user confirmed the bubble inside Hyjal Summit on the dev copy. Fights, boss order and models not checked
+- Evidence: 95 test files "1000 passed", 0 failed; test_survivor_balance in 5 parts PASS; full duel balance 10 of 10 parts PASS; libguildsync "60 passed, 0 failed"
+- Next: user: `/ggd testforever 25` and `26`; replace the stand-ins from the client cache after a visit

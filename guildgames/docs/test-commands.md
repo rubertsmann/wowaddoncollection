@@ -20,7 +20,7 @@ A command prepares what it can. What it cannot do for you, such as standing at a
 Not in the list: checks of finished features whose gaps were accepted when they were closed, and rows marked `READ-ONLY`
 that only reason about code.
 
-**352 checks in 82 groups.**
+**354 checks in 82 groups.**
 
 ## 200 The new names: `/ggd testrename`
 
@@ -103,6 +103,8 @@ that only reason about code.
 | `/ggd testforever 22` | Onyxia's Lair, anywhere: it is open in the dungeon browser (the other raids are locked), its ring shows Onyxia with her model, the chat names Deep Breath. Run the command again for her lines. |  |
 | `/ggd testforever 23` | Onyxia's Lair, inside: the bubble appears with Onyxia in its ring. Fight her: four dragonkin come first, she comes last. | be inside Onyxia's Lair |
 | `/ggd testforever 24` | A boss duel in any new Forever dungeon: five fitting creatures of that dungeon come first, the boss comes last. No model is missing or far too large. Target the creatures you meet, then /reload. | be inside one of the nine new Forever dungeons |
+| `/ggd testforever 25` | Hyjal Summit, anywhere: it is open in the dungeon browser, its ring shows 13 bosses with a fitting model that do not touch each other, the chat names a move for each. Run the command again for every boss's own lines. |  |
+| `/ggd testforever 26` | Hyjal Summit, inside: the bubble appears and its ring has the raid's bosses in the order you meet them. In a duel five creatures of the raid come first, the boss last. Target every boss and creature you meet, then close the game completely (only that saves what the client learned about them). | be inside Hyjal Summit |
 
 ## 199 The tour with the arrow: `/ggd testarrow`
 

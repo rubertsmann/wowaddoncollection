@@ -16,6 +16,7 @@ Result after work:    `luajit tests/run.lua` -> 993 passed, 1 failed (an unknown
 | R6 | shipped bosses follow the rule (rows in 197) | `test_boss_skill` | OFFLINE | 5 passed, 0 failed | pass | 2026-12-26 |
 | R7 | full teams of the dungeon's own creatures | `test_forever_dungeons` "every boss leads a team"; fitting models in the game: check 24 | NOT-VERIFIED | team size and origin pass offline; most models are stand-ins |  |  |
 | R8 | Onyxia's Lair | `test_forever_dungeons` "Onyxia's Lair is open"; in the game: checks 22 and 23 | NOT-VERIFIED | listed, recognised and playable offline |  |  |
+| R9 | Hyjal Summit | `test_forever_dungeons` "Hyjal Summit is open"; in the game: checks 25 and 26 | NOT-VERIFIED | offline: listed, recognised, 13 full and different teams, every creature used (11 passed, 0 failed); instance id 2981 printed by the client; the user confirmed the bubble inside the raid ("worked as expected"); order, fights and models not checked |  |  |
 | RF1 | boss without any move | `test_boss_skill` | OFFLINE | suite | pass | 2026-12-26 |
 | RF2 | full book stack | `test_boss_skill` "a full stack of it keeps the catch" | OFFLINE | 5 passed, 0 failed | pass | 2026-12-26 |
 | RF3 | Tor'Rel and Izha'Rel | Tor'Rel is the only one of the two in the data; how Izha'Rel behaves: check 20 | NOT-VERIFIED |  |  |  |
@@ -47,6 +48,8 @@ Result after work:    `luajit tests/run.lua` -> 993 passed, 1 failed (an unknown
 - [ ] Onyxia's Lair, anywhere: it is open in the dungeon browser (the other raids are locked), its ring shows Onyxia with her model, the chat names Deep Breath. Run the command again for her lines.
 - [ ] Onyxia's Lair, inside: the bubble appears with Onyxia in its ring. Fight her: four dragonkin come first, she comes last.
 - [ ] A boss duel in any new Forever dungeon: five fitting creatures of that dungeon come first, the boss comes last. No model is missing or far too large. Target the creatures you meet, then `/reload`.
+- [ ] Hyjal Summit, anywhere: it is open in the dungeon browser, its ring shows 13 bosses with a fitting model that do not touch each other, the chat names a move for each. Run the command again for every boss's own lines.
+- [ ] Hyjal Summit, inside: the bubble appears and its ring has the raid's bosses in the order you meet them. In a duel five creatures of the raid come first, the boss last. Target every boss and creature you meet, then close the game completely (only that saves what the client learned about them).
 
 ## Accepted gaps
 - R1, RF3, RF5 (and the stand-in models): the user had 1.24.0 released on 2026-12-26 knowing that they were not checked in

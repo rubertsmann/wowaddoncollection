@@ -2,7 +2,7 @@
 
 - Status: verifying
 - Created: 2026-12-26
-- Target version: 1.23.0 (open-world bosses), 1.24.0 (the nine dungeons, not checked in the game), next (teams, Onyxia's Lair)
+- Target version: 1.23.0 (open-world bosses), 1.24.0 (the nine dungeons, not checked in the game), 1.25.0 (teams, Onyxia's Lair), 1.26.0 (Hyjal Summit)
 - Owner: claude
 - Links: [log](log.md) | [verify](verify.md) | [doc](doc.md)
 
@@ -23,9 +23,11 @@ Plan files: [worklist.md](worklist.md) (the list to tick), [bosses_dungeons.lua]
 - R6: The shipped bosses follow the same rule through feature 197, which uses the mechanism built here (T1).
 - R7: Every boss of the nine dungeons fights with a full team: five creatures of its dungeon, then the boss.
 - R8: Onyxia's Lair is open in the browser and recognised inside; Onyxia has her own lines and a legendary move.
+- R9: Hyjal Summit is open in the browser and recognised inside: 13 bosses in order, each with own lines and a full team of the
+  raid's own creatures; the last two have an own legendary move, the others an existing skill.
 
 ## Non-goals
-- Raids (Barrow Deeps, Hyjal Summit): locked like the Classic raids except Onyxia's Lair; listed in worklist part C.
+- Barrow Deeps: not in the browser yet; listed in worklist part C.
 - Own lines for the 172 shipped bosses: worklist part D, not written yet.
 - New effect types: the 18 moves use only effects that exist.
 
@@ -52,6 +54,8 @@ Plan files: [worklist.md](worklist.md) (the list to tick), [bosses_dungeons.lua]
 - **Teams:** `trash` per dungeon in `ForeverDungeonData.lua`, 8 to 15 normal creatures; `DungeonRun.Team` draws five. Names and
   ids come from QuestieDB, models from the client cache (6) or a similar Classic creature (`guess = true`).
 - **Onyxia's Lair** lives in the same file with four dragonkin (three from Wowhead Classic); its row in `Dungeons.RAIDS` is gone.
+- **Hyjal Summit** is an entry like the others, with 21 kinds of trash. Two encounters are groups; each has one speaker as its
+  boss, the others are named in the lines: Vaelorian for the Time-Lost Battalion, Elder Sendariel for the Council of Thorns.
 - Data shape change: none in saved data. Message shape change: none (new move ids; duels already need the same version).
 
 ### The six steps of one dungeon (S1-S6 in the worklist)
@@ -80,6 +84,7 @@ Plan files: [worklist.md](worklist.md) (the list to tick), [bosses_dungeons.lua]
 - [x] T13 (S): doc.md, README, CHANGELOG
 - [x] T14 (M): teams for the nine dungeons (R7)
 - [x] T15 (M): Onyxia's Lair (R8)
+- [x] T16 (L, in-game check open): Hyjal Summit (R9)
 
 ## Review Focus (failure modes a happy-path test would miss)
 1. RF1: a boss has neither own move nor assigned skill -> themed loadout, no book, no error. Pinned by: T1
@@ -120,6 +125,9 @@ Plan files: [worklist.md](worklist.md) (the list to tick), [bosses_dungeons.lua]
   ever have been offered.
 - 2026-12-26 (user): the bosses of all nine dungeons get teams, with creature names and ids from QuestieDB; Onyxia's Lair
   becomes available. Dev copy first, no release yet.
+- 2026-12-27 (user): Hyjal Summit is built with its trash creatures as the bosses' teams and with own lines. Instance id 2981
+  read in game.
+- 2026-12-27 (claude): Kathris follows Gharalis in the ring because she possesses him; order otherwise from fan guides.
 
 ## Open questions
 - The one before the last is a choice in Ruins of Lordaeron, Dalaran, the Drowned City and the Shaper's Terrace, and

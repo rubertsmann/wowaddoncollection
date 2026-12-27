@@ -52,7 +52,7 @@ rows: LOOK=2
 7 | locale deDE; open seen; open party | DE
 
 @ 201 testforever The new Forever dungeons
-rows: R1=12 RF3=20 RF5=12 R7=24 R8=23
+rows: R1=12 RF3=20 RF5=12 R7=24 R8=23 R9=26
 1 | dungeon record on; dungeon record list | DUNGEON
 2 | open dungeons |
 3 | dungeon models hallofthanes; dungeon moves hallofthanes; dungeon ring hallofthanes // dungeon talk hallofthanes 1 // dungeon talk hallofthanes 2 // dungeon talk hallofthanes 3 // dungeon talk hallofthanes 4 |
@@ -77,6 +77,8 @@ rows: R1=12 RF3=20 RF5=12 R7=24 R8=23
 22 | open dungeons; dungeon models onyxia; dungeon moves onyxia // dungeon talk onyxia 1 |
 23 | dungeon record on; dungeon; dungeon ring onyxia | be inside Onyxia's Lair
 24 | dungeon record on; dungeon | be inside one of the nine new Forever dungeons
+25 | open dungeons; dungeon models hyjalsummit; dungeon moves hyjalsummit; dungeon ring hyjalsummit // dungeon talk hyjalsummit 1 // dungeon talk hyjalsummit 2 // dungeon talk hyjalsummit 3 // dungeon talk hyjalsummit 4 // dungeon talk hyjalsummit 5 // dungeon talk hyjalsummit 6 // dungeon talk hyjalsummit 7 // dungeon talk hyjalsummit 8 // dungeon talk hyjalsummit 9 // dungeon talk hyjalsummit 10 // dungeon talk hyjalsummit 11 // dungeon talk hyjalsummit 12 // dungeon talk hyjalsummit 13 |
+26 | dungeon record on; dungeon; dungeon ring hyjalsummit | be inside Hyjal Summit
 
 @ 199 testarrow The tour with the arrow
 2 | tour |

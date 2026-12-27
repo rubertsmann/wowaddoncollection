@@ -1,3 +1,17 @@
+# GuildGames 1.26.0
+
+**Hyjal Summit is open.** The first large raid of the boss duels: inside Hyjal Summit the bubble now shows 13 bosses to duel
+and catch, from Bandalar, Summit Guardian to The Wild King. Every boss has lines of its own and brings a team of five
+creatures of the raid, so no two fights are the same.
+
+**Two new legendary moves.** Nythus the Dreambound teaches Unstable Dream, which also hits a waiting companion and can put the
+target to sleep. The Wild King teaches Dreamfall, which heals its user and hurts every enemy that switches in or out.
+
+The creatures in the bosses' teams still have placeholder models, and the boss order may be off. Both get corrected in a later
+update.
+
+Everyone in your guild should update: both players of a duel need this version. Restart the game after updating.
+
 # GuildGames 1.25.0
 
 **Bosses of the new dungeons bring a team.** In the nine new WoW Forever dungeons a boss no longer fights alone: five
