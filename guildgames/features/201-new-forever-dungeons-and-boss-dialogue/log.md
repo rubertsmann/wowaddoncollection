@@ -114,3 +114,9 @@ Format: `## <YYYY-MM-DD HH:MM> | <PLAN|DECISION|BUILD|TEST|VERIFY|DOC|DEVIATION|
 - Result: all tests pass; the user confirmed the bubble inside Hyjal Summit on the dev copy. Fights, boss order and models not checked
 - Evidence: 95 test files "1000 passed", 0 failed; test_survivor_balance in 5 parts PASS; full duel balance 10 of 10 parts PASS; libguildsync "60 passed, 0 failed"
 - Next: user: `/ggd testforever 25` and `26`; replace the stand-ins from the client cache after a visit
+
+## 2026-12-27 20:10 | DOC | 1.26.0 released
+- Did: commit 7deb96c, tag guildgames/v1.26.0 pushed, zip built and uploaded to CurseForge
+- Result: released; CurseForge reviews the file before it is public
+- Evidence: "reproducible: ... GuildGames-1.26.0.zip matches a fresh build (141 files, sha256 01291bdb...)"; "uploaded: file id 10658444"
+- Next: user: `/ggd testforever 25` and `26`; visit the raid, close the game, then replace the 21 stand-in models
